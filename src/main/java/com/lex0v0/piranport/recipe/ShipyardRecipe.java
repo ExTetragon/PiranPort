@@ -9,6 +9,7 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
@@ -22,7 +23,7 @@ import com.mojang.serialization.Codec;
 
 // 船坞按具体身份查询配方，开工后保存独立费用快照。
 public record ShipyardRecipe(ResourceLocation ship, int fuel, int ammunition, int steel, int aluminum, int seconds)
-        implements Recipe<SingleRecipeInput>, ManufacturingCost {
+        implements Recipe<SingleRecipeInput>, ManufacturingRecipe {
     public static final MapCodec<ShipyardRecipe> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
             ResourceLocation.CODEC.validate(id -> ShipDefinitions.byId(id) == null ? DataResult.error(() -> "Unknown ship: " + id) : DataResult.success(id))
                     .fieldOf("ship").forGetter(ShipyardRecipe::ship),
@@ -41,15 +42,22 @@ public record ShipyardRecipe(ResourceLocation ship, int fuel, int ammunition, in
             throw new IllegalArgumentException("Invalid shipyard recipe values");
     }
 
-    public int ticks() { return seconds * 20; }
-    public boolean knownShip() { return ShipDefinitions.byId(ship) != null; }
+    @Override public ResourceLocation target() { return ship; }
+    @Override public boolean knownTarget() { return ShipDefinitions.byId(ship) != null; }
+    @Override public ItemStack result() { return knownTarget() ? RiggingCoreRules.create(ship) : ItemStack.EMPTY; }
+    @Override public void writeSnapshot(CompoundTag tag) { tag.putString("Ship", ship.toString()); writeCost(tag); }
+    public static ShipyardRecipe fromSnapshot(CompoundTag tag) {
+        ResourceLocation ship = ResourceLocation.tryParse(tag.getString("Ship"));
+        return ship == null ? null : new ShipyardRecipe(ship, tag.getInt("FuelCost"), tag.getInt("AmmoCost"),
+                tag.getInt("Steel"), tag.getInt("Aluminum"), tag.getInt("Seconds"));
+    }
     @Override public boolean matches(SingleRecipeInput input, Level level) { return false; }
     @Override public ItemStack assemble(SingleRecipeInput input, HolderLookup.Provider provider) { return RiggingCoreRules.create(ship); }
     @Override public boolean canCraftInDimensions(int width, int height) { return false; }
-    @Override public ItemStack getResultItem(HolderLookup.Provider provider) { return knownShip() ? RiggingCoreRules.create(ship) : ItemStack.EMPTY; }
+    @Override public ItemStack getResultItem(HolderLookup.Provider provider) { return result(); }
     @Override public ItemStack getToastSymbol() { return new ItemStack(ModItems.SHIPYARD.get()); }
     @Override public boolean isSpecial() { return true; }
-    @Override public boolean isIncomplete() { return !knownShip(); }
+    @Override public boolean isIncomplete() { return !knownTarget(); }
     @Override public RecipeSerializer<?> getSerializer() { return ModRecipeSerializers.SHIPYARD.get(); }
     @Override public RecipeType<?> getType() { return ModRecipeTypes.SHIPYARD.get(); }
 

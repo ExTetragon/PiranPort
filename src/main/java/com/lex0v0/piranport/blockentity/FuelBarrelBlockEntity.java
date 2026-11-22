@@ -12,6 +12,7 @@ import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -37,7 +38,6 @@ public class FuelBarrelBlockEntity extends BlockEntity {
     private FluidStack displayFluid = FluidStack.EMPTY;
     private int displayCapacity = 1;
     private CompoundTag lastDisplayTag;
-    private boolean loading;
 
     public FuelBarrelBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.FUEL_BARREL.get(), pos, state);
@@ -100,7 +100,7 @@ public class FuelBarrelBlockEntity extends BlockEntity {
 
     // 只有显示数据或空间分段变化时通知客户端，模拟和重复查询不会产生更新。
     private void syncDisplay() {
-        if (level == null || level.isClientSide || isRemoved() || loading
+        if (level == null || level.isClientSide || isRemoved()
                 || !level.getBlockState(worldPosition).is(getBlockState().getBlock())) return;
         FuelBarrelBlockEntity other = getPartner();
         FuelBarrelBlock.Part part = FuelBarrelBlock.Part.SINGLE;
@@ -250,8 +250,9 @@ public class FuelBarrelBlockEntity extends BlockEntity {
 
     // 仅断开配对，避免战利品生成后再次转移流体。
     public void disconnect() {
-        FuelBarrelBlockEntity other = partnerPos == null ? null : loadedBarrel(partnerPos);
-        if (partnerPos != null) ModLog.machine(ModLog.Event.DISCONNECT, this, "partner", partnerPos.toShortString());
+        if (partnerPos == null) return; // 切轴与采集会在 onRemove 再次调用，未配对时不重复通知。
+        FuelBarrelBlockEntity other = loadedBarrel(partnerPos);
+        ModLog.machine(ModLog.Event.DISCONNECT, this, "partner", partnerPos.toShortString());
         partnerPos = null;
         if (other != null && worldPosition.equals(other.partnerPos)) {
             other.partnerPos = null;
@@ -262,7 +263,6 @@ public class FuelBarrelBlockEntity extends BlockEntity {
     }
 
     private void contentsChanged() {
-        if (loading) return;
         setChanged();
         if (level != null && !level.isClientSide) {
             level.updateNeighbourForOutputSignal(worldPosition, getBlockState().getBlock());
@@ -277,6 +277,11 @@ public class FuelBarrelBlockEntity extends BlockEntity {
     private void connectionChanged() {
         contentsChanged();
         if (level != null && !level.isClientSide) level.invalidateCapabilities(worldPosition);
+    }
+
+    // 每20 tick低频复核配置降容与区块可用性，按坐标错开相位；未变化的显示快照不会发送网络更新。
+    public static void serverTick(Level level, BlockPos pos, BlockState state, FuelBarrelBlockEntity barrel) {
+        if (Math.floorMod(level.getGameTime() + pos.asLong(), 20L) == 0) barrel.refreshConnection();
     }
 
     public void scheduleConnectionRefresh() {
@@ -303,16 +308,11 @@ public class FuelBarrelBlockEntity extends BlockEntity {
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        loading = true;
-        try {
-            // 配置降容不截断已存流体。
-            tank.setFluid(FluidStack.parseOptional(registries, tag.getCompound("Fluid")));
-            placeOrder = tag.getLong("PlaceOrder");
-            partnerPos = tag.contains("Partner") ? BlockPos.of(tag.getLong("Partner")) : null;
-            axialConnectionAllowed = tag.getBoolean("AxialConnectionAllowed");
-        } finally {
-            loading = false;
-        }
+        // 配置降容不截断已存流体；setFluid 不触发变更回调。
+        tank.setFluid(FluidStack.parseOptional(registries, tag.getCompound("Fluid")));
+        placeOrder = tag.getLong("PlaceOrder");
+        partnerPos = tag.contains("Partner") ? BlockPos.of(tag.getLong("Partner")) : null;
+        axialConnectionAllowed = tag.getBoolean("AxialConnectionAllowed");
     }
 
     @Override

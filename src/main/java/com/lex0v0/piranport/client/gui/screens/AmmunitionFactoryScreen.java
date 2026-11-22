@@ -91,13 +91,15 @@ public final class AmmunitionFactoryScreen extends AbstractContainerScreen<Ammun
     private String metal(long value){
         return com.lex0v0.piranport.text.ManufacturingText.metalParts(value,tr("unit_ingot").getString(),tr("unit_nugget").getString());
     }
-    private long demandRuns(){var r=recipe();return r==null?0:menu.browse.total?Math.max(0,Math.min(Integer.MAX_VALUE,input())+r.count()-1)/r.count():1;}
+    private long demandRuns(){var r=recipe();return r==null?0:menu.browse.total?demandRunsForInput(r):1;}
+    // 中文“枚”较窄，英文单位较宽，滑条起点随语言后移。
+    private int sliderStart(){return minecraft.getLanguageManager().getSelected().startsWith("zh")?59:65;}
     @Override protected void renderBg(GuiGraphics g,float tick,int mx,int my){
         ManufacturingGuiStyle.shell(g,leftPos,topPos,imageWidth,font.width(title));g.drawString(font,title,leftPos+8,topPos+6,TEXT,false);
         g.drawString(font,tr("categories"),leftPos+8,topPos+26,MUTED,false);
         ManufacturingGuiStyle.frame(g,leftPos+8,topPos+128,32,16);
         g.drawString(font,tr("pieces_unit"),leftPos+43,topPos+132,MUTED,false);
-        int track=leftPos+(minecraft.getLanguageManager().getSelected().startsWith("zh")?59:65);
+        int track=leftPos+sliderStart();
         int length=leftPos+120-track;
         g.fill(track,topPos+134,track+length,topPos+138,0xff0a2032);ManufacturingGuiStyle.outline(g,track,topPos+133,length,6,0xff345f7a);
         var r=recipe();int maximum=menu.factory.maximum(r);int offset=maximum==0?0:(int)((length-7)*(double)Math.min(maximum,Math.max(0,input()))/maximum);
@@ -156,12 +158,12 @@ public final class AmmunitionFactoryScreen extends AbstractContainerScreen<Ammun
         }
     }
     private boolean inside(double x,double y,int a,int b,int w,int h){return x>=leftPos+a&&x<leftPos+a+w&&y>=topPos+b&&y<topPos+b+h;}
-    private void slide(double x){var r=recipe();if(r==null)return;int start=leftPos+(minecraft.getLanguageManager().getSelected().startsWith("zh")?59:65),length=leftPos+120-start-7;int maximum=menu.factory.maximum(r);
+    private void slide(double x){var r=recipe();if(r==null)return;int start=leftPos+sliderStart(),length=leftPos+120-start-7;int maximum=menu.factory.maximum(r);
         int wanted=maximum==0?0:Math.max(r.count(),(int)Math.round(Math.clamp((x-start)/Math.max(1,length),0,1)*maximum));menu.browse.quantity=AmmunitionMaterials.normalize(wanted,r.count(),maximum);displayQuantity(menu.browse.quantity);browseChanged(true);}
     @Override public boolean mouseClicked(double x,double y,int button){
         x/=scale;y/=scale;if(quantity.isFocused()&&!quantity.isMouseOver(x,y))commitQuantity();
         if(button==0&&inside(x,y,DEMAND_SWITCH_X,26,DEMAND_SWITCH_WIDTH,12)){menu.browse.total=!menu.browse.total;browseChanged(false);return true;}
-        if(button==0&&inside(x,y,59,128,61,16)){dragging=true;slide(x);return true;}
+        if(button==0&&inside(x,y,sliderStart(),128,120-sliderStart(),16)){dragging=true;slide(x);return true;}
         return super.mouseClicked(x,y,button);
     }
     @Override public boolean mouseDragged(double x,double y,int button,double dx,double dy){if(dragging){slide(x/scale);return true;}return super.mouseDragged(x/scale,y/scale,button,dx/scale,dy/scale);}

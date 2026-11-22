@@ -19,14 +19,15 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 // 注册实体与流体方块，对应物品交由 ModItems 注册。
 public final class ModBlocks {
     public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(PiranPort.MODID);
-    public static final DeferredBlock<com.lex0v0.piranport.block.AmmunitionFactoryBlock> AMMUNITION_FACTORY = BLOCKS.register("ammunition_factory", () -> new com.lex0v0.piranport.block.AmmunitionFactoryBlock(
-            BlockBehaviour.Properties.of().mapColor(MapColor.METAL).requiresCorrectToolForDrops().sound(SoundType.METAL).strength(4.0F,8.0F).pushReaction(PushReaction.BLOCK)));
-    public static final DeferredBlock<DevelopmentFactoryBlock> DEVELOPMENT_FACTORY = BLOCKS.register("development_factory", () -> new DevelopmentFactoryBlock(
-            BlockBehaviour.Properties.of().mapColor(MapColor.METAL).requiresCorrectToolForDrops()
-                    .sound(SoundType.METAL).strength(4.0F,8.0F).pushReaction(PushReaction.BLOCK)));
-    public static final DeferredBlock<ShipyardBlock> SHIPYARD = BLOCKS.register("shipyard", () -> new ShipyardBlock(
-            BlockBehaviour.Properties.of().mapColor(MapColor.METAL).requiresCorrectToolForDrops()
-                    .noOcclusion().sound(SoundType.METAL).strength(4.0F, 8.0F).pushReaction(PushReaction.BLOCK)));
+    public static final DeferredBlock<com.lex0v0.piranport.block.AmmunitionFactoryBlock> AMMUNITION_FACTORY = BLOCKS.register("ammunition_factory", () -> new com.lex0v0.piranport.block.AmmunitionFactoryBlock(machine()));
+    public static final DeferredBlock<DevelopmentFactoryBlock> DEVELOPMENT_FACTORY = BLOCKS.register("development_factory", () -> new DevelopmentFactoryBlock(machine()));
+    public static final DeferredBlock<ShipyardBlock> SHIPYARD = BLOCKS.register("shipyard", () -> new ShipyardBlock(machine()));
+
+    // 三台制造设施共用金属外观、镐采集、开放模型及防活塞推动。
+    private static BlockBehaviour.Properties machine() {
+        return BlockBehaviour.Properties.of().mapColor(MapColor.METAL).requiresCorrectToolForDrops()
+                .noOcclusion().sound(SoundType.METAL).strength(4.0F, 8.0F).pushReaction(PushReaction.BLOCK);
+    }
 
     // 3.1 矿物资源
     public static final DeferredBlock<Block> BAUXITE_ORE = BLOCKS.register("bauxite_ore",

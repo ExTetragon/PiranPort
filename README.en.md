@@ -6,11 +6,17 @@
 
 **PiranPort** — a comprehensive **Warship Girls R**-themed mod for **Minecraft 1.21.1 (NeoForge)**: play as a shipgirl, gather resources, cook food, and craft riggings and weapons in survival, fight Abyssal enemies across the Overworld, campaign maps, and the Abyssal World, and explore an independent story. Its content is organized into three systems: combat, logistics, and story.
 
-> **Status: early development, version 0.1.125.** 104 registered items include food, resources, blueprints, eight ammunition types, rigging cores, the shipyard, and 15 equipment categories with 21 durable models and 2 plain consumables. Equipment has durability, aircraft fuel storage, creative variants and 32×32 icons; the development factory provides 23 recipes, blueprint reservation, refunds, persistent storage, automation and category/text filters. Repair, automatic consumable effects and combat remain unimplemented.
+> **Status: early development, version 0.1.134.** 104 registered items include food, resources, blueprints, eight ammunition types, rigging cores, the shipyard, and 15 equipment categories with 21 durable models and 2 plain consumables. Equipment has durability, aircraft fuel storage, creative variants and 32×32 icons; the development factory provides 23 recipes, blueprint reservation, refunds, persistent storage, automation and category/text filters. Repair, automatic consumable effects and combat remain unimplemented.
 
 The ammunition production line now provides eight recipes, finite production plans, per-cycle charging, pause/resume, graceful interruption, sided item access and copper nugget conversions. Its GUI shows single-cycle or total requirements and preserves the last closed browsing state on the machine.
 
 The shipyard now uses a dedicated block/item model with facing-aware selection and collision shapes matched to its geometry.
+
+The development factory and ammunition production line use dedicated block/item models, custom textures, and collision shapes matched to all four facings. The three manufacturing blocks share a smoother neutral grey ramp and coordinated blue, yellow, olive and brass accents.
+
+All 23 equipment and consumable icons are drawn directly on a 32×32 grid. Warship Girls R references, real weapon photographs and drawings, and a local icon library guide the poses and key features; material ramps and light separate parts without uniform outlines.
+
+The Development Factory centers and enlarges the existing 32×32 item icon for each of its 23 equipment and consumable entries, matching the inventory and catalogue icons.
 
 ---
 
@@ -67,7 +73,7 @@ PiranPort is organized into three systems: combat, logistics, and story.
 | Package | `com.lex0v0.piranport` |
 | Organization | lex0v0 |
 | Maven Group | `com.lex0v0.piranport` |
-| Artifact | `piranport-0.1.125.jar` |
+| Artifact | `piranport-0.1.134.jar` |
 
 ---
 

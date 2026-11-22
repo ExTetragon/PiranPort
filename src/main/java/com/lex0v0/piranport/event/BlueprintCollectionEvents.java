@@ -18,12 +18,9 @@ public final class BlueprintCollectionEvents {
     public static void checkExistingInventory(ServerPlayer player) {
         var inventory = player.getInventory();
         int valid = 0;
-        for (var stack : inventory.items) {
-            if (BlueprintRules.isValid(stack)) { valid++; CriteriaTriggers.INVENTORY_CHANGED.trigger(player, inventory, stack); }
-        }
-        for (var stack : inventory.offhand) {
-            if (BlueprintRules.isValid(stack)) { valid++; CriteriaTriggers.INVENTORY_CHANGED.trigger(player, inventory, stack); }
-        }
+        for (var stacks : java.util.List.of(inventory.items, inventory.offhand))
+            for (var stack : stacks)
+                if (BlueprintRules.isValid(stack)) { valid++; CriteriaTriggers.INVENTORY_CHANGED.trigger(player, inventory, stack); }
         ModLog.debug(ModLog.Event.BLUEPRINT_LOGIN, "player", player.getUUID(), "slots", inventory.items.size()+inventory.offhand.size(), "valid", valid);
     }
 

@@ -25,7 +25,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
-import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -66,12 +65,11 @@ public final class AmmunitionFactoryBlockEntity extends BlockEntity implements M
     public ItemStack insert(int slot,ItemStack stack,boolean simulate){return usable()&&accepts(slot,stack)?inventory.insertItem(slot,stack,simulate):stack;}
     public ItemStack extract(int slot,int count,boolean simulate){return usable()&&slot>=0&&slot<TOTAL_SLOTS?inventory.extractItem(slot,Math.max(0,count),simulate):ItemStack.EMPTY;}
     public boolean hasProducts(){for(int i=OUTPUT_START;i<TOTAL_SLOTS;i++)if(!inventory.getStackInSlot(i).isEmpty())return true;return false;}
-    public @Nullable RecipeHolder<AmmunitionFactoryRecipe> recipeHolder(ResourceLocation target){
+    public @Nullable AmmunitionFactoryRecipe recipe(ResourceLocation target){
         if(level==null||target==null)return null;
         var recipes=level.getRecipeManager().getAllRecipesFor(ModRecipeTypes.AMMUNITION_FACTORY.get()).stream().filter(h->h.value().target().equals(target)).toList();
-        return recipes.size()==1?recipes.getFirst():null;
+        return recipes.size()==1?recipes.getFirst().value():null;
     }
-    public @Nullable AmmunitionFactoryRecipe recipe(ResourceLocation target){var holder=recipeHolder(target);return holder==null?null:holder.value();}
     public int maximum(AmmunitionFactoryRecipe recipe){return AmmunitionMaterials.maximum(materials(),recipe);}
 
     // 在副本中检查全部堆叠与组件，失败时一枚产物也不写入。
@@ -92,12 +90,12 @@ public final class AmmunitionFactoryBlockEntity extends BlockEntity implements M
     public StartResult start(ResourceLocation target,int requested){
         if(!usable())return StartResult.NO_RECIPE;
         if(job!=null)return StartResult.BUSY;
-        var holder=recipeHolder(target);if(holder==null||!holder.value().valid())return StartResult.NO_RECIPE;
+        var recipe=recipe(target);if(recipe==null||!recipe.valid())return StartResult.NO_RECIPE;
         if(requested<=0)return StartResult.INVALID_QUANTITY;
-        var recipe=holder.value();int count=AmmunitionMaterials.normalize(requested,recipe.count(),maximum(recipe));
+        int count=AmmunitionMaterials.normalize(requested,recipe.count(),maximum(recipe));
         if(count==0)return StartResult.MISSING_RESOURCES;
         if(!canFit(recipe))return StartResult.OUTPUT_FULL;
-        job=new AmmunitionJob(holder.id(),recipe,count/recipe.count());
+        job=new AmmunitionJob(recipe,count/recipe.count());
         if(!beginBatch()){job=null;return StartResult.MISSING_RESOURCES;}
         ModLog.machine(ModLog.Event.JOB_START,this,"job",job.id,"target",target,"pieces",count,"runs",job.totalRuns);
         changed();return StartResult.STARTED;

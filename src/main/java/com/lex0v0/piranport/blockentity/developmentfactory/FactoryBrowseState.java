@@ -1,30 +1,13 @@
 package com.lex0v0.piranport.blockentity.developmentfactory;
 
+import com.lex0v0.piranport.blockentity.manufacturing.ManufacturingBrowseState;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
 
-// 每个打开窗口独立浏览，最后关闭者写回机器。
-public final class FactoryBrowseState {
-    public boolean all;
-    public int scroll;
-    public ResourceLocation selected;
-    public FactoryFilter filter = FactoryFilter.NONE;
-
-    public CompoundTag save() {
-        CompoundTag tag = new CompoundTag();
-        tag.putBoolean("All", all); tag.putInt("Scroll", scroll);
-        if (selected != null) tag.putString("Selected", selected.toString());
-        tag.put("Filter", filter.save());
-        return tag;
-    }
+// 开发工厂浏览状态，筛选为装备类别与文字。
+public final class FactoryBrowseState extends ManufacturingBrowseState<FactoryFilter> {
+    public FactoryBrowseState() { super(FactoryFilter.NONE); }
 
     public static FactoryBrowseState load(CompoundTag tag) {
-        FactoryBrowseState state = new FactoryBrowseState();
-        state.all = tag.getBoolean("All"); state.scroll = Math.max(0, tag.getInt("Scroll"));
-        state.selected = ResourceLocation.tryParse(tag.getString("Selected"));
-        state.filter = FactoryFilter.load(tag.getCompound("Filter"));
-        return state;
+        FactoryBrowseState state = new FactoryBrowseState(); state.read(tag, FactoryFilter::load); return state;
     }
-
-    public FactoryBrowseState copy() { return load(save()); }
 }

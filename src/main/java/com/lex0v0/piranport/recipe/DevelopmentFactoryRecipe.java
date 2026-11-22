@@ -9,6 +9,7 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
@@ -18,7 +19,7 @@ import net.minecraft.world.level.Level;
 
 // 费用与产量属于单次任务，型号输出和普通消耗品输出明确区分。
 public record DevelopmentFactoryRecipe(ResourceLocation target, boolean model, int count, int fuel, int ammunition, int steel, int aluminum, int seconds)
-        implements Recipe<SingleRecipeInput>, ManufacturingCost {
+        implements Recipe<SingleRecipeInput>, ManufacturingRecipe {
     private static final Codec<Boolean> KIND=Codec.STRING.comapFlatMap(value -> switch(value){case "model" -> DataResult.success(true);case "item" -> DataResult.success(false);default -> DataResult.error(()->"Unknown development output kind");},value->value?"model":"item");
     private static final MapCodec<DevelopmentFactoryRecipe> RAW=RecordCodecBuilder.mapCodec(i->i.group(
             ResourceLocation.CODEC.fieldOf("target").forGetter(DevelopmentFactoryRecipe::target),
@@ -35,9 +36,13 @@ public record DevelopmentFactoryRecipe(ResourceLocation target, boolean model, i
         if(target==null||count<1||count>64||fuel<0||fuel>16000||ammunition<0||ammunition%4!=0||steel<0||steel>Integer.MAX_VALUE/9||aluminum<0||aluminum>Integer.MAX_VALUE/9||seconds<1||seconds>Integer.MAX_VALUE/20)
             throw new IllegalArgumentException("Invalid development recipe");
     }
-    public boolean knownTarget(){var entry=FactoryCatalog.byId(target);return entry!=null&&entry.model()==model&&count<=entry.maxStack();}
-    public int ticks(){return seconds*20;}
-    public ItemStack result(){return knownTarget()?FactoryCatalog.byId(target).create(count):ItemStack.EMPTY;}
+    @Override public boolean knownTarget(){var entry=FactoryCatalog.byId(target);return entry!=null&&entry.model()==model&&count<=entry.maxStack();}
+    @Override public void writeSnapshot(CompoundTag tag){tag.putString("Target",target.toString());tag.putBoolean("Model",model);tag.putInt("Count",count);writeCost(tag);}
+    public static DevelopmentFactoryRecipe fromSnapshot(CompoundTag tag){
+        ResourceLocation target=ResourceLocation.tryParse(tag.getString("Target"));
+        return target==null?null:new DevelopmentFactoryRecipe(target,tag.getBoolean("Model"),tag.getInt("Count"),tag.getInt("FuelCost"),tag.getInt("AmmoCost"),tag.getInt("Steel"),tag.getInt("Aluminum"),tag.getInt("Seconds"));
+    }
+    @Override public ItemStack result(){return knownTarget()?FactoryCatalog.byId(target).create(count):ItemStack.EMPTY;}
     @Override public boolean matches(SingleRecipeInput input,Level level){return false;}
     @Override public ItemStack assemble(SingleRecipeInput input,HolderLookup.Provider registries){return result();}
     @Override public ItemStack getResultItem(HolderLookup.Provider registries){return result();}

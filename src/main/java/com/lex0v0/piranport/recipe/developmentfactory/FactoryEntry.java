@@ -11,7 +11,8 @@ import net.minecraft.world.item.ItemStack;
 public record FactoryEntry(ResourceLocation id, EquipmentCategory category, List<String> searchNames, boolean model) {
     public FactoryEntry { searchNames = List.copyOf(searchNames); }
     public String translationKey() { return (model ? "equipment.piranport." : "item.piranport.") + id.getPath(); }
-    public int maxStack() { return model ? 1 : category == EquipmentCategory.QUICK_REPAIR ? 64 : 16; }
+    // 普通消耗品直接读取注册物品的堆叠上限，不另行维护数值。
+    public int maxStack() { return model ? 1 : ModItems.equipment(category).getDefaultMaxStackSize(); }
     public ItemStack create(int count) {
         if(count<1 || count>maxStack()) throw new IllegalArgumentException("Invalid development output count");
         ItemStack stack = model ? EquipmentRules.create(id) : new ItemStack(ModItems.equipment(category));

@@ -33,8 +33,6 @@ public final class EquipmentItem extends Item implements RiggingEquipment, Equip
     @Override public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
         lines.addAll(EquipmentTooltips.summary(stack));
     }
-    @Override public boolean canGrindstoneRepair(ItemStack stack) { return false; }
-    @Override public boolean isValidRepairItem(ItemStack stack, ItemStack material) { return false; }
     @Override public void setDamage(ItemStack stack, int damage) {
         // 原版耗损继续结算时不得把刚保留的损坏件回退一格；维修将使用独立接口。
         if (stack.getMaxDamage() > 0 && stack.getDamageValue() >= stack.getMaxDamage() && damage < stack.getMaxDamage()) return;

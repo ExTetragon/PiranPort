@@ -25,5 +25,4 @@ public enum RiggingRegion {
             case CARGO -> size.cargo();
         };
     }
-    public String translationKey() { return "tooltip.piranport.rigging." + name().toLowerCase(java.util.Locale.ROOT); }
 }

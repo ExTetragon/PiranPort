@@ -1,7 +1,7 @@
 package com.lex0v0.piranport.blockentity.manufacturing;
 
 import com.lex0v0.piranport.item.AmmunitionItem;
-import com.lex0v0.piranport.recipe.ManufacturingCost;
+import com.lex0v0.piranport.recipe.ManufacturingRecipe;
 import com.lex0v0.piranport.registry.ModItemTags;
 import com.lex0v0.piranport.registry.ModItems;
 import java.util.ArrayList;
@@ -42,7 +42,7 @@ public final class ManufacturingMaterials {
 
     public record Plan(List<ItemStack> remaining, List<ItemStack> ammunition, List<ItemStack> change) {}
 
-    public static Plan plan(List<ItemStack> source, ManufacturingCost recipe) {
+    public static Plan plan(List<ItemStack> source, ManufacturingRecipe recipe) {
         List<ItemStack> remaining = source.stream().map(ItemStack::copy).collect(java.util.stream.Collectors.toCollection(ArrayList::new));
         List<ItemStack> ammunition = new ArrayList<>();
         List<ItemStack> change = new ArrayList<>();

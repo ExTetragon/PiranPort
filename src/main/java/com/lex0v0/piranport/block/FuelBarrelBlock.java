@@ -3,6 +3,7 @@ package com.lex0v0.piranport.block;
 import com.lex0v0.piranport.logging.ModLog;
 import com.lex0v0.piranport.blockentity.FuelBarrelBlockEntity;
 import com.lex0v0.piranport.item.FuelBarrelItem;
+import com.lex0v0.piranport.registry.ModBlockEntities;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -21,6 +22,8 @@ import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -63,6 +66,12 @@ public class FuelBarrelBlock extends BaseEntityBlock {
 
     @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) { return new FuelBarrelBlockEntity(pos, state); }
+
+    // 低频复核走实体 ticker，计划刻只承担事件刷新，避免同位置去重吞掉即时请求。
+    @Override
+    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
+        return level.isClientSide ? null : createTickerHelper(type, ModBlockEntities.FUEL_BARREL.get(), FuelBarrelBlockEntity::serverTick);
+    }
 
     @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
@@ -141,7 +150,5 @@ public class FuelBarrelBlock extends BaseEntityBlock {
     @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         if (level.getBlockEntity(pos) instanceof FuelBarrelBlockEntity barrel) barrel.refreshConnection();
-        // 低频复核配置降容与区块可用性，未变化的显示快照不会发送网络更新。
-        level.scheduleTick(pos, this, 20);
     }
 }

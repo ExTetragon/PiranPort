@@ -10,7 +10,7 @@ public final class AmmunitionItem extends Item {
     private final AmmunitionType type;
 
     public AmmunitionItem(AmmunitionType type, Properties properties) {
-        super(properties.stacksTo(64));
+        super(properties);
         this.type = Objects.requireNonNull(type);
     }
 

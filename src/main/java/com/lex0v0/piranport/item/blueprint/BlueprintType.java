@@ -1,6 +1,7 @@
 package com.lex0v0.piranport.item.blueprint;
 
 import com.lex0v0.piranport.PiranPort;
+import com.lex0v0.piranport.domain.equipment.EquipmentCategory;
 import com.lex0v0.piranport.domain.ship.ShipType;
 import java.util.Arrays;
 import java.util.Map;
@@ -8,7 +9,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import net.minecraft.resources.ResourceLocation;
 
-// 以稳定 ID 定义具体许可，独立于译名和枚举顺序。
+// 以稳定 ID 定义具体许可，独立于译名和枚举顺序；舰船与装备许可分别引用共用舰种与装备类别。
 public enum BlueprintType {
     BATTLESHIP(ShipType.BATTLESHIP),
     BATTLECRUISER(ShipType.BATTLECRUISER),
@@ -19,44 +20,44 @@ public enum BlueprintType {
     MONITOR(ShipType.MONITOR),
     DESTROYER(ShipType.DESTROYER),
     SUBMARINE(ShipType.SUBMARINE),
-    MAIN_GUN(BlueprintSubclass.WEAPON, "main_gun"),
-    TORPEDO_LAUNCHER(BlueprintSubclass.WEAPON, "torpedo_launcher"),
-    DEPTH_CHARGE_PROJECTOR(BlueprintSubclass.WEAPON, "depth_charge_projector"),
-    MISSILE_LAUNCHER(BlueprintSubclass.WEAPON, "missile_launcher"),
-    ARMOR(BlueprintSubclass.DEVICE, "armor"),
-    PROPULSION_SYSTEM(BlueprintSubclass.DEVICE, "propulsion_system"),
-    RADAR(BlueprintSubclass.DEVICE, "radar"),
-    SONAR(BlueprintSubclass.DEVICE, "sonar"),
-    QUICK_REPAIR(BlueprintSubclass.DEVICE, "quick_repair"),
-    DAMAGE_CONTROL(BlueprintSubclass.DEVICE, "damage_control"),
-    SECONDARY_GUN(BlueprintSubclass.DEVICE, "secondary_gun"),
-    FIGHTER(BlueprintSubclass.AIRCRAFT, "fighter"),
-    BOMBER(BlueprintSubclass.AIRCRAFT, "bomber"),
-    TORPEDO_BOMBER(BlueprintSubclass.AIRCRAFT, "torpedo_bomber"),
-    RECONNAISSANCE_AIRCRAFT(BlueprintSubclass.AIRCRAFT, "reconnaissance_aircraft");
+    MAIN_GUN(EquipmentCategory.MAIN_GUN),
+    TORPEDO_LAUNCHER(EquipmentCategory.TORPEDO_LAUNCHER),
+    DEPTH_CHARGE_PROJECTOR(EquipmentCategory.DEPTH_CHARGE_PROJECTOR),
+    MISSILE_LAUNCHER(EquipmentCategory.MISSILE_LAUNCHER),
+    ARMOR(EquipmentCategory.ARMOR),
+    PROPULSION_SYSTEM(EquipmentCategory.PROPULSION_SYSTEM),
+    RADAR(EquipmentCategory.RADAR),
+    SONAR(EquipmentCategory.SONAR),
+    QUICK_REPAIR(EquipmentCategory.QUICK_REPAIR),
+    DAMAGE_CONTROL(EquipmentCategory.DAMAGE_CONTROL),
+    SECONDARY_GUN(EquipmentCategory.SECONDARY_GUN),
+    FIGHTER(EquipmentCategory.FIGHTER),
+    BOMBER(EquipmentCategory.BOMBER),
+    TORPEDO_BOMBER(EquipmentCategory.TORPEDO_BOMBER),
+    RECONNAISSANCE_AIRCRAFT(EquipmentCategory.RECONNAISSANCE_AIRCRAFT);
 
     private static final Map<ResourceLocation, BlueprintType> BY_ID = Arrays.stream(values())
             .collect(Collectors.toUnmodifiableMap(BlueprintType::id, Function.identity()));
     private final BlueprintSubclass subclass;
-    private final String path;
     private final ShipType shipType;
+    private final EquipmentCategory category;
 
-    BlueprintType(BlueprintSubclass subclass, String path) {
-        this.subclass = subclass;
-        this.path = path;
+    BlueprintType(EquipmentCategory category) {
+        this.subclass = BlueprintSubclass.forEquipmentGroup(category.group());
         this.shipType = null;
+        this.category = category;
     }
 
     BlueprintType(ShipType type) {
         this.subclass = BlueprintSubclass.forShipSize(type.size());
-        this.path = type.path();
         this.shipType = type;
+        this.category = null;
     }
 
     public BlueprintSubclass subclass() { return subclass; }
     public BlueprintFamily family() { return subclass.family(); }
-    public ResourceLocation id() { return shipType != null ? shipType.id() : ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, family().path() + "/" + path); }
-    public String translationKey() { return shipType != null ? shipType.translationKey() : "blueprint_type.piranport." + family().path() + "." + path; }
-    public ShipType shipType() { return shipType; }
+    public ResourceLocation id() { return shipType != null ? shipType.id() : ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, family().path() + "/" + category.path()); }
+    public String translationKey() { return shipType != null ? shipType.translationKey() : category.translationKey(); }
     public static BlueprintType byId(ResourceLocation id) { return BY_ID.get(id); }
+    public static BlueprintType forCategory(EquipmentCategory category) { return byId(ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "equipment/" + category.path())); }
 }

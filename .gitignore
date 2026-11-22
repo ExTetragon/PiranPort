@@ -32,6 +32,13 @@ bin/
 ### Mac OS ###
 .DS_Store
 
+# 本机美术工具的连接配置。
+/.mcp.json
+
+### Windows ###
+# 忽略环境变量未展开时误生成的项目内缓存目录。
+/%SystemDrive%/
+
 ### Minecraft Modding ###
 run/
 !**/src/**/run/
