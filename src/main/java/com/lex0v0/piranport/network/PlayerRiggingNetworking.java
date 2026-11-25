@@ -1,0 +1,166 @@
+package com.lex0v0.piranport.network;
+
+import com.lex0v0.piranport.PiranPort;
+import com.lex0v0.piranport.attachment.PlayerRiggingRules;
+import com.lex0v0.piranport.client.ClientRiggingCache;
+import com.lex0v0.piranport.network.payload.RiggingAppearanceSyncPayload;
+import com.lex0v0.piranport.network.payload.RiggingSelfSyncPayload;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+
+// 玩家舰装分级同步注册与推送：节流窗口内记待发并到期冲刷，外观广播逐追踪者校验接收通道。
+@EventBusSubscriber(modid = PiranPort.MODID)
+public final class PlayerRiggingNetworking {
+    public static final long SELF_SUMMARY_THROTTLE_TICKS = 5L;
+    private static final Map<UUID, Long> LAST_THROTTLED_SYNC = new ConcurrentHashMap<>();
+    private static final Set<UUID> PENDING_SELF_SYNC = ConcurrentHashMap.newKeySet();
+    private static final Map<UUID, Set<UUID>> TRACKERS = new ConcurrentHashMap<>();
+
+    private PlayerRiggingNetworking() {}
+
+    @SubscribeEvent
+    public static void register(RegisterPayloadHandlersEvent event) {
+        var registrar = event.registrar("1");
+        registrar.playToClient(RiggingSelfSyncPayload.TYPE, RiggingSelfSyncPayload.STREAM_CODEC, (payload, context) ->
+                context.enqueueWork(() -> ClientRiggingCache.updateSelf(payload.summary())));
+        registrar.playToClient(RiggingAppearanceSyncPayload.TYPE, RiggingAppearanceSyncPayload.STREAM_CODEC, (payload, context) ->
+                context.enqueueWork(() -> ClientRiggingCache.updateAppearance(payload.entityId(), payload.appearance())));
+    }
+
+    @SubscribeEvent
+    public static void onServerTick(ServerTickEvent.Post event) {
+        flushPendingSelfSyncs(event.getServer());
+    }
+
+    @SubscribeEvent
+    public static void onServerStopped(ServerStoppedEvent event) {
+        LAST_THROTTLED_SYNC.clear();
+        PENDING_SELF_SYNC.clear();
+        TRACKERS.clear();
+    }
+
+    public static void syncSelfImmediate(ServerPlayer player) {
+        if (!PlayerRiggingRules.isEligiblePlayer(player) || player.level().isClientSide) return;
+        UUID id = player.getUUID();
+        PENDING_SELF_SYNC.remove(id);
+        LAST_THROTTLED_SYNC.put(id, PlayerRiggingRules.overworldGameTime(player));
+        if (canSend(player, RiggingSelfSyncPayload.TYPE)) {
+            PacketDistributor.sendToPlayer(player, new RiggingSelfSyncPayload(PlayerRiggingRules.selfSummary(player)));
+        }
+    }
+
+    // 节流窗口内记录待发标记，确保最后一次油量变化在窗口到期后补发最新摘要而非静默丢失。
+    public static void syncSelfThrottled(ServerPlayer player) {
+        if (!PlayerRiggingRules.isEligiblePlayer(player) || player.level().isClientSide) return;
+        UUID id = player.getUUID();
+        long now = PlayerRiggingRules.overworldGameTime(player);
+        Long previous = LAST_THROTTLED_SYNC.get(id);
+        if (previous != null && now - previous >= 0L && now - previous < SELF_SUMMARY_THROTTLE_TICKS) {
+            PENDING_SELF_SYNC.add(id);
+            return;
+        }
+        syncSelfImmediate(player);
+    }
+
+    public static int flushPendingSelfSyncs(MinecraftServer server) {
+        return server == null ? 0 : flushPendingSelfSyncs(server, server.overworld().getGameTime());
+    }
+
+    public static int flushPendingSelfSyncs(MinecraftServer server, long now) {
+        if (server == null || PENDING_SELF_SYNC.isEmpty()) return 0;
+        int flushed = 0;
+        for (UUID id : Set.copyOf(PENDING_SELF_SYNC)) {
+            ServerPlayer player = server.getPlayerList().getPlayer(id);
+            if (player == null) {
+                PENDING_SELF_SYNC.remove(id);
+                LAST_THROTTLED_SYNC.remove(id);
+                continue;
+            }
+            Long previous = LAST_THROTTLED_SYNC.get(id);
+            if (previous == null || now - previous < 0L || now - previous >= SELF_SUMMARY_THROTTLE_TICKS) {
+                PENDING_SELF_SYNC.remove(id);
+                LAST_THROTTLED_SYNC.put(id, now);
+                if (canSend(player, RiggingSelfSyncPayload.TYPE)) {
+                    PacketDistributor.sendToPlayer(player, new RiggingSelfSyncPayload(PlayerRiggingRules.selfSummary(player)));
+                }
+                flushed++;
+            }
+        }
+        return flushed;
+    }
+
+    public static boolean hasPendingSelfSync(UUID playerId) {
+        return playerId != null && PENDING_SELF_SYNC.contains(playerId);
+    }
+
+    public static void addTracker(ServerPlayer viewer, ServerPlayer target) {
+        if (!PlayerRiggingRules.isEligiblePlayer(viewer) || !PlayerRiggingRules.isEligiblePlayer(target)) return;
+        if (viewer.getUUID().equals(target.getUUID())) return;
+        TRACKERS.computeIfAbsent(target.getUUID(), ignored -> ConcurrentHashMap.newKeySet()).add(viewer.getUUID());
+    }
+
+    public static void removeTracker(ServerPlayer viewer, ServerPlayer target) {
+        if (viewer == null || target == null) return;
+        Set<UUID> viewers = TRACKERS.get(target.getUUID());
+        if (viewers != null) {
+            viewers.remove(viewer.getUUID());
+            if (viewers.isEmpty()) TRACKERS.remove(target.getUUID(), viewers);
+        }
+    }
+
+    public static boolean isTracking(UUID viewerId, UUID targetId) {
+        if (viewerId == null || targetId == null) return false;
+        Set<UUID> viewers = TRACKERS.get(targetId);
+        return viewers != null && viewers.contains(viewerId);
+    }
+
+    // 逐观察者检查接收连接通道，避免以目标玩家连接误判或因单个观察者无通道抛出异常。
+    public static void syncAppearanceToTracking(ServerPlayer target) {
+        if (!PlayerRiggingRules.isEligiblePlayer(target) || target.level().isClientSide || target.server == null) return;
+        Set<UUID> viewers = TRACKERS.get(target.getUUID());
+        if (viewers == null || viewers.isEmpty()) return;
+        var payload = new RiggingAppearanceSyncPayload(target.getId(), PlayerRiggingRules.appearance(target));
+        for (UUID viewerId : Set.copyOf(viewers)) {
+            ServerPlayer viewer = target.server.getPlayerList().getPlayer(viewerId);
+            if (viewer == null || viewer.level() != target.level()) {
+                viewers.remove(viewerId);
+                continue;
+            }
+            if (canSend(viewer, RiggingAppearanceSyncPayload.TYPE)) {
+                PacketDistributor.sendToPlayer(viewer, payload);
+            }
+        }
+        if (viewers.isEmpty()) TRACKERS.remove(target.getUUID(), viewers);
+    }
+
+    public static void syncAppearanceToViewer(ServerPlayer target, ServerPlayer viewer) {
+        if (!PlayerRiggingRules.isEligiblePlayer(target) || !canSend(viewer, RiggingAppearanceSyncPayload.TYPE)) return;
+        PacketDistributor.sendToPlayer(viewer,
+                new RiggingAppearanceSyncPayload(target.getId(), PlayerRiggingRules.appearance(target)));
+    }
+
+    public static void clearServerPlayer(UUID playerId) {
+        if (playerId == null) return;
+        LAST_THROTTLED_SYNC.remove(playerId);
+        PENDING_SELF_SYNC.remove(playerId);
+        TRACKERS.remove(playerId);
+        TRACKERS.values().forEach(viewers -> viewers.remove(playerId));
+        TRACKERS.entrySet().removeIf(entry -> entry.getValue().isEmpty());
+    }
+
+    private static boolean canSend(ServerPlayer player, CustomPacketPayload.Type<?> type) {
+        return PlayerRiggingRules.isEligiblePlayer(player) && !player.level().isClientSide
+                && player.connection != null && player.connection.hasChannel(type);
+    }
+}

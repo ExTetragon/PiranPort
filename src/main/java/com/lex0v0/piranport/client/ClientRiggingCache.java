@@ -1,0 +1,47 @@
+package com.lex0v0.piranport.client;
+
+import com.lex0v0.piranport.attachment.PlayerRiggingSummary;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+// 纯数据结构客户端缓存，不引用客户端渲染类，避免专服载荷注册加载客户端依赖。
+public final class ClientRiggingCache {
+    private static volatile PlayerRiggingSummary.SelfSummary self = PlayerRiggingSummary.SelfSummary.EMPTY;
+    private static final Map<Integer, PlayerRiggingSummary.AppearanceSnapshot> APPEARANCES = new ConcurrentHashMap<>();
+
+    private ClientRiggingCache() {}
+
+    public static PlayerRiggingSummary.SelfSummary self() {
+        return self;
+    }
+
+    public static PlayerRiggingSummary.AppearanceSnapshot appearance(int entityId) {
+        return APPEARANCES.getOrDefault(entityId, PlayerRiggingSummary.AppearanceSnapshot.EMPTY);
+    }
+
+    public static int appearanceCount() {
+        return APPEARANCES.size();
+    }
+
+    public static void updateSelf(PlayerRiggingSummary.SelfSummary summary) {
+        self = summary == null ? PlayerRiggingSummary.SelfSummary.EMPTY : summary;
+    }
+
+    public static void updateAppearance(int entityId, PlayerRiggingSummary.AppearanceSnapshot snapshot) {
+        if (snapshot == null || snapshot.isEmpty()) APPEARANCES.remove(entityId);
+        else APPEARANCES.put(entityId, snapshot);
+    }
+
+    public static void removeAppearance(int entityId) {
+        APPEARANCES.remove(entityId);
+    }
+
+    public static void clearAppearances() {
+        APPEARANCES.clear();
+    }
+
+    public static void clear() {
+        self = PlayerRiggingSummary.SelfSummary.EMPTY;
+        APPEARANCES.clear();
+    }
+}

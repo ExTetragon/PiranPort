@@ -43,6 +43,8 @@ public final class ModLog {
         AIRCRAFT_FILL("飞机灌油汇总"), AIRCRAFT_DRAIN("飞机取油汇总"),
         BARREL_ITEM_FILL("燃料桶物品灌入汇总"), BARREL_ITEM_DRAIN("燃料桶物品抽出汇总"),
         CORE_SLOT("核心栏位改变"), PROFICIENCY("核心熟练度改变"), WEAR("装备耗损"),
+        PLAYER_RIGGING_SLOT("玩家舰装核心槽改变"), PLAYER_RIGGING_STATE("玩家舰娘状态改变"),
+        PLAYER_RIGGING_LIFECYCLE("玩家舰装生命周期处理"),
         BLUEPRINT_CRAFT("图纸合成"), BLUEPRINT_LOGIN("图纸登录补判"),
         OIL_LAKE("油湖生成汇总"), SALTPETER("硝土生成汇总");
         private final String text;
@@ -149,6 +151,10 @@ public final class ModLog {
 
     public static void debug(Event event, Object... fields) {
         if (debug) LOGGER.debug("{}: {}", event.text, fields(fields));
+    }
+
+    public static void warn(Event event, Object... fields) {
+        LOGGER.warn("{}: {}", event.text, fields(fields));
     }
 
     public static void machine(Event event, BlockEntity entity, Object... fields) {

@@ -1,5 +1,6 @@
 package com.lex0v0.piranport;
 
+import com.lex0v0.piranport.registry.ModAttachments;
 import com.lex0v0.piranport.registry.ModBlockEntities;
 import com.lex0v0.piranport.registry.ModBlocks;
 import com.lex0v0.piranport.registry.ModCreativeTabs;
@@ -30,6 +31,7 @@ public class PiranPort {
         ModBlocks.register(modEventBus);
         ModBlockEntities.register(modEventBus);
         ModDataComponents.register(modEventBus);
+        ModAttachments.register(modEventBus);
         ModFeatures.register(modEventBus);
         ModItems.register(modEventBus);
         ModRecipeSerializers.register(modEventBus);
