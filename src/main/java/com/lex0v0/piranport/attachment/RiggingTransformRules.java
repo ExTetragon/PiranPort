@@ -315,6 +315,7 @@ public final class RiggingTransformRules {
                 PlayerRiggingNetworking.syncSelfThrottled(player);
             }
         }
+        PlayerRiggingCombatController.serverTickCombat(player, data, ship, now);
         PlayerRiggingRules.snapshotTransformedHealth(player);
     }
 

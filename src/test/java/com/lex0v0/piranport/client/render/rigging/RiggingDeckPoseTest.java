@@ -29,11 +29,10 @@ final class RiggingDeckPoseTest {
             Matrix3f normal = new Matrix3f(deck).invert().transpose();
 
             RiggingDeckPose.apply(deck, normal, RiggingDeckPose.levelingRotation(playerPose, swimPitch,
-                    swimAmount, bodyPitch, bodyYaw, bodyRoll, navigationTilt));
+                    bodyPitch, bodyYaw, bodyRoll, navigationTilt));
 
-            float retained = 1.0F - swimAmount;
             Matrix4f expected = new Matrix4f(uprightPlayer).scale(-1.0F, -1.0F, 1.0F)
-                    .rotateZ(bodyRoll * retained).rotateY(bodyYaw).rotateX((bodyPitch + navigationTilt) * retained)
+                    .rotateY(bodyYaw)
                     .mul(attachment);
             assertTrue(new Matrix3f(expected).equals(new Matrix3f(deck), EPSILON));
             assertTrue(new Matrix3f(expected).invert().transpose().equals(normal, EPSILON));

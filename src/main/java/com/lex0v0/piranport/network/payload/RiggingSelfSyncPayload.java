@@ -3,10 +3,15 @@ package com.lex0v0.piranport.network.payload;
 import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.attachment.CruiseGear;
 import com.lex0v0.piranport.attachment.PlayerRiggingSummary;
+import com.lex0v0.piranport.domain.combat.FireMode;
+import com.lex0v0.piranport.domain.combat.LockStatus;
+import com.lex0v0.piranport.domain.combat.ShellType;
 import com.lex0v0.piranport.domain.ship.ShipSize;
 import com.lex0v0.piranport.domain.ship.ShipStats;
 import com.lex0v0.piranport.domain.ship.ShipType;
 import com.lex0v0.piranport.item.rigging.RiggingCoreRules;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -42,16 +47,35 @@ public record RiggingSelfSyncPayload(PlayerRiggingSummary.SelfSummary summary) i
             double armor = buf.readDouble();
             double speed = buf.readDouble();
             CruiseGear gear = CruiseGear.fromOrdinal(buf.readByte());
+            int selectedSlot = buf.readByte();
+            ShellType selectedShell = ShellType.fromOrdinal(buf.readByte());
+            FireMode fireMode = FireMode.fromOrdinal(buf.readByte());
+            boolean sentryEnabled = buf.readBoolean();
+            int selectedAmmoCount = buf.readVarInt();
+            int readySalvoCount = buf.readVarInt();
+            int totalChannelCount = buf.readVarInt();
+            List<Long> reloadTicks = new ArrayList<>(PlayerRiggingSummary.MAX_VISIBLE_WEAPONS);
+            for (int i = 0; i < PlayerRiggingSummary.MAX_VISIBLE_WEAPONS; i++) {
+                reloadTicks.add(Math.max(0L, buf.readVarLong()));
+            }
+            int lockedEntityId = buf.readVarInt();
+            int accumulatedLockTicks = buf.readVarInt();
+            LockStatus lockStatus = LockStatus.fromOrdinal(buf.readByte());
+            var combat = new PlayerRiggingSummary.CombatSnapshot(
+                    selectedSlot, selectedShell, fireMode, sentryEnabled,
+                    selectedAmmoCount, readySalvoCount, totalChannelCount, reloadTicks,
+                    lockedEntityId, accumulatedLockTicks, lockStatus);
             ShipStats stats = Double.isFinite(durability) && Double.isFinite(armor) && Double.isFinite(speed)
                     ? new ShipStats(durability, armor, speed) : ShipStats.ZERO;
             return new RiggingSelfSyncPayload(new PlayerRiggingSummary.SelfSummary(
                     hasCore, status, shipId, shipSize, shipType, proficiency, fuelAmount, fuelCapacity,
-                    transformed, fireControl, Math.max(0L, cooldownEndTick), weapons, equipment, ammo, cargo, stats, gear));
+                    transformed, fireControl, Math.max(0L, cooldownEndTick), weapons, equipment, ammo, cargo, stats, gear, combat));
         }
 
         @Override
         public void encode(RegistryFriendlyByteBuf buf, RiggingSelfSyncPayload payload) {
             var s = payload.summary;
+            var c = s.combat();
             buf.writeBoolean(s.hasCore());
             buf.writeVarInt(s.identityStatus().ordinal());
             buf.writeBoolean(s.shipId().isPresent());
@@ -72,6 +96,19 @@ public record RiggingSelfSyncPayload(PlayerRiggingSummary.SelfSummary summary) i
             buf.writeDouble(s.totalStats().armor());
             buf.writeDouble(s.totalStats().speed());
             buf.writeByte(s.cruiseGear().ordinal());
+            buf.writeByte(c.selectedSlot());
+            buf.writeByte(c.selectedShell().ordinal());
+            buf.writeByte(c.fireMode().ordinal());
+            buf.writeBoolean(c.sentryEnabled());
+            buf.writeVarInt(c.selectedAmmoCount());
+            buf.writeVarInt(c.readySalvoCount());
+            buf.writeVarInt(c.totalChannelCount());
+            for (int i = 0; i < PlayerRiggingSummary.MAX_VISIBLE_WEAPONS; i++) {
+                buf.writeVarLong(c.reloadEndTick(i));
+            }
+            buf.writeVarInt(c.lockedEntityId());
+            buf.writeVarInt(c.accumulatedLockTicks());
+            buf.writeByte(c.lockStatus().ordinal());
         }
     };
 

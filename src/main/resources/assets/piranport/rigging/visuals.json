@@ -6,21 +6,45 @@
         "animation": "piranport:animations/rigging/prototype_rigging.animation.json",
         "texture": "piranport:textures/rigging/prototype_rigging.png",
         "scale": 1.0,
-        "yawOffset": 0.0
+        "yawOffset": 0.0,
+        "offset": [0.0, 0.36, 0.24],
+        "firstPerson": {
+          "enabled": true,
+          "offset": [0.0, 0.45, -0.12],
+          "scale": 0.85,
+          "hiddenBones": ["hull_base", "stack", "radar_mast"],
+          "hiddenSlots": [4, 5]
+        }
       },
       "MEDIUM": {
         "geo": "piranport:geo/rigging/prototype_rigging.geo.json",
         "animation": "piranport:animations/rigging/prototype_rigging.animation.json",
         "texture": "piranport:textures/rigging/prototype_rigging.png",
         "scale": 0.88,
-        "yawOffset": 0.0
+        "yawOffset": 0.0,
+        "offset": [0.0, 0.36, 0.24],
+        "firstPerson": {
+          "enabled": true,
+          "offset": [0.0, 0.44, -0.10],
+          "scale": 0.78,
+          "hiddenBones": ["hull_base", "stack", "radar_mast"],
+          "hiddenSlots": [4]
+        }
       },
       "SMALL": {
         "geo": "piranport:geo/rigging/prototype_rigging.geo.json",
         "animation": "piranport:animations/rigging/prototype_rigging.animation.json",
         "texture": "piranport:textures/rigging/prototype_rigging.png",
         "scale": 0.76,
-        "yawOffset": 0.0
+        "yawOffset": 0.0,
+        "offset": [0.0, 0.36, 0.24],
+        "firstPerson": {
+          "enabled": true,
+          "offset": [0.0, 0.42, -0.08],
+          "scale": 0.68,
+          "hiddenBones": ["hull_base", "stack", "radar_mast"],
+          "hiddenSlots": []
+        }
       }
     },
     "types": {},
@@ -41,5 +65,8 @@
     "models": {
       "piranport:italian_triple_381mm": "piranport:rigging/weapon/italian_triple_381mm"
     }
+  },
+  "characters": {
+    "ships": {}
   }
 }

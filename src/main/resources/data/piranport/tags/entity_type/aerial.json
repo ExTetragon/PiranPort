@@ -1,0 +1,16 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:phantom",
+    "minecraft:ghast",
+    "minecraft:blaze",
+    "minecraft:breeze",
+    "minecraft:ender_dragon",
+    "minecraft:wither",
+    "minecraft:vex",
+    "minecraft:bee",
+    "minecraft:bat",
+    "minecraft:parrot",
+    "minecraft:allay"
+  ]
+}

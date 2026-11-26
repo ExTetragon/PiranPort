@@ -1,6 +1,7 @@
 package com.lex0v0.piranport.client.render.rigging;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.lex0v0.piranport.PiranPort;
@@ -8,6 +9,7 @@ import com.lex0v0.piranport.domain.equipment.EquipmentCategory;
 import com.lex0v0.piranport.domain.equipment.EquipmentDefinition;
 import com.lex0v0.piranport.domain.equipment.EquipmentDefinitions;
 import com.lex0v0.piranport.domain.rigging.RiggingMountLayout;
+import com.lex0v0.piranport.domain.ship.ShipDefinitions;
 import com.lex0v0.piranport.domain.ship.ShipSize;
 import com.lex0v0.piranport.domain.ship.ShipType;
 import com.lex0v0.piranport.logging.ModLog;
@@ -32,7 +34,7 @@ import net.minecraft.util.GsonHelper;
 import net.minecraft.util.profiling.ProfilerFiller;
 import org.jetbrains.annotations.Nullable;
 
-// 客户端舰装视觉资产注册表：支持 visuals.json 资源包覆写与 F3+T 热重载，按资源实际可用性逐级回退。
+// 客户端舰装视觉资产注册表：支持 visuals.json 资源包覆写（含背部偏移、第一人称配置与舰娘本体预留）与 F3+T 热重载。
 public final class RiggingAssetRegistry extends SimplePreparableReloadListener<RiggingAssetRegistry.VisualCatalog> {
     private static final Gson GSON = new Gson();
     private static final ResourceLocation VISUALS_FILE = ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "rigging/visuals.json");
@@ -40,7 +42,12 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
     public static final ResourceLocation DEFAULT_GEO = ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "geo/rigging/prototype_rigging.geo.json");
     public static final ResourceLocation DEFAULT_ANIM = ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "animations/rigging/prototype_rigging.animation.json");
     public static final ResourceLocation DEFAULT_TEX = ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "textures/rigging/prototype_rigging.png");
+    public static final float DEFAULT_BACK_OFFSET_X = 0.0F;
+    public static final float DEFAULT_BACK_OFFSET_Y = 0.36F;
+    public static final float DEFAULT_BACK_OFFSET_Z = 0.24F;
+    public static final String DEFAULT_RIGGING_ANCHOR_BONE = "rigging_anchor";
 
+    private static final Set<String> DEFAULT_FP_HIDDEN_BONES = Set.of("hull_base", "stack", "radar_mast");
     private static final Map<Integer, String> DEFAULT_BONE_MAP = Map.of(
             0, "weapon_0", 1, "weapon_1", 2, "weapon_2",
             3, "weapon_3", 4, "weapon_4", 5, "weapon_5");
@@ -56,6 +63,16 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
     private static final List<ResourceLocation> BUILTIN_WEAPON_MODELS = List.of(
             WEAPON_ITALIAN_381, WEAPON_MAIN_GUN, WEAPON_TORPEDO,
             WEAPON_DEPTH_CHARGE, WEAPON_MISSILE, WEAPON_SECONDARY, WEAPON_AIRCRAFT);
+    private static final Map<EquipmentCategory, ResourceLocation> BUILTIN_WEAPON_CATEGORIES = Map.of(
+            EquipmentCategory.MAIN_GUN, WEAPON_MAIN_GUN,
+            EquipmentCategory.TORPEDO_LAUNCHER, WEAPON_TORPEDO,
+            EquipmentCategory.DEPTH_CHARGE_PROJECTOR, WEAPON_DEPTH_CHARGE,
+            EquipmentCategory.MISSILE_LAUNCHER, WEAPON_MISSILE,
+            EquipmentCategory.SECONDARY_GUN, WEAPON_SECONDARY,
+            EquipmentCategory.FIGHTER, WEAPON_AIRCRAFT,
+            EquipmentCategory.BOMBER, WEAPON_AIRCRAFT,
+            EquipmentCategory.TORPEDO_BOMBER, WEAPON_AIRCRAFT,
+            EquipmentCategory.RECONNAISSANCE_AIRCRAFT, WEAPON_AIRCRAFT);
 
     // 必须位于所有默认常量之后初始化，避免 builtinDefaults() 读取到未初始化的 null 字段。
     public static final RiggingAssetRegistry INSTANCE = new RiggingAssetRegistry();
@@ -74,7 +91,11 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
         Set<ResourceLocation> ids = new LinkedHashSet<>(BUILTIN_WEAPON_MODELS);
         if (resourceManager != null) {
             VisualCatalog loaded = loadCatalog(resourceManager);
-            ids.addAll(loaded.allWeaponModelIds());
+            for (ResourceLocation id : loaded.allWeaponModelIds()) {
+                if (resourceManager.getResource(id.withPath(path -> "models/" + path + ".json")).isPresent()) {
+                    ids.add(id);
+                }
+            }
             Map<ResourceLocation, Resource> discovered = resourceManager.listResources(
                     "models/rigging/weapon", loc -> loc.getPath().endsWith(".json"));
             for (ResourceLocation loc : discovered.keySet()) {
@@ -121,6 +142,15 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
         return null;
     }
 
+    boolean hasCharacterVisuals() {
+        return !this.catalog.characters().isEmpty();
+    }
+
+    public @Nullable CharacterVisualDef resolveCharacter(@Nullable ResourceLocation shipId) {
+        if (shipId == null) return null;
+        return this.catalog.characters().get(shipId);
+    }
+
     public @Nullable ModelResourceLocation resolveWeaponModel(@Nullable ResourceLocation equipmentModelId) {
         return resolveAvailableWeaponModel(equipmentModelId, mrl -> true);
     }
@@ -143,14 +173,16 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
             return null;
         }
         ResourceLocation byCat = current.weaponCategories().get(def.category());
-        if (byCat == null) {
-            return null;
+        if (byCat != null) {
+            ModelResourceLocation catMrl = ModelResourceLocation.standalone(byCat);
+            if (modelAvailable.test(catMrl)) return catMrl;
+            warnMissingAssetOnce(byCat, "weapon model");
         }
-        ModelResourceLocation catMrl = ModelResourceLocation.standalone(byCat);
-        if (modelAvailable.test(catMrl)) {
-            return catMrl;
-        }
-        warnMissingAssetOnce(byCat, "weapon model");
+        ResourceLocation builtin = BUILTIN_WEAPON_CATEGORIES.get(def.category());
+        if (builtin == null || builtin.equals(byCat)) return null;
+        ModelResourceLocation fallback = ModelResourceLocation.standalone(builtin);
+        if (modelAvailable.test(fallback)) return fallback;
+        warnMissingAssetOnce(builtin, "weapon model");
         return null;
     }
 
@@ -179,23 +211,38 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
         Map<ResourceLocation, ResourceLocation> weaponModels = new HashMap<>(defaults.weaponModels());
         Map<EquipmentCategory, ResourceLocation> weaponCategories = new EnumMap<>(EquipmentCategory.class);
         weaponCategories.putAll(defaults.weaponCategories());
+        Map<ResourceLocation, CharacterVisualDef> characters = new HashMap<>(defaults.characters());
 
+        List<JsonObject> hullLayers = new ArrayList<>();
         for (Resource resource : resources) {
             try (BufferedReader reader = resource.openAsReader()) {
                 JsonObject root = GsonHelper.fromJson(GSON, reader, JsonObject.class);
                 if (root == null) continue;
-                parseHulls(root, ships, shipTypes, shipSizes);
+                JsonObject hulls = GsonHelper.getAsJsonObject(root, "hulls", null);
+                if (hulls != null) hullLayers.add(hulls);
                 parseWeapons(root, weaponModels, weaponCategories);
+                parseCharacters(root, characters);
             } catch (Exception ex) {
                 ModLog.warn(ModLog.Event.RIGGING_RENDER, "Failed to parse {}: {}", VISUALS_FILE, ex.getMessage());
             }
         }
+        // 先合成下层默认值，再叠加舰种、舰名；同层始终按资源包优先级覆盖。
+        for (JsonObject hulls : hullLayers) mergeHullSection(hulls, "sizes", shipSizes,
+                id -> parseEnum(ShipSize.class, id), HullVisualDef::defaultForSize);
+        for (JsonObject hulls : hullLayers) mergeHullSection(hulls, "types", shipTypes,
+                id -> parseEnum(ShipType.class, id), type -> shipSizes.get(type.size()));
+        for (JsonObject hulls : hullLayers) mergeHullSection(hulls, "ships", ships,
+                ResourceLocation::tryParse, id -> {
+                    var ship = ShipDefinitions.byId(id);
+                    return ship == null ? null : shipTypes.getOrDefault(ship.type(), shipSizes.get(ship.type().size()));
+                });
         return new VisualCatalog(
                 Map.copyOf(ships),
                 Collections.unmodifiableMap(shipTypes),
                 Collections.unmodifiableMap(shipSizes),
                 Map.copyOf(weaponModels),
-                Collections.unmodifiableMap(weaponCategories));
+                Collections.unmodifiableMap(weaponCategories),
+                Map.copyOf(characters));
     }
 
     @Override
@@ -204,38 +251,21 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
         this.warnedMissingAssets.clear();
     }
 
-    private static void parseHulls(JsonObject root,
-                                   Map<ResourceLocation, HullVisualDef> ships,
-                                   Map<ShipType, HullVisualDef> shipTypes,
-                                   Map<ShipSize, HullVisualDef> shipSizes) {
-        JsonObject hulls = GsonHelper.getAsJsonObject(root, "hulls", null);
-        if (hulls == null) return;
-        JsonObject sizeObj = GsonHelper.getAsJsonObject(hulls, "sizes", null);
-        if (sizeObj != null) {
-            for (var entry : sizeObj.entrySet()) {
-                ShipSize size = parseEnum(ShipSize.class, entry.getKey());
-                if (size != null && entry.getValue().isJsonObject()) {
-                    shipSizes.put(size, parseHullDef(entry.getValue().getAsJsonObject(), HullVisualDef.defaultForSize(size)));
-                }
-            }
-        }
-        JsonObject typeObj = GsonHelper.getAsJsonObject(hulls, "types", null);
-        if (typeObj != null) {
-            for (var entry : typeObj.entrySet()) {
-                ShipType type = parseEnum(ShipType.class, entry.getKey());
-                if (type != null && entry.getValue().isJsonObject()) {
-                    HullVisualDef fallback = shipSizes.getOrDefault(type.size(), HullVisualDef.defaultForSize(type.size()));
-                    shipTypes.put(type, parseHullDef(entry.getValue().getAsJsonObject(), fallback));
-                }
-            }
-        }
-        JsonObject shipObj = GsonHelper.getAsJsonObject(hulls, "ships", null);
-        if (shipObj != null) {
-            for (var entry : shipObj.entrySet()) {
-                ResourceLocation shipId = ResourceLocation.tryParse(entry.getKey());
-                if (shipId != null && entry.getValue().isJsonObject()) {
-                    ships.put(shipId, parseHullDef(entry.getValue().getAsJsonObject(), HullVisualDef.defaultForSize(ShipSize.LARGE)));
-                }
+    private static <K> void mergeHullSection(JsonObject hulls, String section, Map<K, HullVisualDef> target,
+                                            java.util.function.Function<String, K> keyParser,
+                                            java.util.function.Function<K, HullVisualDef> inherited) {
+        JsonElement entries = hulls.get(section);
+        if (entries == null || !entries.isJsonObject()) return;
+        for (var entry : entries.getAsJsonObject().entrySet()) {
+            K key = keyParser.apply(entry.getKey());
+            if (key == null || !entry.getValue().isJsonObject()) continue;
+            HullVisualDef base = target.get(key);
+            if (base == null) base = inherited.apply(key);
+            if (base == null) continue;
+            try {
+                target.put(key, parseHullDef(entry.getValue().getAsJsonObject(), base));
+            } catch (RuntimeException ex) {
+                ModLog.warn(ModLog.Event.RIGGING_RENDER, "Failed to parse {} hull {}: {}", section, entry.getKey(), ex.getMessage());
             }
         }
     }
@@ -246,6 +276,7 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
         ResourceLocation tex = parseLoc(obj, "texture", base.texture());
         float scale = GsonHelper.getAsFloat(obj, "scale", base.scale());
         float yawOffset = GsonHelper.getAsFloat(obj, "yawOffset", base.yawOffset());
+        float[] offset = parseVec3(obj, "offset", base.offsetX(), base.offsetY(), base.offsetZ());
         Map<Integer, String> boneMap = base.boneMap();
         if (obj.has("bones") && obj.get("bones").isJsonObject()) {
             Map<Integer, String> custom = new HashMap<>(base.boneMap());
@@ -260,7 +291,40 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
             }
             boneMap = Map.copyOf(custom);
         }
-        return new HullVisualDef(geo, anim, tex, Math.clamp(scale, 0.25F, 2.5F), yawOffset, boneMap);
+        FirstPersonVisualDef firstPerson = obj.has("firstPerson") && obj.get("firstPerson").isJsonObject()
+                ? parseFirstPersonDef(obj.getAsJsonObject("firstPerson"), base.firstPerson())
+                : base.firstPerson();
+        return new HullVisualDef(geo, anim, tex, Math.clamp(scale, 0.25F, 2.5F), yawOffset,
+                offset[0], offset[1], offset[2], boneMap, firstPerson);
+    }
+
+    private static FirstPersonVisualDef parseFirstPersonDef(JsonObject obj, FirstPersonVisualDef base) {
+        boolean enabled = GsonHelper.getAsBoolean(obj, "enabled", base.enabled());
+        float[] offset = parseVec3(obj, "offset", base.offsetX(), base.offsetY(), base.offsetZ());
+        float scale = Math.clamp(GsonHelper.getAsFloat(obj, "scale", base.scale()), 0.25F, 2.0F);
+        Set<String> hiddenBones = base.hiddenBones();
+        if (obj.has("hiddenBones") && obj.get("hiddenBones").isJsonArray()) {
+            Set<String> parsed = new LinkedHashSet<>();
+            for (JsonElement el : obj.getAsJsonArray("hiddenBones")) {
+                if (el.isJsonPrimitive()) {
+                    String name = el.getAsString().trim();
+                    if (!name.isEmpty()) parsed.add(name);
+                }
+            }
+            hiddenBones = Set.copyOf(parsed);
+        }
+        Set<Integer> hiddenSlots = base.hiddenSlots();
+        if (obj.has("hiddenSlots") && obj.get("hiddenSlots").isJsonArray()) {
+            Set<Integer> parsed = new LinkedHashSet<>();
+            for (JsonElement el : obj.getAsJsonArray("hiddenSlots")) {
+                if (el.isJsonPrimitive() && el.getAsJsonPrimitive().isNumber()) {
+                    int idx = el.getAsInt();
+                    if (idx >= 0 && idx < 6) parsed.add(idx);
+                }
+            }
+            hiddenSlots = Set.copyOf(parsed);
+        }
+        return new FirstPersonVisualDef(enabled, offset[0], offset[1], offset[2], scale, hiddenBones, hiddenSlots);
     }
 
     private static void parseWeapons(JsonObject root,
@@ -290,6 +354,43 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
         }
     }
 
+    private static void parseCharacters(JsonObject root, Map<ResourceLocation, CharacterVisualDef> characters) {
+        JsonObject chars = GsonHelper.getAsJsonObject(root, "characters", null);
+        if (chars == null) return;
+        JsonObject shipObj = GsonHelper.getAsJsonObject(chars, "ships", null);
+        if (shipObj == null) return;
+        for (var entry : shipObj.entrySet()) {
+            ResourceLocation shipId = ResourceLocation.tryParse(entry.getKey());
+            if (shipId == null || !entry.getValue().isJsonObject()) continue;
+            JsonObject obj = entry.getValue().getAsJsonObject();
+            ResourceLocation geo = parsePrimitiveLoc(obj.get("geo"));
+            ResourceLocation tex = parsePrimitiveLoc(obj.get("texture"));
+            if (geo == null || tex == null) continue;
+            ResourceLocation anim = parsePrimitiveLoc(obj.get("animation"));
+            float scale = Math.clamp(GsonHelper.getAsFloat(obj, "scale", 1.0F), 0.25F, 2.5F);
+            String anchor = GsonHelper.getAsString(obj, "riggingAnchorBone", DEFAULT_RIGGING_ANCHOR_BONE);
+            characters.put(shipId, new CharacterVisualDef(geo, anim, tex, scale, anchor));
+        }
+    }
+
+    private static float[] parseVec3(JsonObject obj, String key, float defX, float defY, float defZ) {
+        if (!obj.has(key) || !obj.get(key).isJsonArray()) {
+            return new float[] {defX, defY, defZ};
+        }
+        JsonArray arr = obj.getAsJsonArray(key);
+        if (arr.size() < 3) {
+            return new float[] {defX, defY, defZ};
+        }
+        try {
+            float x = Math.clamp(arr.get(0).getAsFloat(), -4.0F, 4.0F);
+            float y = Math.clamp(arr.get(1).getAsFloat(), -4.0F, 4.0F);
+            float z = Math.clamp(arr.get(2).getAsFloat(), -4.0F, 4.0F);
+            return new float[] {x, y, z};
+        } catch (Exception ex) {
+            return new float[] {defX, defY, defZ};
+        }
+    }
+
     private static ResourceLocation parseLoc(JsonObject obj, String key, ResourceLocation fallback) {
         if (!obj.has(key)) return fallback;
         ResourceLocation parsed = parsePrimitiveLoc(obj.get(key));
@@ -313,13 +414,47 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
         return ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "rigging/weapon/" + name);
     }
 
+    public record FirstPersonVisualDef(
+            boolean enabled,
+            float offsetX,
+            float offsetY,
+            float offsetZ,
+            float scale,
+            Set<String> hiddenBones,
+            Set<Integer> hiddenSlots) {
+
+        public FirstPersonVisualDef {
+            hiddenBones = hiddenBones == null || hiddenBones.isEmpty() ? Set.of() : Set.copyOf(hiddenBones);
+            hiddenSlots = hiddenSlots == null || hiddenSlots.isEmpty() ? Set.of() : Set.copyOf(hiddenSlots);
+        }
+
+        public static FirstPersonVisualDef defaultForSize(ShipSize size) {
+            return switch (size) {
+                case LARGE -> new FirstPersonVisualDef(true, 0.0F, 0.45F, -0.12F, 0.85F, DEFAULT_FP_HIDDEN_BONES, Set.of(4, 5));
+                case MEDIUM -> new FirstPersonVisualDef(true, 0.0F, 0.44F, -0.10F, 0.78F, DEFAULT_FP_HIDDEN_BONES, Set.of(4));
+                case SMALL -> new FirstPersonVisualDef(true, 0.0F, 0.42F, -0.08F, 0.68F, DEFAULT_FP_HIDDEN_BONES, Set.of());
+            };
+        }
+    }
+
+    public record CharacterVisualDef(
+            ResourceLocation geoModel,
+            @Nullable ResourceLocation animation,
+            ResourceLocation texture,
+            float scale,
+            String riggingAnchorBone) {}
+
     public record HullVisualDef(
             ResourceLocation geoModel,
             ResourceLocation animation,
             ResourceLocation texture,
             float scale,
             float yawOffset,
-            Map<Integer, String> boneMap) {
+            float offsetX,
+            float offsetY,
+            float offsetZ,
+            Map<Integer, String> boneMap,
+            FirstPersonVisualDef firstPerson) {
 
         public Map<String, Integer> reverseBoneMap() {
             Map<String, Integer> reverse = new HashMap<>(boneMap.size());
@@ -331,7 +466,9 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
 
         public static HullVisualDef defaultForSize(ShipSize size) {
             return new HullVisualDef(DEFAULT_GEO, DEFAULT_ANIM, DEFAULT_TEX,
-                    RiggingMountLayout.defaultScale(size), 0.0F, DEFAULT_BONE_MAP);
+                    RiggingMountLayout.defaultScale(size), 0.0F,
+                    DEFAULT_BACK_OFFSET_X, DEFAULT_BACK_OFFSET_Y, DEFAULT_BACK_OFFSET_Z,
+                    DEFAULT_BONE_MAP, FirstPersonVisualDef.defaultForSize(size));
         }
     }
 
@@ -340,26 +477,19 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
             Map<ShipType, HullVisualDef> shipTypes,
             Map<ShipSize, HullVisualDef> shipSizes,
             Map<ResourceLocation, ResourceLocation> weaponModels,
-            Map<EquipmentCategory, ResourceLocation> weaponCategories) {
+            Map<EquipmentCategory, ResourceLocation> weaponCategories,
+            Map<ResourceLocation, CharacterVisualDef> characters) {
 
         public static VisualCatalog builtinDefaults() {
             Map<ShipSize, HullVisualDef> sizes = new EnumMap<>(ShipSize.class);
             for (ShipSize size : ShipSize.values()) {
                 sizes.put(size, HullVisualDef.defaultForSize(size));
             }
-            Map<EquipmentCategory, ResourceLocation> cats = new EnumMap<>(EquipmentCategory.class);
-            cats.put(EquipmentCategory.MAIN_GUN, WEAPON_MAIN_GUN);
-            cats.put(EquipmentCategory.TORPEDO_LAUNCHER, WEAPON_TORPEDO);
-            cats.put(EquipmentCategory.DEPTH_CHARGE_PROJECTOR, WEAPON_DEPTH_CHARGE);
-            cats.put(EquipmentCategory.MISSILE_LAUNCHER, WEAPON_MISSILE);
-            cats.put(EquipmentCategory.SECONDARY_GUN, WEAPON_SECONDARY);
-            cats.put(EquipmentCategory.FIGHTER, WEAPON_AIRCRAFT);
-            cats.put(EquipmentCategory.BOMBER, WEAPON_AIRCRAFT);
-            cats.put(EquipmentCategory.TORPEDO_BOMBER, WEAPON_AIRCRAFT);
-            cats.put(EquipmentCategory.RECONNAISSANCE_AIRCRAFT, WEAPON_AIRCRAFT);
+
             Map<ResourceLocation, ResourceLocation> models = Map.of(
                     ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "italian_triple_381mm"), WEAPON_ITALIAN_381);
-            return new VisualCatalog(Map.of(), Map.of(), Collections.unmodifiableMap(sizes), models, Collections.unmodifiableMap(cats));
+            return new VisualCatalog(Map.of(), Map.of(), Collections.unmodifiableMap(sizes),
+                    models, BUILTIN_WEAPON_CATEGORIES, Map.of());
         }
 
         public Set<ResourceLocation> allWeaponModelIds() {

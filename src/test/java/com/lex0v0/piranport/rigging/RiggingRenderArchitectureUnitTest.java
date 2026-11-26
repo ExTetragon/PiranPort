@@ -9,10 +9,12 @@ import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.attachment.CruiseGear;
 import com.lex0v0.piranport.attachment.MuzzleResolver;
 import com.lex0v0.piranport.attachment.PlayerRiggingSummary;
+import com.lex0v0.piranport.client.render.rigging.RenderPassOptions;
 import com.lex0v0.piranport.client.render.rigging.RiggingAnimationState;
 import com.lex0v0.piranport.client.render.rigging.RiggingAssetRegistry;
 import com.lex0v0.piranport.client.render.rigging.RiggingPreviewContext;
 import com.lex0v0.piranport.client.render.rigging.RiggingRenderState;
+import com.lex0v0.piranport.client.render.rigging.ShipgirlBodyReplacementHook;
 import com.lex0v0.piranport.domain.rigging.RiggingMountLayout;
 import com.lex0v0.piranport.domain.rigging.RiggingMountSlot;
 import com.lex0v0.piranport.domain.ship.ShipDefinitions;
@@ -111,6 +113,137 @@ final class RiggingRenderArchitectureUnitTest {
         var catalog = registry.loadCatalog(fakeManager);
         assertEquals(0.88F, catalog.shipSizes().get(ShipSize.MEDIUM).scale(), 1e-5F);
         assertTrue(catalog.shipTypes().isEmpty());
+        // 省略 offset/firstPerson/characters 时自动回退至内置默认值。
+        var mediumDef = catalog.shipSizes().get(ShipSize.MEDIUM);
+        assertEquals(RiggingAssetRegistry.DEFAULT_BACK_OFFSET_Y, mediumDef.offsetY(), 1e-5F);
+        assertTrue(mediumDef.firstPerson().enabled());
+        assertTrue(mediumDef.firstPerson().hiddenBones().contains("hull_base"));
+        assertTrue(catalog.characters().isEmpty());
+    }
+
+    @Test
+    void partialVisualOverridesInheritSizeTypeAndLowerPriorityFields() {
+        var lower = """
+                {"hulls":{"types":{"HEAVY_CRUISER":{"offset":[0.15,0.40,0.25]}},
+                "ships":{"piranport:quincy":{"yawOffset":30}}}}
+                """;
+        var upper = """
+                {"hulls":{"sizes":{"MEDIUM":{"scale":0.91,"firstPerson":{"hiddenSlots":[3]}}},
+                "types":{"HEAVY_CRUISER":{"firstPerson":{"enabled":false}}},
+                "ships":{"piranport:quincy":{"texture":"piranport:textures/rigging/custom.png"}}},
+                "weapons":{"categories":{"MAIN_GUN":"custom:missing"}}}
+                """;
+        var layers = List.of(lower, upper).stream().map(json ->
+                new Resource(null, () -> new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8)))).toList();
+        ResourceManager fakeManager = new ResourceManager() {
+            @Override public java.util.Set<String> getNamespaces() { return java.util.Set.of(PiranPort.MODID, "custom"); }
+            @Override public List<Resource> getResourceStack(ResourceLocation loc) { return layers; }
+            @Override public java.util.Map<ResourceLocation, Resource> listResources(String path, java.util.function.Predicate<ResourceLocation> filter) { return java.util.Map.of(); }
+            @Override public java.util.Map<ResourceLocation, List<Resource>> listResourceStacks(String path, java.util.function.Predicate<ResourceLocation> filter) { return java.util.Map.of(); }
+            @Override public java.util.stream.Stream<net.minecraft.server.packs.PackResources> listPacks() { return java.util.stream.Stream.empty(); }
+            @Override public Optional<Resource> getResource(ResourceLocation loc) { return Optional.empty(); }
+        };
+        var registry = RiggingAssetRegistry.INSTANCE;
+        var catalog = registry.loadCatalog(fakeManager);
+        var cruiser = catalog.ships().get(ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "quincy"));
+        assertEquals(0.91F, cruiser.scale(), 1e-5F);
+        assertEquals(0.15F, cruiser.offsetX(), 1e-5F);
+        assertEquals(30F, cruiser.yawOffset(), 1e-5F);
+        assertEquals("textures/rigging/custom.png", cruiser.texture().getPath());
+        assertFalse(cruiser.firstPerson().enabled());
+        assertEquals(java.util.Set.of(3), cruiser.firstPerson().hiddenSlots());
+        var registered = registry.collectWeaponModelsForBaking(fakeManager);
+        assertFalse(registered.contains(ResourceLocation.fromNamespaceAndPath("custom", "missing")));
+        assertTrue(registered.contains(ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "rigging/weapon/main_gun_default")));
+    }
+
+    @Test
+    void visualsJsonParsesOffsetFirstPersonAndCharactersCleanly() {
+        String sampleJson = """
+                {
+                  "hulls": {
+                    "sizes": {
+                      "LARGE": {
+                        "scale": 1.05,
+                        "offset": [0.1, 0.42, 0.28],
+                        "firstPerson": {
+                          "enabled": true,
+                          "offset": [0.0, 0.50, -0.35],
+                          "scale": 0.80,
+                          "hiddenBones": ["hull_base", "stack"],
+                          "hiddenSlots": [2, 4, 5]
+                        }
+                      }
+                    }
+                  },
+                  "characters": {
+                    "ships": {
+                      "piranport:vittorio_veneto": {
+                        "geo": "piranport:geo/shipgirl/vv.geo.json",
+                        "animation": "piranport:animations/shipgirl/vv.animation.json",
+                        "texture": "piranport:textures/shipgirl/vv.png",
+                        "scale": 0.95,
+                        "riggingAnchorBone": "back_mount"
+                      }
+                    }
+                  }
+                }
+                """;
+        Resource fakeRes = new Resource(null, () -> new ByteArrayInputStream(sampleJson.getBytes(StandardCharsets.UTF_8)));
+        ResourceManager fakeManager = new ResourceManager() {
+            @Override public java.util.Set<String> getNamespaces() { return java.util.Set.of(PiranPort.MODID); }
+            @Override public List<Resource> getResourceStack(ResourceLocation loc) { return List.of(fakeRes); }
+            @Override public java.util.Map<ResourceLocation, Resource> listResources(String path, java.util.function.Predicate<ResourceLocation> filter) { return java.util.Map.of(); }
+            @Override public java.util.Map<ResourceLocation, List<Resource>> listResourceStacks(String path, java.util.function.Predicate<ResourceLocation> filter) { return java.util.Map.of(); }
+            @Override public java.util.stream.Stream<net.minecraft.server.packs.PackResources> listPacks() { return java.util.stream.Stream.empty(); }
+            @Override public Optional<Resource> getResource(ResourceLocation loc) { return Optional.of(fakeRes); }
+        };
+        var catalog = RiggingAssetRegistry.INSTANCE.loadCatalog(fakeManager);
+        var large = catalog.shipSizes().get(ShipSize.LARGE);
+        assertEquals(0.1F, large.offsetX(), 1e-5F);
+        assertEquals(0.42F, large.offsetY(), 1e-5F);
+        assertEquals(0.28F, large.offsetZ(), 1e-5F);
+        assertTrue(large.firstPerson().enabled());
+        assertEquals(-0.35F, large.firstPerson().offsetZ(), 1e-5F);
+        assertEquals(0.80F, large.firstPerson().scale(), 1e-5F);
+        assertEquals(java.util.Set.of("hull_base", "stack"), large.firstPerson().hiddenBones());
+        assertEquals(java.util.Set.of(2, 4, 5), large.firstPerson().hiddenSlots());
+
+        var vvChar = catalog.characters().get(SHIP_BISMARCK);
+        assertNotNull(vvChar);
+        assertEquals("geo/shipgirl/vv.geo.json", vvChar.geoModel().getPath());
+        assertEquals("back_mount", vvChar.riggingAnchorBone());
+        assertEquals(0.95F, vvChar.scale(), 1e-5F);
+    }
+
+    @Test
+    void renderPassOptionsAreImmutableAndBodyHookRespectsCourtesyGates() {
+        var mutableBones = new java.util.HashSet<>(List.of("hull_base"));
+        var mutableSlots = new java.util.HashSet<>(List.of(4, 5));
+        var mutableSubtrees = new java.util.HashSet<>(List.of("arm_left"));
+        RenderPassOptions fp = RenderPassOptions.firstPerson(0.5F, mutableBones, mutableSlots, mutableSubtrees);
+        mutableSubtrees.add("arm_right");
+        assertEquals(java.util.Set.of("arm_left"), fp.hiddenSubtrees());
+        mutableBones.add("arm_left");
+        mutableSlots.add(0);
+        assertEquals(java.util.Set.of("hull_base"), fp.hiddenBoneCubes());
+        assertEquals(java.util.Set.of(4, 5), fp.hiddenWeaponSlots());
+        assertTrue(fp.firstPersonPass());
+        assertFalse(fp.applyCruiseTilt());
+        assertEquals(0.5F, fp.alpha(), 1e-5F);
+
+        RenderPassOptions tp = RenderPassOptions.worldThirdPerson(1.0F, null, 0.0F);
+        assertFalse(tp.firstPersonPass());
+        assertTrue(tp.applyCruiseTilt());
+        assertTrue(tp.hiddenBoneCubes().isEmpty());
+
+        var visibleState = new RiggingRenderState(
+                true, SHIP_BISMARCK, ShipType.BATTLESHIP, ShipSize.LARGE, List.of(), false, CruiseGear.IDLE, false);
+        // 已被 YSM 等上游模组取消或客户端关闭开关或当前目录无角色模型时，均必须返回 null 静默回退。
+        assertEquals(null, ShipgirlBodyReplacementHook.resolveReadyCharacter(true, true, visibleState, id -> true));
+        assertEquals(null, ShipgirlBodyReplacementHook.resolveReadyCharacter(false, false, visibleState, id -> true));
+        assertEquals(null, ShipgirlBodyReplacementHook.resolveReadyCharacter(false, true, visibleState, id -> true));
+        assertEquals(null, ShipgirlBodyReplacementHook.resolveReadyCharacter(false, true, RiggingRenderState.HIDDEN, id -> true));
     }
 
     @Test

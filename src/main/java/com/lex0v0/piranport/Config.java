@@ -26,6 +26,9 @@ public class Config {
     public static final ModConfigSpec.BooleanValue RETAIN_BROKEN_EQUIPMENT;
     public static final ModConfigSpec.BooleanValue ALLOW_QUICK_REPAIR_FROM_PLAYER_INVENTORY;
     public static final ModConfigSpec.BooleanValue ALLOW_DAMAGE_CONTROL_FROM_PLAYER_INVENTORY;
+    public static final ModConfigSpec.BooleanValue SHELL_TERRAIN_DESTRUCTION;
+    public static final ModConfigSpec.DoubleValue PVP_DAMAGE_MULTIPLIER;
+    public static final ModConfigSpec.BooleanValue ALLOW_SECONDARY_SENTRY_IN_NORMAL_FORM;
 
     static {
         // 通用与调试分组。
@@ -148,6 +151,27 @@ public class Config {
                         "Allow damage control consumption from the player inventory after equipment slots. Death prevention is not implemented yet.")
                 .translation("piranport.configuration.allowDamageControlFromPlayerInventory")
                 .define("allowDamageControlFromPlayerInventory", false);
+        BUILDER.pop();
+
+        // 火炮与海战战斗分组。
+        BUILDER.comment("火炮、深弹与副炮战斗配置", "Naval artillery, depth charge, and secondary auto-defense combat settings.")
+                .translation("piranport.configuration.combat")
+                .push("combat");
+        SHELL_TERRAIN_DESTRUCTION = BUILDER
+                .comment("高爆弹与深水炸弹爆炸是否破坏地形方块；默认关闭防止拆家，开启后仍遵守方块抗爆与保护规则",
+                        "Allow HE shell and depth charge explosions to break terrain blocks. Disabled by default to prevent griefing.")
+                .translation("piranport.configuration.shellTerrainDestruction")
+                .define("shellTerrainDestruction", false);
+        PVP_DAMAGE_MULTIPLIER = BUILDER
+                .comment("舰炮与深水炸弹对玩家目标的伤害倍率；用于避免高口径齐射在 PVP 中单发秒杀玩家",
+                        "Damage multiplier applied when naval shells or depth charges hit player targets.")
+                .translation("piranport.configuration.pvpDamageMultiplier")
+                .defineInRange("pvpDamageMultiplier", 0.5, 0.0, 2.0);
+        ALLOW_SECONDARY_SENTRY_IN_NORMAL_FORM = BUILDER
+                .comment("是否允许在常规变身态（未开射控）开启副炮常驻自动近防（哨戒模式）；射控态下副炮默认自动协防",
+                        "Allow secondary guns to automatically fire in non-fire-control transformed state (sentry mode). Secondary guns always assist while fire control is active.")
+                .translation("piranport.configuration.allowSecondarySentryInNormalForm")
+                .define("allowSecondarySentryInNormalForm", false);
         BUILDER.pop();
     }
 

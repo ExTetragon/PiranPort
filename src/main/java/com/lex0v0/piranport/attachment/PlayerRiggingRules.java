@@ -329,6 +329,9 @@ public final class PlayerRiggingRules {
     // 变身期间对武器/设备槽实际写入新件时启动 4s 预热，清空则取消预热并立即刷新瞬态属性。
     private static void onRegionSlotMutated(ServerPlayer player, PlayerRiggingData data, RiggingRegion region, int slot, boolean placedNewItem) {
         if (region != RiggingRegion.WEAPONS && region != RiggingRegion.EQUIPMENT) return;
+        if (region == RiggingRegion.WEAPONS) {
+            data.pendingSalvoShots().removeIf(shot -> shot.slotIndex() == slot);
+        }
         if (!data.transformed()) {
             data.invalidateSnapshot();
             return;

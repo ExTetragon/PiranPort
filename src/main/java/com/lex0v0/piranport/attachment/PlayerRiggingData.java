@@ -1,16 +1,21 @@
 package com.lex0v0.piranport.attachment;
 
+import com.lex0v0.piranport.domain.combat.FireMode;
+import com.lex0v0.piranport.domain.combat.ShellType;
 import com.lex0v0.piranport.domain.ship.ShipStats;
 import com.lex0v0.piranport.item.rigging.RiggingCoreRules;
 import com.lex0v0.piranport.item.rigging.RiggingRegion;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Deque;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 // 玩家舰装数据容器：持久化核心、变身态、冷却截止刻、血量快照与热换装预热截止刻，射控与运行态保持瞬态。
@@ -50,6 +55,21 @@ public final class PlayerRiggingData {
     private double lastTickZ;
     private boolean hasLastTickPos;
 
+    // 模块 5 瞬态战斗状态（不持久化，退变身/退射控按边界清理）。
+    private int selectedWeaponSlot;
+    private ShellType selectedShellType = ShellType.HE;
+    private FireMode fireMode = FireMode.SALVO;
+    private boolean sentryAutoDefense;
+    private final long[] weaponReloadEndTicks = new long[WEAPON_WARMUP_SLOTS];
+    private final long[] secondaryReloadEndTicks = new long[EQUIPMENT_WARMUP_SLOTS];
+    private int rippleNextSlot;
+    private int secondaryScanCounter;
+    private final Deque<QueuedSalvoShot> pendingSalvoShots = new ArrayDeque<>();
+    private final FireControlLockState lockState = new FireControlLockState();
+
+    record QueuedSalvoShot(long fireAtTick, int slotIndex, ShellType shellType,
+                           @Nullable Vec3 fallbackAimPoint, boolean allowFcsLock) {}
+
     private PlayerRiggingData(ItemStack core, boolean transformed, long cooldownEndTick, float savedHealth,
                               List<Long> weaponWarmups, List<Long> equipmentWarmups) {
         this.core = core == null || core.isEmpty() ? ItemStack.EMPTY : core.copy();
@@ -79,6 +99,57 @@ public final class PlayerRiggingData {
     public int fuelSubRemainder() { return fuelSubRemainder; }
     public int aircraftRefuelTickCounter() { return aircraftRefuelTickCounter; }
     public @Nullable ResourceLocation activeCoreShipId() { return activeCoreShipId; }
+    public int selectedWeaponSlot() { return selectedWeaponSlot; }
+    public ShellType selectedShellType() { return selectedShellType; }
+    public FireMode fireMode() { return fireMode; }
+    public boolean sentryAutoDefense() { return sentryAutoDefense; }
+    public FireControlLockState lockState() { return lockState; }
+    public long weaponReloadEndTick(int slot) {
+        return slot >= 0 && slot < WEAPON_WARMUP_SLOTS ? weaponReloadEndTicks[slot] : 0L;
+    }
+    public long[] copyWeaponReloadEndTicks() {
+        return Arrays.copyOf(weaponReloadEndTicks, weaponReloadEndTicks.length);
+    }
+    long secondaryReloadEndTick(int slot) {
+        return slot >= 0 && slot < EQUIPMENT_WARMUP_SLOTS ? secondaryReloadEndTicks[slot] : 0L;
+    }
+    void setWeaponReloadEndTick(int slot, long endTick) {
+        if (slot >= 0 && slot < WEAPON_WARMUP_SLOTS) weaponReloadEndTicks[slot] = Math.max(0L, endTick);
+    }
+    void setSecondaryReloadEndTick(int slot, long endTick) {
+        if (slot >= 0 && slot < EQUIPMENT_WARMUP_SLOTS) secondaryReloadEndTicks[slot] = Math.max(0L, endTick);
+    }
+    void setSelectedWeaponSlot(int slot) {
+        this.selectedWeaponSlot = Math.clamp(slot, 0, WEAPON_WARMUP_SLOTS - 1);
+    }
+    void setSelectedShellType(ShellType type) {
+        this.selectedShellType = type == null ? ShellType.HE : type;
+    }
+    void setFireMode(FireMode mode) {
+        this.fireMode = mode == null ? FireMode.SALVO : mode;
+    }
+    void setSentryAutoDefense(boolean enabled) {
+        this.sentryAutoDefense = enabled;
+    }
+    int rippleNextSlot() { return rippleNextSlot; }
+    void setRippleNextSlot(int slot) { this.rippleNextSlot = Math.floorMod(slot, WEAPON_WARMUP_SLOTS); }
+    int secondaryScanCounter() { return secondaryScanCounter; }
+    void setSecondaryScanCounter(int counter) { this.secondaryScanCounter = Math.max(0, counter); }
+    Deque<QueuedSalvoShot> pendingSalvoShots() { return pendingSalvoShots; }
+    boolean isSlotQueuedInSalvo(int slot) {
+        for (QueuedSalvoShot shot : pendingSalvoShots) {
+            if (shot.slotIndex() == slot) return true;
+        }
+        return false;
+    }
+    void clearCombatTransientState() {
+        Arrays.fill(weaponReloadEndTicks, 0L);
+        Arrays.fill(secondaryReloadEndTicks, 0L);
+        pendingSalvoShots.clear();
+        lockState.clear();
+        rippleNextSlot = 0;
+        secondaryScanCounter = 0;
+    }
 
     public long warmupEndTick(RiggingRegion region, int slot) {
         if (region == RiggingRegion.WEAPONS && slot >= 0 && slot < WEAPON_WARMUP_SLOTS) {
@@ -140,6 +211,7 @@ public final class PlayerRiggingData {
             this.appliedAttributeStats = null;
             this.hasLastTickPos = false;
             clearWarmups();
+            clearCombatTransientState();
         } else {
             this.activeCoreShipId = RiggingCoreRules.definition(this.core).map(ship -> ship.id()).orElse(null);
         }
@@ -154,7 +226,12 @@ public final class PlayerRiggingData {
     }
 
     void setFireControlActive(boolean active) {
-        this.fireControlActive = this.transformed && active;
+        boolean next = this.transformed && active;
+        if (this.fireControlActive && !next) {
+            this.pendingSalvoShots.clear();
+            this.lockState.clear();
+        }
+        this.fireControlActive = next;
     }
 
     void setSurfaceSprinting(boolean sprinting) {

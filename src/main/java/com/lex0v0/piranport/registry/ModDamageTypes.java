@@ -1,0 +1,34 @@
+package com.lex0v0.piranport.registry;
+
+import com.lex0v0.piranport.PiranPort;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageType;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.Level;
+import org.jetbrains.annotations.Nullable;
+
+// 自定义舰炮与深弹伤害类型键（接入 #minecraft:bypasses_cooldown）与对空实体标签。
+public final class ModDamageTypes {
+    public static final ResourceKey<DamageType> NAVAL_SHELL = key("naval_shell");
+    public static final ResourceKey<DamageType> NAVAL_EXPLOSION = key("naval_explosion");
+    public static final ResourceKey<DamageType> DEPTH_CHARGE = key("depth_charge");
+
+    public static final TagKey<EntityType<?>> AERIAL_TARGETS = TagKey.create(
+            Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "aerial"));
+
+    private ModDamageTypes() {}
+
+    private static ResourceKey<DamageType> key(String path) {
+        return ResourceKey.create(Registries.DAMAGE_TYPE, ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, path));
+    }
+
+    public static DamageSource source(Level level, ResourceKey<DamageType> key, @Nullable Entity direct, @Nullable Entity causing) {
+        var holder = level.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(key);
+        return new DamageSource(holder, direct, causing);
+    }
+}

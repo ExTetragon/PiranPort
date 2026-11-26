@@ -1,14 +1,19 @@
 package com.lex0v0.piranport.client.event;
 
+import com.lex0v0.piranport.client.ClientRiggingCache;
 import com.lex0v0.piranport.client.gui.RiggingHudOverlay;
 import com.lex0v0.piranport.client.gui.screens.DevelopmentFactoryScreen;
 import com.lex0v0.piranport.client.gui.screens.RiggingScreen;
 import com.lex0v0.piranport.client.gui.screens.ShipyardScreen;
+import com.lex0v0.piranport.client.render.projectile.DepthChargeRenderer;
+import com.lex0v0.piranport.client.render.projectile.NavalShellRenderer;
 import com.lex0v0.piranport.client.render.rigging.ConditionalCapeLayer;
 import com.lex0v0.piranport.client.render.rigging.PlayerRiggingRenderLayer;
+import com.lex0v0.piranport.client.render.rigging.RiggingAnimationManager;
 import com.lex0v0.piranport.client.render.rigging.RiggingAssetRegistry;
 
 import com.lex0v0.piranport.PiranPort;
+import com.lex0v0.piranport.registry.ModEntityTypes;
 import com.lex0v0.piranport.registry.ModFluids;
 import com.lex0v0.piranport.registry.ModItems;
 import com.lex0v0.piranport.item.rigging.RiggingCoreRules;
@@ -16,10 +21,12 @@ import com.lex0v0.piranport.domain.ship.ShipDefinitions;
 import com.mojang.blaze3d.platform.InputConstants;
 import java.util.List;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.minecraft.client.renderer.item.ItemProperties;
 import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.client.resources.model.ModelResourceLocation;
+import net.minecraft.core.particles.ParticleTypes;
 
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.client.renderer.ItemBlockRenderTypes;
@@ -51,6 +58,14 @@ public final class ModClientEvents {
             "key.piranport.transform_rigging", KeyConflictContext.IN_GAME, KeyModifier.ALT, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_G, "key.categories.piranport");
     public static final KeyMapping TOGGLE_FIRE_CONTROL_KEY = new KeyMapping(
             "key.piranport.toggle_fire_control", KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_R, "key.categories.piranport");
+    public static final KeyMapping CYCLE_SHELL_KEY = new KeyMapping(
+            "key.piranport.cycle_shell", KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_C, "key.categories.piranport");
+    public static final KeyMapping TOGGLE_FIRE_MODE_KEY = new KeyMapping(
+            "key.piranport.toggle_fire_mode", KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_B, "key.categories.piranport");
+    public static final KeyMapping LOCK_TARGET_KEY = new KeyMapping(
+            "key.piranport.lock_target", KeyConflictContext.IN_GAME, InputConstants.Type.MOUSE, GLFW.GLFW_MOUSE_BUTTON_MIDDLE, "key.categories.piranport");
+    public static final KeyMapping TOGGLE_SENTRY_KEY = new KeyMapping(
+            "key.piranport.toggle_sentry", KeyConflictContext.IN_GAME, InputConstants.UNKNOWN, "key.categories.piranport");
     private static final IClientFluidTypeExtensions CRUDE_OIL = new IClientFluidTypeExtensions() {
         @Override
         public ResourceLocation getStillTexture() {
@@ -92,6 +107,8 @@ public final class ModClientEvents {
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerBlockEntityRenderer(com.lex0v0.piranport.registry.ModBlockEntities.FUEL_BARREL.get(),
                 context -> new com.lex0v0.piranport.client.renderer.FuelBarrelRenderer());
+        event.registerEntityRenderer(ModEntityTypes.NAVAL_SHELL.get(), NavalShellRenderer::new);
+        event.registerEntityRenderer(ModEntityTypes.DEPTH_CHARGE.get(), DepthChargeRenderer::new);
     }
 
     @SubscribeEvent
@@ -128,6 +145,10 @@ public final class ModClientEvents {
         event.register(OPEN_RIGGING_KEY);
         event.register(TRANSFORM_RIGGING_KEY);
         event.register(TOGGLE_FIRE_CONTROL_KEY);
+        event.register(CYCLE_SHELL_KEY);
+        event.register(TOGGLE_FIRE_MODE_KEY);
+        event.register(LOCK_TARGET_KEY);
+        event.register(TOGGLE_SENTRY_KEY);
     }
 
     @SubscribeEvent public static void registerGuiLayers(RegisterGuiLayersEvent event) {
@@ -153,7 +174,30 @@ public final class ModClientEvents {
             ItemBlockRenderTypes.setRenderLayer(ModFluids.FLOWING_CRUDE_OIL.get(), RenderType.translucent());
             ItemBlockRenderTypes.setRenderLayer(ModFluids.FUEL_OIL.get(), RenderType.translucent());
             ItemBlockRenderTypes.setRenderLayer(ModFluids.FLOWING_FUEL_OIL.get(), RenderType.translucent());
+            ClientRiggingCache.setFireEffectHandler(ModClientEvents::handleClientFireEffect);
         });
+    }
+
+    private static void handleClientFireEffect(com.lex0v0.piranport.network.payload.RiggingFireEffectPayload effect) {
+        RiggingAnimationManager.triggerRecoil(effect.shooterEntityId(), effect.slotIndex());
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) return;
+        int barrels = Math.clamp(effect.barrels(), 1, 4);
+        var shooter = mc.level.getEntity(effect.shooterEntityId());
+        double yawRad = shooter != null ? Math.toRadians(shooter.getYHeadRot()) : 0.0;
+        double rightX = Math.cos(yawRad);
+        double rightZ = Math.sin(yawRad);
+        var rand = mc.level.random;
+        for (int i = 0; i < barrels; i++) {
+            double spread = (i - (barrels - 1) * 0.5) * 0.14;
+            double x = effect.muzzleX() + rightX * spread;
+            double y = effect.muzzleY();
+            double z = effect.muzzleZ() + rightZ * spread;
+            mc.level.addParticle(effect.depthCharge() ? ParticleTypes.CLOUD : ParticleTypes.FLAME,
+                    x, y, z, (rand.nextDouble() - 0.5) * 0.08, (rand.nextDouble() - 0.5) * 0.06, (rand.nextDouble() - 0.5) * 0.08);
+            mc.level.addParticle(ParticleTypes.SMOKE, x, y, z,
+                    (rand.nextDouble() - 0.5) * 0.05, 0.04, (rand.nextDouble() - 0.5) * 0.05);
+        }
     }
 
     @SubscribeEvent

@@ -5,19 +5,17 @@ import org.joml.Matrix3fc;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 
-// 计算游泳态舰载机甲板在父空间的水平补偿旋转，保持挂点枢轴不动。
+// 计算舰载机甲板在父空间的水平补偿旋转，保持挂点枢轴不动并抵消游泳/潜行/航行倾角。
 final class RiggingDeckPose {
     private RiggingDeckPose() {}
 
-    static Matrix3f levelingRotation(Matrix4fc playerPose, float swimPitch, float swimAmount,
+    static Matrix3f levelingRotation(Matrix4fc playerPose, float swimPitch,
                                       float bodyX, float bodyY, float bodyZ, float tilt) {
         Matrix3f base = new Matrix3f(playerPose);
         Matrix3f tiltedBody = new Matrix3f().rotationZYX(bodyZ, bodyY, bodyX + tilt);
-        float retained = 1.0F - swimAmount;
-        // 原版先绕 X 旋转再应用 scale(-1, -1, 1)，在镜像后用同号角度抵消。
-        // 在父空间修正躯干俯仰和横滚，不改变后续的视觉偏航与挂点骨骼。
+        // 原版先绕 X 旋转再应用 scale(-1, -1, 1)，在镜像后用同号角度抵消；仅保留水平偏航使甲板始终水平。
         return new Matrix3f(base).rotateX(swimPitch)
-                .rotateZYX(bodyZ * retained, bodyY, (bodyX + tilt) * retained)
+                .rotateY(bodyY)
                 .mul(tiltedBody.transpose())
                 .mul(base.invert());
     }

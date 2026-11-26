@@ -1,14 +1,17 @@
 package com.lex0v0.piranport.client;
 
 import com.lex0v0.piranport.attachment.PlayerRiggingSummary;
+import com.lex0v0.piranport.network.payload.RiggingFireEffectPayload;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 
 // 纯数据结构客户端缓存，不引用客户端渲染类，避免专服载荷注册加载客户端依赖。
 public final class ClientRiggingCache {
     private static volatile PlayerRiggingSummary.SelfSummary self = PlayerRiggingSummary.SelfSummary.EMPTY;
     private static volatile byte lastMenuTab = 0;
     private static final Map<Integer, PlayerRiggingSummary.AppearanceSnapshot> APPEARANCES = new ConcurrentHashMap<>();
+    private static volatile Consumer<RiggingFireEffectPayload> fireEffectHandler;
 
     private ClientRiggingCache() {}
 
@@ -47,6 +50,17 @@ public final class ClientRiggingCache {
 
     public static void clearAppearances() {
         APPEARANCES.clear();
+    }
+
+    public static void setFireEffectHandler(Consumer<RiggingFireEffectPayload> handler) {
+        fireEffectHandler = handler;
+    }
+
+    public static void dispatchFireEffect(RiggingFireEffectPayload event) {
+        Consumer<RiggingFireEffectPayload> handler = fireEffectHandler;
+        if (handler != null && event != null) {
+            handler.accept(event);
+        }
     }
 
     public static void clear() {

@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    "piranport:naval_shell",
+    "piranport:naval_explosion",
+    "piranport:depth_charge"
+  ]
+}
