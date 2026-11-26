@@ -4,6 +4,9 @@ import com.lex0v0.piranport.client.gui.RiggingHudOverlay;
 import com.lex0v0.piranport.client.gui.screens.DevelopmentFactoryScreen;
 import com.lex0v0.piranport.client.gui.screens.RiggingScreen;
 import com.lex0v0.piranport.client.gui.screens.ShipyardScreen;
+import com.lex0v0.piranport.client.render.rigging.ConditionalCapeLayer;
+import com.lex0v0.piranport.client.render.rigging.PlayerRiggingRenderLayer;
+import com.lex0v0.piranport.client.render.rigging.RiggingAssetRegistry;
 
 import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.registry.ModFluids;
@@ -11,8 +14,12 @@ import com.lex0v0.piranport.registry.ModItems;
 import com.lex0v0.piranport.item.rigging.RiggingCoreRules;
 import com.lex0v0.piranport.domain.ship.ShipDefinitions;
 import com.mojang.blaze3d.platform.InputConstants;
+import java.util.List;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.minecraft.client.renderer.item.ItemProperties;
+import net.minecraft.client.resources.PlayerSkin;
+import net.minecraft.client.resources.model.ModelResourceLocation;
 
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.client.renderer.ItemBlockRenderTypes;
@@ -21,6 +28,9 @@ import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.ModelEvent;
+import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
@@ -79,9 +89,33 @@ public final class ModClientEvents {
     private ModClientEvents() {
     }
     @SubscribeEvent
-    public static void registerRenderers(net.neoforged.neoforge.client.event.EntityRenderersEvent.RegisterRenderers event) {
+    public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerBlockEntityRenderer(com.lex0v0.piranport.registry.ModBlockEntities.FUEL_BARREL.get(),
                 context -> new com.lex0v0.piranport.client.renderer.FuelBarrelRenderer());
+    }
+
+    @SubscribeEvent
+    public static void addPlayerLayers(EntityRenderersEvent.AddLayers event) {
+        for (PlayerSkin.Model skin : List.of(PlayerSkin.Model.WIDE, PlayerSkin.Model.SLIM)) {
+            if (event.getSkin(skin) instanceof PlayerRenderer playerRenderer) {
+                playerRenderer.addLayer(new PlayerRiggingRenderLayer(playerRenderer));
+                ConditionalCapeLayer.wrapPlayerCapeLayer(playerRenderer);
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void registerClientReloadListeners(RegisterClientReloadListenersEvent event) {
+        event.registerReloadListener(RiggingAssetRegistry.INSTANCE);
+    }
+
+    @SubscribeEvent
+    public static void registerAdditionalModels(ModelEvent.RegisterAdditional event) {
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        var resourceManager = mc != null ? mc.getResourceManager() : null;
+        for (ResourceLocation modelId : RiggingAssetRegistry.INSTANCE.collectWeaponModelsForBaking(resourceManager)) {
+            event.register(ModelResourceLocation.standalone(modelId));
+        }
     }
     @SubscribeEvent public static void registerScreens(RegisterMenuScreensEvent event) {
         event.register(ModMenus.SHIPYARD.get(), ShipyardScreen::new);

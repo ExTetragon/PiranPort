@@ -1,0 +1,45 @@
+{
+  "hulls": {
+    "sizes": {
+      "LARGE": {
+        "geo": "piranport:geo/rigging/prototype_rigging.geo.json",
+        "animation": "piranport:animations/rigging/prototype_rigging.animation.json",
+        "texture": "piranport:textures/rigging/prototype_rigging.png",
+        "scale": 1.0,
+        "yawOffset": 0.0
+      },
+      "MEDIUM": {
+        "geo": "piranport:geo/rigging/prototype_rigging.geo.json",
+        "animation": "piranport:animations/rigging/prototype_rigging.animation.json",
+        "texture": "piranport:textures/rigging/prototype_rigging.png",
+        "scale": 0.88,
+        "yawOffset": 0.0
+      },
+      "SMALL": {
+        "geo": "piranport:geo/rigging/prototype_rigging.geo.json",
+        "animation": "piranport:animations/rigging/prototype_rigging.animation.json",
+        "texture": "piranport:textures/rigging/prototype_rigging.png",
+        "scale": 0.76,
+        "yawOffset": 0.0
+      }
+    },
+    "types": {},
+    "ships": {}
+  },
+  "weapons": {
+    "categories": {
+      "MAIN_GUN": "piranport:rigging/weapon/main_gun_default",
+      "TORPEDO_LAUNCHER": "piranport:rigging/weapon/torpedo_launcher_default",
+      "DEPTH_CHARGE_PROJECTOR": "piranport:rigging/weapon/depth_charge_projector_default",
+      "MISSILE_LAUNCHER": "piranport:rigging/weapon/missile_launcher_default",
+      "SECONDARY_GUN": "piranport:rigging/weapon/secondary_gun_default",
+      "FIGHTER": "piranport:rigging/weapon/aircraft_rack_default",
+      "BOMBER": "piranport:rigging/weapon/aircraft_rack_default",
+      "TORPEDO_BOMBER": "piranport:rigging/weapon/aircraft_rack_default",
+      "RECONNAISSANCE_AIRCRAFT": "piranport:rigging/weapon/aircraft_rack_default"
+    },
+    "models": {
+      "piranport:italian_triple_381mm": "piranport:rigging/weapon/italian_triple_381mm"
+    }
+  }
+}

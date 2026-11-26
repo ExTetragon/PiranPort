@@ -125,6 +125,17 @@ class PiranPortArchitectureTest {
                 .check(mainClasses);
     }
 
+    // R7：GeckoLib 依赖严格收口在 client.render 子包内，防止渲染依赖泄漏至服务端或通用层。
+    @Test
+    void geckolibShouldOnlyBeUsedInClientRenderPackage() {
+        noClasses()
+                .that().resideInAPackage(ROOT_PACKAGE + "..")
+                .and().resideOutsideOfPackage("..client.render..")
+                .should().dependOnClassesThat().resideInAPackage("software.bernie.geckolib..")
+                .because("GeckoLib 仅允许在 client.render 包中使用，避免污染通用与服务端路径")
+                .check(mainClasses);
+    }
+
     // 反例自测：确保自定义标准流检查规则真实生效，不会退化为永远通过的空规则。
     @Test
     void standardStreamRuleDetectsDirectSystemOut() {

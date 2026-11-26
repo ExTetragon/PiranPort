@@ -3,6 +3,9 @@ package com.lex0v0.piranport.client.gui.screens;
 import com.lex0v0.piranport.blockentity.ShipyardBlockEntity;
 import com.lex0v0.piranport.blockentity.manufacturing.ManufacturingBlockEntity;
 import com.lex0v0.piranport.blockentity.shipyard.ShipyardFilter;
+import com.lex0v0.piranport.client.ClientConfig;
+import com.lex0v0.piranport.client.render.rigging.RiggingPreviewContext;
+import com.lex0v0.piranport.client.render.rigging.RiggingRenderState;
 import com.lex0v0.piranport.domain.ship.ShipDefinition;
 import com.lex0v0.piranport.domain.ship.ShipDefinitions;
 import com.lex0v0.piranport.item.rigging.RiggingCoreRules;
@@ -10,11 +13,16 @@ import com.lex0v0.piranport.menu.ShipyardMenu;
 import com.lex0v0.piranport.recipe.ShipyardRecipe;
 import com.lex0v0.piranport.text.ClassificationText;
 import java.util.List;
+import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Inventory;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
 // 船坞界面：未选择时显示玩家模型，舰船预览为默认剪影，三个页签中强化与改造锁定。
 public final class ShipyardScreen extends ManufacturingScreen<ShipyardMenu, ShipDefinition, ShipyardFilter, ShipyardFilterDialog> {
@@ -44,17 +52,71 @@ public final class ShipyardScreen extends ManufacturingScreen<ShipyardMenu, Ship
     }
 
     @Override protected void drawPreview(GuiGraphics g, ShipDefinition preview, int mouseX, int mouseY) {
+        if (minecraft != null && minecraft.player != null) {
+            float scale = screenScale();
+            int sx1 = Math.round((leftPos + 10) * scale);
+            int sy1 = Math.round((topPos + 26) * scale);
+            int sx2 = Math.round((leftPos + 66) * scale);
+            int sy2 = Math.round((topPos + 108) * scale);
+            int entitySize = Math.max(8, Math.round((preview == null ? 32 : 24) * scale));
+            g.pose().pushPose();
+            try {
+                g.pose().scale(1.0F / scale, 1.0F / scale, 1.0F);
+                if (preview == null) {
+                    RiggingPreviewContext.withPreview(RiggingRenderState.HIDDEN, () ->
+                            InventoryScreen.renderEntityInInventoryFollowsMouse(g, sx1, sy1, sx2, sy2,
+                                    entitySize, 0.0625F, rawMouseX(), rawMouseY(), minecraft.player));
+                } else {
+                    RiggingRenderState state = RiggingRenderState.forShipyardPreview(preview);
+                    RiggingPreviewContext.withPreview(state, () -> {
+                        if (ClientConfig.AUTO_ROTATE_SHIPYARD_PREVIEW.get()) {
+                            renderAutoRotatingPreview(g, sx1, sy1, sx2, sy2, entitySize, minecraft.player);
+                        } else {
+                            InventoryScreen.renderEntityInInventoryFollowsMouse(g, sx1, sy1, sx2, sy2,
+                                    entitySize, 0.0625F, rawMouseX(), rawMouseY(), minecraft.player);
+                        }
+                    });
+                }
+            } finally {
+                g.pose().popPose();
+            }
+        }
         if (preview == null) {
-            InventoryScreen.renderEntityInInventoryFollowsMouse(g, leftPos + 10, topPos + 26, leftPos + 66, topPos + 108,
-                    32, .0625f, mouseX, mouseY, minecraft.player);
             return;
         }
-        int x = leftPos + 22, y = topPos + 38;
-        g.fill(x + 9, y, x + 22, y + 14, 0xffa3b1b9); g.fill(x + 7, y + 15, x + 24, y + 40, 0xff899ba5);
-        g.fill(x, y + 15, x + 6, y + 39, 0xff748892); g.fill(x + 25, y + 15, x + 31, y + 39, 0xff748892);
-        g.fill(x + 8, y + 41, x + 15, y + 64, 0xff6e838f); g.fill(x + 17, y + 41, x + 24, y + 64, 0xff6e838f);
         center(g, name(preview, "", 60), 38, 116, WHITE);
         center(g, Component.literal(shorten(ClassificationText.ship(preview).getString(), 64)), 38, 128, MUTED);
+    }
+
+    private static void renderAutoRotatingPreview(GuiGraphics g, int x1, int y1, int x2, int y2, int size, LivingEntity entity) {
+        float cx = (x1 + x2) * 0.5F;
+        float cy = (y1 + y2) * 0.5F;
+        float yawRad = ((Util.getMillis() % 11250L) / 11250.0F) * Mth.TWO_PI;
+        Quaternionf pose = new Quaternionf().rotateZ(Mth.PI).rotateX(8.0F * Mth.DEG_TO_RAD).rotateY(yawRad);
+        Quaternionf cam = new Quaternionf().rotateX(8.0F * Mth.DEG_TO_RAD);
+        float oldBody = entity.yBodyRot;
+        float oldYaw = entity.getYRot();
+        float oldPitch = entity.getXRot();
+        float oldHeadO = entity.yHeadRotO;
+        float oldHead = entity.yHeadRot;
+        entity.yBodyRot = 180.0F;
+        entity.setYRot(180.0F);
+        entity.setXRot(0.0F);
+        entity.yHeadRot = 180.0F;
+        entity.yHeadRotO = 180.0F;
+        g.enableScissor(x1, y1, x2, y2);
+        try {
+            float entityScale = entity.getScale();
+            Vector3f translation = new Vector3f(0.0F, entity.getBbHeight() * 0.5F + 0.0625F * entityScale, 0.0F);
+            InventoryScreen.renderEntityInInventory(g, cx, cy, size / entityScale, translation, pose, cam, entity);
+        } finally {
+            g.disableScissor();
+            entity.yBodyRot = oldBody;
+            entity.setYRot(oldYaw);
+            entity.setXRot(oldPitch);
+            entity.yHeadRotO = oldHeadO;
+            entity.yHeadRot = oldHead;
+        }
     }
 
     @Override protected void drawListIcon(GuiGraphics g, ShipDefinition ship, int x, int y, boolean available) {

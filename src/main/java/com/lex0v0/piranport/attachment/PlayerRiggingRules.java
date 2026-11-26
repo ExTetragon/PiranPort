@@ -490,6 +490,7 @@ public final class PlayerRiggingRules {
         if (data.fireControlActive() == active) return true;
         data.setFireControlActive(active);
         PlayerRiggingNetworking.syncSelfImmediate(player);
+        PlayerRiggingNetworking.syncAppearanceToTracking(player);
         return true;
     }
 

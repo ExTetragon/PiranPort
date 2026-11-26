@@ -4,7 +4,7 @@ license="GPL-3.0"
 
 [[mods]]
 modId="piranport"
-version="0.2.2"
+version="0.2.3"
 displayName="PiranPort"
 logoFile="piranport.png"
 authors="lex0v0"
@@ -34,3 +34,11 @@ description='''
     versionRange="[1.21.1]"
     ordering="NONE"
     side="BOTH"
+
+# 舰装骨骼渲染使用 GeckoLib 4（4.8.1+ 网络通道可选，兼容全部 4.9.x 补丁并封顶 5.0）。
+[[dependencies.piranport]]
+    modId="geckolib"
+    type="required"
+    versionRange="[4.9.0,5.0)"
+    ordering="AFTER"
+    side="CLIENT"

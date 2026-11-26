@@ -81,17 +81,28 @@ public final class PlayerRiggingSummary {
     public record AppearanceSnapshot(
             boolean transformed,
             Optional<ResourceLocation> shipId,
-            List<Optional<ResourceLocation>> weaponModels) {
-        public static final AppearanceSnapshot EMPTY = new AppearanceSnapshot(false, Optional.empty(), List.of());
+            List<Optional<ResourceLocation>> weaponModels,
+            boolean fireControlActive,
+            CruiseGear cruiseGear) {
+        public static final AppearanceSnapshot EMPTY = new AppearanceSnapshot(
+                false, Optional.empty(), List.of(), false, CruiseGear.IDLE);
 
         public AppearanceSnapshot {
             if (weaponModels.size() > MAX_VISIBLE_WEAPONS)
                 throw new IllegalArgumentException("Visible weapon slots exceed limit: " + weaponModels.size());
             weaponModels = List.copyOf(weaponModels);
+            fireControlActive = transformed && fireControlActive;
+            cruiseGear = transformed && cruiseGear != null ? cruiseGear : CruiseGear.IDLE;
+        }
+
+        public AppearanceSnapshot(boolean transformed, Optional<ResourceLocation> shipId,
+                                  List<Optional<ResourceLocation>> weaponModels) {
+            this(transformed, shipId, weaponModels, false, CruiseGear.IDLE);
         }
 
         public boolean isEmpty() {
-            return !transformed && shipId.isEmpty() && weaponModels.isEmpty();
+            return !transformed && shipId.isEmpty() && weaponModels.isEmpty() && !fireControlActive
+                    && cruiseGear == CruiseGear.IDLE;
         }
 
         public static AppearanceSnapshot from(PlayerRiggingData data) {
@@ -106,7 +117,8 @@ public final class PlayerRiggingSummary {
                 ItemStack stack = slot < weapons.getSlots() ? weapons.getStackInSlot(slot) : ItemStack.EMPTY;
                 models.add(EquipmentRules.definition(stack).map(EquipmentDefinition::id));
             }
-            return new AppearanceSnapshot(data.transformed(), Optional.of(ship.get().id()), models);
+            return new AppearanceSnapshot(data.transformed(), Optional.of(ship.get().id()), models,
+                    data.fireControlActive(), data.cruiseGear());
         }
     }
 }

@@ -19,6 +19,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.vehicle.Boat;
 import net.minecraft.world.level.GameType;
 import net.neoforged.neoforge.common.EffectCures;
 
@@ -113,6 +114,11 @@ public final class RiggingTransformRules {
         if (!creative) {
             long cd = cooldownDurationTicks();
             data.setCooldownEndTick(cd > 0L ? now + cd : 0L);
+        }
+        // 舰娘本身即舰船：在船上进入变身时立即脱离船只并提示。
+        if (player.getVehicle() instanceof Boat) {
+            player.stopRiding();
+            player.displayClientMessage(Component.translatable("message.piranport.rigging.cannot_ride_boat"), true);
         }
         // 进入变身仅抬高属性上限，不增加当前生命值。
         PlayerRiggingRules.policy().syncTransientAttributes(player, data);
@@ -236,6 +242,10 @@ public final class RiggingTransformRules {
             exitTransformed(player, ExitReason.SPECTATOR);
             return;
         }
+        // 兜底外部指令或模组强行将变身态舰娘放入船只的情况。
+        if (player.getVehicle() instanceof Boat) {
+            player.stopRiding();
+        }
         if (!verifyCoreIntegrity(player)) return;
 
         long now = PlayerRiggingRules.overworldGameTime(player);
@@ -300,6 +310,7 @@ public final class RiggingTransformRules {
             player.setData(ModAttachments.PLAYER_RIGGING, data);
             if (gearChanged) {
                 PlayerRiggingNetworking.syncSelfImmediate(player);
+                PlayerRiggingNetworking.syncAppearanceToTracking(player);
             } else {
                 PlayerRiggingNetworking.syncSelfThrottled(player);
             }

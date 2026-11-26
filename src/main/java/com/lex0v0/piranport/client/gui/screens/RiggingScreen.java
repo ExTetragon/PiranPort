@@ -5,10 +5,13 @@ import com.lex0v0.piranport.attachment.PlayerRiggingSummary;
 import com.lex0v0.piranport.client.ClientRiggingCache;
 import com.lex0v0.piranport.client.event.ModClientEvents;
 import com.lex0v0.piranport.client.gui.ManufacturingGuiStyle;
+import com.lex0v0.piranport.client.render.rigging.RiggingPreviewContext;
+import com.lex0v0.piranport.client.render.rigging.RiggingRenderState;
 import com.lex0v0.piranport.domain.ship.ShipDefinition;
 import com.lex0v0.piranport.domain.ship.ShipDefinitions;
 import com.lex0v0.piranport.domain.ship.ShipSize;
 import com.lex0v0.piranport.item.RiggingCoreItem;
+import com.lex0v0.piranport.item.equipment.EquipmentRules;
 import com.lex0v0.piranport.item.rigging.RiggingCoreRules;
 import com.lex0v0.piranport.item.rigging.RiggingProficiency;
 import com.lex0v0.piranport.item.rigging.RiggingRegion;
@@ -21,6 +24,7 @@ import java.text.DecimalFormatSymbols;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -152,12 +156,21 @@ public final class RiggingScreen extends AbstractContainerScreen<RiggingMenu> {
             int sy1 = Math.round((topPos + 26) * screenScale);
             int sx2 = Math.round((leftPos + 73) * screenScale);
             int sy2 = Math.round((topPos + 116) * screenScale);
-            int entitySize = Math.max(8, Math.round(34 * screenScale));
+            int entitySize = Math.max(8, Math.round(26 * screenScale));
+            List<Optional<ResourceLocation>> slotModels = new ArrayList<>(RiggingMenu.WEAPONS_COUNT);
+            for (int i = 0; i < RiggingMenu.WEAPONS_COUNT; i++) {
+                slotModels.add(EquipmentRules.definition(menu.getSlot(RiggingMenu.WEAPONS_START + i).getItem())
+                        .map(def -> def.id()));
+            }
+            RiggingRenderState previewState = RiggingRenderState.forRiggingMenu(summary, slotModels);
             g.pose().pushPose();
-            g.pose().scale(1.0F / screenScale, 1.0F / screenScale, 1.0F);
-            InventoryScreen.renderEntityInInventoryFollowsMouse(
-                    g, sx1, sy1, sx2, sy2, entitySize, 0.0625F, rawMouseX, rawMouseY, minecraft.player);
-            g.pose().popPose();
+            try {
+                g.pose().scale(1.0F / screenScale, 1.0F / screenScale, 1.0F);
+                RiggingPreviewContext.withPreview(previewState, () -> InventoryScreen.renderEntityInInventoryFollowsMouse(
+                        g, sx1, sy1, sx2, sy2, entitySize, 0.0625F, rawMouseX, rawMouseY, minecraft.player));
+            } finally {
+                g.pose().popPose();
+            }
         }
 
         // 身份与属性摘要凹框。

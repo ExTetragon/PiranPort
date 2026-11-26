@@ -6,14 +6,17 @@ import com.lex0v0.piranport.attachment.PlayerRiggingRules;
 import com.lex0v0.piranport.attachment.RiggingTransformRules;
 import com.lex0v0.piranport.logging.ModLog;
 import com.lex0v0.piranport.network.PlayerRiggingNetworking;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.vehicle.Boat;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameRules;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.EntityMountEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
@@ -30,15 +33,17 @@ public final class PlayerRiggingEvents {
         if (!(event.getEntity() instanceof ServerPlayer player) || !PlayerRiggingRules.isEligiblePlayer(player)) return;
         if (!PlayerRiggingRules.hasData(player)) return;
         if (player.isSpectator()) {
-            PlayerRiggingRules.forceExitTransformed(player, "death_spectator", false);
+            PlayerRiggingRules.forceExitTransformed(player, "death_spectator", true);
             return;
         }
         boolean keepInventory = player.level().getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY);
         if (keepInventory) {
-            PlayerRiggingRules.forceExitTransformed(player, "death_keep_inventory", false);
+            PlayerRiggingRules.forceExitTransformed(player, "death_keep_inventory", true);
             return;
         }
         ItemStack dropped = PlayerRiggingRules.forceExtractCoreForDeathDrop(player);
+        PlayerRiggingNetworking.syncSelfImmediate(player);
+        PlayerRiggingNetworking.syncAppearanceToTracking(player);
         if (dropped.isEmpty()) return;
         ItemEntity item = new ItemEntity(player.level(), player.getX(), player.getY(), player.getZ(), dropped);
         item.setUnlimitedLifetime();
@@ -120,6 +125,18 @@ public final class PlayerRiggingEvents {
     public static void onPlayerChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
         if (event.getEntity() instanceof ServerPlayer player && PlayerRiggingRules.isEligiblePlayer(player)) {
             PlayerRiggingRules.reconcilePlayerState(player, true, true, false, PlayerRiggingData.NO_SAVED_HEALTH);
+        }
+    }
+
+    // 变身态舰娘禁止乘坐船只（含运输船），并在动作栏提示。
+    @SubscribeEvent
+    public static void onEntityMount(EntityMountEvent event) {
+        if (!event.isMounting()) return;
+        if (event.getEntityBeingMounted() instanceof Boat
+                && event.getEntityMounting() instanceof ServerPlayer player
+                && PlayerRiggingRules.isTransformed(player)) {
+            event.setCanceled(true);
+            player.displayClientMessage(Component.translatable("message.piranport.rigging.cannot_ride_boat"), true);
         }
     }
 

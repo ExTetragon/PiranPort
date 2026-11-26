@@ -1,6 +1,7 @@
 package com.lex0v0.piranport.network.payload;
 
 import com.lex0v0.piranport.PiranPort;
+import com.lex0v0.piranport.attachment.CruiseGear;
 import com.lex0v0.piranport.attachment.PlayerRiggingSummary;
 import java.util.ArrayList;
 import java.util.List;
@@ -29,7 +30,14 @@ public record RiggingAppearanceSyncPayload(int entityId, PlayerRiggingSummary.Ap
             for (int i = 0; i < count; i++) {
                 weapons.add(buf.readBoolean() ? Optional.of(buf.readResourceLocation()) : Optional.empty());
             }
-            return new RiggingAppearanceSyncPayload(entityId, new PlayerRiggingSummary.AppearanceSnapshot(transformed, shipId, weapons));
+            boolean fireControlActive = buf.readBoolean();
+            int gearOrd = buf.readByte();
+            CruiseGear[] gears = CruiseGear.values();
+            if (gearOrd < 0 || gearOrd >= gears.length) {
+                throw new IllegalArgumentException("Invalid cruise gear ordinal: " + gearOrd);
+            }
+            return new RiggingAppearanceSyncPayload(entityId,
+                    new PlayerRiggingSummary.AppearanceSnapshot(transformed, shipId, weapons, fireControlActive, gears[gearOrd]));
         }
 
         @Override
@@ -44,6 +52,8 @@ public record RiggingAppearanceSyncPayload(int entityId, PlayerRiggingSummary.Ap
                 buf.writeBoolean(model.isPresent());
                 model.ifPresent(buf::writeResourceLocation);
             }
+            buf.writeBoolean(a.fireControlActive());
+            buf.writeByte(a.cruiseGear().ordinal());
         }
     };
 

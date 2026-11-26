@@ -47,6 +47,7 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
     private UUID confirmation;
     private int confirmationWidth, confirmationButtonY;
     private float screenScale = 1;
+    private int rawMouseX, rawMouseY;
     private boolean draggingScrollbar;
     private boolean focusReturnOnNextTick;
 
@@ -255,7 +256,13 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
         if (task != null) center(g, name(task, job() != null ? "building" : "pending", 128), dx(276), 110, WHITE);
     }
 
+    protected final float screenScale() { return screenScale; }
+    protected final int rawMouseX() { return rawMouseX; }
+    protected final int rawMouseY() { return rawMouseY; }
+
     @Override public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        this.rawMouseX = mouseX;
+        this.rawMouseY = mouseY;
         int mx = (int) (mouseX / screenScale), my = (int) (mouseY / screenScale);
         g.pose().pushPose(); g.pose().scale(screenScale, screenScale, 1);
         super.render(g, mx, my, partialTick);

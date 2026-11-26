@@ -33,7 +33,7 @@ public final class PlayerRiggingNetworking {
 
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("2");
+        var registrar = event.registrar("3");
         registrar.playToClient(RiggingSelfSyncPayload.TYPE, RiggingSelfSyncPayload.STREAM_CODEC, (payload, context) ->
                 context.enqueueWork(() -> ClientRiggingCache.updateSelf(payload.summary())));
         registrar.playToClient(RiggingAppearanceSyncPayload.TYPE, RiggingAppearanceSyncPayload.STREAM_CODEC, (payload, context) ->
@@ -140,12 +140,15 @@ public final class PlayerRiggingNetworking {
         return viewers != null && viewers.contains(viewerId);
     }
 
-    // 逐观察者检查接收连接通道，避免以目标玩家连接误判或因单个观察者无通道抛出异常。
+    // 向本人与全部观察者推送精简外观快照，确保第三人称本人与远程玩家走完全一致的渲染数据源。
     public static void syncAppearanceToTracking(ServerPlayer target) {
         if (!PlayerRiggingRules.isEligiblePlayer(target) || target.level().isClientSide || target.server == null) return;
+        var payload = new RiggingAppearanceSyncPayload(target.getId(), PlayerRiggingRules.appearance(target));
+        if (canSend(target, RiggingAppearanceSyncPayload.TYPE)) {
+            PacketDistributor.sendToPlayer(target, payload);
+        }
         Set<UUID> viewers = TRACKERS.get(target.getUUID());
         if (viewers == null || viewers.isEmpty()) return;
-        var payload = new RiggingAppearanceSyncPayload(target.getId(), PlayerRiggingRules.appearance(target));
         for (UUID viewerId : Set.copyOf(viewers)) {
             ServerPlayer viewer = target.server.getPlayerList().getPlayer(viewerId);
             if (viewer == null || viewer.level() != target.level()) {

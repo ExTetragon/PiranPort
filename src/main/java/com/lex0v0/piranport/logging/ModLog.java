@@ -45,7 +45,7 @@ public final class ModLog {
         CORE_SLOT("核心栏位改变"), PROFICIENCY("核心熟练度改变"), WEAR("装备耗损"),
         PLAYER_RIGGING_SLOT("玩家舰装核心槽改变"), PLAYER_RIGGING_STATE("玩家舰娘状态改变"),
         PLAYER_RIGGING_LIFECYCLE("玩家舰装生命周期处理"), RIGGING_GUI("玩家舰装界面操作"),
-        RIGGING_TRANSFORM("玩家舰娘变身与运行"),
+        RIGGING_TRANSFORM("玩家舰娘变身与运行"), RIGGING_RENDER("舰装客户端渲染与资产"),
         BLUEPRINT_CRAFT("图纸合成"), BLUEPRINT_LOGIN("图纸登录补判"),
         OIL_LAKE("油湖生成汇总"), SALTPETER("硝土生成汇总");
         private final String text;
@@ -83,7 +83,9 @@ public final class ModLog {
     }
 
     private static synchronized void configChanged(ModConfigEvent event) {
-        if (!PiranPort.MODID.equals(event.getConfig().getModId()) || event instanceof ModConfigEvent.Unloading) return;
+        if (!PiranPort.MODID.equals(event.getConfig().getModId())
+                || event.getConfig().getType() != net.neoforged.fml.config.ModConfig.Type.COMMON
+                || event instanceof ModConfigEvent.Unloading) return;
         configureDebug(Config.DEBUG_LOGGING.get());
         String current = configuration();
         if (!Objects.equals(lastConfig, current)) {

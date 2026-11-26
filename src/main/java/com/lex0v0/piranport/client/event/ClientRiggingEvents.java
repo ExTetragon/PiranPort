@@ -4,6 +4,7 @@ import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.attachment.CruiseGear;
 import com.lex0v0.piranport.attachment.ShipSurfaceNavigation;
 import com.lex0v0.piranport.client.ClientRiggingCache;
+import com.lex0v0.piranport.client.render.rigging.RiggingAnimationManager;
 import com.lex0v0.piranport.network.payload.OpenRiggingMenuPayload;
 import com.lex0v0.piranport.network.payload.RiggingTransformActionPayload;
 import net.minecraft.client.Minecraft;
@@ -64,6 +65,10 @@ public final class ClientRiggingEvents {
                 }
             }
         }
+
+        if (mc.level != null && !mc.isPaused()) {
+            RiggingAnimationManager.tickLevel(mc.level);
+        }
     }
 
     // 本地玩家水面航行推进：直接读取实际疾跑键绕过原版水表清 sprint 限制，并仅在冲刺态切换边沿同步服务端。
@@ -91,7 +96,9 @@ public final class ClientRiggingEvents {
     @SubscribeEvent
     public static void onEntityLeaveLevel(EntityLeaveLevelEvent event) {
         if (event.getLevel().isClientSide()) {
-            ClientRiggingCache.removeAppearance(event.getEntity().getId());
+            int id = event.getEntity().getId();
+            ClientRiggingCache.removeAppearance(id);
+            RiggingAnimationManager.remove(id);
         }
     }
 
@@ -100,6 +107,7 @@ public final class ClientRiggingEvents {
         if (event.getLevel().isClientSide()) {
             lastSentSurfaceSprint = false;
             ClientRiggingCache.clearAppearances();
+            RiggingAnimationManager.clear();
         }
     }
 
@@ -107,5 +115,6 @@ public final class ClientRiggingEvents {
     public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
         lastSentSurfaceSprint = false;
         ClientRiggingCache.clear();
+        RiggingAnimationManager.clear();
     }
 }
