@@ -3,6 +3,8 @@ package com.lex0v0.piranport.block;
 import com.lex0v0.piranport.logging.ModLog;
 import com.lex0v0.piranport.blockentity.FuelBarrelBlockEntity;
 import com.lex0v0.piranport.item.FuelBarrelItem;
+import com.lex0v0.piranport.item.equipment.EquipmentRules;
+import com.lex0v0.piranport.item.rigging.RiggingCoreRules;
 import com.lex0v0.piranport.registry.ModBlockEntities;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
@@ -101,11 +103,23 @@ public class FuelBarrelBlock extends BaseEntityBlock {
         }
         // 携带桶仍走放置，避免物品流体能力吞掉原有连接放置操作。
         if (stack.getItem() instanceof FuelBarrelItem) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        // 任何模式下手持飞机均不允许直接右键燃料桶加油或抽油。
+        if (EquipmentRules.isAircraft(stack)) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         if (FluidUtil.getFluidHandler(stack).isPresent()) {
             if (level.isClientSide) return ItemInteractionResult.SUCCESS;
-            int before = barrel.getFluidHandler(hit.getDirection()).getFluidInTank(0).getAmount();
-            boolean success = FluidUtil.interactWithFluidHandler(player, hand, barrel.getFluidHandler(hit.getDirection()));
-            if (success) ModLog.machine(ModLog.Event.TRANSFER, barrel, "delta", barrel.getFluidHandler(hit.getDirection()).getFluidInTank(0).getAmount() - before);
+            var handler = barrel.getFluidHandler(hit.getDirection());
+            int before = handler.getFluidInTank(0).getAmount();
+            boolean success;
+            if (RiggingCoreRules.isCore(stack)) {
+                // 沿用 FluidUtil 原顺序（优先给手持核心加油，失败再倒入桶），并直接写回以支持创造模式。
+                var result = FluidUtil.tryFillContainer(stack, handler, Integer.MAX_VALUE, player, true);
+                if (!result.isSuccess()) result = FluidUtil.tryEmptyContainer(stack, handler, Integer.MAX_VALUE, player, true);
+                success = result.isSuccess();
+                if (success) player.setItemInHand(hand, result.getResult());
+            } else {
+                success = FluidUtil.interactWithFluidHandler(player, hand, handler);
+            }
+            if (success) ModLog.machine(ModLog.Event.TRANSFER, barrel, "delta", handler.getFluidInTank(0).getAmount() - before);
             return success ? ItemInteractionResult.CONSUME : ItemInteractionResult.FAIL;
         }
         return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;

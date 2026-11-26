@@ -36,5 +36,10 @@ public class Config {
                     "Allow damage control consumption from the player inventory after equipment slots. Death prevention is not implemented yet.")
             .define("allowDamageControlFromPlayerInventory", false);
 
+    public static final ModConfigSpec.BooleanValue ALLOW_CORE_RIGHT_CLICK_OPEN = BUILDER
+            .comment("是否允许非潜行状态下手持舰装核心右键空气打开当前玩家的舰装界面；默认关闭，避免误触",
+                    "Allow opening the player's rigging screen by right-clicking air while holding a rigging core without sneaking. Disabled by default.")
+            .define("allowCoreRightClickOpen", false);
+
     static final ModConfigSpec SPEC = BUILDER.build();
 }

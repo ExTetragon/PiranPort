@@ -8,11 +8,11 @@
 - 开发历史、与原设计的差异、实施校正及验收不通过项按第 10 节规范写入 `../docs/开发日志.md`，不记录通过结果、待验收项或文档编辑过程。当前PDF为用户更新后的12页、864263字节，SHA-256：`42239fe3d46146684a2bb02ff8644f003ada1ecc2b7811814f160f8675e65c8d`；弹药物品实现期间未修改。
 - 具体规则参考 `../docs/3.1-矿物资源-实现方案.md`；逐项问题见 `../docs/3.1-矿物资源-修复说明.md`；人工验收和历史自动用例见 `../docs/3.1-矿物资源-测试清单.md`。
 - 蓝图模块规则与 BP01–BP18 验收范围见 `../docs/3.2.1-蓝图-实现方案.md`，参数及状态见 `../docs/后勤-军工.xlsx`。船坞规则与 SY01–SY20 验收范围见 `../docs/3.2.2-船坞-实现方案.md`；开发工厂已实现，规则与DF01–DF22见`../docs/3.2.3-开发工厂-实现方案.md`，23项费用／产量见军工表；八弹种物品及逐弹种点数已实现，规则与AM01–AM05见`../docs/3.2.4-弹药物品-实现方案.md`；弹药生产线、八项配方及铜粒已实现，规则与AL01–AL25范围见`../docs/3.2.4-弹药生产线-实现方案.md`，参数见军工表新增两页。
-- 舰装核心规则、接口与 RC01–RC24 验收范围见 `../docs/2.1.1-舰装核心-实现方案.md`，参数及状态见 `../docs/舰装-舰装核心.xlsx`；玩家舰装栏数据挂载、四边界生命周期、分级同步与 RS01–RS18 验收范围已于 `0.2.0` 实现，规则见 `../docs/2.1.2-舰装栏与数据挂载-实现方案.md`；完整舰装界面 GUI、舰娘状态与变身规则、舰装渲染、熟练度增长和收益仍未实现。
+- 舰装核心规则、接口与 RC01–RC24 验收范围见 `../docs/2.1.1-舰装核心-实现方案.md`，参数及状态见 `../docs/舰装-舰装核心.xlsx`；玩家舰装栏数据挂载、四边界生命周期、分级同步与 RS01–RS18 验收范围已于 `0.2.0` 实现，规则见 `../docs/2.1.2-舰装栏与数据挂载-实现方案.md`；完整核心版舰装界面 GUI（`364×228` 本体 + 顶部框外双页签、虚拟核心槽、换核确认门禁、横向带刻度燃油条与 `RG01–RG24` 验收范围）已于 `0.2.1` 实现并通过实机验收，规则见 `../docs/2.1.2-舰装界面-实现方案.md`，视觉源见 `../docs/gui/舰装界面-风格源.svg`；舰娘状态与变身规则、舰装渲染、熟练度增长和收益仍未实现。
 - 武器、设备和飞机的初步设计见 `../docs/2.2-装备-初步开发方案.md` 与 `../docs/舰装-装备.xlsx`：15类注册、21个耐久型号及2种普通消耗品，全部条目列入创造栏；耐久装备不可堆叠并保存装备耐久，飞机另存燃油；快修／损管堆叠64／16，导弹和雷达取消目标域细分，防空炮类别改为副炮，首批以原作素材改造为32×32贴图。上述物品层已实现；耐久暂用250／1561／2031，三项舰娘属性修正为0，飞机容量2000mB。作战、设备效果和维修仅留接口，开发工厂23项配方、事务、GUI与自动化已实现；维修和消耗品自动触发未实现。
 - `../docs/后勤-矿物.xlsx` 为矿物参数及实现说明，包含物品、方块、流体三表；`../docs/舰R食物.xlsx` 同时保留食物设计与实现状态。实现状态不能代替或覆盖未实现的设计效果。修改表格时保留样式、筛选、冻结窗格及无关单元格。
 - 快修／损管普通消耗品调整已实现：无耐久、型号组件及属性修正，保留独立注册ID和设备标签；物品与设备栏堆叠分别64／16。开发一次1张图纸产8个快修或1个损管。两个背包直接消耗COMMON开关均默认false，实际补血／免死触发另议；详细规则见装备方案第5.2节及工厂方案。
-- `E:/Leisure/Coding/Minecraft/mc-refs`仅保存Minecraft及相关模组的源码、素材和必要来源索引，同项目合并、按提交或版本保留差异；现实设备手册、照片等通用美术参考另存同级`art-refs`，不放入`mc-refs`。文档美术目录内的`references/README.md`与`sources.json`只记录本地索引和上游来源。两个参考目录均位于PiranPort同步源之外，不纳入模组构建或OneDrive项目镜像。格雷科技花纹参考统一使用`GregTechCEu/GregTech-Modern`，不另建或混用其他格雷科技版本目录。
+- 参考模组源码、素材与拆解分析统一保存在仓库外的 `../../mc-refs/` 目录，不纳入模组构建；通用美术参考保存在同级 `art-refs`，文档美术目录内的 `references/README.md` 与 `sources.json` 只记录来源索引。格雷科技花纹参考统一使用 `GregTechCEu/GregTech-Modern`，不另建或混用其他格雷科技版本目录。
 - **目录与 Git 边界**：项目文档统一放在上层 `../docs/`；参考模组按项目归入 `../../mc-refs/`。GameTest、工具及验收 Gradle 脚本统一放在 `../dev/1.21.1-neoforge/`，三者不在当前 Git 跟踪树内。默认 `build` 不加载本地测试；显式加 `-PwithLocalTests=true` 才加载外置测试源集和验收任务，`-PlocalTestRoot=...` 可指定路径。不要把外置内容复制回项目上传。
 - 项目已有大量暂存的功能变更和额外工作区修改。先检查 `git status` 与差异，保留已有工作；不要通过 reset/checkout/clean 批量消除修改，不自动提交或发布。
 - 不因文档整理或静态检查启动玩家存档、停止用户的 IDE/游戏，或改写无关环境配置。
@@ -25,7 +25,7 @@
 |---|---|
 | 名称 / Mod ID | 皮兰港 PiranPort / `piranport` |
 | 包 / Maven Group | `com.lex0v0.piranport` |
-| 当前版本 / jar | `0.2.0` / `piranport-0.2.0.jar` |
+| 当前版本 / jar | `0.2.1` / `piranport-0.2.1.jar` |
 | Minecraft / Java | `1.21.1` / JDK 21 |
 | NeoForge | 开发及实际验证固定为 `21.1.259` |
 | Gradle / 插件 | Wrapper `9.2.1` / ModDevGradle `2.0.148` |
@@ -49,7 +49,7 @@
 - 船坞提供全船型单工位、12 格缓存与 32000 mB 燃油、十舰配方、图纸预留、取消退款、混投找零、缓存保存和分面能力；GUI 已接入查询、船型与舰种联动／国籍筛选、中英文搜索、右键清除、默认模型、状态点、进度与完成音效。八弹种仅材料用途，配方和战斗另议。船坞方块与物品已接入[舰R协调配色与结构花纹模型](../docs/art/shipyard-20261031-draft/README.md)，使用中性灰坞墙和钢壳、鲜明蓝黄红强调色；蓝梁沿用开发工厂横档的细亮边、对称端部接缝与中央净漆面，横档六面的深蓝边条与接缝全部为2像素，亮边1像素，黄色横档六面装饰仅用黄铜色系，保留细亮边、大块漆面与原有竖杆凹槽，图集为128×128；碰撞和选中框贴合模型并支持四向旋转。
 - 开发工厂提供单工位、12格材料与16000 mB燃油、23项配方、产量快照、图纸预留、取消退款、拆除缓存、分面能力及舰R风格GUI；仅按类别和文字筛选，无国籍。快修／损管为普通物品，设备槽分别64／16，两个背包消耗配置默认false，自动消耗未接入。方块与物品已接入36元素装配台模型、独立贴图及四向轮廓碰撞。五种主炮、两类鱼雷、深弹、两类导弹、副炮及四种飞机采用最新32×32稿；23个条目在预览和列表中统一使用当前物品图标，预览居中放大。原15张舰R高清原图已移出构建目录并本地归档。
 - 弹药生产线提供单工位、8格原料及8格产物、八项数据包配方、枚数转有限次数、逐次扣料、缺料／满库暂停续产、中断收尾及缓存拆除；五面输出严格产物优先，四侧可输入，无图纸、流体或动力。铜粒及9:1拆合已实现；GUI支持单次／总需求切换和机器共享的最后关闭浏览状态。方块和物品已接入45元素压装输送模型、独立贴图和四向轮廓碰撞；与船坞、开发工厂共用[材质灰阶与协调配色](../docs/art/manufacturing-family-20261101/README.md)。
-- 后续战斗、舰娘状态、完整舰装界面 GUI、舰装渲染、其他军工制造设施、完整烹饪设施、树木作物、NPC、海图及深海世界仍是路线规划，不能描述成已完成。
+- 后续战斗、舰娘状态、舰装渲染、其他军工制造设施、完整烹饪设施、树木作物、NPC、海图及深海世界仍是路线规划，不能描述成已完成。
 
 数量为上述日期的快照，增加或移除注册项后重新核实，不为维持文档数字而限制正常开发。
 
@@ -59,7 +59,7 @@
 |---|---|
 | `src/main/java/com/lex0v0/piranport/PiranPort.java` | 通用模组入口，挂接注册器、注册 COMMON 配置与独立日志监听 |
 | `client/PiranPortClient.java` | 客户端配置界面入口；客户端类不得从专用服务器通用路径加载 |
-| `Config.java` | 六项公共配置：调试日志、燃料桶容量／轴向连接、装备损坏保留及两个背包消耗开关；名称与说明支持中英文，TOML 注释为中英双语 |
+| `Config.java` | 七项公共配置：调试日志、燃料桶容量／轴向连接、装备损坏保留、两个背包消耗开关及手持核心右键打开舰装界面开关；名称与说明支持中英文，TOML 注释为中英双语 |
 | `logging/ModLog.java` | 集中管理 Java 控制台文案、分级、配置事件及约5秒汇总；主类不持有日志器，验收标记保持原格式 |
 | `registry/` | 物品、方块、流体、方块实体、组件、Feature、创造栏、配方序列化器和物品子判定注册 |
 | `item/food/FoodValues.java` | 食物基础营养、饱和系数及食用容器定义，不负责注册 |
@@ -81,7 +81,8 @@
 | `item/EquipmentItem.java`、`item/equipment/` | 型号身份、创建、耐久、飞机燃油与纯查询接口 |
 | `item/rigging/`、`item/RiggingCoreItem.java` | 核心身份/熟练度、存储、恢复读取、装配属性汇总与掉落保护 |
 | `attachment/`、`registry/ModAttachments.java` | 玩家级舰装数据挂载、受控读写与防复制、写保护策略钩子及分级摘要 |
-| `client/ClientRiggingCache.java` | 纯数据结构客户端舰装缓存（本人摘要与追踪者外观），不引用渲染类 |
+| `menu/RiggingMenu.java`、`network/RiggingMenuNetworking.java`、`client/gui/screens/RiggingScreen.java` | 玩家舰装界面菜单、受控双端事务、换核确认门禁、双页签网络载荷与框外页签界面 |
+| `client/ClientRiggingCache.java` | 纯数据结构客户端舰装缓存（本人摘要、会话页签与追踪者外观），不引用渲染类 |
 | `advancement/predicate/` | 将图纸许可等领域规则接入进度物品判定 |
 | `recipe/` | 图纸合成、空桶制造约束、船坞与工厂配方及共用制造配方接口 |
 | `recipe/developmentfactory/` | 开发产物目录与条目；组合耐久型号和普通消耗品，负责对应产物创建 |
@@ -96,9 +97,9 @@
 | `src/main/resources/` | 手写配方、模型、语言、世界生成、其余掉落/标签等 |
 | `src/generated/resources/` | runData 生成并版本控制的掉落/标签；构建包含此目录 |
 | `src/test/java/` | JUnit 5 + ArchUnit 静态架构守护测试（端隔离、领域层解耦、日志收口、根包整洁与反例自测），不启动游戏、不进入发行包 |
-| `../dev/1.21.1-neoforge/gameTest/` | 242项GameTest、24×12×24 空场景模板、独立自然采样及图纸/核心客户端模型与双语检查；测试装备夹具及资源不得进入发行包 |
+| `../dev/1.21.1-neoforge/gameTest/` | 252项GameTest、24×12×24 空场景模板、独立自然采样及图纸/核心客户端模型与双语检查；测试装备夹具及资源不得进入发行包 |
 | `../dev/1.21.1-neoforge/tools/run_acceptance.py` | 统一执行静态检查、构建、GameTest、可选自然采样/客户端启动，校验数量与发行包并生成报告 |
-| `../dev/1.21.1-neoforge/tools/acceptance_coverage.json` | 231项覆盖映射，154项完整、77项部分；不把部分覆盖记作通过 |
+| `../dev/1.21.1-neoforge/tools/acceptance_coverage.json` | 255项覆盖映射，172项完整、83项部分；不把部分覆盖记作通过 |
 | `../dev/1.21.1-neoforge/tools/setup_acceptance_helpers.py` | 安装锁定的 JEI、spark 及依赖到独立客户端，校验 SHA-512；不作为发行依赖 |
 | `../dev/1.21.1-neoforge/tools/verify_resources.py` | 仅依赖 Python 标准库的静态资源检查 |
 | `../dev/1.21.1-neoforge/tools/generate_food_placeholders.py` | 仅生成缺失的 16×16 食物 PNG，不覆盖已有图 |
@@ -237,10 +238,9 @@ Java 控制台输出统一使用 `logging/ModLog`，不在主类或业务类创�
 
 ## 6. 构建、数据生成与静态检查
 
-在项目根目录的 PowerShell 中使用 JDK 21，例如本机：
+在项目根目录使用 JDK 21 执行：
 
 ```powershell
-$env:JAVA_HOME = 'C:\Program Files\Java\jdk-21'
 .\gradlew.bat build
 .\gradlew.bat runData
 python ../dev/1.21.1-neoforge/tools/verify_resources.py
@@ -256,8 +256,6 @@ python ../dev/1.21.1-neoforge/tools/verify_resources.py
 .\gradlew.bat -PbuildOutput=build/verification build
 .\gradlew.bat -PbuildOutput=build/verification runData
 ```
-
-本次修复验证使用本机既有 Gradle 缓存；需要重现相同缓存环境时，可加 `--gradle-user-home 'C:\Users\dengl\.gradle' --offline --no-configuration-cache`。这些是本机验证参数，不是其他开发机必须采用的路径；缓存不全时离线构建不会补齐依赖。
 
 客户端运行 `runClient`，普通服务端运行 `runServer`。它们不等于 GameTest 自动回归；启动前确认运行目录及数据范围。仅文档修改无需重复执行完整游戏启动。
 
@@ -302,7 +300,7 @@ python ../dev/1.21.1-neoforge/tools/run_acceptance.py --worldgen --client-smoke
 python -m unittest discover -s tools -p 'test_run_acceptance.py' -v
 ```
 
-脚本需要 Python 3.11+；本机可补 `--java-home 'C:/Program Files/Java/jdk-21' --gradle-user-home 'C:/Users/dengl/.gradle' --offline`。每次 GameTest 校验源码数、实际发现数、完成数和 required 通过数一致，缺失摘要或空集必须失败。结果在 `build/acceptance/reports/acceptance/summary.json`、`summary.md`，映射见 `../dev/1.21.1-neoforge/tools/acceptance_coverage.json`。测试代码、模板和辅助模组不能进入发行 jar。
+脚本需要 Python 3.11+。每次 GameTest 校验源码数、实际发现数、完成数和 required 通过数一致，缺失摘要或空集必须失败。结果在 `build/acceptance/reports/acceptance/summary.json`、`summary.md`，映射见 `../dev/1.21.1-neoforge/tools/acceptance_coverage.json`。测试代码、模板和辅助模组不能进入发行 jar。
 
 GameTest 世界为 `run/gametest`；自然采样为 `run/acceptance-worldgen-<执行编号>`，固定种子 20261022，按维度/坐标去重，本轮 540 个区块。仅确认采样范围内的维度隔离；未找到自然油湖，不能据此确认其密度或群系分布。受控地形的 96 次油湖生成与 64 次硝土簇采样另行报告。自然服务器仅绑定 127.0.0.1 的临时端口，采样结束正常保存关闭。
 

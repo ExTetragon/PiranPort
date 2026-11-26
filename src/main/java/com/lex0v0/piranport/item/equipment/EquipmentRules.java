@@ -2,10 +2,12 @@ package com.lex0v0.piranport.item.equipment;
 
 import com.lex0v0.piranport.logging.ModLog;
 import com.lex0v0.piranport.Config;
+import com.lex0v0.piranport.domain.equipment.EquipmentCategory;
 import com.lex0v0.piranport.domain.equipment.EquipmentDefinition;
 import com.lex0v0.piranport.domain.equipment.EquipmentDefinitions;
 import com.lex0v0.piranport.item.EquipmentItem;
 import com.lex0v0.piranport.registry.ModDataComponents;
+import com.lex0v0.piranport.registry.ModItemTags;
 import com.lex0v0.piranport.registry.ModItems;
 import java.util.Optional;
 import net.minecraft.core.component.DataComponents;
@@ -40,6 +42,11 @@ public final class EquipmentRules {
         return definition(stack).isPresent() && stack.isDamageableItem() && !broken(stack);
     }
     public static int remainingDurability(ItemStack stack) { return Math.max(0, stack.getMaxDamage() - stack.getDamageValue()); }
+    public static boolean isAircraft(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) return false;
+        return stack.is(ModItemTags.AIRCRAFT)
+                || (stack.getItem() instanceof EquipmentItem item && item.category().group() == EquipmentCategory.Group.AIRCRAFT);
+    }
     public static int fuelCapacity(ItemStack stack) { return definition(stack).map(EquipmentDefinition::fuelCapacity).orElse(0); }
     public static AircraftFluidHandler fuel(ItemStack stack) { return new AircraftFluidHandler(stack); }
     public static void damage(ItemStack stack, int amount) {

@@ -1,21 +1,37 @@
 package com.lex0v0.piranport.item;
 
+import com.lex0v0.piranport.Config;
 import com.lex0v0.piranport.item.rigging.RiggingCoreRules;
+import com.lex0v0.piranport.menu.RiggingMenu;
 import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
 
-// 核心物品的默认名称、简洁说明及身份无关的掉落物保护。
+// 核心物品的默认名称、简洁说明、配置门控右键开窗及身份无关的掉落物保护。
 public final class RiggingCoreItem extends Item {
     public static final int NAME_COLOR = 0x6699FF;
     public RiggingCoreItem(Properties properties) { super(properties); }
+    @Override public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+        ItemStack stack = player.getItemInHand(hand);
+        if (!Config.ALLOW_CORE_RIGHT_CLICK_OPEN.get() || player.isShiftKeyDown() || !player.isAlive() || player.isSpectator()) {
+            return InteractionResultHolder.pass(stack);
+        }
+        if (!level.isClientSide && player instanceof ServerPlayer serverPlayer) {
+            RiggingMenu.open(serverPlayer, RiggingMenu.Tab.ARMAMENT);
+        }
+        return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
+    }
     @Override public Component getName(ItemStack stack) {
         var name = RiggingCoreRules.definition(stack).map(ship -> Component.translatable(ship.translationKey()))
                 .orElseGet(() -> Component.translatable(RiggingCoreRules.status(stack) == RiggingCoreRules.IdentityStatus.MISSING

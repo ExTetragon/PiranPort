@@ -7,12 +7,21 @@ import java.util.concurrent.ConcurrentHashMap;
 // 纯数据结构客户端缓存，不引用客户端渲染类，避免专服载荷注册加载客户端依赖。
 public final class ClientRiggingCache {
     private static volatile PlayerRiggingSummary.SelfSummary self = PlayerRiggingSummary.SelfSummary.EMPTY;
+    private static volatile byte lastMenuTab = 0;
     private static final Map<Integer, PlayerRiggingSummary.AppearanceSnapshot> APPEARANCES = new ConcurrentHashMap<>();
 
     private ClientRiggingCache() {}
 
     public static PlayerRiggingSummary.SelfSummary self() {
         return self;
+    }
+
+    public static byte lastMenuTab() {
+        return lastMenuTab;
+    }
+
+    public static void setLastMenuTab(byte tab) {
+        lastMenuTab = tab == 1 ? (byte) 1 : (byte) 0;
     }
 
     public static PlayerRiggingSummary.AppearanceSnapshot appearance(int entityId) {
@@ -42,6 +51,7 @@ public final class ClientRiggingCache {
 
     public static void clear() {
         self = PlayerRiggingSummary.SelfSummary.EMPTY;
+        lastMenuTab = 0;
         APPEARANCES.clear();
     }
 }

@@ -19,9 +19,29 @@ import org.jetbrains.annotations.Nullable;
 
 // 一类注册物品对应多个型号，耐久和燃油随具体物品保存。
 public final class EquipmentItem extends Item implements RiggingEquipment, EquipmentFunctions {
+    // 飞机燃油条采用燃油金色，与 GUI 燃油条视觉统一。
+    public static final int AIRCRAFT_FUEL_BAR_COLOR = 0xE4B949;
     private final EquipmentCategory category;
     public EquipmentItem(EquipmentCategory category, Properties properties) { super(properties.stacksTo(1).setNoRepair()); this.category = category; }
     public EquipmentCategory category() { return category; }
+    @Override public boolean isBarVisible(ItemStack stack) {
+        if (category.group() == EquipmentCategory.Group.AIRCRAFT) return EquipmentRules.fuelCapacity(stack) > 0;
+        return super.isBarVisible(stack);
+    }
+    @Override public int getBarWidth(ItemStack stack) {
+        if (category.group() == EquipmentCategory.Group.AIRCRAFT) {
+            int capacity = EquipmentRules.fuelCapacity(stack);
+            if (capacity <= 0) return 0;
+            int fuel = EquipmentRules.fuel(stack).getFluid().getAmount();
+            if (fuel <= 0) return 0;
+            return Math.clamp((int) Math.max(1L, Math.round(fuel * 13.0 / capacity)), 1, 13);
+        }
+        return super.getBarWidth(stack);
+    }
+    @Override public int getBarColor(ItemStack stack) {
+        if (category.group() == EquipmentCategory.Group.AIRCRAFT) return AIRCRAFT_FUEL_BAR_COLOR;
+        return super.getBarColor(stack);
+    }
     @Override public Component getName(ItemStack stack) {
         return EquipmentRules.definition(stack).map(value -> Component.translatable(value.translationKey()))
                 .orElseGet(() -> Component.translatable("equipment.piranport." + (EquipmentRules.status(stack) == EquipmentRules.IdentityStatus.MISSING ? "uninitialized" : "invalid"),

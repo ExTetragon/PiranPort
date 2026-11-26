@@ -1,6 +1,7 @@
 package com.lex0v0.piranport.blockentity.manufacturing;
 
 import com.lex0v0.piranport.item.blueprint.BlueprintRules;
+import com.lex0v0.piranport.item.equipment.EquipmentRules;
 import com.lex0v0.piranport.logging.ModLog;
 import com.lex0v0.piranport.recipe.ManufacturingRecipe;
 import com.lex0v0.piranport.registry.ModFluids;
@@ -244,7 +245,7 @@ public abstract class ManufacturingBlockEntity<R extends Recipe<SingleRecipeInpu
     }
 
     public FluidActionResult transferContainer(ItemStack source, boolean inject, Player actor) {
-        if (!usable() || source.isEmpty()) return FluidActionResult.FAILURE;
+        if (!usable() || source.isEmpty() || EquipmentRules.isAircraft(source)) return FluidActionResult.FAILURE;
         int before = tank.getFluidAmount();
         FluidActionResult result = inject ? FluidUtil.tryEmptyContainer(source, fluidHandler, Integer.MAX_VALUE, actor, true)
                 : FluidUtil.tryFillContainer(source, fluidHandler, Integer.MAX_VALUE, actor, true);

@@ -1,6 +1,7 @@
 package com.lex0v0.piranport.client.event;
 
 import com.lex0v0.piranport.client.gui.screens.DevelopmentFactoryScreen;
+import com.lex0v0.piranport.client.gui.screens.RiggingScreen;
 import com.lex0v0.piranport.client.gui.screens.ShipyardScreen;
 
 import com.lex0v0.piranport.PiranPort;
@@ -8,6 +9,8 @@ import com.lex0v0.piranport.registry.ModFluids;
 import com.lex0v0.piranport.registry.ModItems;
 import com.lex0v0.piranport.item.rigging.RiggingCoreRules;
 import com.lex0v0.piranport.domain.ship.ShipDefinitions;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.renderer.item.ItemProperties;
 
 import net.minecraft.resources.ResourceLocation;
@@ -17,14 +20,19 @@ import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
 import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
+import net.neoforged.neoforge.client.settings.KeyConflictContext;
 import com.lex0v0.piranport.registry.ModMenus;
+import org.lwjgl.glfw.GLFW;
 
-// 仅在客户端注册流体外观与核心身份模型属性。
+// 仅在客户端注册流体外观、核心身份模型属性、界面与按键绑定。
 @EventBusSubscriber(modid = PiranPort.MODID, value = Dist.CLIENT)
 public final class ModClientEvents {
+    public static final KeyMapping OPEN_RIGGING_KEY = new KeyMapping(
+            "key.piranport.open_rigging", KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_G, "key.categories.piranport");
     private static final IClientFluidTypeExtensions CRUDE_OIL = new IClientFluidTypeExtensions() {
         @Override
         public ResourceLocation getStillTexture() {
@@ -67,7 +75,16 @@ public final class ModClientEvents {
         event.registerBlockEntityRenderer(com.lex0v0.piranport.registry.ModBlockEntities.FUEL_BARREL.get(),
                 context -> new com.lex0v0.piranport.client.renderer.FuelBarrelRenderer());
     }
-    @SubscribeEvent public static void registerScreens(RegisterMenuScreensEvent event) { event.register(ModMenus.SHIPYARD.get(), ShipyardScreen::new); event.register(ModMenus.DEVELOPMENT_FACTORY.get(), DevelopmentFactoryScreen::new); event.register(ModMenus.AMMUNITION_FACTORY.get(), com.lex0v0.piranport.client.gui.screens.AmmunitionFactoryScreen::new); }
+    @SubscribeEvent public static void registerScreens(RegisterMenuScreensEvent event) {
+        event.register(ModMenus.SHIPYARD.get(), ShipyardScreen::new);
+        event.register(ModMenus.DEVELOPMENT_FACTORY.get(), DevelopmentFactoryScreen::new);
+        event.register(ModMenus.AMMUNITION_FACTORY.get(), com.lex0v0.piranport.client.gui.screens.AmmunitionFactoryScreen::new);
+        event.register(ModMenus.RIGGING.get(), RiggingScreen::new);
+    }
+
+    @SubscribeEvent public static void registerKeyMappings(RegisterKeyMappingsEvent event) {
+        event.register(OPEN_RIGGING_KEY);
+    }
 
     @SubscribeEvent
     public static void setup(FMLClientSetupEvent event) {

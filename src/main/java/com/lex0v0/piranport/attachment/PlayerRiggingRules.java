@@ -64,6 +64,44 @@ public final class PlayerRiggingRules {
         return hasData(player) ? player.getData(ModAttachments.PLAYER_RIGGING).coreCopy() : ItemStack.EMPTY;
     }
 
+    // 瞬态核心世代号：仅在核心槽发生实际装换取或整体替换附件时递增，日常耗油与物品改动不递增。
+    public static long coreGeneration(Player player) {
+        return hasData(player) ? player.getData(ModAttachments.PLAYER_RIGGING).coreGeneration() : 0L;
+    }
+
+    // 只读查询指定区域的单格物品副本；仅在槽内核心合法且索引在当前船型容量内返回内容，不创建附件。
+    public static ItemStack readRegionItem(Player player, RiggingRegion region, int slot) {
+        if (region == null || slot < 0 || !hasValidCorePlayer(player)) return ItemStack.EMPTY;
+        PlayerRiggingData data = player.getData(ModAttachments.PLAYER_RIGGING);
+        ItemStack core = data.internalCore();
+        if (slot >= RiggingCoreRules.capacity(core, region)) return ItemStack.EMPTY;
+        var handler = RiggingCoreRules.inventory(core, region);
+        return slot < handler.getSlots() ? handler.getStackInSlot(slot).copy() : ItemStack.EMPTY;
+    }
+
+    public static boolean canReplaceOrExtractCore(Player player) {
+        return isEligiblePlayer(player) && accessPolicy.canReplaceOrExtractCore(player, currentOrEmpty(player));
+    }
+
+    public static boolean canModifyRegion(Player player, RiggingRegion region) {
+        if (region == null || !hasValidCorePlayer(player)) return false;
+        return accessPolicy.canModifyRegion(player, player.getData(ModAttachments.PLAYER_RIGGING), region);
+    }
+
+    public static boolean canDrainFuel(Player player) {
+        if (!hasValidCorePlayer(player)) return false;
+        return accessPolicy.canDrainFuel(player, player.getData(ModAttachments.PLAYER_RIGGING));
+    }
+
+    public static byte regionWritableMask(Player player) {
+        int mask = 0;
+        if (canModifyRegion(player, RiggingRegion.WEAPONS)) mask |= 1 << RiggingRegion.WEAPONS.ordinal();
+        if (canModifyRegion(player, RiggingRegion.EQUIPMENT)) mask |= 1 << RiggingRegion.EQUIPMENT.ordinal();
+        if (canModifyRegion(player, RiggingRegion.AMMUNITION)) mask |= 1 << RiggingRegion.AMMUNITION.ordinal();
+        if (canModifyRegion(player, RiggingRegion.CARGO)) mask |= 1 << RiggingRegion.CARGO.ordinal();
+        return (byte) mask;
+    }
+
     public static boolean isTransformed(Player player) {
         return hasData(player) && player.getData(ModAttachments.PLAYER_RIGGING).transformed();
     }
@@ -217,6 +255,10 @@ public final class PlayerRiggingRules {
 
     // 受控区域插入：仅允许槽内 VALID 核心，复用 2.1.1 RiggingSlotRules 嵌套与标签规则，绝不外泄底层处理器。
     public static ItemStack insertRegionItem(ServerPlayer player, RiggingRegion region, int slot, ItemStack stack, boolean simulate) {
+        return insertRegionItem(player, region, slot, stack, simulate, true);
+    }
+
+    public static ItemStack insertRegionItem(ServerPlayer player, RiggingRegion region, int slot, ItemStack stack, boolean simulate, boolean notifyClients) {
         if (stack == null || stack.isEmpty()) return ItemStack.EMPTY;
         ItemStack copy = stack.copy();
         if (!canAccessValidCoreRegion(player, region)) return copy;
@@ -225,26 +267,34 @@ public final class PlayerRiggingRules {
         if (slot < 0 || slot >= handler.getSlots()) return copy;
         ItemStack remainder = handler.insertItem(slot, copy, simulate);
         if (!simulate && remainder.getCount() != stack.getCount()) {
-            commit(player, data, true, region == RiggingRegion.WEAPONS);
+            commit(player, data, notifyClients, notifyClients && region == RiggingRegion.WEAPONS);
         }
         return remainder;
     }
 
     // 受控区域抽取：槽内异常核心硬性拒绝内部拆取，须先整枚取出核心后再按裸物品规则恢复。
     public static ItemStack extractRegionItem(ServerPlayer player, RiggingRegion region, int slot, int amount, boolean simulate) {
+        return extractRegionItem(player, region, slot, amount, simulate, true);
+    }
+
+    public static ItemStack extractRegionItem(ServerPlayer player, RiggingRegion region, int slot, int amount, boolean simulate, boolean notifyClients) {
         if (amount <= 0 || !canAccessValidCoreRegion(player, region)) return ItemStack.EMPTY;
         PlayerRiggingData data = player.getData(ModAttachments.PLAYER_RIGGING);
         var handler = RiggingCoreRules.inventory(data.internalCore(), region);
         if (slot < 0 || slot >= handler.getSlots()) return ItemStack.EMPTY;
         ItemStack extracted = handler.extractItem(slot, amount, simulate);
         if (!simulate && !extracted.isEmpty()) {
-            commit(player, data, true, region == RiggingRegion.WEAPONS);
+            commit(player, data, notifyClients, notifyClients && region == RiggingRegion.WEAPONS);
         }
         return extracted;
     }
 
     // 受控区域设置：校验 VALID 核心、区域策略、有效槽位与标签数量限制，失败无副作用。
     public static boolean setRegionItem(ServerPlayer player, RiggingRegion region, int slot, ItemStack stack) {
+        return setRegionItem(player, region, slot, stack, true);
+    }
+
+    public static boolean setRegionItem(ServerPlayer player, RiggingRegion region, int slot, ItemStack stack, boolean notifyClients) {
         if (!canAccessValidCoreRegion(player, region)) return false;
         PlayerRiggingData data = player.getData(ModAttachments.PLAYER_RIGGING);
         var handler = RiggingCoreRules.inventory(data.internalCore(), region);
@@ -256,33 +306,55 @@ public final class PlayerRiggingRules {
         } catch (IllegalArgumentException rejected) {
             return false;
         }
-        commit(player, data, true, region == RiggingRegion.WEAPONS);
+        commit(player, data, notifyClients, notifyClients && region == RiggingRegion.WEAPONS);
         return true;
     }
 
     // 受控注油：仅允许槽内 VALID 核心接收本模组燃油，执行变更走节流摘要同步。
     public static int fillFuel(ServerPlayer player, FluidStack resource, FluidAction action) {
+        return fillFuel(player, resource, action, true);
+    }
+
+    public static int fillFuel(ServerPlayer player, FluidStack resource, FluidAction action, boolean notifyClients) {
         if (resource == null || resource.isEmpty() || action == null || !hasValidCore(player)) return 0;
         PlayerRiggingData data = player.getData(ModAttachments.PLAYER_RIGGING);
         int filled = RiggingCoreRules.fuel(data.internalCore()).fill(resource.copy(), action);
         if (action.execute() && filled > 0) {
             player.setData(ModAttachments.PLAYER_RIGGING, data);
-            PlayerRiggingNetworking.syncSelfThrottled(player);
+            if (notifyClients) PlayerRiggingNetworking.syncSelfThrottled(player);
         }
         return filled;
     }
 
     // 受控抽油（按量）：槽内异常核心与策略禁止抽油均在此硬性拦截。
     public static FluidStack drainFuel(ServerPlayer player, int maxDrain, FluidAction action) {
+        return drainFuel(player, maxDrain, action, true);
+    }
+
+    public static FluidStack drainFuel(ServerPlayer player, int maxDrain, FluidAction action, boolean notifyClients) {
         if (maxDrain <= 0 || action == null || !hasValidCore(player)) return FluidStack.EMPTY;
         PlayerRiggingData data = player.getData(ModAttachments.PLAYER_RIGGING);
         if (!accessPolicy.canDrainFuel(player, data)) return FluidStack.EMPTY;
         FluidStack drained = RiggingCoreRules.fuel(data.internalCore()).drain(maxDrain, action);
         if (action.execute() && !drained.isEmpty()) {
             player.setData(ModAttachments.PLAYER_RIGGING, data);
-            PlayerRiggingNetworking.syncSelfThrottled(player);
+            if (notifyClients) PlayerRiggingNetworking.syncSelfThrottled(player);
         }
         return drained;
+    }
+
+    // 双端事务完全提交后的延迟通知入口，防止发包在第二端提交前中断造成半提交。
+    public static void notifyAfterRegionChange(ServerPlayer player, RiggingRegion region) {
+        if (!isEligiblePlayer(player) || player.level().isClientSide) return;
+        PlayerRiggingNetworking.syncSelfImmediate(player);
+        if (region == RiggingRegion.WEAPONS) {
+            PlayerRiggingNetworking.syncAppearanceToTracking(player);
+        }
+    }
+
+    public static void notifyAfterFuelChange(ServerPlayer player) {
+        if (!isEligiblePlayer(player) || player.level().isClientSide) return;
+        PlayerRiggingNetworking.syncSelfThrottled(player);
     }
 
     // 受控抽油（按流体）：槽内异常核心与策略禁止抽油均在此硬性拦截。
@@ -426,6 +498,10 @@ public final class PlayerRiggingRules {
     }
 
     private static boolean hasValidCore(ServerPlayer player) {
+        return hasValidCorePlayer(player);
+    }
+
+    private static boolean hasValidCorePlayer(Player player) {
         if (!isEligiblePlayer(player) || !hasData(player)) return false;
         PlayerRiggingData data = player.getData(ModAttachments.PLAYER_RIGGING);
         return data.hasCore() && RiggingCoreRules.status(data.internalCore()) == RiggingCoreRules.IdentityStatus.VALID;

@@ -44,7 +44,14 @@ public final class ManufacturingGuiStyle {
     }
 
     public static void shell(GuiGraphics g, int x, int y, int width, int textWidth) {
-        backdrop(g,x,y,width); title(g,x,y,width,textWidth); outline(g,x,y,width,PANEL_HEIGHT,OUTER_EDGE);
+        shell(g, x, y, width, PANEL_HEIGHT, textWidth);
+    }
+
+    // 支持不同高度窗口复用同一九宫格高精度边框底纹，保留四角 45×45 原始比例。
+    public static void shell(GuiGraphics g, int x, int y, int width, int height, int textWidth) {
+        backdrop(g, x, y, width, height);
+        title(g, x, y, width, textWidth);
+        outline(g, x, y, width, height, OUTER_EDGE);
     }
 
     private static void title(GuiGraphics g, int x, int y, int width, int textWidth) {
@@ -59,12 +66,16 @@ public final class ManufacturingGuiStyle {
     }
 
     private static void backdrop(GuiGraphics g, int x, int y, int width) {
+        backdrop(g, x, y, width, PANEL_HEIGHT);
+    }
+
+    private static void backdrop(GuiGraphics g, int x, int y, int width, int height) {
         // 裁去合成图宽窄不一的外描边，九宫格保留边角比例，结构线由代码统一绘制。
         int side = SIDE_WIDTH - SOURCE_TRIM;
         int[] sourceX = {SOURCE_TRIM, SIDE_WIDTH, PANEL_WIDTH - SIDE_WIDTH, PANEL_WIDTH - SOURCE_TRIM};
         int[] sourceY = {SOURCE_TRIM, SIDE_WIDTH, PANEL_HEIGHT - SIDE_WIDTH, PANEL_HEIGHT - SOURCE_TRIM};
         int[] targetX = {FRAME_WIDTH, FRAME_WIDTH + side, width - FRAME_WIDTH - side, width - FRAME_WIDTH};
-        int[] targetY = {FRAME_WIDTH, FRAME_WIDTH + side, PANEL_HEIGHT - FRAME_WIDTH - side, PANEL_HEIGHT - FRAME_WIDTH};
+        int[] targetY = {FRAME_WIDTH, FRAME_WIDTH + side, height - FRAME_WIDTH - side, height - FRAME_WIDTH};
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 3; col++) {
                 g.blit(BACKDROP, x + targetX[col], y + targetY[row],
@@ -120,6 +131,57 @@ public final class ManufacturingGuiStyle {
             g.fill(x, y + 51 - height, x + 1, y + 50, 0xffecc763);
         }
         for (int row = 2; row < 48; row += 7) g.fill(x + 7, y + row, x + 10, y + row + 1, 0xffbbd0db);
+    }
+
+    // 横向带刻度燃油条：沿用暖金渐变、上沿与液面前沿高光，以及 #BBD0DB 八等分主次刻度线。
+    public static void horizontalFuel(GuiGraphics g, int x, int y, int width, int height, int fuel, int capacity) {
+        frame(g, x, y, width, height);
+        int innerX = x + 2, innerY = y + 2, innerW = Math.max(0, width - 4), innerH = Math.max(0, height - 4);
+        int fillW = capacity <= 0 || fuel <= 0 || innerW <= 0 ? 0
+                : Math.clamp((int) Math.max(1L, fuel * (long) innerW / capacity), 1, innerW);
+        if (fillW > 0 && innerH > 0) {
+            g.fillGradient(innerX, innerY, innerX + fillW, innerY + innerH, 0xffe4b949, 0xff9a681b);
+            g.fill(innerX, innerY, innerX + fillW, innerY + 1, 0xffecc763);
+            g.fill(innerX + fillW - 1, innerY, innerX + fillW, innerY + innerH, 0xfff6da80);
+        }
+        for (int i = 1; i < 8; i++) {
+            int tx = innerX + i * innerW / 8;
+            int tickH = i == 4 ? 5 : (i == 2 || i == 6 ? 4 : 3);
+            g.fill(tx, innerY + innerH - tickH, tx + 1, innerY + innerH, 0xffbbd0db);
+        }
+    }
+
+    // 船型未解锁或无核心槽位：深灰底、斜纹与居中灰锁标。
+    public static void unavailableSlot(GuiGraphics g, int x, int y) {
+        g.fill(x + 1, y + 1, x + 17, y + 17, 0xff0d1b27);
+        for (int d = -12; d <= 16; d += 5) {
+            for (int i = 0; i < 16; i++) {
+                int px = x + 1 + i, py = y + 1 + i - d;
+                if (py >= y + 1 && py < y + 17) g.fill(px, py, px + 1, py + 1, 0xff1f3649);
+            }
+        }
+        g.fill(x, y, x + 18, y + 1, 0xff07121c);
+        g.fill(x, y + 1, x + 1, y + 18, 0xff07121c);
+        g.fill(x + 1, y + 17, x + 18, y + 18, 0xff2a4559);
+        g.fill(x + 17, y + 1, x + 18, y + 17, 0xff2a4559);
+        drawPadlock(g, x + 6, y + 5, 0xff537288);
+    }
+
+    // 策略暂锁罩层：绘制于物品图标之上，保留原物品清晰可见并标出右下角小锁。
+    public static void policyLockOverlay(GuiGraphics g, int x, int y) {
+        g.fill(x + 1, y + 1, x + 17, y + 17, 0x7a2c506b);
+        outline(g, x + 1, y + 1, 16, 16, 0xa67cb6d9);
+        g.fill(x + 12, y + 11, x + 15, y + 12, 0xffcde7f7);
+        g.fill(x + 12, y + 12, x + 13, y + 13, 0xffcde7f7);
+        g.fill(x + 14, y + 12, x + 15, y + 13, 0xffcde7f7);
+        g.fill(x + 11, y + 13, x + 16, y + 16, 0xffcde7f7);
+    }
+
+    public static void drawPadlock(GuiGraphics g, int x, int y, int color) {
+        g.fill(x + 1, y, x + 5, y + 1, color);
+        g.fill(x + 1, y + 1, x + 2, y + 3, color);
+        g.fill(x + 4, y + 1, x + 5, y + 3, color);
+        g.fill(x, y + 3, x + 6, y + 8, color);
     }
 
     public static void modal(GuiGraphics g, int x, int y, int w, int h) {

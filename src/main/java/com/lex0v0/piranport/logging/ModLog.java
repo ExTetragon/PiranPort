@@ -44,7 +44,7 @@ public final class ModLog {
         BARREL_ITEM_FILL("燃料桶物品灌入汇总"), BARREL_ITEM_DRAIN("燃料桶物品抽出汇总"),
         CORE_SLOT("核心栏位改变"), PROFICIENCY("核心熟练度改变"), WEAR("装备耗损"),
         PLAYER_RIGGING_SLOT("玩家舰装核心槽改变"), PLAYER_RIGGING_STATE("玩家舰娘状态改变"),
-        PLAYER_RIGGING_LIFECYCLE("玩家舰装生命周期处理"),
+        PLAYER_RIGGING_LIFECYCLE("玩家舰装生命周期处理"), RIGGING_GUI("玩家舰装界面操作"),
         BLUEPRINT_CRAFT("图纸合成"), BLUEPRINT_LOGIN("图纸登录补判"),
         OIL_LAKE("油湖生成汇总"), SALTPETER("硝土生成汇总");
         private final String text;
@@ -105,7 +105,8 @@ public final class ModLog {
                 + ", fuelBarrelAxialConnection=" + Config.FUEL_BARREL_AXIAL_CONNECTION.get()
                 + ", retainBrokenEquipment=" + Config.RETAIN_BROKEN_EQUIPMENT.get()
                 + ", allowQuickRepairFromPlayerInventory=" + Config.ALLOW_QUICK_REPAIR_FROM_PLAYER_INVENTORY.get()
-                + ", allowDamageControlFromPlayerInventory=" + Config.ALLOW_DAMAGE_CONTROL_FROM_PLAYER_INVENTORY.get();
+                + ", allowDamageControlFromPlayerInventory=" + Config.ALLOW_DAMAGE_CONTROL_FROM_PLAYER_INVENTORY.get()
+                + ", allowCoreRightClickOpen=" + Config.ALLOW_CORE_RIGHT_CLICK_OPEN.get();
     }
 
     private static void serverStarting(ServerStartingEvent event) {

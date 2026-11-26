@@ -2,11 +2,13 @@ package com.lex0v0.piranport.attachment;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import java.util.concurrent.atomic.AtomicLong;
 import net.minecraft.world.item.ItemStack;
 
-// 玩家舰装数据容器：持久化核心、变身态、主世界冷却截止刻及变身血量快照，射控态保持瞬态且不泄漏可变核心引用。
+// 玩家舰装数据容器：持久化核心、变身态、主世界冷却截止刻及变身血量快照，射控态与核心世代保持瞬态且不泄漏可变核心引用。
 public final class PlayerRiggingData {
     public static final float NO_SAVED_HEALTH = -1.0F;
+    private static final AtomicLong CORE_GENERATION_SEQ = new AtomicLong(0L);
 
     public static final Codec<PlayerRiggingData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             ItemStack.OPTIONAL_CODEC.optionalFieldOf("core", ItemStack.EMPTY).forGetter(data -> data.core.copy()),
@@ -20,6 +22,7 @@ public final class PlayerRiggingData {
     private long cooldownEndTick;
     private float savedHealth;
     private boolean fireControlActive;
+    private long coreGeneration;
 
     private PlayerRiggingData(ItemStack core, boolean transformed, long cooldownEndTick, float savedHealth) {
         this.core = core == null || core.isEmpty() ? ItemStack.EMPTY : core.copy();
@@ -27,6 +30,7 @@ public final class PlayerRiggingData {
         this.cooldownEndTick = Math.max(0L, cooldownEndTick);
         this.savedHealth = transformed && Float.isFinite(savedHealth) && savedHealth > 0.0F ? savedHealth : NO_SAVED_HEALTH;
         this.fireControlActive = false;
+        this.coreGeneration = this.core.isEmpty() ? 0L : CORE_GENERATION_SEQ.incrementAndGet();
     }
 
     public static PlayerRiggingData empty() {
@@ -39,6 +43,7 @@ public final class PlayerRiggingData {
     public long cooldownEndTick() { return cooldownEndTick; }
     public float savedHealth() { return savedHealth; }
     public boolean fireControlActive() { return fireControlActive; }
+    public long coreGeneration() { return coreGeneration; }
     public boolean isDefaultEmpty() {
         return core.isEmpty() && !transformed && cooldownEndTick == 0L && savedHealth <= 0.0F && !fireControlActive;
     }
@@ -48,6 +53,7 @@ public final class PlayerRiggingData {
 
     void setCore(ItemStack stack) {
         this.core = stack == null || stack.isEmpty() ? ItemStack.EMPTY : stack;
+        this.coreGeneration = CORE_GENERATION_SEQ.incrementAndGet();
     }
 
     void setTransformed(boolean transformed) {
