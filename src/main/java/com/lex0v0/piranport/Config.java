@@ -2,44 +2,154 @@ package com.lex0v0.piranport;
 
 import net.neoforged.neoforge.common.ModConfigSpec;
 
-// 集中定义可在模组配置界面调整的公共选项。
+// 集中定义可在模组配置界面按分组调整的公共选项。
 public class Config {
     private static final ModConfigSpec.Builder BUILDER = new ModConfigSpec.Builder();
 
-    public static final ModConfigSpec.BooleanValue DEBUG_LOGGING = BUILDER
-            .comment("是否输出本模组的额外调试日志；记录实际状态变化，高频操作每5秒汇总，不影响其他模组日志级别",
-                    "Enable additional PiranPort debug logs for actual state changes, with frequent operations summarized every 5 seconds. Other mods' logging levels are unchanged.")
-            .define("debugLogging", false);
+    public static final ModConfigSpec.BooleanValue DEBUG_LOGGING;
+    public static final ModConfigSpec.IntValue FUEL_BARREL_CAPACITY;
+    public static final ModConfigSpec.BooleanValue FUEL_BARREL_AXIAL_CONNECTION;
+    public static final ModConfigSpec.BooleanValue ALLOW_CORE_RIGHT_CLICK_OPEN;
+    public static final ModConfigSpec.IntValue TRANSFORM_COOLDOWN_SECONDS;
+    public static final ModConfigSpec.IntValue MIN_TRANSFORM_FUEL_MB;
+    public static final ModConfigSpec.IntValue HOT_SWAP_WARMUP_SECONDS;
+    public static final ModConfigSpec.IntValue AIRCRAFT_REFUEL_RESERVE_SECONDS;
+    public static final ModConfigSpec.IntValue LARGE_IDLE_FUEL_PER_SECOND;
+    public static final ModConfigSpec.IntValue LARGE_CRUISE_FUEL_PER_SECOND;
+    public static final ModConfigSpec.IntValue LARGE_SPRINT_FUEL_PER_SECOND;
+    public static final ModConfigSpec.IntValue MEDIUM_IDLE_FUEL_PER_SECOND;
+    public static final ModConfigSpec.IntValue MEDIUM_CRUISE_FUEL_PER_SECOND;
+    public static final ModConfigSpec.IntValue MEDIUM_SPRINT_FUEL_PER_SECOND;
+    public static final ModConfigSpec.IntValue SMALL_IDLE_FUEL_PER_SECOND;
+    public static final ModConfigSpec.IntValue SMALL_CRUISE_FUEL_PER_SECOND;
+    public static final ModConfigSpec.IntValue SMALL_SPRINT_FUEL_PER_SECOND;
+    public static final ModConfigSpec.BooleanValue RETAIN_BROKEN_EQUIPMENT;
+    public static final ModConfigSpec.BooleanValue ALLOW_QUICK_REPAIR_FROM_PLAYER_INVENTORY;
+    public static final ModConfigSpec.BooleanValue ALLOW_DAMAGE_CONTROL_FROM_PLAYER_INVENTORY;
 
-    public static final ModConfigSpec.IntValue FUEL_BARREL_CAPACITY = BUILDER
-            .comment("单个燃料桶的容量（mB）；降容保留已有超额流体，双桶容量为此值的两倍",
-                    "Capacity of one fuel barrel in mB. Lowering the capacity preserves any existing excess fluid; a connected pair has twice this capacity.")
-            .defineInRange("fuelBarrelCapacity", 16_000, 1, Integer.MAX_VALUE / 2);
+    static {
+        // 通用与调试分组。
+        BUILDER.comment("通用与调试配置", "General and debugging settings.")
+                .translation("piranport.configuration.general")
+                .push("general");
+        DEBUG_LOGGING = BUILDER
+                .comment("是否输出本模组的额外调试日志；记录实际状态变化，高频操作每5秒汇总，不影响其他模组日志级别",
+                        "Enable additional PiranPort debug logs for actual state changes, with frequent operations summarized every 5 seconds. Other mods' logging levels are unchanged.")
+                .translation("piranport.configuration.debugLogging")
+                .define("debugLogging", false);
+        BUILDER.pop();
 
-    public static final ModConfigSpec.BooleanValue FUEL_BARREL_AXIAL_CONNECTION = BUILDER
-            .comment("是否允许新放置的燃料桶轴向连接；放置时记录，已有桶不受开关变化影响",
-                    "Allow newly placed fuel barrels to connect along their axis. This setting is recorded on placement; changing it does not affect existing barrels.")
-            .define("fuelBarrelAxialConnection", true);
+        // 后勤与军工分组。
+        BUILDER.comment("后勤与军工设施配置", "Logistics and manufacturing facility settings.")
+                .translation("piranport.configuration.logistics")
+                .push("logistics");
+        FUEL_BARREL_CAPACITY = BUILDER
+                .comment("单个燃料桶的容量（mB）；降容保留已有超额流体，双桶容量为此值的两倍",
+                        "Capacity of one fuel barrel in mB. Lowering the capacity preserves any existing excess fluid; a connected pair has twice this capacity.")
+                .translation("piranport.configuration.fuelBarrelCapacity")
+                .defineInRange("fuelBarrelCapacity", 16_000, 1, Integer.MAX_VALUE / 2);
+        FUEL_BARREL_AXIAL_CONNECTION = BUILDER
+                .comment("是否允许新放置的燃料桶轴向连接；放置时记录，已有桶不受开关变化影响",
+                        "Allow newly placed fuel barrels to connect along their axis. This setting is recorded on placement; changing it does not affect existing barrels.")
+                .translation("piranport.configuration.fuelBarrelAxialConnection")
+                .define("fuelBarrelAxialConnection", true);
+        BUILDER.pop();
 
-    public static final ModConfigSpec.BooleanValue RETAIN_BROKEN_EQUIPMENT = BUILDER
-            .comment("是否保留耐久归零的损坏装备；仅影响后续耗损结算，不追溯删除已有损坏件",
-                    "Keep equipment when its durability reaches zero. Only future wear is affected; existing broken items are not removed retroactively.")
-            .define("retainBrokenEquipment", true);
+        // 舰装与变身分组。
+        BUILDER.comment("舰装界面、变身冷却、热换装与舰载机自动补油配置", "Rigging screen, transformation, hot-swap warmup, and aircraft refueling settings.")
+                .translation("piranport.configuration.rigging")
+                .push("rigging");
+        ALLOW_CORE_RIGHT_CLICK_OPEN = BUILDER
+                .comment("是否允许非潜行状态下手持舰装核心右键空气打开当前玩家的舰装界面；默认关闭，避免误触",
+                        "Allow opening the player's rigging screen by right-clicking air while holding a rigging core without sneaking. Disabled by default.")
+                .translation("piranport.configuration.allowCoreRightClickOpen")
+                .define("allowCoreRightClickOpen", false);
+        TRANSFORM_COOLDOWN_SECONDS = BUILDER
+                .comment("舰娘变身与解除变身的双向冷却时长（秒）；0 表示关闭冷却",
+                        "Cooldown duration in seconds applied when entering or exiting shipgirl form; 0 disables cooldown.")
+                .translation("piranport.configuration.transformCooldownSeconds")
+                .defineInRange("transformCooldownSeconds", 10, 0, 3600);
+        MIN_TRANSFORM_FUEL_MB = BUILDER
+                .comment("生存或冒险模式进入舰娘状态所需的最小核心燃油量（mB）",
+                        "Minimum core fuel in mB required to enter shipgirl form in Survival or Adventure mode.")
+                .translation("piranport.configuration.minTransformFuelMb")
+                .defineInRange("minTransformFuelMb", 100, 0, 64_000);
+        HOT_SWAP_WARMUP_SECONDS = BUILDER
+                .comment("变身期间更换武器或设备后，新件生效前的预热时长（秒）",
+                        "Warmup delay in seconds before a newly swapped weapon or equipment takes effect while transformed.")
+                .translation("piranport.configuration.hotSwapWarmupSeconds")
+                .defineInRange("hotSwapWarmupSeconds", 4, 0, 60);
+        AIRCRAFT_REFUEL_RESERVE_SECONDS = BUILDER
+                .comment("变身态自动为舰载机补油时，为核心预留的巡航续航保底时长（秒）；核心油量低于该保底线时暂停给飞机补油",
+                        "Seconds of cruise fuel reserved in the core during automatic aircraft refueling; refueling pauses when core fuel drops to or below this reserve.")
+                .translation("piranport.configuration.aircraftRefuelReserveSeconds")
+                .defineInRange("aircraftRefuelReserveSeconds", 60, 0, 3600);
 
-    public static final ModConfigSpec.BooleanValue ALLOW_QUICK_REPAIR_FROM_PLAYER_INVENTORY = BUILDER
-            .comment("是否允许直接消耗玩家背包中的快修；设备栏优先，自动回复触发后续实现",
-                    "Allow quick repair consumption from the player inventory after equipment slots. Automatic healing is not implemented yet.")
-            .define("allowQuickRepairFromPlayerInventory", false);
+        // 舰娘三船型×三档位耗油子分组。
+        BUILDER.comment("大/中/小型船在待机、水面巡航、水面冲刺三档下的每秒耗油率（mB/秒）",
+                        "Fuel consumption rates per second (mB/s) for large, medium, and small ships across idle, water cruise, and water sprint.")
+                .translation("piranport.configuration.fuel_rates")
+                .push("fuel_rates");
+        LARGE_IDLE_FUEL_PER_SECOND = BUILDER
+                .comment("大型船舰娘状态待机耗油率（mB/秒）", "Idle fuel consumption rate for large ships while transformed (mB/s).")
+                .translation("piranport.configuration.largeIdleFuelPerSecond")
+                .defineInRange("largeIdleFuelPerSecond", 8, 0, 1000);
+        LARGE_CRUISE_FUEL_PER_SECOND = BUILDER
+                .comment("大型船舰娘状态水面巡航耗油率（mB/秒）", "Water cruise fuel consumption rate for large ships while transformed (mB/s).")
+                .translation("piranport.configuration.largeCruiseFuelPerSecond")
+                .defineInRange("largeCruiseFuelPerSecond", 16, 0, 1000);
+        LARGE_SPRINT_FUEL_PER_SECOND = BUILDER
+                .comment("大型船舰娘状态水面冲刺耗油率（mB/秒）", "Water sprint fuel consumption rate for large ships while transformed (mB/s).")
+                .translation("piranport.configuration.largeSprintFuelPerSecond")
+                .defineInRange("largeSprintFuelPerSecond", 24, 0, 1000);
+        MEDIUM_IDLE_FUEL_PER_SECOND = BUILDER
+                .comment("中型船舰娘状态待机耗油率（mB/秒）", "Idle fuel consumption rate for medium ships while transformed (mB/s).")
+                .translation("piranport.configuration.mediumIdleFuelPerSecond")
+                .defineInRange("mediumIdleFuelPerSecond", 6, 0, 1000);
+        MEDIUM_CRUISE_FUEL_PER_SECOND = BUILDER
+                .comment("中型船舰娘状态水面巡航耗油率（mB/秒）", "Water cruise fuel consumption rate for medium ships while transformed (mB/s).")
+                .translation("piranport.configuration.mediumCruiseFuelPerSecond")
+                .defineInRange("mediumCruiseFuelPerSecond", 12, 0, 1000);
+        MEDIUM_SPRINT_FUEL_PER_SECOND = BUILDER
+                .comment("中型船舰娘状态水面冲刺耗油率（mB/秒）", "Water sprint fuel consumption rate for medium ships while transformed (mB/s).")
+                .translation("piranport.configuration.mediumSprintFuelPerSecond")
+                .defineInRange("mediumSprintFuelPerSecond", 18, 0, 1000);
+        SMALL_IDLE_FUEL_PER_SECOND = BUILDER
+                .comment("小型船舰娘状态待机耗油率（mB/秒）", "Idle fuel consumption rate for small ships while transformed (mB/s).")
+                .translation("piranport.configuration.smallIdleFuelPerSecond")
+                .defineInRange("smallIdleFuelPerSecond", 4, 0, 1000);
+        SMALL_CRUISE_FUEL_PER_SECOND = BUILDER
+                .comment("小型船舰娘状态水面巡航耗油率（mB/秒）", "Water cruise fuel consumption rate for small ships while transformed (mB/s).")
+                .translation("piranport.configuration.smallCruiseFuelPerSecond")
+                .defineInRange("smallCruiseFuelPerSecond", 8, 0, 1000);
+        SMALL_SPRINT_FUEL_PER_SECOND = BUILDER
+                .comment("小型船舰娘状态水面冲刺耗油率（mB/秒）", "Water sprint fuel consumption rate for small ships while transformed (mB/s).")
+                .translation("piranport.configuration.smallSprintFuelPerSecond")
+                .defineInRange("smallSprintFuelPerSecond", 12, 0, 1000);
+        BUILDER.pop();
+        BUILDER.pop();
 
-    public static final ModConfigSpec.BooleanValue ALLOW_DAMAGE_CONTROL_FROM_PLAYER_INVENTORY = BUILDER
-            .comment("是否允许直接消耗玩家背包中的损管；设备栏优先，抵消死亡触发后续实现",
-                    "Allow damage control consumption from the player inventory after equipment slots. Death prevention is not implemented yet.")
-            .define("allowDamageControlFromPlayerInventory", false);
-
-    public static final ModConfigSpec.BooleanValue ALLOW_CORE_RIGHT_CLICK_OPEN = BUILDER
-            .comment("是否允许非潜行状态下手持舰装核心右键空气打开当前玩家的舰装界面；默认关闭，避免误触",
-                    "Allow opening the player's rigging screen by right-clicking air while holding a rigging core without sneaking. Disabled by default.")
-            .define("allowCoreRightClickOpen", false);
+        // 装备与消耗品分组。
+        BUILDER.comment("装备耐久与快修/损管消耗品配置", "Equipment durability and consumable item settings.")
+                .translation("piranport.configuration.equipment")
+                .push("equipment");
+        RETAIN_BROKEN_EQUIPMENT = BUILDER
+                .comment("是否保留耐久归零的损坏装备；仅影响后续耗损结算，不追溯删除已有损坏件",
+                        "Keep equipment when its durability reaches zero. Only future wear is affected; existing broken items are not removed retroactively.")
+                .translation("piranport.configuration.retainBrokenEquipment")
+                .define("retainBrokenEquipment", true);
+        ALLOW_QUICK_REPAIR_FROM_PLAYER_INVENTORY = BUILDER
+                .comment("是否允许直接消耗玩家背包中的快修；设备栏优先，自动回复触发后续实现",
+                        "Allow quick repair consumption from the player inventory after equipment slots. Automatic healing is not implemented yet.")
+                .translation("piranport.configuration.allowQuickRepairFromPlayerInventory")
+                .define("allowQuickRepairFromPlayerInventory", false);
+        ALLOW_DAMAGE_CONTROL_FROM_PLAYER_INVENTORY = BUILDER
+                .comment("是否允许直接消耗玩家背包中的损管；设备栏优先，抵消死亡触发后续实现",
+                        "Allow damage control consumption from the player inventory after equipment slots. Death prevention is not implemented yet.")
+                .translation("piranport.configuration.allowDamageControlFromPlayerInventory")
+                .define("allowDamageControlFromPlayerInventory", false);
+        BUILDER.pop();
+    }
 
     static final ModConfigSpec SPEC = BUILDER.build();
 }

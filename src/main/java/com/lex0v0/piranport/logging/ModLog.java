@@ -45,6 +45,7 @@ public final class ModLog {
         CORE_SLOT("核心栏位改变"), PROFICIENCY("核心熟练度改变"), WEAR("装备耗损"),
         PLAYER_RIGGING_SLOT("玩家舰装核心槽改变"), PLAYER_RIGGING_STATE("玩家舰娘状态改变"),
         PLAYER_RIGGING_LIFECYCLE("玩家舰装生命周期处理"), RIGGING_GUI("玩家舰装界面操作"),
+        RIGGING_TRANSFORM("玩家舰娘变身与运行"),
         BLUEPRINT_CRAFT("图纸合成"), BLUEPRINT_LOGIN("图纸登录补判"),
         OIL_LAKE("油湖生成汇总"), SALTPETER("硝土生成汇总");
         private final String text;
@@ -106,7 +107,14 @@ public final class ModLog {
                 + ", retainBrokenEquipment=" + Config.RETAIN_BROKEN_EQUIPMENT.get()
                 + ", allowQuickRepairFromPlayerInventory=" + Config.ALLOW_QUICK_REPAIR_FROM_PLAYER_INVENTORY.get()
                 + ", allowDamageControlFromPlayerInventory=" + Config.ALLOW_DAMAGE_CONTROL_FROM_PLAYER_INVENTORY.get()
-                + ", allowCoreRightClickOpen=" + Config.ALLOW_CORE_RIGHT_CLICK_OPEN.get();
+                + ", allowCoreRightClickOpen=" + Config.ALLOW_CORE_RIGHT_CLICK_OPEN.get()
+                + ", transformCooldownSeconds=" + Config.TRANSFORM_COOLDOWN_SECONDS.get()
+                + ", minTransformFuelMb=" + Config.MIN_TRANSFORM_FUEL_MB.get()
+                + ", hotSwapWarmupSeconds=" + Config.HOT_SWAP_WARMUP_SECONDS.get()
+                + ", aircraftRefuelReserveSeconds=" + Config.AIRCRAFT_REFUEL_RESERVE_SECONDS.get()
+                + ", fuelRatesL=" + Config.LARGE_IDLE_FUEL_PER_SECOND.get() + "/" + Config.LARGE_CRUISE_FUEL_PER_SECOND.get() + "/" + Config.LARGE_SPRINT_FUEL_PER_SECOND.get()
+                + ", fuelRatesM=" + Config.MEDIUM_IDLE_FUEL_PER_SECOND.get() + "/" + Config.MEDIUM_CRUISE_FUEL_PER_SECOND.get() + "/" + Config.MEDIUM_SPRINT_FUEL_PER_SECOND.get()
+                + ", fuelRatesS=" + Config.SMALL_IDLE_FUEL_PER_SECOND.get() + "/" + Config.SMALL_CRUISE_FUEL_PER_SECOND.get() + "/" + Config.SMALL_SPRINT_FUEL_PER_SECOND.get();
     }
 
     private static void serverStarting(ServerStartingEvent event) {

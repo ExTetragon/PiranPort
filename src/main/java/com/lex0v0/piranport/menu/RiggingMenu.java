@@ -1,7 +1,9 @@
 package com.lex0v0.piranport.menu;
 
+import com.lex0v0.piranport.attachment.PlayerRiggingData;
 import com.lex0v0.piranport.attachment.PlayerRiggingRules;
 import com.lex0v0.piranport.attachment.PlayerRiggingSummary;
+import com.lex0v0.piranport.attachment.RiggingTransformRules;
 import com.lex0v0.piranport.client.ClientRiggingCache;
 import com.lex0v0.piranport.domain.ship.ShipSize;
 import com.lex0v0.piranport.item.equipment.EquipmentRules;
@@ -16,6 +18,7 @@ import com.lex0v0.piranport.registry.ModFluids;
 import com.lex0v0.piranport.registry.ModItemTags;
 import com.lex0v0.piranport.registry.ModMenus;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -76,6 +79,10 @@ public final class RiggingMenu extends AbstractContainerMenu {
     private byte regionWritableMask;
     private boolean canDrainFuel;
     private PlayerRiggingSummary.SelfSummary summary;
+    private List<Long> slotWarmupEndTicks = RiggingMenuStatePayload.ZERO_WARMUPS;
+    private int minTransformFuelMb = 100;
+    private int hotSwapWarmupTicks = 80;
+    private int aircraftRefuelReserveMb = 0;
     private long observedCoreGeneration;
     private CoreSignature lastCoreSignature;
     private RiggingMenuStatePayload lastSentState;
@@ -212,6 +219,28 @@ public final class RiggingMenu extends AbstractContainerMenu {
         if (tab != null) this.activeTab = tab;
     }
 
+    public long slotWarmupEndTick(RiggingRegion region, int localSlot) {
+        if (region == RiggingRegion.WEAPONS && localSlot >= 0 && localSlot < PlayerRiggingData.WEAPON_WARMUP_SLOTS) {
+            return slotWarmupEndTicks.get(localSlot);
+        }
+        if (region == RiggingRegion.EQUIPMENT && localSlot >= 0 && localSlot < PlayerRiggingData.EQUIPMENT_WARMUP_SLOTS) {
+            return slotWarmupEndTicks.get(PlayerRiggingData.WEAPON_WARMUP_SLOTS + localSlot);
+        }
+        return 0L;
+    }
+
+    public int minTransformFuelMb() {
+        return minTransformFuelMb;
+    }
+
+    public int hotSwapWarmupTicks() {
+        return hotSwapWarmupTicks;
+    }
+
+    public int aircraftRefuelReserveMb() {
+        return aircraftRefuelReserveMb;
+    }
+
     // 应用服务端下发控制态；若服务端正等待当前世代确认则返回 true，由网络层立即回发 ACK。
     public boolean applyClientState(RiggingMenuStatePayload state) {
         boolean needsAck = state.awaitingCoreAck();
@@ -222,6 +251,10 @@ public final class RiggingMenu extends AbstractContainerMenu {
         this.regionWritableMask = state.regionWritableMask();
         this.canDrainFuel = state.canDrainFuel();
         this.summary = state.summary();
+        this.slotWarmupEndTicks = state.slotWarmupEndTicks();
+        this.minTransformFuelMb = state.minTransformFuelMb();
+        this.hotSwapWarmupTicks = state.hotSwapWarmupTicks();
+        this.aircraftRefuelReserveMb = state.aircraftRefuelReserveMb();
         return needsAck;
     }
 
@@ -279,6 +312,11 @@ public final class RiggingMenu extends AbstractContainerMenu {
             case RiggingMenuActionPayload.ACTION_FUEL_TRANSFER -> {
                 if (rejectStaleRevision(serverPlayer, payload.revision())) return;
                 handleFuelTransfer(serverPlayer, payload.flag());
+            }
+            case RiggingMenuActionPayload.ACTION_SET_TRANSFORM -> {
+                if (rejectStaleRevision(serverPlayer, payload.revision())) return;
+                RiggingTransformRules.requestTransform(serverPlayer, payload.flag());
+                pushStateAndBroadcast(serverPlayer, false);
             }
             default -> {}
         }
@@ -388,7 +426,12 @@ public final class RiggingMenu extends AbstractContainerMenu {
             pushStateAndBroadcast(player, false);
             return;
         }
-        if (inject) this.fuelIncreasedDuringSession = true;
+        if (inject) {
+            this.fuelIncreasedDuringSession = true;
+            if (PlayerRiggingRules.isTransformed(player)) {
+                RiggingTransformRules.applyFlammable(player);
+            }
+        }
 
         if (carried.getCount() == 1) {
             setCarried(scratchResult.getResult());
@@ -908,11 +951,16 @@ public final class RiggingMenu extends AbstractContainerMenu {
         this.canReplaceOrExtractCore = PlayerRiggingRules.canReplaceOrExtractCore(viewer);
         this.regionWritableMask = PlayerRiggingRules.regionWritableMask(viewer);
         this.canDrainFuel = PlayerRiggingRules.canDrainFuel(viewer);
+        this.slotWarmupEndTicks = RiggingMenuStatePayload.fromArray(PlayerRiggingRules.warmupEndTicks(viewer));
+        this.minTransformFuelMb = RiggingTransformRules.minTransformFuelMb();
+        this.hotSwapWarmupTicks = (int) Math.min(Integer.MAX_VALUE, RiggingTransformRules.hotSwapWarmupTicks());
+        this.aircraftRefuelReserveMb = this.summary.shipSize().map(RiggingTransformRules::aircraftRefuelReserveMb).orElse(0);
     }
 
     private RiggingMenuStatePayload buildStatePayload() {
         return new RiggingMenuStatePayload(containerId, coreRevision, awaitingCoreAck, (byte) activeTab.ordinal(),
-                canReplaceOrExtractCore, regionWritableMask, canDrainFuel, summary);
+                canReplaceOrExtractCore, regionWritableMask, canDrainFuel, summary, slotWarmupEndTicks,
+                minTransformFuelMb, hotSwapWarmupTicks, aircraftRefuelReserveMb);
     }
 
     private static CoreSignature signatureOf(PlayerRiggingSummary.SelfSummary summary) {
@@ -960,7 +1008,8 @@ public final class RiggingMenu extends AbstractContainerMenu {
         }
 
         public boolean canInteractNow() {
-            return !awaitingCoreAck && activeTab == owningTab() && isUnlockedByCore() && isRegionPolicyWritable(region);
+            return !awaitingCoreAck && activeTab == owningTab() && isUnlockedByCore() && isRegionPolicyWritable(region)
+                    && !RiggingTransformRules.isSlotLockedByDeployedAircraft(viewer, region, localSlot);
         }
 
         @Override

@@ -1,6 +1,7 @@
 package com.lex0v0.piranport.network.payload;
 
 import com.lex0v0.piranport.PiranPort;
+import com.lex0v0.piranport.attachment.CruiseGear;
 import com.lex0v0.piranport.attachment.PlayerRiggingSummary;
 import com.lex0v0.piranport.domain.ship.ShipSize;
 import com.lex0v0.piranport.domain.ship.ShipStats;
@@ -40,11 +41,12 @@ public record RiggingSelfSyncPayload(PlayerRiggingSummary.SelfSummary summary) i
             double durability = buf.readDouble();
             double armor = buf.readDouble();
             double speed = buf.readDouble();
+            CruiseGear gear = CruiseGear.fromOrdinal(buf.readByte());
             ShipStats stats = Double.isFinite(durability) && Double.isFinite(armor) && Double.isFinite(speed)
                     ? new ShipStats(durability, armor, speed) : ShipStats.ZERO;
             return new RiggingSelfSyncPayload(new PlayerRiggingSummary.SelfSummary(
                     hasCore, status, shipId, shipSize, shipType, proficiency, fuelAmount, fuelCapacity,
-                    transformed, fireControl, Math.max(0L, cooldownEndTick), weapons, equipment, ammo, cargo, stats));
+                    transformed, fireControl, Math.max(0L, cooldownEndTick), weapons, equipment, ammo, cargo, stats, gear));
         }
 
         @Override
@@ -69,6 +71,7 @@ public record RiggingSelfSyncPayload(PlayerRiggingSummary.SelfSummary summary) i
             buf.writeDouble(s.totalStats().durability());
             buf.writeDouble(s.totalStats().armor());
             buf.writeDouble(s.totalStats().speed());
+            buf.writeByte(s.cruiseGear().ordinal());
         }
     };
 

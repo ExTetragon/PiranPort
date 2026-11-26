@@ -3,13 +3,14 @@ package com.lex0v0.piranport.event;
 import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.attachment.PlayerRiggingData;
 import com.lex0v0.piranport.attachment.PlayerRiggingRules;
+import com.lex0v0.piranport.attachment.RiggingTransformRules;
 import com.lex0v0.piranport.logging.ModLog;
 import com.lex0v0.piranport.network.PlayerRiggingNetworking;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameRules;
-import net.minecraft.world.level.GameType;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -65,8 +66,9 @@ public final class PlayerRiggingEvents {
         ItemStack carried = PlayerRiggingRules.coreCopy(original);
         boolean wasTransformed = PlayerRiggingRules.isTransformed(original);
         long oldCooldown = PlayerRiggingRules.cooldownEndTick(original);
+        long[] oldWarmups = PlayerRiggingRules.warmupEndTicks(original);
         float oldHealth = original.getHealth();
-        PlayerRiggingRules.writeClonedData(next, carried, wasTransformed, oldCooldown);
+        PlayerRiggingRules.writeClonedData(next, carried, wasTransformed, oldCooldown, oldWarmups);
         PlayerRiggingRules.reconcilePlayerState(next, true, false, true, oldHealth);
         ModLog.debug(ModLog.Event.PLAYER_RIGGING_LIFECYCLE, "player", next.getUUID(), "event", "clone_end_return",
                 "transformed", PlayerRiggingRules.isTransformed(next), "health", next.getHealth());
@@ -82,7 +84,19 @@ public final class PlayerRiggingEvents {
     @SubscribeEvent
     public static void onPlayerTick(PlayerTickEvent.Post event) {
         if (event.getEntity() instanceof ServerPlayer player && PlayerRiggingRules.isEligiblePlayer(player)) {
-            PlayerRiggingRules.snapshotTransformedHealth(player);
+            if (PlayerRiggingRules.isTransformed(player)) {
+                RiggingTransformRules.serverTickPlayer(player);
+            } else {
+                // 兜底外部直接移除整个 Attachment 后残留的瞬态属性修饰符。
+                var maxHealth = player.getAttribute(Attributes.MAX_HEALTH);
+                var armor = player.getAttribute(Attributes.ARMOR);
+                if ((maxHealth != null && maxHealth.hasModifier(PlayerRiggingRules.HEALTH_MODIFIER_ID))
+                        || (armor != null && armor.hasModifier(PlayerRiggingRules.ARMOR_MODIFIER_ID))) {
+                    PlayerRiggingRules.applyTransientModifiers(player, false, 0.0, 0.0);
+                    PlayerRiggingNetworking.syncSelfImmediate(player);
+                    PlayerRiggingNetworking.syncAppearanceToTracking(player);
+                }
+            }
         }
     }
 
@@ -109,11 +123,11 @@ public final class PlayerRiggingEvents {
         }
     }
 
-    @SubscribeEvent
+    @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onChangeGameMode(PlayerEvent.PlayerChangeGameModeEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player && PlayerRiggingRules.isEligiblePlayer(player)
-                && event.getNewGameMode() == GameType.SPECTATOR) {
-            PlayerRiggingRules.forceExitTransformed(player, "spectator", true);
+        if (event.isCanceled()) return;
+        if (event.getEntity() instanceof ServerPlayer player && PlayerRiggingRules.isEligiblePlayer(player)) {
+            RiggingTransformRules.onGameModeChanged(player, event.getNewGameMode());
         }
     }
 

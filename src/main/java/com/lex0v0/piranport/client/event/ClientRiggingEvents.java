@@ -1,8 +1,11 @@
 package com.lex0v0.piranport.client.event;
 
 import com.lex0v0.piranport.PiranPort;
+import com.lex0v0.piranport.attachment.CruiseGear;
+import com.lex0v0.piranport.attachment.ShipSurfaceNavigation;
 import com.lex0v0.piranport.client.ClientRiggingCache;
 import com.lex0v0.piranport.network.payload.OpenRiggingMenuPayload;
+import com.lex0v0.piranport.network.payload.RiggingTransformActionPayload;
 import net.minecraft.client.Minecraft;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -11,20 +14,77 @@ import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-// 客户端离场/退服缓存清理与无界面快捷键打开舰装界面监听。
+// 客户端快捷键（开舰装/变身/射控）、本地水面航行物理推进与离场缓存清理。
 @EventBusSubscriber(modid = PiranPort.MODID, value = Dist.CLIENT)
 public final class ClientRiggingEvents {
+    private static boolean lastSentSurfaceSprint;
+
     private ClientRiggingEvents() {}
 
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
+        boolean canAct = mc.screen == null && mc.player != null && mc.player.isAlive() && !mc.player.isSpectator();
+
         while (ModClientEvents.OPEN_RIGGING_KEY.consumeClick()) {
-            if (mc.screen == null && mc.player != null && mc.player.isAlive() && !mc.player.isSpectator()) {
+            if (canAct) {
                 PacketDistributor.sendToServer(new OpenRiggingMenuPayload(ClientRiggingCache.lastMenuTab()));
             }
+        }
+
+        // 变身快捷键（默认 Alt+G）：射控态下先退射控防战斗误解变身，常规态发送显式进入/解除意图。
+        boolean sentTransformThisTick = false;
+        while (ModClientEvents.TRANSFORM_RIGGING_KEY.consumeClick()) {
+            if (canAct && !sentTransformThisTick) {
+                sentTransformThisTick = true;
+                var self = ClientRiggingCache.self();
+                if (self.fireControlActive()) {
+                    PacketDistributor.sendToServer(RiggingTransformActionPayload.exitFireControl());
+                } else if (self.transformed()) {
+                    PacketDistributor.sendToServer(RiggingTransformActionPayload.exitTransform());
+                } else {
+                    PacketDistributor.sendToServer(RiggingTransformActionPayload.enterTransform());
+                }
+            }
+        }
+
+        // 射控快捷键（默认 R）：仅变身态响应，发送显式切入/退出射控意图。
+        boolean sentFireControlThisTick = false;
+        while (ModClientEvents.TOGGLE_FIRE_CONTROL_KEY.consumeClick()) {
+            if (canAct && !sentFireControlThisTick) {
+                sentFireControlThisTick = true;
+                var self = ClientRiggingCache.self();
+                if (self.transformed()) {
+                    PacketDistributor.sendToServer(self.fireControlActive()
+                            ? RiggingTransformActionPayload.exitFireControl()
+                            : RiggingTransformActionPayload.enterFireControl());
+                }
+            }
+        }
+    }
+
+    // 本地玩家水面航行推进：直接读取实际疾跑键绕过原版水表清 sprint 限制，并仅在冲刺态切换边沿同步服务端。
+    @SubscribeEvent
+    public static void onLocalPlayerTick(PlayerTickEvent.Post event) {
+        var player = event.getEntity();
+        if (!player.level().isClientSide) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player != player) return;
+        var self = ClientRiggingCache.self();
+        if (!self.transformed() || self.shipType().isEmpty()) {
+            lastSentSurfaceSprint = false;
+            return;
+        }
+        boolean sprintHeld = mc.options.keySprint.isDown() || player.isSprinting();
+        CruiseGear localGear = ShipSurfaceNavigation.applyLocalPlayerSurfaceMotion(
+                player, self.shipType().get(), self.totalStats().speed(), sprintHeld);
+        boolean nowSprinting = localGear == CruiseGear.SPRINT;
+        if (nowSprinting != lastSentSurfaceSprint) {
+            lastSentSurfaceSprint = nowSprinting;
+            PacketDistributor.sendToServer(RiggingTransformActionPayload.surfaceSprint(nowSprinting));
         }
     }
 
@@ -38,12 +98,14 @@ public final class ClientRiggingEvents {
     @SubscribeEvent
     public static void onLevelUnload(LevelEvent.Unload event) {
         if (event.getLevel().isClientSide()) {
+            lastSentSurfaceSprint = false;
             ClientRiggingCache.clearAppearances();
         }
     }
 
     @SubscribeEvent
     public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
+        lastSentSurfaceSprint = false;
         ClientRiggingCache.clear();
     }
 }

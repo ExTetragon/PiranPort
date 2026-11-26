@@ -303,7 +303,9 @@ public final class RiggingScreen extends AbstractContainerScreen<RiggingMenu> {
 
     @Override
     protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
-        // 在物品图标渲染完毕后叠画策略暂锁半透明罩层，保证底层物品与数量始终清晰可见。
+        // 在物品图标渲染完毕后叠画策略暂锁罩层与 4s 热换装预热进度罩层，保证底层物品始终清晰可见。
+        long now = minecraft != null && minecraft.level != null ? minecraft.level.getGameTime() : 0L;
+        long totalWarmup = Math.max(1L, menu.hotSwapWarmupTicks());
         g.pose().pushPose();
         g.pose().translate(0, 0, 260);
         if (menu.summary().hasCore() && !menu.canReplaceOrExtractCore()) {
@@ -311,8 +313,17 @@ public final class RiggingScreen extends AbstractContainerScreen<RiggingMenu> {
         }
         for (int i = 0; i < RiggingMenu.RIGGING_SLOT_COUNT; i++) {
             RiggingMenu.RiggingRegionSlot slot = (RiggingMenu.RiggingRegionSlot) menu.getSlot(i);
-            if (slot.isActive() && slot.isPolicyLocked()) {
+            if (!slot.isActive()) continue;
+            if (slot.isPolicyLocked()) {
                 ManufacturingGuiStyle.policyLockOverlay(g, slot.x - 1, slot.y - 1);
+            } else if (slot.hasItem() && (slot.region == RiggingRegion.WEAPONS || slot.region == RiggingRegion.EQUIPMENT)) {
+                long endTick = menu.slotWarmupEndTick(slot.region, slot.localSlot);
+                if (endTick > now) {
+                    float ratio = Math.clamp((endTick - now) / (float) totalWarmup, 0.0F, 1.0F);
+                    int h = Math.max(1, Math.round(16 * ratio));
+                    g.fill(slot.x, slot.y + 16 - h, slot.x + 16, slot.y + 16, 0x88362208);
+                    g.fill(slot.x, slot.y + 16 - h, slot.x + 16, slot.y + 16 - h + 1, 0xffe4b949);
+                }
             }
         }
         g.pose().popPose();
@@ -338,8 +349,16 @@ public final class RiggingScreen extends AbstractContainerScreen<RiggingMenu> {
     @Override
     protected List<Component> getTooltipFromContainerItem(ItemStack stack) {
         List<Component> lines = new ArrayList<>(super.getTooltipFromContainerItem(stack));
-        if (hoveredSlot instanceof RiggingMenu.RiggingRegionSlot regionSlot && regionSlot.isPolicyLocked()) {
-            lines.add(tr("slot_policy_locked").copy().withStyle(ChatFormatting.GOLD));
+        if (hoveredSlot instanceof RiggingMenu.RiggingRegionSlot regionSlot) {
+            if (regionSlot.isPolicyLocked()) {
+                lines.add(tr("slot_policy_locked").copy().withStyle(ChatFormatting.GOLD));
+            } else if (regionSlot.region == RiggingRegion.WEAPONS || regionSlot.region == RiggingRegion.EQUIPMENT) {
+                long now = minecraft != null && minecraft.level != null ? minecraft.level.getGameTime() : 0L;
+                long rem = menu.slotWarmupEndTick(regionSlot.region, regionSlot.localSlot) - now;
+                if (rem > 0L) {
+                    lines.add(tr("slot_warming_up", String.format(Locale.ROOT, "%.1f", rem / 20.0)).copy().withStyle(ChatFormatting.GOLD));
+                }
+            }
         }
         return lines;
     }
@@ -354,8 +373,7 @@ public final class RiggingScreen extends AbstractContainerScreen<RiggingMenu> {
         } else if (inside(mx, my, CORE_SLOT_X, CORE_SLOT_Y, 18, 18)) {
             buildCoreSlotTooltip(lines, summary);
         } else if (inside(mx, my, 80, 135, 96, 22)) {
-            lines.add(tr("transform_button"));
-            lines.add(tr("transform_pending").copy().withStyle(ChatFormatting.GRAY));
+            buildTransformTooltip(lines, summary);
         } else if (inside(mx, my, FUEL_BAR_X, FUEL_BAR_Y, FUEL_BAR_W, FUEL_BAR_H)) {
             buildFuelTooltip(lines, summary);
         } else if (inside(mx, my, 80, 26, 94, 24) && summary.hasCore() && summary.identityStatus() == RiggingCoreRules.IdentityStatus.VALID) {
@@ -402,6 +420,24 @@ public final class RiggingScreen extends AbstractContainerScreen<RiggingMenu> {
         }
     }
 
+    private void buildTransformTooltip(List<Component> lines, PlayerRiggingSummary.SelfSummary summary) {
+        boolean creative = minecraft != null && minecraft.player != null && minecraft.player.isCreative();
+        long now = minecraft != null && minecraft.level != null ? minecraft.level.getGameTime() : 0L;
+        long remCd = Math.max(0L, summary.cooldownEndTick() - now);
+        lines.add(tr(summary.transformed() ? "detransform_button" : "transform_button"));
+        if (!summary.hasCore()) {
+            lines.add(tr("slot_no_core").copy().withStyle(ChatFormatting.GRAY));
+        } else if (summary.identityStatus() != RiggingCoreRules.IdentityStatus.VALID) {
+            lines.add(tr("invalid." + summary.identityStatus().name().toLowerCase(Locale.ROOT)).copy().withStyle(ChatFormatting.RED));
+        } else if (!creative && remCd > 0L) {
+            lines.add(tr("transform_cooldown", (int) Math.ceil(remCd / 20.0)).copy().withStyle(ChatFormatting.GOLD));
+        } else if (!summary.transformed() && !creative && summary.fuelAmount() < menu.minTransformFuelMb()) {
+            lines.add(tr("transform_low_fuel", summary.fuelAmount(), menu.minTransformFuelMb()).copy().withStyle(ChatFormatting.RED));
+        } else {
+            lines.add(tr(summary.transformed() ? "detransform_hint" : "transform_hint").copy().withStyle(ChatFormatting.GRAY));
+        }
+    }
+
     private void buildFuelTooltip(List<Component> lines, PlayerRiggingSummary.SelfSummary summary) {
         lines.add(tr("fuel_tooltip.amount", summary.fuelAmount(), summary.fuelCapacity()));
         if (!summary.hasCore()) {
@@ -415,13 +451,17 @@ public final class RiggingScreen extends AbstractContainerScreen<RiggingMenu> {
         ItemStack carried = menu.getCarried();
         if (RiggingMenu.isAircraftItem(carried)) {
             lines.add(tr("fuel_tooltip.aircraft_blocked").copy().withStyle(ChatFormatting.GOLD));
-            return;
-        }
-        lines.add(tr("fuel_tooltip.left_fill").copy().withStyle(ChatFormatting.GRAY));
-        if (menu.canDrainFuel()) {
-            lines.add(tr("fuel_tooltip.right_drain").copy().withStyle(ChatFormatting.GRAY));
         } else {
-            lines.add(tr("fuel_tooltip.drain_locked").copy().withStyle(ChatFormatting.GOLD));
+            lines.add(tr("fuel_tooltip.left_fill").copy().withStyle(ChatFormatting.GRAY));
+            if (menu.canDrainFuel()) {
+                lines.add(tr("fuel_tooltip.right_drain").copy().withStyle(ChatFormatting.GRAY));
+            } else {
+                lines.add(tr("fuel_tooltip.drain_locked").copy().withStyle(ChatFormatting.GOLD));
+            }
+        }
+        boolean creative = minecraft != null && minecraft.player != null && minecraft.player.isCreative();
+        if (!creative && menu.aircraftRefuelReserveMb() > 0 && summary.fuelAmount() <= menu.aircraftRefuelReserveMb()) {
+            lines.add(tr("fuel_tooltip.aircraft_reserve_paused", menu.aircraftRefuelReserveMb()).copy().withStyle(ChatFormatting.GOLD));
         }
     }
 
@@ -534,21 +574,44 @@ public final class RiggingScreen extends AbstractContainerScreen<RiggingMenu> {
         }
     }
 
-    // 模块 2 阶段变身按钮占位：固定灰显不可点击，留待模块 3 接管正式变身与解装。
+    private void sendTransformIntent() {
+        var summary = menu.summary();
+        PacketDistributor.sendToServer(RiggingMenuActionPayload.setTransform(
+                menu.containerId, !summary.transformed(), menu.coreRevision()));
+    }
+
+    // 正式变身按钮：按核心状态、燃油门槛、冷却与变身态展示四态并发送显式进入/解除意图。
     private final class TransformButton extends Button {
         TransformButton(int x, int y, int width, int height) {
-            super(x, y, width, height, tr("transform_button"), b -> {}, DEFAULT_NARRATION);
-            this.active = false;
+            super(x, y, width, height, tr("transform_button"), b -> sendTransformIntent(), DEFAULT_NARRATION);
         }
 
         @Override
         protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-            ManufacturingGuiStyle.button(g, getX(), getY(), width, height, false, false);
-            String label = getMessage().getString();
-            int totalW = 8 + font.width(label);
-            int startX = getX() + (width - totalW) / 2;
-            ManufacturingGuiStyle.drawPadlock(g, startX, getY() + 7, 0xff7a95a8);
-            g.drawString(font, label, startX + 9, getY() + 7, 0xff7a95a8, false);
+            var summary = menu.summary();
+            boolean creative = minecraft != null && minecraft.player != null && minecraft.player.isCreative();
+            long now = minecraft != null && minecraft.level != null ? minecraft.level.getGameTime() : 0L;
+            long remCd = Math.max(0L, summary.cooldownEndTick() - now);
+            boolean validCore = summary.hasCore() && summary.identityStatus() == RiggingCoreRules.IdentityStatus.VALID;
+            boolean blockedByCd = !creative && remCd > 0L;
+            boolean blockedByFuel = !summary.transformed() && !creative && summary.fuelAmount() < menu.minTransformFuelMb();
+            this.active = validCore && !blockedByCd && !blockedByFuel && !menu.awaitingCoreAck();
+
+            Component labelComp = blockedByCd
+                    ? tr("transform_cooldown", (int) Math.ceil(remCd / 20.0))
+                    : tr(summary.transformed() ? "detransform_button" : "transform_button");
+            String label = shorten(labelComp.getString(), width - (this.active ? 10 : 18));
+            boolean hovered = this.active && isHoveredOrFocused();
+            ManufacturingGuiStyle.button(g, getX(), getY(), width, height, this.active, hovered);
+            if (!this.active) {
+                int totalW = 8 + font.width(label);
+                int startX = getX() + (width - totalW) / 2;
+                ManufacturingGuiStyle.drawPadlock(g, startX, getY() + 7, 0xff7a95a8);
+                g.drawString(font, label, startX + 9, getY() + 7, 0xff7a95a8, false);
+            } else {
+                int textColor = summary.transformed() ? AMBER : WHITE;
+                g.drawString(font, label, getX() + (width - font.width(label)) / 2, getY() + 7, textColor, false);
+            }
         }
     }
 }

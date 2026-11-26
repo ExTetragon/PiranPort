@@ -1,11 +1,14 @@
 package com.lex0v0.piranport.attachment;
 
 import com.lex0v0.piranport.PiranPort;
+import com.lex0v0.piranport.domain.ship.ShipDefinition;
+import com.lex0v0.piranport.item.equipment.EquipmentRules;
 import com.lex0v0.piranport.item.rigging.RiggingCoreRules;
 import com.lex0v0.piranport.item.rigging.RiggingRegion;
 import com.lex0v0.piranport.logging.ModLog;
 import com.lex0v0.piranport.network.PlayerRiggingNetworking;
 import com.lex0v0.piranport.registry.ModAttachments;
+import com.lex0v0.piranport.registry.ModFluids;
 import java.util.Objects;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -23,7 +26,7 @@ import net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction;
 public final class PlayerRiggingRules {
     public static final ResourceLocation HEALTH_MODIFIER_ID = ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "rigging_health");
     public static final ResourceLocation ARMOR_MODIFIER_ID = ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "rigging_armor");
-    private static volatile RiggingAccessPolicy accessPolicy = RiggingAccessPolicy.DEFAULT;
+    private static volatile RiggingAccessPolicy accessPolicy = RiggingTransformPolicy.INSTANCE;
 
     private PlayerRiggingRules() {}
 
@@ -34,7 +37,7 @@ public final class PlayerRiggingRules {
     }
 
     public static void resetPolicy() {
-        accessPolicy = RiggingAccessPolicy.DEFAULT;
+        accessPolicy = RiggingTransformPolicy.INSTANCE;
     }
 
     public static boolean isEligiblePlayer(Player player) {
@@ -51,8 +54,15 @@ public final class PlayerRiggingRules {
     }
 
     public static PlayerRiggingSummary.SelfSummary selfSummary(Player player) {
-        return hasData(player) ? PlayerRiggingSummary.SelfSummary.from(player.getData(ModAttachments.PLAYER_RIGGING))
-                : PlayerRiggingSummary.SelfSummary.EMPTY;
+        if (!hasData(player)) return PlayerRiggingSummary.SelfSummary.EMPTY;
+        long now = player instanceof ServerPlayer serverPlayer ? overworldGameTime(serverPlayer)
+                : player.level() != null ? player.level().getGameTime() : 0L;
+        return PlayerRiggingSummary.SelfSummary.from(player.getData(ModAttachments.PLAYER_RIGGING), now);
+    }
+
+    public static long[] warmupEndTicks(Player player) {
+        return hasData(player) ? player.getData(ModAttachments.PLAYER_RIGGING).copyWarmupArray()
+                : new long[PlayerRiggingData.TOTAL_WARMUP_SLOTS];
     }
 
     public static PlayerRiggingSummary.AppearanceSnapshot appearance(Player player) {
@@ -261,12 +271,13 @@ public final class PlayerRiggingRules {
     public static ItemStack insertRegionItem(ServerPlayer player, RiggingRegion region, int slot, ItemStack stack, boolean simulate, boolean notifyClients) {
         if (stack == null || stack.isEmpty()) return ItemStack.EMPTY;
         ItemStack copy = stack.copy();
-        if (!canAccessValidCoreRegion(player, region)) return copy;
+        if (!canAccessValidCoreRegion(player, region) || RiggingTransformRules.isSlotLockedByDeployedAircraft(player, region, slot)) return copy;
         PlayerRiggingData data = player.getData(ModAttachments.PLAYER_RIGGING);
         var handler = RiggingCoreRules.inventory(data.internalCore(), region);
         if (slot < 0 || slot >= handler.getSlots()) return copy;
         ItemStack remainder = handler.insertItem(slot, copy, simulate);
         if (!simulate && remainder.getCount() != stack.getCount()) {
+            onRegionSlotMutated(player, data, region, slot, true);
             commit(player, data, notifyClients, notifyClients && region == RiggingRegion.WEAPONS);
         }
         return remainder;
@@ -278,12 +289,16 @@ public final class PlayerRiggingRules {
     }
 
     public static ItemStack extractRegionItem(ServerPlayer player, RiggingRegion region, int slot, int amount, boolean simulate, boolean notifyClients) {
-        if (amount <= 0 || !canAccessValidCoreRegion(player, region)) return ItemStack.EMPTY;
+        if (amount <= 0 || !canAccessValidCoreRegion(player, region)
+                || RiggingTransformRules.isSlotLockedByDeployedAircraft(player, region, slot)) return ItemStack.EMPTY;
         PlayerRiggingData data = player.getData(ModAttachments.PLAYER_RIGGING);
         var handler = RiggingCoreRules.inventory(data.internalCore(), region);
         if (slot < 0 || slot >= handler.getSlots()) return ItemStack.EMPTY;
         ItemStack extracted = handler.extractItem(slot, amount, simulate);
         if (!simulate && !extracted.isEmpty()) {
+            if (handler.getStackInSlot(slot).isEmpty()) {
+                onRegionSlotMutated(player, data, region, slot, false);
+            }
             commit(player, data, notifyClients, notifyClients && region == RiggingRegion.WEAPONS);
         }
         return extracted;
@@ -295,7 +310,7 @@ public final class PlayerRiggingRules {
     }
 
     public static boolean setRegionItem(ServerPlayer player, RiggingRegion region, int slot, ItemStack stack, boolean notifyClients) {
-        if (!canAccessValidCoreRegion(player, region)) return false;
+        if (!canAccessValidCoreRegion(player, region) || RiggingTransformRules.isSlotLockedByDeployedAircraft(player, region, slot)) return false;
         PlayerRiggingData data = player.getData(ModAttachments.PLAYER_RIGGING);
         var handler = RiggingCoreRules.inventory(data.internalCore(), region);
         if (slot < 0 || slot >= handler.getSlots()) return false;
@@ -306,8 +321,88 @@ public final class PlayerRiggingRules {
         } catch (IllegalArgumentException rejected) {
             return false;
         }
+        onRegionSlotMutated(player, data, region, slot, !copy.isEmpty());
         commit(player, data, notifyClients, notifyClients && region == RiggingRegion.WEAPONS);
         return true;
+    }
+
+    // 变身期间对武器/设备槽实际写入新件时启动 4s 预热，清空则取消预热并立即刷新瞬态属性。
+    private static void onRegionSlotMutated(ServerPlayer player, PlayerRiggingData data, RiggingRegion region, int slot, boolean placedNewItem) {
+        if (region != RiggingRegion.WEAPONS && region != RiggingRegion.EQUIPMENT) return;
+        if (!data.transformed()) {
+            data.invalidateSnapshot();
+            return;
+        }
+        long warmup = placedNewItem ? RiggingTransformRules.hotSwapWarmupTicks() : 0L;
+        if (placedNewItem && warmup > 0L) {
+            data.setWarmupEndTick(region, slot, overworldGameTime(player) + warmup);
+        } else {
+            data.setWarmupEndTick(region, slot, 0L);
+        }
+        accessPolicy.syncTransientAttributes(player, data);
+    }
+
+    // 系统内部扣油通道（用于持续耗油），不受玩家手动抽油策略拦截。
+    static int drainFuelInternal(ServerPlayer player, int maxDrain) {
+        if (maxDrain <= 0 || !hasValidCore(player)) return 0;
+        PlayerRiggingData data = player.getData(ModAttachments.PLAYER_RIGGING);
+        FluidStack drained = RiggingCoreRules.fuel(data.internalCore()).drain(maxDrain, FluidAction.EXECUTE);
+        return drained.getAmount();
+    }
+
+    // 变身态每 20 tick 批量为武器栏中已就绪且未满油的舰载机自动补油，遵循核心安全保底线且不触发预热重计。
+    static int refuelAircraftBatch(ServerPlayer player, ShipDefinition ship, long now) {
+        if (!hasValidCore(player) || ship == null) return 0;
+        PlayerRiggingData data = player.getData(ModAttachments.PLAYER_RIGGING);
+        ItemStack core = data.internalCore();
+        boolean creative = player.isCreative();
+        var coreFuel = RiggingCoreRules.fuel(core);
+        int reserve = RiggingTransformRules.aircraftRefuelReserveMb(ship.size());
+        int available = creative ? Integer.MAX_VALUE : Math.max(0, coreFuel.getFluid().getAmount() - reserve);
+        if (available <= 0) return 0;
+
+        var weapons = RiggingCoreRules.inventory(core, RiggingRegion.WEAPONS);
+        int slotCount = Math.min(weapons.getSlots(), ship.size().weapons());
+        int totalTransferred = 0;
+        for (int slot = 0; slot < slotCount && available > 0; slot++) {
+            if (data.warmupEndTick(RiggingRegion.WEAPONS, slot) > now
+                    || RiggingTransformRules.isSlotLockedByDeployedAircraft(player, RiggingRegion.WEAPONS, slot)) {
+                continue;
+            }
+            ItemStack plane = weapons.getStackInSlot(slot);
+            if (!EquipmentRules.isAircraft(plane) || EquipmentRules.fuelCapacity(plane) <= 0) continue;
+            FluidStack coreFluid = coreFuel.getFluid();
+            if (!creative && coreFluid.isEmpty()) break;
+            int want = Math.min(RiggingTransformRules.AIRCRAFT_REFUEL_PER_BATCH_MB, available);
+            FluidStack probe = coreFluid.isEmpty()
+                    ? new FluidStack(ModFluids.FUEL_OIL.get(), want)
+                    : coreFluid.copyWithAmount(want);
+            int canReceive = EquipmentRules.fuel(plane).fill(probe, FluidAction.SIMULATE);
+            if (canReceive <= 0) continue;
+
+            FluidStack transfer;
+            if (!creative) {
+                FluidStack drained = coreFuel.drain(canReceive, FluidAction.EXECUTE);
+                if (drained.getAmount() != canReceive) {
+                    if (!drained.isEmpty()) coreFuel.fill(drained, FluidAction.EXECUTE);
+                    continue;
+                }
+                available -= canReceive;
+                transfer = drained;
+            } else {
+                transfer = probe.copyWithAmount(canReceive);
+            }
+            int filled = EquipmentRules.fuel(plane).fill(transfer.copy(), FluidAction.EXECUTE);
+            if (filled != canReceive && !creative) {
+                int refund = canReceive - filled;
+                if (refund > 0) coreFuel.fill(transfer.copyWithAmount(refund), FluidAction.EXECUTE);
+            }
+            if (filled > 0) {
+                weapons.setStackInSlot(slot, plane);
+                totalTransferred += filled;
+            }
+        }
+        return totalTransferred;
     }
 
     // 受控注油：仅允许槽内 VALID 核心接收本模组燃油，执行变更走节流摘要同步。
@@ -427,11 +522,19 @@ public final class PlayerRiggingRules {
         PlayerRiggingData data = player.getData(ModAttachments.PLAYER_RIGGING);
         long now = overworldGameTime(player);
         data.setCooldownEndTick(clampCooldown(data.cooldownEndTick(), now, accessPolicy.maxCooldownTicks()));
-        if (forceClearFireControl) data.setFireControlActive(false);
+        data.clampWarmups(now, RiggingTransformRules.hotSwapWarmupTicks());
+        if (forceClearFireControl) {
+            data.setFireControlActive(false);
+            data.setSurfaceSprinting(false);
+            data.resetHorizontalBaseline();
+        }
         float restoreCandidate = restoreClampedHealth ? (preferredHealth > 0.0F ? preferredHealth : data.savedHealth()) : PlayerRiggingData.NO_SAVED_HEALTH;
         if (data.transformed() && (!meetsHardTransformRequirements(player, data) || !accessPolicy.canRestoreTransformed(player, data))) {
             data.setTransformed(false);
             ModLog.debug(ModLog.Event.PLAYER_RIGGING_STATE, "player", player.getUUID(), "transformed", false, "reason", "reconcile_invalid");
+        }
+        if (data.transformed()) {
+            data.setActiveCoreShipId(RiggingCoreRules.definition(data.internalCore()).map(ShipDefinition::id).orElse(null));
         }
         accessPolicy.syncTransientAttributes(player, data);
         if (restoreClampedHealth && data.transformed() && player.isAlive() && Float.isFinite(restoreCandidate) && restoreCandidate > player.getHealth()) {
@@ -445,13 +548,18 @@ public final class PlayerRiggingRules {
         reconcilePlayerState(player, forceClearFireControl, syncClients, false, PlayerRiggingData.NO_SAVED_HEALTH);
     }
 
-    // 仅供生命周期复制（Clone）与测试场景使用：显式指定核心、变身态与冷却迁移结果。
+    // 仅供生命周期复制（Clone）与测试场景使用：显式指定核心、变身态、冷却与预热迁移结果。
     public static void writeClonedData(ServerPlayer target, ItemStack core, boolean transformed, long cooldownEndTick) {
+        writeClonedData(target, core, transformed, cooldownEndTick, null);
+    }
+
+    public static void writeClonedData(ServerPlayer target, ItemStack core, boolean transformed, long cooldownEndTick, long[] warmups) {
         if (!isEligiblePlayer(target)) return;
         PlayerRiggingData data = PlayerRiggingData.empty();
         data.setCore(core == null || core.isEmpty() ? ItemStack.EMPTY : core.copy());
         data.setTransformed(transformed);
         data.setCooldownEndTick(cooldownEndTick);
+        if (transformed && warmups != null) data.copyWarmupsFrom(warmups);
         data.setFireControlActive(false);
         target.setData(ModAttachments.PLAYER_RIGGING, data);
     }

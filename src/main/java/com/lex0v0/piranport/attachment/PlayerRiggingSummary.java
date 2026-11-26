@@ -37,18 +37,23 @@ public final class PlayerRiggingSummary {
             int equipmentOccupied,
             int ammunitionOccupied,
             int cargoOccupied,
-            ShipStats totalStats) {
+            ShipStats totalStats,
+            CruiseGear cruiseGear) {
         public static final SelfSummary EMPTY = new SelfSummary(
                 false, RiggingCoreRules.IdentityStatus.MISSING, Optional.empty(), Optional.empty(), Optional.empty(),
-                0, 0, 0, false, false, 0L, 0, 0, 0, 0, ShipStats.ZERO);
+                0, 0, 0, false, false, 0L, 0, 0, 0, 0, ShipStats.ZERO, CruiseGear.IDLE);
 
         public static SelfSummary from(PlayerRiggingData data) {
+            return from(data, 0L);
+        }
+
+        public static SelfSummary from(PlayerRiggingData data, long now) {
             if (data == null || data.isDefaultEmpty()) return EMPTY;
             ItemStack core = data.coreCopy();
             if (core.isEmpty()) {
                 return new SelfSummary(false, RiggingCoreRules.IdentityStatus.MISSING, Optional.empty(), Optional.empty(),
                         Optional.empty(), 0, 0, 0, data.transformed(), data.fireControlActive(), data.cooldownEndTick(),
-                        0, 0, 0, 0, ShipStats.ZERO);
+                        0, 0, 0, 0, ShipStats.ZERO, data.cruiseGear());
             }
             var status = RiggingCoreRules.status(core);
             var identity = core.get(ModDataComponents.RIGGING_IDENTITY);
@@ -64,10 +69,12 @@ public final class PlayerRiggingSummary {
             int equipment = RiggingCoreRules.inventory(core, RiggingRegion.EQUIPMENT).occupiedSlots();
             int ammo = RiggingCoreRules.inventory(core, RiggingRegion.AMMUNITION).occupiedSlots();
             int cargo = RiggingCoreRules.inventory(core, RiggingRegion.CARGO).occupiedSlots();
-            ShipStats stats = RiggingStatsCalculator.calculate(core).orElse(ShipStats.ZERO);
+            ShipStats stats = data.transformed() && now > 0L
+                    ? data.effectiveSnapshot(now).effectiveStats()
+                    : RiggingStatsCalculator.calculate(core).orElse(ShipStats.ZERO);
             return new SelfSummary(true, status, shipId, shipSize, shipType, proficiency, fuelAmount, fuelCapacity,
                     data.transformed(), data.fireControlActive(), data.cooldownEndTick(),
-                    weapons, equipment, ammo, cargo, stats);
+                    weapons, equipment, ammo, cargo, stats, data.cruiseGear());
         }
     }
 

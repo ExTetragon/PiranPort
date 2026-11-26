@@ -2,9 +2,11 @@ package com.lex0v0.piranport.network;
 
 import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.attachment.PlayerRiggingRules;
+import com.lex0v0.piranport.attachment.RiggingTransformRules;
 import com.lex0v0.piranport.client.ClientRiggingCache;
 import com.lex0v0.piranport.network.payload.RiggingAppearanceSyncPayload;
 import com.lex0v0.piranport.network.payload.RiggingSelfSyncPayload;
+import com.lex0v0.piranport.network.payload.RiggingTransformActionPayload;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -31,11 +33,24 @@ public final class PlayerRiggingNetworking {
 
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("1");
+        var registrar = event.registrar("2");
         registrar.playToClient(RiggingSelfSyncPayload.TYPE, RiggingSelfSyncPayload.STREAM_CODEC, (payload, context) ->
                 context.enqueueWork(() -> ClientRiggingCache.updateSelf(payload.summary())));
         registrar.playToClient(RiggingAppearanceSyncPayload.TYPE, RiggingAppearanceSyncPayload.STREAM_CODEC, (payload, context) ->
                 context.enqueueWork(() -> ClientRiggingCache.updateAppearance(payload.entityId(), payload.appearance())));
+        registrar.playToServer(RiggingTransformActionPayload.TYPE, RiggingTransformActionPayload.STREAM_CODEC, (payload, context) ->
+                context.enqueueWork(() -> {
+                    if (!(context.player() instanceof ServerPlayer serverPlayer)) return;
+                    switch (payload.action()) {
+                        case RiggingTransformActionPayload.ACTION_ENTER_TRANSFORM -> RiggingTransformRules.requestTransform(serverPlayer, true);
+                        case RiggingTransformActionPayload.ACTION_EXIT_TRANSFORM -> RiggingTransformRules.requestTransform(serverPlayer, false);
+                        case RiggingTransformActionPayload.ACTION_ENTER_FIRE_CONTROL -> RiggingTransformRules.requestFireControl(serverPlayer, true);
+                        case RiggingTransformActionPayload.ACTION_EXIT_FIRE_CONTROL -> RiggingTransformRules.requestFireControl(serverPlayer, false);
+                        case RiggingTransformActionPayload.ACTION_SURFACE_SPRINT_ON -> RiggingTransformRules.setSurfaceSprinting(serverPlayer, true);
+                        case RiggingTransformActionPayload.ACTION_SURFACE_SPRINT_OFF -> RiggingTransformRules.setSurfaceSprinting(serverPlayer, false);
+                        default -> {}
+                    }
+                }));
     }
 
     @SubscribeEvent

@@ -15,6 +15,7 @@ public record RiggingMenuActionPayload(int containerId, byte action, int slotId,
     public static final byte ACTION_CORE_EQUIP_MENU_SLOT = 3;
     public static final byte ACTION_CORE_EXTRACT = 4;
     public static final byte ACTION_FUEL_TRANSFER = 5;
+    public static final byte ACTION_SET_TRANSFORM = 6;
 
     public static final Type<RiggingMenuActionPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "rigging_menu_action"));
@@ -57,6 +58,10 @@ public record RiggingMenuActionPayload(int containerId, byte action, int slotId,
 
     public static RiggingMenuActionPayload fuelTransfer(int containerId, boolean inject, int expectedRevision) {
         return new RiggingMenuActionPayload(containerId, ACTION_FUEL_TRANSFER, 0, expectedRevision, inject);
+    }
+
+    public static RiggingMenuActionPayload setTransform(int containerId, boolean wantTransformed, int expectedRevision) {
+        return new RiggingMenuActionPayload(containerId, ACTION_SET_TRANSFORM, 0, expectedRevision, wantTransformed);
     }
 
     @Override

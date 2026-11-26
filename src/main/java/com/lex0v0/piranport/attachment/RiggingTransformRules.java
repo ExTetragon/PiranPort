@@ -1,0 +1,326 @@
+package com.lex0v0.piranport.attachment;
+
+import com.lex0v0.piranport.Config;
+import com.lex0v0.piranport.domain.ship.ShipSize;
+import com.lex0v0.piranport.effect.FlammableMobEffect;
+import com.lex0v0.piranport.item.rigging.RiggingCoreRules;
+import com.lex0v0.piranport.item.rigging.RiggingRegion;
+import com.lex0v0.piranport.logging.ModLog;
+import com.lex0v0.piranport.network.PlayerRiggingNetworking;
+import com.lex0v0.piranport.registry.ModAttachments;
+import com.lex0v0.piranport.registry.ModMobEffects;
+import java.util.List;
+import java.util.Objects;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.effect.MobEffectCategory;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.GameType;
+import net.neoforged.neoforge.common.EffectCures;
+
+// 舰娘变身状态机、负面净化、核心外部失效兜底、三档耗油、油尽惩罚与舰载机自动补油总控规则。
+public final class RiggingTransformRules {
+    public static final int OUT_OF_FUEL_DURATION_TICKS = 200;
+    public static final int AIRCRAFT_REFUEL_INTERVAL_TICKS = 20;
+    public static final int AIRCRAFT_REFUEL_PER_BATCH_MB = 200;
+
+    public enum ExitReason {
+        VOLUNTARY,
+        OUT_OF_FUEL,
+        CORE_INVALIDATED,
+        CREATIVE_NO_FUEL_EXIT,
+        DEATH,
+        SPECTATOR
+    }
+
+    private RiggingTransformRules() {}
+
+    // 预留 0.3 已放飞飞机锁槽钩子；模块 3 默认未放飞。
+    public static boolean isSlotLockedByDeployedAircraft(Player player, RiggingRegion region, int localSlot) {
+        return false;
+    }
+
+    public static long cooldownDurationTicks() {
+        return Math.max(0L, Config.TRANSFORM_COOLDOWN_SECONDS.get()) * 20L;
+    }
+
+    public static long hotSwapWarmupTicks() {
+        return Math.max(0L, Config.HOT_SWAP_WARMUP_SECONDS.get()) * 20L;
+    }
+
+    public static int minTransformFuelMb() {
+        return Math.max(0, Config.MIN_TRANSFORM_FUEL_MB.get());
+    }
+
+    // 舰载机自动补油的核心保底油量：按配置巡航秒数核算，且不低于入场变身门槛。
+    public static int aircraftRefuelReserveMb(ShipSize size) {
+        if (size == null) return minTransformFuelMb();
+        int seconds = Math.max(0, Config.AIRCRAFT_REFUEL_RESERVE_SECONDS.get());
+        return Math.max(CruiseGear.CRUISE.fuelPerSecond(size) * seconds, minTransformFuelMb());
+    }
+
+    // 客户端实际疾跑键边沿同步：供服务端水面三档判定与耗油对齐，不依赖易被水表清零的原版 isSprinting。
+    public static void setSurfaceSprinting(ServerPlayer player, boolean sprinting) {
+        if (!PlayerRiggingRules.isEligiblePlayer(player) || !player.isAlive() || !PlayerRiggingRules.hasData(player)) return;
+        PlayerRiggingData data = player.getData(ModAttachments.PLAYER_RIGGING);
+        if (!data.transformed()) return;
+        data.setSurfaceSprinting(sprinting);
+    }
+
+    // 显式目标意图变身请求：同态重复请求静默忽略，防连按翻转。
+    public static boolean requestTransform(ServerPlayer player, boolean wantTransformed) {
+        if (!PlayerRiggingRules.isEligiblePlayer(player) || !player.isAlive() || player.isSpectator()) return false;
+        boolean currentlyTransformed = PlayerRiggingRules.isTransformed(player);
+        if (wantTransformed == currentlyTransformed) return false;
+        return wantTransformed ? enterTransformed(player) : exitTransformed(player, ExitReason.VOLUNTARY);
+    }
+
+    // 显式目标意图射控切换：仅变身态且未打开任何容器菜单时允许切入。
+    public static boolean requestFireControl(ServerPlayer player, boolean wantActive) {
+        if (!PlayerRiggingRules.isEligiblePlayer(player) || !player.isAlive() || player.isSpectator()) return false;
+        if (!PlayerRiggingRules.isTransformed(player)) return false;
+        if (wantActive && player.containerMenu != player.inventoryMenu) return false;
+        if (PlayerRiggingRules.isFireControlActive(player) == wantActive) return false;
+        return PlayerRiggingRules.setFireControlActive(player, wantActive);
+    }
+
+    public static boolean enterTransformed(ServerPlayer player) {
+        if (!PlayerRiggingRules.isEligiblePlayer(player) || !player.isAlive() || player.isSpectator()) return false;
+        if (!PlayerRiggingRules.hasData(player)) return false;
+        PlayerRiggingData data = player.getData(ModAttachments.PLAYER_RIGGING);
+        if (data.transformed()) return false;
+        if (!data.hasCore() || RiggingCoreRules.status(data.internalCore()) != RiggingCoreRules.IdentityStatus.VALID) {
+            return false;
+        }
+        long now = PlayerRiggingRules.overworldGameTime(player);
+        boolean creative = player.isCreative();
+        if (!creative && data.cooldownEndTick() > now) {
+            return false;
+        }
+        int fuel = RiggingCoreRules.fuel(data.internalCore()).getFluid().getAmount();
+        if (!creative && fuel < minTransformFuelMb()) {
+            player.displayClientMessage(Component.translatable("message.piranport.rigging.insufficient_fuel",
+                    fuel, minTransformFuelMb()), true);
+            return false;
+        }
+
+        data.setTransformed(true);
+        data.clearWarmups();
+        if (!creative) {
+            long cd = cooldownDurationTicks();
+            data.setCooldownEndTick(cd > 0L ? now + cd : 0L);
+        }
+        // 进入变身仅抬高属性上限，不增加当前生命值。
+        PlayerRiggingRules.policy().syncTransientAttributes(player, data);
+        data.setSavedHealth(player.getHealth());
+        cleanseMilkCurableHarmfulEffects(player);
+
+        player.setData(ModAttachments.PLAYER_RIGGING, data);
+        PlayerRiggingNetworking.syncSelfImmediate(player);
+        PlayerRiggingNetworking.syncAppearanceToTracking(player);
+        player.level().playSound(null, player.blockPosition(), SoundEvents.ARMOR_EQUIP_NETHERITE.value(),
+                SoundSource.PLAYERS, 0.8F, 1.1F);
+        ModLog.debug(ModLog.Event.RIGGING_TRANSFORM, "player", player.getUUID(), "action", "enter",
+                "ship", data.activeCoreShipId(), "fuel", fuel, "creative", creative);
+        return true;
+    }
+
+    // 所有退出变身路径统一收尾：清状态、撤瞬态属性、显式截血、按退出原因结算冷却与惩罚。
+    public static boolean exitTransformed(ServerPlayer player, ExitReason reason) {
+        if (!PlayerRiggingRules.isEligiblePlayer(player)) return false;
+        if (!PlayerRiggingRules.hasData(player)) {
+            PlayerRiggingRules.applyTransientModifiers(player, false, 0.0, 0.0);
+            return false;
+        }
+        PlayerRiggingData data = player.getData(ModAttachments.PLAYER_RIGGING);
+        if (!data.transformed()) return false;
+        long now = PlayerRiggingRules.overworldGameTime(player);
+        boolean creative = player.isCreative();
+
+        if (reason == ExitReason.VOLUNTARY && !creative && data.cooldownEndTick() > now) {
+            return false;
+        }
+
+        data.setTransformed(false);
+        data.setFireControlActive(false);
+        PlayerRiggingRules.applyTransientModifiers(player, false, 0.0, 0.0);
+
+        if (reason == ExitReason.VOLUNTARY) {
+            if (!creative) {
+                long cd = cooldownDurationTicks();
+                data.setCooldownEndTick(cd > 0L ? now + cd : 0L);
+            }
+            player.level().playSound(null, player.blockPosition(), SoundEvents.ARMOR_EQUIP_IRON.value(),
+                    SoundSource.PLAYERS, 0.7F, 0.9F);
+        } else if (reason == ExitReason.OUT_OF_FUEL) {
+            long cd = cooldownDurationTicks();
+            data.setCooldownEndTick(cd > 0L ? now + cd : 0L);
+            player.addEffect(new MobEffectInstance(ModMobEffects.OUT_OF_FUEL, OUT_OF_FUEL_DURATION_TICKS, 0, false, true, true));
+            player.displayClientMessage(Component.translatable("message.piranport.rigging.out_of_fuel"), true);
+            player.level().playSound(null, player.blockPosition(), SoundEvents.FIRE_EXTINGUISH,
+                    SoundSource.PLAYERS, 0.7F, 0.85F);
+        } else if (reason == ExitReason.CORE_INVALIDATED) {
+            ModLog.warn(ModLog.Event.RIGGING_TRANSFORM, "player", player.getUUID(), "action", "core_invalidated_exit");
+            player.displayClientMessage(Component.translatable("message.piranport.rigging.core_invalidated"), true);
+        } else if (reason == ExitReason.CREATIVE_NO_FUEL_EXIT) {
+            player.displayClientMessage(Component.translatable("message.piranport.rigging.creative_no_fuel_exit"), true);
+        }
+
+        boolean sync = reason != ExitReason.DEATH;
+        player.setData(ModAttachments.PLAYER_RIGGING, data);
+        if (sync) {
+            PlayerRiggingNetworking.syncSelfImmediate(player);
+            PlayerRiggingNetworking.syncAppearanceToTracking(player);
+        }
+        ModLog.debug(ModLog.Event.RIGGING_TRANSFORM, "player", player.getUUID(), "action", "exit", "reason", reason);
+        return true;
+    }
+
+    // 仅清除同时满足 HARMFUL 且可被牛奶净化的效果，保留正面、三种 NEUTRAL 兆头及本模组专用效果。
+    public static int cleanseMilkCurableHarmfulEffects(ServerPlayer player) {
+        int removed = 0;
+        for (MobEffectInstance instance : List.copyOf(player.getActiveEffects())) {
+            if (instance.getEffect().value().getCategory() == MobEffectCategory.HARMFUL
+                    && instance.getCures().contains(EffectCures.MILK)) {
+                if (player.removeEffect(instance.getEffect())) {
+                    removed++;
+                }
+            }
+        }
+        return removed;
+    }
+
+    // 变身态手动成功灌油后施加易燃减益：仅刷新持续时长至 max(existing, 300)，不叠倍率。
+    public static void applyFlammable(ServerPlayer player) {
+        if (!PlayerRiggingRules.isEligiblePlayer(player) || !player.isAlive()) return;
+        MobEffectInstance existing = player.getEffect(ModMobEffects.FLAMMABLE);
+        int duration = existing != null
+                ? Math.max(existing.getDuration(), FlammableMobEffect.DEFAULT_DURATION_TICKS)
+                : FlammableMobEffect.DEFAULT_DURATION_TICKS;
+        player.addEffect(new MobEffectInstance(ModMobEffects.FLAMMABLE, duration, 0, false, true, true));
+    }
+
+    // 核心完整性巡检：兜底外部修改 Attachment、清空核心、换船或数据包删舰定义。
+    public static boolean verifyCoreIntegrity(ServerPlayer player) {
+        if (!PlayerRiggingRules.hasData(player)) return true;
+        PlayerRiggingData data = player.getData(ModAttachments.PLAYER_RIGGING);
+        if (!data.transformed()) return true;
+        var defOpt = data.hasCore() ? RiggingCoreRules.definition(data.internalCore()) : java.util.Optional.<com.lex0v0.piranport.domain.ship.ShipDefinition>empty();
+        if (defOpt.isEmpty()) {
+            exitTransformed(player, ExitReason.CORE_INVALIDATED);
+            return false;
+        }
+        ResourceLocation currentShip = defOpt.get().id();
+        ResourceLocation expectedShip = data.activeCoreShipId();
+        if (expectedShip != null && !Objects.equals(expectedShip, currentShip)) {
+            exitTransformed(player, ExitReason.CORE_INVALIDATED);
+            return false;
+        }
+        if (expectedShip == null) {
+            data.setActiveCoreShipId(currentShip);
+        }
+        return true;
+    }
+
+    // 服务端每 tick 运行循环：核心兜底 → 预热到期刷新 → 档位判定 → 三档余数耗油 → 20 tick 飞机批补油 → 血量快照。
+    public static void serverTickPlayer(ServerPlayer player) {
+        if (!PlayerRiggingRules.isEligiblePlayer(player) || !player.isAlive() || !PlayerRiggingRules.hasData(player)) return;
+        PlayerRiggingData data = player.getData(ModAttachments.PLAYER_RIGGING);
+        if (!data.transformed()) return;
+
+        if (player.isSpectator()) {
+            exitTransformed(player, ExitReason.SPECTATOR);
+            return;
+        }
+        if (!verifyCoreIntegrity(player)) return;
+
+        long now = PlayerRiggingRules.overworldGameTime(player);
+        var shipOpt = RiggingCoreRules.definition(data.internalCore());
+        if (shipOpt.isEmpty()) {
+            exitTransformed(player, ExitReason.CORE_INVALIDATED);
+            return;
+        }
+        var ship = shipOpt.get();
+
+        // 对比当前生效属性与已应用瞬态修饰符，避免菜单提前读取摘要吞掉预热到期信号。
+        var effectiveStats = data.effectiveSnapshot(now).effectiveStats();
+        if (!Objects.equals(effectiveStats, data.appliedAttributeStats())) {
+            PlayerRiggingRules.policy().syncTransientAttributes(player, data);
+            PlayerRiggingNetworking.syncSelfImmediate(player);
+        }
+
+        // 计算三档航行状态（供耗油与 HUD 显示）；单次判定可航行水面，离水或下潜时立即清掉冲刺标记。
+        double dispSqr = data.recordHorizontalDisplacementSqr(player.getX(), player.getZ());
+        boolean navigable = ShipSurfaceNavigation.isSurfaceNavigable(player, ship.type());
+        CruiseGear nextGear;
+        if (!navigable) {
+            data.setSurfaceSprinting(false);
+            nextGear = CruiseGear.IDLE;
+        } else {
+            nextGear = ShipSurfaceNavigation.determineNavigableServerGear(player, dispSqr, data.surfaceSprinting());
+        }
+        boolean gearChanged = data.cruiseGear() != nextGear;
+        if (gearChanged) {
+            data.setCruiseGear(nextGear);
+        }
+
+        // 非创造模式按分数余数累加扣油，切档不丢余数。
+        boolean drainedFuel = false;
+        if (!player.isCreative()) {
+            int ratePerSecond = nextGear.fuelPerSecond(ship.size());
+            int acc = data.fuelSubRemainder() + ratePerSecond;
+            int toDrain = acc / 20;
+            data.setFuelSubRemainder(acc % 20);
+            if (toDrain > 0) {
+                int actual = PlayerRiggingRules.drainFuelInternal(player, toDrain);
+                drainedFuel = actual > 0;
+            }
+            int remaining = RiggingCoreRules.fuel(data.internalCore()).getFluid().getAmount();
+            if (remaining <= 0) {
+                exitTransformed(player, ExitReason.OUT_OF_FUEL);
+                return;
+            }
+        }
+
+        // 每 20 tick 批处理为武器栏中已就绪舰载机自动补油。
+        int counter = data.aircraftRefuelTickCounter() + 1;
+        boolean refueledAircraft = false;
+        if (counter >= AIRCRAFT_REFUEL_INTERVAL_TICKS) {
+            data.setAircraftRefuelTickCounter(0);
+            refueledAircraft = PlayerRiggingRules.refuelAircraftBatch(player, ship, now) > 0;
+        } else {
+            data.setAircraftRefuelTickCounter(counter);
+        }
+
+        if (gearChanged || drainedFuel || refueledAircraft) {
+            player.setData(ModAttachments.PLAYER_RIGGING, data);
+            if (gearChanged) {
+                PlayerRiggingNetworking.syncSelfImmediate(player);
+            } else {
+                PlayerRiggingNetworking.syncSelfThrottled(player);
+            }
+        }
+        PlayerRiggingRules.snapshotTransformedHealth(player);
+    }
+
+    // 切换游戏模式处理：切旁观立即退变身；创造空油变身态切回生存/冒险立即强退。
+    public static void onGameModeChanged(ServerPlayer player, GameType newMode) {
+        if (!PlayerRiggingRules.isEligiblePlayer(player) || !PlayerRiggingRules.hasData(player)) return;
+        PlayerRiggingData data = player.getData(ModAttachments.PLAYER_RIGGING);
+        if (!data.transformed()) return;
+        if (newMode == GameType.SPECTATOR) {
+            exitTransformed(player, ExitReason.SPECTATOR);
+            return;
+        }
+        if (newMode != GameType.CREATIVE) {
+            int fuel = data.hasCore() ? RiggingCoreRules.fuel(data.internalCore()).getFluid().getAmount() : 0;
+            if (fuel <= 0) {
+                exitTransformed(player, ExitReason.CREATIVE_NO_FUEL_EXIT);
+            }
+        }
+    }
+}

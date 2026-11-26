@@ -1,5 +1,6 @@
 package com.lex0v0.piranport.client.event;
 
+import com.lex0v0.piranport.client.gui.RiggingHudOverlay;
 import com.lex0v0.piranport.client.gui.screens.DevelopmentFactoryScreen;
 import com.lex0v0.piranport.client.gui.screens.RiggingScreen;
 import com.lex0v0.piranport.client.gui.screens.ShipyardScreen;
@@ -20,11 +21,14 @@ import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
 import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
+import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.client.settings.KeyConflictContext;
+import net.neoforged.neoforge.client.settings.KeyModifier;
 import com.lex0v0.piranport.registry.ModMenus;
 import org.lwjgl.glfw.GLFW;
 
@@ -33,6 +37,10 @@ import org.lwjgl.glfw.GLFW;
 public final class ModClientEvents {
     public static final KeyMapping OPEN_RIGGING_KEY = new KeyMapping(
             "key.piranport.open_rigging", KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_G, "key.categories.piranport");
+    public static final KeyMapping TRANSFORM_RIGGING_KEY = new KeyMapping(
+            "key.piranport.transform_rigging", KeyConflictContext.IN_GAME, KeyModifier.ALT, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_G, "key.categories.piranport");
+    public static final KeyMapping TOGGLE_FIRE_CONTROL_KEY = new KeyMapping(
+            "key.piranport.toggle_fire_control", KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_R, "key.categories.piranport");
     private static final IClientFluidTypeExtensions CRUDE_OIL = new IClientFluidTypeExtensions() {
         @Override
         public ResourceLocation getStillTexture() {
@@ -84,6 +92,14 @@ public final class ModClientEvents {
 
     @SubscribeEvent public static void registerKeyMappings(RegisterKeyMappingsEvent event) {
         event.register(OPEN_RIGGING_KEY);
+        event.register(TRANSFORM_RIGGING_KEY);
+        event.register(TOGGLE_FIRE_CONTROL_KEY);
+    }
+
+    @SubscribeEvent public static void registerGuiLayers(RegisterGuiLayersEvent event) {
+        event.registerAbove(VanillaGuiLayers.HOTBAR,
+                ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "rigging_hud"),
+                RiggingHudOverlay::render);
     }
 
     @SubscribeEvent
