@@ -46,7 +46,7 @@ public final class ModLog {
         PLAYER_RIGGING_SLOT("玩家舰装核心槽改变"), PLAYER_RIGGING_STATE("玩家舰娘状态改变"),
         PLAYER_RIGGING_LIFECYCLE("玩家舰装生命周期处理"), RIGGING_GUI("玩家舰装界面操作"),
         RIGGING_TRANSFORM("玩家舰娘变身与运行"), RIGGING_RENDER("舰装客户端渲染与资产"),
-        RIGGING_COMBAT("舰装火炮与深弹战斗"),
+        RIGGING_COMBAT("舰装火炮与深弹战斗"), ABYSSAL_COMBAT("深海标靶与原型舰运行"),
         BLUEPRINT_CRAFT("图纸合成"), BLUEPRINT_LOGIN("图纸登录补判"),
         OIL_LAKE("油湖生成汇总"), SALTPETER("硝土生成汇总");
         private final String text;
@@ -120,7 +120,9 @@ public final class ModLog {
                 + ", fuelRatesS=" + Config.SMALL_IDLE_FUEL_PER_SECOND.get() + "/" + Config.SMALL_CRUISE_FUEL_PER_SECOND.get() + "/" + Config.SMALL_SPRINT_FUEL_PER_SECOND.get()
                 + ", shellTerrainDestruction=" + Config.SHELL_TERRAIN_DESTRUCTION.get()
                 + ", pvpDamageMultiplier=" + Config.PVP_DAMAGE_MULTIPLIER.get()
-                + ", allowSecondarySentryInNormalForm=" + Config.ALLOW_SECONDARY_SENTRY_IN_NORMAL_FORM.get();
+                + ", allowSecondarySentryInNormalForm=" + Config.ALLOW_SECONDARY_SENTRY_IN_NORMAL_FORM.get()
+                + ", enableAbyssalNaturalSpawn=" + Config.ENABLE_ABYSSAL_NATURAL_SPAWN.get()
+                + ", abyssalDamageMultiplier=" + Config.ABYSSAL_DAMAGE_MULTIPLIER.get();
     }
 
     private static void serverStarting(ServerStartingEvent event) {

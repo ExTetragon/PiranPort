@@ -20,6 +20,8 @@ public final class ModDamageTypes {
 
     public static final TagKey<EntityType<?>> AERIAL_TARGETS = TagKey.create(
             Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "aerial"));
+    public static final TagKey<EntityType<?>> ABYSSAL_ENTITIES = TagKey.create(
+            Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "abyssal"));
 
     private ModDamageTypes() {}
 

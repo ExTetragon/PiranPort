@@ -29,6 +29,8 @@ public class Config {
     public static final ModConfigSpec.BooleanValue SHELL_TERRAIN_DESTRUCTION;
     public static final ModConfigSpec.DoubleValue PVP_DAMAGE_MULTIPLIER;
     public static final ModConfigSpec.BooleanValue ALLOW_SECONDARY_SENTRY_IN_NORMAL_FORM;
+    public static final ModConfigSpec.BooleanValue ENABLE_ABYSSAL_NATURAL_SPAWN;
+    public static final ModConfigSpec.DoubleValue ABYSSAL_DAMAGE_MULTIPLIER;
 
     static {
         // 通用与调试分组。
@@ -172,6 +174,22 @@ public class Config {
                         "Allow secondary guns to automatically fire in non-fire-control transformed state (sentry mode). Secondary guns always assist while fire control is active.")
                 .translation("piranport.configuration.allowSecondarySentryInNormalForm")
                 .define("allowSecondarySentryInNormalForm", false);
+        BUILDER.pop();
+
+        // 深海标靶与原型敌舰分组。
+        BUILDER.comment("深海测试标靶与原型深海舰配置", "Abyssal test target and prototype abyssal ship settings.")
+                .translation("piranport.configuration.abyssal")
+                .push("abyssal");
+        ENABLE_ABYSSAL_NATURAL_SPAWN = BUILDER
+                .comment("是否允许原型深海重巡在深海群系开阔水面低概率自然生成；默认关闭，开启后仅在深海深水生成",
+                        "Allow prototype Abyssal Cruisers to naturally spawn rarely on open deep ocean water. Disabled by default.")
+                .translation("piranport.configuration.enableAbyssalNaturalSpawn")
+                .define("enableAbyssalNaturalSpawn", false);
+        ABYSSAL_DAMAGE_MULTIPLIER = BUILDER
+                .comment("原型深海舰炮弹的 PVE 伤害倍率（不影响玩家间 PVP 倍率）",
+                        "PVE damage multiplier applied to Abyssal ship naval shells (independent from PVP damage scaling).")
+                .translation("piranport.configuration.abyssalDamageMultiplier")
+                .defineInRange("abyssalDamageMultiplier", 1.0, 0.1, 3.0);
         BUILDER.pop();
     }
 

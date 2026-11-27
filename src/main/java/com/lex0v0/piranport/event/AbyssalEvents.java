@@ -1,0 +1,34 @@
+package com.lex0v0.piranport.event;
+
+import com.lex0v0.piranport.PiranPort;
+import com.lex0v0.piranport.entity.abyssal.AbyssalCruiserEntity;
+import com.lex0v0.piranport.entity.abyssal.NavalTargetDummyEntity;
+import com.lex0v0.piranport.registry.ModEntityTypes;
+import net.minecraft.world.entity.SpawnPlacementTypes;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
+import net.neoforged.neoforge.event.entity.RegisterSpawnPlacementsEvent;
+
+// 注册演习标靶与原型深海重巡的基础属性及自然生成位置校验规则。
+@EventBusSubscriber(modid = PiranPort.MODID)
+public final class AbyssalEvents {
+    private AbyssalEvents() {}
+
+    @SubscribeEvent
+    public static void registerAttributes(EntityAttributeCreationEvent event) {
+        event.put(ModEntityTypes.NAVAL_TARGET_DUMMY.get(), NavalTargetDummyEntity.createAttributes().build());
+        event.put(ModEntityTypes.ABYSSAL_CRUISER.get(), AbyssalCruiserEntity.createAttributes().build());
+    }
+
+    @SubscribeEvent
+    public static void registerSpawnPlacements(RegisterSpawnPlacementsEvent event) {
+        event.register(
+                ModEntityTypes.ABYSSAL_CRUISER.get(),
+                SpawnPlacementTypes.IN_WATER,
+                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                AbyssalCruiserEntity::checkNaturalSpawnRules,
+                RegisterSpawnPlacementsEvent.Operation.REPLACE);
+    }
+}

@@ -1,6 +1,8 @@
 package com.lex0v0.piranport.registry;
 
 import com.lex0v0.piranport.PiranPort;
+import com.lex0v0.piranport.entity.abyssal.AbyssalCruiserEntity;
+import com.lex0v0.piranport.entity.abyssal.NavalTargetDummyEntity;
 import com.lex0v0.piranport.entity.projectile.DepthChargeEntity;
 import com.lex0v0.piranport.entity.projectile.NavalShellEntity;
 import net.minecraft.core.registries.Registries;
@@ -30,6 +32,23 @@ public final class ModEntityTypes {
                     .clientTrackingRange(8)
                     .updateInterval(1)
                     .build("piranport:depth_charge"));
+
+    public static final DeferredHolder<EntityType<?>, EntityType<NavalTargetDummyEntity>> NAVAL_TARGET_DUMMY = ENTITIES.register(
+            "naval_target_dummy",
+            () -> EntityType.Builder.of(NavalTargetDummyEntity::new, MobCategory.MISC)
+                    .sized(1.4F, 1.3F)
+                    .clientTrackingRange(10)
+                    .updateInterval(2)
+                    .build("piranport:naval_target_dummy"));
+
+    public static final DeferredHolder<EntityType<?>, EntityType<AbyssalCruiserEntity>> ABYSSAL_CRUISER = ENTITIES.register(
+            "abyssal_cruiser",
+            () -> EntityType.Builder.of(AbyssalCruiserEntity::new, MobCategory.MONSTER)
+                    .sized(1.0F, 1.95F)
+                    .eyeHeight(1.62F)
+                    .clientTrackingRange(10)
+                    .updateInterval(2)
+                    .build("piranport:abyssal_cruiser"));
 
     private ModEntityTypes() {}
 

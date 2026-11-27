@@ -2,6 +2,7 @@ package com.lex0v0.piranport.entity.projectile;
 
 import com.lex0v0.piranport.Config;
 import com.lex0v0.piranport.PiranPort;
+import com.lex0v0.piranport.entity.abyssal.NavalTargetDummyEntity;
 import com.lex0v0.piranport.registry.ModDamageTypes;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
@@ -61,9 +62,17 @@ public final class NavalCombatDamage {
     private NavalCombatDamage() {}
 
     public static boolean isFriendlyOrImmune(Entity target, @Nullable Entity shooter) {
+        return isFriendlyOrImmune(target, shooter, false);
+    }
+
+    public static boolean isFriendlyOrImmune(Entity target, @Nullable Entity shooter, boolean hostileShell) {
         if (target == null || !target.isAlive() || target.isSpectator()) return true;
+        if (hostileShell && target.getType().is(ModDamageTypes.ABYSSAL_ENTITIES)) return true;
         if (shooter == null) return false;
         if (target == shooter) return true;
+        if (shooter.getType().is(ModDamageTypes.ABYSSAL_ENTITIES) && target.getType().is(ModDamageTypes.ABYSSAL_ENTITIES)) {
+            return true;
+        }
         if (target instanceof Player targetPlayer && shooter instanceof Player shooterPlayer) {
             if (!shooterPlayer.canHarmPlayer(targetPlayer)) return true;
         }
@@ -99,6 +108,7 @@ public final class NavalCombatDamage {
 
     public static boolean isProtectedFromSecondaryFire(Entity target, @Nullable Entity shooter) {
         return target instanceof Player
+                || target instanceof NavalTargetDummyEntity
                 || target instanceof AbstractVillager
                 || target instanceof IronGolem
                 || (target instanceof OwnableEntity ownable && ownable.getOwnerUUID() != null)
@@ -134,12 +144,22 @@ public final class NavalCombatDamage {
         return fluid.is(FluidTags.WATER) && point.y < pos.getY() + fluid.getHeight(level, pos);
     }
 
-    public static float applyPvpMultiplier(Entity target, float rawDamage) {
+    // 仅在射手与目标同为玩家时应用 PVP 倍率；深海敌弹独立应用 PVE 伤害倍率，互不污染。
+    public static float applyCombatMultiplier(@Nullable Entity shooter, Entity target, float rawDamage, boolean hostileShell) {
         if (rawDamage <= 0.0F) return 0.0F;
+        if (hostileShell) {
+            return rawDamage * Config.ABYSSAL_DAMAGE_MULTIPLIER.get().floatValue();
+        }
         if (target instanceof Player) {
-            return rawDamage * Config.PVP_DAMAGE_MULTIPLIER.get().floatValue();
+            // 玩家弹的射手离线或换维度时，无法验证 PvP / 队伍权限。
+            if (shooter == null) return 0.0F;
+            if (shooter instanceof Player) return rawDamage * Config.PVP_DAMAGE_MULTIPLIER.get().floatValue();
         }
         return rawDamage;
+    }
+
+    public static float applyPvpMultiplier(@Nullable Entity shooter, Entity target, float rawDamage) {
+        return applyCombatMultiplier(shooter, target, rawDamage, false);
     }
 
     // 计算点到目标碰撞箱的最短欧氏距离，确保命中高大实体表面时距离为 0 并吃满伤害。
@@ -158,7 +178,7 @@ public final class NavalCombatDamage {
     public static boolean hurtWithArmorPenetration(Level level, Entity direct, @Nullable Entity shooter,
                                                    Entity target, float damage, float armorIgnore) {
         if (isFriendlyOrImmune(target, shooter)) return false;
-        float finalDmg = applyPvpMultiplier(target, damage);
+        float finalDmg = applyCombatMultiplier(shooter, target, damage, false);
         if (finalDmg <= 0.0F) return false;
         DamageSource source = ModDamageTypes.source(level, ModDamageTypes.NAVAL_SHELL, direct, shooter);
 
@@ -187,18 +207,30 @@ public final class NavalCombatDamage {
         return target.hurt(source, finalDmg);
     }
 
-    // 按碰撞箱测距结算范围溅射伤害，支持区分空中特攻或水下特攻倍率。
     public static int applySplashDamage(Level level, Entity direct, @Nullable Entity shooter,
                                         Vec3 center, float radius, float baseDamage,
                                         ResourceKey<DamageType> damageType,
                                         boolean aerialBonus, float aerialMultiplier,
                                         boolean underwaterBonus, float underwaterDamage,
                                         Predicate<Entity> canAffect, @Nullable LivingEntity igniteOnHit) {
+        return applySplashDamage(level, direct, shooter, center, radius, baseDamage, damageType,
+                aerialBonus, aerialMultiplier, underwaterBonus, underwaterDamage, canAffect, igniteOnHit, false);
+    }
+
+    // 按碰撞箱测距结算范围溅射伤害，支持区分空中/水下特攻倍率及深海敌弹独立 PVE 缩放。
+    public static int applySplashDamage(Level level, Entity direct, @Nullable Entity shooter,
+                                        Vec3 center, float radius, float baseDamage,
+                                        ResourceKey<DamageType> damageType,
+                                        boolean aerialBonus, float aerialMultiplier,
+                                        boolean underwaterBonus, float underwaterDamage,
+                                        Predicate<Entity> canAffect, @Nullable LivingEntity igniteOnHit,
+                                        boolean hostileShell) {
         if (radius <= 0.05F) return 0;
         AABB search = new AABB(
                 center.x - radius, center.y - radius, center.z - radius,
                 center.x + radius, center.y + radius, center.z + radius);
-        List<Entity> targets = level.getEntities(direct, search, e -> e instanceof LivingEntity && !isFriendlyOrImmune(e, shooter));
+        List<Entity> targets = level.getEntities(direct, search,
+                e -> e instanceof LivingEntity && !isFriendlyOrImmune(e, shooter, hostileShell));
         if (targets.isEmpty()) return 0;
 
         DamageSource source = ModDamageTypes.source(level, damageType, direct, shooter);
@@ -213,7 +245,7 @@ public final class NavalCombatDamage {
             } else if (aerialBonus && target.getType().is(ModDamageTypes.AERIAL_TARGETS)) {
                 raw = baseDamage * aerialMultiplier;
             }
-            float finalDmg = applyPvpMultiplier(target, raw * falloff);
+            float finalDmg = applyCombatMultiplier(shooter, target, raw * falloff, hostileShell);
             if (finalDmg > 0.0F && target.hurt(source, finalDmg)) {
                 hitCount++;
                 if (target == igniteOnHit) igniteOnHit.igniteForSeconds(3.0F);

@@ -10,6 +10,7 @@ import com.lex0v0.piranport.item.BlueprintItem;
 import com.lex0v0.piranport.item.blueprint.BlueprintFamily;
 import com.lex0v0.piranport.item.RiggingCoreItem;
 import com.lex0v0.piranport.item.AmmunitionItem;
+import com.lex0v0.piranport.item.NavalTargetBuoyItem;
 import com.lex0v0.piranport.domain.ammunition.AmmunitionType;
 
 import net.minecraft.world.food.FoodProperties;
@@ -18,6 +19,7 @@ import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.common.DeferredSpawnEggItem;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
@@ -306,6 +308,14 @@ public final class ModItems {
     public static final DeferredItem<Item> QUICK_REPAIR = ITEMS.register("quick_repair", () -> new Item(new Item.Properties().stacksTo(64)));
     public static final DeferredItem<Item> DAMAGE_CONTROL = ITEMS.register("damage_control", () -> new Item(new Item.Properties().stacksTo(16)));
     public static final DeferredItem<EquipmentItem> SECONDARY_GUN = ITEMS.register("secondary_gun", () -> new EquipmentItem(EquipmentCategory.SECONDARY_GUN, new Item.Properties()));
+
+    // 2.2.5 深海测试标靶与原型深海舰
+    public static final DeferredItem<NavalTargetBuoyItem> NAVAL_TARGET_BUOY = ITEMS.register("naval_target_buoy",
+            () -> new NavalTargetBuoyItem(new Item.Properties().stacksTo(16)));
+    public static final DeferredItem<DeferredSpawnEggItem> NAVAL_TARGET_DUMMY_SPAWN_EGG = ITEMS.register("naval_target_dummy_spawn_egg",
+            () -> new DeferredSpawnEggItem(ModEntityTypes.NAVAL_TARGET_DUMMY, 0x2F5F8F, 0xE6EEF5, new Item.Properties()));
+    public static final DeferredItem<DeferredSpawnEggItem> ABYSSAL_CRUISER_SPAWN_EGG = ITEMS.register("abyssal_cruiser_spawn_egg",
+            () -> new DeferredSpawnEggItem(ModEntityTypes.ABYSSAL_CRUISER, 0x1F2430, 0xC82838, new Item.Properties()));
 
     public static Item equipment(EquipmentCategory category) {
         return switch (category) {

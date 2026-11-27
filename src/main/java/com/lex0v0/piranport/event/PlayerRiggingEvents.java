@@ -59,11 +59,13 @@ public final class PlayerRiggingEvents {
         if (!PlayerRiggingRules.hasData(original)) return;
 
         long now = PlayerRiggingRules.overworldGameTime(next);
+        var activeDummy = PlayerRiggingRules.activeTargetDummy(original);
         if (event.isWasDeath()) {
             ItemStack carried = PlayerRiggingRules.coreCopy(original);
             long nextCooldown = PlayerRiggingRules.policy().onDeathCooldown(next, PlayerRiggingRules.cooldownEndTick(original), now);
             PlayerRiggingRules.writeClonedData(next, carried, false,
-                    PlayerRiggingRules.clampCooldown(nextCooldown, now, PlayerRiggingRules.policy().maxCooldownTicks()));
+                    PlayerRiggingRules.clampCooldown(nextCooldown, now, PlayerRiggingRules.policy().maxCooldownTicks()),
+                    null, activeDummy);
             PlayerRiggingRules.applyTransientModifiers(next, false, 0.0, 0.0);
             ModLog.debug(ModLog.Event.PLAYER_RIGGING_LIFECYCLE, "player", next.getUUID(), "event", "clone_death", "keptCore", !carried.isEmpty());
             return;
@@ -73,7 +75,7 @@ public final class PlayerRiggingEvents {
         long oldCooldown = PlayerRiggingRules.cooldownEndTick(original);
         long[] oldWarmups = PlayerRiggingRules.warmupEndTicks(original);
         float oldHealth = original.getHealth();
-        PlayerRiggingRules.writeClonedData(next, carried, wasTransformed, oldCooldown, oldWarmups);
+        PlayerRiggingRules.writeClonedData(next, carried, wasTransformed, oldCooldown, oldWarmups, activeDummy);
         PlayerRiggingRules.reconcilePlayerState(next, true, false, true, oldHealth);
         ModLog.debug(ModLog.Event.PLAYER_RIGGING_LIFECYCLE, "player", next.getUUID(), "event", "clone_end_return",
                 "transformed", PlayerRiggingRules.isTransformed(next), "health", next.getHealth());

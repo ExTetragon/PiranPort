@@ -5,6 +5,7 @@ import com.lex0v0.piranport.client.gui.RiggingHudOverlay;
 import com.lex0v0.piranport.client.gui.screens.DevelopmentFactoryScreen;
 import com.lex0v0.piranport.client.gui.screens.RiggingScreen;
 import com.lex0v0.piranport.client.gui.screens.ShipyardScreen;
+import com.lex0v0.piranport.client.render.abyssal.AbyssalShipEntityRenderer;
 import com.lex0v0.piranport.client.render.projectile.DepthChargeRenderer;
 import com.lex0v0.piranport.client.render.projectile.NavalShellRenderer;
 import com.lex0v0.piranport.client.render.rigging.ConditionalCapeLayer;
@@ -109,6 +110,8 @@ public final class ModClientEvents {
                 context -> new com.lex0v0.piranport.client.renderer.FuelBarrelRenderer());
         event.registerEntityRenderer(ModEntityTypes.NAVAL_SHELL.get(), NavalShellRenderer::new);
         event.registerEntityRenderer(ModEntityTypes.DEPTH_CHARGE.get(), DepthChargeRenderer::new);
+        event.registerEntityRenderer(ModEntityTypes.NAVAL_TARGET_DUMMY.get(), AbyssalShipEntityRenderer::targetDummy);
+        event.registerEntityRenderer(ModEntityTypes.ABYSSAL_CRUISER.get(), AbyssalShipEntityRenderer::abyssalCruiser);
     }
 
     @SubscribeEvent

@@ -10,7 +10,9 @@ import com.lex0v0.piranport.network.PlayerRiggingNetworking;
 import com.lex0v0.piranport.registry.ModAttachments;
 import com.lex0v0.piranport.registry.ModFluids;
 import java.util.Objects;
+import java.util.UUID;
 import net.minecraft.resources.ResourceLocation;
+import org.jetbrains.annotations.Nullable;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
@@ -124,6 +126,19 @@ public final class PlayerRiggingRules {
         return hasData(player) ? player.getData(ModAttachments.PLAYER_RIGGING).cooldownEndTick() : 0L;
     }
 
+    public static @Nullable UUID activeTargetDummy(Player player) {
+        return hasData(player) ? player.getData(ModAttachments.PLAYER_RIGGING).activeTargetDummyUuid() : null;
+    }
+
+    public static void setActiveTargetDummy(ServerPlayer player, @Nullable UUID dummyUuid) {
+        if (!isEligiblePlayer(player)) return;
+        if (!hasData(player) && dummyUuid == null) return;
+        PlayerRiggingData data = dataForWrite(player);
+        if (Objects.equals(data.activeTargetDummyUuid(), dummyUuid)) return;
+        data.setActiveTargetDummyUuid(dummyUuid);
+        player.setData(ModAttachments.PLAYER_RIGGING, data);
+    }
+
     // 冷却截止刻按主世界 gameTime 做双端钳位，防回档或跨档产生负值与超长冷却。
     public static long clampCooldown(long endTick, long now, long maxCooldownTicks) {
         if (endTick <= now) return 0L;
@@ -148,6 +163,7 @@ public final class PlayerRiggingRules {
         boolean prevFireControl = current.fireControlActive();
         long prevCooldown = current.cooldownEndTick();
         float prevSavedHealth = current.savedHealth();
+        UUID prevTargetDummy = current.activeTargetDummyUuid();
 
         ItemStack takenSource = sourceSnapshot.isEmpty() ? ItemStack.EMPTY : inventory.removeItem(inventorySlot, 1);
         if (!sourceSnapshot.isEmpty() && !canInsertCore(takenSource)) {
@@ -171,7 +187,7 @@ public final class PlayerRiggingRules {
         } catch (RuntimeException error) {
             inventory.setItem(inventorySlot, sourceSnapshot);
             inventory.setChanged();
-            rollbackAttachment(player, hadAttachment, prevCore, prevTransformed, prevFireControl, prevCooldown, prevSavedHealth);
+            rollbackAttachment(player, hadAttachment, prevCore, prevTransformed, prevFireControl, prevCooldown, prevSavedHealth, prevTargetDummy);
             throw error;
         }
         PlayerRiggingNetworking.syncSelfImmediate(player);
@@ -195,6 +211,7 @@ public final class PlayerRiggingRules {
         boolean prevFireControl = current.fireControlActive();
         long prevCooldown = current.cooldownEndTick();
         float prevSavedHealth = current.savedHealth();
+        UUID prevTargetDummy = current.activeTargetDummyUuid();
 
         ItemStack takenCarried = carriedSnapshot.isEmpty() ? ItemStack.EMPTY : carriedSnapshot.copyWithCount(1);
         menu.setCarried(ItemStack.EMPTY);
@@ -213,7 +230,7 @@ public final class PlayerRiggingRules {
             player.setData(ModAttachments.PLAYER_RIGGING, data);
         } catch (RuntimeException error) {
             menu.setCarried(carriedSnapshot);
-            rollbackAttachment(player, hadAttachment, prevCore, prevTransformed, prevFireControl, prevCooldown, prevSavedHealth);
+            rollbackAttachment(player, hadAttachment, prevCore, prevTransformed, prevFireControl, prevCooldown, prevSavedHealth, prevTargetDummy);
             throw error;
         }
         PlayerRiggingNetworking.syncSelfImmediate(player);
@@ -552,18 +569,24 @@ public final class PlayerRiggingRules {
         reconcilePlayerState(player, forceClearFireControl, syncClients, false, PlayerRiggingData.NO_SAVED_HEALTH);
     }
 
-    // 仅供生命周期复制（Clone）与测试场景使用：显式指定核心、变身态、冷却与预热迁移结果。
+    // 仅供生命周期复制（Clone）与测试场景使用：显式指定核心、变身态、冷却、预热与活跃演习标靶配额。
     public static void writeClonedData(ServerPlayer target, ItemStack core, boolean transformed, long cooldownEndTick) {
-        writeClonedData(target, core, transformed, cooldownEndTick, null);
+        writeClonedData(target, core, transformed, cooldownEndTick, null, null);
     }
 
     public static void writeClonedData(ServerPlayer target, ItemStack core, boolean transformed, long cooldownEndTick, long[] warmups) {
+        writeClonedData(target, core, transformed, cooldownEndTick, warmups, null);
+    }
+
+    public static void writeClonedData(ServerPlayer target, ItemStack core, boolean transformed, long cooldownEndTick,
+                                       @Nullable long[] warmups, @Nullable UUID activeTargetDummy) {
         if (!isEligiblePlayer(target)) return;
         PlayerRiggingData data = PlayerRiggingData.empty();
         data.setCore(core == null || core.isEmpty() ? ItemStack.EMPTY : core.copy());
         data.setTransformed(transformed);
         data.setCooldownEndTick(cooldownEndTick);
         if (transformed && warmups != null) data.copyWarmupsFrom(warmups);
+        data.setActiveTargetDummyUuid(activeTargetDummy);
         data.setFireControlActive(false);
         target.setData(ModAttachments.PLAYER_RIGGING, data);
     }
@@ -585,7 +608,8 @@ public final class PlayerRiggingRules {
     }
 
     private static void rollbackAttachment(ServerPlayer player, boolean hadAttachment, ItemStack prevCore,
-                                           boolean prevTransformed, boolean prevFireControl, long prevCooldown, float prevSavedHealth) {
+                                           boolean prevTransformed, boolean prevFireControl, long prevCooldown,
+                                           float prevSavedHealth, @Nullable UUID prevTargetDummy) {
         if (!hadAttachment) {
             player.removeData(ModAttachments.PLAYER_RIGGING);
             return;
@@ -596,6 +620,7 @@ public final class PlayerRiggingRules {
         restored.setFireControlActive(prevFireControl);
         restored.setCooldownEndTick(prevCooldown);
         restored.setSavedHealth(prevSavedHealth);
+        restored.setActiveTargetDummyUuid(prevTargetDummy);
         player.setData(ModAttachments.PLAYER_RIGGING, restored);
     }
 

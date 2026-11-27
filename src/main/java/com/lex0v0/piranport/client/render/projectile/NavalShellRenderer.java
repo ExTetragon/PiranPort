@@ -30,7 +30,7 @@ public final class NavalShellRenderer extends EntityRenderer<NavalShellEntity> {
         float yaw = vel.lengthSqr() > 1.0E-6 ? (float) (Mth.atan2(vel.x, vel.z) * Mth.RAD_TO_DEG) : entityYaw;
         float pitch = vel.lengthSqr() > 1.0E-6 ? (float) (Mth.atan2(vel.y, vel.horizontalDistance()) * Mth.RAD_TO_DEG) : 0.0F;
         float scale = entity.visualScale();
-        int argb = colorFor(entity.shellType());
+        int argb = entity.isHostile() ? 0xFFFF3355 : colorFor(entity.shellType());
 
         poseStack.pushPose();
         try {

@@ -12,7 +12,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Deque;
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
@@ -32,7 +35,8 @@ public final class PlayerRiggingData {
             Codec.LONG.optionalFieldOf("cooldown_end_tick", 0L).forGetter(PlayerRiggingData::cooldownEndTick),
             Codec.FLOAT.optionalFieldOf("saved_health", NO_SAVED_HEALTH).forGetter(PlayerRiggingData::savedHealth),
             Codec.LONG.listOf().optionalFieldOf("weapon_warmups", List.of()).forGetter(data -> toList(data.weaponWarmupEndTicks)),
-            Codec.LONG.listOf().optionalFieldOf("equipment_warmups", List.of()).forGetter(data -> toList(data.equipmentWarmupEndTicks))
+            Codec.LONG.listOf().optionalFieldOf("equipment_warmups", List.of()).forGetter(data -> toList(data.equipmentWarmupEndTicks)),
+            UUIDUtil.CODEC.optionalFieldOf("active_target_dummy").forGetter(data -> Optional.ofNullable(data.activeTargetDummyUuid))
     ).apply(instance, PlayerRiggingData::new));
 
     private ItemStack core;
@@ -41,6 +45,7 @@ public final class PlayerRiggingData {
     private float savedHealth;
     private final long[] weaponWarmupEndTicks = new long[WEAPON_WARMUP_SLOTS];
     private final long[] equipmentWarmupEndTicks = new long[EQUIPMENT_WARMUP_SLOTS];
+    @Nullable private UUID activeTargetDummyUuid;
 
     private boolean fireControlActive;
     private boolean surfaceSprinting;
@@ -71,20 +76,21 @@ public final class PlayerRiggingData {
                            @Nullable Vec3 fallbackAimPoint, boolean allowFcsLock) {}
 
     private PlayerRiggingData(ItemStack core, boolean transformed, long cooldownEndTick, float savedHealth,
-                              List<Long> weaponWarmups, List<Long> equipmentWarmups) {
+                              List<Long> weaponWarmups, List<Long> equipmentWarmups, Optional<UUID> activeTargetDummy) {
         this.core = core == null || core.isEmpty() ? ItemStack.EMPTY : core.copy();
         this.transformed = transformed;
         this.cooldownEndTick = Math.max(0L, cooldownEndTick);
         this.savedHealth = transformed && Float.isFinite(savedHealth) && savedHealth > 0.0F ? savedHealth : NO_SAVED_HEALTH;
         copyFromList(weaponWarmups, this.weaponWarmupEndTicks);
         copyFromList(equipmentWarmups, this.equipmentWarmupEndTicks);
+        this.activeTargetDummyUuid = activeTargetDummy != null ? activeTargetDummy.orElse(null) : null;
         this.fireControlActive = false;
         this.coreGeneration = this.core.isEmpty() ? 0L : CORE_GENERATION_SEQ.incrementAndGet();
         this.activeCoreShipId = transformed ? RiggingCoreRules.definition(this.core).map(ship -> ship.id()).orElse(null) : null;
     }
 
     public static PlayerRiggingData empty() {
-        return new PlayerRiggingData(ItemStack.EMPTY, false, 0L, NO_SAVED_HEALTH, List.of(), List.of());
+        return new PlayerRiggingData(ItemStack.EMPTY, false, 0L, NO_SAVED_HEALTH, List.of(), List.of(), Optional.empty());
     }
 
     public boolean hasCore() { return !core.isEmpty(); }
@@ -183,9 +189,18 @@ public final class PlayerRiggingData {
         this.appliedAttributeStats = stats;
     }
 
+    public @Nullable UUID activeTargetDummyUuid() {
+        return activeTargetDummyUuid;
+    }
+
+    void setActiveTargetDummyUuid(@Nullable UUID uuid) {
+        this.activeTargetDummyUuid = uuid;
+    }
+
     public boolean isDefaultEmpty() {
         return core.isEmpty() && !transformed && cooldownEndTick == 0L && savedHealth <= 0.0F
-                && !fireControlActive && allZero(weaponWarmupEndTicks) && allZero(equipmentWarmupEndTicks);
+                && !fireControlActive && allZero(weaponWarmupEndTicks) && allZero(equipmentWarmupEndTicks)
+                && activeTargetDummyUuid == null;
     }
 
     // 仅允许同包服务端规则入口访问权威核心实例与状态写回。

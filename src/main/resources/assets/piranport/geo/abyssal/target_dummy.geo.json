@@ -1,0 +1,72 @@
+{
+  "format_version": "1.12.0",
+  "minecraft:geometry": [
+    {
+      "description": {
+        "identifier": "geometry.piranport.target_dummy",
+        "texture_width": 64,
+        "texture_height": 64,
+        "visible_bounds_width": 3.0,
+        "visible_bounds_height": 2.4,
+        "visible_bounds_offset": [0, 0.8, 0]
+      },
+      "bones": [
+        {
+          "name": "root",
+          "pivot": [0, 0, 0]
+        },
+        {
+          "name": "hull",
+          "parent": "root",
+          "pivot": [0, 4, 0],
+          "cubes": [
+            {
+              "origin": [-9, 1, -13],
+              "size": [18, 7, 26],
+              "uv": {
+                "north": { "uv": [0, 24], "uv_size": [18, 7] },
+                "south": { "uv": [0, 24], "uv_size": [18, 7] },
+                "east": { "uv": [0, 24], "uv_size": [26, 7] },
+                "west": { "uv": [0, 24], "uv_size": [26, 7] },
+                "up": { "uv": [0, 36], "uv_size": [18, 26] },
+                "down": { "uv": [19, 36], "uv_size": [18, 26] }
+              }
+            },
+            {
+              "origin": [-7, 8.05, -9],
+              "size": [14, 3, 18],
+              "uv": [0, 34]
+            },
+            {
+              "origin": [-10.5, 2.5, -9],
+              "size": [1.45, 4, 18],
+              "uv": [24, 36]
+            },
+            {
+              "origin": [9.05, 2.5, -9],
+              "size": [1.45, 4, 18],
+              "uv": [24, 36]
+            }
+          ]
+        },
+        {
+          "name": "mast",
+          "parent": "hull",
+          "pivot": [0, 11, 0],
+          "cubes": [
+            {
+              "origin": [-1.5, 11.1, -1.5],
+              "size": [3, 9, 3],
+              "uv": [50, 0]
+            },
+            {
+              "origin": [-5, 15.5, -0.5],
+              "size": [10, 4, 1],
+              "uv": [40, 14]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

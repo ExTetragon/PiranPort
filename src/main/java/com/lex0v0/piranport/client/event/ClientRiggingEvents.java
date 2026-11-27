@@ -4,6 +4,7 @@ import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.attachment.CruiseGear;
 import com.lex0v0.piranport.attachment.ShipSurfaceNavigation;
 import com.lex0v0.piranport.client.ClientRiggingCache;
+import com.lex0v0.piranport.client.render.abyssal.AbyssalShipEntityRenderer;
 import com.lex0v0.piranport.client.render.rigging.RiggingAnimationManager;
 import com.lex0v0.piranport.network.payload.OpenRiggingMenuPayload;
 import com.lex0v0.piranport.network.payload.RiggingCombatActionPayload;
@@ -164,6 +165,7 @@ public final class ClientRiggingEvents {
             int id = event.getEntity().getId();
             ClientRiggingCache.removeAppearance(id);
             RiggingAnimationManager.remove(id);
+            AbyssalShipEntityRenderer.removeCached(id);
         }
     }
 
@@ -174,6 +176,7 @@ public final class ClientRiggingEvents {
             attackPressConsumed = false;
             ClientRiggingCache.clearAppearances();
             RiggingAnimationManager.clear();
+            AbyssalShipEntityRenderer.clearCache();
         }
     }
 
@@ -183,5 +186,6 @@ public final class ClientRiggingEvents {
         attackPressConsumed = false;
         ClientRiggingCache.clear();
         RiggingAnimationManager.clear();
+        AbyssalShipEntityRenderer.clearCache();
     }
 }
