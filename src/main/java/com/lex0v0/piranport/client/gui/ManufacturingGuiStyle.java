@@ -19,6 +19,10 @@ public final class ManufacturingGuiStyle {
     private ManufacturingGuiStyle() {}
 
     public static void background(GuiGraphics g, int x, int y, int width, int titleWidth, int previewHeight) {
+        background(g, x, y, width, titleWidth, previewHeight, false);
+    }
+
+    public static void background(GuiGraphics g, int x, int y, int width, int titleWidth, int previewHeight, boolean skipRightInventorySlots) {
         backdrop(g, x, y, width);
         title(g, x, y, width, titleWidth);
         outline(g, x, y, width, PANEL_HEIGHT, OUTER_EDGE);
@@ -33,14 +37,24 @@ public final class ManufacturingGuiStyle {
         frame(g, x + 212 + extra, y + 24, 128, 62);
         slot(g, x + 212 + extra, y + 122);
         slot(g, x + 322 + extra, y + 122);
+        lowerSharedSection(g, x, y, width, skipRightInventorySlots);
+    }
+
+    // 供开发工厂维修页等自定义上半区复用：仅绘外壳底纹、标题带、下部分隔线、油条凹框与 12 格材料缓存。
+    public static void lowerSharedSection(GuiGraphics g, int x, int y, int width, boolean skipRightInventorySlots) {
+        int lower = (width - 348) / 2;
         g.fill(x + 8, y + 143, x + width - 8, y + 144, DIVIDER);
         g.fill(x + 138 + lower, y + 152, x + 139 + lower, y + 240, DIVIDER);
         frame(g, x + 29 + lower, y + 164, 14, 54);
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 4; col++) slot(g, x + 54 + lower + col * 18, y + 164 + row * 18);
-            for (int col = 0; col < 9; col++) slot(g, x + 150 + lower + col * 18, y + 164 + row * 18);
+            if (!skipRightInventorySlots) {
+                for (int col = 0; col < 9; col++) slot(g, x + 150 + lower + col * 18, y + 164 + row * 18);
+            }
         }
-        for (int col = 0; col < 9; col++) slot(g, x + 150 + lower + col * 18, y + 222);
+        if (!skipRightInventorySlots) {
+            for (int col = 0; col < 9; col++) slot(g, x + 150 + lower + col * 18, y + 222);
+        }
     }
 
     public static void shell(GuiGraphics g, int x, int y, int width, int textWidth) {

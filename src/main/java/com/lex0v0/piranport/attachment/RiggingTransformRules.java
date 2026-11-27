@@ -111,6 +111,7 @@ public final class RiggingTransformRules {
 
         data.setTransformed(true);
         data.clearWarmups();
+        PlayerRiggingRules.applyPendingRepairTimersOnTransform(data, now);
         if (!creative) {
             long cd = cooldownDurationTicks();
             data.setCooldownEndTick(cd > 0L ? now + cd : 0L);
@@ -153,7 +154,8 @@ public final class RiggingTransformRules {
 
         data.setTransformed(false);
         data.setFireControlActive(false);
-        PlayerRiggingRules.applyTransientModifiers(player, false, 0.0, 0.0);
+        PlayerRiggingRules.applyTransientModifiers(player, false, 0.0, 0.0, 0.0);
+        RiggingTransformPolicy.syncOverweightEffect(player, com.lex0v0.piranport.domain.rigging.RiggingFitEvaluator.OverweightLevel.NONE);
 
         if (reason == ExitReason.VOLUNTARY) {
             if (!creative) {
@@ -256,9 +258,13 @@ public final class RiggingTransformRules {
         }
         var ship = shipOpt.get();
 
-        // 对比当前生效属性与已应用瞬态修饰符，避免菜单提前读取摘要吞掉预热到期信号。
-        var effectiveStats = data.effectiveSnapshot(now).effectiveStats();
-        if (!Objects.equals(effectiveStats, data.appliedAttributeStats())) {
+        // 对比当前生效属性、韧性与超重档位，避免菜单提前读取摘要吞掉预热到期或损坏更新信号。
+        RiggingStatsSnapshot snapshot = data.effectiveSnapshot(now);
+        var effectiveStats = snapshot.effectiveStats();
+        var overweight = snapshot.fitReport().overweightLevel();
+        if (!Objects.equals(effectiveStats, data.appliedAttributeStats())
+                || Double.compare(snapshot.armorToughnessBonus(), data.appliedToughnessBonus()) != 0
+                || overweight != data.appliedOverweightLevel()) {
             PlayerRiggingRules.policy().syncTransientAttributes(player, data);
             PlayerRiggingNetworking.syncSelfImmediate(player);
         }
@@ -278,10 +284,13 @@ public final class RiggingTransformRules {
             data.setCruiseGear(nextGear);
         }
 
-        // 非创造模式按分数余数累加扣油，切档不丢余数。
+        // 先进型动力系统水上位移损耗（巡航/冲刺 1:2 距离倍率）。
+        PlayerRiggingSurvivalController.tickPropulsionWear(player, data, nextGear, dispSqr, now);
+
+        // 非创造模式按分数余数累加扣油（含超重耗油倍率），切档不丢余数。
         boolean drainedFuel = false;
         if (!player.isCreative()) {
-            int ratePerSecond = nextGear.fuelPerSecond(ship.size());
+            int ratePerSecond = (int) Math.round(nextGear.fuelPerSecond(ship.size()) * overweight.fuelMultiplier());
             int acc = data.fuelSubRemainder() + ratePerSecond;
             int toDrain = acc / 20;
             data.setFuelSubRemainder(acc % 20);

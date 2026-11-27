@@ -56,19 +56,35 @@ public final class PlayerRiggingCombatController {
     private static final Random DISPERSION_RANDOM = new Random();
 
     private enum ShotOutcome {
-        FIRED,
+        FIRED_FREE_AIM,
+        FIRED_FCS_SURFACE,
+        FIRED_FCS_UNDERWATER,
         NO_AMMO,
         BLOCKED,
-        SKIPPED
+        SKIPPED;
+
+        boolean isFired() {
+            return this == FIRED_FREE_AIM || this == FIRED_FCS_SURFACE || this == FIRED_FCS_UNDERWATER;
+        }
+
+        boolean usedFcs() {
+            return this == FIRED_FCS_SURFACE || this == FIRED_FCS_UNDERWATER;
+        }
     }
 
     private record ReadySecondary(int slot, WeaponCombatSpec spec) {}
 
     private PlayerRiggingCombatController() {}
 
-    // 预留模块 6 雷达/声呐传感器档位入口，0.2.5 默认返回光学 64 格基准。
+    // 按当前有效雷达与声呐实时派生火控传感器档案；未变身或无有效核心时回退光学 48 格基准。
     public static LockSensorProfile sensorProfile(Player player) {
-        return LockSensorProfile.OPTICAL_DEFAULT;
+        if (!PlayerRiggingRules.hasData(player)) return LockSensorProfile.OPTICAL_DEFAULT;
+        PlayerRiggingData data = player.getData(ModAttachments.PLAYER_RIGGING);
+        if (!data.transformed() || !data.hasCore()) return LockSensorProfile.OPTICAL_DEFAULT;
+        long now = player instanceof ServerPlayer serverPlayer
+                ? PlayerRiggingRules.overworldGameTime(serverPlayer)
+                : player.level() != null ? player.level().getGameTime() : 0L;
+        return data.effectiveSnapshot(now).sensorProfile();
     }
 
     // 射控态数字键 1–6 直选可用手动武器槽（若目标槽为空/损坏/非手动武器则拒绝切换）。
@@ -118,11 +134,34 @@ public final class PlayerRiggingCombatController {
         data.pendingSalvoShots().clear();
 
         var weaponInv = RiggingCoreRules.inventory(data.internalCore(), RiggingRegion.WEAPONS);
+        var activeFit = data.effectiveSnapshot(now).fitReport();
+        var previewFit = RiggingStatsSnapshot.evaluatePreview(data.internalCore()).fitReport();
         int slots = Math.min(PlayerRiggingData.WEAPON_WARMUP_SLOTS, weaponInv.getSlots());
         for (int i = 0; i < slots; i++) {
             WeaponCombatSpec spec = operationalManualSpec(weaponInv, i);
             if (spec != null && spec.isMainGun()) {
-                data.setWeaponReloadEndTick(i, now + spec.reloadTicks());
+                long warmupEnd = data.warmupEndTick(RiggingRegion.WEAPONS, i);
+                boolean warming = warmupEnd > now;
+                // 预热中的主炮按预览配装评估倍率；若该槽存在未到期的维修排程，算出一组统一截止刻与时长同时写入战斗槽与维修记录。
+                var fitReport = warming ? previewFit : activeFit;
+                int computedReload = Math.max(1, (int) Math.round(spec.reloadTicks() * fitReport.weaponReloadMultiplier(i, true)));
+                long reloadStart = Math.max(now, warmupEnd);
+                long finalEnd = reloadStart + computedReload;
+                int finalDur = computedReload;
+                long repairEnd = data.repairReloadEndTick(RiggingRegion.WEAPONS, i);
+                if (repairEnd > now) {
+                    if (repairEnd > finalEnd) {
+                        finalEnd = repairEnd;
+                        finalDur = Math.max(finalDur, data.repairReloadDurationTicks(RiggingRegion.WEAPONS, i));
+                    }
+                    data.recordRepairSchedule(RiggingRegion.WEAPONS, i,
+                            Math.max(warmupEnd, data.repairWarmupEndTick(RiggingRegion.WEAPONS, i)),
+                            finalEnd, finalDur);
+                } else if (warming && data.weaponReloadEndTick(i) > finalEnd) {
+                    finalEnd = data.weaponReloadEndTick(i);
+                    finalDur = Math.max(finalDur, data.weaponReloadDurationTicks(i));
+                }
+                data.setWeaponReload(i, finalEnd, finalDur);
             }
         }
         player.setData(ModAttachments.PLAYER_RIGGING, data);
@@ -248,7 +287,10 @@ public final class PlayerRiggingCombatController {
         if (data.warmupEndTick(RiggingRegion.WEAPONS, selectedSlot) > now) return false;
         if (data.weaponReloadEndTick(selectedSlot) > now) return false;
         ShotOutcome outcome = executeSingleSlotShot(player, data, ship, now, selectedSlot, shellType, fallbackAim, allowFcs);
-        if (outcome == ShotOutcome.FIRED) {
+        if (outcome.isFired()) {
+            if (outcome.usedFcs()) {
+                PlayerRiggingSurvivalController.onFcsLockedFire(player, data, outcome == ShotOutcome.FIRED_FCS_UNDERWATER, now);
+            }
             player.setData(ModAttachments.PLAYER_RIGGING, data);
             PlayerRiggingNetworking.syncSelfImmediate(player);
             return true;
@@ -269,6 +311,7 @@ public final class PlayerRiggingCombatController {
         boolean firedAny = false;
         boolean sawNoAmmo = false;
         boolean sawBlocked = false;
+        boolean fcsWearPaid = false;
         int queueOffset = 0;
 
         for (int slot : channelSlots) {
@@ -277,9 +320,13 @@ public final class PlayerRiggingCombatController {
             if (data.weaponReloadEndTick(slot) > now) continue;
             if (queueOffset == 0) {
                 ShotOutcome outcome = executeSingleSlotShot(player, data, ship, now, slot, shellType, fallbackAim, allowFcs);
-                if (outcome == ShotOutcome.FIRED) {
+                if (outcome.isFired()) {
                     firedAny = true;
                     queueOffset++;
+                    if (outcome.usedFcs()) {
+                        PlayerRiggingSurvivalController.onFcsLockedFire(player, data, outcome == ShotOutcome.FIRED_FCS_UNDERWATER, now);
+                        fcsWearPaid = true;
+                    }
                 } else if (outcome == ShotOutcome.NO_AMMO) {
                     sawNoAmmo = true;
                 } else if (outcome == ShotOutcome.BLOCKED) {
@@ -287,7 +334,7 @@ public final class PlayerRiggingCombatController {
                 }
             } else {
                 data.pendingSalvoShots().addLast(new PlayerRiggingData.QueuedSalvoShot(
-                        now + (long) queueOffset * SALVO_STAGGER_TICKS, slot, shellType, fallbackAim, allowFcs));
+                        now + (long) queueOffset * SALVO_STAGGER_TICKS, slot, shellType, fallbackAim, allowFcs, allowFcs && !fcsWearPaid));
                 queueOffset++;
                 firedAny = true;
             }
@@ -323,7 +370,10 @@ public final class PlayerRiggingCombatController {
             if (data.warmupEndTick(RiggingRegion.WEAPONS, slot) > now) continue;
             if (data.weaponReloadEndTick(slot) > now) continue;
             ShotOutcome outcome = executeSingleSlotShot(player, data, ship, now, slot, shellType, fallbackAim, allowFcs);
-            if (outcome == ShotOutcome.FIRED) {
+            if (outcome.isFired()) {
+                if (outcome.usedFcs()) {
+                    PlayerRiggingSurvivalController.onFcsLockedFire(player, data, outcome == ShotOutcome.FIRED_FCS_UNDERWATER, now);
+                }
                 int nextSlot = pickNextRippleSlot(data, channelSlots, idx, now);
                 data.setSelectedWeaponSlot(nextSlot);
                 data.setRippleNextSlot(nextSlot);
@@ -366,6 +416,10 @@ public final class PlayerRiggingCombatController {
             if (data.lockState().tickServer(player, sensorProfile(player))) {
                 dirty = true;
             }
+            if (data.lockState().lineOfSightValid()) {
+                Entity locked = player.serverLevel().getEntity(data.lockState().targetUuid());
+                PlayerRiggingSurvivalController.tickSensorTrackingWear(player, data, locked != null && locked.isUnderWater(), now);
+            }
             if ((now & 1L) == 0L) {
                 byte nextMask = computeSlotBlockedMask(player, data, ship);
                 if (nextMask != data.slotBlockedMask()) {
@@ -385,6 +439,7 @@ public final class PlayerRiggingCombatController {
         }
 
         var queue = data.pendingSalvoShots();
+        boolean paidSalvoWearThisTick = false;
         while (!queue.isEmpty() && queue.peekFirst().fireAtTick() <= now) {
             var shot = queue.removeFirst();
             if (!data.fireControlActive() || player.containerMenu != player.inventoryMenu) {
@@ -393,7 +448,19 @@ public final class PlayerRiggingCombatController {
             }
             ShotOutcome outcome = executeSingleSlotShot(player, data, ship, now, shot.slotIndex(),
                     shot.shellType(), shot.fallbackAimPoint(), shot.allowFcsLock());
-            if (outcome == ShotOutcome.FIRED) {
+            if (outcome.isFired()) {
+                if (shot.reportFcsWear() && !paidSalvoWearThisTick && outcome.usedFcs()) {
+                    PlayerRiggingSurvivalController.onFcsLockedFire(player, data, outcome == ShotOutcome.FIRED_FCS_UNDERWATER, now);
+                    paidSalvoWearThisTick = true;
+                    // 清除同轮齐射剩余排队炮座的传感器扣损标记，保证整轮齐射至多扣 1 次。
+                    int remaining = queue.size();
+                    for (int k = 0; k < remaining; k++) {
+                        var next = queue.removeFirst();
+                        queue.addLast(new PlayerRiggingData.QueuedSalvoShot(
+                                next.fireAtTick(), next.slotIndex(), next.shellType(),
+                                next.fallbackAimPoint(), next.allowFcsLock(), false));
+                    }
+                }
                 firedFromQueue = true;
                 dirty = true;
             }
@@ -443,22 +510,26 @@ public final class PlayerRiggingCombatController {
             return ShotOutcome.NO_AMMO;
         }
 
+        var snapshot = data.effectiveSnapshot(now);
+        var fitReport = snapshot.fitReport();
+        float dispersionPenalty = fitReport.weaponDispersionMultiplier(slot);
         MuzzleResolver.MuzzlePose basePose = MuzzleResolver.resolve(player, ship, slot, 1.0F);
         Vec3 muzzlePos = basePose.worldPos();
         Vec3 aimDirection = basePose.aimDirection();
-        float sigmaDeg = spec.freeSigmaDeg();
+        float sigmaDeg = spec.freeSigmaDeg() * dispersionPenalty;
 
         boolean usedFcsLock = false;
+        boolean fcsTargetUnderwater = false;
         if (spec.isMainGun() && allowFcsLock && data.lockState().hasLock() && data.lockState().lineOfSightValid()) {
             Entity locked = player.serverLevel().getEntity(data.lockState().targetUuid());
-            LockSensorProfile sensor = sensorProfile(player);
+            LockSensorProfile sensor = snapshot.sensorProfile();
             if (locked instanceof LivingEntity living
                     && living.isAlive()
                     && !NavalCombatDamage.isFriendlyOrImmune(living, player)
                     && (!living.isUnderWater() || sensor.canTrackUnderwater())) {
                 Vec3 targetCenter = living.getBoundingBox().getCenter();
-                double maxRange = sensor.maxLockRange();
-                if (player.getEyePosition().distanceToSqr(targetCenter) <= maxRange * maxRange
+                double maxRange = sensor.effectiveRange(living.isUnderWater());
+                if (maxRange > 0.0 && player.getEyePosition().distanceToSqr(targetCenter) <= maxRange * maxRange
                         && FireControlLockState.hasClearLineOfSight(player, player.getEyePosition(), targetCenter, living)) {
                     BallisticFcsSolver.SolveResult solved = BallisticFcsSolver.solveLowArcLead(
                             muzzlePos, targetCenter, data.lockState().smoothedVelocity(),
@@ -495,8 +566,9 @@ public final class PlayerRiggingCombatController {
                         return ShotOutcome.BLOCKED;
                     }
                     aimDirection = solved.launchDirection();
-                    sigmaDeg = spec.effectiveSigmaDeg(data.lockState().accumulatedLockTicks(), sensor, 1.0F);
+                    sigmaDeg = spec.effectiveSigmaDeg(data.lockState().accumulatedLockTicks(), sensor, dispersionPenalty);
                     usedFcsLock = true;
+                    fcsTargetUnderwater = living.isUnderWater();
                 }
             }
         }
@@ -518,9 +590,34 @@ public final class PlayerRiggingCombatController {
                 }
             }
         } else if (spec.isDepthCharge()) {
-            // 深弹给轻微上仰角便于抛出抛物线。
-            Vec3 look = player.getLookAngle();
-            aimDirection = new Vec3(look.x, Math.clamp(look.y + 0.18, -0.5, 0.85), look.z).normalize();
+            // 深弹接入声呐/火控锁定解算：锁定有效且可解时按提前量抛射，否则回退视角轻微上仰自由投射。
+            if (allowFcsLock && data.lockState().hasLock() && data.lockState().lineOfSightValid()) {
+                Entity locked = player.serverLevel().getEntity(data.lockState().targetUuid());
+                LockSensorProfile sensor = snapshot.sensorProfile();
+                if (locked instanceof LivingEntity living
+                        && living.isAlive()
+                        && !NavalCombatDamage.isFriendlyOrImmune(living, player)
+                        && (!living.isUnderWater() || sensor.canTrackUnderwater())) {
+                    Vec3 targetCenter = living.getBoundingBox().getCenter();
+                    double maxRange = sensor.effectiveRange(living.isUnderWater());
+                    if (maxRange > 0.0 && player.getEyePosition().distanceToSqr(targetCenter) <= maxRange * maxRange
+                            && FireControlLockState.hasClearLineOfSight(player, player.getEyePosition(), targetCenter, living)) {
+                        BallisticFcsSolver.SolveResult solved = BallisticFcsSolver.solveLowArcLead(
+                                muzzlePos, targetCenter, data.lockState().smoothedVelocity(),
+                                spec.muzzleSpeed(), spec.gravity());
+                        if (solved.solvable()) {
+                            aimDirection = solved.launchDirection();
+                            sigmaDeg = spec.effectiveSigmaDeg(data.lockState().accumulatedLockTicks(), sensor, dispersionPenalty);
+                            usedFcsLock = true;
+                            fcsTargetUnderwater = living.isUnderWater();
+                        }
+                    }
+                }
+            }
+            if (!usedFcsLock) {
+                Vec3 look = player.getLookAngle();
+                aimDirection = new Vec3(look.x, Math.clamp(look.y + 0.18, -0.5, 0.85), look.z).normalize();
+            }
         }
 
         Vec3 finalDir = BallisticFcsSolver.applyAngularDispersion(aimDirection, sigmaDeg, DISPERSION_RANDOM);
@@ -537,15 +634,23 @@ public final class PlayerRiggingCombatController {
             consumeAmmo(core, requiredAmmo, spec.ammoCostPerShot());
             ItemStack updatedWeapon = weaponInv.getStackInSlot(slot).copy();
             EquipmentRules.damage(updatedWeapon, spec.durabilityCost());
-            weaponInv.setStackInSlot(slot, updatedWeapon);
+            if (updatedWeapon.isEmpty() || weaponInv.isItemValid(slot, updatedWeapon)) {
+                weaponInv.setStackInSlot(slot, updatedWeapon);
+            }
+            if (updatedWeapon.isEmpty() || EquipmentRules.broken(updatedWeapon)) {
+                data.invalidateSnapshot();
+            }
         }
-        data.setWeaponReloadEndTick(slot, now + spec.reloadTicks());
+        int effectiveReload = Math.max(1, (int) Math.round(spec.reloadTicks() * fitReport.weaponReloadMultiplier(slot, spec.isMainGun())));
+        data.setWeaponReload(slot, now + effectiveReload, effectiveReload);
 
         playFireSound(level, muzzlePos, spec);
         PlayerRiggingNetworking.broadcastFireEffect(player, slot, spec.barrels(), muzzlePos, spec.isDepthCharge());
         ModLog.debug(ModLog.Event.RIGGING_COMBAT, "player", player.getUUID(), "slot", slot,
                 "weapon", spec.equipmentId(), "ammo", requiredAmmo, "cost", creative ? 0 : spec.ammoCostPerShot());
-        return ShotOutcome.FIRED;
+        return usedFcsLock
+                ? (fcsTargetUnderwater ? ShotOutcome.FIRED_FCS_UNDERWATER : ShotOutcome.FIRED_FCS_SURFACE)
+                : ShotOutcome.FIRED_FREE_AIM;
     }
 
     // 预判锁定态下各主炮槽是否因射界超限或低伸遮挡无法击发，用于 HUD 提前标灰提示。
@@ -607,7 +712,8 @@ public final class PlayerRiggingCombatController {
         }
         if (readySecondaries.isEmpty()) return false;
 
-        LivingEntity target = findSecondaryTarget(player);
+        double secondaryRange = data.effectiveSnapshot(now).sensorProfile().secondaryRange();
+        LivingEntity target = findSecondaryTarget(player, secondaryRange);
         if (target == null) return false;
 
         boolean creative = player.isCreative();
@@ -643,9 +749,11 @@ public final class PlayerRiggingCombatController {
                 consumeAmmo(core, AmmunitionType.ANTI_AIRCRAFT_SHELL, spec.ammoCostPerShot());
                 ItemStack updated = equipInv.getStackInSlot(ready.slot()).copy();
                 EquipmentRules.damage(updated, spec.durabilityCost());
-                equipInv.setStackInSlot(ready.slot(), updated);
+                if (updated.isEmpty() || equipInv.isItemValid(ready.slot(), updated)) {
+                    equipInv.setStackInSlot(ready.slot(), updated);
+                }
             }
-            data.setSecondaryReloadEndTick(ready.slot(), now + spec.reloadTicks());
+            data.setSecondaryReload(ready.slot(), now + spec.reloadTicks(), spec.reloadTicks());
             level.sendParticles(ParticleTypes.FLAME, origin.x, origin.y, origin.z, 3, 0.08, 0.08, 0.08, 0.03);
             level.sendParticles(ParticleTypes.SMOKE, origin.x, origin.y, origin.z, 2, 0.08, 0.08, 0.08, 0.02);
             level.playSound(null, origin.x, origin.y, origin.z, SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.PLAYERS, 0.6F, 1.5F);
@@ -654,9 +762,10 @@ public final class PlayerRiggingCombatController {
         return firedAny;
     }
 
-    private static @Nullable LivingEntity findSecondaryTarget(ServerPlayer player) {
+    private static @Nullable LivingEntity findSecondaryTarget(ServerPlayer player, double secondaryRange) {
+        double range = Math.max(SECONDARY_RANGE, secondaryRange);
         Vec3 eye = player.getEyePosition();
-        AABB box = player.getBoundingBox().inflate(SECONDARY_RANGE);
+        AABB box = player.getBoundingBox().inflate(range);
         List<LivingEntity> candidates = player.level().getEntitiesOfClass(LivingEntity.class, box, entity ->
                 isValidSecondaryHostile(player, entity));
         LivingEntity best = null;
@@ -664,7 +773,7 @@ public final class PlayerRiggingCombatController {
         for (LivingEntity cand : candidates) {
             Vec3 center = cand.getBoundingBox().getCenter();
             double distSqr = eye.distanceToSqr(center);
-            if (distSqr > SECONDARY_RANGE * SECONDARY_RANGE) continue;
+            if (distSqr > range * range) continue;
             if (!FireControlLockState.hasClearLineOfSight(player, eye, center, cand)) continue;
             boolean aerial = cand.getType().is(ModDamageTypes.AERIAL_TARGETS);
             // 空中目标获得明显优先级加成。
@@ -696,10 +805,12 @@ public final class PlayerRiggingCombatController {
         double bestAngle = LOCK_ACQUIRE_CONE_DEG;
         double bestDistSqr = Double.MAX_VALUE;
         for (LivingEntity entity : entities) {
-            if (entity.isUnderWater() && !sensor.canTrackUnderwater()) continue;
+            boolean underwater = entity.isUnderWater();
+            if (underwater && !sensor.canTrackUnderwater()) continue;
+            double effectiveRange = sensor.effectiveRange(underwater);
             Vec3 center = entity.getBoundingBox().getCenter();
             double distSqr = eye.distanceToSqr(center);
-            if (distSqr > maxRange * maxRange || distSqr < 0.25) continue;
+            if (effectiveRange <= 0.0 || distSqr > effectiveRange * effectiveRange || distSqr < 0.25) continue;
             double angle = BallisticFcsSolver.angularDistanceDeg(look, center.subtract(eye));
             if (angle > LOCK_ACQUIRE_CONE_DEG) continue;
             if (!FireControlLockState.hasClearLineOfSight(player, eye, center, entity)) continue;

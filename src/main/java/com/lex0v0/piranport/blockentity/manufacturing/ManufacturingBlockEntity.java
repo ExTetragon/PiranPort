@@ -84,8 +84,42 @@ public abstract class ManufacturingBlockEntity<R extends Recipe<SingleRecipeInpu
     // 船坞产物槽只放一枚核心，工厂产物可按配方产量堆叠。
     protected int slotLimit(int slot) { return 64; }
 
-    private boolean usable() { return level != null && !level.isClientSide && !isRemoved() && level.getBlockEntity(worldPosition) == this; }
-    private void changed() { revision++; setChanged(); }
+    protected final boolean usable() { return level != null && !level.isClientSide && !isRemoved() && level.getBlockEntity(worldPosition) == this; }
+    protected final void changed() { revision++; setChanged(); }
+
+    // 仅模拟校验油罐燃油与 12 格缓存钢/铝是否足以支付本轮维修，不产生任何写入副作用。
+    protected final boolean canSpendFuelAndMetals(int fuelMb, int steelNuggets, int aluminumNuggets) {
+        if (!usable() || fuelMb < 0 || steelNuggets < 0 || aluminumNuggets < 0) return false;
+        if (fuelMb > 0) {
+            if (!tank.getFluid().is(ModFluids.FUEL_OIL.get()) || tank.getFluidAmount() < fuelMb) return false;
+            FluidStack sim = tank.drain(fuelMb, IFluidHandler.FluidAction.SIMULATE);
+            if (sim.getAmount() != fuelMb) return false;
+        }
+        return ManufacturingMaterials.planMetals(materials(), steelNuggets, aluminumNuggets) != null;
+    }
+
+    // 原子校验并扣除油罐燃油与 12 格缓存钢/铝（精确到粒，找零自动退回缓存/背包/掉落）；失败零副作用。
+    protected final boolean spendFuelAndMetals(int fuelMb, int steelNuggets, int aluminumNuggets, @Nullable Player actor) {
+        if (!usable() || fuelMb < 0 || steelNuggets < 0 || aluminumNuggets < 0) return false;
+        if (fuelMb > 0) {
+            if (!tank.getFluid().is(ModFluids.FUEL_OIL.get()) || tank.getFluidAmount() < fuelMb) return false;
+            FluidStack sim = tank.drain(fuelMb, IFluidHandler.FluidAction.SIMULATE);
+            if (sim.getAmount() != fuelMb) return false;
+        }
+        ManufacturingMaterials.Plan plan = ManufacturingMaterials.planMetals(materials(), steelNuggets, aluminumNuggets);
+        if (plan == null) return false;
+        for (int i = 0; i < ManufacturingMaterials.SLOTS; i++) {
+            inventory.setStackInSlot(CACHE_START + i, plan.remaining().get(i));
+        }
+        if (fuelMb > 0) {
+            tank.drain(fuelMb, IFluidHandler.FluidAction.EXECUTE);
+        }
+        for (ItemStack change : plan.change()) {
+            returnItem(change, actor);
+        }
+        changed();
+        return true;
+    }
     public int fuelCapacity() { return fuelCapacity; }
     public long revision() { return revision; }
     public @Nullable ManufacturingJob<R> job() { return job; }

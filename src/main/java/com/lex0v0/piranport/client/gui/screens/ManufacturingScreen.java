@@ -76,12 +76,30 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
 
     protected final Component tr(String key, Object... args) { return Component.translatable(prefix + key, args); }
     protected final int dx(int x) { return x + layout.offset(); }
-    private void action(int kind, CompoundTag data) { PacketDistributor.sendToServer(new ManufacturingActionPayload(menu.containerId, kind, data)); }
+    protected final void action(int kind, CompoundTag data) { PacketDistributor.sendToServer(new ManufacturingActionPayload(menu.containerId, kind, data)); }
     private void browseChanged() { menu.normalizeBrowse(); action(0, menu.browse.save()); }
     protected final ManufacturingJob<? extends ManufacturingRecipe> job() { return machine().job(); }
     protected final E selected() { var id = menu.browse.selected; return id == null ? null : entry(id); }
     protected final ManufacturingRecipe recipe() { var id = menu.browse.selected; return id == null || selected() == null ? null : machine().recipe(id); }
     private ResourceLocation id(E entry) { return menu.entryId(entry); }
+
+    // 子类页签与底部舰仓视图扩展点（船坞保持默认行为零变动）。
+    protected boolean isTabUnlocked(int tabIndex) { return tabIndex == 0; }
+    protected int activeTabIndex() { return 0; }
+    protected void onTabSelected(int tabIndex) {}
+    protected void drawCustomTab(GuiGraphics g, int tabIndex, int x, int y) {}
+    protected boolean isBuildPageActive() { return activeTabIndex() == 0; }
+    protected boolean isCustomBottomRightActive() { return false; }
+    protected Component activeHeaderTitle() { return title; }
+    protected void initCustomWidgets() {}
+    protected void refreshCustomWidgets(boolean modal) {}
+    protected void renderCustomUpper(GuiGraphics g, float partialTick, int mouseX, int mouseY) {}
+    protected void renderCustomBottom(GuiGraphics g, int mouseX, int mouseY) {}
+    protected void renderCustomForeground(GuiGraphics g, int mouseX, int mouseY) {}
+    protected boolean handleCustomMouseClicked(double x, double y, int button) { return false; }
+    protected boolean handleCustomMouseScrolled(double x, double y, double vertical) { return false; }
+    protected void drawCustomTooltips(GuiGraphics g, int mx, int my, int screenX, int screenY) {}
+    protected boolean hasCustomHoverTooltip(int mx, int my) { return false; }
 
     @Override protected List<Component> getTooltipFromContainerItem(ItemStack stack) {
         var lines = super.getTooltipFromContainerItem(stack);
@@ -98,8 +116,11 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
         width = (int) (width / screenScale); height = (int) (height / screenScale);
         super.init(); topPos = Math.max(25, topPos);
         tabs.clear();
-        for (int i = 0; i < layout.tabs().size(); i++)
-            tabs.add(addRenderableWidget(new MachineButton(leftPos + 8 + i * 28, topPos - 24, 26, 25, tr(layout.tabs().get(i)), b -> {}, i)));
+        for (int i = 0; i < layout.tabs().size(); i++) {
+            final int tabIdx = i;
+            tabs.add(addRenderableWidget(new MachineButton(leftPos + 8 + i * 28, topPos - 24, 26, 25,
+                    tr(layout.tabs().get(i)), b -> { if (isTabUnlocked(tabIdx)) onTabSelected(tabIdx); }, i)));
+        }
         filter = addRenderableWidget(new MachineButton(leftPos + dx(76), topPos + 24, 116, 12, tr("all"), b -> {
             menu.browse.all = !menu.browse.all; menu.browse.scroll = 0; browseChanged();
         }, -3));
@@ -120,6 +141,7 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
             }
         }, -1));
         back = addWidget(new MachineButton(0, 0, 64, 18, tr("return"), b -> dismissConfirmation(), -1));
+        initCustomWidgets();
         refreshButtons();
         if (confirmation != null) { layoutConfirmation(); setFocused(back); }
         else if (draft != null) openFilter(draft);
@@ -141,14 +163,18 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
     protected final int dialogCenterX() { return leftPos + imageWidth / 2; }
     protected final int dialogCenterY() { return topPos + imageHeight / 2; }
 
-    private void refreshButtons() {
+    protected final void refreshButtons() {
         boolean modal = confirmation != null || filterDialog != null;
-        tabs.forEach(tab -> tab.active = !modal && tab.kind == 0); filter.active = search.active = !modal;
+        boolean buildPage = isBuildPageActive();
+        tabs.forEach(tab -> tab.active = !modal && isTabUnlocked(tab.kind));
+        filter.visible = search.visible = build.visible = buildPage;
+        filter.active = search.active = buildPage && !modal;
         boolean output = !machine().stack(ManufacturingBlockEntity.OUTPUT_SLOT).isEmpty();
         build.setMessage(job() == null ? tr("build") : tr("cancel"));
-        build.active = !modal && !minecraft.player.isSpectator() && (job() != null || output || (selected() != null
+        build.active = buildPage && !modal && !minecraft.player.isSpectator() && (job() != null || output || (selected() != null
                 && machine().permitted(id(selected())) && machine().affordable(id(selected()))));
         confirm.visible = back.visible = confirmation != null; confirm.active = back.active = confirmation != null;
+        refreshCustomWidgets(modal);
     }
 
     @Override protected void containerTick() {
@@ -161,22 +187,38 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
         if (focusReturnOnNextTick && confirmation != null) { setFocused(back); focusReturnOnNextTick = false; }
     }
 
-    @Override protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {}
+    @Override protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
+        renderCustomForeground(graphics, mouseX, mouseY);
+    }
 
     @Override protected void renderBg(GuiGraphics g, float partialTick, int mouseX, int mouseY) {
         int fuel = machine().fuel().getAmount(), capacity = machine().fuelCapacity();
-        ManufacturingGuiStyle.background(g, leftPos, topPos, imageWidth, font.width(title), layout.previewHeight());
-        g.drawString(font, title, leftPos + 8, topPos + 7, WHITE, false);
-        g.drawString(font, playerInventoryTitle, leftPos + 150 + layout.offset() / 2, topPos + 152, WHITE, false);
+        Component header = activeHeaderTitle();
+        boolean customBottom = isCustomBottomRightActive();
+        if (isBuildPageActive()) {
+            ManufacturingGuiStyle.background(g, leftPos, topPos, imageWidth, font.width(header), layout.previewHeight(), customBottom);
+        } else {
+            ManufacturingGuiStyle.shell(g, leftPos, topPos, imageWidth, font.width(header));
+            ManufacturingGuiStyle.lowerSharedSection(g, leftPos, topPos, imageWidth, customBottom);
+        }
+        g.drawString(font, header, leftPos + 8, topPos + 7, WHITE, false);
+        if (!customBottom) {
+            g.drawString(font, playerInventoryTitle, leftPos + 150 + layout.offset() / 2, topPos + 152, WHITE, false);
+        }
         center(g, tr("fuel"), 36 + layout.offset() / 2, 224, MUTED);
         center(g, tr("cache"), 90 + layout.offset() / 2, 224, MUTED);
         center(g, Component.literal(fuel + " / " + capacity + " mB"), 68 + layout.offset() / 2, 236, WHITE);
         ManufacturingGuiStyle.fuel(g, leftPos + 31 + layout.offset() / 2, topPos + 166, Math.clamp((int) (fuel * 50L / capacity), 0, 50));
-        E preview = preview();
-        drawPreview(g, preview, mouseX, mouseY);
-        drawList(g);
-        drawRequirements(g);
-        drawProgress(g);
+        if (isBuildPageActive()) {
+            E preview = preview();
+            drawPreview(g, preview, mouseX, mouseY);
+            drawList(g);
+            drawRequirements(g);
+            drawProgress(g);
+        } else {
+            renderCustomUpper(g, partialTick, mouseX, mouseY);
+        }
+        renderCustomBottom(g, mouseX, mouseY);
     }
 
     protected final void center(GuiGraphics g, Component text, int x, int y, int color) { g.drawString(font, text, leftPos + x - font.width(text) / 2, topPos + y, color, false); }
@@ -283,6 +325,8 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
                 var lines = new ArrayList<>(Screen.getTooltipFromItem(minecraft, stack));
                 lines.add(tr("reserved")); lines.add(tr("refill"));
                 g.renderTooltip(font, lines, stack.getTooltipImage(), stack, mouseX, mouseY);
+            } else if (hasCustomHoverTooltip(mx, my)) {
+                drawCustomTooltips(g, mx, my, mouseX, mouseY);
             } else { renderTooltip(g, mouseX, mouseY); drawTooltips(g, mx, my, mouseX, mouseY); }
         }
     }
@@ -295,13 +339,16 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
         List<Component> lines = new ArrayList<>();
         if (inside(x, y, 8, -24, 28 * tabs.size() - 2, 24)) {
             int index = (x - leftPos - 8) / 28;
-            if (index < tabs.size()) { lines.add(tabs.get(index).getMessage()); if (index > 0) lines.add(tr("locked")); }
+            if (index < tabs.size()) { lines.add(tabs.get(index).getMessage()); if (!isTabUnlocked(index)) lines.add(tr("locked")); }
+        } else if (inside(x, y, 29 + layout.offset() / 2, 164, 14, 54)) lines.add(tr("fuel_controls"));
+        else if (!isBuildPageActive()) {
+            drawCustomTooltips(g, x, y, screenX, screenY);
+            return;
         } else if (inside(x, y, dx(192), 24, 12, 12)) {
             lines.add(tr(currentFilter().active() ? "filter_active" : "search"));
             lines.add(tr("filter_left"));
             if (currentFilter().active()) lines.add(tr("filter_right"));
-        } else if (inside(x, y, 29 + layout.offset() / 2, 164, 14, 54)) lines.add(tr("fuel_controls"));
-        else if (inside(x, y, dx(236), 122, 80, 18) && job() != null) {
+        } else if (inside(x, y, dx(236), 122, 80, 18) && job() != null) {
             var task = job(); var entry = entry(task.recipe.target());
             if (entry != null) { lines.add(Component.translatable(translationKey(entry)).append(tr("building"))); lines.add(classification(entry)); }
             lines.add(tr("progress", time(task.elapsed()), time(task.recipe.ticks()), time(task.recipe.ticks() - task.elapsed())));
@@ -381,21 +428,24 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
             return true;
         }
         if (confirmation != null) { if (!confirm.mouseClicked(x, y, button)) back.mouseClicked(x, y, button); return true; }
-        if (button == 1 && inside(x, y, dx(192), 24, 12, 12)) {
-            if (currentFilter().active()) {
-                applyFilter(emptyFilter()); menu.browse.scroll = 0; browseChanged(); refreshButtons();
-                search.playDownSound(minecraft.getSoundManager());
-            }
-            return true;
-        }
         if ((button == 0 || button == 1) && inside(x, y, 29 + layout.offset() / 2, 164, 14, 54) && !menu.getCarried().isEmpty()) {
             CompoundTag data = new CompoundTag(); data.putBoolean("Inject", button == 0); action(3, data); return true;
         }
-        if (button == 0 && inside(x, y, dx(197), 38, 5, 96)) { draggingScrollbar = true; scrollTo(y); return true; }
-        if (button == 0 && inside(x, y, dx(77), 38, 119, 96)) {
-            int row = (int) (y - topPos - 38) / 24 + menu.browse.scroll; var entries = visible(currentFilter());
-            if (row < entries.size()) { menu.browse.selected = id(entries.get(row)); browseChanged(); refreshButtons(); }
-            return true;
+        if (handleCustomMouseClicked(x, y, button)) return true;
+        if (isBuildPageActive()) {
+            if (button == 1 && inside(x, y, dx(192), 24, 12, 12)) {
+                if (currentFilter().active()) {
+                    applyFilter(emptyFilter()); menu.browse.scroll = 0; browseChanged(); refreshButtons();
+                    search.playDownSound(minecraft.getSoundManager());
+                }
+                return true;
+            }
+            if (button == 0 && inside(x, y, dx(197), 38, 5, 96)) { draggingScrollbar = true; scrollTo(y); return true; }
+            if (button == 0 && inside(x, y, dx(77), 38, 119, 96)) {
+                int row = (int) (y - topPos - 38) / 24 + menu.browse.scroll; var entries = visible(currentFilter());
+                if (row < entries.size()) { menu.browse.selected = id(entries.get(row)); browseChanged(); refreshButtons(); }
+                return true;
+            }
         }
         boolean handled = super.mouseClicked(x, y, button);
         // 点击搜索按钮打开弹窗后，默认处理会把焦点设回按钮，需要交还输入框。
@@ -413,7 +463,9 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
     @Override public boolean mouseReleased(double x, double y, int button) { draggingScrollbar = false; return filterDialog != null || confirmation != null || super.mouseReleased(x / screenScale, y / screenScale, button); }
     @Override public boolean mouseScrolled(double x, double y, double horizontal, double vertical) {
         if (filterDialog != null || confirmation != null) return true;
-        if (inside(x / screenScale, y / screenScale, dx(76), 24, 128, 112)) { int max = Math.max(0, visible(currentFilter()).size() - 4); menu.browse.scroll = Math.clamp(menu.browse.scroll - (int) Math.signum(vertical), 0, max); browseChanged(); return true; }
+        double lx = x / screenScale, ly = y / screenScale;
+        if (handleCustomMouseScrolled(lx, ly, vertical)) return true;
+        if (isBuildPageActive() && inside(lx, ly, dx(76), 24, 128, 112)) { int max = Math.max(0, visible(currentFilter()).size() - 4); menu.browse.scroll = Math.clamp(menu.browse.scroll - (int) Math.signum(vertical), 0, max); browseChanged(); return true; }
         return super.mouseScrolled(x / screenScale, y / screenScale, horizontal, vertical);
     }
     @Override public boolean keyPressed(int key, int scan, int modifiers) {
@@ -449,11 +501,13 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
         @Override protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float tick) {
             int x = getX(), y = getY(), w = getWidth(), h = getHeight();
             if (kind >= 0) {
-                ManufacturingGuiStyle.tab(g, x, y, w, h, kind == 0);
+                ManufacturingGuiStyle.tab(g, x, y, w, h, kind == activeTabIndex());
                 if (kind == 0) {
                     drawBuildTab(g, x, y);
                     var task = job(); boolean pending = !machine().stack(ManufacturingBlockEntity.OUTPUT_SLOT).isEmpty();
                     if (task != null || pending) { g.fill(x + 20, y + 3, x + 24, y + 7, 0xff132637); g.fill(x + 21, y + 4, x + 24, y + 7, task != null ? ORANGE : GREEN); }
+                } else if (isTabUnlocked(kind)) {
+                    drawCustomTab(g, kind, x, y);
                 } else {
                     int color = 0xff8295a4;
                     if (kind == 1) { g.fill(x + 10, y + 10, x + 16, y + 20, color); g.fill(x + 8, y + 10, x + 18, y + 13, color); g.fill(x + 10, y + 8, x + 16, y + 10, color); g.fill(x + 12, y + 6, x + 14, y + 8, color); }

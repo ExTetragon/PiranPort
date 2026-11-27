@@ -3,9 +3,13 @@ package com.lex0v0.piranport.event;
 import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.attachment.PlayerRiggingData;
 import com.lex0v0.piranport.attachment.PlayerRiggingRules;
+import com.lex0v0.piranport.attachment.PlayerRiggingSurvivalController;
+import com.lex0v0.piranport.attachment.RiggingTransformPolicy;
 import com.lex0v0.piranport.attachment.RiggingTransformRules;
+import com.lex0v0.piranport.domain.rigging.RiggingFitEvaluator;
 import com.lex0v0.piranport.logging.ModLog;
 import com.lex0v0.piranport.network.PlayerRiggingNetworking;
+import com.lex0v0.piranport.registry.ModMobEffects;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -18,6 +22,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityMountEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
@@ -26,6 +31,13 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 @EventBusSubscriber(modid = PiranPort.MODID)
 public final class PlayerRiggingEvents {
     private PlayerRiggingEvents() {}
+
+    // 致死拦截（HIGHEST 优先级，天然晚于原版手持不死图腾）：符合条件时消耗损管并取消死亡。
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onLivingDeath(LivingDeathEvent event) {
+        if (event.isCanceled()) return;
+        PlayerRiggingSurvivalController.onLivingDeath(event);
+    }
 
     // 死亡时一次性决定核心归属：保留或旁观则留在旧玩家上，掉落则原子清空并纳入 drops（早于墓碑模组）。
     @SubscribeEvent(priority = EventPriority.HIGH)
@@ -52,7 +64,7 @@ public final class PlayerRiggingEvents {
     }
 
     // 死亡重生不重读 KEEP_INVENTORY，只接收旧玩家仍保留的核心；已移交掉落的核心绝不补发。
-    @SubscribeEvent
+    @SubscribeEvent(priority = EventPriority.LOW)
     public static void onPlayerClone(PlayerEvent.Clone event) {
         if (!(event.getOriginal() instanceof ServerPlayer original) || !(event.getEntity() instanceof ServerPlayer next)) return;
         if (!PlayerRiggingRules.isEligiblePlayer(original) || !PlayerRiggingRules.isEligiblePlayer(next)) return;
@@ -73,9 +85,11 @@ public final class PlayerRiggingEvents {
         ItemStack carried = PlayerRiggingRules.coreCopy(original);
         boolean wasTransformed = PlayerRiggingRules.isTransformed(original);
         long oldCooldown = PlayerRiggingRules.cooldownEndTick(original);
+        long oldDcCooldown = PlayerRiggingRules.damageControlCooldownEndTick(original);
         long[] oldWarmups = PlayerRiggingRules.warmupEndTicks(original);
         float oldHealth = original.getHealth();
-        PlayerRiggingRules.writeClonedData(next, carried, wasTransformed, oldCooldown, oldWarmups, activeDummy);
+        PlayerRiggingRules.writeClonedData(next, carried, wasTransformed, oldCooldown, oldWarmups, activeDummy, oldDcCooldown);
+        PlayerRiggingRules.copyNonDeathTransientCooldowns(original, next, now);
         PlayerRiggingRules.reconcilePlayerState(next, true, false, true, oldHealth);
         ModLog.debug(ModLog.Event.PLAYER_RIGGING_LIFECYCLE, "player", next.getUUID(), "event", "clone_end_return",
                 "transformed", PlayerRiggingRules.isTransformed(next), "health", next.getHealth());
@@ -84,7 +98,16 @@ public final class PlayerRiggingEvents {
     @SubscribeEvent
     public static void onLivingDamagePost(LivingDamageEvent.Post event) {
         if (event.getEntity() instanceof ServerPlayer player && PlayerRiggingRules.isEligiblePlayer(player)) {
+            PlayerRiggingSurvivalController.onLivingDamagePost(event);
             PlayerRiggingRules.snapshotTransformedHealth(player);
+        }
+    }
+
+    // 在原版 tickEffects 移除末刻效果前推进损管抢修带，确保 200 tick / 40 跳完整兑现。
+    @SubscribeEvent
+    public static void onPlayerTickPre(PlayerTickEvent.Pre event) {
+        if (event.getEntity() instanceof ServerPlayer player && PlayerRiggingRules.isEligiblePlayer(player)) {
+            PlayerRiggingSurvivalController.serverTickSurvival(player);
         }
     }
 
@@ -94,12 +117,17 @@ public final class PlayerRiggingEvents {
             if (PlayerRiggingRules.isTransformed(player)) {
                 RiggingTransformRules.serverTickPlayer(player);
             } else {
-                // 兜底外部直接移除整个 Attachment 后残留的瞬态属性修饰符。
+                // 兜底外部直接移除整个 Attachment 后残留的瞬态属性修饰符与超重效果。
                 var maxHealth = player.getAttribute(Attributes.MAX_HEALTH);
                 var armor = player.getAttribute(Attributes.ARMOR);
+                var toughness = player.getAttribute(Attributes.ARMOR_TOUGHNESS);
+                boolean hasOverweight = player.hasEffect(ModMobEffects.OVERWEIGHT);
                 if ((maxHealth != null && maxHealth.hasModifier(PlayerRiggingRules.HEALTH_MODIFIER_ID))
-                        || (armor != null && armor.hasModifier(PlayerRiggingRules.ARMOR_MODIFIER_ID))) {
-                    PlayerRiggingRules.applyTransientModifiers(player, false, 0.0, 0.0);
+                        || (armor != null && armor.hasModifier(PlayerRiggingRules.ARMOR_MODIFIER_ID))
+                        || (toughness != null && toughness.hasModifier(PlayerRiggingRules.ARMOR_TOUGHNESS_MODIFIER_ID))
+                        || hasOverweight) {
+                    PlayerRiggingRules.applyTransientModifiers(player, false, 0.0, 0.0, 0.0);
+                    RiggingTransformPolicy.syncOverweightEffect(player, RiggingFitEvaluator.OverweightLevel.NONE);
                     PlayerRiggingNetworking.syncSelfImmediate(player);
                     PlayerRiggingNetworking.syncAppearanceToTracking(player);
                 }

@@ -7,6 +7,7 @@ import com.lex0v0.piranport.client.event.ModClientEvents;
 import com.lex0v0.piranport.client.gui.ManufacturingGuiStyle;
 import com.lex0v0.piranport.client.render.rigging.RiggingPreviewContext;
 import com.lex0v0.piranport.client.render.rigging.RiggingRenderState;
+import com.lex0v0.piranport.domain.equipment.EquipmentSurvivalMath;
 import com.lex0v0.piranport.domain.ship.ShipDefinition;
 import com.lex0v0.piranport.domain.ship.ShipDefinitions;
 import com.lex0v0.piranport.domain.ship.ShipSize;
@@ -45,6 +46,10 @@ import net.neoforged.neoforge.network.PacketDistributor;
 public final class RiggingScreen extends AbstractContainerScreen<RiggingMenu> {
     private static final int WHITE = ManufacturingGuiStyle.TEXT, MUTED = ManufacturingGuiStyle.MUTED;
     private static final int SUBTLE = 0xff7290a6, GREEN = 0xff8acb98, AMBER = 0xffedb05d;
+    private static final int WARMUP_FILL = 0x88362208, WARMUP_EDGE = 0xffe4b949;
+    private static final int RELOAD_FILL = 0x880c3042, RELOAD_EDGE = 0xff52d4ff;
+    private static final int QR_CD_FILL = 0x880e3b28, QR_CD_EDGE = 0xff4ee896;
+    private static final int DC_CD_FILL = 0x883f151e, DC_CD_EDGE = 0xffff6e86;
     private static final int WINDOW_WIDTH = 364, WINDOW_HEIGHT = 228, VISUAL_TOTAL_HEIGHT = 252;
     private static final int CORE_SLOT_X = 15, CORE_SLOT_Y = 137;
     private static final int FUEL_BAR_X = 15, FUEL_BAR_Y = 185, FUEL_BAR_W = 155, FUEL_BAR_H = 16;
@@ -257,7 +262,15 @@ public final class RiggingScreen extends AbstractContainerScreen<RiggingMenu> {
         g.drawString(font, shorten(spdText, 64), leftPos + 171 - font.width(shorten(spdText, 64)), topPos + 90, valid ? WHITE : SUBTLE, false);
 
         String note = tr("panel_stats_note").getString();
-        g.drawString(font, note, leftPos + 128 - font.width(note) / 2, topPos + 105, SUBTLE, false);
+        var overweight = menu.summary().overweightLevel();
+        if (valid && overweight.isOverweight()) {
+            String ow = tr("overweight." + overweight.name().toLowerCase(Locale.ROOT)).getString();
+            int owColor = overweight == com.lex0v0.piranport.domain.rigging.RiggingFitEvaluator.OverweightLevel.HEAVY
+                    ? 0xffec6868 : AMBER;
+            g.drawString(font, shorten(ow, 86), leftPos + 128 - font.width(shorten(ow, 86)) / 2, topPos + 105, owColor, false);
+        } else {
+            g.drawString(font, note, leftPos + 128 - font.width(note) / 2, topPos + 105, SUBTLE, false);
+        }
     }
 
     private void drawRightColumn(GuiGraphics g, PlayerRiggingSummary.SelfSummary summary) {
@@ -314,29 +327,86 @@ public final class RiggingScreen extends AbstractContainerScreen<RiggingMenu> {
         }
     }
 
+    private long calibratedNow() {
+        return minecraft != null && minecraft.level != null
+                ? ClientRiggingCache.calibratedOverworldTick(minecraft.level.getGameTime())
+                : 0L;
+    }
+
+    private static void drawSlotCooldownBar(GuiGraphics g, int x, int y, float ratio, int fillColor, int edgeColor) {
+        float clamped = Math.clamp(ratio, 0.0F, 1.0F);
+        if (clamped <= 0.0F) return;
+        int h = Math.max(1, Math.round(16 * clamped));
+        g.fill(x, y + 16 - h, x + 16, y + 16, fillColor);
+        g.fill(x, y + 16 - h, x + 16, y + 16 - h + 1, edgeColor);
+    }
+
+    private static void drawConsumableCooldownBar(GuiGraphics g, Slot slot, PlayerRiggingSummary.SelfSummary summary, long now) {
+        ItemStack stack = slot.getItem();
+        if (stack.is(ModItems.QUICK_REPAIR.get())) {
+            long end = summary.quickRepairCooldownEndTick();
+            if (end > now) {
+                float ratio = (end - now) / (float) Math.max(1, summary.quickRepairCooldownTicks());
+                drawSlotCooldownBar(g, slot.x, slot.y, ratio, QR_CD_FILL, QR_CD_EDGE);
+            }
+        } else if (stack.is(ModItems.DAMAGE_CONTROL.get())) {
+            long end = summary.damageControlCooldownEndTick();
+            if (end > now) {
+                float ratio = (end - now) / (float) EquipmentSurvivalMath.DAMAGE_CONTROL_COOLDOWN_TICKS;
+                drawSlotCooldownBar(g, slot.x, slot.y, ratio, DC_CD_FILL, DC_CD_EDGE);
+            }
+        }
+    }
+
     @Override
     protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
-        // 在物品图标渲染完毕后叠画策略暂锁罩层与 4s 热换装预热进度罩层，保证底层物品始终清晰可见。
-        long now = minecraft != null && minecraft.level != null ? minecraft.level.getGameTime() : 0L;
+        // 在物品图标上方叠画策略暂锁罩层、4s 预热（琥珀金）、武器/副炮装填（冰蓝）与快修/损管冷却读条（翠绿/珊瑚红）。
+        var summary = menu.summary();
+        long now = calibratedNow();
         long totalWarmup = Math.max(1L, menu.hotSwapWarmupTicks());
         g.pose().pushPose();
         g.pose().translate(0, 0, 260);
-        if (menu.summary().hasCore() && !menu.canReplaceOrExtractCore()) {
+        if (summary.hasCore() && !menu.canReplaceOrExtractCore()) {
             ManufacturingGuiStyle.policyLockOverlay(g, CORE_SLOT_X, CORE_SLOT_Y);
         }
-        for (int i = 0; i < RiggingMenu.RIGGING_SLOT_COUNT; i++) {
-            RiggingMenu.RiggingRegionSlot slot = (RiggingMenu.RiggingRegionSlot) menu.getSlot(i);
-            if (!slot.isActive()) continue;
-            if (slot.isPolicyLocked()) {
-                ManufacturingGuiStyle.policyLockOverlay(g, slot.x - 1, slot.y - 1);
-            } else if (slot.hasItem() && (slot.region == RiggingRegion.WEAPONS || slot.region == RiggingRegion.EQUIPMENT)) {
-                long endTick = menu.slotWarmupEndTick(slot.region, slot.localSlot);
-                if (endTick > now) {
-                    float ratio = Math.clamp((endTick - now) / (float) totalWarmup, 0.0F, 1.0F);
-                    int h = Math.max(1, Math.round(16 * ratio));
-                    g.fill(slot.x, slot.y + 16 - h, slot.x + 16, slot.y + 16, 0x88362208);
-                    g.fill(slot.x, slot.y + 16 - h, slot.x + 16, slot.y + 16 - h + 1, 0xffe4b949);
+        for (int i = 0; i < RiggingMenu.TOTAL_SLOTS; i++) {
+            Slot rawSlot = menu.getSlot(i);
+            if (!rawSlot.isActive()) continue;
+            if (rawSlot instanceof RiggingMenu.RiggingRegionSlot slot) {
+                if (slot.isPolicyLocked()) {
+                    ManufacturingGuiStyle.policyLockOverlay(g, slot.x - 1, slot.y - 1);
+                    continue;
                 }
+                if (!slot.hasItem()) continue;
+                boolean covered = false;
+                if (slot.region == RiggingRegion.WEAPONS || slot.region == RiggingRegion.EQUIPMENT) {
+                    long warmupEnd = menu.slotWarmupEndTick(slot.region, slot.localSlot);
+                    if (warmupEnd > now) {
+                        drawSlotCooldownBar(g, slot.x, slot.y, (warmupEnd - now) / (float) totalWarmup, WARMUP_FILL, WARMUP_EDGE);
+                        covered = true;
+                    } else {
+                        long reloadEnd = slot.region == RiggingRegion.WEAPONS
+                                ? summary.combat().reloadEndTick(slot.localSlot)
+                                : summary.secondaryReloadEndTick(slot.localSlot);
+                        if (reloadEnd > now) {
+                            long totalReload = Math.max(1L, slot.region == RiggingRegion.WEAPONS
+                                    ? summary.combat().reloadDurationTicks(slot.localSlot)
+                                    : summary.secondaryReloadDurationTicks(slot.localSlot));
+                            drawSlotCooldownBar(g, slot.x, slot.y, (reloadEnd - now) / (float) totalReload, RELOAD_FILL, RELOAD_EDGE);
+                            covered = true;
+                        }
+                    }
+                    if (slot.region == RiggingRegion.WEAPONS && summary.isWeaponSlotUnfit(slot.localSlot)) {
+                        g.fill(slot.x + 11, slot.y, slot.x + 16, slot.y + 6, 0xdd362008);
+                        g.fill(slot.x + 13, slot.y + 1, slot.x + 14, slot.y + 4, 0xfff0a030);
+                        g.fill(slot.x + 13, slot.y + 5, slot.x + 14, slot.y + 6, 0xfff0a030);
+                    }
+                }
+                if (!covered) {
+                    drawConsumableCooldownBar(g, slot, summary, now);
+                }
+            } else if (rawSlot.hasItem()) {
+                drawConsumableCooldownBar(g, rawSlot, summary, now);
             }
         }
         g.pose().popPose();
@@ -362,15 +432,38 @@ public final class RiggingScreen extends AbstractContainerScreen<RiggingMenu> {
     @Override
     protected List<Component> getTooltipFromContainerItem(ItemStack stack) {
         List<Component> lines = new ArrayList<>(super.getTooltipFromContainerItem(stack));
+        var summary = menu.summary();
+        long now = calibratedNow();
         if (hoveredSlot instanceof RiggingMenu.RiggingRegionSlot regionSlot) {
             if (regionSlot.isPolicyLocked()) {
                 lines.add(tr("slot_policy_locked").copy().withStyle(ChatFormatting.GOLD));
             } else if (regionSlot.region == RiggingRegion.WEAPONS || regionSlot.region == RiggingRegion.EQUIPMENT) {
-                long now = minecraft != null && minecraft.level != null ? minecraft.level.getGameTime() : 0L;
                 long rem = menu.slotWarmupEndTick(regionSlot.region, regionSlot.localSlot) - now;
                 if (rem > 0L) {
                     lines.add(tr("slot_warming_up", String.format(Locale.ROOT, "%.1f", rem / 20.0)).copy().withStyle(ChatFormatting.GOLD));
+                } else {
+                    long reloadEnd = regionSlot.region == RiggingRegion.WEAPONS
+                            ? summary.combat().reloadEndTick(regionSlot.localSlot)
+                            : summary.secondaryReloadEndTick(regionSlot.localSlot);
+                    long reloadRem = reloadEnd - now;
+                    if (reloadRem > 0L) {
+                        lines.add(tr("slot_reloading", String.format(Locale.ROOT, "%.1f", reloadRem / 20.0)).copy().withStyle(ChatFormatting.AQUA));
+                    }
                 }
+                if (regionSlot.region == RiggingRegion.WEAPONS && summary.isWeaponSlotUnfit(regionSlot.localSlot)) {
+                    lines.add(tr("slot_unfit_penalty").copy().withStyle(ChatFormatting.GOLD));
+                }
+            }
+        }
+        if (stack.is(ModItems.QUICK_REPAIR.get())) {
+            long rem = summary.quickRepairCooldownEndTick() - now;
+            if (rem > 0L) {
+                lines.add(tr("quick_repair_cooldown", String.format(Locale.ROOT, "%.1f", rem / 20.0)).copy().withStyle(ChatFormatting.GREEN));
+            }
+        } else if (stack.is(ModItems.DAMAGE_CONTROL.get())) {
+            long rem = summary.damageControlCooldownEndTick() - now;
+            if (rem > 0L) {
+                lines.add(tr("damage_control_cooldown", String.format(Locale.ROOT, "%.1f", rem / 20.0)).copy().withStyle(ChatFormatting.RED));
             }
         }
         return lines;
@@ -435,7 +528,7 @@ public final class RiggingScreen extends AbstractContainerScreen<RiggingMenu> {
 
     private void buildTransformTooltip(List<Component> lines, PlayerRiggingSummary.SelfSummary summary) {
         boolean creative = minecraft != null && minecraft.player != null && minecraft.player.isCreative();
-        long now = minecraft != null && minecraft.level != null ? minecraft.level.getGameTime() : 0L;
+        long now = calibratedNow();
         long remCd = Math.max(0L, summary.cooldownEndTick() - now);
         lines.add(tr(summary.transformed() ? "detransform_button" : "transform_button"));
         if (!summary.hasCore()) {
@@ -603,7 +696,7 @@ public final class RiggingScreen extends AbstractContainerScreen<RiggingMenu> {
         protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
             var summary = menu.summary();
             boolean creative = minecraft != null && minecraft.player != null && minecraft.player.isCreative();
-            long now = minecraft != null && minecraft.level != null ? minecraft.level.getGameTime() : 0L;
+            long now = calibratedNow();
             long remCd = Math.max(0L, summary.cooldownEndTick() - now);
             boolean validCore = summary.hasCore() && summary.identityStatus() == RiggingCoreRules.IdentityStatus.VALID;
             boolean blockedByCd = !creative && remCd > 0L;

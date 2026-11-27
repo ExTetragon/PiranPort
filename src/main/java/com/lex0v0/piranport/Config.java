@@ -24,8 +24,11 @@ public class Config {
     public static final ModConfigSpec.IntValue SMALL_CRUISE_FUEL_PER_SECOND;
     public static final ModConfigSpec.IntValue SMALL_SPRINT_FUEL_PER_SECOND;
     public static final ModConfigSpec.BooleanValue RETAIN_BROKEN_EQUIPMENT;
-    public static final ModConfigSpec.BooleanValue ALLOW_QUICK_REPAIR_FROM_PLAYER_INVENTORY;
+    public static final ModConfigSpec.BooleanValue ALLOW_AUTO_QUICK_REPAIR_FROM_INVENTORY_AND_CARGO;
+    public static final ModConfigSpec.BooleanValue ALLOW_MANUAL_QUICK_REPAIR;
+    public static final ModConfigSpec.IntValue QUICK_REPAIR_COOLDOWN_TICKS;
     public static final ModConfigSpec.BooleanValue ALLOW_DAMAGE_CONTROL_FROM_PLAYER_INVENTORY;
+    public static final ModConfigSpec.BooleanValue ALLOW_DAMAGE_CONTROL_WHEN_UNTRANSFORMED;
     public static final ModConfigSpec.BooleanValue SHELL_TERRAIN_DESTRUCTION;
     public static final ModConfigSpec.DoubleValue PVP_DAMAGE_MULTIPLIER;
     public static final ModConfigSpec.BooleanValue ALLOW_SECONDARY_SENTRY_IN_NORMAL_FORM;
@@ -143,16 +146,31 @@ public class Config {
                         "Keep equipment when its durability reaches zero. Only future wear is affected; existing broken items are not removed retroactively.")
                 .translation("piranport.configuration.retainBrokenEquipment")
                 .define("retainBrokenEquipment", true);
-        ALLOW_QUICK_REPAIR_FROM_PLAYER_INVENTORY = BUILDER
-                .comment("是否允许直接消耗玩家背包中的快修；设备栏优先，自动回复触发后续实现",
-                        "Allow quick repair consumption from the player inventory after equipment slots. Automatic healing is not implemented yet.")
-                .translation("piranport.configuration.allowQuickRepairFromPlayerInventory")
-                .define("allowQuickRepairFromPlayerInventory", false);
+        ALLOW_AUTO_QUICK_REPAIR_FROM_INVENTORY_AND_CARGO = BUILDER
+                .comment("变身态自动快修时，除核心设备栏外是否允许顺延消耗舰船仓库与玩家背包中的快修；默认开启",
+                        "Allow automatic quick repair while transformed to also consume quick repair tools from ship cargo and player inventory after equipment slots. Enabled by default.")
+                .translation("piranport.configuration.allowAutoQuickRepairFromInventoryAndCargo")
+                .define("allowAutoQuickRepairFromInventoryAndCargo", true);
+        ALLOW_MANUAL_QUICK_REPAIR = BUILDER
+                .comment("是否允许玩家手动手持快修右键瞬时回血（不限是否变身态，满血禁止使用）；默认关闭",
+                        "Allow players to manually right-click quick repair tools for instant healing regardless of transformed state (blocked at full health). Disabled by default.")
+                .translation("piranport.configuration.allowManualQuickRepair")
+                .define("allowManualQuickRepair", false);
+        QUICK_REPAIR_COOLDOWN_TICKS = BUILDER
+                .comment("快修的手动与自动共享冷却时长（tick，20 tick = 1 秒）；默认 40 tick（2 秒）",
+                        "Shared cooldown in ticks for both automatic and manual quick repair (20 ticks = 1 second). Default is 40 ticks (2 seconds).")
+                .translation("piranport.configuration.quickRepairCooldownTicks")
+                .defineInRange("quickRepairCooldownTicks", 40, 10, 600);
         ALLOW_DAMAGE_CONTROL_FROM_PLAYER_INVENTORY = BUILDER
-                .comment("是否允许直接消耗玩家背包中的损管；设备栏优先，抵消死亡触发后续实现",
-                        "Allow damage control consumption from the player inventory after equipment slots. Death prevention is not implemented yet.")
+                .comment("变身态除核心设备栏外是否允许顺延消耗舰船仓库与玩家背包中的损管；非变身态触发亦须开启此项",
+                        "Allow damage control consumption from ship cargo and player inventory after equipment slots while transformed. Also required for untransformed damage control.")
                 .translation("piranport.configuration.allowDamageControlFromPlayerInventory")
                 .define("allowDamageControlFromPlayerInventory", false);
+        ALLOW_DAMAGE_CONTROL_WHEN_UNTRANSFORMED = BUILDER
+                .comment("是否允许非变身态触发损管免死；须与允许背包损管开关同时开启，且仅消耗玩家原版背包",
+                        "Allow damage control to trigger while untransformed; requires allowDamageControlFromPlayerInventory and only consumes from the player's vanilla inventory.")
+                .translation("piranport.configuration.allowDamageControlWhenUntransformed")
+                .define("allowDamageControlWhenUntransformed", false);
         BUILDER.pop();
 
         // 火炮与海战战斗分组。

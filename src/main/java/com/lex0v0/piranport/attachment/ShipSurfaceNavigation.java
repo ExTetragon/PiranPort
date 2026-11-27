@@ -1,5 +1,7 @@
 package com.lex0v0.piranport.attachment;
 
+import com.lex0v0.piranport.domain.equipment.EquipmentSurvivalMath;
+import com.lex0v0.piranport.domain.rigging.RiggingFitEvaluator;
 import com.lex0v0.piranport.domain.ship.ShipType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.FluidTags;
@@ -26,8 +28,13 @@ public final class ShipSurfaceNavigation {
     }
 
     public static double targetBlocksPerSecond(double baseSpeed, CruiseGear gear) {
+        return targetBlocksPerSecond(baseSpeed, gear, RiggingFitEvaluator.OverweightLevel.NONE);
+    }
+
+    public static double targetBlocksPerSecond(double baseSpeed, CruiseGear gear, RiggingFitEvaluator.OverweightLevel overweight) {
         if (!Double.isFinite(baseSpeed) || baseSpeed <= 0.0 || gear == null || gear == CruiseGear.IDLE) return 0.0;
-        return baseSpeed * gear.speedMultiplier();
+        double overweightFactor = overweight != null ? overweight.speedMultiplier() : 1.0;
+        return EquipmentSurvivalMath.cappedWaterSpeed(baseSpeed, gear.speedMultiplier(), overweightFactor);
     }
 
     public static boolean isSurfaceNavigable(Player player, @Nullable ShipType shipType) {
@@ -68,6 +75,11 @@ public final class ShipSurfaceNavigation {
 
     // 客户端本地玩家水面物理推进：绕过原版水表强制清 isSprinting 的限制，按实际疾跑键切换巡航 1.0× / 冲刺 1.3×。
     public static CruiseGear applyLocalPlayerSurfaceMotion(Player player, @Nullable ShipType shipType, double baseSpeed, boolean sprintInput) {
+        return applyLocalPlayerSurfaceMotion(player, shipType, baseSpeed, sprintInput, RiggingFitEvaluator.OverweightLevel.NONE);
+    }
+
+    public static CruiseGear applyLocalPlayerSurfaceMotion(Player player, @Nullable ShipType shipType, double baseSpeed,
+                                                           boolean sprintInput, RiggingFitEvaluator.OverweightLevel overweight) {
         if (!isSurfaceNavigable(player, shipType) || !Double.isFinite(baseSpeed) || baseSpeed <= 0.0) {
             return CruiseGear.IDLE;
         }
@@ -99,7 +111,7 @@ public final class ShipSurfaceNavigation {
             double cos = Math.cos(yawRad);
             double wishX = ns * cos - nf * sin;
             double wishZ = nf * cos + ns * sin;
-            double targetPerTick = targetBlocksPerSecond(baseSpeed, gear) / 20.0;
+            double targetPerTick = targetBlocksPerSecond(baseSpeed, gear, overweight) / 20.0;
             // 预扣除下一 tick 原版 travel() 在 move() 前叠加的水中 moveRelative(0.02)，使实际位移稳态精准命中 1.0× / 1.3×。
             double compensatedPerTick = Math.max(0.0, targetPerTick - (player.isInWater() ? VANILLA_WATER_ACCEL : 0.0));
             double dx = wishX * compensatedPerTick - vx;

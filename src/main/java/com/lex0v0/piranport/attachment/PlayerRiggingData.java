@@ -2,6 +2,7 @@ package com.lex0v0.piranport.attachment;
 
 import com.lex0v0.piranport.domain.combat.FireMode;
 import com.lex0v0.piranport.domain.combat.ShellType;
+import com.lex0v0.piranport.domain.rigging.RiggingFitEvaluator;
 import com.lex0v0.piranport.domain.ship.ShipStats;
 import com.lex0v0.piranport.item.rigging.RiggingCoreRules;
 import com.lex0v0.piranport.item.rigging.RiggingRegion;
@@ -36,7 +37,13 @@ public final class PlayerRiggingData {
             Codec.FLOAT.optionalFieldOf("saved_health", NO_SAVED_HEALTH).forGetter(PlayerRiggingData::savedHealth),
             Codec.LONG.listOf().optionalFieldOf("weapon_warmups", List.of()).forGetter(data -> toList(data.weaponWarmupEndTicks)),
             Codec.LONG.listOf().optionalFieldOf("equipment_warmups", List.of()).forGetter(data -> toList(data.equipmentWarmupEndTicks)),
-            UUIDUtil.CODEC.optionalFieldOf("active_target_dummy").forGetter(data -> Optional.ofNullable(data.activeTargetDummyUuid))
+            UUIDUtil.CODEC.optionalFieldOf("active_target_dummy").forGetter(data -> Optional.ofNullable(data.activeTargetDummyUuid)),
+            Codec.LONG.optionalFieldOf("damage_control_cooldown_end_tick", 0L).forGetter(PlayerRiggingData::damageControlCooldownEndTick),
+            Codec.INT.optionalFieldOf("pending_repair_weapon_mask", 0).forGetter(PlayerRiggingData::pendingRepairWeaponMask),
+            Codec.INT.optionalFieldOf("pending_repair_equipment_mask", 0).forGetter(PlayerRiggingData::pendingRepairEquipmentMask),
+            Codec.LONG.listOf().optionalFieldOf("repair_warmup_ends", List.of()).forGetter(data -> toList(data.repairWarmupEndTicks)),
+            Codec.LONG.listOf().optionalFieldOf("repair_reload_ends", List.of()).forGetter(data -> toList(data.repairReloadEndTicks)),
+            Codec.INT.listOf().optionalFieldOf("repair_reload_durations", List.of()).forGetter(data -> toIntList(data.repairReloadDurations))
     ).apply(instance, PlayerRiggingData::new));
 
     private ItemStack core;
@@ -46,6 +53,12 @@ public final class PlayerRiggingData {
     private final long[] weaponWarmupEndTicks = new long[WEAPON_WARMUP_SLOTS];
     private final long[] equipmentWarmupEndTicks = new long[EQUIPMENT_WARMUP_SLOTS];
     @Nullable private UUID activeTargetDummyUuid;
+    private long damageControlCooldownEndTick;
+    private int pendingRepairWeaponMask;
+    private int pendingRepairEquipmentMask;
+    private final long[] repairWarmupEndTicks = new long[TOTAL_WARMUP_SLOTS];
+    private final long[] repairReloadEndTicks = new long[TOTAL_WARMUP_SLOTS];
+    private final int[] repairReloadDurations = new int[TOTAL_WARMUP_SLOTS];
 
     private boolean fireControlActive;
     private boolean surfaceSprinting;
@@ -56,9 +69,22 @@ public final class PlayerRiggingData {
     @Nullable private ResourceLocation activeCoreShipId;
     @Nullable private RiggingStatsSnapshot statsSnapshot;
     @Nullable private ShipStats appliedAttributeStats;
+    private double appliedToughnessBonus = Double.NaN;
+    @Nullable private RiggingFitEvaluator.OverweightLevel appliedOverweightLevel;
     private double lastTickX;
     private double lastTickZ;
     private boolean hasLastTickPos;
+
+    // 0.2.8 瞬态生存与被动设备损耗累加状态（不持久化，死亡/重登按边界清理）。
+    private long quickRepairCooldownEndTick;
+    private long damageControlShieldEndTick;
+    private float damageControlRegenBudget;
+    private float damageControlRegenPerPulse;
+    private int damageControlRegenPulsesRemaining;
+    private int damageControlRegenTickCounter;
+    private double propulsionWearAccumulator;
+    private int radarTrackingWearCounter;
+    private int sonarTrackingWearCounter;
 
     // 模块 5 瞬态战斗状态（不持久化，退变身/退射控按边界清理）。
     private int selectedWeaponSlot;
@@ -68,17 +94,21 @@ public final class PlayerRiggingData {
     private boolean fireControlSecondaryPaused;
     private byte slotBlockedMask;
     private final long[] weaponReloadEndTicks = new long[WEAPON_WARMUP_SLOTS];
+    private final int[] weaponReloadDurationTicks = new int[WEAPON_WARMUP_SLOTS];
     private final long[] secondaryReloadEndTicks = new long[EQUIPMENT_WARMUP_SLOTS];
+    private final int[] secondaryReloadDurationTicks = new int[EQUIPMENT_WARMUP_SLOTS];
     private int rippleNextSlot;
     private int secondaryScanCounter;
     private final Deque<QueuedSalvoShot> pendingSalvoShots = new ArrayDeque<>();
     private final FireControlLockState lockState = new FireControlLockState();
 
     record QueuedSalvoShot(long fireAtTick, int slotIndex, ShellType shellType,
-                           @Nullable Vec3 fallbackAimPoint, boolean allowFcsLock) {}
+                           @Nullable Vec3 fallbackAimPoint, boolean allowFcsLock, boolean reportFcsWear) {}
 
     private PlayerRiggingData(ItemStack core, boolean transformed, long cooldownEndTick, float savedHealth,
-                              List<Long> weaponWarmups, List<Long> equipmentWarmups, Optional<UUID> activeTargetDummy) {
+                              List<Long> weaponWarmups, List<Long> equipmentWarmups, Optional<UUID> activeTargetDummy,
+                              long damageControlCooldownEndTick, int pendingRepairWeaponMask, int pendingRepairEquipmentMask,
+                              List<Long> repairWarmupEnds, List<Long> repairReloadEnds, List<Integer> repairReloadDurations) {
         this.core = core == null || core.isEmpty() ? ItemStack.EMPTY : core.copy();
         this.transformed = transformed;
         this.cooldownEndTick = Math.max(0L, cooldownEndTick);
@@ -86,13 +116,20 @@ public final class PlayerRiggingData {
         copyFromList(weaponWarmups, this.weaponWarmupEndTicks);
         copyFromList(equipmentWarmups, this.equipmentWarmupEndTicks);
         this.activeTargetDummyUuid = activeTargetDummy != null ? activeTargetDummy.orElse(null) : null;
+        this.damageControlCooldownEndTick = Math.max(0L, damageControlCooldownEndTick);
+        this.pendingRepairWeaponMask = pendingRepairWeaponMask & ((1 << WEAPON_WARMUP_SLOTS) - 1);
+        this.pendingRepairEquipmentMask = pendingRepairEquipmentMask & ((1 << EQUIPMENT_WARMUP_SLOTS) - 1);
+        copyFromList(repairWarmupEnds, this.repairWarmupEndTicks);
+        copyFromList(repairReloadEnds, this.repairReloadEndTicks);
+        copyFromIntList(repairReloadDurations, this.repairReloadDurations);
         this.fireControlActive = false;
         this.coreGeneration = this.core.isEmpty() ? 0L : CORE_GENERATION_SEQ.incrementAndGet();
         this.activeCoreShipId = transformed ? RiggingCoreRules.definition(this.core).map(ship -> ship.id()).orElse(null) : null;
     }
 
     public static PlayerRiggingData empty() {
-        return new PlayerRiggingData(ItemStack.EMPTY, false, 0L, NO_SAVED_HEALTH, List.of(), List.of(), Optional.empty());
+        return new PlayerRiggingData(ItemStack.EMPTY, false, 0L, NO_SAVED_HEALTH, List.of(), List.of(),
+                Optional.empty(), 0L, 0, 0, List.of(), List.of(), List.of());
     }
 
     public boolean hasCore() { return !core.isEmpty(); }
@@ -117,17 +154,128 @@ public final class PlayerRiggingData {
     public long weaponReloadEndTick(int slot) {
         return slot >= 0 && slot < WEAPON_WARMUP_SLOTS ? weaponReloadEndTicks[slot] : 0L;
     }
+    int weaponReloadDurationTicks(int slot) {
+        return slot >= 0 && slot < WEAPON_WARMUP_SLOTS ? weaponReloadDurationTicks[slot] : 0;
+    }
     public long[] copyWeaponReloadEndTicks() {
         return Arrays.copyOf(weaponReloadEndTicks, weaponReloadEndTicks.length);
     }
     long secondaryReloadEndTick(int slot) {
         return slot >= 0 && slot < EQUIPMENT_WARMUP_SLOTS ? secondaryReloadEndTicks[slot] : 0L;
     }
+    int secondaryReloadDurationTicks(int slot) {
+        return slot >= 0 && slot < EQUIPMENT_WARMUP_SLOTS ? secondaryReloadDurationTicks[slot] : 0;
+    }
+    void setWeaponReload(int slot, long endTick, int durationTicks) {
+        if (slot >= 0 && slot < WEAPON_WARMUP_SLOTS) {
+            weaponReloadEndTicks[slot] = Math.max(0L, endTick);
+            weaponReloadDurationTicks[slot] = endTick > 0L ? Math.max(1, durationTicks) : 0;
+        }
+    }
     void setWeaponReloadEndTick(int slot, long endTick) {
-        if (slot >= 0 && slot < WEAPON_WARMUP_SLOTS) weaponReloadEndTicks[slot] = Math.max(0L, endTick);
+        setWeaponReload(slot, endTick, 0);
+    }
+    void setSecondaryReload(int slot, long endTick, int durationTicks) {
+        if (slot >= 0 && slot < EQUIPMENT_WARMUP_SLOTS) {
+            secondaryReloadEndTicks[slot] = Math.max(0L, endTick);
+            secondaryReloadDurationTicks[slot] = endTick > 0L ? Math.max(1, durationTicks) : 0;
+        }
     }
     void setSecondaryReloadEndTick(int slot, long endTick) {
-        if (slot >= 0 && slot < EQUIPMENT_WARMUP_SLOTS) secondaryReloadEndTicks[slot] = Math.max(0L, endTick);
+        setSecondaryReload(slot, endTick, 0);
+    }
+    void copyActiveReloadsFrom(PlayerRiggingData source, long now) {
+        if (source == null) return;
+        for (int i = 0; i < WEAPON_WARMUP_SLOTS; i++) {
+            if (source.weaponReloadEndTicks[i] > now) {
+                weaponReloadEndTicks[i] = source.weaponReloadEndTicks[i];
+                weaponReloadDurationTicks[i] = source.weaponReloadDurationTicks[i];
+            }
+        }
+        for (int i = 0; i < EQUIPMENT_WARMUP_SLOTS; i++) {
+            if (source.secondaryReloadEndTicks[i] > now) {
+                secondaryReloadEndTicks[i] = source.secondaryReloadEndTicks[i];
+                secondaryReloadDurationTicks[i] = source.secondaryReloadDurationTicks[i];
+            }
+        }
+    }
+    int pendingRepairWeaponMask() { return pendingRepairWeaponMask; }
+    int pendingRepairEquipmentMask() { return pendingRepairEquipmentMask; }
+    void setPendingRepairMasks(int weaponMask, int equipmentMask) {
+        this.pendingRepairWeaponMask = weaponMask & ((1 << WEAPON_WARMUP_SLOTS) - 1);
+        this.pendingRepairEquipmentMask = equipmentMask & ((1 << EQUIPMENT_WARMUP_SLOTS) - 1);
+    }
+    void markPendingRepair(RiggingRegion region, int slot) {
+        if (region == RiggingRegion.WEAPONS && slot >= 0 && slot < WEAPON_WARMUP_SLOTS) {
+            pendingRepairWeaponMask |= (1 << slot);
+        } else if (region == RiggingRegion.EQUIPMENT && slot >= 0 && slot < EQUIPMENT_WARMUP_SLOTS) {
+            pendingRepairEquipmentMask |= (1 << slot);
+        }
+    }
+    void clearPendingRepair(RiggingRegion region, int slot) {
+        if (region == RiggingRegion.WEAPONS && slot >= 0 && slot < WEAPON_WARMUP_SLOTS) {
+            pendingRepairWeaponMask &= ~(1 << slot);
+        } else if (region == RiggingRegion.EQUIPMENT && slot >= 0 && slot < EQUIPMENT_WARMUP_SLOTS) {
+            pendingRepairEquipmentMask &= ~(1 << slot);
+        }
+    }
+    void clearAllPendingRepairs() {
+        pendingRepairWeaponMask = 0;
+        pendingRepairEquipmentMask = 0;
+    }
+
+    private static int repairSlotFlatIndex(RiggingRegion region, int slot) {
+        if (region == RiggingRegion.WEAPONS && slot >= 0 && slot < WEAPON_WARMUP_SLOTS) return slot;
+        if (region == RiggingRegion.EQUIPMENT && slot >= 0 && slot < EQUIPMENT_WARMUP_SLOTS) return WEAPON_WARMUP_SLOTS + slot;
+        return -1;
+    }
+
+    void recordRepairSchedule(RiggingRegion region, int slot, long warmupEnd, long reloadEnd, int reloadDuration) {
+        int idx = repairSlotFlatIndex(region, slot);
+        if (idx < 0) return;
+        repairWarmupEndTicks[idx] = Math.max(0L, warmupEnd);
+        repairReloadEndTicks[idx] = Math.max(0L, reloadEnd);
+        repairReloadDurations[idx] = reloadEnd > 0L ? Math.max(1, reloadDuration) : 0;
+    }
+
+    long repairWarmupEndTick(RiggingRegion region, int slot) {
+        int idx = repairSlotFlatIndex(region, slot);
+        return idx >= 0 ? repairWarmupEndTicks[idx] : 0L;
+    }
+
+    long repairReloadEndTick(RiggingRegion region, int slot) {
+        int idx = repairSlotFlatIndex(region, slot);
+        return idx >= 0 ? repairReloadEndTicks[idx] : 0L;
+    }
+
+    int repairReloadDurationTicks(RiggingRegion region, int slot) {
+        int idx = repairSlotFlatIndex(region, slot);
+        return idx >= 0 ? repairReloadDurations[idx] : 0;
+    }
+
+    void clearRepairScheduleSlot(RiggingRegion region, int slot) {
+        int idx = repairSlotFlatIndex(region, slot);
+        if (idx < 0) return;
+        repairWarmupEndTicks[idx] = 0L;
+        repairReloadEndTicks[idx] = 0L;
+        repairReloadDurations[idx] = 0;
+    }
+
+    void clearAllRepairSchedules() {
+        Arrays.fill(repairWarmupEndTicks, 0L);
+        Arrays.fill(repairReloadEndTicks, 0L);
+        Arrays.fill(repairReloadDurations, 0);
+    }
+
+    void copyActiveRepairSchedulesFrom(PlayerRiggingData source, long now) {
+        if (source == null) return;
+        for (int i = 0; i < TOTAL_WARMUP_SLOTS; i++) {
+            boolean keepWarmup = source.repairWarmupEndTicks[i] > now;
+            boolean keepReload = source.repairReloadEndTicks[i] > now;
+            repairWarmupEndTicks[i] = keepWarmup ? source.repairWarmupEndTicks[i] : 0L;
+            repairReloadEndTicks[i] = keepReload ? source.repairReloadEndTicks[i] : 0L;
+            repairReloadDurations[i] = keepReload ? source.repairReloadDurations[i] : 0;
+        }
     }
     void setSelectedWeaponSlot(int slot) {
         this.selectedWeaponSlot = Math.clamp(slot, 0, WEAPON_WARMUP_SLOTS - 1);
@@ -160,7 +308,9 @@ public final class PlayerRiggingData {
     }
     void clearCombatTransientState() {
         Arrays.fill(weaponReloadEndTicks, 0L);
+        Arrays.fill(weaponReloadDurationTicks, 0);
         Arrays.fill(secondaryReloadEndTicks, 0L);
+        Arrays.fill(secondaryReloadDurationTicks, 0);
         pendingSalvoShots.clear();
         lockState.clear();
         rippleNextSlot = 0;
@@ -201,6 +351,53 @@ public final class PlayerRiggingData {
         this.appliedAttributeStats = stats;
     }
 
+    double appliedToughnessBonus() { return appliedToughnessBonus; }
+    void setAppliedToughnessBonus(double toughness) { this.appliedToughnessBonus = toughness; }
+    @Nullable RiggingFitEvaluator.OverweightLevel appliedOverweightLevel() { return appliedOverweightLevel; }
+    void setAppliedOverweightLevel(@Nullable RiggingFitEvaluator.OverweightLevel level) { this.appliedOverweightLevel = level; }
+
+    public long damageControlCooldownEndTick() { return damageControlCooldownEndTick; }
+    void setDamageControlCooldownEndTick(long tick) { this.damageControlCooldownEndTick = Math.max(0L, tick); }
+    public long quickRepairCooldownEndTick() { return quickRepairCooldownEndTick; }
+    void setQuickRepairCooldownEndTick(long tick) { this.quickRepairCooldownEndTick = Math.max(0L, tick); }
+    public long damageControlShieldEndTick() { return damageControlShieldEndTick; }
+    void setDamageControlShieldEndTick(long tick) { this.damageControlShieldEndTick = Math.max(0L, tick); }
+    float damageControlRegenBudget() { return damageControlRegenBudget; }
+    float damageControlRegenPerPulse() { return damageControlRegenPerPulse; }
+    int damageControlRegenPulsesRemaining() { return damageControlRegenPulsesRemaining; }
+    int damageControlRegenTickCounter() { return damageControlRegenTickCounter; }
+    void startDamageControlRegen(float budget, float perPulse, int totalPulses) {
+        this.damageControlRegenBudget = Math.max(0.0F, budget);
+        this.damageControlRegenPerPulse = Math.max(0.0F, perPulse);
+        this.damageControlRegenPulsesRemaining = Math.max(0, totalPulses);
+        this.damageControlRegenTickCounter = 0;
+    }
+    void setDamageControlRegenBudget(float budget) { this.damageControlRegenBudget = Math.max(0.0F, budget); }
+    void setDamageControlRegenPulsesRemaining(int pulses) { this.damageControlRegenPulsesRemaining = Math.max(0, pulses); }
+    void setDamageControlRegenTickCounter(int counter) { this.damageControlRegenTickCounter = Math.max(0, counter); }
+    void clearDamageControlRegen() {
+        this.damageControlRegenBudget = 0.0F;
+        this.damageControlRegenPerPulse = 0.0F;
+        this.damageControlRegenPulsesRemaining = 0;
+        this.damageControlRegenTickCounter = 0;
+    }
+    void copyDamageControlRegenFrom(PlayerRiggingData source) {
+        if (source == null || source.damageControlRegenPulsesRemaining <= 0 || source.damageControlRegenBudget <= 1.0E-4F) {
+            clearDamageControlRegen();
+            return;
+        }
+        this.damageControlRegenBudget = source.damageControlRegenBudget;
+        this.damageControlRegenPerPulse = source.damageControlRegenPerPulse;
+        this.damageControlRegenPulsesRemaining = source.damageControlRegenPulsesRemaining;
+        this.damageControlRegenTickCounter = source.damageControlRegenTickCounter;
+    }
+    double propulsionWearAccumulator() { return propulsionWearAccumulator; }
+    void setPropulsionWearAccumulator(double acc) { this.propulsionWearAccumulator = Double.isFinite(acc) ? Math.max(0.0, acc) : 0.0; }
+    int radarTrackingWearCounter() { return radarTrackingWearCounter; }
+    void setRadarTrackingWearCounter(int counter) { this.radarTrackingWearCounter = Math.max(0, counter); }
+    int sonarTrackingWearCounter() { return sonarTrackingWearCounter; }
+    void setSonarTrackingWearCounter(int counter) { this.sonarTrackingWearCounter = Math.max(0, counter); }
+
     public @Nullable UUID activeTargetDummyUuid() {
         return activeTargetDummyUuid;
     }
@@ -212,7 +409,10 @@ public final class PlayerRiggingData {
     public boolean isDefaultEmpty() {
         return core.isEmpty() && !transformed && cooldownEndTick == 0L && savedHealth <= 0.0F
                 && !fireControlActive && allZero(weaponWarmupEndTicks) && allZero(equipmentWarmupEndTicks)
-                && activeTargetDummyUuid == null;
+                && activeTargetDummyUuid == null && damageControlCooldownEndTick == 0L
+                && quickRepairCooldownEndTick == 0L
+                && pendingRepairWeaponMask == 0 && pendingRepairEquipmentMask == 0
+                && allZero(repairWarmupEndTicks) && allZero(repairReloadEndTicks);
     }
 
     // 仅允许同包服务端规则入口访问权威核心实例与状态写回。
@@ -222,6 +422,8 @@ public final class PlayerRiggingData {
         this.core = stack == null || stack.isEmpty() ? ItemStack.EMPTY : stack;
         this.coreGeneration = CORE_GENERATION_SEQ.incrementAndGet();
         this.statsSnapshot = null;
+        clearAllPendingRepairs();
+        clearAllRepairSchedules();
     }
 
     void setTransformed(boolean transformed) {
@@ -236,7 +438,12 @@ public final class PlayerRiggingData {
             this.aircraftRefuelTickCounter = 0;
             this.activeCoreShipId = null;
             this.appliedAttributeStats = null;
+            this.appliedToughnessBonus = Double.NaN;
+            this.appliedOverweightLevel = null;
             this.hasLastTickPos = false;
+            this.propulsionWearAccumulator = 0.0;
+            this.radarTrackingWearCounter = 0;
+            this.sonarTrackingWearCounter = 0;
             clearWarmups();
             clearCombatTransientState();
         } else {
@@ -369,6 +576,30 @@ public final class PlayerRiggingData {
         for (int i = 0; i < len; i++) {
             Long v = source.get(i);
             target[i] = v != null && v > 0L ? v : 0L;
+        }
+    }
+
+    private static List<Integer> toIntList(int[] array) {
+        boolean any = false;
+        for (int v : array) {
+            if (v != 0) {
+                any = true;
+                break;
+            }
+        }
+        if (!any) return List.of();
+        List<Integer> list = new ArrayList<>(array.length);
+        for (int v : array) list.add(v);
+        return list;
+    }
+
+    private static void copyFromIntList(List<Integer> source, int[] target) {
+        Arrays.fill(target, 0);
+        if (source == null) return;
+        int len = Math.min(source.size(), target.length);
+        for (int i = 0; i < len; i++) {
+            Integer v = source.get(i);
+            target[i] = v != null && v > 0 ? v : 0;
         }
     }
 

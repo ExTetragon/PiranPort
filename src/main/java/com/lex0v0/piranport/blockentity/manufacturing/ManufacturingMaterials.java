@@ -61,6 +61,18 @@ public final class ManufacturingMaterials {
         return new Plan(List.copyOf(remaining), List.copyOf(ammunition), List.copyOf(change));
     }
 
+    // 精确到粒的钢/铝扣料规划（供开发工厂装备维修使用，不扣弹药，投入整锭自动找回金属粒）。
+    public static Plan planMetals(List<ItemStack> source, int steelNuggets, int aluminumNuggets) {
+        if (steelNuggets < 0 || aluminumNuggets < 0) return null;
+        List<ItemStack> remaining = source.stream().map(ItemStack::copy).collect(java.util.stream.Collectors.toCollection(ArrayList::new));
+        List<ItemStack> change = new ArrayList<>();
+        if ((steelNuggets > 0 && !spend(remaining, "steel", steelNuggets, change))
+                || (aluminumNuggets > 0 && !spend(remaining, "aluminum", aluminumNuggets, change))) {
+            return null;
+        }
+        return new Plan(List.copyOf(remaining), List.of(), List.copyOf(change));
+    }
+
     private static boolean spend(List<ItemStack> stacks, String material, int required, List<ItemStack> change) {
         int remaining = required;
         for (int unit : new int[]{1, 9, 81}) {

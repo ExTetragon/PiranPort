@@ -19,7 +19,7 @@ public final class RiggingMenuNetworking {
 
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("2");
+        var registrar = event.registrar(PlayerRiggingNetworking.PROTOCOL_VERSION);
         registrar.playToServer(OpenRiggingMenuPayload.TYPE, OpenRiggingMenuPayload.STREAM_CODEC, (payload, context) ->
                 context.enqueueWork(() -> {
                     if (context.player() instanceof ServerPlayer serverPlayer) {
@@ -36,7 +36,7 @@ public final class RiggingMenuNetworking {
                 }));
         registrar.playToClient(RiggingMenuStatePayload.TYPE, RiggingMenuStatePayload.STREAM_CODEC, (payload, context) ->
                 context.enqueueWork(() -> {
-                    ClientRiggingCache.updateSelf(payload.summary());
+                    ClientRiggingCache.updateSelfWithLocalClock(payload.summary(), context.player().level().getGameTime());
                     if (context.player().containerMenu instanceof RiggingMenu menu
                             && menu.containerId == payload.containerId()) {
                         boolean needsAck = menu.applyClientState(payload);

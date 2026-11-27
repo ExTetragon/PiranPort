@@ -28,8 +28,8 @@ public abstract class ManufacturingMenu<M extends ManufacturingBlockEntity<?, B>
     public static final int MACHINE_SLOTS = ManufacturingBlockEntity.TOTAL_SLOTS;
     public final M machine;
     public B browse;
-    private final Player viewer;
-    private long sentRevision = Long.MIN_VALUE;
+    protected final Player viewer;
+    protected long sentRevision = Long.MIN_VALUE;
 
     // 两台设施仅在水平偏移、条目来源和网络载荷上不同，槽位相对布局保持一致。
     protected ManufacturingMenu(MenuType<?> type, int id, Inventory inventory, M machine, int offsetX) {
@@ -38,11 +38,18 @@ public abstract class ManufacturingMenu<M extends ManufacturingBlockEntity<?, B>
         for (int slot = 0; slot < ManufacturingBlockEntity.CACHE_START; slot++) {
             final int index = slot;
             addSlot(new SlotItemHandler(machine.menuInventory(), slot, offsetX + (slot == ManufacturingBlockEntity.BLUEPRINT_SLOT ? 213 : 323), 123) {
-                @Override public boolean mayPickup(Player player) { return index == ManufacturingBlockEntity.BLUEPRINT_SLOT && machine.job() != null || super.mayPickup(player); }
+                @Override public boolean isActive() { return isBuildTabActive(); }
+                @Override public boolean mayPickup(Player player) { return isBuildTabActive() && (index == ManufacturingBlockEntity.BLUEPRINT_SLOT && machine.job() != null || super.mayPickup(player)); }
             });
         }
         for (int row = 0; row < 3; row++) for (int col = 0; col < 4; col++)
             addSlot(new SlotItemHandler(machine.menuInventory(), ManufacturingBlockEntity.CACHE_START + row * 4 + col, 55 + offsetX / 2 + col * 18, 165 + row * 18));
+        addPlayerInventorySlots(inventory, offsetX);
+    }
+
+    protected boolean isBuildTabActive() { return true; }
+
+    protected void addPlayerInventorySlots(Inventory inventory, int offsetX) {
         for (int row = 0; row < 3; row++) for (int col = 0; col < 9; col++)
             addSlot(new Slot(inventory, col + row * 9 + 9, 151 + offsetX / 2 + col * 18, 165 + row * 18));
         for (int col = 0; col < 9; col++) addSlot(new Slot(inventory, col, 151 + offsetX / 2 + col * 18, 223));
@@ -97,11 +104,21 @@ public abstract class ManufacturingMenu<M extends ManufacturingBlockEntity<?, B>
         broadcastChanges();
     }
 
+    protected boolean shouldForceSync(ServerPlayer server) { return false; }
+
+    protected CompoundTag buildSyncTag(ServerPlayer server) {
+        return machine.saveWithoutMetadata(server.registryAccess());
+    }
+
     @Override public void broadcastChanges() {
         super.broadcastChanges();
         if (viewer instanceof ServerPlayer server && (sentRevision == Long.MIN_VALUE
+                || shouldForceSync(server)
                 || (machine.revision() != sentRevision && viewer.tickCount % 5 == 0))) {
-            PacketDistributor.sendToPlayer(server, syncPayload(machine.saveWithoutMetadata(viewer.registryAccess())));
+            CustomPacketPayload payload = syncPayload(buildSyncTag(server));
+            if (server.connection != null && server.connection.hasChannel(payload.type())) {
+                PacketDistributor.sendToPlayer(server, payload);
+            }
             sentRevision = machine.revision();
         }
     }

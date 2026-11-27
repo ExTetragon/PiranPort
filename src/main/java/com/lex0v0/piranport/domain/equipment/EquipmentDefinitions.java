@@ -9,7 +9,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import net.minecraft.resources.ResourceLocation;
 
-// 首批型号与临时参数；作战数值留空，舰娘三项属性修正统一为零。
+// 首批 21 型耐久装备目录：附加装甲与动力系统提供正式线性属性修正，其余武器/传感器留待专用子系统结算。
 public final class EquipmentDefinitions {
     private EquipmentDefinitions() {}
     private static ResourceLocation id(String path) { return ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, path); }
@@ -43,13 +43,13 @@ public final class EquipmentDefinitions {
             new EquipmentDefinition(id("c6n_saiun"), EquipmentCategory.RECONNAISSANCE_AIRCRAFT,
                     List.of("彩云", "C6N Saiun", "C6N", "Saiun", "彩雲"), 1561, ShipStats.ZERO, 2000, Optional.empty(), Optional.empty(), Optional.empty()),
             new EquipmentDefinition(id("additional_armor_small"), EquipmentCategory.ARMOR,
-                    List.of("附加装甲（小型）", "Additional Armor (Small)", "小型装甲", "附加装甲(小型)"), 250, ShipStats.ZERO, 0, Optional.empty(), Optional.empty(), Optional.of(ArmorClass.SMALL)),
+                    List.of("附加装甲（小型）", "Additional Armor (Small)", "小型装甲", "附加装甲(小型)"), 600, new ShipStats(0, 2, 0), 0, Optional.empty(), Optional.empty(), Optional.of(ArmorClass.SMALL)),
             new EquipmentDefinition(id("additional_armor_medium"), EquipmentCategory.ARMOR,
-                    List.of("附加装甲（中型）", "Additional Armor (Medium)", "中型装甲", "附加装甲(中型)"), 1561, ShipStats.ZERO, 0, Optional.empty(), Optional.empty(), Optional.of(ArmorClass.MEDIUM)),
+                    List.of("附加装甲（中型）", "Additional Armor (Medium)", "中型装甲", "附加装甲(中型)"), 1200, new ShipStats(0, 4, 0), 0, Optional.empty(), Optional.empty(), Optional.of(ArmorClass.MEDIUM)),
             new EquipmentDefinition(id("additional_armor_large"), EquipmentCategory.ARMOR,
-                    List.of("附加装甲（大型）", "Additional Armor (Large)", "大型装甲", "附加装甲(大型)"), 2031, ShipStats.ZERO, 0, Optional.empty(), Optional.empty(), Optional.of(ArmorClass.LARGE)),
+                    List.of("附加装甲（大型）", "Additional Armor (Large)", "大型装甲", "附加装甲(大型)"), 1800, new ShipStats(0, 6, 0), 0, Optional.empty(), Optional.empty(), Optional.of(ArmorClass.LARGE)),
             new EquipmentDefinition(id("advanced_propulsion"), EquipmentCategory.PROPULSION_SYSTEM,
-                    List.of("先进型动力系统", "Advanced Propulsion System", "先进动力", "彩马达", "马达"), 2031, ShipStats.ZERO, 0, Optional.empty(), Optional.empty(), Optional.empty()),
+                    List.of("先进型动力系统", "Advanced Propulsion System", "先进动力", "彩马达", "马达"), 1800, new ShipStats(0, 0, EquipmentSurvivalMath.PROPULSION_SPEED_BONUS), 0, Optional.empty(), Optional.empty(), Optional.empty()),
             new EquipmentDefinition(id("advanced_radar"), EquipmentCategory.RADAR,
                     List.of("先进型雷达", "Advanced Radar", "先进型对海雷达", "先进型对空雷达", "对海雷达", "对空雷达"), 1561, ShipStats.ZERO, 0, Optional.empty(), Optional.empty(), Optional.empty()),
             new EquipmentDefinition(id("advanced_sonar"), EquipmentCategory.SONAR,

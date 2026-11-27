@@ -84,15 +84,16 @@ public final class FireControlLockState {
             return true;
         }
 
-        double maxRange = sensor.maxLockRange();
+        boolean underwater = living.isUnderWater();
+        if (underwater && !sensor.canTrackUnderwater()) {
+            return applySuspendedTick(LockStatus.OCCLUDED);
+        }
+        double maxRange = sensor.effectiveRange(underwater);
         Vec3 shooterEye = shooter.getEyePosition();
         Vec3 targetCenter = living.getBoundingBox().getCenter();
-        if (shooterEye.distanceToSqr(targetCenter) > maxRange * maxRange) {
+        if (maxRange <= 0.0 || shooterEye.distanceToSqr(targetCenter) > maxRange * maxRange) {
             clear();
             return true;
-        }
-        if (living.isUnderWater() && !sensor.canTrackUnderwater()) {
-            return applySuspendedTick(LockStatus.OCCLUDED);
         }
 
         // 用服务端真实位置差分平滑目标速度，规避 ServerPlayer.getDeltaMovement() 服务端恒为 0 的问题。

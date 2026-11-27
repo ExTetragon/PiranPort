@@ -1,8 +1,10 @@
 package com.lex0v0.piranport.registry;
 
 import com.lex0v0.piranport.PiranPort;
+import com.lex0v0.piranport.effect.DamageControlRegenMobEffect;
 import com.lex0v0.piranport.effect.FlammableMobEffect;
 import com.lex0v0.piranport.effect.OutOfFuelMobEffect;
+import com.lex0v0.piranport.effect.OverweightMobEffect;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.effect.MobEffect;
 import net.neoforged.bus.api.IEventBus;
@@ -19,6 +21,12 @@ public final class ModMobEffects {
 
     public static final DeferredHolder<MobEffect, FlammableMobEffect> FLAMMABLE =
             MOB_EFFECTS.register("flammable", FlammableMobEffect::new);
+
+    public static final DeferredHolder<MobEffect, DamageControlRegenMobEffect> DAMAGE_CONTROL_REGEN =
+            MOB_EFFECTS.register("damage_control_regen", DamageControlRegenMobEffect::new);
+
+    public static final DeferredHolder<MobEffect, OverweightMobEffect> OVERWEIGHT =
+            MOB_EFFECTS.register("overweight", OverweightMobEffect::new);
 
     private ModMobEffects() {}
 

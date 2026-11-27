@@ -47,6 +47,7 @@ public final class ModLog {
         PLAYER_RIGGING_LIFECYCLE("玩家舰装生命周期处理"), RIGGING_GUI("玩家舰装界面操作"),
         RIGGING_TRANSFORM("玩家舰娘变身与运行"), RIGGING_RENDER("舰装客户端渲染与资产"),
         RIGGING_COMBAT("舰装火炮与深弹战斗"), ABYSSAL_COMBAT("深海标靶与原型舰运行"),
+        RIGGING_SURVIVAL("舰装生存与设备损耗"), FACTORY_REPAIR("开发工厂装备维修"),
         BLUEPRINT_CRAFT("图纸合成"), BLUEPRINT_LOGIN("图纸登录补判"),
         OIL_LAKE("油湖生成汇总"), SALTPETER("硝土生成汇总");
         private final String text;
@@ -108,8 +109,11 @@ public final class ModLog {
         return "debugLogging=" + Config.DEBUG_LOGGING.get() + ", fuelBarrelCapacity=" + Config.FUEL_BARREL_CAPACITY.get()
                 + ", fuelBarrelAxialConnection=" + Config.FUEL_BARREL_AXIAL_CONNECTION.get()
                 + ", retainBrokenEquipment=" + Config.RETAIN_BROKEN_EQUIPMENT.get()
-                + ", allowQuickRepairFromPlayerInventory=" + Config.ALLOW_QUICK_REPAIR_FROM_PLAYER_INVENTORY.get()
+                + ", allowAutoQuickRepairFromInventoryAndCargo=" + Config.ALLOW_AUTO_QUICK_REPAIR_FROM_INVENTORY_AND_CARGO.get()
+                + ", allowManualQuickRepair=" + Config.ALLOW_MANUAL_QUICK_REPAIR.get()
+                + ", quickRepairCooldownTicks=" + Config.QUICK_REPAIR_COOLDOWN_TICKS.get()
                 + ", allowDamageControlFromPlayerInventory=" + Config.ALLOW_DAMAGE_CONTROL_FROM_PLAYER_INVENTORY.get()
+                + ", allowDamageControlWhenUntransformed=" + Config.ALLOW_DAMAGE_CONTROL_WHEN_UNTRANSFORMED.get()
                 + ", allowCoreRightClickOpen=" + Config.ALLOW_CORE_RIGHT_CLICK_OPEN.get()
                 + ", transformCooldownSeconds=" + Config.TRANSFORM_COOLDOWN_SECONDS.get()
                 + ", minTransformFuelMb=" + Config.MIN_TRANSFORM_FUEL_MB.get()

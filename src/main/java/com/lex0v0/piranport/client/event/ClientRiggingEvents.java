@@ -202,7 +202,7 @@ public final class ClientRiggingEvents {
         }
         boolean sprintHeld = mc.options.keySprint.isDown() || player.isSprinting();
         CruiseGear localGear = ShipSurfaceNavigation.applyLocalPlayerSurfaceMotion(
-                player, self.shipType().get(), self.totalStats().speed(), sprintHeld);
+                player, self.shipType().get(), self.totalStats().speed(), sprintHeld, self.overweightLevel());
         boolean nowSprinting = localGear == CruiseGear.SPRINT;
         if (nowSprinting != lastSentSurfaceSprint) {
             lastSentSurfaceSprint = nowSprinting;

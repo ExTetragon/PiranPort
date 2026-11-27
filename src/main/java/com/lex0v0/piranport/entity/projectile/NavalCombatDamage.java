@@ -7,16 +7,16 @@ import com.lex0v0.piranport.network.PlayerRiggingNetworking;
 import com.lex0v0.piranport.network.payload.RiggingHitFeedbackPayload;
 import com.lex0v0.piranport.registry.ModDamageTypes;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.tags.FluidTags;
+import net.minecraft.world.damagesource.CombatRules;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.Entity;
@@ -24,8 +24,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.NeutralMob;
 import net.minecraft.world.entity.OwnableEntity;
-import net.minecraft.world.entity.ai.attributes.AttributeInstance;
-import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.animal.IronGolem;
@@ -38,11 +36,45 @@ import net.minecraft.world.level.ExplosionDamageCalculator;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.damagesource.DamageContainer;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import org.jetbrains.annotations.Nullable;
 
 // 舰炮与深弹共用伤害结算工具：负责友伤过滤、PVP 倍率、碰撞箱测距溅射、瞬态 AP 穿甲与无二次伤人的纯破块爆炸。
 public final class NavalCombatDamage {
-    private static final AtomicLong AP_MODIFIER_SEQ = new AtomicLong();
+    private record ApContext(LivingEntity target, DamageSource source, float armorIgnore) {}
+
+    private static final ThreadLocal<java.util.ArrayDeque<ApContext>> ACTIVE_AP_STACK =
+            ThreadLocal.withInitial(java.util.ArrayDeque::new);
+
+    // 仅当受击实体与本次 DamageSource 完全匹配时返回 AP 穿甲比例，杜绝同线程嵌套伤害串用。
+    public static float activeArmorIgnore(LivingEntity target, DamageSource source) {
+        if (target == null || source == null) return 0.0F;
+        for (ApContext ctx : ACTIVE_AP_STACK.get()) {
+            if (ctx.target() == target && ctx.source() == source) {
+                return ctx.armorIgnore();
+            }
+        }
+        return 0.0F;
+    }
+
+    // 在 LivingIncomingDamageEvent 直接向本次 DamageContainer 绑定护甲减免覆写，绝不修改目标共享 Attributes.ARMOR。
+    public static void attachArmorPenetrationModifier(LivingIncomingDamageEvent event) {
+        LivingEntity target = event.getEntity();
+        DamageSource source = event.getSource();
+        float armorIgnore = activeArmorIgnore(target, source);
+        if (armorIgnore <= 0.001F || source.is(DamageTypeTags.BYPASSES_ARMOR)) return;
+        event.getContainer().addModifier(DamageContainer.Reduction.ARMOR, (container, vanillaReduction) -> {
+            if (vanillaReduction <= 0.0F) return 0.0F;
+            float preArmor = container.getNewDamage();
+            if (preArmor <= 0.0F) return 0.0F;
+            float armor = (float) target.getArmorValue();
+            float toughness = (float) target.getAttributeValue(Attributes.ARMOR_TOUGHNESS);
+            float apAfter = CombatRules.getDamageAfterAbsorb(
+                    target, preArmor, source, armor * (1.0F - armorIgnore), toughness);
+            return Math.clamp(preArmor - apAfter, 0.0F, preArmor);
+        });
+    }
 
     // 仅处理地形方块破坏，不重复对实体造成爆炸伤害或击退。
     public static final ExplosionDamageCalculator BLOCK_ONLY_CALCULATOR = new ExplosionDamageCalculator() {
@@ -189,7 +221,7 @@ public final class NavalCombatDamage {
         return clip.getType() != HitResult.Type.BLOCK;
     }
 
-    // 结算 AP 穿甲直击：临时扣除目标一定比例护甲并在 finally 立即移除修饰符，保证零残留。
+    // 结算 AP 穿甲直击：仅将 (target, source, armorIgnore) 压栈供本次 DamageContainer 消费，零共享属性改动。
     public static boolean hurtWithArmorPenetration(Level level, Entity direct, @Nullable Entity shooter,
                                                    Entity target, float damage, float armorIgnore) {
         if (isFriendlyOrImmune(target, shooter)) return false;
@@ -199,25 +231,14 @@ public final class NavalCombatDamage {
 
         boolean hit;
         if (target instanceof LivingEntity living && armorIgnore > 0.001F) {
-            AttributeInstance armorAttr = living.getAttribute(Attributes.ARMOR);
-            ResourceLocation modId = ResourceLocation.fromNamespaceAndPath(
-                    PiranPort.MODID, "ap_pen_" + AP_MODIFIER_SEQ.incrementAndGet());
-            boolean applied = false;
-            if (armorAttr != null) {
-                double currentArmor = living.getAttributeValue(Attributes.ARMOR);
-                if (currentArmor > 0.0) {
-                    armorAttr.addTransientModifier(new AttributeModifier(
-                            modId, -currentArmor * Math.clamp(armorIgnore, 0.0F, 1.0F),
-                            AttributeModifier.Operation.ADD_VALUE));
-                    applied = true;
-                }
-            }
+            ApContext ctx = new ApContext(living, source, Math.clamp(armorIgnore, 0.0F, 1.0F));
+            var stack = ACTIVE_AP_STACK.get();
+            stack.push(ctx);
             try {
                 hit = living.hurt(source, finalDmg);
             } finally {
-                if (applied && armorAttr != null) {
-                    armorAttr.removeModifier(modId);
-                }
+                stack.remove(ctx);
+                if (stack.isEmpty()) ACTIVE_AP_STACK.remove();
             }
         } else {
             hit = target.hurt(source, finalDmg);

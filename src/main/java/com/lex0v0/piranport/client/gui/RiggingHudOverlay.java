@@ -239,8 +239,10 @@ public final class RiggingHudOverlay {
             g.drawString(font, distStr, HUD_X + HUD_W - 5 - distW, panelY + 25, TEXT_WHITE, false);
 
             WeaponCombatSpec refSpec = selectedSpec != null && selectedSpec.isMainGun() ? selectedSpec : firstMainGun(appearance);
+            LockSensorProfile hudSensor = new LockSensorProfile(
+                    LockSensorProfile.OPTICAL_MAX_LOCK_RANGE, combat.sensorConvergeMultiplier(), false);
             float progress = refSpec != null
-                    ? refSpec.lockProgress(combat.accumulatedLockTicks(), LockSensorProfile.OPTICAL_DEFAULT)
+                    ? refSpec.lockProgress(combat.accumulatedLockTicks(), hudSensor)
                     : 1.0F;
             int convW = HUD_W - 56;
             int convY = panelY + 36;
@@ -263,7 +265,7 @@ public final class RiggingHudOverlay {
                 statusText = Component.translatable("hud.piranport.combat.lock_off_angle");
                 statusColor = TEXT_OFF_ANGLE;
             } else if (refSpec != null) {
-                float sigma = refSpec.effectiveSigmaDeg(combat.accumulatedLockTicks(), LockSensorProfile.OPTICAL_DEFAULT, 1.0F);
+                float sigma = refSpec.effectiveSigmaDeg(combat.accumulatedLockTicks(), hudSensor, 1.0F);
                 var tier = BallisticFcsSolver.estimateHitTier(dist, sigma, refSpec.heSplashRadius(), combat.selectedShell() == ShellType.HE);
                 statusText = Component.translatable(tier.translationKey());
                 statusColor = tier == BallisticFcsSolver.HitTier.HIGH ? TEXT_GREEN
@@ -333,8 +335,10 @@ public final class RiggingHudOverlay {
             if (pos != null) {
                 WeaponCombatSpec refSpec = selectedSpec != null && selectedSpec.isMainGun()
                         ? selectedSpec : firstMainGun(appearance);
+                LockSensorProfile hudSensor = new LockSensorProfile(
+                        LockSensorProfile.OPTICAL_MAX_LOCK_RANGE, combat.sensorConvergeMultiplier(), false);
                 float progress = refSpec != null
-                        ? refSpec.lockProgress(combat.accumulatedLockTicks(), LockSensorProfile.OPTICAL_DEFAULT)
+                        ? refSpec.lockProgress(combat.accumulatedLockTicks(), hudSensor)
                         : 1.0F;
                 LockStatus status = combat.lockStatus();
                 int diamondColor = status == LockStatus.OCCLUDED ? 0xeee64e4e

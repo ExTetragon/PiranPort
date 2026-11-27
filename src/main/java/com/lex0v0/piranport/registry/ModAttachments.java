@@ -16,6 +16,8 @@ public final class ModAttachments {
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<PlayerRiggingData>> PLAYER_RIGGING =
             ATTACHMENT_TYPES.register("player_rigging", () -> AttachmentType.builder(PlayerRiggingData::empty)
                     .serialize(PlayerRiggingData.CODEC)
+                    // 生死与末地克隆完全由 PlayerRiggingEvents#onPlayerClone 接管，禁止 NeoForge 默认 CODEC 克隆覆写瞬态冷却与抢修带。
+                    .copyHandler((attachment, holder, provider) -> null)
                     .build());
 
     private ModAttachments() {}

@@ -1,10 +1,13 @@
 package com.lex0v0.piranport.attachment;
 
 import com.lex0v0.piranport.Config;
+import com.lex0v0.piranport.domain.rigging.RiggingFitEvaluator;
 import com.lex0v0.piranport.domain.ship.ShipStats;
 import com.lex0v0.piranport.item.rigging.RiggingCoreRules;
 import com.lex0v0.piranport.item.rigging.RiggingRegion;
+import com.lex0v0.piranport.registry.ModMobEffects;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.player.Player;
 
 // 2.1.3 正式变身访问策略：锁核心槽与变身抽油、允许四区整理（武器/设备走 4s 预热）、死后清冷却并应用生效属性快照。
@@ -50,12 +53,41 @@ public final class RiggingTransformPolicy implements RiggingAccessPolicy {
     public void syncTransientAttributes(ServerPlayer player, PlayerRiggingData data) {
         if (data != null && data.transformed()) {
             long now = PlayerRiggingRules.overworldGameTime(player);
-            ShipStats stats = data.effectiveSnapshot(now).effectiveStats();
-            PlayerRiggingRules.applyTransientModifiers(player, true, stats.durability(), stats.armor());
+            RiggingStatsSnapshot snapshot = data.effectiveSnapshot(now);
+            ShipStats stats = snapshot.effectiveStats();
+            double toughness = snapshot.armorToughnessBonus();
+            RiggingFitEvaluator.OverweightLevel overweight = snapshot.fitReport().overweightLevel();
+            PlayerRiggingRules.applyTransientModifiers(player, true, stats.durability(), stats.armor(), toughness);
+            syncOverweightEffect(player, overweight);
             data.setAppliedAttributeStats(stats);
+            data.setAppliedToughnessBonus(toughness);
+            data.setAppliedOverweightLevel(overweight);
         } else {
-            PlayerRiggingRules.applyTransientModifiers(player, false, 0.0, 0.0);
-            if (data != null) data.setAppliedAttributeStats(null);
+            PlayerRiggingRules.applyTransientModifiers(player, false, 0.0, 0.0, 0.0);
+            syncOverweightEffect(player, RiggingFitEvaluator.OverweightLevel.NONE);
+            if (data != null) {
+                data.setAppliedAttributeStats(null);
+                data.setAppliedToughnessBonus(Double.NaN);
+                data.setAppliedOverweightLevel(null);
+            }
         }
+    }
+
+    public static void syncOverweightEffect(ServerPlayer player, RiggingFitEvaluator.OverweightLevel level) {
+        if (player == null) return;
+        if (level == null || !level.isOverweight()) {
+            if (player.hasEffect(ModMobEffects.OVERWEIGHT)) {
+                player.removeEffect(ModMobEffects.OVERWEIGHT);
+            }
+            return;
+        }
+        int targetAmp = Math.max(0, level.tier() - 1);
+        MobEffectInstance current = player.getEffect(ModMobEffects.OVERWEIGHT);
+        if (current != null && current.getAmplifier() == targetAmp && current.isInfiniteDuration()) {
+            return;
+        }
+        player.removeEffect(ModMobEffects.OVERWEIGHT);
+        player.addEffect(new MobEffectInstance(ModMobEffects.OVERWEIGHT,
+                MobEffectInstance.INFINITE_DURATION, targetAmp, false, false, true));
     }
 }

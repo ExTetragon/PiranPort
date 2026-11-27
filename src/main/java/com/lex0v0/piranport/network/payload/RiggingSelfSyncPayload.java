@@ -6,6 +6,7 @@ import com.lex0v0.piranport.attachment.PlayerRiggingSummary;
 import com.lex0v0.piranport.domain.combat.FireMode;
 import com.lex0v0.piranport.domain.combat.LockStatus;
 import com.lex0v0.piranport.domain.combat.ShellType;
+import com.lex0v0.piranport.domain.rigging.RiggingFitEvaluator;
 import com.lex0v0.piranport.domain.ship.ShipSize;
 import com.lex0v0.piranport.domain.ship.ShipStats;
 import com.lex0v0.piranport.domain.ship.ShipType;
@@ -60,20 +61,42 @@ public record RiggingSelfSyncPayload(PlayerRiggingSummary.SelfSummary summary) i
             for (int i = 0; i < PlayerRiggingSummary.MAX_VISIBLE_WEAPONS; i++) {
                 reloadTicks.add(Math.max(0L, buf.readVarLong()));
             }
+            List<Integer> reloadDurations = new ArrayList<>(PlayerRiggingSummary.MAX_VISIBLE_WEAPONS);
+            for (int i = 0; i < PlayerRiggingSummary.MAX_VISIBLE_WEAPONS; i++) {
+                reloadDurations.add(Math.max(0, buf.readVarInt()));
+            }
             int lockedEntityId = buf.readVarInt();
             int accumulatedLockTicks = buf.readVarInt();
             LockStatus lockStatus = LockStatus.fromOrdinal(buf.readByte());
+            float sensorConvergeMultiplier = buf.readFloat();
             long serverOverworldTick = Math.max(0L, buf.readVarLong());
+            RiggingFitEvaluator.OverweightLevel overweight = RiggingFitEvaluator.OverweightLevel.fromOrdinal(buf.readByte());
+            byte unfitSlotMask = buf.readByte();
+            int quickRepairCount = Math.max(0, buf.readVarInt());
+            int damageControlCount = Math.max(0, buf.readVarInt());
+            long damageControlCooldownEndTick = Math.max(0L, buf.readVarLong());
+            long quickRepairCooldownEndTick = Math.max(0L, buf.readVarLong());
+            int quickRepairCooldownTicks = Math.max(1, buf.readVarInt());
+            List<Long> secReloads = new ArrayList<>(4);
+            for (int i = 0; i < 4; i++) {
+                secReloads.add(Math.max(0L, buf.readVarLong()));
+            }
+            List<Integer> secDurations = new ArrayList<>(4);
+            for (int i = 0; i < 4; i++) {
+                secDurations.add(Math.max(0, buf.readVarInt()));
+            }
             var combat = new PlayerRiggingSummary.CombatSnapshot(
                     selectedSlot, selectedShell, fireMode, sentryEnabled, fcSecondaryPaused, slotBlockedMask,
-                    selectedAmmoCount, readySalvoCount, totalChannelCount, reloadTicks,
-                    lockedEntityId, accumulatedLockTicks, lockStatus);
+                    selectedAmmoCount, readySalvoCount, totalChannelCount, reloadTicks, reloadDurations,
+                    lockedEntityId, accumulatedLockTicks, lockStatus, sensorConvergeMultiplier);
             ShipStats stats = Double.isFinite(durability) && Double.isFinite(armor) && Double.isFinite(speed)
                     ? new ShipStats(durability, armor, speed) : ShipStats.ZERO;
             return new RiggingSelfSyncPayload(new PlayerRiggingSummary.SelfSummary(
                     hasCore, status, shipId, shipSize, shipType, proficiency, fuelAmount, fuelCapacity,
                     transformed, fireControl, Math.max(0L, cooldownEndTick), weapons, equipment, ammo, cargo,
-                    stats, gear, combat, serverOverworldTick));
+                    stats, gear, combat, serverOverworldTick, overweight, unfitSlotMask,
+                    quickRepairCount, damageControlCount, damageControlCooldownEndTick,
+                    quickRepairCooldownEndTick, quickRepairCooldownTicks, secReloads, secDurations));
         }
 
         @Override
@@ -112,10 +135,27 @@ public record RiggingSelfSyncPayload(PlayerRiggingSummary.SelfSummary summary) i
             for (int i = 0; i < PlayerRiggingSummary.MAX_VISIBLE_WEAPONS; i++) {
                 buf.writeVarLong(c.reloadEndTick(i));
             }
+            for (int i = 0; i < PlayerRiggingSummary.MAX_VISIBLE_WEAPONS; i++) {
+                buf.writeVarInt(c.reloadDurationTicks(i));
+            }
             buf.writeVarInt(c.lockedEntityId());
             buf.writeVarInt(c.accumulatedLockTicks());
             buf.writeByte(c.lockStatus().ordinal());
+            buf.writeFloat(c.sensorConvergeMultiplier());
             buf.writeVarLong(s.serverOverworldTick());
+            buf.writeByte(s.overweightLevel().ordinal());
+            buf.writeByte(s.unfitSlotMask());
+            buf.writeVarInt(s.quickRepairCount());
+            buf.writeVarInt(s.damageControlCount());
+            buf.writeVarLong(s.damageControlCooldownEndTick());
+            buf.writeVarLong(s.quickRepairCooldownEndTick());
+            buf.writeVarInt(s.quickRepairCooldownTicks());
+            for (int i = 0; i < 4; i++) {
+                buf.writeVarLong(s.secondaryReloadEndTick(i));
+            }
+            for (int i = 0; i < 4; i++) {
+                buf.writeVarInt(s.secondaryReloadDurationTicks(i));
+            }
         }
     };
 

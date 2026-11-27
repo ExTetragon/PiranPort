@@ -28,7 +28,11 @@ import net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction;
 public final class PlayerRiggingRules {
     public static final ResourceLocation HEALTH_MODIFIER_ID = ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "rigging_health");
     public static final ResourceLocation ARMOR_MODIFIER_ID = ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "rigging_armor");
+    public static final ResourceLocation ARMOR_TOUGHNESS_MODIFIER_ID = ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "rigging_armor_toughness");
     private static volatile RiggingAccessPolicy accessPolicy = RiggingTransformPolicy.INSTANCE;
+
+    public record EquippedRepairTarget(RiggingRegion region, int slotIndex, ResourceLocation expectedModelId,
+                                       int expectedDamage, ItemStack expectedSnapshot) {}
 
     private PlayerRiggingRules() {}
 
@@ -59,7 +63,7 @@ public final class PlayerRiggingRules {
         if (!hasData(player)) return PlayerRiggingSummary.SelfSummary.EMPTY;
         long now = player instanceof ServerPlayer serverPlayer ? overworldGameTime(serverPlayer)
                 : player.level() != null ? player.level().getGameTime() : 0L;
-        return PlayerRiggingSummary.SelfSummary.from(player.getData(ModAttachments.PLAYER_RIGGING), now);
+        return PlayerRiggingSummary.SelfSummary.from(player.getData(ModAttachments.PLAYER_RIGGING), player.getInventory(), now);
     }
 
     public static long[] warmupEndTicks(Player player) {
@@ -124,6 +128,194 @@ public final class PlayerRiggingRules {
 
     public static long cooldownEndTick(Player player) {
         return hasData(player) ? player.getData(ModAttachments.PLAYER_RIGGING).cooldownEndTick() : 0L;
+    }
+
+    public static long damageControlCooldownEndTick(Player player) {
+        return hasData(player) ? player.getData(ModAttachments.PLAYER_RIGGING).damageControlCooldownEndTick() : 0L;
+    }
+
+    // 计算除 DAMAGE 以外的完整组件签名（覆盖 Lore、自定义数据、附魔、命名、飞机燃油等全部组件），防旧报价修到替换件。
+    public static int nonDamageComponentSignature(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) return 0;
+        ItemStack normalized = stack.copyWithCount(1);
+        normalized.set(net.minecraft.core.component.DataComponents.DAMAGE, 0);
+        return ItemStack.hashItemAndComponents(normalized);
+    }
+
+    public static boolean sameItemExceptDamage(ItemStack a, ItemStack b) {
+        if (a == null || b == null || a.isEmpty() || b.isEmpty()) return false;
+        ItemStack na = a.copyWithCount(1);
+        ItemStack nb = b.copyWithCount(1);
+        na.set(net.minecraft.core.component.DataComponents.DAMAGE, 0);
+        nb.set(net.minecraft.core.component.DataComponents.DAMAGE, 0);
+        return ItemStack.isSameItemSameComponents(na, nb);
+    }
+
+    // 服务端受控原地直修身上核心装备：预检与写入严格执行同一套准入校验（含 isItemValid/槽位上限），全部暂存通过后再提交，不覆盖同刻耗弹耗油且不触发 4s 预热。
+    public static boolean repairEquippedCoreSlots(ServerPlayer player, long expectedCoreGeneration,
+                                                  java.util.List<EquippedRepairTarget> targets, boolean simulate) {
+        if (targets == null || targets.isEmpty()) return true;
+        if (!hasValidCore(player)) return false;
+        PlayerRiggingData data = player.getData(ModAttachments.PLAYER_RIGGING);
+        if (data.coreGeneration() != expectedCoreGeneration) return false;
+        ItemStack core = data.internalCore();
+        var shipOpt = RiggingCoreRules.definition(core);
+        if (shipOpt.isEmpty()) return false;
+        var shipSize = shipOpt.get().size();
+
+        record StagedSlot(RiggingRegion region, int slotIndex, ItemStack repaired) {}
+        java.util.List<StagedSlot> staged = new java.util.ArrayList<>(targets.size());
+        for (EquippedRepairTarget target : targets) {
+            if (target == null || (target.region() != RiggingRegion.WEAPONS && target.region() != RiggingRegion.EQUIPMENT)) {
+                return false;
+            }
+            if (!canAccessValidCoreRegion(player, target.region())) return false;
+            int cap = target.region().capacity(shipSize);
+            if (target.slotIndex() < 0 || target.slotIndex() >= cap) return false;
+            var inv = RiggingCoreRules.inventory(core, target.region());
+            ItemStack current = inv.getStackInSlot(target.slotIndex());
+            if (current.isEmpty() || current.getDamageValue() <= 0) return false;
+            var defOpt = EquipmentRules.definition(current);
+            if (defOpt.isEmpty() || !defOpt.get().id().equals(target.expectedModelId())) return false;
+            if (current.getDamageValue() != target.expectedDamage()) return false;
+            if (target.expectedSnapshot() == null || !ItemStack.matches(current, target.expectedSnapshot())) return false;
+            ItemStack repaired = current.copy();
+            repaired.set(net.minecraft.core.component.DataComponents.DAMAGE, 0);
+            if (!inv.isItemValid(target.slotIndex(), repaired) || repaired.getCount() > inv.getSlotLimit(target.slotIndex())) {
+                return false;
+            }
+            staged.add(new StagedSlot(target.region(), target.slotIndex(), repaired));
+        }
+        if (simulate) return true;
+
+        for (StagedSlot item : staged) {
+            var inv = RiggingCoreRules.inventory(core, item.region());
+            try {
+                inv.setStackInSlot(item.slotIndex(), item.repaired());
+            } catch (IllegalArgumentException rejected) {
+                return false;
+            }
+        }
+        // 在装件维修后清理旧齐射队列；变身态立即重触发预热与装弹，未变身态记录待启标记并在下次进变身时兑现。
+        long now = overworldGameTime(player);
+        long warmup = data.transformed() ? RiggingTransformRules.hotSwapWarmupTicks() : 0L;
+        var previewFit = data.transformed() ? RiggingStatsSnapshot.evaluatePreview(core).fitReport() : null;
+        for (StagedSlot item : staged) {
+            if (item.region() == RiggingRegion.WEAPONS) {
+                data.pendingSalvoShots().removeIf(shot -> shot.slotIndex() == item.slotIndex());
+            }
+            if (data.transformed()) {
+                data.clearPendingRepair(item.region(), item.slotIndex());
+                scheduleRepairedSlotTimers(data, item.region(), item.slotIndex(), item.repaired(), now, warmup, previewFit);
+            } else {
+                data.markPendingRepair(item.region(), item.slotIndex());
+            }
+        }
+        refreshEffectiveState(player);
+        return true;
+    }
+
+    private static void scheduleRepairedSlotTimers(PlayerRiggingData data, RiggingRegion region, int slot,
+                                                   ItemStack stack, long now, long warmup,
+                                                   @Nullable com.lex0v0.piranport.domain.rigging.RiggingFitEvaluator.FitReport fitReport) {
+        long warmupEnd = warmup > 0L ? now + warmup : 0L;
+        if (warmupEnd > 0L) {
+            data.setWarmupEndTick(region, slot, warmupEnd);
+        }
+        var specOpt = EquipmentRules.definition(stack)
+                .flatMap(def -> com.lex0v0.piranport.domain.combat.WeaponCombatCatalog.find(def.id()));
+        if (specOpt.isEmpty()) {
+            data.recordRepairSchedule(region, slot, warmupEnd, 0L, 0);
+            return;
+        }
+        var spec = specOpt.get();
+        if (region == RiggingRegion.WEAPONS && (spec.isMainGun() || spec.isDepthCharge())) {
+            double mult = fitReport != null ? fitReport.weaponReloadMultiplier(slot, spec.isMainGun()) : 1.0;
+            int effectiveReload = Math.max(1, (int) Math.round(spec.reloadTicks() * mult));
+            long reloadEnd = now + warmup + effectiveReload;
+            data.setWeaponReload(slot, reloadEnd, effectiveReload);
+            data.recordRepairSchedule(region, slot, warmupEnd, reloadEnd, effectiveReload);
+        } else if (region == RiggingRegion.EQUIPMENT && spec.isSecondary()) {
+            int reload = Math.max(1, spec.reloadTicks());
+            long reloadEnd = now + warmup + reload;
+            data.setSecondaryReload(slot, reloadEnd, reload);
+            data.recordRepairSchedule(region, slot, warmupEnd, reloadEnd, reload);
+        } else {
+            data.recordRepairSchedule(region, slot, warmupEnd, 0L, 0);
+        }
+    }
+
+    // 进入变身时：（1）兑现未变身期间维修在装件所挂起的预热与装弹；（2）恢复退变身前尚未到期的维修预热/装弹计时，防反复退变身跳过维修装填。
+    static void applyPendingRepairTimersOnTransform(PlayerRiggingData data, long now) {
+        ItemStack core = data.internalCore();
+        if (core.isEmpty()) {
+            data.clearAllPendingRepairs();
+            data.clearAllRepairSchedules();
+            return;
+        }
+        int weaponMask = data.pendingRepairWeaponMask();
+        int equipMask = data.pendingRepairEquipmentMask();
+        data.clearAllPendingRepairs();
+
+        long warmup = RiggingTransformRules.hotSwapWarmupTicks();
+        var fitReport = (weaponMask != 0 || equipMask != 0) ? RiggingStatsSnapshot.evaluatePreview(core).fitReport() : null;
+        var weaponInv = RiggingCoreRules.inventory(core, RiggingRegion.WEAPONS);
+        for (int i = 0; i < Math.min(PlayerRiggingData.WEAPON_WARMUP_SLOTS, weaponInv.getSlots()); i++) {
+            ItemStack stack = weaponInv.getStackInSlot(i);
+            if ((weaponMask & (1 << i)) != 0) {
+                if (!stack.isEmpty() && EquipmentRules.operational(stack)) {
+                    scheduleRepairedSlotTimers(data, RiggingRegion.WEAPONS, i, stack, now, warmup, fitReport);
+                } else {
+                    data.clearRepairScheduleSlot(RiggingRegion.WEAPONS, i);
+                }
+                continue;
+            }
+            restoreIncompleteRepairSlot(data, RiggingRegion.WEAPONS, i, stack, now);
+        }
+        var equipInv = RiggingCoreRules.inventory(core, RiggingRegion.EQUIPMENT);
+        for (int i = 0; i < Math.min(PlayerRiggingData.EQUIPMENT_WARMUP_SLOTS, equipInv.getSlots()); i++) {
+            ItemStack stack = equipInv.getStackInSlot(i);
+            if ((equipMask & (1 << i)) != 0) {
+                if (!stack.isEmpty() && EquipmentRules.operational(stack)) {
+                    scheduleRepairedSlotTimers(data, RiggingRegion.EQUIPMENT, i, stack, now, warmup, fitReport);
+                } else {
+                    data.clearRepairScheduleSlot(RiggingRegion.EQUIPMENT, i);
+                }
+                continue;
+            }
+            restoreIncompleteRepairSlot(data, RiggingRegion.EQUIPMENT, i, stack, now);
+        }
+    }
+
+    private static void restoreIncompleteRepairSlot(PlayerRiggingData data, RiggingRegion region, int slot, ItemStack stack, long now) {
+        long wEnd = data.repairWarmupEndTick(region, slot);
+        long rEnd = data.repairReloadEndTick(region, slot);
+        if ((wEnd <= now && rEnd <= now) || stack.isEmpty() || !EquipmentRules.operational(stack)) {
+            if (wEnd != 0L || rEnd != 0L) {
+                data.clearRepairScheduleSlot(region, slot);
+            }
+            return;
+        }
+        if (wEnd > now && wEnd > data.warmupEndTick(region, slot)) {
+            data.setWarmupEndTick(region, slot, wEnd);
+        }
+        if (rEnd > now) {
+            int dur = data.repairReloadDurationTicks(region, slot);
+            int safeDur = dur > 0 ? dur : (int) Math.max(1L, Math.min(Integer.MAX_VALUE, rEnd - now));
+            if (region == RiggingRegion.WEAPONS && rEnd > data.weaponReloadEndTick(slot)) {
+                data.setWeaponReload(slot, rEnd, safeDur);
+            } else if (region == RiggingRegion.EQUIPMENT && rEnd > data.secondaryReloadEndTick(slot)) {
+                data.setSecondaryReload(slot, rEnd, safeDur);
+            }
+        }
+    }
+
+    public static void refreshEffectiveState(ServerPlayer player) {
+        if (!isEligiblePlayer(player) || !hasData(player)) return;
+        PlayerRiggingData data = player.getData(ModAttachments.PLAYER_RIGGING);
+        data.invalidateSnapshot();
+        accessPolicy.syncTransientAttributes(player, data);
+        commit(player, data, true, false);
     }
 
     public static @Nullable UUID activeTargetDummy(Player player) {
@@ -346,6 +538,8 @@ public final class PlayerRiggingRules {
     // 变身期间对武器/设备槽实际写入新件时启动 4s 预热，清空则取消预热；同步清除旧槽残留装填冷却避免新件继承旧 CD。
     private static void onRegionSlotMutated(ServerPlayer player, PlayerRiggingData data, RiggingRegion region, int slot, boolean placedNewItem) {
         if (region != RiggingRegion.WEAPONS && region != RiggingRegion.EQUIPMENT) return;
+        data.clearPendingRepair(region, slot);
+        data.clearRepairScheduleSlot(region, slot);
         if (region == RiggingRegion.WEAPONS) {
             data.pendingSalvoShots().removeIf(shot -> shot.slotIndex() == slot);
             data.setWeaponReloadEndTick(slot, 0L);
@@ -546,6 +740,9 @@ public final class PlayerRiggingRules {
         PlayerRiggingData data = player.getData(ModAttachments.PLAYER_RIGGING);
         long now = overworldGameTime(player);
         data.setCooldownEndTick(clampCooldown(data.cooldownEndTick(), now, accessPolicy.maxCooldownTicks()));
+        data.setDamageControlCooldownEndTick(clampCooldown(
+                data.damageControlCooldownEndTick(), now,
+                com.lex0v0.piranport.domain.equipment.EquipmentSurvivalMath.DAMAGE_CONTROL_COOLDOWN_TICKS));
         data.clampWarmups(now, RiggingTransformRules.hotSwapWarmupTicks());
         if (forceClearFireControl) {
             data.setFireControlActive(false);
@@ -559,6 +756,8 @@ public final class PlayerRiggingRules {
         }
         if (data.transformed()) {
             data.setActiveCoreShipId(RiggingCoreRules.definition(data.internalCore()).map(ShipDefinition::id).orElse(null));
+            // 保持变身重登或切维核验时，将持久化中尚未到期的维修预热与装填计时同步恢复到实际战斗槽。
+            applyPendingRepairTimersOnTransform(data, now);
         }
         accessPolicy.syncTransientAttributes(player, data);
         if (restoreClampedHealth && data.transformed() && player.isAlive() && Float.isFinite(restoreCandidate) && restoreCandidate > player.getHealth()) {
@@ -583,22 +782,55 @@ public final class PlayerRiggingRules {
 
     public static void writeClonedData(ServerPlayer target, ItemStack core, boolean transformed, long cooldownEndTick,
                                        @Nullable long[] warmups, @Nullable UUID activeTargetDummy) {
+        writeClonedData(target, core, transformed, cooldownEndTick, warmups, activeTargetDummy, 0L);
+    }
+
+    public static void writeClonedData(ServerPlayer target, ItemStack core, boolean transformed, long cooldownEndTick,
+                                       @Nullable long[] warmups, @Nullable UUID activeTargetDummy,
+                                       long damageControlCooldownEndTick) {
         if (!isEligiblePlayer(target)) return;
         PlayerRiggingData data = PlayerRiggingData.empty();
         data.setCore(core == null || core.isEmpty() ? ItemStack.EMPTY : core.copy());
         data.setTransformed(transformed);
         data.setCooldownEndTick(cooldownEndTick);
+        data.setDamageControlCooldownEndTick(damageControlCooldownEndTick);
         if (transformed && warmups != null) data.copyWarmupsFrom(warmups);
         data.setActiveTargetDummyUuid(activeTargetDummy);
         data.setFireControlActive(false);
         target.setData(ModAttachments.PLAYER_RIGGING, data);
     }
 
+    // 末地结算等非死亡克隆：继承仍有效的快修冷却、损管抢修带/短保护、武器/副炮装填与未完成维修计时（齐射与锁定随切维清理）。
+    public static void copyNonDeathTransientCooldowns(ServerPlayer original, ServerPlayer next, long now) {
+        if (!isEligiblePlayer(original) || !isEligiblePlayer(next) || !hasData(original) || !hasData(next)) return;
+        PlayerRiggingData src = original.getData(ModAttachments.PLAYER_RIGGING);
+        PlayerRiggingData dst = next.getData(ModAttachments.PLAYER_RIGGING);
+        if (src.quickRepairCooldownEndTick() > now) {
+            dst.setQuickRepairCooldownEndTick(src.quickRepairCooldownEndTick());
+        }
+        if (src.damageControlShieldEndTick() > now) {
+            dst.setDamageControlShieldEndTick(src.damageControlShieldEndTick());
+        }
+        dst.copyDamageControlRegenFrom(src);
+        if (dst.transformed()) {
+            dst.copyActiveReloadsFrom(src, now);
+        }
+        dst.setPendingRepairMasks(src.pendingRepairWeaponMask(), src.pendingRepairEquipmentMask());
+        dst.copyActiveRepairSchedulesFrom(src, now);
+        next.setData(ModAttachments.PLAYER_RIGGING, dst);
+    }
+
     // 固定 ID 瞬态属性修饰符：先移除再按状态添加，保证重连幂等且卸载模组不残留原版属性。
     public static void applyTransientModifiers(ServerPlayer player, boolean active, double healthBonus, double armorBonus) {
+        applyTransientModifiers(player, active, healthBonus, armorBonus, 0.0);
+    }
+
+    public static void applyTransientModifiers(ServerPlayer player, boolean active, double healthBonus,
+                                               double armorBonus, double armorToughnessBonus) {
         if (!isEligiblePlayer(player)) return;
         updateTransientModifier(player.getAttribute(Attributes.MAX_HEALTH), HEALTH_MODIFIER_ID, active ? healthBonus : 0.0);
         updateTransientModifier(player.getAttribute(Attributes.ARMOR), ARMOR_MODIFIER_ID, active ? armorBonus : 0.0);
+        updateTransientModifier(player.getAttribute(Attributes.ARMOR_TOUGHNESS), ARMOR_TOUGHNESS_MODIFIER_ID, active ? armorToughnessBonus : 0.0);
         if (player.getHealth() > player.getMaxHealth()) player.setHealth(player.getMaxHealth());
     }
 

@@ -8,6 +8,7 @@ import com.lex0v0.piranport.domain.combat.ShellType;
 import com.lex0v0.piranport.domain.combat.WeaponCombatCatalog;
 import com.lex0v0.piranport.domain.combat.WeaponCombatSpec;
 import com.lex0v0.piranport.domain.equipment.EquipmentDefinition;
+import com.lex0v0.piranport.domain.rigging.RiggingFitEvaluator;
 import com.lex0v0.piranport.domain.ship.ShipSize;
 import com.lex0v0.piranport.domain.ship.ShipStats;
 import com.lex0v0.piranport.domain.ship.ShipType;
@@ -17,12 +18,15 @@ import com.lex0v0.piranport.item.rigging.RiggingCoreRules;
 import com.lex0v0.piranport.item.rigging.RiggingRegion;
 import com.lex0v0.piranport.item.rigging.RiggingStatsCalculator;
 import com.lex0v0.piranport.registry.ModDataComponents;
+import com.lex0v0.piranport.registry.ModItems;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
+import org.jetbrains.annotations.Nullable;
 
 // 不可变分级只读摘要：本人摘要不含 45 格仓库明细，追踪者快照仅含渲染所需的最小外观集合。
 public final class PlayerRiggingSummary {
@@ -41,20 +45,44 @@ public final class PlayerRiggingSummary {
             int readySalvoCount,
             int totalChannelCount,
             List<Long> weaponReloadEndTicks,
+            List<Integer> weaponReloadDurations,
             int lockedEntityId,
             int accumulatedLockTicks,
-            LockStatus lockStatus) {
+            LockStatus lockStatus,
+            float sensorConvergeMultiplier) {
+        public static final List<Integer> ZERO_WEAPON_DURATIONS = List.of(0, 0, 0, 0, 0, 0);
+
         public static final CombatSnapshot EMPTY = new CombatSnapshot(
                 0, ShellType.HE, FireMode.SALVO, false, false, (byte) 0, 0, 0, 0,
-                List.of(0L, 0L, 0L, 0L, 0L, 0L), -1, 0, LockStatus.TRACKING);
+                List.of(0L, 0L, 0L, 0L, 0L, 0L), ZERO_WEAPON_DURATIONS, -1, 0, LockStatus.TRACKING, 1.0F);
+
+        public CombatSnapshot(int selectedSlot, ShellType selectedShell, FireMode fireMode, boolean sentryEnabled,
+                              boolean fireControlSecondaryPaused, byte slotBlockedMask,
+                              int selectedAmmoCount, int readySalvoCount, int totalChannelCount,
+                              List<Long> weaponReloadEndTicks, int lockedEntityId, int accumulatedLockTicks,
+                              LockStatus lockStatus, float sensorConvergeMultiplier) {
+            this(selectedSlot, selectedShell, fireMode, sentryEnabled, fireControlSecondaryPaused, slotBlockedMask,
+                    selectedAmmoCount, readySalvoCount, totalChannelCount, weaponReloadEndTicks, ZERO_WEAPON_DURATIONS,
+                    lockedEntityId, accumulatedLockTicks, lockStatus, sensorConvergeMultiplier);
+        }
+
+        public CombatSnapshot(int selectedSlot, ShellType selectedShell, FireMode fireMode, boolean sentryEnabled,
+                              boolean fireControlSecondaryPaused, byte slotBlockedMask,
+                              int selectedAmmoCount, int readySalvoCount, int totalChannelCount,
+                              List<Long> weaponReloadEndTicks, int lockedEntityId, int accumulatedLockTicks,
+                              LockStatus lockStatus) {
+            this(selectedSlot, selectedShell, fireMode, sentryEnabled, fireControlSecondaryPaused, slotBlockedMask,
+                    selectedAmmoCount, readySalvoCount, totalChannelCount, weaponReloadEndTicks, ZERO_WEAPON_DURATIONS,
+                    lockedEntityId, accumulatedLockTicks, lockStatus, 1.0F);
+        }
 
         public CombatSnapshot(int selectedSlot, ShellType selectedShell, FireMode fireMode, boolean sentryEnabled,
                               int selectedAmmoCount, int readySalvoCount, int totalChannelCount,
                               List<Long> weaponReloadEndTicks, int lockedEntityId, int accumulatedLockTicks,
                               LockStatus lockStatus) {
             this(selectedSlot, selectedShell, fireMode, sentryEnabled, false, (byte) 0,
-                    selectedAmmoCount, readySalvoCount, totalChannelCount, weaponReloadEndTicks,
-                    lockedEntityId, accumulatedLockTicks, lockStatus);
+                    selectedAmmoCount, readySalvoCount, totalChannelCount, weaponReloadEndTicks, ZERO_WEAPON_DURATIONS,
+                    lockedEntityId, accumulatedLockTicks, lockStatus, 1.0F);
         }
 
         public CombatSnapshot {
@@ -78,8 +106,24 @@ public final class PlayerRiggingSummary {
             } else {
                 weaponReloadEndTicks = List.copyOf(weaponReloadEndTicks);
             }
+            if (weaponReloadDurations == null || weaponReloadDurations.size() != MAX_VISIBLE_WEAPONS) {
+                Integer[] normDur = new Integer[MAX_VISIBLE_WEAPONS];
+                Arrays.fill(normDur, 0);
+                if (weaponReloadDurations != null) {
+                    int n = Math.min(MAX_VISIBLE_WEAPONS, weaponReloadDurations.size());
+                    for (int i = 0; i < n; i++) {
+                        Integer v = weaponReloadDurations.get(i);
+                        normDur[i] = v != null && v > 0 ? v : 0;
+                    }
+                }
+                weaponReloadDurations = List.of(normDur);
+            } else {
+                weaponReloadDurations = List.copyOf(weaponReloadDurations);
+            }
             accumulatedLockTicks = Math.max(0, accumulatedLockTicks);
             lockStatus = lockStatus == null ? LockStatus.TRACKING : lockStatus;
+            sensorConvergeMultiplier = Float.isFinite(sensorConvergeMultiplier) && sensorConvergeMultiplier > 0.1F
+                    ? sensorConvergeMultiplier : 1.0F;
         }
 
         public boolean isSlotBlocked(int slot) {
@@ -92,6 +136,10 @@ public final class PlayerRiggingSummary {
 
         public long reloadEndTick(int slot) {
             return slot >= 0 && slot < weaponReloadEndTicks.size() ? weaponReloadEndTicks.get(slot) : 0L;
+        }
+
+        public int reloadDurationTicks(int slot) {
+            return slot >= 0 && slot < weaponReloadDurations.size() ? weaponReloadDurations.get(slot) : 0;
         }
 
         public static CombatSnapshot from(PlayerRiggingData data, ItemStack core, long now) {
@@ -120,9 +168,16 @@ public final class PlayerRiggingSummary {
             int simulatedAmmo = ammoCount;
             boolean singleMode = data.fireMode() == FireMode.SINGLE;
             List<Long> reloads = new ArrayList<>(MAX_VISIBLE_WEAPONS);
+            List<Integer> reloadDurations = new ArrayList<>(MAX_VISIBLE_WEAPONS);
             for (int i = 0; i < MAX_VISIBLE_WEAPONS; i++) {
                 long end = data.weaponReloadEndTick(i);
                 reloads.add(end > now ? end : 0L);
+                if (end > now) {
+                    int dur = data.weaponReloadDurationTicks(i);
+                    reloadDurations.add(dur > 0 ? dur : (int) Math.max(1L, Math.min(Integer.MAX_VALUE, end - now)));
+                } else {
+                    reloadDurations.add(0);
+                }
                 if (i >= slots) continue;
                 WeaponCombatSpec spec = slotSpec(weaponInv, i);
                 if (spec == null) continue;
@@ -142,10 +197,11 @@ public final class PlayerRiggingSummary {
                 }
             }
             FireControlLockState lock = data.lockState();
+            float convergeMult = data.effectiveSnapshot(now).sensorProfile().convergeSpeedMultiplier();
             return new CombatSnapshot(selected, data.selectedShellType(), data.fireMode(), sentry,
                     data.fireControlSecondaryPaused(), data.slotBlockedMask(),
-                    ammoCount, readyCount, totalChannel, reloads,
-                    lock.targetEntityId(), lock.accumulatedLockTicks(), lock.status());
+                    ammoCount, readyCount, totalChannel, reloads, reloadDurations,
+                    lock.targetEntityId(), lock.accumulatedLockTicks(), lock.status(), convergeMult);
         }
 
         private static WeaponCombatSpec slotSpec(com.lex0v0.piranport.item.rigging.RiggingItemHandler inv, int slot) {
@@ -190,14 +246,110 @@ public final class PlayerRiggingSummary {
             ShipStats totalStats,
             CruiseGear cruiseGear,
             CombatSnapshot combat,
-            long serverOverworldTick) {
+            long serverOverworldTick,
+            RiggingFitEvaluator.OverweightLevel overweightLevel,
+            byte unfitSlotMask,
+            int quickRepairCount,
+            int damageControlCount,
+            long damageControlCooldownEndTick,
+            long quickRepairCooldownEndTick,
+            int quickRepairCooldownTicks,
+            List<Long> secondaryReloadEndTicks,
+            List<Integer> secondaryReloadDurations) {
+        public static final List<Long> ZERO_SECONDARY_RELOADS = List.of(0L, 0L, 0L, 0L);
+        public static final List<Integer> ZERO_SECONDARY_DURATIONS = List.of(0, 0, 0, 0);
+
         public static final SelfSummary EMPTY = new SelfSummary(
                 false, RiggingCoreRules.IdentityStatus.MISSING, Optional.empty(), Optional.empty(), Optional.empty(),
-                0, 0, 0, false, false, 0L, 0, 0, 0, 0, ShipStats.ZERO, CruiseGear.IDLE, CombatSnapshot.EMPTY, 0L);
+                0, 0, 0, false, false, 0L, 0, 0, 0, 0, ShipStats.ZERO, CruiseGear.IDLE, CombatSnapshot.EMPTY, 0L,
+                RiggingFitEvaluator.OverweightLevel.NONE, (byte) 0, 0, 0, 0L, 0L, 40,
+                ZERO_SECONDARY_RELOADS, ZERO_SECONDARY_DURATIONS);
 
         public SelfSummary {
             combat = combat == null ? CombatSnapshot.EMPTY : combat;
             serverOverworldTick = Math.max(0L, serverOverworldTick);
+            overweightLevel = overweightLevel == null ? RiggingFitEvaluator.OverweightLevel.NONE : overweightLevel;
+            quickRepairCount = Math.max(0, quickRepairCount);
+            damageControlCount = Math.max(0, damageControlCount);
+            damageControlCooldownEndTick = Math.max(0L, damageControlCooldownEndTick);
+            quickRepairCooldownEndTick = Math.max(0L, quickRepairCooldownEndTick);
+            quickRepairCooldownTicks = Math.max(1, quickRepairCooldownTicks);
+            if (secondaryReloadEndTicks == null || secondaryReloadEndTicks.size() != PlayerRiggingData.EQUIPMENT_WARMUP_SLOTS) {
+                Long[] norm = new Long[PlayerRiggingData.EQUIPMENT_WARMUP_SLOTS];
+                Arrays.fill(norm, 0L);
+                if (secondaryReloadEndTicks != null) {
+                    int n = Math.min(PlayerRiggingData.EQUIPMENT_WARMUP_SLOTS, secondaryReloadEndTicks.size());
+                    for (int i = 0; i < n; i++) {
+                        Long v = secondaryReloadEndTicks.get(i);
+                        norm[i] = v != null && v > 0L ? v : 0L;
+                    }
+                }
+                secondaryReloadEndTicks = List.of(norm);
+            } else {
+                secondaryReloadEndTicks = List.copyOf(secondaryReloadEndTicks);
+            }
+            if (secondaryReloadDurations == null || secondaryReloadDurations.size() != PlayerRiggingData.EQUIPMENT_WARMUP_SLOTS) {
+                Integer[] normDur = new Integer[PlayerRiggingData.EQUIPMENT_WARMUP_SLOTS];
+                Arrays.fill(normDur, 0);
+                if (secondaryReloadDurations != null) {
+                    int n = Math.min(PlayerRiggingData.EQUIPMENT_WARMUP_SLOTS, secondaryReloadDurations.size());
+                    for (int i = 0; i < n; i++) {
+                        Integer v = secondaryReloadDurations.get(i);
+                        normDur[i] = v != null && v > 0 ? v : 0;
+                    }
+                }
+                secondaryReloadDurations = List.of(normDur);
+            } else {
+                secondaryReloadDurations = List.copyOf(secondaryReloadDurations);
+            }
+        }
+
+        public SelfSummary(boolean hasCore, RiggingCoreRules.IdentityStatus identityStatus,
+                           Optional<ResourceLocation> shipId, Optional<ShipSize> shipSize,
+                           Optional<ShipType> shipType, int proficiency, int fuelAmount, int fuelCapacity,
+                           boolean transformed, boolean fireControlActive, long cooldownEndTick,
+                           int weaponOccupied, int equipmentOccupied, int ammunitionOccupied, int cargoOccupied,
+                           ShipStats totalStats, CruiseGear cruiseGear, CombatSnapshot combat,
+                           long serverOverworldTick, RiggingFitEvaluator.OverweightLevel overweightLevel,
+                           byte unfitSlotMask, int quickRepairCount, int damageControlCount,
+                           long damageControlCooldownEndTick, long quickRepairCooldownEndTick,
+                           int quickRepairCooldownTicks, List<Long> secondaryReloadEndTicks) {
+            this(hasCore, identityStatus, shipId, shipSize, shipType, proficiency, fuelAmount, fuelCapacity,
+                    transformed, fireControlActive, cooldownEndTick, weaponOccupied, equipmentOccupied,
+                    ammunitionOccupied, cargoOccupied, totalStats, cruiseGear, combat, serverOverworldTick,
+                    overweightLevel, unfitSlotMask, quickRepairCount, damageControlCount,
+                    damageControlCooldownEndTick, quickRepairCooldownEndTick, quickRepairCooldownTicks,
+                    secondaryReloadEndTicks, ZERO_SECONDARY_DURATIONS);
+        }
+
+        public SelfSummary(boolean hasCore, RiggingCoreRules.IdentityStatus identityStatus,
+                           Optional<ResourceLocation> shipId, Optional<ShipSize> shipSize,
+                           Optional<ShipType> shipType, int proficiency, int fuelAmount, int fuelCapacity,
+                           boolean transformed, boolean fireControlActive, long cooldownEndTick,
+                           int weaponOccupied, int equipmentOccupied, int ammunitionOccupied, int cargoOccupied,
+                           ShipStats totalStats, CruiseGear cruiseGear, CombatSnapshot combat,
+                           long serverOverworldTick, RiggingFitEvaluator.OverweightLevel overweightLevel,
+                           byte unfitSlotMask, int quickRepairCount, int damageControlCount,
+                           long damageControlCooldownEndTick) {
+            this(hasCore, identityStatus, shipId, shipSize, shipType, proficiency, fuelAmount, fuelCapacity,
+                    transformed, fireControlActive, cooldownEndTick, weaponOccupied, equipmentOccupied,
+                    ammunitionOccupied, cargoOccupied, totalStats, cruiseGear, combat, serverOverworldTick,
+                    overweightLevel, unfitSlotMask, quickRepairCount, damageControlCount,
+                    damageControlCooldownEndTick, 0L, 40, ZERO_SECONDARY_RELOADS, ZERO_SECONDARY_DURATIONS);
+        }
+
+        public SelfSummary(boolean hasCore, RiggingCoreRules.IdentityStatus identityStatus,
+                           Optional<ResourceLocation> shipId, Optional<ShipSize> shipSize,
+                           Optional<ShipType> shipType, int proficiency, int fuelAmount, int fuelCapacity,
+                           boolean transformed, boolean fireControlActive, long cooldownEndTick,
+                           int weaponOccupied, int equipmentOccupied, int ammunitionOccupied, int cargoOccupied,
+                           ShipStats totalStats, CruiseGear cruiseGear, CombatSnapshot combat,
+                           long serverOverworldTick) {
+            this(hasCore, identityStatus, shipId, shipSize, shipType, proficiency, fuelAmount, fuelCapacity,
+                    transformed, fireControlActive, cooldownEndTick, weaponOccupied, equipmentOccupied,
+                    ammunitionOccupied, cargoOccupied, totalStats, cruiseGear, combat, serverOverworldTick,
+                    RiggingFitEvaluator.OverweightLevel.NONE, (byte) 0, 0, 0, 0L, 0L, 40,
+                    ZERO_SECONDARY_RELOADS, ZERO_SECONDARY_DURATIONS);
         }
 
         public SelfSummary(boolean hasCore, RiggingCoreRules.IdentityStatus identityStatus,
@@ -208,7 +360,9 @@ public final class PlayerRiggingSummary {
                            ShipStats totalStats, CruiseGear cruiseGear, CombatSnapshot combat) {
             this(hasCore, identityStatus, shipId, shipSize, shipType, proficiency, fuelAmount, fuelCapacity,
                     transformed, fireControlActive, cooldownEndTick, weaponOccupied, equipmentOccupied,
-                    ammunitionOccupied, cargoOccupied, totalStats, cruiseGear, combat, 0L);
+                    ammunitionOccupied, cargoOccupied, totalStats, cruiseGear, combat, 0L,
+                    RiggingFitEvaluator.OverweightLevel.NONE, (byte) 0, 0, 0, 0L, 0L, 40,
+                    ZERO_SECONDARY_RELOADS, ZERO_SECONDARY_DURATIONS);
         }
 
         public SelfSummary(boolean hasCore, RiggingCoreRules.IdentityStatus identityStatus,
@@ -219,20 +373,61 @@ public final class PlayerRiggingSummary {
                            ShipStats totalStats, CruiseGear cruiseGear) {
             this(hasCore, identityStatus, shipId, shipSize, shipType, proficiency, fuelAmount, fuelCapacity,
                     transformed, fireControlActive, cooldownEndTick, weaponOccupied, equipmentOccupied,
-                    ammunitionOccupied, cargoOccupied, totalStats, cruiseGear, CombatSnapshot.EMPTY, 0L);
+                    ammunitionOccupied, cargoOccupied, totalStats, cruiseGear, CombatSnapshot.EMPTY, 0L,
+                    RiggingFitEvaluator.OverweightLevel.NONE, (byte) 0, 0, 0, 0L, 0L, 40,
+                    ZERO_SECONDARY_RELOADS, ZERO_SECONDARY_DURATIONS);
+        }
+
+        public boolean isWeaponSlotUnfit(int slot) {
+            return slot >= 0 && slot < MAX_VISIBLE_WEAPONS && ((unfitSlotMask & (1 << slot)) != 0);
+        }
+
+        public long secondaryReloadEndTick(int slot) {
+            return slot >= 0 && slot < secondaryReloadEndTicks.size() ? secondaryReloadEndTicks.get(slot) : 0L;
+        }
+
+        public int secondaryReloadDurationTicks(int slot) {
+            return slot >= 0 && slot < secondaryReloadDurations.size() ? secondaryReloadDurations.get(slot) : 0;
         }
 
         public static SelfSummary from(PlayerRiggingData data) {
-            return from(data, 0L);
+            return from(data, null, 0L);
         }
 
         public static SelfSummary from(PlayerRiggingData data, long now) {
+            return from(data, null, now);
+        }
+
+        public static SelfSummary from(PlayerRiggingData data, @Nullable Inventory playerInventory, long now) {
             if (data == null || data.isDefaultEmpty()) return EMPTY;
             ItemStack core = data.coreCopy();
+            int quickRepairs = PlayerRiggingSurvivalController.countAvailableConsumable(
+                    core, playerInventory, ModItems.QUICK_REPAIR.get(),
+                    Config.ALLOW_AUTO_QUICK_REPAIR_FROM_INVENTORY_AND_CARGO.get());
+            int damageControls = PlayerRiggingSurvivalController.countAvailableConsumable(
+                    core, playerInventory, ModItems.DAMAGE_CONTROL.get(),
+                    Config.ALLOW_DAMAGE_CONTROL_FROM_PLAYER_INVENTORY.get());
+            int qrCooldownTicks = Math.max(10, Config.QUICK_REPAIR_COOLDOWN_TICKS.get());
+            long qrEnd = data.quickRepairCooldownEndTick() > now ? data.quickRepairCooldownEndTick() : 0L;
+            List<Long> secReloads = new ArrayList<>(PlayerRiggingData.EQUIPMENT_WARMUP_SLOTS);
+            List<Integer> secDurations = new ArrayList<>(PlayerRiggingData.EQUIPMENT_WARMUP_SLOTS);
+            for (int i = 0; i < PlayerRiggingData.EQUIPMENT_WARMUP_SLOTS; i++) {
+                long end = data.secondaryReloadEndTick(i);
+                secReloads.add(end > now ? end : 0L);
+                if (end > now) {
+                    int dur = data.secondaryReloadDurationTicks(i);
+                    secDurations.add(dur > 0 ? dur : (int) Math.max(1L, Math.min(Integer.MAX_VALUE, end - now)));
+                } else {
+                    secDurations.add(0);
+                }
+            }
             if (core.isEmpty()) {
                 return new SelfSummary(false, RiggingCoreRules.IdentityStatus.MISSING, Optional.empty(), Optional.empty(),
                         Optional.empty(), 0, 0, 0, data.transformed(), data.fireControlActive(), data.cooldownEndTick(),
-                        0, 0, 0, 0, ShipStats.ZERO, data.cruiseGear(), CombatSnapshot.EMPTY, now);
+                        0, 0, 0, 0, ShipStats.ZERO, data.cruiseGear(), CombatSnapshot.EMPTY, now,
+                        RiggingFitEvaluator.OverweightLevel.NONE, (byte) 0,
+                        quickRepairs, damageControls, data.damageControlCooldownEndTick(),
+                        qrEnd, qrCooldownTicks, secReloads, secDurations);
             }
             var status = RiggingCoreRules.status(core);
             var identity = core.get(ModDataComponents.RIGGING_IDENTITY);
@@ -248,13 +443,19 @@ public final class PlayerRiggingSummary {
             int equipment = RiggingCoreRules.inventory(core, RiggingRegion.EQUIPMENT).occupiedSlots();
             int ammo = RiggingCoreRules.inventory(core, RiggingRegion.AMMUNITION).occupiedSlots();
             int cargo = RiggingCoreRules.inventory(core, RiggingRegion.CARGO).occupiedSlots();
+            RiggingStatsSnapshot snapshot = data.transformed() && now > 0L
+                    ? data.effectiveSnapshot(now)
+                    : RiggingStatsSnapshot.evaluatePreview(core);
             ShipStats stats = data.transformed() && now > 0L
-                    ? data.effectiveSnapshot(now).effectiveStats()
+                    ? snapshot.effectiveStats()
                     : RiggingStatsCalculator.calculate(core).orElse(ShipStats.ZERO);
             CombatSnapshot combat = CombatSnapshot.from(data, core, now);
             return new SelfSummary(true, status, shipId, shipSize, shipType, proficiency, fuelAmount, fuelCapacity,
                     data.transformed(), data.fireControlActive(), data.cooldownEndTick(),
-                    weapons, equipment, ammo, cargo, stats, data.cruiseGear(), combat, now);
+                    weapons, equipment, ammo, cargo, stats, data.cruiseGear(), combat, now,
+                    snapshot.fitReport().overweightLevel(), snapshot.fitReport().unfitWeaponMask(),
+                    quickRepairs, damageControls, data.damageControlCooldownEndTick(),
+                    qrEnd, qrCooldownTicks, secReloads, secDurations);
         }
     }
 
