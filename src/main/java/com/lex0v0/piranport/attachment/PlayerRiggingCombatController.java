@@ -24,12 +24,14 @@ import com.lex0v0.piranport.registry.ModDamageTypes;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -60,11 +62,27 @@ public final class PlayerRiggingCombatController {
         SKIPPED
     }
 
+    private record ReadySecondary(int slot, WeaponCombatSpec spec) {}
+
     private PlayerRiggingCombatController() {}
 
     // 预留模块 6 雷达/声呐传感器档位入口，0.2.5 默认返回光学 64 格基准。
     public static LockSensorProfile sensorProfile(Player player) {
         return LockSensorProfile.OPTICAL_DEFAULT;
+    }
+
+    // 射控态数字键 1–6 直选可用手动武器槽（若目标槽为空/损坏/非手动武器则拒绝切换）。
+    public static boolean selectSlot(ServerPlayer player, int slot) {
+        if (!canUseFireControl(player) || slot < 0 || slot >= PlayerRiggingData.WEAPON_WARMUP_SLOTS) return false;
+        PlayerRiggingData data = player.getData(ModAttachments.PLAYER_RIGGING);
+        var weaponInv = RiggingCoreRules.inventory(data.internalCore(), RiggingRegion.WEAPONS);
+        if (operationalManualSpec(weaponInv, slot) == null) return false;
+        if (data.selectedWeaponSlot() == slot) return false;
+        data.setSelectedWeaponSlot(slot);
+        data.setRippleNextSlot(slot);
+        player.setData(ModAttachments.PLAYER_RIGGING, data);
+        PlayerRiggingNetworking.syncSelfImmediate(player);
+        return true;
     }
 
     // 射控态滚轮切换可用武器槽（自动跳过空槽、损坏槽与鱼雷/导弹/飞机槽）。
@@ -133,6 +151,10 @@ public final class PlayerRiggingCombatController {
         }
         PlayerRiggingData data = player.getData(ModAttachments.PLAYER_RIGGING);
         if (!data.transformed()) return false;
+        // 射控态下按副炮开关独立切换射控自动近防（省 AA 弹），非射控变身态切换常规哨戒。
+        if (data.fireControlActive()) {
+            return toggleFireControlSecondary(player);
+        }
         boolean next = !data.sentryAutoDefense();
         data.setSentryAutoDefense(next);
         player.setData(ModAttachments.PLAYER_RIGGING, data);
@@ -140,6 +162,19 @@ public final class PlayerRiggingCombatController {
         player.displayClientMessage(Component.translatable(next
                 ? "message.piranport.combat.sentry_on"
                 : "message.piranport.combat.sentry_off"), true);
+        return true;
+    }
+
+    public static boolean toggleFireControlSecondary(ServerPlayer player) {
+        if (!canUseFireControl(player)) return false;
+        PlayerRiggingData data = player.getData(ModAttachments.PLAYER_RIGGING);
+        boolean nextPaused = !data.fireControlSecondaryPaused();
+        data.setFireControlSecondaryPaused(nextPaused);
+        player.setData(ModAttachments.PLAYER_RIGGING, data);
+        PlayerRiggingNetworking.syncSelfImmediate(player);
+        player.displayClientMessage(Component.translatable(nextPaused
+                ? "message.piranport.combat.fc_secondary_off"
+                : "message.piranport.combat.fc_secondary_on"), true);
         return true;
     }
 
@@ -171,8 +206,12 @@ public final class PlayerRiggingCombatController {
         return true;
     }
 
-    // 服务端权威开火入口：按当前选中槽位通道（主炮/深弹）与齐射/轮射模式校验并执行发射。
+    // 服务端权威开火入口：按当前选中槽位通道（主炮/深弹）与齐射/轮射/单射模式校验并执行发射。
     public static boolean requestFire(ServerPlayer player) {
+        return requestFire(player, false, false);
+    }
+
+    public static boolean requestFire(ServerPlayer player, boolean holdRepeat, boolean forceFreeAim) {
         if (!canUseFireControl(player)) return false;
         PlayerRiggingData data = player.getData(ModAttachments.PLAYER_RIGGING);
         var shipOpt = RiggingCoreRules.definition(data.internalCore());
@@ -192,19 +231,20 @@ public final class PlayerRiggingCombatController {
 
         Vec3 fallbackAim = resolveFreeAimPoint(player);
         ShellType shellType = data.selectedShellType();
-        boolean allowFcs = !depthChannel && data.lockState().hasLock() && data.lockState().lineOfSightValid();
+        boolean allowFcs = !forceFreeAim && !depthChannel && data.lockState().hasLock() && data.lockState().lineOfSightValid();
 
         if (data.fireMode() == FireMode.SINGLE) {
-            return fireSingle(player, data, ship, now, selectedSlot, shellType, fallbackAim, allowFcs);
+            return fireSingle(player, data, ship, now, selectedSlot, shellType, fallbackAim, allowFcs, holdRepeat);
         }
         if (data.fireMode() == FireMode.RIPPLE) {
-            return fireRipple(player, data, ship, now, channelSlots, selectedSlot, shellType, fallbackAim, allowFcs);
+            return fireRipple(player, data, ship, now, channelSlots, selectedSlot, shellType, fallbackAim, allowFcs, holdRepeat);
         }
-        return fireSalvo(player, data, ship, now, channelSlots, shellType, fallbackAim, allowFcs);
+        return fireSalvo(player, data, ship, now, channelSlots, shellType, fallbackAim, allowFcs, holdRepeat);
     }
 
     private static boolean fireSingle(ServerPlayer player, PlayerRiggingData data, ShipDefinition ship, long now,
-                                      int selectedSlot, ShellType shellType, Vec3 fallbackAim, boolean allowFcs) {
+                                      int selectedSlot, ShellType shellType, Vec3 fallbackAim,
+                                      boolean allowFcs, boolean holdRepeat) {
         if (data.warmupEndTick(RiggingRegion.WEAPONS, selectedSlot) > now) return false;
         if (data.weaponReloadEndTick(selectedSlot) > now) return false;
         ShotOutcome outcome = executeSingleSlotShot(player, data, ship, now, selectedSlot, shellType, fallbackAim, allowFcs);
@@ -213,16 +253,19 @@ public final class PlayerRiggingCombatController {
             PlayerRiggingNetworking.syncSelfImmediate(player);
             return true;
         }
-        if (outcome == ShotOutcome.NO_AMMO) {
-            player.displayClientMessage(Component.translatable("message.piranport.combat.no_ammo"), true);
-        } else if (outcome == ShotOutcome.BLOCKED) {
-            player.displayClientMessage(Component.translatable("message.piranport.combat.solution_blocked"), true);
+        if (!holdRepeat) {
+            if (outcome == ShotOutcome.NO_AMMO) {
+                player.displayClientMessage(Component.translatable("message.piranport.combat.no_ammo"), true);
+            } else if (outcome == ShotOutcome.BLOCKED) {
+                player.displayClientMessage(Component.translatable("message.piranport.combat.solution_blocked"), true);
+            }
         }
         return false;
     }
 
     private static boolean fireSalvo(ServerPlayer player, PlayerRiggingData data, ShipDefinition ship, long now,
-                                     List<Integer> channelSlots, ShellType shellType, Vec3 fallbackAim, boolean allowFcs) {
+                                     List<Integer> channelSlots, ShellType shellType, Vec3 fallbackAim,
+                                     boolean allowFcs, boolean holdRepeat) {
         boolean firedAny = false;
         boolean sawNoAmmo = false;
         boolean sawBlocked = false;
@@ -255,10 +298,12 @@ public final class PlayerRiggingCombatController {
             PlayerRiggingNetworking.syncSelfImmediate(player);
             return true;
         }
-        if (sawNoAmmo) {
-            player.displayClientMessage(Component.translatable("message.piranport.combat.no_ammo"), true);
-        } else if (sawBlocked) {
-            player.displayClientMessage(Component.translatable("message.piranport.combat.solution_blocked"), true);
+        if (!holdRepeat) {
+            if (sawNoAmmo) {
+                player.displayClientMessage(Component.translatable("message.piranport.combat.no_ammo"), true);
+            } else if (sawBlocked) {
+                player.displayClientMessage(Component.translatable("message.piranport.combat.solution_blocked"), true);
+            }
         }
         return false;
     }
@@ -266,7 +311,7 @@ public final class PlayerRiggingCombatController {
     // 轮射模式：优先从当前选中槽开火，击发后选中高亮框自动步进到同通道下一门炮，保证所见即所得。
     private static boolean fireRipple(ServerPlayer player, PlayerRiggingData data, ShipDefinition ship, long now,
                                       List<Integer> channelSlots, int selectedSlot, ShellType shellType,
-                                      Vec3 fallbackAim, boolean allowFcs) {
+                                      Vec3 fallbackAim, boolean allowFcs, boolean holdRepeat) {
         int size = channelSlots.size();
         int startIdx = channelSlots.indexOf(selectedSlot);
         if (startIdx < 0) startIdx = 0;
@@ -291,10 +336,12 @@ public final class PlayerRiggingCombatController {
                 sawBlocked = true;
             }
         }
-        if (sawNoAmmo) {
-            player.displayClientMessage(Component.translatable("message.piranport.combat.no_ammo"), true);
-        } else if (sawBlocked) {
-            player.displayClientMessage(Component.translatable("message.piranport.combat.solution_blocked"), true);
+        if (!holdRepeat) {
+            if (sawNoAmmo) {
+                player.displayClientMessage(Component.translatable("message.piranport.combat.no_ammo"), true);
+            } else if (sawBlocked) {
+                player.displayClientMessage(Component.translatable("message.piranport.combat.solution_blocked"), true);
+            }
         }
         return false;
     }
@@ -319,9 +366,22 @@ public final class PlayerRiggingCombatController {
             if (data.lockState().tickServer(player, sensorProfile(player))) {
                 dirty = true;
             }
-        } else if (data.lockState().hasLock()) {
-            data.lockState().clear();
-            dirty = true;
+            if ((now & 1L) == 0L) {
+                byte nextMask = computeSlotBlockedMask(player, data, ship);
+                if (nextMask != data.slotBlockedMask()) {
+                    data.setSlotBlockedMask(nextMask);
+                    dirty = true;
+                }
+            }
+        } else {
+            if (data.lockState().hasLock()) {
+                data.lockState().clear();
+                dirty = true;
+            }
+            if (data.slotBlockedMask() != 0) {
+                data.setSlotBlockedMask((byte) 0);
+                dirty = true;
+            }
         }
 
         var queue = data.pendingSalvoShots();
@@ -339,9 +399,9 @@ public final class PlayerRiggingCombatController {
             }
         }
 
-        boolean autoDefenseActive = data.fireControlActive()
-                || data.sentryAutoDefense()
-                || Config.ALLOW_SECONDARY_SENTRY_IN_NORMAL_FORM.get();
+        boolean autoDefenseActive = (data.fireControlActive() && !data.fireControlSecondaryPaused())
+                || (!data.fireControlActive() && (data.sentryAutoDefense()
+                || Config.ALLOW_SECONDARY_SENTRY_IN_NORMAL_FORM.get()));
         if (autoDefenseActive) {
             int counter = data.secondaryScanCounter() + 1;
             if (counter >= SECONDARY_SCAN_INTERVAL_TICKS) {
@@ -430,7 +490,7 @@ public final class PlayerRiggingCombatController {
                         }
                         muzzlePos = checkPose.worldPos();
                     }
-                    if (isLowArcBlocked(player, muzzlePos, targetCenter, solved.launchDirection(),
+                    if (isLowArcBlocked(player, muzzlePos, solved.aimPoint(), solved.launchDirection(),
                             spec.muzzleSpeed(), spec.gravity(), solved.flightTicks())) {
                         return ShotOutcome.BLOCKED;
                     }
@@ -488,13 +548,53 @@ public final class PlayerRiggingCombatController {
         return ShotOutcome.FIRED;
     }
 
-    // 设备栏副炮自动近防：批处理索敌，仅打视线内敌对生物（优先空中），严格只耗防空弹 AA。
+    // 预判锁定态下各主炮槽是否因射界超限或低伸遮挡无法击发，用于 HUD 提前标灰提示。
+    private static byte computeSlotBlockedMask(ServerPlayer player, PlayerRiggingData data, ShipDefinition ship) {
+        if (!data.lockState().hasLock() || !data.lockState().lineOfSightValid()) return 0;
+        Entity locked = player.serverLevel().getEntity(data.lockState().targetUuid());
+        if (!(locked instanceof LivingEntity living) || !living.isAlive()) return 0;
+        Vec3 targetCenter = living.getBoundingBox().getCenter();
+        Vec3 targetVel = data.lockState().smoothedVelocity();
+        var weaponInv = RiggingCoreRules.inventory(data.internalCore(), RiggingRegion.WEAPONS);
+        int slots = Math.min(PlayerRiggingData.WEAPON_WARMUP_SLOTS, weaponInv.getSlots());
+        int mask = 0;
+        for (int slot = 0; slot < slots; slot++) {
+            WeaponCombatSpec spec = operationalManualSpec(weaponInv, slot);
+            if (spec == null || !spec.isMainGun()) continue;
+            MuzzleResolver.MuzzlePose basePose = MuzzleResolver.resolve(player, ship, slot, 1.0F);
+            Vec3 muzzlePos = basePose.worldPos();
+            BallisticFcsSolver.SolveResult solved = BallisticFcsSolver.solveLowArcLead(
+                    muzzlePos, targetCenter, targetVel, spec.muzzleSpeed(), spec.gravity());
+            boolean blocked = !solved.solvable();
+            if (!blocked) {
+                var slotOpt = com.lex0v0.piranport.domain.rigging.RiggingMountLayout.slotFor(ship, slot);
+                if (slotOpt.isPresent()) {
+                    MuzzleResolver.MuzzlePose check = MuzzleResolver.resolveFromValues(
+                            player.position(), player.yBodyRot, player.isCrouching(), solved.launchDirection(), slotOpt.get());
+                    if (!check.withinTraverseLimits()) {
+                        blocked = true;
+                    } else {
+                        muzzlePos = check.worldPos();
+                    }
+                }
+            }
+            if (!blocked && isLowArcBlocked(player, muzzlePos, solved.aimPoint(), solved.launchDirection(),
+                    spec.muzzleSpeed(), spec.gravity(), solved.flightTicks())) {
+                blocked = true;
+            }
+            if (blocked) {
+                mask |= (1 << slot);
+            }
+        }
+        return (byte) mask;
+    }
+
+    // 设备栏副炮自动近防：各门副炮按自身规格独立判弹并发击发，接入目标移动提前量与侧舷炮口火焰粒子，严格只耗防空弹 AA。
     private static boolean tickSecondaryAutoDefense(ServerPlayer player, PlayerRiggingData data, long now) {
         ItemStack core = data.internalCore();
         var equipInv = RiggingCoreRules.inventory(core, RiggingRegion.EQUIPMENT);
         int eqSlots = Math.min(PlayerRiggingData.EQUIPMENT_WARMUP_SLOTS, equipInv.getSlots());
-        List<Integer> readySecondarySlots = new ArrayList<>(2);
-        WeaponCombatSpec secondarySpec = null;
+        List<ReadySecondary> readySecondaries = new ArrayList<>(eqSlots);
         for (int i = 0; i < eqSlots; i++) {
             if (data.warmupEndTick(RiggingRegion.EQUIPMENT, i) > now) continue;
             if (data.secondaryReloadEndTick(i) > now) continue;
@@ -502,41 +602,56 @@ public final class PlayerRiggingCombatController {
             if (!equipInv.isItemValid(i, stack) || !EquipmentRules.operational(stack)) continue;
             var specOpt = EquipmentRules.definition(stack).flatMap(def -> WeaponCombatCatalog.find(def.id()));
             if (specOpt.isPresent() && specOpt.get().isSecondary()) {
-                readySecondarySlots.add(i);
-                secondarySpec = specOpt.get();
+                readySecondaries.add(new ReadySecondary(i, specOpt.get()));
             }
         }
-        if (readySecondarySlots.isEmpty() || secondarySpec == null) return false;
-
-        boolean creative = player.isCreative();
-        if (!creative && countAmmo(core, AmmunitionType.ANTI_AIRCRAFT_SHELL) < secondarySpec.ammoCostPerShot()) {
-            return false;
-        }
+        if (readySecondaries.isEmpty()) return false;
 
         LivingEntity target = findSecondaryTarget(player);
         if (target == null) return false;
 
-        int eqSlot = readySecondarySlots.get(0);
-        Vec3 origin = player.getEyePosition().add(0.0, -0.2, 0.0);
-        Vec3 targetCenter = target.getBoundingBox().getCenter();
-        BallisticFcsSolver.SolveResult solved = BallisticFcsSolver.solveLowArcStatic(
-                origin, targetCenter, secondarySpec.muzzleSpeed(), secondarySpec.gravity());
-        Vec3 dir = solved.solvable() ? solved.launchDirection() : targetCenter.subtract(origin).normalize();
-        Vec3 finalDir = BallisticFcsSolver.applyAngularDispersion(dir, secondarySpec.lockedSigmaDeg(), DISPERSION_RANDOM);
-
+        boolean creative = player.isCreative();
         ServerLevel level = player.serverLevel();
-        NavalShellEntity shell = NavalShellEntity.create(level, player, origin, finalDir, secondarySpec, ShellType.AA);
-        if (!level.addFreshEntity(shell)) return false;
+        Vec3 targetCenter = target.getBoundingBox().getCenter();
+        Vec3 targetVel = target.getDeltaMovement();
+        float bodyRad = player.yBodyRot * Mth.DEG_TO_RAD;
+        double rightX = -Mth.cos(bodyRad);
+        double rightZ = -Mth.sin(bodyRad);
+        boolean firedAny = false;
 
-        if (!creative) {
-            consumeAmmo(core, AmmunitionType.ANTI_AIRCRAFT_SHELL, secondarySpec.ammoCostPerShot());
-            ItemStack updated = equipInv.getStackInSlot(eqSlot).copy();
-            EquipmentRules.damage(updated, secondarySpec.durabilityCost());
-            equipInv.setStackInSlot(eqSlot, updated);
+        for (ReadySecondary ready : readySecondaries) {
+            WeaponCombatSpec spec = ready.spec();
+            if (!creative && countAmmo(core, AmmunitionType.ANTI_AIRCRAFT_SHELL) < spec.ammoCostPerShot()) {
+                continue;
+            }
+            double sideSign = (ready.slot() & 1) == 0 ? 1.0 : -1.0;
+            Vec3 eye = player.getEyePosition();
+            Vec3 candidateOrigin = eye.add(rightX * 0.65 * sideSign, -0.35, rightZ * 0.65 * sideSign);
+            // 贴墙时若侧舷出膛点落入方块内，自动回退至胸口中轴防止近防弹贴脸炸墙。
+            HitResult sideClip = level.clip(new ClipContext(
+                    eye, candidateOrigin, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+            Vec3 origin = sideClip.getType() == HitResult.Type.BLOCK ? eye.add(0.0, -0.25, 0.0) : candidateOrigin;
+            BallisticFcsSolver.SolveResult solved = BallisticFcsSolver.solveLowArcLead(
+                    origin, targetCenter, targetVel, spec.muzzleSpeed(), spec.gravity());
+            Vec3 dir = solved.solvable() ? solved.launchDirection() : targetCenter.subtract(origin).normalize();
+            Vec3 finalDir = BallisticFcsSolver.applyAngularDispersion(dir, spec.lockedSigmaDeg(), DISPERSION_RANDOM);
+
+            NavalShellEntity shell = NavalShellEntity.create(level, player, origin, finalDir, spec, ShellType.AA);
+            if (!level.addFreshEntity(shell)) continue;
+
+            if (!creative) {
+                consumeAmmo(core, AmmunitionType.ANTI_AIRCRAFT_SHELL, spec.ammoCostPerShot());
+                ItemStack updated = equipInv.getStackInSlot(ready.slot()).copy();
+                EquipmentRules.damage(updated, spec.durabilityCost());
+                equipInv.setStackInSlot(ready.slot(), updated);
+            }
+            data.setSecondaryReloadEndTick(ready.slot(), now + spec.reloadTicks());
+            level.sendParticles(ParticleTypes.FLAME, origin.x, origin.y, origin.z, 3, 0.08, 0.08, 0.08, 0.03);
+            level.sendParticles(ParticleTypes.SMOKE, origin.x, origin.y, origin.z, 2, 0.08, 0.08, 0.08, 0.02);
+            level.playSound(null, origin.x, origin.y, origin.z, SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.PLAYERS, 0.6F, 1.5F);
+            firedAny = true;
         }
-        data.setSecondaryReloadEndTick(eqSlot, now + secondarySpec.reloadTicks());
-        level.playSound(null, origin.x, origin.y, origin.z, SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.PLAYERS, 0.65F, 1.5F);
-        return true;
+        return firedAny;
     }
 
     private static @Nullable LivingEntity findSecondaryTarget(ServerPlayer player) {

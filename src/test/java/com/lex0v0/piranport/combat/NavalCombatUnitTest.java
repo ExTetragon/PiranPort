@@ -2,18 +2,27 @@ package com.lex0v0.piranport.combat;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.lex0v0.piranport.PiranPort;
+import com.lex0v0.piranport.attachment.PlayerRiggingSummary;
+import com.lex0v0.piranport.client.ClientRiggingCache;
+import com.lex0v0.piranport.client.gui.CombatHudProjection;
 import com.lex0v0.piranport.domain.ammunition.AmmunitionType;
 import com.lex0v0.piranport.domain.combat.BallisticFcsSolver;
+import com.lex0v0.piranport.domain.combat.FireMode;
 import com.lex0v0.piranport.domain.combat.LockSensorProfile;
+import com.lex0v0.piranport.domain.combat.LockStatus;
 import com.lex0v0.piranport.domain.combat.ShellType;
 import com.lex0v0.piranport.domain.combat.WeaponCombatCatalog;
 import com.lex0v0.piranport.domain.combat.WeaponCombatSpec;
+import com.lex0v0.piranport.network.payload.RiggingHitFeedbackPayload;
 import java.util.Random;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
 import org.junit.jupiter.api.Test;
 
 // 模块 5 纯数学与领域单元测试：覆盖离散低伸抛物线精度、移动提前量、截断散布、混装累积锁定进度与武器梯度目录。
@@ -104,6 +113,61 @@ final class NavalCombatUnitTest {
         assertEquals(AmmunitionType.DEPTH_CHARGE, WeaponCombatCatalog.find(HEDGEHOG).orElseThrow().requiredAmmo(ShellType.HE));
         assertEquals(BallisticFcsSolver.HitTier.HIGH, BallisticFcsSolver.estimateHitTier(15.0, 0.5F, 2.0F, false));
         assertEquals(BallisticFcsSolver.HitTier.LOW, BallisticFcsSolver.estimateHitTier(64.0, 2.0F, 0.0F, false));
+    }
+
+    @Test
+    void crossDimensionHudClockCalibrationAndSlotBlockedMask() {
+        try {
+            ClientRiggingCache.clear();
+            var combat = new PlayerRiggingSummary.CombatSnapshot(
+                    0, ShellType.HE, FireMode.SALVO, false, true, (byte) 0b001010,
+                    12, 2, 4, java.util.List.of(0L, 0L, 0L, 0L, 0L, 0L),
+                    -1, 0, LockStatus.TRACKING);
+            assertFalse(combat.isSlotBlocked(0));
+            assertTrue(combat.isSlotBlocked(1));
+            assertFalse(combat.isSlotBlocked(2));
+            assertTrue(combat.isSlotBlocked(3));
+            assertFalse(combat.isSlotBlocked(-1));
+            assertFalse(combat.isSlotBlocked(6));
+
+            // 主世界刻 100000，客户端在下界本地刻仅 400 -> 校准后应跟随主世界刻零漂移。
+            var summary = new PlayerRiggingSummary.SelfSummary(
+                    false, com.lex0v0.piranport.item.rigging.RiggingCoreRules.IdentityStatus.MISSING,
+                    java.util.Optional.empty(), java.util.Optional.empty(), java.util.Optional.empty(),
+                    0, 0, 0, false, false, 0L, 0, 0, 0, 0,
+                    com.lex0v0.piranport.domain.ship.ShipStats.ZERO,
+                    com.lex0v0.piranport.attachment.CruiseGear.IDLE, combat, 100_000L);
+            ClientRiggingCache.updateSelfWithLocalClock(summary, 400L);
+            assertEquals(100_000L, ClientRiggingCache.calibratedOverworldTick(400L));
+            assertEquals(100_025L, ClientRiggingCache.calibratedOverworldTick(425L));
+        } finally {
+            ClientRiggingCache.clear();
+        }
+    }
+
+    @Test
+    void hudProjectionRejectsBehindCameraAndPrioritizesKillHitmarker() {
+        try {
+            CombatHudProjection.clear();
+            Matrix4f view = new Matrix4f().identity();
+            Matrix4f proj = new Matrix4f().perspective((float) Math.toRadians(70.0), 16.0F / 9.0F, 0.05F, 256.0F);
+            CombatHudProjection.updateCamera(view, proj, new Vec3(0.0, 64.0, 0.0));
+
+            // 相机默认朝 -Z：前方点投影至屏幕正中，背后点必须被剔除防倒影。
+            var front = CombatHudProjection.project(new Vec3(0.0, 64.0, -20.0), 480, 270);
+            assertNotNull(front);
+            assertEquals(240.0F, front.x(), 0.5F);
+            assertEquals(135.0F, front.y(), 0.5F);
+            assertNull(CombatHudProjection.project(new Vec3(0.0, 64.0, 20.0), 480, 270));
+
+            // 齐射同刻命中优先保留击沉红标并在 6 tick 后自然消退。
+            CombatHudProjection.recordHit(RiggingHitFeedbackPayload.HIT_KILL, 100L);
+            CombatHudProjection.recordHit(RiggingHitFeedbackPayload.HIT_NORMAL, 101L);
+            assertEquals(RiggingHitFeedbackPayload.HIT_KILL, CombatHudProjection.activeHitKind(102L));
+            assertEquals(-1, CombatHudProjection.activeHitKind(108L));
+        } finally {
+            CombatHudProjection.clear();
+        }
     }
 
     private static double distancePointToSegment(Vec3 p, Vec3 a, Vec3 b) {

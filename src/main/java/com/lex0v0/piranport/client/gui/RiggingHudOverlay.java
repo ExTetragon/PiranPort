@@ -1,6 +1,8 @@
 package com.lex0v0.piranport.client.gui;
 
+import com.lex0v0.piranport.Config;
 import com.lex0v0.piranport.attachment.CruiseGear;
+import com.lex0v0.piranport.attachment.MuzzleResolver;
 import com.lex0v0.piranport.attachment.PlayerRiggingSummary;
 import com.lex0v0.piranport.client.ClientRiggingCache;
 import com.lex0v0.piranport.client.event.ModClientEvents;
@@ -11,9 +13,11 @@ import com.lex0v0.piranport.domain.combat.LockStatus;
 import com.lex0v0.piranport.domain.combat.ShellType;
 import com.lex0v0.piranport.domain.combat.WeaponCombatCatalog;
 import com.lex0v0.piranport.domain.combat.WeaponCombatSpec;
+import com.lex0v0.piranport.domain.ship.ShipDefinition;
 import com.lex0v0.piranport.domain.ship.ShipDefinitions;
 import com.lex0v0.piranport.item.RiggingCoreItem;
 import com.lex0v0.piranport.item.rigging.RiggingCoreRules;
+import com.lex0v0.piranport.network.payload.RiggingHitFeedbackPayload;
 import com.mojang.blaze3d.platform.InputConstants;
 import java.util.Optional;
 import net.minecraft.client.DeltaTracker;
@@ -23,7 +27,11 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import org.lwjgl.glfw.GLFW;
 
 // 轻量舰娘状态与战斗 HUD：左上角显示油量/姿态/射控模式与实时快捷键提示、装填条与火控锁定读数，避开原版血条与快捷栏。
@@ -41,16 +49,26 @@ public final class RiggingHudOverlay {
     private static final int TEXT_MUTED = ManufacturingGuiStyle.MUTED;
     private static final int TEXT_GOLD = 0xffe4b949;
     private static final int TEXT_AMBER = 0xfff0a030;
+    private static final int TEXT_OFF_ANGLE = 0xffc87dff;
     private static final int TEXT_CYAN = 0xff78d8ff;
     private static final int TEXT_GREEN = 0xff7be08a;
+    private static final int SLOT_BLOCKED_BG = 0xff3b1418;
+    private static final int SLOT_BLOCKED_FILL = 0xffc94a4a;
+    private static final int DEPTH_CHARGE_PREDICT_STEPS = 60;
 
     private RiggingHudOverlay() {}
 
     public static void render(GuiGraphics g, DeltaTracker deltaTracker) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.options.hideGui || mc.player == null || mc.player.isSpectator() || mc.level == null) return;
+        long localNow = mc.level.getGameTime();
+        if (mc.screen == null) {
+            renderHitmarker(g, mc, localNow);
+        }
+
         PlayerRiggingSummary.SelfSummary self = ClientRiggingCache.self();
-        long now = mc.level.getGameTime();
+        // 使用主世界校准刻比对冷却/装填戳，避免进入下界/末地时 HUD 倒计时漂移。
+        long now = ClientRiggingCache.calibratedOverworldTick(localNow);
         long remainingCd = Math.max(0L, self.cooldownEndTick() - now);
         boolean showPanel = self.transformed() || (self.hasCore() && remainingCd > 0L);
         if (!showPanel) return;
@@ -93,27 +111,47 @@ public final class RiggingHudOverlay {
         // 第二行：横向带刻度暖金燃油条。
         ManufacturingGuiStyle.horizontalFuel(g, HUD_X + 5, HUD_Y + 15, HUD_W - 10, 9, self.fuelAmount(), self.fuelCapacity());
 
-        // 第三行：当前航行油耗档位（左）+ 燃油数值与冷却提示（右）。
-        if (self.transformed()) {
-            CruiseGear gear = self.cruiseGear();
-            Component gearText = Component.translatable("hud.piranport.rigging.gear." + gear.name().toLowerCase(java.util.Locale.ROOT));
-            int gearColor = gear == CruiseGear.SPRINT ? TEXT_GOLD : gear == CruiseGear.CRUISE ? TEXT_CYAN : TEXT_MUTED;
-            g.drawString(font, gearText, HUD_X + 5, HUD_Y + 26, gearColor, false);
-        } else if (remainingCd > 0L) {
-            int sec = (int) Math.ceil(remainingCd / 20.0);
-            g.drawString(font, Component.translatable("hud.piranport.rigging.cooldown", sec), HUD_X + 5, HUD_Y + 26, TEXT_MUTED, false);
-        }
+        // 第三行：当前航行油耗档位与副炮/哨戒徽标（左）+ 燃油数值与冷却提示（右）。
         String fuelStr = self.fuelAmount() + " / " + self.fuelCapacity() + " mB";
         if (self.transformed() && remainingCd > 0L) {
             int sec = (int) Math.ceil(remainingCd / 20.0);
             fuelStr = "CD " + sec + "s  " + self.fuelAmount() + " mB";
         }
-        g.drawString(font, fuelStr, HUD_X + HUD_W - 5 - font.width(fuelStr), HUD_Y + 26, lowFuel ? BORDER_LOW_FUEL : TEXT_WHITE, false);
+        int fuelW = font.width(fuelStr);
+        if (self.transformed()) {
+            CruiseGear gear = self.cruiseGear();
+            Component gearText = Component.translatable("hud.piranport.rigging.gear." + gear.name().toLowerCase(java.util.Locale.ROOT));
+            int gearColor = gear == CruiseGear.SPRINT ? TEXT_GOLD : gear == CruiseGear.CRUISE ? TEXT_CYAN : TEXT_MUTED;
+            String gearStr = gearText.getString();
+            g.drawString(font, gearStr, HUD_X + 5, HUD_Y + 26, gearColor, false);
+            int nextX = HUD_X + 5 + font.width(gearStr) + 4;
+            int maxTagRight = HUD_X + HUD_W - 8 - fuelW;
+            if (self.fireControlActive()) {
+                boolean paused = self.combat().fireControlSecondaryPaused();
+                String secStr = Component.translatable(paused
+                        ? "hud.piranport.combat.secondary_off"
+                        : "hud.piranport.combat.secondary_on").getString();
+                if (nextX + font.width(secStr) <= maxTagRight) {
+                    g.drawString(font, secStr, nextX, HUD_Y + 26, paused ? TEXT_AMBER : TEXT_GREEN, false);
+                }
+            } else if (self.combat().sentryEnabled() || Config.ALLOW_SECONDARY_SENTRY_IN_NORMAL_FORM.get()) {
+                String sentryStr = Component.translatable("hud.piranport.combat.sentry_badge").getString();
+                if (nextX + font.width(sentryStr) <= maxTagRight) {
+                    g.drawString(font, sentryStr, nextX, HUD_Y + 26, TEXT_GREEN, false);
+                }
+            }
+        } else if (remainingCd > 0L) {
+            int sec = (int) Math.ceil(remainingCd / 20.0);
+            g.drawString(font, Component.translatable("hud.piranport.rigging.cooldown", sec), HUD_X + 5, HUD_Y + 26, TEXT_MUTED, false);
+        }
+        g.drawString(font, fuelStr, HUD_X + HUD_W - 5 - fuelW, HUD_Y + 26, lowFuel ? BORDER_LOW_FUEL : TEXT_WHITE, false);
 
-        // 射控态武器通道、弹种余量、装填条与火控锁定读数。
+        // 射控态武器通道、弹种余量、装填条、火控锁定读数与 3D->HUD 空间投影标记。
         if (self.fireControlActive()) {
             renderCombatPanel(g, mc, font, self, now);
             if (mc.screen == null) {
+                float partialTick = deltaTracker.getGameTimeDeltaPartialTick(true);
+                renderWorldProjectedMarkers(g, mc, font, self, partialTick);
                 renderCrosshairBrackets(g, mc, self.combat());
             }
         }
@@ -167,17 +205,20 @@ public final class RiggingHudOverlay {
             boolean selected = i == combat.selectedSlot();
             boolean inSalvoChannel = salvoHighlight && spec != null
                     && (depthChannel ? spec.isDepthCharge() : spec.isMainGun());
-            g.fill(sx, barY, sx + slotW, barY + 6, 0xff091622);
+            boolean blocked = spec != null && combat.isSlotBlocked(i);
+            g.fill(sx, barY, sx + slotW, barY + 6, blocked ? SLOT_BLOCKED_BG : 0xff091622);
             if (spec != null) {
                 long end = combat.reloadEndTick(i);
                 float ratio = end <= now ? 1.0F : 1.0F - Math.clamp((float) (end - now) / Math.max(1, spec.reloadTicks()), 0.0F, 1.0F);
                 int fillW = Math.round((slotW - 2) * ratio);
-                int fillColor = end <= now ? (spec.isDepthCharge() ? 0xff49c6e4 : TEXT_CYAN) : TEXT_GOLD;
+                int fillColor = blocked
+                        ? SLOT_BLOCKED_FILL
+                        : (end <= now ? (spec.isDepthCharge() ? 0xff49c6e4 : TEXT_CYAN) : TEXT_GOLD);
                 if (fillW > 0) {
                     g.fill(sx + 1, barY + 1, sx + 1 + fillW, barY + 5, fillColor);
                 }
             }
-            int frameColor = selected ? TEXT_GOLD : inSalvoChannel ? BORDER_CHANNEL : BORDER_NORMAL;
+            int frameColor = selected ? TEXT_GOLD : blocked ? BORDER_LOW_FUEL : inSalvoChannel ? BORDER_CHANNEL : BORDER_NORMAL;
             ManufacturingGuiStyle.outline(g, sx, barY, slotW, 6, frameColor);
         }
 
@@ -193,7 +234,7 @@ public final class RiggingHudOverlay {
             String clipped = font.width(targetName) <= maxTargetW ? targetName
                     : font.plainSubstrByWidth(targetName, Math.max(0, maxTargetW - font.width("…"))) + "…";
             int targetColor = lockStatus == LockStatus.TRACKING ? TEXT_GOLD
-                    : lockStatus == LockStatus.OFF_ANGLE ? TEXT_AMBER : BORDER_LOW_FUEL;
+                    : lockStatus == LockStatus.OFF_ANGLE ? TEXT_OFF_ANGLE : BORDER_LOW_FUEL;
             g.drawString(font, clipped, HUD_X + 5, panelY + 25, targetColor, false);
             g.drawString(font, distStr, HUD_X + HUD_W - 5 - distW, panelY + 25, TEXT_WHITE, false);
 
@@ -207,7 +248,7 @@ public final class RiggingHudOverlay {
             int filled = Math.round((convW - 2) * progress);
             if (filled > 0) {
                 int barColor = lockStatus == LockStatus.OCCLUDED ? BORDER_LOW_FUEL
-                        : lockStatus == LockStatus.OFF_ANGLE ? TEXT_AMBER
+                        : lockStatus == LockStatus.OFF_ANGLE ? TEXT_OFF_ANGLE
                         : (progress >= 0.99F ? TEXT_GREEN : TEXT_GOLD);
                 g.fill(HUD_X + 6, convY + 1, HUD_X + 6 + filled, convY + 3, barColor);
             }
@@ -220,7 +261,7 @@ public final class RiggingHudOverlay {
                 statusColor = BORDER_LOW_FUEL;
             } else if (lockStatus == LockStatus.OFF_ANGLE) {
                 statusText = Component.translatable("hud.piranport.combat.lock_off_angle");
-                statusColor = TEXT_AMBER;
+                statusColor = TEXT_OFF_ANGLE;
             } else if (refSpec != null) {
                 float sigma = refSpec.effectiveSigmaDeg(combat.accumulatedLockTicks(), LockSensorProfile.OPTICAL_DEFAULT, 1.0F);
                 var tier = BallisticFcsSolver.estimateHitTier(dist, sigma, refSpec.heSplashRadius(), combat.selectedShell() == ShellType.HE);
@@ -259,7 +300,7 @@ public final class RiggingHudOverlay {
         } else if (combat.lockStatus() == LockStatus.OCCLUDED) {
             c = 0xeed9534f;
         } else if (combat.lockStatus() == LockStatus.OFF_ANGLE) {
-            c = 0xeef0a030;
+            c = 0xeec87dff;
         } else {
             c = 0xee7be08a;
         }
@@ -272,6 +313,145 @@ public final class RiggingHudOverlay {
         g.fill(cx - r, cy + r - len + 1, cx - r + 1, cy + r + 1, c);
         g.fill(cx + r - len + 1, cy + r, cx + r + 1, cy + r + 1, c);
         g.fill(cx + r, cy + r - len + 1, cx + r + 1, cy + r + 1, c);
+    }
+
+    // 3D->HUD 空间投影标尺：锁定目标菱形框 + 移动提前点 + 深弹落水预测环（零粒子污染、兼容光影）。
+    private static void renderWorldProjectedMarkers(GuiGraphics g, Minecraft mc, Font font,
+                                                    PlayerRiggingSummary.SelfSummary self, float partialTick) {
+        int guiW = mc.getWindow().getGuiScaledWidth();
+        int guiH = mc.getWindow().getGuiScaledHeight();
+        var combat = self.combat();
+        var appearance = ClientRiggingCache.appearance(mc.player.getId());
+        WeaponCombatSpec selectedSpec = resolveSlotSpec(appearance, combat.selectedSlot());
+
+        // 1. 锁定目标 3D 菱形框与移动提前量点。
+        Entity locked = combat.lockedEntityId() >= 0 && mc.level != null
+                ? mc.level.getEntity(combat.lockedEntityId()) : null;
+        if (locked != null && locked.isAlive()) {
+            Vec3 center = locked.getPosition(partialTick).add(0.0, locked.getBbHeight() * 0.5, 0.0);
+            CombatHudProjection.ScreenPos pos = CombatHudProjection.project(center, guiW, guiH);
+            if (pos != null) {
+                WeaponCombatSpec refSpec = selectedSpec != null && selectedSpec.isMainGun()
+                        ? selectedSpec : firstMainGun(appearance);
+                float progress = refSpec != null
+                        ? refSpec.lockProgress(combat.accumulatedLockTicks(), LockSensorProfile.OPTICAL_DEFAULT)
+                        : 1.0F;
+                LockStatus status = combat.lockStatus();
+                int diamondColor = status == LockStatus.OCCLUDED ? 0xeee64e4e
+                        : status == LockStatus.OFF_ANGLE ? 0xeec87dff
+                        : (progress >= 0.99F ? 0xee7be08a : 0xeef2cf4e);
+                int ix = Math.round(pos.x());
+                int iy = Math.round(pos.y());
+                drawDiamond(g, ix, iy, 8, diamondColor, status == LockStatus.OFF_ANGLE);
+                double dist = mc.player.getEyePosition(partialTick).distanceTo(center);
+                String distStr = Math.round(dist) + "m";
+                g.drawString(font, distStr, ix - font.width(distStr) / 2, iy + 11, diamondColor, true);
+
+                // 跟踪且目标移动时叠加低伸提前量小圆点（使用客户端逐刻位置差避免非玩家 Mob deltaMovement 为零）。
+                if (status == LockStatus.TRACKING && refSpec != null) {
+                    Vec3 obsVel = new Vec3(locked.getX() - locked.xo, locked.getY() - locked.yo, locked.getZ() - locked.zo);
+                    if (obsVel.horizontalDistanceSqr() > 0.0016) {
+                        var solved = BallisticFcsSolver.solveLowArcLead(
+                                mc.player.getEyePosition(partialTick), center, obsVel,
+                                refSpec.muzzleSpeed(), refSpec.gravity());
+                        if (solved.solvable() && solved.aimPoint().distanceToSqr(center) > 0.25) {
+                            CombatHudProjection.ScreenPos lead = CombatHudProjection.project(solved.aimPoint(), guiW, guiH);
+                            if (lead != null) {
+                                int lx = Math.round(lead.x());
+                                int ly = Math.round(lead.y());
+                                g.fill(lx - 2, ly, lx + 3, ly + 1, 0xdd78d8ff);
+                                g.fill(lx, ly - 2, lx + 1, ly + 3, 0xdd78d8ff);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2. 深水炸弹落水/触地预测环（与服务端投射倾角与步进重力完全同源）。
+        if (selectedSpec != null && selectedSpec.isDepthCharge()) {
+            ShipDefinition ship = self.shipId().map(ShipDefinitions::byId).orElse(null);
+            MuzzleResolver.MuzzlePose pose = MuzzleResolver.resolve(mc.player, ship, combat.selectedSlot(), partialTick);
+            Vec3 look = mc.player.getViewVector(partialTick);
+            Vec3 dir = new Vec3(look.x, Math.clamp(look.y + 0.18, -0.5, 0.85), look.z).normalize();
+            Vec3 simPos = pose.worldPos();
+            Vec3 simVel = dir.scale(selectedSpec.muzzleSpeed());
+            Vec3 impactPos = null;
+            boolean waterImpact = false;
+            for (int step = 0; step < DEPTH_CHARGE_PREDICT_STEPS; step++) {
+                Vec3 nextPos = simPos.add(simVel);
+                var hit = mc.level.clip(new ClipContext(simPos, nextPos,
+                        ClipContext.Block.COLLIDER, ClipContext.Fluid.WATER, mc.player));
+                if (hit.getType() != HitResult.Type.MISS) {
+                    impactPos = hit.getLocation();
+                    waterImpact = mc.level.getFluidState(hit.getBlockPos()).is(FluidTags.WATER);
+                    break;
+                }
+                simPos = nextPos;
+                simVel = new Vec3(simVel.x, simVel.y - selectedSpec.gravity(), simVel.z);
+            }
+            if (impactPos != null) {
+                CombatHudProjection.ScreenPos screen = CombatHudProjection.project(impactPos, guiW, guiH);
+                if (screen != null) {
+                    int sx = Math.round(screen.x());
+                    int sy = Math.round(screen.y());
+                    int ringColor = waterImpact ? 0xee49c6e4 : 0xddf0a030;
+                    drawOctagonRing(g, sx, sy, 7, ringColor);
+                    g.fill(sx - 1, sy, sx + 2, sy + 1, ringColor);
+                    g.fill(sx, sy - 1, sx + 1, sy + 2, ringColor);
+                    String rangeStr = Math.round(mc.player.position().distanceTo(impactPos)) + "m";
+                    g.drawString(font, rangeStr, sx - font.width(rangeStr) / 2, sy + 10, ringColor, true);
+                }
+            }
+        }
+    }
+
+    // 准星命中确认反馈：白=普通命中、金=AP 穿甲、红=击沉，6 tick 内平滑淡出。
+    private static void renderHitmarker(GuiGraphics g, Minecraft mc, long localGameTime) {
+        byte kind = CombatHudProjection.activeHitKind(localGameTime);
+        if (kind < 0) return;
+        float alpha = CombatHudProjection.hitAlpha(localGameTime);
+        int a = Math.clamp(Math.round(alpha * 255.0F), 0, 255) << 24;
+        int rgb = kind == RiggingHitFeedbackPayload.HIT_KILL ? 0xff3b3b
+                : kind == RiggingHitFeedbackPayload.HIT_AP_PENETRATION ? 0xffd04a
+                : 0xffffff;
+        int color = a | rgb;
+        int cx = mc.getWindow().getGuiScaledWidth() / 2;
+        int cy = mc.getWindow().getGuiScaledHeight() / 2;
+        int start = 4;
+        int end = kind == RiggingHitFeedbackPayload.HIT_KILL ? 9 : 7;
+        for (int d = start; d <= end; d++) {
+            g.fill(cx - d, cy - d, cx - d + 1, cy - d + 1, color);
+            g.fill(cx + d, cy - d, cx + d + 1, cy - d + 1, color);
+            g.fill(cx - d, cy + d, cx - d + 1, cy + d + 1, color);
+            g.fill(cx + d, cy + d, cx + d + 1, cy + d + 1, color);
+        }
+    }
+
+    // 绘制锁定菱形框：偏离视界（dashed=true）时镂空中段仅保留四角端段，颜色与形态双重区分。
+    private static void drawDiamond(GuiGraphics g, int cx, int cy, int r, int color, boolean dashed) {
+        for (int i = 0; i <= r; i++) {
+            if (dashed && i >= 3 && i <= r - 3) continue;
+            g.fill(cx + i, cy - r + i, cx + i + 1, cy - r + i + 1, color);
+            g.fill(cx - i, cy - r + i, cx - i + 1, cy - r + i + 1, color);
+            g.fill(cx + i, cy + r - i, cx + i + 1, cy + r - i + 1, color);
+            g.fill(cx - i, cy + r - i, cx - i + 1, cy + r - i + 1, color);
+        }
+    }
+
+    private static void drawOctagonRing(GuiGraphics g, int cx, int cy, int r, int color) {
+        int flat = Math.max(2, r / 2);
+        g.fill(cx - flat, cy - r, cx + flat + 1, cy - r + 1, color);
+        g.fill(cx - flat, cy + r, cx + flat + 1, cy + r + 1, color);
+        g.fill(cx - r, cy - flat, cx - r + 1, cy + flat + 1, color);
+        g.fill(cx + r, cy - flat, cx + r + 1, cy + flat + 1, color);
+        int steps = r - flat;
+        for (int i = 1; i < steps; i++) {
+            g.fill(cx - flat - i, cy - r + i, cx - flat - i + 1, cy - r + i + 1, color);
+            g.fill(cx + flat + i, cy - r + i, cx + flat + i + 1, cy - r + i + 1, color);
+            g.fill(cx - flat - i, cy + r - i, cx - flat - i + 1, cy + r - i + 1, color);
+            g.fill(cx + flat + i, cy + r - i, cx + flat + i + 1, cy + r - i + 1, color);
+        }
     }
 
     private static String shortKeyName(KeyMapping mapping) {

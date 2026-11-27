@@ -1,6 +1,7 @@
 package com.lex0v0.piranport.client.event;
 
 import com.lex0v0.piranport.client.ClientRiggingCache;
+import com.lex0v0.piranport.client.gui.CombatHudProjection;
 import com.lex0v0.piranport.client.gui.RiggingHudOverlay;
 import com.lex0v0.piranport.client.gui.screens.DevelopmentFactoryScreen;
 import com.lex0v0.piranport.client.gui.screens.RiggingScreen;
@@ -30,6 +31,7 @@ import net.minecraft.client.resources.model.ModelResourceLocation;
 import net.minecraft.core.particles.ParticleTypes;
 
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.client.renderer.ItemBlockRenderTypes;
 import net.minecraft.client.renderer.RenderType;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
@@ -178,7 +180,23 @@ public final class ModClientEvents {
             ItemBlockRenderTypes.setRenderLayer(ModFluids.FUEL_OIL.get(), RenderType.translucent());
             ItemBlockRenderTypes.setRenderLayer(ModFluids.FLOWING_FUEL_OIL.get(), RenderType.translucent());
             ClientRiggingCache.setFireEffectHandler(ModClientEvents::handleClientFireEffect);
+            ClientRiggingCache.setHitFeedbackHandler(ModClientEvents::handleClientHitFeedback);
         });
+    }
+
+    private static void handleClientHitFeedback(com.lex0v0.piranport.network.payload.RiggingHitFeedbackPayload feedback) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null) return;
+        long now = mc.level.getGameTime();
+        CombatHudProjection.recordHit(feedback.hitKind(), now);
+        if (!CombatHudProjection.shouldPlayHitSound(feedback.hitKind(), now)) return;
+        if (feedback.hitKind() == com.lex0v0.piranport.network.payload.RiggingHitFeedbackPayload.HIT_KILL) {
+            mc.player.playSound(SoundEvents.ARROW_HIT_PLAYER, 0.55F, 1.45F);
+        } else if (feedback.hitKind() == com.lex0v0.piranport.network.payload.RiggingHitFeedbackPayload.HIT_AP_PENETRATION) {
+            mc.player.playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 0.38F, 1.85F);
+        } else {
+            mc.player.playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 0.26F, 1.25F);
+        }
     }
 
     private static void handleClientFireEffect(com.lex0v0.piranport.network.payload.RiggingFireEffectPayload effect) {

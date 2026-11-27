@@ -2,8 +2,10 @@ package com.lex0v0.piranport.client.event;
 
 import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.attachment.CruiseGear;
+import com.lex0v0.piranport.attachment.PlayerRiggingSummary;
 import com.lex0v0.piranport.attachment.ShipSurfaceNavigation;
 import com.lex0v0.piranport.client.ClientRiggingCache;
+import com.lex0v0.piranport.client.gui.CombatHudProjection;
 import com.lex0v0.piranport.client.render.abyssal.AbyssalShipEntityRenderer;
 import com.lex0v0.piranport.client.render.rigging.RiggingAnimationManager;
 import com.lex0v0.piranport.network.payload.OpenRiggingMenuPayload;
@@ -16,18 +18,52 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-// 客户端快捷键（开舰装/变身/射控）、本地水面航行物理推进与离场缓存清理。
+// 客户端快捷键（开舰装/变身/射控）、连发与数字键选槽、3D 投影矩阵采集、本地水面航行物理推进与离场缓存清理。
 @EventBusSubscriber(modid = PiranPort.MODID, value = Dist.CLIENT)
 public final class ClientRiggingEvents {
+    private static final int HOLD_FIRE_INTERVAL_TICKS = 4;
     private static boolean lastSentSurfaceSprint;
-    private static boolean attackPressConsumed;
+    private static boolean attackHeld;
+    private static int holdFireTicks;
 
     private ClientRiggingEvents() {}
+
+    // 在原版 handleKeybinds() 之前截获射控态数字键 1–6，直接切换对应武器槽且不改动物品快捷栏。
+    @SubscribeEvent
+    public static void onClientTickPre(ClientTickEvent.Pre event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.screen != null || mc.player == null || !mc.player.isAlive() || mc.player.isSpectator()) return;
+        var self = ClientRiggingCache.self();
+        if (!self.fireControlActive()) return;
+        int visibleSlots = Math.min(PlayerRiggingSummary.MAX_VISIBLE_WEAPONS,
+                self.shipSize().map(s -> s.weapons()).orElse(PlayerRiggingSummary.MAX_VISIBLE_WEAPONS));
+        for (int i = 0; i < visibleSlots; i++) {
+            boolean pressed = false;
+            while (mc.options.keyHotbarSlots[i].consumeClick()) {
+                pressed = true;
+            }
+            if (pressed) {
+                PacketDistributor.sendToServer(RiggingCombatActionPayload.selectSlot(i));
+            }
+        }
+    }
+
+    // 采集世界渲染末尾的相机与投影矩阵，供 HUD 实时投影锁定菱形与深弹落水预测环。
+    @SubscribeEvent
+    public static void onRenderLevelStage(RenderLevelStageEvent event) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES) return;
+        if (!ClientRiggingCache.self().fireControlActive()) return;
+        CombatHudProjection.updateCamera(
+                event.getModelViewMatrix(),
+                event.getProjectionMatrix(),
+                event.getCamera().getPosition());
+    }
 
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
@@ -92,15 +128,26 @@ public final class ClientRiggingEvents {
             }
         }
 
-        if (!mc.options.keyAttack.isDown()) {
-            attackPressConsumed = false;
+        var self = ClientRiggingCache.self();
+        if (attackHeld && canAct && self.fireControlActive() && mc.options.keyAttack.isDown()) {
+            holdFireTicks++;
+            if (holdFireTicks >= HOLD_FIRE_INTERVAL_TICKS) {
+                holdFireTicks = 0;
+                boolean forceFree = mc.player.isShiftKeyDown();
+                PacketDistributor.sendToServer(forceFree
+                        ? RiggingCombatActionPayload.fireFreeHold()
+                        : RiggingCombatActionPayload.fireHold());
+            }
+        } else if (!mc.options.keyAttack.isDown() || !canAct || !self.fireControlActive()) {
+            attackHeld = false;
+            holdFireTicks = 0;
         }
         if (mc.level != null && !mc.isPaused()) {
             RiggingAnimationManager.tickLevel(mc.level);
         }
     }
 
-    // 射控态且无打开界面时截断原版左键普攻/挖掘，转为单次按压开火意图；锁定键与 PickBlock/UseItem 同键时按实际绑定精确截断。
+    // 射控态且无打开界面时截断原版左键普攻/挖掘，首击立即开火并允许按住持续静默连发；Shift+左键跳过锁敌自由直瞄。
     @SubscribeEvent
     public static void onInteractionKey(InputEvent.InteractionKeyMappingTriggered event) {
         Minecraft mc = Minecraft.getInstance();
@@ -110,9 +157,13 @@ public final class ClientRiggingEvents {
         if (event.isAttack()) {
             event.setCanceled(true);
             event.setSwingHand(false);
-            if (!attackPressConsumed) {
-                attackPressConsumed = true;
-                PacketDistributor.sendToServer(RiggingCombatActionPayload.fire());
+            if (!attackHeld) {
+                attackHeld = true;
+                holdFireTicks = 0;
+                boolean forceFree = mc.player.isShiftKeyDown();
+                PacketDistributor.sendToServer(forceFree
+                        ? RiggingCombatActionPayload.fireFree()
+                        : RiggingCombatActionPayload.fire());
             }
             return;
         }
@@ -173,7 +224,9 @@ public final class ClientRiggingEvents {
     public static void onLevelUnload(LevelEvent.Unload event) {
         if (event.getLevel().isClientSide()) {
             lastSentSurfaceSprint = false;
-            attackPressConsumed = false;
+            attackHeld = false;
+            holdFireTicks = 0;
+            CombatHudProjection.clear();
             ClientRiggingCache.clearAppearances();
             RiggingAnimationManager.clear();
             AbyssalShipEntityRenderer.clearCache();
@@ -183,7 +236,9 @@ public final class ClientRiggingEvents {
     @SubscribeEvent
     public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
         lastSentSurfaceSprint = false;
-        attackPressConsumed = false;
+        attackHeld = false;
+        holdFireTicks = 0;
+        CombatHudProjection.clear();
         ClientRiggingCache.clear();
         RiggingAnimationManager.clear();
         AbyssalShipEntityRenderer.clearCache();

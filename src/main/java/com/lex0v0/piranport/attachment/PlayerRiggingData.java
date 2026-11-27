@@ -65,6 +65,8 @@ public final class PlayerRiggingData {
     private ShellType selectedShellType = ShellType.HE;
     private FireMode fireMode = FireMode.SALVO;
     private boolean sentryAutoDefense;
+    private boolean fireControlSecondaryPaused;
+    private byte slotBlockedMask;
     private final long[] weaponReloadEndTicks = new long[WEAPON_WARMUP_SLOTS];
     private final long[] secondaryReloadEndTicks = new long[EQUIPMENT_WARMUP_SLOTS];
     private int rippleNextSlot;
@@ -109,6 +111,8 @@ public final class PlayerRiggingData {
     public ShellType selectedShellType() { return selectedShellType; }
     public FireMode fireMode() { return fireMode; }
     public boolean sentryAutoDefense() { return sentryAutoDefense; }
+    public boolean fireControlSecondaryPaused() { return fireControlSecondaryPaused; }
+    public byte slotBlockedMask() { return slotBlockedMask; }
     public FireControlLockState lockState() { return lockState; }
     public long weaponReloadEndTick(int slot) {
         return slot >= 0 && slot < WEAPON_WARMUP_SLOTS ? weaponReloadEndTicks[slot] : 0L;
@@ -137,6 +141,12 @@ public final class PlayerRiggingData {
     void setSentryAutoDefense(boolean enabled) {
         this.sentryAutoDefense = enabled;
     }
+    void setFireControlSecondaryPaused(boolean paused) {
+        this.fireControlSecondaryPaused = paused;
+    }
+    void setSlotBlockedMask(byte mask) {
+        this.slotBlockedMask = mask;
+    }
     int rippleNextSlot() { return rippleNextSlot; }
     void setRippleNextSlot(int slot) { this.rippleNextSlot = Math.floorMod(slot, WEAPON_WARMUP_SLOTS); }
     int secondaryScanCounter() { return secondaryScanCounter; }
@@ -155,6 +165,8 @@ public final class PlayerRiggingData {
         lockState.clear();
         rippleNextSlot = 0;
         secondaryScanCounter = 0;
+        fireControlSecondaryPaused = false;
+        slotBlockedMask = 0;
     }
 
     public long warmupEndTick(RiggingRegion region, int slot) {
@@ -245,6 +257,7 @@ public final class PlayerRiggingData {
         if (this.fireControlActive && !next) {
             this.pendingSalvoShots.clear();
             this.lockState.clear();
+            this.slotBlockedMask = 0;
         }
         this.fireControlActive = next;
     }

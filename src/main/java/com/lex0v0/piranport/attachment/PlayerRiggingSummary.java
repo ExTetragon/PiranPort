@@ -35,6 +35,8 @@ public final class PlayerRiggingSummary {
             ShellType selectedShell,
             FireMode fireMode,
             boolean sentryEnabled,
+            boolean fireControlSecondaryPaused,
+            byte slotBlockedMask,
             int selectedAmmoCount,
             int readySalvoCount,
             int totalChannelCount,
@@ -43,8 +45,17 @@ public final class PlayerRiggingSummary {
             int accumulatedLockTicks,
             LockStatus lockStatus) {
         public static final CombatSnapshot EMPTY = new CombatSnapshot(
-                0, ShellType.HE, FireMode.SALVO, false, 0, 0, 0,
+                0, ShellType.HE, FireMode.SALVO, false, false, (byte) 0, 0, 0, 0,
                 List.of(0L, 0L, 0L, 0L, 0L, 0L), -1, 0, LockStatus.TRACKING);
+
+        public CombatSnapshot(int selectedSlot, ShellType selectedShell, FireMode fireMode, boolean sentryEnabled,
+                              int selectedAmmoCount, int readySalvoCount, int totalChannelCount,
+                              List<Long> weaponReloadEndTicks, int lockedEntityId, int accumulatedLockTicks,
+                              LockStatus lockStatus) {
+            this(selectedSlot, selectedShell, fireMode, sentryEnabled, false, (byte) 0,
+                    selectedAmmoCount, readySalvoCount, totalChannelCount, weaponReloadEndTicks,
+                    lockedEntityId, accumulatedLockTicks, lockStatus);
+        }
 
         public CombatSnapshot {
             selectedSlot = Math.clamp(selectedSlot, 0, MAX_VISIBLE_WEAPONS - 1);
@@ -69,6 +80,10 @@ public final class PlayerRiggingSummary {
             }
             accumulatedLockTicks = Math.max(0, accumulatedLockTicks);
             lockStatus = lockStatus == null ? LockStatus.TRACKING : lockStatus;
+        }
+
+        public boolean isSlotBlocked(int slot) {
+            return slot >= 0 && slot < MAX_VISIBLE_WEAPONS && ((slotBlockedMask & (1 << slot)) != 0);
         }
 
         public boolean lockLosValid() {
@@ -128,6 +143,7 @@ public final class PlayerRiggingSummary {
             }
             FireControlLockState lock = data.lockState();
             return new CombatSnapshot(selected, data.selectedShellType(), data.fireMode(), sentry,
+                    data.fireControlSecondaryPaused(), data.slotBlockedMask(),
                     ammoCount, readyCount, totalChannel, reloads,
                     lock.targetEntityId(), lock.accumulatedLockTicks(), lock.status());
         }
@@ -173,13 +189,26 @@ public final class PlayerRiggingSummary {
             int cargoOccupied,
             ShipStats totalStats,
             CruiseGear cruiseGear,
-            CombatSnapshot combat) {
+            CombatSnapshot combat,
+            long serverOverworldTick) {
         public static final SelfSummary EMPTY = new SelfSummary(
                 false, RiggingCoreRules.IdentityStatus.MISSING, Optional.empty(), Optional.empty(), Optional.empty(),
-                0, 0, 0, false, false, 0L, 0, 0, 0, 0, ShipStats.ZERO, CruiseGear.IDLE, CombatSnapshot.EMPTY);
+                0, 0, 0, false, false, 0L, 0, 0, 0, 0, ShipStats.ZERO, CruiseGear.IDLE, CombatSnapshot.EMPTY, 0L);
 
         public SelfSummary {
             combat = combat == null ? CombatSnapshot.EMPTY : combat;
+            serverOverworldTick = Math.max(0L, serverOverworldTick);
+        }
+
+        public SelfSummary(boolean hasCore, RiggingCoreRules.IdentityStatus identityStatus,
+                           Optional<ResourceLocation> shipId, Optional<ShipSize> shipSize,
+                           Optional<ShipType> shipType, int proficiency, int fuelAmount, int fuelCapacity,
+                           boolean transformed, boolean fireControlActive, long cooldownEndTick,
+                           int weaponOccupied, int equipmentOccupied, int ammunitionOccupied, int cargoOccupied,
+                           ShipStats totalStats, CruiseGear cruiseGear, CombatSnapshot combat) {
+            this(hasCore, identityStatus, shipId, shipSize, shipType, proficiency, fuelAmount, fuelCapacity,
+                    transformed, fireControlActive, cooldownEndTick, weaponOccupied, equipmentOccupied,
+                    ammunitionOccupied, cargoOccupied, totalStats, cruiseGear, combat, 0L);
         }
 
         public SelfSummary(boolean hasCore, RiggingCoreRules.IdentityStatus identityStatus,
@@ -190,7 +219,7 @@ public final class PlayerRiggingSummary {
                            ShipStats totalStats, CruiseGear cruiseGear) {
             this(hasCore, identityStatus, shipId, shipSize, shipType, proficiency, fuelAmount, fuelCapacity,
                     transformed, fireControlActive, cooldownEndTick, weaponOccupied, equipmentOccupied,
-                    ammunitionOccupied, cargoOccupied, totalStats, cruiseGear, CombatSnapshot.EMPTY);
+                    ammunitionOccupied, cargoOccupied, totalStats, cruiseGear, CombatSnapshot.EMPTY, 0L);
         }
 
         public static SelfSummary from(PlayerRiggingData data) {
@@ -203,7 +232,7 @@ public final class PlayerRiggingSummary {
             if (core.isEmpty()) {
                 return new SelfSummary(false, RiggingCoreRules.IdentityStatus.MISSING, Optional.empty(), Optional.empty(),
                         Optional.empty(), 0, 0, 0, data.transformed(), data.fireControlActive(), data.cooldownEndTick(),
-                        0, 0, 0, 0, ShipStats.ZERO, data.cruiseGear(), CombatSnapshot.EMPTY);
+                        0, 0, 0, 0, ShipStats.ZERO, data.cruiseGear(), CombatSnapshot.EMPTY, now);
             }
             var status = RiggingCoreRules.status(core);
             var identity = core.get(ModDataComponents.RIGGING_IDENTITY);
@@ -225,7 +254,7 @@ public final class PlayerRiggingSummary {
             CombatSnapshot combat = CombatSnapshot.from(data, core, now);
             return new SelfSummary(true, status, shipId, shipSize, shipType, proficiency, fuelAmount, fuelCapacity,
                     data.transformed(), data.fireControlActive(), data.cooldownEndTick(),
-                    weapons, equipment, ammo, cargo, stats, data.cruiseGear(), combat);
+                    weapons, equipment, ammo, cargo, stats, data.cruiseGear(), combat, now);
         }
     }
 

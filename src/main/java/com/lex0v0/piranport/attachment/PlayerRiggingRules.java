@@ -343,11 +343,14 @@ public final class PlayerRiggingRules {
         return true;
     }
 
-    // 变身期间对武器/设备槽实际写入新件时启动 4s 预热，清空则取消预热并立即刷新瞬态属性。
+    // 变身期间对武器/设备槽实际写入新件时启动 4s 预热，清空则取消预热；同步清除旧槽残留装填冷却避免新件继承旧 CD。
     private static void onRegionSlotMutated(ServerPlayer player, PlayerRiggingData data, RiggingRegion region, int slot, boolean placedNewItem) {
         if (region != RiggingRegion.WEAPONS && region != RiggingRegion.EQUIPMENT) return;
         if (region == RiggingRegion.WEAPONS) {
             data.pendingSalvoShots().removeIf(shot -> shot.slotIndex() == slot);
+            data.setWeaponReloadEndTick(slot, 0L);
+        } else {
+            data.setSecondaryReloadEndTick(slot, 0L);
         }
         if (!data.transformed()) {
             data.invalidateSnapshot();

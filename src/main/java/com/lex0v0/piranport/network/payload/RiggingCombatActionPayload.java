@@ -15,6 +15,11 @@ public record RiggingCombatActionPayload(byte action) implements CustomPacketPay
     public static final byte ACTION_TOGGLE_FIRE_MODE = 4;
     public static final byte ACTION_TOGGLE_LOCK = 5;
     public static final byte ACTION_TOGGLE_SENTRY = 6;
+    public static final byte ACTION_FIRE_HOLD = 7;
+    public static final byte ACTION_FIRE_FREE = 8;
+    public static final byte ACTION_FIRE_FREE_HOLD = 9;
+    public static final byte ACTION_TOGGLE_FC_SECONDARY = 10;
+    public static final byte ACTION_SELECT_SLOT_BASE = 16;
 
     public static final Type<RiggingCombatActionPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "rigging_combat_action"));
@@ -32,12 +37,20 @@ public record RiggingCombatActionPayload(byte action) implements CustomPacketPay
     };
 
     public static RiggingCombatActionPayload fire() { return new RiggingCombatActionPayload(ACTION_FIRE); }
+    public static RiggingCombatActionPayload fireHold() { return new RiggingCombatActionPayload(ACTION_FIRE_HOLD); }
+    public static RiggingCombatActionPayload fireFree() { return new RiggingCombatActionPayload(ACTION_FIRE_FREE); }
+    public static RiggingCombatActionPayload fireFreeHold() { return new RiggingCombatActionPayload(ACTION_FIRE_FREE_HOLD); }
     public static RiggingCombatActionPayload stepSlotNext() { return new RiggingCombatActionPayload(ACTION_STEP_SLOT_NEXT); }
     public static RiggingCombatActionPayload stepSlotPrev() { return new RiggingCombatActionPayload(ACTION_STEP_SLOT_PREV); }
     public static RiggingCombatActionPayload cycleShell() { return new RiggingCombatActionPayload(ACTION_CYCLE_SHELL); }
     public static RiggingCombatActionPayload toggleFireMode() { return new RiggingCombatActionPayload(ACTION_TOGGLE_FIRE_MODE); }
     public static RiggingCombatActionPayload toggleLock() { return new RiggingCombatActionPayload(ACTION_TOGGLE_LOCK); }
     public static RiggingCombatActionPayload toggleSentry() { return new RiggingCombatActionPayload(ACTION_TOGGLE_SENTRY); }
+    public static RiggingCombatActionPayload toggleFireControlSecondary() { return new RiggingCombatActionPayload(ACTION_TOGGLE_FC_SECONDARY); }
+    public static RiggingCombatActionPayload selectSlot(int slot) {
+        int clamped = Math.clamp(slot, 0, 5);
+        return new RiggingCombatActionPayload((byte) (ACTION_SELECT_SLOT_BASE + clamped));
+    }
 
     @Override
     public Type<RiggingCombatActionPayload> type() {

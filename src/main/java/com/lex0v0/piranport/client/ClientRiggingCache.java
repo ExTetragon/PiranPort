@@ -2,6 +2,7 @@ package com.lex0v0.piranport.client;
 
 import com.lex0v0.piranport.attachment.PlayerRiggingSummary;
 import com.lex0v0.piranport.network.payload.RiggingFireEffectPayload;
+import com.lex0v0.piranport.network.payload.RiggingHitFeedbackPayload;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
@@ -10,8 +11,11 @@ import java.util.function.Consumer;
 public final class ClientRiggingCache {
     private static volatile PlayerRiggingSummary.SelfSummary self = PlayerRiggingSummary.SelfSummary.EMPTY;
     private static volatile byte lastMenuTab = 0;
+    private static volatile long serverClockOffset;
+    private static volatile boolean hasClockOffset;
     private static final Map<Integer, PlayerRiggingSummary.AppearanceSnapshot> APPEARANCES = new ConcurrentHashMap<>();
     private static volatile Consumer<RiggingFireEffectPayload> fireEffectHandler;
+    private static volatile Consumer<RiggingHitFeedbackPayload> hitFeedbackHandler;
 
     private ClientRiggingCache() {}
 
@@ -39,6 +43,19 @@ public final class ClientRiggingCache {
         self = summary == null ? PlayerRiggingSummary.SelfSummary.EMPTY : summary;
     }
 
+    // 用服务端主世界权威刻与客户端当前维度刻计算偏差，确保跨下界/末地时冷却与装填条零漂移。
+    public static void updateSelfWithLocalClock(PlayerRiggingSummary.SelfSummary summary, long localLevelTick) {
+        updateSelf(summary);
+        if (summary != null && summary.serverOverworldTick() > 0L) {
+            serverClockOffset = summary.serverOverworldTick() - localLevelTick;
+            hasClockOffset = true;
+        }
+    }
+
+    public static long calibratedOverworldTick(long localLevelTick) {
+        return hasClockOffset ? Math.max(0L, localLevelTick + serverClockOffset) : localLevelTick;
+    }
+
     public static void updateAppearance(int entityId, PlayerRiggingSummary.AppearanceSnapshot snapshot) {
         if (snapshot == null || snapshot.isEmpty()) APPEARANCES.remove(entityId);
         else APPEARANCES.put(entityId, snapshot);
@@ -63,9 +80,22 @@ public final class ClientRiggingCache {
         }
     }
 
+    public static void setHitFeedbackHandler(Consumer<RiggingHitFeedbackPayload> handler) {
+        hitFeedbackHandler = handler;
+    }
+
+    public static void dispatchHitFeedback(RiggingHitFeedbackPayload event) {
+        Consumer<RiggingHitFeedbackPayload> handler = hitFeedbackHandler;
+        if (handler != null && event != null) {
+            handler.accept(event);
+        }
+    }
+
     public static void clear() {
         self = PlayerRiggingSummary.SelfSummary.EMPTY;
         lastMenuTab = 0;
+        serverClockOffset = 0L;
+        hasClockOffset = false;
         APPEARANCES.clear();
     }
 }

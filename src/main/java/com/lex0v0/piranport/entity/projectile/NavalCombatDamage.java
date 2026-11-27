@@ -3,11 +3,14 @@ package com.lex0v0.piranport.entity.projectile;
 import com.lex0v0.piranport.Config;
 import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.entity.abyssal.NavalTargetDummyEntity;
+import com.lex0v0.piranport.network.PlayerRiggingNetworking;
+import com.lex0v0.piranport.network.payload.RiggingHitFeedbackPayload;
 import com.lex0v0.piranport.registry.ModDamageTypes;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.EntityHitResult;
@@ -174,6 +177,18 @@ public final class NavalCombatDamage {
         return Math.sqrt(dx * dx + dy * dy + dz * dz);
     }
 
+    // 检查爆心到目标质心之间是否存在实心方块遮挡（沿射线微推 0.1 格离开碰撞表面，防开阔地面误判自遮挡）。
+    public static boolean hasClearBlastLine(Level level, Entity direct, Vec3 origin, Entity target) {
+        Vec3 center = target.getBoundingBox().getCenter();
+        Vec3 delta = center.subtract(origin);
+        double distSqr = delta.lengthSqr();
+        if (distSqr < 0.25) return true;
+        Vec3 start = origin.add(delta.scale(0.1 / Math.sqrt(distSqr)));
+        HitResult clip = level.clip(new ClipContext(
+                start, center, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, direct));
+        return clip.getType() != HitResult.Type.BLOCK;
+    }
+
     // 结算 AP 穿甲直击：临时扣除目标一定比例护甲并在 finally 立即移除修饰符，保证零残留。
     public static boolean hurtWithArmorPenetration(Level level, Entity direct, @Nullable Entity shooter,
                                                    Entity target, float damage, float armorIgnore) {
@@ -182,6 +197,7 @@ public final class NavalCombatDamage {
         if (finalDmg <= 0.0F) return false;
         DamageSource source = ModDamageTypes.source(level, ModDamageTypes.NAVAL_SHELL, direct, shooter);
 
+        boolean hit;
         if (target instanceof LivingEntity living && armorIgnore > 0.001F) {
             AttributeInstance armorAttr = living.getAttribute(Attributes.ARMOR);
             ResourceLocation modId = ResourceLocation.fromNamespaceAndPath(
@@ -197,14 +213,21 @@ public final class NavalCombatDamage {
                 }
             }
             try {
-                return living.hurt(source, finalDmg);
+                hit = living.hurt(source, finalDmg);
             } finally {
                 if (applied && armorAttr != null) {
                     armorAttr.removeModifier(modId);
                 }
             }
+        } else {
+            hit = target.hurt(source, finalDmg);
         }
-        return target.hurt(source, finalDmg);
+        if (hit && shooter instanceof ServerPlayer serverShooter) {
+            boolean killed = target instanceof LivingEntity living && living.isDeadOrDying();
+            byte kind = killed ? RiggingHitFeedbackPayload.HIT_KILL : RiggingHitFeedbackPayload.HIT_AP_PENETRATION;
+            PlayerRiggingNetworking.sendHitFeedback(serverShooter, kind, finalDmg);
+        }
+        return hit;
     }
 
     public static int applySplashDamage(Level level, Entity direct, @Nullable Entity shooter,
@@ -235,10 +258,16 @@ public final class NavalCombatDamage {
 
         DamageSource source = ModDamageTypes.source(level, damageType, direct, shooter);
         int hitCount = 0;
+        boolean killedAny = false;
+        float maxApplied = 0.0F;
         for (Entity target : targets) {
             double dist = distanceToHitbox(target, center);
             if (dist > radius || !canAffect.test(target)) continue;
             float falloff = (float) (1.0 - 0.65 * (dist / radius));
+            // 非直击目标被实心方块墙体/甲板完全阻挡时，溅射伤害降至 25% 震荡伤，防止隔墙吃满伤。
+            if (dist > 0.25 && target != igniteOnHit && !hasClearBlastLine(level, direct, center, target)) {
+                falloff *= 0.25F;
+            }
             float raw = baseDamage;
             if (underwaterBonus && target.isInWater()) {
                 raw = underwaterDamage;
@@ -248,8 +277,16 @@ public final class NavalCombatDamage {
             float finalDmg = applyCombatMultiplier(shooter, target, raw * falloff, hostileShell);
             if (finalDmg > 0.0F && target.hurt(source, finalDmg)) {
                 hitCount++;
+                maxApplied = Math.max(maxApplied, finalDmg);
+                if (target instanceof LivingEntity living && living.isDeadOrDying()) {
+                    killedAny = true;
+                }
                 if (target == igniteOnHit) igniteOnHit.igniteForSeconds(3.0F);
             }
+        }
+        if (!hostileShell && hitCount > 0 && shooter instanceof ServerPlayer serverShooter) {
+            byte kind = killedAny ? RiggingHitFeedbackPayload.HIT_KILL : RiggingHitFeedbackPayload.HIT_NORMAL;
+            PlayerRiggingNetworking.sendHitFeedback(serverShooter, kind, maxApplied);
         }
         return hitCount;
     }

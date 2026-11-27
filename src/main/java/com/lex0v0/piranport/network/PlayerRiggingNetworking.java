@@ -8,6 +8,7 @@ import com.lex0v0.piranport.client.ClientRiggingCache;
 import com.lex0v0.piranport.network.payload.RiggingAppearanceSyncPayload;
 import com.lex0v0.piranport.network.payload.RiggingCombatActionPayload;
 import com.lex0v0.piranport.network.payload.RiggingFireEffectPayload;
+import com.lex0v0.piranport.network.payload.RiggingHitFeedbackPayload;
 import com.lex0v0.piranport.network.payload.RiggingSelfSyncPayload;
 import com.lex0v0.piranport.network.payload.RiggingTransformActionPayload;
 import java.util.Map;
@@ -37,13 +38,19 @@ public final class PlayerRiggingNetworking {
 
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("4");
+        var registrar = event.registrar("5");
         registrar.playToClient(RiggingSelfSyncPayload.TYPE, RiggingSelfSyncPayload.STREAM_CODEC, (payload, context) ->
-                context.enqueueWork(() -> ClientRiggingCache.updateSelf(payload.summary())));
+                context.enqueueWork(() -> {
+                    var player = context.player();
+                    long localTick = player != null && player.level() != null ? player.level().getGameTime() : 0L;
+                    ClientRiggingCache.updateSelfWithLocalClock(payload.summary(), localTick);
+                }));
         registrar.playToClient(RiggingAppearanceSyncPayload.TYPE, RiggingAppearanceSyncPayload.STREAM_CODEC, (payload, context) ->
                 context.enqueueWork(() -> ClientRiggingCache.updateAppearance(payload.entityId(), payload.appearance())));
         registrar.playToClient(RiggingFireEffectPayload.TYPE, RiggingFireEffectPayload.STREAM_CODEC, (payload, context) ->
                 context.enqueueWork(() -> ClientRiggingCache.dispatchFireEffect(payload)));
+        registrar.playToClient(RiggingHitFeedbackPayload.TYPE, RiggingHitFeedbackPayload.STREAM_CODEC, (payload, context) ->
+                context.enqueueWork(() -> ClientRiggingCache.dispatchHitFeedback(payload)));
         registrar.playToServer(RiggingTransformActionPayload.TYPE, RiggingTransformActionPayload.STREAM_CODEC, (payload, context) ->
                 context.enqueueWork(() -> {
                     if (!(context.player() instanceof ServerPlayer serverPlayer)) return;
@@ -60,14 +67,24 @@ public final class PlayerRiggingNetworking {
         registrar.playToServer(RiggingCombatActionPayload.TYPE, RiggingCombatActionPayload.STREAM_CODEC, (payload, context) ->
                 context.enqueueWork(() -> {
                     if (!(context.player() instanceof ServerPlayer serverPlayer)) return;
-                    switch (payload.action()) {
-                        case RiggingCombatActionPayload.ACTION_FIRE -> PlayerRiggingCombatController.requestFire(serverPlayer);
+                    byte act = payload.action();
+                    if (act >= RiggingCombatActionPayload.ACTION_SELECT_SLOT_BASE
+                            && act < RiggingCombatActionPayload.ACTION_SELECT_SLOT_BASE + 6) {
+                        PlayerRiggingCombatController.selectSlot(serverPlayer, act - RiggingCombatActionPayload.ACTION_SELECT_SLOT_BASE);
+                        return;
+                    }
+                    switch (act) {
+                        case RiggingCombatActionPayload.ACTION_FIRE -> PlayerRiggingCombatController.requestFire(serverPlayer, false, false);
+                        case RiggingCombatActionPayload.ACTION_FIRE_HOLD -> PlayerRiggingCombatController.requestFire(serverPlayer, true, false);
+                        case RiggingCombatActionPayload.ACTION_FIRE_FREE -> PlayerRiggingCombatController.requestFire(serverPlayer, false, true);
+                        case RiggingCombatActionPayload.ACTION_FIRE_FREE_HOLD -> PlayerRiggingCombatController.requestFire(serverPlayer, true, true);
                         case RiggingCombatActionPayload.ACTION_STEP_SLOT_NEXT -> PlayerRiggingCombatController.stepSelectedSlot(serverPlayer, 1);
                         case RiggingCombatActionPayload.ACTION_STEP_SLOT_PREV -> PlayerRiggingCombatController.stepSelectedSlot(serverPlayer, -1);
                         case RiggingCombatActionPayload.ACTION_CYCLE_SHELL -> PlayerRiggingCombatController.cycleShellType(serverPlayer);
                         case RiggingCombatActionPayload.ACTION_TOGGLE_FIRE_MODE -> PlayerRiggingCombatController.toggleFireMode(serverPlayer);
                         case RiggingCombatActionPayload.ACTION_TOGGLE_LOCK -> PlayerRiggingCombatController.toggleLock(serverPlayer);
                         case RiggingCombatActionPayload.ACTION_TOGGLE_SENTRY -> PlayerRiggingCombatController.toggleSentryAutoDefense(serverPlayer);
+                        case RiggingCombatActionPayload.ACTION_TOGGLE_FC_SECONDARY -> PlayerRiggingCombatController.toggleFireControlSecondary(serverPlayer);
                         default -> {}
                     }
                 }));
@@ -197,6 +214,12 @@ public final class PlayerRiggingNetworking {
             if (viewer != null && viewer.level() == shooter.level() && canSend(viewer, RiggingFireEffectPayload.TYPE)) {
                 PacketDistributor.sendToPlayer(viewer, payload);
             }
+        }
+    }
+
+    public static void sendHitFeedback(ServerPlayer shooter, byte hitKind, float damage) {
+        if (canSend(shooter, RiggingHitFeedbackPayload.TYPE)) {
+            PacketDistributor.sendToPlayer(shooter, new RiggingHitFeedbackPayload(hitKind, damage));
         }
     }
 

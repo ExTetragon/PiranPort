@@ -51,6 +51,8 @@ public record RiggingSelfSyncPayload(PlayerRiggingSummary.SelfSummary summary) i
             ShellType selectedShell = ShellType.fromOrdinal(buf.readByte());
             FireMode fireMode = FireMode.fromOrdinal(buf.readByte());
             boolean sentryEnabled = buf.readBoolean();
+            boolean fcSecondaryPaused = buf.readBoolean();
+            byte slotBlockedMask = buf.readByte();
             int selectedAmmoCount = buf.readVarInt();
             int readySalvoCount = buf.readVarInt();
             int totalChannelCount = buf.readVarInt();
@@ -61,15 +63,17 @@ public record RiggingSelfSyncPayload(PlayerRiggingSummary.SelfSummary summary) i
             int lockedEntityId = buf.readVarInt();
             int accumulatedLockTicks = buf.readVarInt();
             LockStatus lockStatus = LockStatus.fromOrdinal(buf.readByte());
+            long serverOverworldTick = Math.max(0L, buf.readVarLong());
             var combat = new PlayerRiggingSummary.CombatSnapshot(
-                    selectedSlot, selectedShell, fireMode, sentryEnabled,
+                    selectedSlot, selectedShell, fireMode, sentryEnabled, fcSecondaryPaused, slotBlockedMask,
                     selectedAmmoCount, readySalvoCount, totalChannelCount, reloadTicks,
                     lockedEntityId, accumulatedLockTicks, lockStatus);
             ShipStats stats = Double.isFinite(durability) && Double.isFinite(armor) && Double.isFinite(speed)
                     ? new ShipStats(durability, armor, speed) : ShipStats.ZERO;
             return new RiggingSelfSyncPayload(new PlayerRiggingSummary.SelfSummary(
                     hasCore, status, shipId, shipSize, shipType, proficiency, fuelAmount, fuelCapacity,
-                    transformed, fireControl, Math.max(0L, cooldownEndTick), weapons, equipment, ammo, cargo, stats, gear, combat));
+                    transformed, fireControl, Math.max(0L, cooldownEndTick), weapons, equipment, ammo, cargo,
+                    stats, gear, combat, serverOverworldTick));
         }
 
         @Override
@@ -100,6 +104,8 @@ public record RiggingSelfSyncPayload(PlayerRiggingSummary.SelfSummary summary) i
             buf.writeByte(c.selectedShell().ordinal());
             buf.writeByte(c.fireMode().ordinal());
             buf.writeBoolean(c.sentryEnabled());
+            buf.writeBoolean(c.fireControlSecondaryPaused());
+            buf.writeByte(c.slotBlockedMask());
             buf.writeVarInt(c.selectedAmmoCount());
             buf.writeVarInt(c.readySalvoCount());
             buf.writeVarInt(c.totalChannelCount());
@@ -109,6 +115,7 @@ public record RiggingSelfSyncPayload(PlayerRiggingSummary.SelfSummary summary) i
             buf.writeVarInt(c.lockedEntityId());
             buf.writeVarInt(c.accumulatedLockTicks());
             buf.writeByte(c.lockStatus().ordinal());
+            buf.writeVarLong(s.serverOverworldTick());
         }
     };
 
