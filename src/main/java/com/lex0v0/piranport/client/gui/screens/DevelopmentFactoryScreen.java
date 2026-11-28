@@ -41,16 +41,14 @@ import net.minecraft.world.item.ItemStack;
 public final class DevelopmentFactoryScreen extends ManufacturingScreen<DevelopmentFactoryMenu, FactoryEntry, FactoryFilter, FactoryFilterDialog> {
     private static final Layout LAYOUT = new Layout(36, List.of("tab_build", "tab_repair"), 48, 114, 112);
     private static final int CYAN = 0xff78d8ff, GOLD = 0xfff5c445, RED = 0xffec6868, SUBTLE = 0xff7290a6;
-    private static final int GRID_X = 168, GRID_Y = 164;
+    private static final CargoBottomPanelHelper.Geometry CARGO_GEO =
+            new CargoBottomPanelHelper.Geometry(168, 164, 168, 151, 258, 149, 334, 172);
 
     private final boolean[] selectedMirror = new boolean[DevelopmentFactoryMenu.MIRROR_TOTAL];
     private final boolean[] knownDamaged = new boolean[DevelopmentFactoryMenu.MIRROR_TOTAL];
     private long trackedCoreGeneration = Long.MIN_VALUE;
     private int lastTrackedTab = -1;
-    private boolean dragGestureActive;
-    private int dragGestureLayoutKey = Integer.MIN_VALUE;
-    private boolean swallowNextRelease;
-    private final CargoScrollbarDrag cargoScrollbar = new CargoScrollbarDrag();
+    private final CargoBottomPanelHelper cargoPanel = new CargoBottomPanelHelper(CARGO_GEO);
     private RepairActionButton selectAllButton;
     private RepairActionButton repairButton;
 
@@ -102,100 +100,77 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
 
     // 布局/页签/舰仓行变更立即作废在途客户端拖拽手势，并吞掉对应松手事件，防止释放时整组发包写入新行。
     private void cancelClientDragGesture(boolean swallowReleaseIfActive) {
-        boolean wasBar = this.cargoScrollbar.cancel();
+        boolean wasBar = this.cargoPanel.cancelScrollbar();
         if (swallowReleaseIfActive && wasBar) {
-            this.swallowNextRelease = true;
+            this.cargoPanel.setSwallowNextRelease();
         }
         cancelItemSlotDrag(swallowReleaseIfActive);
     }
 
     private void cancelItemSlotDrag(boolean swallowReleaseIfActive) {
-        boolean active = this.dragGestureActive || this.isQuickCrafting || !this.quickCraftSlots.isEmpty();
+        boolean active = this.cargoPanel.isDragGestureActive() || this.isQuickCrafting || !this.quickCraftSlots.isEmpty();
         this.isQuickCrafting = false;
         this.quickCraftSlots.clear();
         clearDraggingState();
-        this.dragGestureActive = false;
-        this.dragGestureLayoutKey = Integer.MIN_VALUE;
+        this.cargoPanel.clearDragGestureTracking();
         if (swallowReleaseIfActive && active) {
-            this.swallowNextRelease = true;
+            this.cargoPanel.setSwallowNextRelease();
         }
     }
 
     @Override
     protected void containerTick() {
         super.containerTick();
-        if (this.cargoScrollbar.cancelIfContextInvalid(
-                menu.cargoBridge().cargoViewActive(),
-                menu.cargoBridge().maxRowOffset(),
-                menu.mirrorCoreGeneration())) {
-            this.swallowNextRelease = true;
-        }
-        if (this.dragGestureActive && currentLayoutKey() != this.dragGestureLayoutKey) {
+        this.cargoPanel.cancelScrollbarIfInvalid(menu);
+        if (this.cargoPanel.isDragGestureActive() && currentLayoutKey() != this.cargoPanel.dragGestureLayoutKey()) {
             cancelItemSlotDrag(true);
         }
     }
 
     @Override
     public boolean mouseClicked(double x, double y, int button) {
-        if (this.cargoScrollbar.blockButtonWhileDragging(button)) {
+        if (this.cargoPanel.blockButtonWhileDragging(button)) {
             return true;
         }
-        this.swallowNextRelease = false;
+        this.cargoPanel.clearSwallowNextRelease();
         boolean handled = super.mouseClicked(x, y, button);
         if (this.isQuickCrafting || !this.quickCraftSlots.isEmpty()) {
-            this.dragGestureActive = true;
-            this.dragGestureLayoutKey = currentLayoutKey();
+            this.cargoPanel.markDragGesture(currentLayoutKey());
         }
         return handled;
     }
 
     @Override
     public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
-        if (this.cargoScrollbar.isDragging()) {
-            if (button == 0) {
-                updateCargoDragRow(y / screenScale());
-            }
+        if (this.cargoPanel.handleMouseDragged(y / screenScale(), button, topPos, menu, () -> cancelItemSlotDrag(true), this::action)) {
             return true;
         }
-        if (this.cargoScrollbar.isButtonBlocked(button)) return true;
-        if (this.swallowNextRelease) return true;
-        if (this.dragGestureActive && currentLayoutKey() != this.dragGestureLayoutKey) {
+        if (this.cargoPanel.isButtonBlocked(button)) return true;
+        if (this.cargoPanel.isSwallowNextRelease()) return true;
+        if (this.cargoPanel.isDragGestureActive() && currentLayoutKey() != this.cargoPanel.dragGestureLayoutKey()) {
             cancelItemSlotDrag(true);
             return true;
         }
         boolean handled = super.mouseDragged(x, y, button, dx, dy);
-        if (this.isQuickCrafting && !this.dragGestureActive) {
-            this.dragGestureActive = true;
-            this.dragGestureLayoutKey = currentLayoutKey();
+        if (this.isQuickCrafting && !this.cargoPanel.isDragGestureActive()) {
+            this.cargoPanel.markDragGesture(currentLayoutKey());
         }
         return handled;
     }
 
     @Override
     public boolean mouseReleased(double x, double y, int button) {
-        if (this.cargoScrollbar.consumeBlockedButtonRelease(button)) {
+        if (this.cargoPanel.handleMouseReleased(y / screenScale(), button, topPos, menu, () -> cancelItemSlotDrag(true), this::action)) {
             return true;
         }
-        if (this.cargoScrollbar.isDragging()) {
-            if (button != 0) return true;
-            ShipCargoMenuBridge bridge = menu.cargoBridge();
-            if (this.cargoScrollbar.cancelIfContextInvalid(
-                    bridge.cargoViewActive(), bridge.maxRowOffset(), menu.mirrorCoreGeneration())) {
-                return true;
-            }
-            int finalRow = this.cargoScrollbar.finish(y / screenScale() - (topPos + GRID_Y),
-                    bridge.cargoCapacity(), bridge.maxRowOffset());
-            if (finalRow >= 0) sendCargoRow(finalRow, false);
-            return true;
-        }
-        if (this.swallowNextRelease || (this.dragGestureActive && currentLayoutKey() != this.dragGestureLayoutKey)) {
+        if (this.cargoPanel.isSwallowNextRelease()
+                || (this.cargoPanel.isDragGestureActive() && currentLayoutKey() != this.cargoPanel.dragGestureLayoutKey())) {
             cancelItemSlotDrag(false);
-            this.swallowNextRelease = false;
+            this.cargoPanel.clearSwallowNextRelease();
             return true;
         }
         boolean handled = super.mouseReleased(x, y, button);
-        this.dragGestureActive = false;
-        this.dragGestureLayoutKey = Integer.MIN_VALUE;
+        this.cargoPanel.clearDragGestureTracking();
         return handled;
     }
 
@@ -551,81 +526,19 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
         }
     }
 
-    // 底部共享区叠加：「物品栏｜舰仓」分段钮 + 舰仓 4×9 槽位与大船右侧 11px 翻行控件（无冗余文字）。
+    // 底部共享区叠加：复用 CargoBottomPanelHelper 渲染「物品栏｜舰仓」分段钮、舰仓 4×9 槽位与大船 5px 滚动条。
     @Override
     protected void renderCustomBottom(GuiGraphics g, int mouseX, int mouseY) {
-        ShipCargoMenuBridge bridge = menu.cargoBridge();
-        boolean cargoActive = bridge.cargoViewActive();
-        boolean canCargo = bridge.canUseCargoView();
-
-        if (cargoActive) {
-            int cap = bridge.cargoCapacity();
-            Component titleComp = cap > ShipCargoMenuBridge.VIEWPORT_SLOTS
-                    ? tr(bridge.rowOffset() == 0 ? "cargo.title_rows_1_4" : "cargo.title_rows_2_5")
-                    : tr("cargo.title_fixed", cap);
-            g.drawString(font, shorten(titleComp.getString(), 84), leftPos + GRID_X, topPos + 151, CYAN, false);
-
-            for (int row = 0; row < ShipCargoMenuBridge.VIEWPORT_ROWS; row++) {
-                for (int col = 0; col < ShipCargoMenuBridge.COLS; col++) {
-                    int backing = (bridge.rowOffset() + row) * ShipCargoMenuBridge.COLS + col;
-                    int sx = leftPos + GRID_X + col * 18;
-                    int sy = topPos + GRID_Y + row * 18;
-                    if (backing < cap) ManufacturingGuiStyle.slot(g, sx, sy);
-                    else ManufacturingGuiStyle.unavailableSlot(g, sx, sy);
-                }
-            }
-            // 大型船 45 格右侧 5px 滚动条（与开发页列表滚动条风格一致，支持点击定位与拖拽）。
-            if (cap > ShipCargoMenuBridge.VIEWPORT_SLOTS) {
-                int px = leftPos + 334, py = topPos + GRID_Y;
-                int maxOff = bridge.maxRowOffset();
-                int visualRow = cargoScrollbar.visualRow(bridge.rowOffset(), maxOff);
-                int thumbH = CargoScrollbarDrag.thumbHeight(cap);
-                int thumbTop = CargoScrollbarDrag.thumbTop(cap, visualRow, maxOff);
-                boolean hoverBar = cargoScrollbar.isDragging() || inside(mouseX, mouseY, 333, GRID_Y, 7, CargoScrollbarDrag.TRACK_HEIGHT);
-                g.fill(px, py, px + 5, py + CargoScrollbarDrag.TRACK_HEIGHT, 0xff142737);
-                g.fill(px + 1, py + thumbTop, px + 4, py + thumbTop + thumbH, hoverBar ? 0xff7fa2ba : 0xff617d91);
-            }
-        }
-
-        // 右对齐分段切换钮 [ 物品栏 | 舰仓 ]（x=258..330, y=149..161）。
-        drawSegmentHalf(g, leftPos + 258, topPos + 149, 36, 12, !cargoActive, true, tr("bottom_toggle.inventory"));
-        drawSegmentHalf(g, leftPos + 294, topPos + 149, 36, 12, cargoActive, canCargo, tr("bottom_toggle.cargo"));
-    }
-
-    private void drawSegmentHalf(GuiGraphics g, int x, int y, int w, int h, boolean selected, boolean enabled, Component label) {
-        if (selected) {
-            g.fillGradient(x, y, x + w, y + h, 0xff2e86bd, 0xff195889);
-            outline(g, x, y, w, h, 0xff52c8ff);
-        } else {
-            g.fillGradient(x, y, x + w, y + h, enabled ? 0xff1b384e : 0xff142838, enabled ? 0xff12283a : 0xff0e1e2b);
-            outline(g, x, y, w, h, enabled ? 0xff3b6480 : 0xff254257);
-        }
-        String text = shorten(label.getString(), w - 4);
-        int col = selected ? WHITE : (enabled ? MUTED : 0xff536e82);
-        g.drawString(font, text, x + (w - font.width(text)) / 2, y + 2, col, false);
+        cargoPanel.render(g, font, leftPos, topPos, mouseX, mouseY, menu, playerInventoryTitle, false);
     }
 
     @Override
     protected boolean handleCustomMouseClicked(double x, double y, int button) {
+        if (cargoPanel.handleMouseClicked(x, y, button, leftPos, topPos, menu,
+                null, () -> cancelItemSlotDrag(true), () -> cancelClientDragGesture(true), this::action)) {
+            return true;
+        }
         if (button != 0) return false;
-        // 底部 [ 物品栏 | 舰仓 ] 分段切换钮。
-        if (inside(x, y, 258, 149, 36, 12)) {
-            if (menu.cargoBridge().cargoViewActive()) sendCargoView(false);
-            return true;
-        }
-        if (inside(x, y, 294, 149, 36, 12)) {
-            if (menu.cargoBridge().canUseCargoView() && !menu.cargoBridge().cargoViewActive()) sendCargoView(true);
-            return true;
-        }
-        // 大型船舰仓滚动条点击与拖拽定位：一旦左键接管滚动条即刻取消在途物品拖拽（即使未触发换行），防止与原版分摊并存。
-        ShipCargoMenuBridge bridge = menu.cargoBridge();
-        if (bridge.cargoViewActive() && bridge.maxRowOffset() > 0 && inside(x, y, 333, GRID_Y, 7, CargoScrollbarDrag.TRACK_HEIGHT)) {
-            cancelItemSlotDrag(true);
-            int next = cargoScrollbar.beginPress(y - (topPos + GRID_Y), bridge.rowOffset(),
-                    bridge.cargoCapacity(), bridge.maxRowOffset(), menu.mirrorCoreGeneration());
-            if (next >= 0) sendCargoRow(next, true);
-            return true;
-        }
         // 维修页左栏配装镜像格点击勾选/取消。
         if (menu.activeTab() == DevelopmentFactoryMenu.TAB_REPAIR) {
             int mirrorIdx = hoveredMirrorSlot(x, y);
@@ -642,27 +555,20 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
 
     @Override
     protected boolean handleCustomMouseScrolled(double x, double y, double vertical) {
-        ShipCargoMenuBridge bridge = menu.cargoBridge();
-        // 仅当光标位于底部 4×9 舰仓视口或滚动条内且为大船时响应滚轮翻行，绝不抢开发页列表滚轮。
-        if (bridge.cargoViewActive() && bridge.maxRowOffset() > 0 && inside(x, y, GRID_X, GRID_Y, 172, 72)) {
-            int next = Math.clamp(bridge.rowOffset() + (vertical < 0 ? 1 : -1), 0, bridge.maxRowOffset());
-            if (next != bridge.rowOffset()) sendCargoRow(next, true);
-            return true;
-        }
-        return false;
+        return cargoPanel.handleMouseScrolled(x, y, vertical, leftPos, topPos, menu, () -> cancelItemSlotDrag(true), this::action);
     }
 
     @Override
     protected boolean hasCustomHoverTooltip(int mx, int my) {
-        if (inside(mx, my, 294, 149, 36, 12) && !menu.cargoBridge().canUseCargoView()) return true;
+        if (cargoPanel.hasDisabledCargoTooltip(mx, my, leftPos, topPos, menu)) return true;
         if (menu.activeTab() == DevelopmentFactoryMenu.TAB_REPAIR && inside(mx, my, 240, 114, 136, 24)) return true;
         return menu.activeTab() == DevelopmentFactoryMenu.TAB_REPAIR && hoveredMirrorSlot(mx, my) >= 0;
     }
 
     @Override
     protected void drawCustomTooltips(GuiGraphics g, int mx, int my, int screenX, int screenY) {
-        if (inside(mx, my, 294, 149, 36, 12) && !menu.cargoBridge().canUseCargoView()) {
-            g.renderComponentTooltip(font, List.of(tr("cargo.no_core_tooltip").copy().withStyle(ChatFormatting.GRAY)), screenX, screenY);
+        if (cargoPanel.hasDisabledCargoTooltip(mx, my, leftPos, topPos, menu)) {
+            cargoPanel.renderDisabledCargoTooltip(g, font, screenX, screenY);
             return;
         }
         if (menu.activeTab() != DevelopmentFactoryMenu.TAB_REPAIR) return;
@@ -704,33 +610,6 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
             if (inside(mx, my, 18 + i * 18, 84, 18, 18)) return DevelopmentFactoryMenu.MIRROR_WEAPON_COUNT + i;
         }
         return -1;
-    }
-
-    private void sendCargoView(boolean cargo) {
-        cancelClientDragGesture(true);
-        CompoundTag data = new CompoundTag();
-        data.putBoolean("CargoView", cargo);
-        action(DevelopmentFactoryMenu.ACTION_SET_CARGO_VIEW, data);
-        playClickSound();
-    }
-
-    private void updateCargoDragRow(double localY) {
-        ShipCargoMenuBridge bridge = menu.cargoBridge();
-        if (cargoScrollbar.cancelIfContextInvalid(
-                bridge.cargoViewActive(), bridge.maxRowOffset(), menu.mirrorCoreGeneration())) {
-            this.swallowNextRelease = true;
-            return;
-        }
-        int next = cargoScrollbar.dragTo(localY - (topPos + GRID_Y), bridge.cargoCapacity(), bridge.maxRowOffset());
-        if (next >= 0) sendCargoRow(next, false);
-    }
-
-    private void sendCargoRow(int row, boolean playSound) {
-        cancelItemSlotDrag(true);
-        CompoundTag data = new CompoundTag();
-        data.putByte("Row", (byte) row);
-        action(DevelopmentFactoryMenu.ACTION_SET_CARGO_ROW, data);
-        if (playSound) playClickSound();
     }
 
     private void playClickSound() {

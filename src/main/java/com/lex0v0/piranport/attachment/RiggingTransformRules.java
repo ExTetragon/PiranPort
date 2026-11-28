@@ -80,13 +80,17 @@ public final class RiggingTransformRules {
         return wantTransformed ? enterTransformed(player) : exitTransformed(player, ExitReason.VOLUNTARY);
     }
 
-    // 显式目标意图射控切换：仅变身态且未打开任何容器菜单时允许切入。
+    // 显式目标意图射控切换：仅变身态且未打开任何容器菜单时允许切入；切入瞬间中止原版持续使用（严禁 releaseUsingItem 误射弓箭）。
     public static boolean requestFireControl(ServerPlayer player, boolean wantActive) {
         if (!PlayerRiggingRules.isEligiblePlayer(player) || !player.isAlive() || player.isSpectator()) return false;
         if (!PlayerRiggingRules.isTransformed(player)) return false;
         if (wantActive && player.containerMenu != player.inventoryMenu) return false;
         if (PlayerRiggingRules.isFireControlActive(player) == wantActive) return false;
-        return PlayerRiggingRules.setFireControlActive(player, wantActive);
+        boolean changed = PlayerRiggingRules.setFireControlActive(player, wantActive);
+        if (changed && wantActive && player.isUsingItem()) {
+            player.stopUsingItem();
+        }
+        return changed;
     }
 
     public static boolean enterTransformed(ServerPlayer player) {
@@ -180,6 +184,7 @@ public final class RiggingTransformRules {
 
         boolean sync = reason != ExitReason.DEATH;
         player.setData(ModAttachments.PLAYER_RIGGING, data);
+        SensorContactTracker.clearPlayer(player);
         if (sync) {
             PlayerRiggingNetworking.syncSelfImmediate(player);
             PlayerRiggingNetworking.syncAppearanceToTracking(player);

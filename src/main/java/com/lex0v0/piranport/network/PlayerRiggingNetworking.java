@@ -4,12 +4,14 @@ import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.attachment.PlayerRiggingCombatController;
 import com.lex0v0.piranport.attachment.PlayerRiggingRules;
 import com.lex0v0.piranport.attachment.RiggingTransformRules;
+import com.lex0v0.piranport.attachment.SensorContactTracker;
 import com.lex0v0.piranport.client.ClientRiggingCache;
 import com.lex0v0.piranport.network.payload.RiggingAppearanceSyncPayload;
 import com.lex0v0.piranport.network.payload.RiggingCombatActionPayload;
 import com.lex0v0.piranport.network.payload.RiggingFireEffectPayload;
 import com.lex0v0.piranport.network.payload.RiggingHitFeedbackPayload;
 import com.lex0v0.piranport.network.payload.RiggingSelfSyncPayload;
+import com.lex0v0.piranport.network.payload.RiggingSensorSnapshotPayload;
 import com.lex0v0.piranport.network.payload.RiggingTransformActionPayload;
 import java.util.Map;
 import java.util.Set;
@@ -29,7 +31,7 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 // 玩家舰装分级同步注册与推送：节流窗口内记待发并到期冲刷，外观广播逐追踪者校验接收通道。
 @EventBusSubscriber(modid = PiranPort.MODID)
 public final class PlayerRiggingNetworking {
-    public static final String PROTOCOL_VERSION = "7";
+    public static final String PROTOCOL_VERSION = "8";
     public static final long SELF_SUMMARY_THROTTLE_TICKS = 5L;
     private static final Map<UUID, Long> LAST_THROTTLED_SYNC = new ConcurrentHashMap<>();
     private static final Set<UUID> PENDING_SELF_SYNC = ConcurrentHashMap.newKeySet();
@@ -45,6 +47,15 @@ public final class PlayerRiggingNetworking {
                     var player = context.player();
                     long localTick = player != null && player.level() != null ? player.level().getGameTime() : 0L;
                     ClientRiggingCache.updateSelfWithLocalClock(payload.summary(), localTick);
+                    if (payload.summary().fireControlActive() && player != null && player.isUsingItem()) {
+                        player.stopUsingItem();
+                    }
+                }));
+        registrar.playToClient(RiggingSensorSnapshotPayload.TYPE, RiggingSensorSnapshotPayload.STREAM_CODEC, (payload, context) ->
+                context.enqueueWork(() -> {
+                    var player = context.player();
+                    long localTick = player != null && player.level() != null ? player.level().getGameTime() : 0L;
+                    ClientRiggingCache.updateSensorSnapshot(payload, localTick);
                 }));
         registrar.playToClient(RiggingAppearanceSyncPayload.TYPE, RiggingAppearanceSyncPayload.STREAM_CODEC, (payload, context) ->
                 context.enqueueWork(() -> ClientRiggingCache.updateAppearance(payload.entityId(), payload.appearance())));
@@ -101,6 +112,13 @@ public final class PlayerRiggingNetworking {
         LAST_THROTTLED_SYNC.clear();
         PENDING_SELF_SYNC.clear();
         TRACKERS.clear();
+        SensorContactTracker.clearAll();
+    }
+
+    public static void syncSensorSnapshot(ServerPlayer player, RiggingSensorSnapshotPayload payload) {
+        if (payload != null && canSend(player, RiggingSensorSnapshotPayload.TYPE)) {
+            PacketDistributor.sendToPlayer(player, payload);
+        }
     }
 
     public static void syncSelfImmediate(ServerPlayer player) {

@@ -4,21 +4,28 @@ import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.attachment.CruiseGear;
 import com.lex0v0.piranport.attachment.PlayerRiggingSummary;
 import com.lex0v0.piranport.attachment.ShipSurfaceNavigation;
+import com.lex0v0.piranport.client.ClientConfig;
 import com.lex0v0.piranport.client.ClientRiggingCache;
 import com.lex0v0.piranport.client.gui.CombatHudProjection;
+import com.lex0v0.piranport.client.gui.RiggingZoomController;
 import com.lex0v0.piranport.client.render.abyssal.AbyssalShipEntityRenderer;
 import com.lex0v0.piranport.client.render.rigging.RiggingAnimationManager;
+import com.lex0v0.piranport.domain.equipment.EquipmentSurvivalMath;
 import com.lex0v0.piranport.network.payload.OpenRiggingMenuPayload;
 import com.lex0v0.piranport.network.payload.RiggingCombatActionPayload;
 import com.lex0v0.piranport.network.payload.RiggingTransformActionPayload;
 import net.minecraft.client.Minecraft;
+import net.minecraft.world.level.material.FogType;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.CalculatePlayerTurnEvent;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.client.event.ViewportEvent;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
@@ -54,15 +61,53 @@ public final class ClientRiggingEvents {
         }
     }
 
-    // 采集世界渲染末尾的相机与投影矩阵，供 HUD 实时投影锁定菱形与深弹落水预测环。
+    // 采集世界渲染末尾的相机与投影矩阵：变身态即更新，供声呐水下框标、BVR 贴边箭头与锁定菱形实时投影。
     @SubscribeEvent
     public static void onRenderLevelStage(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES) return;
-        if (!ClientRiggingCache.self().fireControlActive()) return;
+        if (!ClientRiggingCache.self().transformed()) return;
         CombatHudProjection.updateCamera(
                 event.getModelViewMatrix(),
                 event.getProjectionMatrix(),
                 event.getCamera().getPosition());
+    }
+
+    // 每渲染帧起始推进一次放大状态，保证 FOV 与鼠标转向在同一帧内消费完全一致的倍率。
+    @SubscribeEvent
+    public static void onRenderFramePre(RenderFrameEvent.Pre event) {
+        RiggingZoomController.ensureRegistered();
+        RiggingZoomController.onRenderFramePre(Minecraft.getInstance());
+    }
+
+    // 射控态第一人称按住右键固定档位平滑 FOV 放大（叠乘在既有速度 FOV 修正之上）。
+    @SubscribeEvent
+    public static void onComputeFov(ViewportEvent.ComputeFov event) {
+        RiggingZoomController.onComputeFov(event);
+    }
+
+    // 零 Mixin 同步放大灵敏度（反解三次方曲线，绝不触碰 options.txt）。
+    @SubscribeEvent
+    public static void onCalculatePlayerTurn(CalculatePlayerTurnEvent event) {
+        RiggingZoomController.onCalculatePlayerTurn(event);
+    }
+
+    // 装备有效声呐且在水下时，无光影环境下适度放宽水下雾距（上限受声呐档与有效视距共同约束；仅实际放宽时取消事件）。
+    @SubscribeEvent
+    public static void onRenderFog(ViewportEvent.RenderFog event) {
+        if (event.getType() != FogType.WATER) return;
+        if (!ClientConfig.ENABLE_SONAR_UNDERWATER_FOG_RELAX.get()) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || !ClientRiggingCache.self().transformed()) return;
+        int sonars = ClientRiggingCache.sensorSnapshot().activeSonarCount();
+        if (sonars <= 0) return;
+        double sonarRange = EquipmentSurvivalMath.sensorProfile(0, sonars).maxUnderwaterLockRange();
+        if (sonarRange <= 0.0) return;
+        double renderCap = Math.max(16.0, mc.options.getEffectiveRenderDistance() * 16.0);
+        float desiredFar = (float) Math.min(sonarRange, renderCap);
+        if (desiredFar <= event.getFarPlaneDistance() + 0.5F) return;
+        event.setNearPlaneDistance(Math.min(event.getNearPlaneDistance(), -4.0F));
+        event.setFarPlaneDistance(desiredFar);
+        event.setCanceled(true);
     }
 
     @SubscribeEvent
@@ -142,16 +187,22 @@ public final class ClientRiggingEvents {
             attackHeld = false;
             holdFireTicks = 0;
         }
+        RiggingZoomController.tickSafety(mc);
         if (mc.level != null && !mc.isPaused()) {
             RiggingAnimationManager.tickLevel(mc.level);
         }
     }
 
-    // 射控态且无打开界面时截断原版左键普攻/挖掘，首击立即开火并允许按住持续静默连发；Shift+左键跳过锁敌自由直瞄。
+    // 射控态且无打开界面时截断原版左键（开火）与原版右键（改由 RiggingZoomController 接管）；退射控松手前继续拦截 UseItem 防误掷物品。
     @SubscribeEvent
     public static void onInteractionKey(InputEvent.InteractionKeyMappingTriggered event) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.screen != null || mc.player == null || !mc.player.isAlive() || mc.player.isSpectator()) return;
+        if (event.isUseItem() && RiggingZoomController.shouldBlockVanillaUseItem(mc)) {
+            event.setCanceled(true);
+            event.setSwingHand(false);
+            return;
+        }
         if (!ClientRiggingCache.self().fireControlActive()) return;
 
         if (event.isAttack()) {
@@ -167,8 +218,12 @@ public final class ClientRiggingEvents {
             }
             return;
         }
-        if ((event.isPickBlock() || event.isUseItem())
-                && ModClientEvents.LOCK_TARGET_KEY.same(event.getKeyMapping())) {
+        if (event.isUseItem()) {
+            event.setCanceled(true);
+            event.setSwingHand(false);
+            return;
+        }
+        if (event.isPickBlock() && ModClientEvents.LOCK_TARGET_KEY.same(event.getKeyMapping())) {
             event.setCanceled(true);
             event.setSwingHand(false);
         }
@@ -226,7 +281,9 @@ public final class ClientRiggingEvents {
             lastSentSurfaceSprint = false;
             attackHeld = false;
             holdFireTicks = 0;
+            RiggingZoomController.onClientDimensionOrWorldReset(Minecraft.getInstance());
             CombatHudProjection.clear();
+            ClientRiggingCache.clearSensorSnapshot();
             ClientRiggingCache.clearAppearances();
             RiggingAnimationManager.clear();
             AbyssalShipEntityRenderer.clearCache();
@@ -238,6 +295,7 @@ public final class ClientRiggingEvents {
         lastSentSurfaceSprint = false;
         attackHeld = false;
         holdFireTicks = 0;
+        RiggingZoomController.clearAll();
         CombatHudProjection.clear();
         ClientRiggingCache.clear();
         RiggingAnimationManager.clear();

@@ -6,12 +6,14 @@ import com.lex0v0.piranport.attachment.PlayerRiggingRules;
 import com.lex0v0.piranport.attachment.PlayerRiggingSurvivalController;
 import com.lex0v0.piranport.attachment.RiggingTransformPolicy;
 import com.lex0v0.piranport.attachment.RiggingTransformRules;
+import com.lex0v0.piranport.attachment.SensorContactTracker;
 import com.lex0v0.piranport.domain.rigging.RiggingFitEvaluator;
 import com.lex0v0.piranport.logging.ModLog;
 import com.lex0v0.piranport.network.PlayerRiggingNetworking;
 import com.lex0v0.piranport.registry.ModMobEffects;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.vehicle.Boat;
@@ -25,6 +27,7 @@ import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 // 统一接管舰装数据的生死交接、末地返回、跨维度、重连、旁观切换、血量快照与追踪表，全入口过滤 FakePlayer。
@@ -37,6 +40,15 @@ public final class PlayerRiggingEvents {
     public static void onLivingDeath(LivingDeathEvent event) {
         if (event.isCanceled()) return;
         PlayerRiggingSurvivalController.onLivingDeath(event);
+    }
+
+    // 死亡最终生效时立刻注销探测者并清除关联目标告警（含停留在死亡界面的场景）。
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onLivingDeathCommitted(LivingDeathEvent event) {
+        if (event.isCanceled()) return;
+        if (event.getEntity() instanceof ServerPlayer player && PlayerRiggingRules.isEligiblePlayer(player)) {
+            SensorContactTracker.clearPlayerAndTargetRelations(player, false);
+        }
     }
 
     // 死亡时一次性决定核心归属：保留或旁观则留在旧玩家上，掉落则原子清空并纳入 drops（早于墓碑模组）。
@@ -143,10 +155,11 @@ public final class PlayerRiggingEvents {
         }
     }
 
-    // 重生与普通跨维度不从旧血量快照回填，严格保留玩家当前真实血量。
+    // 重生与普通跨维度不从旧血量快照回填，严格保留玩家当前真实血量；同时双向清除其作为探测者与被探测者的旧关系。
     @SubscribeEvent
     public static void onPlayerRespawn(PlayerEvent.PlayerRespawnEvent event) {
         if (event.getEntity() instanceof ServerPlayer player && PlayerRiggingRules.isEligiblePlayer(player)) {
+            SensorContactTracker.clearPlayerAndTargetRelations(player, true);
             PlayerRiggingRules.reconcilePlayerState(player, true, true, false, PlayerRiggingData.NO_SAVED_HEALTH);
         }
     }
@@ -154,7 +167,41 @@ public final class PlayerRiggingEvents {
     @SubscribeEvent
     public static void onPlayerChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
         if (event.getEntity() instanceof ServerPlayer player && PlayerRiggingRules.isEligiblePlayer(player)) {
+            SensorContactTracker.clearPlayerAndTargetRelations(player, true);
             PlayerRiggingRules.reconcilePlayerState(player, true, true, false, PlayerRiggingData.NO_SAVED_HEALTH);
+        }
+    }
+
+    // 射控态服务端右键兜底拦截：方块交互、实体交互、主副手物品使用一律拒绝，防止客户端绕过。
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void onRightClickItem(PlayerInteractEvent.RightClickItem event) {
+        if (event.getEntity() instanceof ServerPlayer player && PlayerRiggingRules.isFireControlActive(player)) {
+            event.setCanceled(true);
+            event.setCancellationResult(InteractionResult.FAIL);
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
+        if (event.getEntity() instanceof ServerPlayer player && PlayerRiggingRules.isFireControlActive(player)) {
+            event.setCanceled(true);
+            event.setCancellationResult(InteractionResult.FAIL);
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void onEntityInteract(PlayerInteractEvent.EntityInteract event) {
+        if (event.getEntity() instanceof ServerPlayer player && PlayerRiggingRules.isFireControlActive(player)) {
+            event.setCanceled(true);
+            event.setCancellationResult(InteractionResult.FAIL);
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void onEntityInteractSpecific(PlayerInteractEvent.EntityInteractSpecific event) {
+        if (event.getEntity() instanceof ServerPlayer player && PlayerRiggingRules.isFireControlActive(player)) {
+            event.setCanceled(true);
+            event.setCancellationResult(InteractionResult.FAIL);
         }
     }
 
@@ -199,6 +246,7 @@ public final class PlayerRiggingEvents {
     public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer player && PlayerRiggingRules.isEligiblePlayer(player)) {
             PlayerRiggingRules.snapshotTransformedHealth(player);
+            SensorContactTracker.clearPlayer(player.getUUID(), player.getServer(), null);
             PlayerRiggingNetworking.clearServerPlayer(player.getUUID());
         }
     }

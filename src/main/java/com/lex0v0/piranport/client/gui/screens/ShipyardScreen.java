@@ -9,10 +9,12 @@ import com.lex0v0.piranport.client.render.rigging.RiggingRenderState;
 import com.lex0v0.piranport.domain.ship.ShipDefinition;
 import com.lex0v0.piranport.domain.ship.ShipDefinitions;
 import com.lex0v0.piranport.item.rigging.RiggingCoreRules;
+import com.lex0v0.piranport.menu.ShipCargoMenuBridge;
 import com.lex0v0.piranport.menu.ShipyardMenu;
 import com.lex0v0.piranport.recipe.ShipyardRecipe;
 import com.lex0v0.piranport.text.ClassificationText;
 import java.util.List;
+import java.util.Objects;
 import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
@@ -24,11 +26,117 @@ import net.minecraft.world.entity.player.Inventory;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
-// 船坞界面：未选择时显示玩家模型，舰船预览为默认剪影，三个页签中强化与改造锁定。
+// 船坞界面：未选择时显示玩家模型，舰船预览为默认剪影，三个页签中强化与改造锁定；接入共享底部「物品栏｜舰仓」切换。
 public final class ShipyardScreen extends ManufacturingScreen<ShipyardMenu, ShipDefinition, ShipyardFilter, ShipyardFilterDialog> {
     private static final Layout LAYOUT = new Layout(0, List.of("tab_build", "tab_enhance", "tab_refit"), 86, 0, 114);
+    private static final CargoBottomPanelHelper.Geometry CARGO_GEO =
+            new CargoBottomPanelHelper.Geometry(150, 164, 150, 151, 240, 149, 316, 172);
+    private final CargoBottomPanelHelper cargoPanel = new CargoBottomPanelHelper(CARGO_GEO);
 
     public ShipyardScreen(ShipyardMenu menu, Inventory inventory, Component title) { super(menu, inventory, title, LAYOUT); }
+
+    @Override protected boolean isCustomBottomRightActive() { return menu.cargoBridge().cargoViewActive(); }
+
+    private int currentLayoutKey() {
+        ShipCargoMenuBridge bridge = menu.cargoBridge();
+        return Objects.hash(bridge.cargoViewActive(), bridge.rowOffset(), bridge.layoutRevision(), menu.observedCoreGeneration());
+    }
+
+    private void cancelClientDragGesture(boolean swallowReleaseIfActive) {
+        boolean wasBar = cargoPanel.cancelScrollbar();
+        if (swallowReleaseIfActive && wasBar) cargoPanel.setSwallowNextRelease();
+        cancelItemSlotDrag(swallowReleaseIfActive);
+    }
+
+    private void cancelItemSlotDrag(boolean swallowReleaseIfActive) {
+        boolean active = cargoPanel.isDragGestureActive() || this.isQuickCrafting || !this.quickCraftSlots.isEmpty();
+        this.isQuickCrafting = false;
+        this.quickCraftSlots.clear();
+        clearDraggingState();
+        cargoPanel.clearDragGestureTracking();
+        if (swallowReleaseIfActive && active) cargoPanel.setSwallowNextRelease();
+    }
+
+    @Override
+    protected void containerTick() {
+        super.containerTick();
+        cargoPanel.cancelScrollbarIfInvalid(menu);
+        if (cargoPanel.isDragGestureActive() && currentLayoutKey() != cargoPanel.dragGestureLayoutKey()) {
+            cancelItemSlotDrag(true);
+        }
+    }
+
+    @Override
+    public boolean mouseClicked(double x, double y, int button) {
+        if (cargoPanel.blockButtonWhileDragging(button)) return true;
+        cargoPanel.clearSwallowNextRelease();
+        boolean handled = super.mouseClicked(x, y, button);
+        if (this.isQuickCrafting || !this.quickCraftSlots.isEmpty()) {
+            cargoPanel.markDragGesture(currentLayoutKey());
+        }
+        return handled;
+    }
+
+    @Override
+    public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
+        if (cargoPanel.handleMouseDragged(y / screenScale(), button, topPos, menu, () -> cancelItemSlotDrag(true), this::action)) {
+            return true;
+        }
+        if (cargoPanel.isButtonBlocked(button) || cargoPanel.isSwallowNextRelease()) return true;
+        if (cargoPanel.isDragGestureActive() && currentLayoutKey() != cargoPanel.dragGestureLayoutKey()) {
+            cancelItemSlotDrag(true);
+            return true;
+        }
+        boolean handled = super.mouseDragged(x, y, button, dx, dy);
+        if (this.isQuickCrafting && !cargoPanel.isDragGestureActive()) {
+            cargoPanel.markDragGesture(currentLayoutKey());
+        }
+        return handled;
+    }
+
+    @Override
+    public boolean mouseReleased(double x, double y, int button) {
+        if (cargoPanel.handleMouseReleased(y / screenScale(), button, topPos, menu, () -> cancelItemSlotDrag(true), this::action)) {
+            return true;
+        }
+        if (cargoPanel.isSwallowNextRelease()
+                || (cargoPanel.isDragGestureActive() && currentLayoutKey() != cargoPanel.dragGestureLayoutKey())) {
+            cancelItemSlotDrag(false);
+            cargoPanel.clearSwallowNextRelease();
+            return true;
+        }
+        boolean handled = super.mouseReleased(x, y, button);
+        cargoPanel.clearDragGestureTracking();
+        return handled;
+    }
+
+    @Override
+    protected void renderCustomBottom(GuiGraphics g, int mouseX, int mouseY) {
+        cargoPanel.render(g, font, leftPos, topPos, mouseX, mouseY, menu, playerInventoryTitle, false);
+    }
+
+    @Override
+    protected boolean handleCustomMouseClicked(double x, double y, int button) {
+        return cargoPanel.handleMouseClicked(x, y, button, leftPos, topPos, menu,
+                null, () -> cancelItemSlotDrag(true), () -> cancelClientDragGesture(true), this::action);
+    }
+
+    @Override
+    protected boolean handleCustomMouseScrolled(double x, double y, double vertical) {
+        return cargoPanel.handleMouseScrolled(x, y, vertical, leftPos, topPos, menu, () -> cancelItemSlotDrag(true), this::action);
+    }
+
+    @Override
+    protected boolean hasCustomHoverTooltip(int mx, int my) {
+        return cargoPanel.hasDisabledCargoTooltip(mx, my, leftPos, topPos, menu);
+    }
+
+    @Override
+    protected void drawCustomTooltips(GuiGraphics g, int mx, int my, int screenX, int screenY) {
+        if (cargoPanel.hasDisabledCargoTooltip(mx, my, leftPos, topPos, menu)) {
+            cargoPanel.renderDisabledCargoTooltip(g, font, screenX, screenY);
+        }
+    }
 
     @Override protected ManufacturingBlockEntity<ShipyardRecipe, ?> machine() { return menu.shipyard; }
     @Override protected ShipDefinition entry(ResourceLocation id) { return ShipDefinitions.byId(id); }

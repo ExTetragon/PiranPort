@@ -154,8 +154,11 @@ public final class FireControlLockState {
         return hasClearLineOfSight(shooter, start, end, null);
     }
 
-    // 同时检查实心方块与途中其他存活生物碰撞箱，排除射手、目标本人及与目标同乘骑的实体。
+    // 同时检查实心方块与途中其他存活生物碰撞箱，排除射手、目标本人及与目标同乘骑的实体；途经未加载区块直接判不可见且不触发补加载。
     public static boolean hasClearLineOfSight(ServerPlayer shooter, Vec3 start, Vec3 end, @Nullable Entity target) {
+        if (!SensorContactTracker.isSegmentChunksLoaded(shooter.serverLevel(), start, end)) {
+            return false;
+        }
         HitResult clip = shooter.level().clip(new ClipContext(
                 start, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, shooter));
         if (clip.getType() != HitResult.Type.MISS) {

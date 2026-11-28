@@ -37,14 +37,15 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
 // 开发工厂菜单：双页签（装备开发 + 纯瞬态装备维修），挂载 3×4 手动维修槽与共享底部「物品栏｜舰仓」桥接。
-public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentFactoryBlockEntity, FactoryBrowseState, FactoryEntry> {
+public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentFactoryBlockEntity, FactoryBrowseState, FactoryEntry>
+        implements CargoBridgeHost {
     public static final int TAB_BUILD = 0;
     public static final int TAB_REPAIR = 1;
     public static final int ACTION_SET_TAB = 10;
-    public static final int ACTION_SET_CARGO_VIEW = 11;
-    public static final int ACTION_SET_CARGO_ROW = 12;
+    public static final int ACTION_SET_CARGO_VIEW = CargoBridgeHost.ACTION_SET_CARGO_VIEW;
+    public static final int ACTION_SET_CARGO_ROW = CargoBridgeHost.ACTION_SET_CARGO_ROW;
     public static final int ACTION_EXECUTE_REPAIR = 13;
-    public static final int ACTION_ACK_LAYOUT = 14;
+    public static final int ACTION_ACK_LAYOUT = CargoBridgeHost.ACTION_ACK_LAYOUT;
 
     public static final int PLAYER_SLOTS_START = MACHINE_SLOTS;
     public static final int PLAYER_SLOTS_END = PLAYER_SLOTS_START + 36;
@@ -77,10 +78,8 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
     private long lastIssuedQuoteId = 0L;
     private final LinkedHashMap<Long, RepairQuoteSnapshot> issuedQuotes = new LinkedHashMap<>();
 
-    // 服务端拖拽会话追踪：布局切换立即作废，且单槽拖拽结束显式转交 clicked() 事务，堵死原版内部 doClick 绕行。
-    private int serverDragType = -1;
-    private int serverDragLayoutRev = -1;
-    private final List<Integer> serverDragSlots = new ArrayList<>();
+    // 服务端拖拽与高延迟点击门禁（与船坞、弹药生产线共享同一实现）。
+    private final ShipCargoClickGuard clickGuard = new ShipCargoClickGuard();
 
     // 客户端镜像缓存（只读展示身上 6 武器 + 4 设备，绝不直接写入核心）、报价令牌与待回执布局版本。
     private final ItemStack[] mirrorStacks = new ItemStack[MIRROR_TOTAL];
@@ -125,9 +124,10 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
     }
 
     public int activeTab() { return activeTab; }
-    public ShipCargoMenuBridge cargoBridge() { return cargoBridge; }
+    @Override public ShipCargoMenuBridge cargoBridge() { return cargoBridge; }
     public SimpleContainer manualRepairContainer() { return manualRepairContainer; }
     public long mirrorCoreGeneration() { return viewer.level().isClientSide ? clientCoreGeneration : PlayerRiggingRules.coreGeneration(viewer); }
+    @Override public long observedCoreGeneration() { return mirrorCoreGeneration(); }
     public long clientRepairQuoteId() { return viewer.level().isClientSide ? clientRepairQuoteId : lastIssuedQuoteId; }
     public @Nullable ResourceLocation mirrorShipId() { return clientShipId; }
     public int mirrorWeaponCapacity() { return clientWeaponCapacity; }
@@ -138,6 +138,7 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
         return mirrorStacks[mirrorIndex];
     }
 
+    @Override
     public int pollPendingLayoutAckRevision() {
         int rev = pendingLayoutAckRev;
         pendingLayoutAckRev = -1;
@@ -330,9 +331,7 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
     @Override
     protected void resetQuickCraft() {
         super.resetQuickCraft();
-        serverDragType = -1;
-        serverDragLayoutRev = -1;
-        serverDragSlots.clear();
+        clickGuard.resetDrag();
     }
 
     @Override
@@ -431,133 +430,16 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
 
     @Override
     public void clicked(int index, int button, ClickType type, Player player) {
-        if (!player.level().isClientSide && player instanceof ServerPlayer serverPlayer) {
-            if (cargoBridge.reconcileServerCore()) {
-                resetQuickCraft();
-                lastSyncedViewHash = Integer.MIN_VALUE;
-                broadcastChanges();
-                sendAllDataToRemote();
-                if (index >= CARGO_SLOTS_START && index < CARGO_SLOTS_END) return;
-            }
-            // 布局切换/翻页等待客户端确认期间拦截视口相关旧包，杜绝翻页瞬间的错槽读写。
-            if (cargoBridge.isAwaitingLayoutAck()) {
-                boolean touchesViewport = (index >= PLAYER_SLOTS_START && index < CARGO_SLOTS_END)
-                        || type == ClickType.PICKUP_ALL
-                        || type == ClickType.QUICK_CRAFT
-                        || type == ClickType.QUICK_MOVE;
-                if (touchesViewport) {
-                    if (type == ClickType.QUICK_CRAFT) resetQuickCraft();
-                    sendAllDataToRemote();
-                    return;
-                }
-            }
-            // 拦截拖拽状态机：绑定当前布局版本并在单槽拖拽释放时显式重入 clicked()，禁止原版 private doClick 绕过舰仓事务。
-            if (type == ClickType.QUICK_CRAFT) {
-                int header = getQuickcraftHeader(button);
-                if (header == 0) {
-                    resetQuickCraft();
-                    int dragType = getQuickcraftType(button);
-                    boolean validStart = !getCarried().isEmpty() && isValidQuickcraftType(dragType, player);
-                    super.clicked(index, button, type, player);
-                    if (validStart) {
-                        serverDragType = dragType;
-                        serverDragLayoutRev = cargoBridge.layoutRevision();
-                    }
-                    return;
-                }
-                if (header == 1) {
-                    if (serverDragType < 0 || serverDragLayoutRev != cargoBridge.layoutRevision()
-                            || index < 0 || index >= slots.size() || !slots.get(index).isActive()) {
-                        resetQuickCraft();
-                        sendAllDataToRemote();
-                        return;
-                    }
-                    Slot targetSlot = slots.get(index);
-                    ItemStack carried = getCarried();
-                    boolean eligible = !carried.isEmpty()
-                            && canItemQuickReplace(targetSlot, carried, true)
-                            && targetSlot.mayPlace(carried)
-                            && (serverDragType == 2 || carried.getCount() > serverDragSlots.size())
-                            && canDragTo(targetSlot);
-                    super.clicked(index, button, type, player);
-                    if (eligible && !serverDragSlots.contains(index)) {
-                        serverDragSlots.add(index);
-                    }
-                    return;
-                }
-                if (header == 2) {
-                    if (serverDragType < 0 || serverDragLayoutRev != cargoBridge.layoutRevision() || getCarried().isEmpty()) {
-                        resetQuickCraft();
-                        sendAllDataToRemote();
-                        return;
-                    }
-                    if (serverDragSlots.size() == 1) {
-                        int targetIdx = serverDragSlots.getFirst();
-                        int dragBtn = serverDragType;
-                        resetQuickCraft();
-                        this.clicked(targetIdx, dragBtn, ClickType.PICKUP, player);
-                        return;
-                    }
-                    for (int slotIdx : serverDragSlots) {
-                        if (slotIdx < 0 || slotIdx >= slots.size() || !slots.get(slotIdx).isActive()) {
-                            resetQuickCraft();
-                            sendAllDataToRemote();
-                            return;
-                        }
-                    }
-                    super.clicked(index, button, type, player);
-                    return;
-                }
-                resetQuickCraft();
-                return;
-            }
-            // 严禁对任何当前隐藏（非活跃）槽位执行点击、拖拽、数字键交换或 Shift-点击，彻底封堵旧包操作隐藏槽。
-            if (index >= 0 && index < slots.size() && !slots.get(index).isActive()) {
-                sendAllDataToRemote();
-                return;
-            }
-            // 舰仓视口槽单次点击事务：兼容 Bundle 等原地改组件物品并防套娃核心，校验失败整笔回滚光标/交换槽。
-            if ((type == ClickType.PICKUP || type == ClickType.SWAP)
-                    && index >= CARGO_SLOTS_START && index < CARGO_SLOTS_END
-                    && slots.get(index) instanceof ShipCargoMenuBridge.ViewportCargoSlot cargoSlot) {
-                long beforeGen = PlayerRiggingRules.coreGeneration(serverPlayer);
-                int beforeBacking = cargoSlot.backingSlot();
-                ItemStack beforeSlot = cargoSlot.getItem().copy();
-                ItemStack beforeCarried = getCarried().copy();
-                int swapSlot = (type == ClickType.SWAP && button >= 0 && button < player.getInventory().getContainerSize()) ? button : -1;
-                ItemStack beforeSwapStack = swapSlot >= 0 ? player.getInventory().getItem(swapSlot).copy() : ItemStack.EMPTY;
-                cargoSlot.beginTransaction(beforeSlot);
-                ItemStack afterSlot;
-                try {
-                    super.clicked(index, button, type, player);
-                    afterSlot = cargoSlot.finishTransaction();
-                } catch (RuntimeException ex) {
-                    cargoSlot.finishTransaction();
-                    setCarried(beforeCarried);
-                    if (swapSlot >= 0) {
-                        player.getInventory().setItem(swapSlot, beforeSwapStack);
-                        player.getInventory().setChanged();
-                    }
-                    sendAllDataToRemote();
-                    throw ex;
-                }
-                if (!ItemStack.matches(beforeSlot, afterSlot)) {
-                    boolean committed = PlayerRiggingRules.coreGeneration(serverPlayer) == beforeGen
-                            && (afterSlot.isEmpty() || (RiggingSlotRules.accepts(RiggingRegion.CARGO, afterSlot)
-                                    && afterSlot.getCount() <= cargoSlot.getMaxStackSize(afterSlot)))
-                            && PlayerRiggingRules.setRegionItem(serverPlayer, RiggingRegion.CARGO, beforeBacking, afterSlot, true);
-                    if (!committed) {
-                        setCarried(beforeCarried);
-                        if (swapSlot >= 0) {
-                            player.getInventory().setItem(swapSlot, beforeSwapStack);
-                            player.getInventory().setChanged();
-                        }
-                        sendAllDataToRemote();
-                    }
-                }
-                return;
-            }
-        } else if (index >= 0 && index < slots.size() && !slots.get(index).isActive()) {
+        if (clickGuard.interceptClicked(
+                this, cargoBridge, PLAYER_SLOTS_START, CARGO_SLOTS_START, CARGO_SLOTS_END,
+                index, button, type, player,
+                this::resetQuickCraft,
+                () -> {
+                    lastSyncedViewHash = Integer.MIN_VALUE;
+                    broadcastChanges();
+                },
+                super::clicked,
+                this::clicked)) {
             return;
         }
         super.clicked(index, button, type, player);
@@ -565,12 +447,12 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
 
     @Override
     public boolean canTakeItemForPickAll(ItemStack stack, Slot slot) {
-        return slot.isActive() && !cargoBridge.isAwaitingLayoutAck() && super.canTakeItemForPickAll(stack, slot);
+        return ShipCargoClickGuard.canTakeItemForPickAll(cargoBridge, slot) && super.canTakeItemForPickAll(stack, slot);
     }
 
     @Override
     public boolean canDragTo(Slot slot) {
-        return slot.isActive() && !cargoBridge.isAwaitingLayoutAck() && super.canDragTo(slot);
+        return ShipCargoClickGuard.canDragTo(cargoBridge, slot) && super.canDragTo(slot);
     }
 
     @Override

@@ -4,21 +4,27 @@ import com.lex0v0.piranport.Config;
 import com.lex0v0.piranport.attachment.CruiseGear;
 import com.lex0v0.piranport.attachment.MuzzleResolver;
 import com.lex0v0.piranport.attachment.PlayerRiggingSummary;
+import com.lex0v0.piranport.client.ClientConfig;
 import com.lex0v0.piranport.client.ClientRiggingCache;
 import com.lex0v0.piranport.client.event.ModClientEvents;
 import com.lex0v0.piranport.domain.combat.BallisticFcsSolver;
 import com.lex0v0.piranport.domain.combat.FireMode;
 import com.lex0v0.piranport.domain.combat.LockSensorProfile;
 import com.lex0v0.piranport.domain.combat.LockStatus;
+import com.lex0v0.piranport.domain.combat.SensorContactVisibilityPolicy.DetectionAlertState;
+import com.lex0v0.piranport.domain.combat.SensorContactVisibilityPolicy.SensorMedium;
 import com.lex0v0.piranport.domain.combat.ShellType;
 import com.lex0v0.piranport.domain.combat.WeaponCombatCatalog;
 import com.lex0v0.piranport.domain.combat.WeaponCombatSpec;
+import com.lex0v0.piranport.domain.combat.ZoomBallisticsMath;
 import com.lex0v0.piranport.domain.ship.ShipDefinition;
 import com.lex0v0.piranport.domain.ship.ShipDefinitions;
 import com.lex0v0.piranport.item.RiggingCoreItem;
 import com.lex0v0.piranport.item.rigging.RiggingCoreRules;
 import com.lex0v0.piranport.network.payload.RiggingHitFeedbackPayload;
+import com.lex0v0.piranport.network.payload.RiggingSensorSnapshotPayload;
 import com.mojang.blaze3d.platform.InputConstants;
+import java.util.Locale;
 import java.util.Optional;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.KeyMapping;
@@ -29,7 +35,11 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.lwjgl.glfw.GLFW;
@@ -54,6 +64,10 @@ public final class RiggingHudOverlay {
     private static final int TEXT_GREEN = 0xff7be08a;
     private static final int SLOT_BLOCKED_BG = 0xff3b1418;
     private static final int SLOT_BLOCKED_FILL = 0xffc94a4a;
+    private static final int SONAR_BRACKET_COLOR = 0xee4ee2ec;
+    private static final int RADAR_BRACKET_COLOR = 0xeef2c96b;
+    private static final int BVR_ARROW_COLOR = 0xee78d8ff;
+    private static final double OPTICAL_RANGEFINDER_MAX_RANGE = 128.0;
     private static final int DEPTH_CHARGE_PREDICT_STEPS = 60;
 
     private RiggingHudOverlay() {}
@@ -67,13 +81,20 @@ public final class RiggingHudOverlay {
         }
 
         PlayerRiggingSummary.SelfSummary self = ClientRiggingCache.self();
+        RiggingSensorSnapshotPayload sensorSnap = ClientRiggingCache.sensorSnapshot();
         // 使用主世界校准刻比对冷却/装填戳，避免进入下界/末地时 HUD 倒计时漂移。
         long now = ClientRiggingCache.calibratedOverworldTick(localNow);
         long remainingCd = Math.max(0L, self.cooldownEndTick() - now);
         boolean showPanel = self.transformed() || (self.hasCore() && remainingCd > 0L);
-        if (!showPanel) return;
-
         Font font = mc.font;
+
+        if (!showPanel) {
+            if (sensorSnap.selfAlertState() != DetectionAlertState.NONE) {
+                renderDetectionAlertBadge(g, font, sensorSnap.selfAlertState(), HUD_X, HUD_Y, now);
+            }
+            return;
+        }
+
         boolean lowFuel = self.transformed() && self.fuelCapacity() > 0 && self.fuelAmount() * 5 < self.fuelCapacity();
         boolean flashWarn = lowFuel && ((now / 10L) % 2L == 0L);
         int border = flashWarn ? BORDER_LOW_FUEL : self.fireControlActive() ? BORDER_FIRE_CONTROL : BORDER_NORMAL;
@@ -146,19 +167,30 @@ public final class RiggingHudOverlay {
         }
         g.drawString(font, fuelStr, HUD_X + HUD_W - 5 - fuelW, HUD_Y + 26, lowFuel ? BORDER_LOW_FUEL : TEXT_WHITE, false);
 
-        // 射控态武器通道、弹种余量、装填条、火控锁定读数与 3D->HUD 空间投影标记。
+        float partialTick = deltaTracker.getGameTimeDeltaPartialTick(true);
+        // 变身态即按客户端配置渲染被动探测四角框标（声呐默认变身态显示、雷达默认仅射控态显示）。
+        if (self.transformed() && mc.screen == null) {
+            renderPassiveContactBrackets(g, mc, font, self, sensorSnap, partialTick);
+        }
+
+        // 射控态武器通道、弹种余量、装填条、火控锁定读数、BVR 贴边箭头与平滑放大光学测距。
+        int alertY = HUD_Y + HUD_H + 3;
         if (self.fireControlActive()) {
-            renderCombatPanel(g, mc, font, self, now);
+            int combatPanelH = renderCombatPanel(g, mc, font, self, sensorSnap, now, localNow);
+            alertY += combatPanelH + 3;
             if (mc.screen == null) {
-                float partialTick = deltaTracker.getGameTimeDeltaPartialTick(true);
-                renderWorldProjectedMarkers(g, mc, font, self, partialTick);
-                renderCrosshairBrackets(g, mc, self.combat());
+                renderWorldProjectedMarkers(g, mc, font, self, sensorSnap, partialTick, localNow);
+                renderCrosshairBrackets(g, mc, font, self.combat(), partialTick);
             }
+        }
+        if (sensorSnap.selfAlertState() != DetectionAlertState.NONE) {
+            renderDetectionAlertBadge(g, font, sensorSnap.selfAlertState(), HUD_X, alertY, now);
         }
     }
 
-    private static void renderCombatPanel(GuiGraphics g, Minecraft mc, Font font,
-                                          PlayerRiggingSummary.SelfSummary self, long now) {
+    private static int renderCombatPanel(GuiGraphics g, Minecraft mc, Font font,
+                                         PlayerRiggingSummary.SelfSummary self,
+                                         RiggingSensorSnapshotPayload sensorSnap, long now, long localNow) {
         var combat = self.combat();
         var appearance = ClientRiggingCache.appearance(mc.player.getId());
         WeaponCombatSpec selectedSpec = resolveSlotSpec(appearance, combat.selectedSlot());
@@ -166,8 +198,10 @@ public final class RiggingHudOverlay {
 
         Entity lockedEntity = combat.lockedEntityId() >= 0 && mc.level != null
                 ? mc.level.getEntity(combat.lockedEntityId()) : null;
+        RiggingSensorSnapshotPayload.BvrLockSnapshot bvrLock = resolveActiveBvrLock(combat, sensorSnap, localNow);
+        boolean hasLockDisplay = lockedEntity != null || bvrLock != null;
         int panelY = HUD_Y + HUD_H + 3;
-        int panelH = lockedEntity != null ? 55 : 37;
+        int panelH = hasLockDisplay ? 55 : 37;
 
         g.fill(HUD_X, panelY, HUD_X + HUD_W, panelY + panelH, BG_FILL);
         ManufacturingGuiStyle.outline(g, HUD_X, panelY, HUD_W, panelH, BORDER_FIRE_CONTROL);
@@ -222,18 +256,28 @@ public final class RiggingHudOverlay {
             ManufacturingGuiStyle.outline(g, sx, barY, slotW, 6, frameColor);
         }
 
-        // 第 3–4 行（存在锁定目标时）：目标名/距离 + 收敛条 + 预估命中档位/遮挡/偏离视界提示。
+        // 第 3–4 行（存在锁定目标或有效 BVR 快照时）：目标名/距离 + 收敛条 + 预估命中档位/遮挡/偏离视界提示。
         int hintY = panelY + 25;
-        if (lockedEntity != null) {
-            LockStatus lockStatus = combat.lockStatus();
-            double dist = mc.player.getEyePosition().distanceTo(lockedEntity.getBoundingBox().getCenter());
-            String targetName = lockedEntity.getDisplayName().getString();
-            String distStr = Math.round(dist) + "m";
+        if (hasLockDisplay) {
+            LockStatus lockStatus = lockedEntity != null ? combat.lockStatus() : bvrLock.status();
+            boolean occluded = lockStatus == LockStatus.OCCLUDED
+                    || ClientRiggingCache.isLockedEntityOccluded(combat.lockedEntityId());
+            if (occluded) {
+                lockStatus = LockStatus.OCCLUDED;
+            }
+            double dist = occluded ? 0.0 : (lockedEntity != null
+                    ? mc.player.getEyePosition().distanceTo(lockedEntity.getBoundingBox().getCenter())
+                    : bvrLock.distanceMeters());
+            String targetName = lockedEntity != null
+                    ? lockedEntity.getDisplayName().getString()
+                    : Component.translatable("hud.piranport.combat.bvr_target").getString();
+            // OCCLUDED 期间绝不刷新墙后实时距离，改显占位符 —。
+            String distStr = occluded ? "—" : (Math.round(dist) + "m");
             int distW = font.width(distStr);
             int maxTargetW = Math.max(24, HUD_W - 14 - distW);
             String clipped = font.width(targetName) <= maxTargetW ? targetName
                     : font.plainSubstrByWidth(targetName, Math.max(0, maxTargetW - font.width("…"))) + "…";
-            int targetColor = lockStatus == LockStatus.TRACKING ? TEXT_GOLD
+            int targetColor = lockStatus == LockStatus.TRACKING ? (lockedEntity != null ? TEXT_GOLD : BVR_ARROW_COLOR)
                     : lockStatus == LockStatus.OFF_ANGLE ? TEXT_OFF_ANGLE : BORDER_LOW_FUEL;
             g.drawString(font, clipped, HUD_X + 5, panelY + 25, targetColor, false);
             g.drawString(font, distStr, HUD_X + HUD_W - 5 - distW, panelY + 25, TEXT_WHITE, false);
@@ -279,18 +323,21 @@ public final class RiggingHudOverlay {
             hintY = panelY + 44;
         }
 
-        // 底行动态快捷键提示（锁定键与退射控键，随玩家改绑实时更新）。
+        // 底行动态快捷键提示（锁定、右键瞄准放大与退射控键，明确提示射控态右键已转瞄准）。
         String lockKey = shortKeyName(ModClientEvents.LOCK_TARGET_KEY);
+        String zoomKey = shortKeyName(mc.options.keyUse);
         String fcKey = shortKeyName(ModClientEvents.TOGGLE_FIRE_CONTROL_KEY);
-        String hintLine = Component.translatable("hud.piranport.combat.hint.bar", lockKey, fcKey).getString();
+        String hintLine = Component.translatable("hud.piranport.combat.hint.bar_zoom", lockKey, zoomKey, fcKey).getString();
         int maxHintW = HUD_W - 10;
         if (font.width(hintLine) > maxHintW) {
             hintLine = font.plainSubstrByWidth(hintLine, Math.max(0, maxHintW - font.width("…"))) + "…";
         }
         g.drawString(font, hintLine, HUD_X + 5, hintY, TEXT_MUTED, false);
+        return panelH;
     }
 
-    private static void renderCrosshairBrackets(GuiGraphics g, Minecraft mc, PlayerRiggingSummary.CombatSnapshot combat) {
+    private static void renderCrosshairBrackets(GuiGraphics g, Minecraft mc, Font font,
+                                                PlayerRiggingSummary.CombatSnapshot combat, float partialTick) {
         int cx = mc.getWindow().getGuiScaledWidth() / 2;
         int cy = mc.getWindow().getGuiScaledHeight() / 2;
         boolean locked = combat.lockedEntityId() >= 0;
@@ -306,7 +353,7 @@ public final class RiggingHudOverlay {
         } else {
             c = 0xee7be08a;
         }
-        // 四角射控外框
+        // 四角射控外框（固定屏幕像素，绝不随 FOV 缩放抖动）。
         g.fill(cx - r, cy - r, cx - r + len, cy - r + 1, c);
         g.fill(cx - r, cy - r, cx - r + 1, cy - r + len, c);
         g.fill(cx + r - len + 1, cy - r, cx + r + 1, cy - r + 1, c);
@@ -315,24 +362,44 @@ public final class RiggingHudOverlay {
         g.fill(cx - r, cy + r - len + 1, cx - r + 1, cy + r + 1, c);
         g.fill(cx + r - len + 1, cy + r, cx + r + 1, cy + r + 1, c);
         g.fill(cx + r, cy + r - len + 1, cx + r + 1, cy + r + 1, c);
+
+        // 射控右键放大中：在准星下方独立显示实时倍率与客户端本地光学测距（绝不泄漏服务端 BVR 距离）。
+        if (RiggingZoomController.isZooming()) {
+            String zoomStr = String.format(Locale.ROOT, "%.1fx", RiggingZoomController.currentMultiplier());
+            int optDist = computeClientOpticalRangeMeters(mc, partialTick);
+            String optStr = optDist >= 0
+                    ? Component.translatable("hud.piranport.combat.optical_range", optDist).getString()
+                    : Component.translatable("hud.piranport.combat.optical_range_none").getString();
+            String line = zoomStr + "  " + optStr;
+            int lineW = font.width(line);
+            int lx = cx - lineW / 2;
+            int ly = cy + r + 5;
+            g.fill(lx - 3, ly - 1, lx + lineW + 3, ly + 9, 0x990b1b29);
+            g.drawString(font, line, lx, ly, TEXT_CYAN, false);
+        }
     }
 
-    // 3D->HUD 空间投影标尺：锁定目标菱形框 + 移动提前点 + 深弹落水预测环（零粒子污染、兼容光影）。
+    // 3D->HUD 空间投影标尺：锁定目标菱形框/出屏与 BVR 贴边方位箭头 + 移动提前点 + 深弹落水预测环。
     private static void renderWorldProjectedMarkers(GuiGraphics g, Minecraft mc, Font font,
-                                                    PlayerRiggingSummary.SelfSummary self, float partialTick) {
+                                                    PlayerRiggingSummary.SelfSummary self,
+                                                    RiggingSensorSnapshotPayload sensorSnap,
+                                                    float partialTick, long localNow) {
         int guiW = mc.getWindow().getGuiScaledWidth();
         int guiH = mc.getWindow().getGuiScaledHeight();
         var combat = self.combat();
         var appearance = ClientRiggingCache.appearance(mc.player.getId());
         WeaponCombatSpec selectedSpec = resolveSlotSpec(appearance, combat.selectedSlot());
 
-        // 1. 锁定目标 3D 菱形框与移动提前量点。
+        // 1. 锁定目标 3D 菱形框（屏内）、贴边方位箭头（出屏或未跟踪 BVR）与正前方未跟踪文字提示。
+        // OCCLUDED 期间（含传感器 BVR 立即清除通道信号）彻底停止绘制随实体移动的空间菱形、箭头与实时距离。
+        boolean lockedOccluded = combat.lockStatus() == LockStatus.OCCLUDED
+                || ClientRiggingCache.isLockedEntityOccluded(combat.lockedEntityId());
         Entity locked = combat.lockedEntityId() >= 0 && mc.level != null
                 ? mc.level.getEntity(combat.lockedEntityId()) : null;
-        if (locked != null && locked.isAlive()) {
+        if (locked != null && locked.isAlive() && !lockedOccluded) {
             Vec3 center = locked.getPosition(partialTick).add(0.0, locked.getBbHeight() * 0.5, 0.0);
-            CombatHudProjection.ScreenPos pos = CombatHudProjection.project(center, guiW, guiH);
-            if (pos != null) {
+            CombatHudProjection.ProjectedMarker marker = CombatHudProjection.projectAny(center, guiW, guiH);
+            if (marker != null) {
                 WeaponCombatSpec refSpec = selectedSpec != null && selectedSpec.isMainGun()
                         ? selectedSpec : firstMainGun(appearance);
                 LockSensorProfile hudSensor = new LockSensorProfile(
@@ -341,32 +408,58 @@ public final class RiggingHudOverlay {
                         ? refSpec.lockProgress(combat.accumulatedLockTicks(), hudSensor)
                         : 1.0F;
                 LockStatus status = combat.lockStatus();
-                int diamondColor = status == LockStatus.OCCLUDED ? 0xeee64e4e
-                        : status == LockStatus.OFF_ANGLE ? 0xeec87dff
+                int diamondColor = status == LockStatus.OFF_ANGLE ? 0xeec87dff
                         : (progress >= 0.99F ? 0xee7be08a : 0xeef2cf4e);
-                int ix = Math.round(pos.x());
-                int iy = Math.round(pos.y());
-                drawDiamond(g, ix, iy, 8, diamondColor, status == LockStatus.OFF_ANGLE);
-                double dist = mc.player.getEyePosition(partialTick).distanceTo(center);
-                String distStr = Math.round(dist) + "m";
-                g.drawString(font, distStr, ix - font.width(distStr) / 2, iy + 11, diamondColor, true);
+                int distMeters = (int) Math.round(mc.player.getEyePosition(partialTick).distanceTo(center));
+                if (marker.inScreen()) {
+                    int ix = Math.round(marker.screenX());
+                    int iy = Math.round(marker.screenY());
+                    drawDiamond(g, ix, iy, 8, diamondColor, status == LockStatus.OFF_ANGLE);
+                    String distStr = distMeters + "m";
+                    g.drawString(font, distStr, ix - font.width(distStr) / 2, iy + 11, diamondColor, true);
 
-                // 跟踪且目标移动时叠加低伸提前量小圆点（使用客户端逐刻位置差避免非玩家 Mob deltaMovement 为零）。
-                if (status == LockStatus.TRACKING && refSpec != null) {
-                    Vec3 obsVel = new Vec3(locked.getX() - locked.xo, locked.getY() - locked.yo, locked.getZ() - locked.zo);
-                    if (obsVel.horizontalDistanceSqr() > 0.0016) {
-                        var solved = BallisticFcsSolver.solveLowArcLead(
-                                mc.player.getEyePosition(partialTick), center, obsVel,
-                                refSpec.muzzleSpeed(), refSpec.gravity());
-                        if (solved.solvable() && solved.aimPoint().distanceToSqr(center) > 0.25) {
-                            CombatHudProjection.ScreenPos lead = CombatHudProjection.project(solved.aimPoint(), guiW, guiH);
-                            if (lead != null) {
-                                int lx = Math.round(lead.x());
-                                int ly = Math.round(lead.y());
-                                g.fill(lx - 2, ly, lx + 3, ly + 1, 0xdd78d8ff);
-                                g.fill(lx, ly - 2, lx + 1, ly + 3, 0xdd78d8ff);
+                    // 跟踪且目标移动时叠加低伸提前量小圆点（使用客户端逐刻位置差避免非玩家 Mob deltaMovement 为零）。
+                    if (status == LockStatus.TRACKING && refSpec != null) {
+                        Vec3 obsVel = new Vec3(locked.getX() - locked.xo, locked.getY() - locked.yo, locked.getZ() - locked.zo);
+                        if (obsVel.horizontalDistanceSqr() > 0.0016) {
+                            var solved = BallisticFcsSolver.solveLowArcLead(
+                                    mc.player.getEyePosition(partialTick), center, obsVel,
+                                    refSpec.muzzleSpeed(), refSpec.gravity());
+                            if (solved.solvable() && solved.aimPoint().distanceToSqr(center) > 0.25) {
+                                CombatHudProjection.ScreenPos lead = CombatHudProjection.project(solved.aimPoint(), guiW, guiH);
+                                if (lead != null) {
+                                    int lx = Math.round(lead.x());
+                                    int ly = Math.round(lead.y());
+                                    g.fill(lx - 2, ly, lx + 3, ly + 1, 0xdd78d8ff);
+                                    g.fill(lx, ly - 2, lx + 1, ly + 3, 0xdd78d8ff);
+                                }
                             }
                         }
+                    }
+                } else {
+                    drawEdgeBearingArrow(g, font, marker.edgeX(), marker.edgeY(), marker.edgeAngleRad(),
+                            distMeters, diamondColor, false, guiW, guiH);
+                }
+            }
+        } else if (locked == null) {
+            RiggingSensorSnapshotPayload.BvrLockSnapshot bvr = resolveActiveBvrLock(combat, sensorSnap, localNow);
+            if (bvr != null) {
+                Vec3 bvrPos = new Vec3(bvr.x(), bvr.y(), bvr.z());
+                CombatHudProjection.ProjectedMarker marker = CombatHudProjection.projectAny(bvrPos, guiW, guiH);
+                if (marker != null) {
+                    int color = bvr.status() == LockStatus.OFF_ANGLE ? 0xeec87dff : BVR_ARROW_COLOR;
+                    if (marker.inFront() && marker.inScreen()) {
+                        // 客户端未跟踪但目标恰在正前方：顶部安全区显示独立文字提示，绝不画假 3D 菱形。
+                        String ahead = Component.translatable("hud.piranport.combat.bvr_ahead", bvr.distanceMeters()).getString();
+                        int w = font.width(ahead);
+                        int bx = guiW / 2 - w / 2;
+                        int by = 38;
+                        g.fill(bx - 5, by - 2, bx + w + 5, by + 10, 0xbb0d2233);
+                        ManufacturingGuiStyle.outline(g, bx - 5, by - 2, w + 10, 12, color);
+                        g.drawString(font, ahead, bx, by, color, false);
+                    } else {
+                        drawEdgeBearingArrow(g, font, marker.edgeX(), marker.edgeY(), marker.edgeAngleRad(),
+                                bvr.distanceMeters(), color, true, guiW, guiH);
                     }
                 }
             }
@@ -408,6 +501,166 @@ public final class RiggingHudOverlay {
                 }
             }
         }
+    }
+
+    // 被动探测四角括号框标（仅对客户端已跟踪且在屏内的有效接触绘制，绝不使用原版全局 Glowing）。
+    private static void renderPassiveContactBrackets(GuiGraphics g, Minecraft mc, Font font,
+                                                     PlayerRiggingSummary.SelfSummary self,
+                                                     RiggingSensorSnapshotPayload sensorSnap, float partialTick) {
+        if (sensorSnap.contacts().isEmpty() || mc.level == null) return;
+        boolean showSonar = ClientConfig.SHOW_SONAR_UNDERWATER_CONTACTS.get()
+                && (!ClientConfig.SONAR_CONTACTS_REQUIRE_FIRE_CONTROL.get() || self.fireControlActive());
+        boolean showRadar = ClientConfig.SHOW_RADAR_SURFACE_CONTACTS.get()
+                && (!ClientConfig.RADAR_CONTACTS_REQUIRE_FIRE_CONTROL.get() || self.fireControlActive());
+        if (!showSonar && !showRadar) return;
+
+        int lockedId = self.fireControlActive() ? self.combat().lockedEntityId() : -1;
+        int guiW = mc.getWindow().getGuiScaledWidth();
+        int guiH = mc.getWindow().getGuiScaledHeight();
+
+        for (var contact : sensorSnap.contacts()) {
+            if (contact.entityId() == lockedId) continue;
+            boolean sonar = contact.medium() == SensorMedium.SONAR_UNDERWATER;
+            if (sonar && !showSonar) continue;
+            if (!sonar && !showRadar) continue;
+
+            Entity entity = mc.level.getEntity(contact.entityId());
+            if (entity == null || !entity.isAlive()) continue;
+            // 严格使用服务端上次 LOS 验证通过时的坐标与距离，绝不读取本地实时位置泄漏墙后移动。
+            Vec3 verifiedCenter = new Vec3(contact.x(), contact.y(), contact.z());
+            CombatHudProjection.ScreenPos pos = CombatHudProjection.project(verifiedCenter, guiW, guiH);
+            if (pos == null) continue;
+
+            int ix = Math.round(pos.x());
+            int iy = Math.round(pos.y());
+            // 按目标包围盒在验证点处的投影尺寸动态定框半径（带最小/最大像素边距），区分近大远小目标。
+            float halfH = Math.max(0.45F, entity.getBbHeight() * 0.5F);
+            float halfW = Math.max(0.35F, entity.getBbWidth() * 0.5F);
+            int halfBoxH = 8;
+            int halfBoxW = 8;
+            CombatHudProjection.ScreenPos topPos = CombatHudProjection.project(verifiedCenter.add(0.0, halfH, 0.0), guiW, guiH);
+            CombatHudProjection.ScreenPos botPos = CombatHudProjection.project(verifiedCenter.add(0.0, -halfH, 0.0), guiW, guiH);
+            if (topPos != null && botPos != null) {
+                halfBoxH = Math.clamp(Math.round(Math.abs(botPos.y() - topPos.y()) * 0.55F), 7, 26);
+                halfBoxW = Math.clamp(Math.round(halfBoxH * (halfW / halfH)), 6, 24);
+            }
+            int color = sonar ? SONAR_BRACKET_COLOR : RADAR_BRACKET_COLOR;
+            drawRectCornerBrackets(g, ix, iy, halfBoxW, halfBoxH, 3, color);
+            String distStr = contact.distanceMeters() + "m";
+            g.drawString(font, distStr, ix - font.width(distStr) / 2, iy + halfBoxH + 3, color, true);
+        }
+    }
+
+    // 自身被敌方传感器探测/锁定时的轻量告警徽标（不附探测者坐标）。
+    private static void renderDetectionAlertBadge(GuiGraphics g, Font font, DetectionAlertState state,
+                                                  int x, int y, long now) {
+        boolean locked = state == DetectionAlertState.LOCKED;
+        boolean pulse = locked && ((now / 6L) % 2L == 0L);
+        int border = locked ? (pulse ? 0xffff4b4b : BORDER_LOW_FUEL) : TEXT_AMBER;
+        int textCol = locked ? 0xffff7070 : TEXT_AMBER;
+        String text = Component.translatable(locked
+                ? "hud.piranport.sensor.alert_locked"
+                : "hud.piranport.sensor.alert_detected").getString();
+        int w = font.width(text) + 10;
+        g.fill(x, y, x + w, y + 13, BG_FILL);
+        ManufacturingGuiStyle.outline(g, x, y, w, 13, border);
+        g.drawString(font, text, x + 5, y + 3, textCol, false);
+    }
+
+    private static RiggingSensorSnapshotPayload.BvrLockSnapshot resolveActiveBvrLock(
+            PlayerRiggingSummary.CombatSnapshot combat,
+            RiggingSensorSnapshotPayload sensorSnap,
+            long localNow) {
+        if (combat.lockedEntityId() < 0 || combat.lockStatus() == LockStatus.OCCLUDED) return null;
+        if (!ClientRiggingCache.isBvrLockFresh(localNow)) return null;
+        var bvr = sensorSnap.bvrLock();
+        if (bvr == null || bvr.status() == LockStatus.OCCLUDED) return null;
+        if (bvr.entityId() != combat.lockedEntityId()) return null;
+        return bvr;
+    }
+
+    // 客户端本地光学测距：在客户端首个未加载区块边界截断射线，实体取真实包围盒交点（非实体原点），绝不泄漏服务端超视距信息。
+    private static int computeClientOpticalRangeMeters(Minecraft mc, float partialTick) {
+        if (mc.player == null || mc.level == null) return -1;
+        Vec3 eye = mc.player.getEyePosition(partialTick);
+        Vec3 look = mc.player.getViewVector(partialTick);
+        Vec3 rawEnd = eye.add(look.scale(OPTICAL_RANGEFINDER_MAX_RANGE));
+        var chunkSource = mc.level.getChunkSource();
+        double loadedFraction = ZoomBallisticsMath.maxLoadedSegmentFraction(
+                eye.x, eye.z, rawEnd.x, rawEnd.z,
+                (cx, cz) -> chunkSource.getChunkNow(cx, cz) != null);
+        if (loadedFraction <= 1.0E-4) return -1;
+        Vec3 end = eye.lerp(rawEnd, loadedFraction);
+
+        HitResult blockHit = mc.level.clip(new ClipContext(
+                eye, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, mc.player));
+        Vec3 searchEnd = blockHit.getType() == HitResult.Type.MISS ? end : blockHit.getLocation();
+        double bestDistSqr = blockHit.getType() == HitResult.Type.MISS
+                ? Double.POSITIVE_INFINITY : eye.distanceToSqr(searchEnd);
+        boolean foundHit = blockHit.getType() != HitResult.Type.MISS;
+
+        AABB sweep = new AABB(eye, searchEnd).inflate(1.0);
+        for (Entity candidate : mc.level.getEntities(mc.player, sweep,
+                e -> e instanceof LivingEntity living && living.isAlive() && !living.isSpectator() && !living.isInvisibleTo(mc.player))) {
+            var hitOpt = candidate.getBoundingBox().inflate(candidate.getPickRadius()).clip(eye, searchEnd);
+            if (hitOpt.isPresent()) {
+                double d2 = eye.distanceToSqr(hitOpt.get());
+                if (d2 < bestDistSqr) {
+                    bestDistSqr = d2;
+                    foundHit = true;
+                }
+            }
+        }
+        return foundHit && Double.isFinite(bestDistSqr) ? (int) Math.round(Math.sqrt(bestDistSqr)) : -1;
+    }
+
+    // 贴边方位箭头（固定屏幕像素绘制）：hollow=true 表示未跟踪 BVR 兜底方位，实心表示已跟踪但出屏目标。
+    private static void drawEdgeBearingArrow(GuiGraphics g, Font font, float edgeX, float edgeY, float angleRad,
+                                             int distanceMeters, int color, boolean hollow, int guiW, int guiH) {
+        int ix = Math.round(edgeX);
+        int iy = Math.round(edgeY);
+        double cos = Math.cos(angleRad);
+        double sin = Math.sin(angleRad);
+        double tipX = ix + cos * 6.0;
+        double tipY = iy + sin * 6.0;
+        double leftX = ix - cos * 4.0 - sin * 4.5;
+        double leftY = iy - sin * 4.0 + cos * 4.5;
+        double rightX = ix - cos * 4.0 + sin * 4.5;
+        double rightY = iy - sin * 4.0 - cos * 4.5;
+
+        drawPixelLine(g, tipX, tipY, leftX, leftY, color);
+        drawPixelLine(g, tipX, tipY, rightX, rightY, color);
+        drawPixelLine(g, leftX, leftY, rightX, rightY, hollow ? (color & 0x00ffffff) | 0x88000000 : color);
+        if (!hollow) {
+            drawPixelLine(g, ix + cos * 3.0, iy + sin * 3.0, ix - cos * 2.0, iy - sin * 2.0, color);
+        }
+
+        String distStr = distanceMeters + "m";
+        int dw = font.width(distStr);
+        int tx = Math.clamp((int) Math.round(ix - cos * 15.0) - dw / 2, 4, Math.max(4, guiW - dw - 4));
+        int ty = Math.clamp((int) Math.round(iy - sin * 14.0) - 4, 4, Math.max(4, guiH - 12));
+        g.drawString(font, distStr, tx, ty, color, true);
+    }
+
+    private static void drawPixelLine(GuiGraphics g, double x0, double y0, double x1, double y1, int color) {
+        int steps = Math.max(1, (int) Math.ceil(Math.hypot(x1 - x0, y1 - y0)));
+        for (int i = 0; i <= steps; i++) {
+            double t = (double) i / (double) steps;
+            int px = (int) Math.round(x0 + (x1 - x0) * t);
+            int py = (int) Math.round(y0 + (y1 - y0) * t);
+            g.fill(px, py, px + 1, py + 1, color);
+        }
+    }
+
+    private static void drawRectCornerBrackets(GuiGraphics g, int cx, int cy, int rx, int ry, int len, int color) {
+        g.fill(cx - rx, cy - ry, cx - rx + len, cy - ry + 1, color);
+        g.fill(cx - rx, cy - ry, cx - rx + 1, cy - ry + len, color);
+        g.fill(cx + rx - len + 1, cy - ry, cx + rx + 1, cy - ry + 1, color);
+        g.fill(cx + rx, cy - ry, cx + rx + 1, cy - ry + len, color);
+        g.fill(cx - rx, cy + ry, cx - rx + len, cy + ry + 1, color);
+        g.fill(cx - rx, cy + ry - len + 1, cx - rx + 1, cy + ry + 1, color);
+        g.fill(cx + rx - len + 1, cy + ry, cx + rx + 1, cy + ry + 1, color);
+        g.fill(cx + rx, cy + ry - len + 1, cx + rx + 1, cy + ry + 1, color);
     }
 
     // 准星命中确认反馈：白=普通命中、金=AP 穿甲、红=击沉，6 tick 内平滑淡出。

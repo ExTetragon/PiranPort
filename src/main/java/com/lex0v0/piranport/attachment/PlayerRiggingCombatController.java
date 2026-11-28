@@ -229,6 +229,7 @@ public final class PlayerRiggingCombatController {
                 lock.clear();
                 player.setData(ModAttachments.PLAYER_RIGGING, data);
                 PlayerRiggingNetworking.syncSelfImmediate(player);
+                SensorContactTracker.syncImmediateOnLockChange(player, data, PlayerRiggingRules.overworldGameTime(player));
                 return true;
             }
             return false;
@@ -242,6 +243,7 @@ public final class PlayerRiggingCombatController {
         }
         player.setData(ModAttachments.PLAYER_RIGGING, data);
         PlayerRiggingNetworking.syncSelfImmediate(player);
+        SensorContactTracker.syncImmediateOnLockChange(player, data, PlayerRiggingRules.overworldGameTime(player));
         return true;
     }
 
@@ -411,14 +413,19 @@ public final class PlayerRiggingCombatController {
     public static void serverTickCombat(ServerPlayer player, PlayerRiggingData data, ShipDefinition ship, long now) {
         boolean dirty = false;
         boolean firedFromQueue = false;
+        boolean lockImmediateSync = false;
 
         if (data.fireControlActive()) {
+            boolean hadLock = data.lockState().hasLock();
+            var prevStatus = data.lockState().status();
             if (data.lockState().tickServer(player, sensorProfile(player))) {
                 dirty = true;
-            }
-            if (data.lockState().lineOfSightValid()) {
-                Entity locked = player.serverLevel().getEntity(data.lockState().targetUuid());
-                PlayerRiggingSurvivalController.tickSensorTrackingWear(player, data, locked != null && locked.isUnderWater(), now);
+                boolean hasLockNow = data.lockState().hasLock();
+                var nextStatus = data.lockState().status();
+                // 锁定丢失或进出 OCCLUDED 立即同步本人摘要，消除 5 tick 节流窗口内已跟踪目标仍绘制墙后移动菱形的泄漏。
+                if (hadLock != hasLockNow || prevStatus != nextStatus) {
+                    lockImmediateSync = true;
+                }
             }
             if ((now & 1L) == 0L) {
                 byte nextMask = computeSlotBlockedMask(player, data, ship);
@@ -431,12 +438,16 @@ public final class PlayerRiggingCombatController {
             if (data.lockState().hasLock()) {
                 data.lockState().clear();
                 dirty = true;
+                lockImmediateSync = true;
             }
             if (data.slotBlockedMask() != 0) {
                 data.setSlotBlockedMask((byte) 0);
                 dirty = true;
             }
         }
+
+        // 统一推进被动扫描、BVR 边界快照与去重雷达/声呐时长损耗（空扫零耗、同刻不双倍计耗）。
+        SensorContactTracker.tickPlayer(player, data, now);
 
         var queue = data.pendingSalvoShots();
         boolean paidSalvoWearThisTick = false;
@@ -485,7 +496,7 @@ public final class PlayerRiggingCombatController {
 
         if (dirty) {
             player.setData(ModAttachments.PLAYER_RIGGING, data);
-            if (firedFromQueue) {
+            if (firedFromQueue || lockImmediateSync) {
                 PlayerRiggingNetworking.syncSelfImmediate(player);
             } else {
                 PlayerRiggingNetworking.syncSelfThrottled(player);

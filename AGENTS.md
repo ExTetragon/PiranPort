@@ -8,7 +8,7 @@
 - 开发历史、与原设计的差异、实施校正及验收不通过项按第 10 节规范写入 `../docs/开发日志.md`，不记录通过结果、待验收项或文档编辑过程。当前PDF为用户更新后的12页、864263字节，SHA-256：`42239fe3d46146684a2bb02ff8644f003ada1ecc2b7811814f160f8675e65c8d`；弹药物品实现期间未修改。
 - 具体规则参考 `../docs/3.1-矿物资源-实现方案.md`；逐项问题见 `../docs/3.1-矿物资源-修复说明.md`；人工验收和历史自动用例见 `../docs/3.1-矿物资源-测试清单.md`。
 - 蓝图模块规则与 BP01–BP18 验收范围见 `../docs/3.2.1-蓝图-实现方案.md`，参数及状态见 `../docs/后勤-军工.xlsx`。船坞规则与 SY01–SY20 验收范围见 `../docs/3.2.2-船坞-实现方案.md`；开发工厂已实现，规则与DF01–DF22见`../docs/3.2.3-开发工厂-实现方案.md`，23项费用／产量见军工表；八弹种物品及逐弹种点数已实现，规则与AM01–AM05见`../docs/3.2.4-弹药物品-实现方案.md`；弹药生产线、八项配方及铜粒已实现，规则与AL01–AL25范围见`../docs/3.2.4-弹药生产线-实现方案.md`，参数见军工表新增两页。
-- 舰装核心规则、接口与 RC01–RC24 验收范围见 `../docs/2.1.1-舰装核心-实现方案.md`，参数及状态见 `../docs/舰装-舰装核心.xlsx`；玩家舰装栏数据挂载、四边界生命周期、分级同步与 RS01–RS18 验收范围已于 `0.2.0` 实现，规则见 `../docs/2.1.2-舰装栏与数据挂载-实现方案.md`；完整核心版舰装界面 GUI（`364×228` 本体 + 顶部框外双页签、虚拟核心槽、换核确认门禁、横向带刻度燃油条与 `RG01–RG24` 验收范围）已于 `0.2.1` 实现并通过实机验收，规则见 `../docs/2.1.2-舰装界面-实现方案.md`，视觉源见 `../docs/gui/舰装界面-风格源.svg`；舰娘状态与变身系统（`Alt+G` 变身与 `R` 射控快捷键、双向 10s 冷却、牛奶净化负面效果、血量/护甲瞬态加成与截断、核心锁与外部失效兜底、4s 热换装预热、三船型三档余数耗油与双端同源水面巡航/冲刺物理、20 tick 舰载机自动补油、油尽/易燃效果、轻量状态 HUD、五分组公共配置与 `TS01–TS24` 验收范围）已于 `0.2.2` 实现并通过实机验收，规则见 `../docs/2.1.3-舰娘状态与变身-实现方案.md`；舰装渲染与模型架构及第一人称/扩展骨架强化已于 `0.2.3`/`0.2.4` 实现，规则分别见 `../docs/2.1.3.3-舰装渲染与模型架构-实现方案.md` 与 `../docs/2.1.3.3b-舰装渲染骨架强化与扩展契约-实现方案.md`；火炮与深弹战斗系统（5 型主炮 + 1 型深弹投射器 + 1 型设备栏自动近防副炮、核心弹药库扣弹与单炮座逻辑弹 + `#minecraft:bypasses_cooldown`、射控左键连发/数字键 `1–6` 与滚轮选槽/`Shift+左键` 自由直瞄/`C` 切弹/`B` 切齐射与轮射与单射/鼠标中键火控锁定、双端同源低伸抛物线解算与物理角散布收敛、`[combat]` 配置与 3D 投影战斗 HUD/Hitmarker 及 `CB01–CB17` 范围）已于 `0.2.5` 实现并于 `0.2.7` 完成 P0 缺陷修复与 P1 射控投影体验优化，规则见 `../docs/2.2.1-火炮与深弹战斗-实现方案.md`；深海测试标靶与原型深海重巡（纯 `PathfinderMob` 水面底座、非 `Enemy` 四档预设靶船与 3s 齐射/30s HE-AP 分摊统计、可合成标靶浮标与跨维度配额/持久化撤销、300 HP/20 护甲/4 韧性主动敌对深海重巡、双侧炮口 12 tick 前兆与硬编码永不破块红光敌弹、PVP/PVE 伤害倍率隔离、`[abyssal]` 公共配置、官方 MC 原版增强 Slim 同构人形骨架+核心骨热替换契约与 `AB01–AB18` 范围）已于 `0.2.6` 实现，规则见 `../docs/2.2.5-深海测试标靶与原型深海舰-实现方案.md`；装备生存闭环、开发工厂维修页与共享底部舰仓桥（护甲方案 A 与可被 AP 穿透且封顶 50% 抗冲击层、快修自动受击/低血连续续吃与手动瞬时双轨、损管免死与 10s 不可净化抢修带/10 tick 短保护、6 型被动设备叠加/递减曲线与耐久损耗、纯领域舰种适配向下兼容与超重软惩罚、`RiggingScreen` 四色冷却读条、开发工厂「装备维修」页签 6+4 在装镜像勾选 + 3×4 瞬态手动槽与修后重预热装弹、`ShipCargoMenuBridge` 底部「物品栏｜舰仓」与同风格可拖拽滑块、协议 `"7"` 及 `ES01–ES20` 范围）已于 `0.2.8` 实现，规则见 `../docs/2.3-装备生存闭环-实现方案.md`；鱼雷/导弹/舰载机作战、`0.2.9` 雷达超视距与声呐水下感知呈现、射控右键放大及熟练度增长仍未实现。
+- 舰装核心规则、接口与 RC01–RC24 验收范围见 `../docs/2.1.1-舰装核心-实现方案.md`，参数及状态见 `../docs/舰装-舰装核心.xlsx`；玩家舰装栏数据挂载、四边界生命周期、分级同步与 RS01–RS18 验收范围已于 `0.2.0` 实现，规则见 `../docs/2.1.2-舰装栏与数据挂载-实现方案.md`；完整核心版舰装界面 GUI（`364×228` 本体 + 顶部框外双页签、虚拟核心槽、换核确认门禁、横向带刻度燃油条与 `RG01–RG24` 验收范围）已于 `0.2.1` 实现并通过实机验收，规则见 `../docs/2.1.2-舰装界面-实现方案.md`，视觉源见 `../docs/gui/舰装界面-风格源.svg`；舰娘状态与变身系统（`Alt+G` 变身与 `R` 射控快捷键、双向 10s 冷却、牛奶净化负面效果、血量/护甲瞬态加成与截断、核心锁与外部失效兜底、4s 热换装预热、三船型三档余数耗油与双端同源水面巡航/冲刺物理、20 tick 舰载机自动补油、油尽/易燃效果、轻量状态 HUD、五分组公共配置与 `TS01–TS24` 验收范围）已于 `0.2.2` 实现并通过实机验收，规则见 `../docs/2.1.3-舰娘状态与变身-实现方案.md`；舰装渲染与模型架构及第一人称/扩展骨架强化已于 `0.2.3`/`0.2.4` 实现，规则分别见 `../docs/2.1.3.3-舰装渲染与模型架构-实现方案.md` 与 `../docs/2.1.3.3b-舰装渲染骨架强化与扩展契约-实现方案.md`；火炮与深弹战斗系统（5 型主炮 + 1 型深弹投射器 + 1 型设备栏自动近防副炮、核心弹药库扣弹与单炮座逻辑弹 + `#minecraft:bypasses_cooldown`、射控左键连发/数字键 `1–6` 与滚轮选槽/`Shift+左键` 自由直瞄/`C` 切弹/`B` 切齐射与轮射与单射/鼠标中键火控锁定、双端同源低伸抛物线解算与物理角散布收敛、`[combat]` 配置与 3D 投影战斗 HUD/Hitmarker 及 `CB01–CB17` 范围）已于 `0.2.5` 实现并于 `0.2.7` 完成 P0 缺陷修复与 P1 射控投影体验优化，规则见 `../docs/2.2.1-火炮与深弹战斗-实现方案.md`；深海测试标靶与原型深海重巡（纯 `PathfinderMob` 水面底座、非 `Enemy` 四档预设靶船与 3s 齐射/30s HE-AP 分摊统计、可合成标靶浮标与跨维度配额/持久化撤销、300 HP/20 护甲/4 韧性主动敌对深海重巡、双侧炮口 12 tick 前兆与硬编码永不破块红光敌弹、PVP/PVE 伤害倍率隔离、`[abyssal]` 公共配置、官方 MC 原版增强 Slim 同构人形骨架+核心骨热替换契约与 `AB01–AB18` 范围）已于 `0.2.6` 实现，规则见 `../docs/2.2.5-深海测试标靶与原型深海舰-实现方案.md`；装备生存闭环、开发工厂维修页与共享底部舰仓桥（护甲方案 A 与可被 AP 穿透且封顶 50% 抗冲击层、快修自动受击/低血连续续吃与手动瞬时双轨、损管免死与 10s 不可净化抢修带/10 tick 短保护、6 型被动设备叠加/递减曲线与耐久损耗、纯领域舰种适配向下兼容与超重软惩罚、`RiggingScreen` 四色冷却读条、开发工厂「装备维修」页签 6+4 在装镜像勾选 + 3×4 瞬态手动槽与修后重预热装弹、`ShipCargoMenuBridge` 底部「物品栏｜舰仓」与同风格可拖拽滑块、协议 `"7"` 及 `ES01–ES20` 范围）已于 `0.2.8` 实现，规则见 `../docs/2.3-装备生存闭环-实现方案.md`；雷达超视距与声呐水下感知呈现、射控右键固定档放大与全设施共享舰仓桥（BVR 贴边方位箭头与精确米数、`SensorContactTracker` 防加载区块 DDA 扫描与 `1+4` 穿水不穿墙 LOS/同 tick 去重磨损/被发现与被锁定告警、客户端 `[perception]` 5 项显示开关与有封顶水雾放宽、友方共享 `SensorContactVisibilityPolicy.SELF_ONLY` 接口、零 Mixin 射控右键 `1.5×–4.5×` 平滑放大/三次方灵敏度与光学测距、船坞与弹药生产线共享「物品栏｜舰仓」切换及 `CommitSeq` 原子开工、协议 `PlayerRiggingNetworking` `"8"` / `ManufacturingNetworking` `"2"` / `AmmunitionFactoryNetworking` `"2"` 与 `SP01–SP20` 范围）已于 `0.2.9` 实现并通过实机验收，规则见 `../docs/2.4-感知呈现与全设施舰仓-实现方案.md`；鱼雷/导弹/舰载机作战及熟练度增长仍未实现。
 - 武器、设备和飞机的初步设计见 `../docs/2.2-装备-初步开发方案.md` 与 `../docs/舰装-装备.xlsx`：15类注册、21个耐久型号及2种普通消耗品，全部条目列入创造栏；耐久装备不可堆叠并保存装备耐久，飞机另存燃油；快修／损管堆叠64／16，导弹和雷达取消目标域细分，防空炮类别改为副炮，首批以原作素材改造为32×32贴图。物品层、开发工厂23项配方与维修、6型被动设备数值与损耗、快修/损管自动及手动生存闭环已于 `0.2.8` 实现（附加装甲初版耐久 `600/1200/1800`，动力 `1800`，飞机容量 `2000 mB`）。
 - `../docs/后勤-矿物.xlsx` 为矿物参数及实现说明，包含物品、方块、流体三表；`../docs/舰R食物.xlsx` 同时保留食物设计与实现状态。实现状态不能代替或覆盖未实现的设计效果。修改表格时保留样式、筛选、冻结窗格及无关单元格。
 - 快修／损管普通消耗品规则已于 `0.2.8` 完整接入：无耐久、型号组件及属性修正，保留独立注册ID和设备标签；物品与设备栏堆叠分别64／16，开发一次1张图纸产8个快修或1个损管；`[equipment]` 配置提供 `allowAutoQuickRepairFromInventoryAndCargo`（默认 `true`）、`allowManualQuickRepair`（默认 `false`）、`quickRepairCooldownTicks`（默认 `40`）、`allowDamageControlFromPlayerInventory`（默认 `false`）与 `allowDamageControlWhenUntransformed`（默认 `false`），详细规则见[装备生存闭环方案](../docs/2.3-装备生存闭环-实现方案.md)。
@@ -25,7 +25,7 @@
 |---|---|
 | 名称 / Mod ID | 皮兰港 PiranPort / `piranport` |
 | 包 / Maven Group | `com.lex0v0.piranport` |
-| 当前版本 / jar | `0.2.8` / `piranport-0.2.8.jar` |
+| 当前版本 / jar | `0.2.9` / `piranport-0.2.9.jar` |
 | Minecraft / Java | `1.21.1` / JDK 21 |
 | NeoForge / GeckoLib | NeoForge `21.1.259`；GeckoLib 4 开发基线 `4.9.3`（客户端必需前置 `[4.9.0,5.0)`，不内嵌） |
 | Gradle / 插件 | Wrapper `9.2.1` / ModDevGradle `2.0.148` |
@@ -42,7 +42,7 @@
 - 60 个食物/相关物品中 59 个可食用，列入 `piranport:feast`；`royal_naval_salted_beef` 不可食用，不在 feast 中。
 - 已有基础食物值、部分容器/堆叠行为、创造栏及中英文语言资源。食物表与 `FoodValues` 中的特殊效果设计尚未全部实现，不以注释或表格当作运行功能。
 - 矿物含矾土、铝、硝土、钢、原油/燃油及燃料桶；连同船坞和工厂共 9 个固体方块、2 个流体方块，2 个 FluidType、4 个静止/流动 Fluid。
-- 69 张手写配方（含10张船坞、23张开发、8张弹药生产配方、机器及铜粒拆合配方）、2 张生成的动态图纸配方；手写和生成资源合计352个JSON。35个生成资源包括矿物、船坞与工厂掉落／标签、三个核心装备分类标签、设备消耗品标签及弹药总标签／四个类别子标签，以及图纸配方、纸标签、奖励表、追加配置与两个进度。
+- 69 张手写配方（含10张船坞、23张开发、8张弹药生产配方、机器及铜粒拆合配方）、2 张生成的动态图纸配方；手写和生成资源合计353个JSON。35个生成资源包括矿物、船坞与工厂掉落／标签、三个核心装备分类标签、设备消耗品标签及弹药总标签／四个类别子标签，以及图纸配方、纸标签、奖励表、追加配置与两个进度。
 - 物品贴图共112个，其中2张16×16蓝图图标、 60 个食物相关占位图、9 个矿物材料/油桶图（含铜粒）、10 个逐舰核心占位图、8 个弹药图标（保留1张16×16占位图、新增7张32×32代码绘制图）、23张装备32×32改绘图。9张材料及油桶物品图已替换为16×16首版像素图，材料规则与来源见[材料贴图记录](../docs/art/materials-20261030/README.md)，两种油桶已改为原版水桶样式；油品配色、动画及源文件见[油品外观记录](../docs/art/oil-appearance-20261031/README.md)，视觉效果待确认；23张装备与消耗品图已在0.1.129重新绘制并替换为32×32原生像素图，来源、源文件与对照见[装备重绘记录](../docs/art/equipment-native32-20261101/README.md)；其余占位及美术任务见[美术资源清单](../docs/美术资源-贴图与建模待办清单.md)。
 - 蓝图包含舰船/装备两个物品、24项许可、六个有效创造栏示例、动态名称/悬浮说明、2–4 格合并、有序扩展、两类宝箱奖励、纯许可查询和两个累计收集进度。模型采用两张16×16独立蓝图图标，以原版纸张轮廓和纸面中央的舰R舵轮／炮弹图案区分两类，两种图案同为7像素高，按纸面视觉中心放置；纸边采用连续浅灰渐变，淡色网格与纸边方向一致，来源与首版见[蓝图贴图记录](../docs/art/blueprints-20261031/README.md)。
 - 舰装核心提供十个身份示例、共用舰种/船型、四区存储与恢复读取、燃油能力、属性汇总、熟练度 0–200 的基础接口、Shift 详情、逐舰图标及身份无关的掉落保护。普通 `/give` 无身份核心保持未初始化；创造栏图标为列克星敦。
@@ -50,8 +50,9 @@
 - 开发工厂提供单工位、12格材料与16000 mB燃油、23项配方、产量快照、图纸预留、取消退款、拆除缓存、分面能力及双页签舰R风格GUI（装备开发 + 装备维修）；装备维修页提供 6+4 在装镜像勾选、3×4 瞬态手动维修槽、按钢/铝粒与燃油原子瞬修（不干扰开发任务，在装件修后重触发预热与装弹）及底部共享「物品栏｜舰仓」切换与同风格可拖拽滑块。方块与物品已接入36元素装配台模型、独立贴图及四向轮廓碰撞。五种主炮、两类鱼雷、深弹、两类导弹、副炮及四种飞机采用最新32×32稿；23个条目在预览和列表中统一使用当前物品图标，预览居中放大。原15张舰R高清原图已移出构建目录并本地归档。
 - 弹药生产线提供单工位、8格原料及8格产物、八项数据包配方、枚数转有限次数、逐次扣料、缺料／满库暂停续产、中断收尾及缓存拆除；五面输出严格产物优先，四侧可输入，无图纸、流体或动力。铜粒及9:1拆合已实现；GUI支持单次／总需求切换和机器共享的最后关闭浏览状态。方块和物品已接入45元素压装输送模型、独立贴图和四向轮廓碰撞；与船坞、开发工厂共用[材质灰阶与协调配色](../docs/art/manufacturing-family-20261101/README.md)。
 - 深海测试标靶与原型深海重巡已于 `0.2.6` 实现：演习标靶保持无人浮标靶船（非 `Enemy`、4 档预设、按实际扣血统计并复原血量、副炮严格保护），浮标部署校验通过且入场后才占用跨维度配额并扣件，远程解绑在旧靶未加载时持久化撤销，仅当前配额主人回收返还浮标；原型深海重巡采用 `1.0 × 1.95`（眼高 `1.62`、`0.02` 踏水吃水）同构 Slim 人形+背挂双联重炮（`128×128` 双区图集左上兼容标准 MC Slim 皮肤，核心骨热替换兼容高精模型包），双侧炮口 12 tick 前兆后交替发射永不破块红光敌弹，仅在 `[abyssal]` 启用时接入深海开阔水面生成，死亡/`NoAI` 或目标切换即时清除蓄力及待发弹。规则见[深海标靶与原型舰方案](../docs/2.2.5-深海测试标靶与原型深海舰-实现方案.md)。
-- 装备生存闭环与开发工厂维修已于 `0.2.8` 实现：护甲方案 A（附加装甲原版护甲/韧性 + 可被 AP 穿透且封顶 50% 的舰装抗冲击层）、快修自动受击/低血连续续吃与手动瞬时双轨、损管免死与 10s 不可净化抢修带/10 tick 短保护、6 型被动设备叠加/边际递减曲线与耐久损耗、纯领域舰种适配向下兼容与超重软惩罚、`RiggingScreen` 四色冷却读条、开发工厂维修页签与共享底部舰仓桥；网络协议升至 `"7"`（本人摘要与舰装菜单共用）。规则见[装备生存闭环方案](../docs/2.3-装备生存闭环-实现方案.md)。
-- 后续 `0.2.9` 雷达超视距与声呐水下感知呈现、射控右键放大与船坞/弹药线舰仓桥扩展，以及鱼雷/导弹/舰载机作战、其他军工制造设施、完整烹饪设施、树木作物、NPC、海图及深海世界仍是路线规划，不能描述成已完成。
+- 装备生存闭环与开发工厂维修已于 `0.2.8` 实现：护甲方案 A（附加装甲原版护甲/韧性 + 可被 AP 穿透且封顶 50% 的舰装抗冲击层）、快修自动受击/低血连续续吃与手动瞬时双轨、损管免死与 10s 不可净化抢修带/10 tick 短保护、6 型被动设备叠加/边际递减曲线与耐久损耗、纯领域舰种适配向下兼容与超重软惩罚、`RiggingScreen` 四色冷却读条、开发工厂维修页签与共享底部舰仓桥；网络协议为 `"7"`（舰装菜单维持 `"7"`）。规则见[装备生存闭环方案](../docs/2.3-装备生存闭环-实现方案.md)。
+- 感知呈现、射控右键放大与全设施舰仓桥已于 `0.2.9` 实现：BVR 超视距锁定贴边青金方位箭头与精确整数米距离（正前方独立文字横幅、遮挡即时切 `OCCLUDED`）、`SensorContactTracker` 10t 白名单扫描与精确区块 DDA + `1+4` 穿水不穿墙 LOS/被动接触框标/被发现与被锁定轻量告警/有封顶声呐水雾放宽、射控态双端右键拦截与 `1.5×–4.5×` 零 Mixin 平滑放大及独立光学测距、船坞与弹药生产线全面接入共享底部「物品栏｜舰仓」与滑块；三线协议独立演进为 `PlayerRiggingNetworking` `"8"`、`ManufacturingNetworking` `"2"`、`AmmunitionFactoryNetworking` `"2"`。规则见[感知呈现与全设施舰仓方案](../docs/2.4-感知呈现与全设施舰仓-实现方案.md)。
+- 鱼雷/导弹/舰载机作战、熟练度增长、其他军工制造设施、完整烹饪设施、树木作物、NPC、海图及深海世界仍是路线规划，不能描述成已完成。
 
 数量为上述日期的快照，增加或移除注册项后重新核实，不为维持文档数字而限制正常开发。
 
@@ -60,7 +61,7 @@
 | 路径 | 职责 |
 |---|---|
 | `src/main/java/com/lex0v0/piranport/PiranPort.java` | 通用模组入口，挂接注册器、注册 COMMON 配置与独立日志监听 |
-| `client/PiranPortClient.java`、`client/ClientConfig.java` | 客户端配置界面与独立 `CLIENT` 配置（`piranport-client.toml` 七项显示开关）；客户端类不得从专用服务器通用路径加载 |
+| `client/PiranPortClient.java`、`client/ClientConfig.java` | 客户端配置界面与独立 `CLIENT` 配置（`piranport-client.toml` 渲染七项 + `[perception]` 五项感知显示开关）；客户端类不得从专用服务器通用路径加载 |
 | `Config.java` | 六分组公共配置（`general`、`logistics`、`rigging` 含子页 `fuel_rates`、`equipment`、`combat`、`abyssal`）：覆盖调试日志、燃料桶、变身冷却/入场油量/预热/补油保底/三档耗油率、装备消耗品、战斗破块/PVP 倍率/常规哨戒与深海自然生成/PVE 伤害倍率；全项支持中英文与双语 TOML 注释 |
 | `logging/ModLog.java` | 集中管理 Java 控制台文案、分级、配置事件及约5秒汇总；主类不持有日志器，验收标记保持原格式 |
 | `registry/` | 物品、方块、流体、方块实体、组件、Feature、创造栏、配方序列化器和物品子判定注册 |
@@ -72,7 +73,7 @@
 | `blockentity/manufacturing/AmmunitionMaterials.java`、`recipe/AmmunitionFactoryRecipe.java` | 生产线专用四原料规划与数据包配方，不扩大原有设施准入 |
 | `menu/AmmunitionFactoryMenu.java`、`network/AmmunitionFactoryNetworking.java`、`client/gui/screens/AmmunitionFactoryScreen.java` | 独立浏览草稿、公共菜单与载荷、统一风格生产界面 |
 | `blockentity/manufacturing/` | 船坞与工厂共用的单工位事务基类、任务快照、浏览状态与钢铝／弹药扣料找零规划 |
-| `menu/`、`network/`、`client/gui/screens/ShipyardScreen.java`、`client/gui/screens/DevelopmentFactoryScreen.java`、`client/gui/screens/CargoScrollbarDrag.java` | 服务端菜单、跨设施 `ShipCargoMenuBridge` 舰仓桥与同步、客户端制造/维修界面及舰仓滚动条纯状态机 |
+| `menu/`、`network/`、`client/gui/screens/ShipyardScreen.java`、`client/gui/screens/DevelopmentFactoryScreen.java`、`client/gui/screens/CargoBottomPanelHelper.java`、`client/gui/screens/CargoScrollbarDrag.java` | 服务端菜单、跨三座设施通用 `ShipCargoMenuBridge`/`CargoBridgeHost`/`ShipCargoClickGuard` 舰仓桥与同步、客户端制造/维修界面及共享底部栏与滑块状态机 |
 | `blockentity/FuelBarrelBlockEntity.java` | 本格储罐、伙伴关系、共享能力、NBT、组件及守恒结算 |
 | `item/FuelBarrelItem.java` | 燃料桶 BlockItem 类型；不在放置消耗后额外恢复内容 |
 | `item/blueprint/`、`item/BlueprintItem.java` | 稳定许可目录、不可变组件、纯查询/合并和动态显示 |
@@ -82,13 +83,13 @@
 | `domain/equipment/` | 装备类别、细分、21个耐久型号（含附加装甲与动力属性修正）及纯函数 `EquipmentSurvivalMath`（抗冲击、传感器递减曲线与维修费用），不含国籍 |
 | `item/EquipmentItem.java`、`item/equipment/` | 型号身份、创建、耐久、飞机燃油与纯查询接口 |
 | `item/rigging/`、`item/RiggingCoreItem.java` | 核心身份/熟练度、存储、恢复读取、装配属性汇总与掉落保护 |
-| `domain/rigging/`、`domain/combat/`、`domain/abyssal/` | 双端通用逻辑挂点定义、大/中/小默认布局与覆写表、纯领域舰种适配与超重评估器 `RiggingFitEvaluator`，以及弹种、发射模式、传感器档位、7 型武器战斗梯度、双端同源低伸抛物线解算器 `BallisticFcsSolver` 与深海标靶/舰船规格枚举，零客户端依赖 |
+| `domain/rigging/`、`domain/combat/`、`domain/abyssal/` | 双端通用逻辑挂点定义、大/中/小默认布局与覆写表、纯领域舰种适配与超重评估器 `RiggingFitEvaluator`，以及弹种、发射模式、传感器档位、友方可见性策略 `SensorContactVisibilityPolicy`、7 型武器战斗梯度、双端同源低伸抛物线解算器 `BallisticFcsSolver`、放大与区块 DDA 数学工具 `ZoomBallisticsMath` 与深海标靶/舰船规格枚举，零客户端依赖 |
 | `entity/projectile/`、`entity/abyssal/`、`registry/ModEntityTypes.java`、`registry/ModDamageTypes.java` | `NavalShellEntity`（含敌方红光与硬编码永不破块）、`DepthChargeEntity`、`NavalCombatDamage`（`#minecraft:bypasses_cooldown`、瞬态 AP 穿甲与抗冲击联动、PVP/PVE 倍率隔离、副炮保护与纯破块爆炸），以及纯 `PathfinderMob` 水面底座 `AbstractNavalSurfaceEntity`、演习标靶（含持久化撤销表）与原型深海重巡 |
-| `attachment/`、`registry/ModAttachments.java` | 玩家级舰装数据挂载（自定义 `copyHandler` 交由 `PlayerRiggingEvents` 管辖）、变身状态机、三档耗油与双端水面航行物理、禁坐船裁定、双端 `MuzzleResolver` 炮口解算、服务端战斗总控 `PlayerRiggingCombatController`、装备生存闭环总控 `PlayerRiggingSurvivalController`、瞬态火控锁定 `FireControlLockState`、生效属性快照、4s 热换装预热、持久化维修排程及分级摘要 |
+| `attachment/`、`registry/ModAttachments.java` | 玩家级舰装数据挂载（自定义 `copyHandler` 交由 `PlayerRiggingEvents` 管辖）、变身状态机、三档耗油与双端水面航行物理、禁坐船裁定、双端 `MuzzleResolver` 炮口解算、服务端战斗总控 `PlayerRiggingCombatController`、服务端感知追踪 `SensorContactTracker`、装备生存闭环总控 `PlayerRiggingSurvivalController`、瞬态火控锁定 `FireControlLockState`、生效属性快照、4s 热换装预热、持久化维修排程及分级摘要 |
 | `effect/`、`registry/ModMobEffects.java` | `piranport:out_of_fuel`、`piranport:flammable`、`piranport:damage_control_regen` 与 `piranport:overweight` 不可牛奶净化专用状态效果 |
-| `menu/RiggingMenu.java`、`network/RiggingMenuNetworking.java`、`client/gui/screens/RiggingScreen.java` | 玩家舰装界面菜单、受控双端事务、换核确认门禁、热换装预热/装填/快修/损管四色冷却读条与校准时钟、双页签网络载荷（与 `PlayerRiggingNetworking` 共用协议 `"7"`）与框外页签界面（含左栏实时 3D 舰装预览） |
+| `menu/RiggingMenu.java`、`network/RiggingMenuNetworking.java`、`client/gui/screens/RiggingScreen.java` | 玩家舰装界面菜单、受控双端事务、换核确认门禁、热换装预热/装填/快修/损管四色冷却读条与校准时钟、双页签网络载荷（协议 `"7"`；本人摘要与感知快照归 `PlayerRiggingNetworking` 协议 `"8"`）与框外页签界面（含左栏实时 3D 舰装预览） |
 | `client/render/rigging/`、`client/render/abyssal/` | GeckoLib 4 背挂舰装、原生 3D 武器挂件与深海同构人形/标靶包装渲染器（含资产回退、核心骨绑定热替换、动画缓存与零 Mixin 披风条件隐藏）；ArchUnit `R7` 守卫 GeckoLib 依赖仅限 `client.render..` |
-| `client/gui/RiggingHudOverlay.java`、`client/gui/CombatHudProjection.java` | 左上角轻量舰娘状态与战斗 HUD（跨维度时钟校准、三档油耗与副炮/哨戒徽标、受阻槽标红、3D→HUD 锁定菱形/提前点/深弹落水预测环与准星 Hitmarker） |
+| `client/gui/RiggingHudOverlay.java`、`client/gui/CombatHudProjection.java`、`client/gui/RiggingZoomController.java` | 左上角轻量舰娘状态与战斗 HUD（跨维度时钟校准、三档油耗与副炮/哨戒徽标、受阻槽标红、3D→HUD 锁定菱形/提前点/深弹落水预测环、BVR 贴边方位箭头、被动接触框标、被发现/被锁定告警、独立光学测距与准星 Hitmarker）及射控态零 Mixin 平滑放大控制器 |
 | `client/render/projectile/` | 舰炮曳光弹与深水炸弹实体渲染器（按弹种着色与比例缩放） |
 | `client/ClientRiggingCache.java` | 纯数据结构客户端舰装缓存（本人摘要、会话页签与追踪者外观），不引用渲染类 |
 | `advancement/predicate/` | 将图纸许可等领域规则接入进度物品判定 |
@@ -105,7 +106,7 @@
 | `src/main/resources/` | 手写配方、模型、语言、世界生成、其余掉落/标签等 |
 | `src/generated/resources/` | runData 生成并版本控制的掉落/标签；构建包含此目录 |
 | `src/test/java/` | JUnit 5 + ArchUnit 静态架构守护测试（端隔离、领域层解耦、日志收口、根包整洁与反例自测），不启动游戏、不进入发行包 |
-| `../dev/1.21.1-neoforge/gameTest/` | 293项GameTest、24×12×24 空场景模板、独立自然采样及图纸/核心客户端模型与双语检查；测试装备夹具及资源不得进入发行包 |
+| `../dev/1.21.1-neoforge/gameTest/` | 301项GameTest、24×12×24 空场景模板、独立自然采样及图纸/核心客户端模型与双语检查；测试装备夹具及资源不得进入发行包 |
 | `../dev/1.21.1-neoforge/tools/run_acceptance.py` | 统一执行静态检查、构建、GameTest、可选自然采样/客户端启动，校验数量与发行包并生成报告 |
 | `../dev/1.21.1-neoforge/tools/acceptance_coverage.json` | 255项覆盖映射，172项完整、83项部分；不把部分覆盖记作通过 |
 | `../dev/1.21.1-neoforge/tools/setup_acceptance_helpers.py` | 安装锁定的 JEI、spark 及依赖到独立客户端，校验 SHA-512；不作为发行依赖 |

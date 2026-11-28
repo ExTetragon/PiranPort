@@ -22,6 +22,8 @@ public final class ModDamageTypes {
             Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "aerial"));
     public static final TagKey<EntityType<?>> ABYSSAL_ENTITIES = TagKey.create(
             Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "abyssal"));
+    public static final TagKey<EntityType<?>> SENSOR_IGNORED_ENTITIES = TagKey.create(
+            Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "sensor_ignored_entities"));
 
     private ModDamageTypes() {}
 

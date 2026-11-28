@@ -281,10 +281,16 @@ public final class PlayerRiggingSurvivalController {
         }
     }
 
-    // 雷达/声呐索敌时长损耗：每累计 400 tick（20 秒）追踪消耗 1 点耐久。
+    // 雷达/声呐索敌时长损耗：每累计 400 tick（20 秒）有效工作消耗 1 点耐久。
     public static void tickSensorTrackingWear(ServerPlayer player, PlayerRiggingData data, boolean targetUnderwater, long now) {
+        tickSensorWearDeduplicated(player, data, true, targetUnderwater, now);
+    }
+
+    // 统一去重传感器耐久累进：雷达仅火控有效锁定时累进；声呐在有效水下被动接触或水下锁定时每 tick 至多 +1（空扫零耗）。
+    public static void tickSensorWearDeduplicated(ServerPlayer player, PlayerRiggingData data,
+                                                  boolean radarWorking, boolean sonarWorking, long now) {
         if (player.isCreative()) return;
-        if (hasOperationalEquipmentOfCategory(data, EquipmentCategory.RADAR, now)) {
+        if (radarWorking && hasOperationalEquipmentOfCategory(data, EquipmentCategory.RADAR, now)) {
             int count = data.radarTrackingWearCounter() + 1;
             if (count >= EquipmentSurvivalMath.SENSOR_TRACKING_TICKS_PER_WEAR) {
                 data.setRadarTrackingWearCounter(0);
@@ -293,7 +299,7 @@ public final class PlayerRiggingSurvivalController {
                 data.setRadarTrackingWearCounter(count);
             }
         }
-        if (targetUnderwater && hasOperationalEquipmentOfCategory(data, EquipmentCategory.SONAR, now)) {
+        if (sonarWorking && hasOperationalEquipmentOfCategory(data, EquipmentCategory.SONAR, now)) {
             int count = data.sonarTrackingWearCounter() + 1;
             if (count >= EquipmentSurvivalMath.SENSOR_TRACKING_TICKS_PER_WEAR) {
                 data.setSonarTrackingWearCounter(0);

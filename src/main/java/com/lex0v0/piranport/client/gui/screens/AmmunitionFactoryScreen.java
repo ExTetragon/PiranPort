@@ -5,12 +5,15 @@ import com.lex0v0.piranport.blockentity.manufacturing.AmmunitionMaterials;
 import com.lex0v0.piranport.client.gui.ManufacturingGuiStyle;
 import com.lex0v0.piranport.domain.ammunition.*;
 import com.lex0v0.piranport.menu.AmmunitionFactoryMenu;
+import com.lex0v0.piranport.menu.ShipCargoMenuBridge;
 import com.lex0v0.piranport.network.payload.AmmunitionFactoryActionPayload;
 import com.lex0v0.piranport.recipe.AmmunitionFactoryRecipe;
 import com.lex0v0.piranport.registry.ModItems;
 import java.util.Arrays;
 import java.util.List;
 import java.util.ArrayList;
+import java.util.Objects;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
@@ -25,25 +28,65 @@ import org.lwjgl.glfw.GLFW;
 
 // 共用原有背景与控件风格，浏览需求和运行进度分别显示。
 public final class AmmunitionFactoryScreen extends AbstractContainerScreen<AmmunitionFactoryMenu> {
-    private static final int TEXT=ManufacturingGuiStyle.TEXT,MUTED=ManufacturingGuiStyle.MUTED,ORANGE=0xffedb05d;
+    private static final int TEXT=ManufacturingGuiStyle.TEXT,MUTED=ManufacturingGuiStyle.MUTED,ORANGE=0xffedb05d,RED=0xffec6868;
     private static final int DEMAND_SWITCH_X=220,DEMAND_SWITCH_WIDTH=18,DEMAND_SWITCH_THUMB=7;
+    private static final CargoBottomPanelHelper.Geometry CARGO_GEO =
+            new CargoBottomPanelHelper.Geometry(93, 170, 93, 157, 183, 155, 259, 172);
+    private final CargoBottomPanelHelper cargoPanel = new CargoBottomPanelHelper(CARGO_GEO);
     private final List<LineButton> categories=new ArrayList<>(),types=new ArrayList<>();
     private LineButton run;
     private EditBox quantity;
     private float scale=1;
     private boolean dragging,dirty,settingText;
+    private int quantityBlockedButtons;
+    private int quantityInputSeq;
+    private int pendingCommitSeq;
+    private int quantityCommitErrorTicks;
     public AmmunitionFactoryScreen(AmmunitionFactoryMenu menu,Inventory inventory,Component title){super(menu,inventory,title);imageWidth=348;imageHeight=252;}
     private static Component tr(String key,Object...args){return Component.translatable("gui.piranport.ammunition_factory."+key,args);}
     private AmmunitionFactoryRecipe recipe(){return menu.factory.recipe(menu.browse.selected.id());}
     private AmmunitionJob job(){return menu.factory.job();}
     private List<AmmunitionType> entries(){return Arrays.stream(AmmunitionType.values()).filter(t->t.category()==menu.browse.category()).toList();}
     private void action(int kind,CompoundTag data){PacketDistributor.sendToServer(new AmmunitionFactoryActionPayload(menu.containerId,kind,data));}
-    private void browseChanged(boolean commit){var t=menu.browse.save();t.putBoolean("CommitQuantity",commit);action(0,t);}
+    private void browseChanged(boolean commit){browseChangedWithQuantity(commit,menu.browse.quantity,0);}
+    private void browseChangedWithQuantity(boolean commit,int quantityToSend,int commitSeq){
+        var t=menu.browse.save();
+        if(commit){
+            t.putInt("Quantity",Math.max(0,quantityToSend));
+            t.putInt("CommitSeq",commitSeq);
+            t.putBoolean("CommitQuantity",true);
+            long rev=menu.syncedServerRevision();
+            if(rev!=Long.MIN_VALUE)t.putLong("ExpectedRevision",rev);
+            t.putBoolean("ExpectedHasJob",menu.syncedServerHasJob());
+        }else{
+            t.putBoolean("CommitQuantity",false);
+        }
+        action(0,t);
+    }
     private long input(){try{return Long.parseLong(quantity.getValue());}catch(NumberFormatException e){return 0;}}
     private int normalized(){var r=recipe();return r==null?0:AmmunitionMaterials.normalize(input(),r.count(),menu.factory.maximum(r));}
     private void displayQuantity(int value){settingText=true;quantity.setValue(Integer.toString(value));settingText=false;dirty=false;}
-    private void commitQuantity(){if(quantity==null)return;menu.browse.quantity=normalized();displayQuantity(menu.browse.quantity);browseChanged(true);}
-    private void select(AmmunitionType type){commitQuantity();menu.browse.selected=type;menu.normalizeQuantity();displayQuantity(menu.browse.quantity);browseChanged(true);refresh();}
+    // 提交数量携带递增请求号：只有匹配最新输入修订号的回应才会更新文本框或标红，旧回应绝不覆盖正在编辑的新输入。
+    private void commitQuantity(){
+        if(quantity==null)return;
+        int requested=(int)Math.clamp(input(),0L,Integer.MAX_VALUE);
+        int seq=++quantityInputSeq;
+        pendingCommitSeq=seq;
+        dirty=true;
+        browseChangedWithQuantity(true,requested,seq);
+    }
+    private int currentLayoutKey(){ShipCargoMenuBridge b=menu.cargoBridge();return Objects.hash(b.cargoViewActive(),b.rowOffset(),b.layoutRevision(),menu.observedCoreGeneration());}
+    private void cancelClientDragGesture(boolean swallow){boolean wasBar=cargoPanel.cancelScrollbar();if(swallow&&wasBar)cargoPanel.setSwallowNextRelease();cancelItemSlotDrag(swallow);}
+    private void cancelItemSlotDrag(boolean swallow){boolean active=cargoPanel.isDragGestureActive()||this.isQuickCrafting||!this.quickCraftSlots.isEmpty();this.isQuickCrafting=false;this.quickCraftSlots.clear();clearDraggingState();cargoPanel.clearDragGestureTracking();if(swallow&&active)cargoPanel.setSwallowNextRelease();}
+    private void select(AmmunitionType type){
+        menu.browse.selected=type;
+        menu.normalizeQuantity();
+        int seq=++quantityInputSeq;
+        pendingCommitSeq=seq;
+        displayQuantity(menu.browse.quantity);
+        browseChangedWithQuantity(true,menu.browse.quantity,seq);
+        refresh();
+    }
     @Override protected void init(){
         scale=Math.max(.25f,Math.min(1,Math.min((width-12)/348f,(height-12)/252f)));
         width=(int)(width/scale);height=(int)(height/scale);super.init();categories.clear();types.clear();
@@ -62,10 +105,23 @@ public final class AmmunitionFactoryScreen extends AbstractContainerScreen<Ammun
         }
         quantity=new QuantityBox(leftPos+10,topPos+132,28,10);quantity.setBordered(false);quantity.setMaxLength(10);
         quantity.setFilter(s->s.isEmpty()||s.chars().allMatch(Character::isDigit));quantity.setTextColor(TEXT);quantity.setTextColorUneditable(MUTED);
-        quantity.setResponder(s->{if(!settingText)dirty=true;});addRenderableWidget(quantity);displayQuantity(menu.browse.quantity);
+        quantity.setResponder(s->{if(!settingText){dirty=true;quantityInputSeq++;quantityCommitErrorTicks=0;}});addRenderableWidget(quantity);displayQuantity(menu.browse.quantity);
         run=addRenderableWidget(new LineButton(leftPos+128,topPos+103,116,18,tr("start"),button->{
             if(job()!=null){var t=new CompoundTag();t.putUUID("Job",job().id);action(2,t);}
-            else{commitQuantity();var t=new CompoundTag();t.putString("Target",menu.browse.selected.id().toString());t.putInt("Quantity",menu.browse.quantity);action(1,t);}
+            else{
+                int startQty=normalized();
+                int seq=++quantityInputSeq;
+                pendingCommitSeq=seq;
+                dirty=true;
+                var t=new CompoundTag();
+                t.putString("Target",menu.browse.selected.id().toString());
+                t.putInt("Quantity",startQty);
+                t.putInt("CommitSeq",seq);
+                long rev=menu.syncedServerRevision();
+                if(rev!=Long.MIN_VALUE)t.putLong("ExpectedRevision",rev);
+                t.putBoolean("ExpectedHasJob",menu.syncedServerHasJob());
+                action(1,t);
+            }
         }));
         refresh();
     }
@@ -79,7 +135,19 @@ public final class AmmunitionFactoryScreen extends AbstractContainerScreen<Ammun
         run.setMessage(tr(stopping?"stopping_button":job()==null?"start":"interrupt"));
         run.active=minecraft.player!=null&&!minecraft.player.isSpectator()&&!stopping&&(job()!=null||normalized()>0&&menu.factory.canFit(recipe()));
     }
-    @Override protected void containerTick(){super.containerTick();if(!quantity.isFocused()&&!dirty&& !quantity.getValue().equals(Integer.toString(menu.browse.quantity)))displayQuantity(menu.browse.quantity);refresh();}
+    @Override protected void containerTick(){
+        super.containerTick();
+        if(quantityCommitErrorTicks>0)quantityCommitErrorTicks--;
+        var commitResult=menu.pollQuantityCommitResult();
+        if(commitResult!=null&&commitResult.seq()==pendingCommitSeq&&pendingCommitSeq==quantityInputSeq){
+            if(commitResult.rejected()){quantityCommitErrorTicks=80;dirty=true;}
+            else if(commitResult.accepted()){quantityCommitErrorTicks=0;displayQuantity(menu.browse.quantity);}
+        }
+        cargoPanel.cancelScrollbarIfInvalid(menu);
+        if(cargoPanel.isDragGestureActive()&&currentLayoutKey()!=cargoPanel.dragGestureLayoutKey())cancelItemSlotDrag(true);
+        if(!quantity.isFocused()&&!dirty&&!quantity.getValue().equals(Integer.toString(menu.browse.quantity)))displayQuantity(menu.browse.quantity);
+        refresh();
+    }
     @Override protected void renderLabels(GuiGraphics g,int x,int y){}
     private String shortened(String value,int maximum){return font.width(value)<=maximum?value:font.plainSubstrByWidth(value,Math.max(0,maximum-font.width("…")))+"…";}
     private void center(GuiGraphics g,Component value,int x,int y,int color,int maximum){String s=shortened(value.getString(),maximum);g.drawString(font,s,leftPos+x-font.width(s)/2,topPos+y,color,false);}
@@ -98,6 +166,7 @@ public final class AmmunitionFactoryScreen extends AbstractContainerScreen<Ammun
         ManufacturingGuiStyle.shell(g,leftPos,topPos,imageWidth,font.width(title));g.drawString(font,title,leftPos+8,topPos+6,TEXT,false);
         g.drawString(font,tr("categories"),leftPos+8,topPos+26,MUTED,false);
         ManufacturingGuiStyle.frame(g,leftPos+8,topPos+128,32,16);
+        if(quantityCommitErrorTicks>0)ManufacturingGuiStyle.outline(g,leftPos+8,topPos+128,32,16,RED);
         g.drawString(font,tr("pieces_unit"),leftPos+43,topPos+132,MUTED,false);
         int track=leftPos+sliderStart();
         int length=leftPos+120-track;
@@ -129,9 +198,11 @@ public final class AmmunitionFactoryScreen extends AbstractContainerScreen<Ammun
             ManufacturingGuiStyle.slot(g,leftPos+260+col*18,topPos+AmmunitionFactoryMenu.OUTPUT_Y+row*18);
         }
         g.fill(leftPos+8,topPos+151,leftPos+340,topPos+152,ManufacturingGuiStyle.DIVIDER);
-        g.drawString(font,playerInventoryTitle,leftPos+93,topPos+157,MUTED,false);
-        for(int row=0;row<3;row++)for(int col=0;col<9;col++)ManufacturingGuiStyle.slot(g,leftPos+93+col*18,topPos+170+row*18);
-        for(int col=0;col<9;col++)ManufacturingGuiStyle.slot(g,leftPos+93+col*18,topPos+228);
+        if(!menu.cargoBridge().cargoViewActive()){
+            for(int row=0;row<3;row++)for(int col=0;col<9;col++)ManufacturingGuiStyle.slot(g,leftPos+93+col*18,topPos+170+row*18);
+            for(int col=0;col<9;col++)ManufacturingGuiStyle.slot(g,leftPos+93+col*18,topPos+228);
+        }
+        cargoPanel.render(g,font,leftPos,topPos,mx,my,menu,playerInventoryTitle,true);
     }
     private void drawTask(GuiGraphics g){
         var job=job();if(job==null){center(g,Component.translatable(menu.browse.selected.translationKey()).copy().append(tr("idle_suffix")),186,126,TEXT,116);var r=recipe();center(g,tr("planned",Math.max(0,input()),r==null?0:demandRunsForInput(r)),186,140,MUTED,116);return;}
@@ -161,14 +232,57 @@ public final class AmmunitionFactoryScreen extends AbstractContainerScreen<Ammun
     private void slide(double x){var r=recipe();if(r==null)return;int start=leftPos+sliderStart(),length=leftPos+120-start-7;int maximum=menu.factory.maximum(r);
         int wanted=maximum==0?0:Math.max(r.count(),(int)Math.round(Math.clamp((x-start)/Math.max(1,length),0,1)*maximum));menu.browse.quantity=AmmunitionMaterials.normalize(wanted,r.count(),maximum);displayQuantity(menu.browse.quantity);browseChanged(true);}
     @Override public boolean mouseClicked(double x,double y,int button){
-        x/=scale;y/=scale;if(quantity.isFocused()&&!quantity.isMouseOver(x,y))commitQuantity();
-        if(button==0&&inside(x,y,DEMAND_SWITCH_X,26,DEMAND_SWITCH_WIDTH,12)){menu.browse.total=!menu.browse.total;browseChanged(false);return true;}
-        if(button==0&&inside(x,y,sliderStart(),128,120-sliderStart(),16)){dragging=true;slide(x);return true;}
-        return super.mouseClicked(x,y,button);
+        if(dragging){
+            if(button>=0&&button<31)quantityBlockedButtons|=(1<<button);
+            return true;
+        }
+        if(cargoPanel.blockButtonWhileDragging(button))return true;
+        cargoPanel.clearSwallowNextRelease();
+        double sx=x/scale,sy=y/scale;
+        boolean committedOnBlur=false;
+        if(quantity.isFocused()&&!quantity.isMouseOver(sx,sy)){quantity.setFocused(false);commitQuantity();committedOnBlur=true;}
+        final boolean alreadyCommitted=committedOnBlur;
+        if(cargoPanel.handleMouseClicked(sx,sy,button,leftPos,topPos,menu,
+                ()->{quantity.setFocused(false);if(!alreadyCommitted&&dirty)commitQuantity();},
+                ()->cancelItemSlotDrag(true),()->cancelClientDragGesture(true),this::action)){
+            dragging=false;
+            return true;
+        }
+        if(button==0&&inside(sx,sy,DEMAND_SWITCH_X,26,DEMAND_SWITCH_WIDTH,12)){menu.browse.total=!menu.browse.total;browseChanged(false);return true;}
+        if(button==0&&!cargoPanel.isDraggingScrollbar()&&inside(sx,sy,sliderStart(),128,120-sliderStart(),16)){cancelItemSlotDrag(true);dragging=true;slide(sx);return true;}
+        boolean handled=super.mouseClicked(sx,sy,button);
+        if(this.isQuickCrafting||!this.quickCraftSlots.isEmpty())cargoPanel.markDragGesture(currentLayoutKey());
+        return handled;
     }
-    @Override public boolean mouseDragged(double x,double y,int button,double dx,double dy){if(dragging){slide(x/scale);return true;}return super.mouseDragged(x/scale,y/scale,button,dx/scale,dy/scale);}
-    @Override public boolean mouseReleased(double x,double y,int button){dragging=false;return super.mouseReleased(x/scale,y/scale,button);}
-    @Override public boolean mouseScrolled(double x,double y,double horizontal,double vertical){return super.mouseScrolled(x/scale,y/scale,horizontal,vertical);}
+    @Override public boolean mouseDragged(double x,double y,int button,double dx,double dy){
+        if(button>=0&&button<31&&(quantityBlockedButtons&(1<<button))!=0)return true;
+        if(dragging){if(button==0)slide(x/scale);return true;}
+        if(cargoPanel.handleMouseDragged(y/scale,button,topPos,menu,()->cancelItemSlotDrag(true),this::action))return true;
+        if(cargoPanel.isButtonBlocked(button)||cargoPanel.isSwallowNextRelease())return true;
+        if(cargoPanel.isDragGestureActive()&&currentLayoutKey()!=cargoPanel.dragGestureLayoutKey()){cancelItemSlotDrag(true);return true;}
+        boolean handled=super.mouseDragged(x/scale,y/scale,button,dx/scale,dy/scale);
+        if(this.isQuickCrafting&&!cargoPanel.isDragGestureActive())cargoPanel.markDragGesture(currentLayoutKey());
+        return handled;
+    }
+    @Override public boolean mouseReleased(double x,double y,int button){
+        if(button>=0&&button<31&&(quantityBlockedButtons&(1<<button))!=0){
+            quantityBlockedButtons&=~(1<<button);
+            return true;
+        }
+        if(dragging){if(button==0)dragging=false;return true;}
+        if(cargoPanel.handleMouseReleased(y/scale,button,topPos,menu,()->cancelItemSlotDrag(true),this::action))return true;
+        if(cargoPanel.isSwallowNextRelease()||(cargoPanel.isDragGestureActive()&&currentLayoutKey()!=cargoPanel.dragGestureLayoutKey())){
+            cancelItemSlotDrag(false);cargoPanel.clearSwallowNextRelease();return true;
+        }
+        boolean handled=super.mouseReleased(x/scale,y/scale,button);
+        cargoPanel.clearDragGestureTracking();
+        return handled;
+    }
+    @Override public boolean mouseScrolled(double x,double y,double horizontal,double vertical){
+        if(dragging)return true;
+        if(cargoPanel.handleMouseScrolled(x/scale,y/scale,vertical,leftPos,topPos,menu,()->cancelItemSlotDrag(true),this::action))return true;
+        return super.mouseScrolled(x/scale,y/scale,horizontal,vertical);
+    }
     @Override public boolean keyPressed(int key,int scan,int modifiers){
         if(quantity.isFocused()&&key!=GLFW.GLFW_KEY_ESCAPE){if(key==GLFW.GLFW_KEY_ENTER||key==GLFW.GLFW_KEY_KP_ENTER)commitQuantity();else quantity.keyPressed(key,scan,modifiers);return true;}
         return super.keyPressed(key,scan,modifiers);
@@ -182,7 +296,9 @@ public final class AmmunitionFactoryScreen extends AbstractContainerScreen<Ammun
             List<Component> lines=new ArrayList<>();lines.add(tr(menu.browse.total?"total":"single"));
             for(String name:AmmunitionMaterials.MATERIALS){long value=recipe().cost(name)*demandRuns();if(value>0)lines.add(tr("material."+name).copy().append(": "+(name.equals("gunpowder")?value+tr("unit_powder").getString():metal(value))));}
             g.renderComponentTooltip(font,lines,mx,my);
-        }else if(inside(mx,my,8,128,112,16))g.renderTooltip(font,tr("maximum",menu.factory.maximum(recipe())),mx,my);
+        }else if(cargoPanel.hasDisabledCargoTooltip(mx,my,leftPos,topPos,menu))cargoPanel.renderDisabledCargoTooltip(g,font,mx,my);
+        else if(quantityCommitErrorTicks>0&&inside(mx,my,8,128,32,16))g.renderComponentTooltip(font,List.of(tr("quantity_commit_failed").copy().withStyle(ChatFormatting.RED)),mx,my);
+        else if(inside(mx,my,8,128,112,16))g.renderTooltip(font,tr("maximum",menu.factory.maximum(recipe())),mx,my);
         else for(var b:types)if(b.visible&&b.isMouseOver(mx,my))g.renderTooltip(font,b.getMessage(),mx,my);
         g.pose().popPose();
     }

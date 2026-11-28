@@ -1,5 +1,6 @@
 package com.lex0v0.piranport.client.gui;
 
+import com.lex0v0.piranport.domain.combat.ZoomBallisticsMath;
 import com.lex0v0.piranport.network.payload.RiggingHitFeedbackPayload;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -11,8 +12,21 @@ public final class CombatHudProjection {
     public static final long HITMARKER_DURATION_TICKS = 6L;
     private static final float MIN_CLIP_W = 0.05F;
     private static final float SCREEN_MARGIN = 6.0F;
+    public static final double EDGE_MARGIN_LEFT = 18.0;
+    public static final double EDGE_MARGIN_RIGHT = 18.0;
+    public static final double EDGE_MARGIN_TOP = 32.0;
+    public static final double EDGE_MARGIN_BOTTOM = 36.0;
 
     public record ScreenPos(float x, float y) {}
+
+    public record ProjectedMarker(
+            boolean inFront,
+            boolean inScreen,
+            float screenX,
+            float screenY,
+            float edgeX,
+            float edgeY,
+            float edgeAngleRad) {}
 
     private static final Matrix4f MODEL_VIEW = new Matrix4f();
     private static final Matrix4f PROJECTION = new Matrix4f();
@@ -60,6 +74,55 @@ public final class CombatHudProjection {
             return null;
         }
         return new ScreenPos(screenX, screenY);
+    }
+
+    // 全方位投影：同时支持屏内坐标、屏外方位与摄像机背后目标（背后目标用相机空间 X/-Y 直接指路，绝不出现反向倒影）。
+    public static @Nullable ProjectedMarker projectAny(Vec3 worldPos, int guiWidth, int guiHeight) {
+        if (!matrixValid || worldPos == null || guiWidth <= 0 || guiHeight <= 0) {
+            return null;
+        }
+        Vector4f cam = new Vector4f(
+                (float) (worldPos.x - cameraPos.x),
+                (float) (worldPos.y - cameraPos.y),
+                (float) (worldPos.z - cameraPos.z),
+                1.0F);
+        MODEL_VIEW.transform(cam);
+        if (!Float.isFinite(cam.x) || !Float.isFinite(cam.y) || !Float.isFinite(cam.z)) {
+            return null;
+        }
+        boolean inFront = cam.z < -MIN_CLIP_W;
+        float screenX = guiWidth * 0.5F;
+        float screenY = guiHeight * 0.5F;
+        boolean inScreen = false;
+        double dirX = cam.x;
+        double dirY = -cam.y;
+
+        if (inFront) {
+            Vector4f clip = new Vector4f(cam);
+            PROJECTION.transform(clip);
+            if (clip.w > MIN_CLIP_W && Float.isFinite(clip.x) && Float.isFinite(clip.y) && Float.isFinite(clip.w)) {
+                float ndcX = clip.x / clip.w;
+                float ndcY = clip.y / clip.w;
+                screenX = (ndcX * 0.5F + 0.5F) * guiWidth;
+                screenY = (0.5F - ndcY * 0.5F) * guiHeight;
+                // 视口可见性与贴边箭头安全框分离：屏幕边缘（如 y=20px）的已跟踪实体仍属屏内可见，不应提前切回边缘箭头。
+                inScreen = screenX >= SCREEN_MARGIN && screenX <= guiWidth - SCREEN_MARGIN
+                        && screenY >= SCREEN_MARGIN && screenY <= guiHeight - SCREEN_MARGIN;
+                dirX = screenX - guiWidth * 0.5;
+                dirY = screenY - guiHeight * 0.5;
+            }
+        } else if (dirX * dirX + dirY * dirY < 1.0E-4) {
+            // 正背后目标默认落在底边中央，提示玩家转身。
+            dirX = 0.0;
+            dirY = 1.0;
+        }
+
+        var edge = ZoomBallisticsMath.clampToScreenEdge(
+                dirX, dirY, guiWidth, guiHeight,
+                EDGE_MARGIN_LEFT, EDGE_MARGIN_RIGHT, EDGE_MARGIN_TOP, EDGE_MARGIN_BOTTOM);
+        return new ProjectedMarker(
+                inFront, inScreen, screenX, screenY,
+                (float) edge.x(), (float) edge.y(), (float) edge.angleRad());
     }
 
     public static void recordHit(byte hitKind, long localGameTime) {

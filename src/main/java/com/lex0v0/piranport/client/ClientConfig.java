@@ -14,6 +14,12 @@ public final class ClientConfig {
     public static final ModConfigSpec.BooleanValue ENABLE_SHIPGIRL_BODY_MODEL;
     public static final ModConfigSpec.BooleanValue HIDE_ARMOR_ON_SHIPGIRL_BODY;
 
+    public static final ModConfigSpec.BooleanValue SHOW_SONAR_UNDERWATER_CONTACTS;
+    public static final ModConfigSpec.BooleanValue SONAR_CONTACTS_REQUIRE_FIRE_CONTROL;
+    public static final ModConfigSpec.BooleanValue SHOW_RADAR_SURFACE_CONTACTS;
+    public static final ModConfigSpec.BooleanValue RADAR_CONTACTS_REQUIRE_FIRE_CONTROL;
+    public static final ModConfigSpec.BooleanValue ENABLE_SONAR_UNDERWATER_FOG_RELAX;
+
     static {
         BUILDER.comment("客户端舰装渲染与界面预览显示配置", "Client-side rigging rendering and GUI preview settings.")
                 .translation("piranport.configuration.display")
@@ -53,6 +59,37 @@ public final class ClientConfig {
                         "Hide vanilla armor layers while displaying a 3D shipgirl body model to prevent clipping.")
                 .translation("piranport.configuration.hideArmorOnShipgirlBody")
                 .define("hideArmorOnShipgirlBody", true);
+        BUILDER.pop();
+
+        BUILDER.comment("客户端传感器感知呈现与水下声呐显示配置（仅影响客户端渲染，不影响服务端探测与装备损耗）",
+                        "Client-side sensor perception HUD and underwater sonar display settings (rendering only).")
+                .translation("piranport.configuration.perception")
+                .push("perception");
+        SHOW_SONAR_UNDERWATER_CONTACTS = BUILDER
+                .comment("装备有效先进型声呐时，是否在 HUD 上绘制水下敌对目标的四角探测框标",
+                        "Render underwater contact corner brackets on the HUD when an operational sonar is equipped.")
+                .translation("piranport.configuration.showSonarUnderwaterContacts")
+                .define("showSonarUnderwaterContacts", true);
+        SONAR_CONTACTS_REQUIRE_FIRE_CONTROL = BUILDER
+                .comment("是否限制声呐水下框标仅在射控态显示（默认关闭，即变身态即可显示水下框标）",
+                        "Restrict sonar underwater contact brackets to fire-control mode only (default false: shown while transformed).")
+                .translation("piranport.configuration.sonarContactsRequireFireControl")
+                .define("sonarContactsRequireFireControl", false);
+        SHOW_RADAR_SURFACE_CONTACTS = BUILDER
+                .comment("装备有效先进型雷达时，是否在 HUD 上绘制水上敌对目标的四角探测框标",
+                        "Render surface contact corner brackets on the HUD when an operational radar is equipped.")
+                .translation("piranport.configuration.showRadarSurfaceContacts")
+                .define("showRadarSurfaceContacts", true);
+        RADAR_CONTACTS_REQUIRE_FIRE_CONTROL = BUILDER
+                .comment("是否限制雷达水上框标仅在射控态显示（默认开启，避免日常航行满屏框标）",
+                        "Restrict radar surface contact brackets to fire-control mode only (default true).")
+                .translation("piranport.configuration.radarContactsRequireFireControl")
+                .define("radarContactsRequireFireControl", true);
+        ENABLE_SONAR_UNDERWATER_FOG_RELAX = BUILDER
+                .comment("装备有效先进型声呐且在水下时，是否在无光影环境下放宽水下雾距作为视觉增强",
+                        "Relax underwater fog distance when an operational sonar is equipped (visual enhancement without shaders).")
+                .translation("piranport.configuration.enableSonarUnderwaterFogRelax")
+                .define("enableSonarUnderwaterFogRelax", true);
         BUILDER.pop();
     }
 
