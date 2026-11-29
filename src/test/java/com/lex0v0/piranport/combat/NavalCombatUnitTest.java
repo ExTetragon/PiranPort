@@ -107,8 +107,8 @@ final class NavalCombatUnitTest {
             assertTrue(angle <= 3.65, "Dispersion exceeded truncation envelope: " + angle);
         }
 
-        // 校验 7 项武器/设备目录与弹药隔离规则。
-        assertEquals(7, WeaponCombatCatalog.ALL.size());
+        // 校验 9 项武器/设备目录（5主炮 + 1深弹 + 1副炮 + 2鱼雷）与弹药隔离规则。
+        assertEquals(9, WeaponCombatCatalog.ALL.size());
         assertEquals(AmmunitionType.ANTI_AIRCRAFT_SHELL, WeaponCombatCatalog.find(SECONDARY).orElseThrow().requiredAmmo(ShellType.AP));
         assertEquals(AmmunitionType.DEPTH_CHARGE, WeaponCombatCatalog.find(HEDGEHOG).orElseThrow().requiredAmmo(ShellType.HE));
         assertEquals(BallisticFcsSolver.HitTier.HIGH, BallisticFcsSolver.estimateHitTier(15.0, 0.5F, 2.0F, false));

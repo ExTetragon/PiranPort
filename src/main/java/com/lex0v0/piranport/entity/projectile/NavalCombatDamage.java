@@ -2,18 +2,32 @@ package com.lex0v0.piranport.entity.projectile;
 
 import com.lex0v0.piranport.Config;
 import com.lex0v0.piranport.PiranPort;
+import com.lex0v0.piranport.attachment.PlayerRiggingSurvivalController;
+import com.lex0v0.piranport.attachment.SensorContactTracker;
+import com.lex0v0.piranport.domain.combat.TorpedoBallisticsMath;
 import com.lex0v0.piranport.entity.abyssal.NavalTargetDummyEntity;
 import com.lex0v0.piranport.network.PlayerRiggingNetworking;
 import com.lex0v0.piranport.network.payload.RiggingHitFeedbackPayload;
 import com.lex0v0.piranport.registry.ModDamageTypes;
+import com.lex0v0.piranport.registry.ModMobEffects;
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.tags.FluidTags;
+import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.CombatRules;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.resources.ResourceKey;
@@ -42,7 +56,19 @@ import org.jetbrains.annotations.Nullable;
 
 // 舰炮与深弹共用伤害结算工具：负责友伤过滤、PVP 倍率、碰撞箱测距溅射、瞬态 AP 穿甲与无二次伤人的纯破块爆炸。
 public final class NavalCombatDamage {
-    private record ApContext(LivingEntity target, DamageSource source, float armorIgnore) {}
+    private static final class ApContext {
+        final LivingEntity target;
+        final DamageSource source;
+        final float armorIgnore;
+        float actualPostDamage;
+        boolean damageControlTriggered;
+
+        ApContext(LivingEntity target, DamageSource source, float armorIgnore) {
+            this.target = target;
+            this.source = source;
+            this.armorIgnore = armorIgnore;
+        }
+    }
 
     private static final ThreadLocal<java.util.ArrayDeque<ApContext>> ACTIVE_AP_STACK =
             ThreadLocal.withInitial(java.util.ArrayDeque::new);
@@ -51,11 +77,33 @@ public final class NavalCombatDamage {
     public static float activeArmorIgnore(LivingEntity target, DamageSource source) {
         if (target == null || source == null) return 0.0F;
         for (ApContext ctx : ACTIVE_AP_STACK.get()) {
-            if (ctx.target() == target && ctx.source() == source) {
-                return ctx.armorIgnore();
+            if (ctx.target == target && ctx.source == source) {
+                return ctx.armorIgnore;
             }
         }
         return 0.0F;
+    }
+
+    // 记录本次匹配伤害最终穿透护甲与吸收盾后的真实扣血量，供鱼雷进水门槛判定（全吸收不挂进水）。
+    public static void recordPostDamage(LivingEntity target, DamageSource source, float actualDamage) {
+        if (target == null || source == null || actualDamage <= 0.0F) return;
+        for (ApContext ctx : ACTIVE_AP_STACK.get()) {
+            if (ctx.target == target && ctx.source == source) {
+                ctx.actualPostDamage += actualDamage;
+                return;
+            }
+        }
+    }
+
+    // 标记本次致死伤害已触发损管免死，避免同一枚鱼雷在 hurt() 返回后立即重挂进水。
+    public static void markDamageControlTriggered(LivingEntity target, DamageSource source) {
+        if (target == null || source == null) return;
+        for (ApContext ctx : ACTIVE_AP_STACK.get()) {
+            if (ctx.target == target && ctx.source == source) {
+                ctx.damageControlTriggered = true;
+                return;
+            }
+        }
     }
 
     // 在 LivingIncomingDamageEvent 直接向本次 DamageContainer 绑定护甲减免覆写，绝不修改目标共享 Attributes.ARMOR。
@@ -91,6 +139,41 @@ public final class NavalCombatDamage {
         @Override
         public float getEntityDamageAmount(Explosion explosion, Entity entity) {
             return 0.0F;
+        }
+    };
+
+    // 水下鱼雷撞底地形破坏计算器：穿透水体抗爆性以允许开启破块时炸碎海底低抗性方块，严守基岩/黑曜石抗爆且绝不二次伤人。
+    public static final ExplosionDamageCalculator UNDERWATER_BLOCK_ONLY_CALCULATOR = new ExplosionDamageCalculator() {
+        @Override
+        public boolean shouldDamageEntity(Explosion explosion, Entity entity) {
+            return false;
+        }
+
+        @Override
+        public float getKnockbackMultiplier(Entity entity) {
+            return 0.0F;
+        }
+
+        @Override
+        public float getEntityDamageAmount(Explosion explosion, Entity entity) {
+            return 0.0F;
+        }
+
+        @Override
+        public Optional<Float> getBlockExplosionResistance(Explosion explosion, BlockGetter reader, BlockPos pos,
+                                                           BlockState state, FluidState fluid) {
+            if (!fluid.isEmpty() && state.getFluidState().is(FluidTags.WATER) && state.getCollisionShape(reader, pos).isEmpty()) {
+                return Optional.of(0.0F);
+            }
+            return super.getBlockExplosionResistance(explosion, reader, pos, state, fluid);
+        }
+
+        @Override
+        public boolean shouldBlockExplode(Explosion explosion, BlockGetter reader, BlockPos pos, BlockState state, float power) {
+            if (state.getFluidState().is(FluidTags.WATER) && state.getCollisionShape(reader, pos).isEmpty()) {
+                return false;
+            }
+            return super.shouldBlockExplode(explosion, reader, pos, state, power);
         }
     };
 
@@ -144,10 +227,41 @@ public final class NavalCombatDamage {
     public static boolean isProtectedFromSecondaryFire(Entity target, @Nullable Entity shooter) {
         return target instanceof Player
                 || target instanceof NavalTargetDummyEntity
+                || target instanceof NavalTorpedoEntity
                 || target instanceof AbstractVillager
                 || target instanceof IronGolem
                 || (target instanceof OwnableEntity ownable && ownable.getOwnerUUID() != null)
                 || isUnprovokedNeutral(target, shooter);
+    }
+
+    // 鱼雷统一目标策略（覆盖直击、显式声自导、无锁搜捕、0.9 格近炸与水下溅射）：严格排除自身 UUID、同队玩家（即使开启 friendlyFire）、村民、铁傀儡、已驯服宠物、中立/被动生物与未主动锁定演习标靶。
+    public static boolean isEligibleTorpedoTarget(Entity target, @Nullable Entity owner,
+                                                  @Nullable UUID explicitLockUuid, boolean lockedWasExplicit) {
+        if (target == null || !target.isAlive() || target.isSpectator()) return false;
+        if (target instanceof NavalTorpedoEntity) return false;
+        if (owner != null && target.getUUID().equals(owner.getUUID())) return false;
+        if (target instanceof AbstractVillager || target instanceof IronGolem) return false;
+        if (target instanceof OwnableEntity ownable && ownable.getOwnerUUID() != null) return false;
+        if (target instanceof NavalTargetDummyEntity) {
+            return lockedWasExplicit && explicitLockUuid != null && target.getUUID().equals(explicitLockUuid);
+        }
+        if (target instanceof Player targetPlayer) {
+            if (!(targetPlayer instanceof ServerPlayer targetSp) || !(owner instanceof ServerPlayer shooterSp)) {
+                return false;
+            }
+            if (targetSp.isCreative() || targetSp.isSpectator()) return false;
+            if (targetSp.getTeam() != null && targetSp.getTeam() == shooterSp.getTeam()) return false;
+            if (shooterSp.isAlliedTo(targetSp)) return false;
+            var server = targetSp.getServer();
+            return server != null && server.isPvpAllowed() && shooterSp.canHarmPlayer(targetSp);
+        }
+        if (isFriendlyOrImmune(target, owner)) return false;
+        if (target.getType().is(ModDamageTypes.SENSOR_IGNORED_ENTITIES)) return false;
+        MobCategory cat = target.getType().getCategory();
+        if (cat == MobCategory.WATER_AMBIENT || cat == MobCategory.AMBIENT) return false;
+        if (isUnprovokedNeutral(target, owner)) return false;
+        if (target instanceof Enemy) return true;
+        return target instanceof Mob mob && isMobTargeting(mob, owner);
     }
 
     // 保留真正的线段与碰撞箱交点；原版此路径的实体命中默认用实体坐标。
@@ -249,6 +363,137 @@ public final class NavalCombatDamage {
             PlayerRiggingNetworking.sendHitFeedback(serverShooter, kind, finalDmg);
         }
         return hit;
+    }
+
+    // 结算鱼雷直击/水下近炸命中：现实水下爆破模型（50% 原版护甲穿透 + 50% 抗冲击层穿透），仅在实际扣血 > 0 且本击未触发损管免死时施加 1 级进水。
+    public static boolean hurtWithTorpedoDirect(Level level, Entity direct, @Nullable Entity shooter,
+                                                Entity target, float damage) {
+        if (isFriendlyOrImmune(target, shooter)) return false;
+        float finalDmg = applyCombatMultiplier(shooter, target, damage, false);
+        if (finalDmg <= 0.0F) return false;
+        DamageSource source = ModDamageTypes.source(level, ModDamageTypes.NAVAL_TORPEDO, direct, shooter);
+
+        boolean hit;
+        if (target instanceof LivingEntity living) {
+            ApContext ctx = new ApContext(living, source, TorpedoBallisticsMath.TORPEDO_ARMOR_IGNORE);
+            var stack = ACTIVE_AP_STACK.get();
+            stack.push(ctx);
+            try {
+                hit = living.hurt(source, finalDmg);
+            } finally {
+                stack.remove(ctx);
+                if (stack.isEmpty()) ACTIVE_AP_STACK.remove();
+            }
+            if (hit && living.isAlive() && ctx.actualPostDamage > 0.0F && !ctx.damageControlTriggered) {
+                applyFloodingOnTorpedoHit(living);
+            }
+        } else {
+            hit = target.hurt(source, finalDmg);
+        }
+        if (hit && shooter instanceof ServerPlayer serverShooter) {
+            boolean killed = target instanceof LivingEntity living && living.isDeadOrDying();
+            byte kind = killed ? RiggingHitFeedbackPayload.HIT_KILL : RiggingHitFeedbackPayload.HIT_AP_PENETRATION;
+            PlayerRiggingNetworking.sendHitFeedback(serverShooter, kind, finalDmg);
+        }
+        return hit;
+    }
+
+    // 鱼雷有效命中后施加固定 1 级进水（只刷新不叠层），玩家首次生效时刻由生存总控登记供快修 6s 门槛判定。
+    public static void applyFloodingOnTorpedoHit(LivingEntity target) {
+        if (target == null || !target.isAlive() || target.level().isClientSide) return;
+        int durationTicks = Math.max(40, Config.FLOODING_DURATION_SECONDS.get() * 20);
+        boolean wasFlooded = target.hasEffect(ModMobEffects.FLOODING);
+        target.addEffect(new MobEffectInstance(ModMobEffects.FLOODING, durationTicks, 0, false, true, true));
+        if (target instanceof ServerPlayer serverPlayer && !wasFlooded) {
+            PlayerRiggingSurvivalController.recordFloodingApplied(serverPlayer);
+        }
+    }
+
+    // 鱼雷爆心水下溅射（不含直击主体，且溅射不附加进水状态），统一通过 canAffect 执行鱼雷保护名单与防强载门禁，隔实心墙按 0.25x 衰减。
+    public static int applyTorpedoSplash(Level level, Entity direct, @Nullable Entity shooter,
+                                         Vec3 center, float radius, float baseDamage,
+                                         @Nullable Entity excludeDirectTarget, Predicate<Entity> canAffect) {
+        if (radius <= 0.05F || baseDamage <= 0.0F) return 0;
+        AABB search = new AABB(
+                center.x - radius, center.y - radius, center.z - radius,
+                center.x + radius, center.y + radius, center.z + radius);
+        List<Entity> targets = level.getEntities(direct, search,
+                e -> e instanceof LivingEntity && e != excludeDirectTarget && canAffect.test(e));
+        if (targets.isEmpty()) return 0;
+
+        DamageSource source = ModDamageTypes.source(level, ModDamageTypes.NAVAL_TORPEDO, direct, shooter);
+        int hitCount = 0;
+        boolean killedAny = false;
+        float maxApplied = 0.0F;
+        for (Entity target : targets) {
+            Vec3 tCenter = target.getBoundingBox().getCenter();
+            if (level instanceof ServerLevel sl && !NavalTorpedoEntity.areSegmentMarginChunksLoaded(sl, center, tCenter, 0.25)) {
+                continue;
+            }
+            if (!target.isInWater() && !isWaterAt(level, target.position().add(0.0, 0.2, 0.0))) continue;
+            double dist = distanceToHitbox(target, center);
+            if (dist > radius) continue;
+            float ratio = (float) (TorpedoBallisticsMath.WATER_SPLASH_MAX_RATIO * (1.0 - 0.65 * (dist / radius)));
+            if (dist > 0.25 && !hasClearBlastLine(level, direct, center, target)) {
+                ratio *= 0.25F;
+            }
+            float finalDmg = applyCombatMultiplier(shooter, target, baseDamage * ratio, false);
+            if (finalDmg <= 0.0F) continue;
+            boolean hit;
+            if (target instanceof LivingEntity living) {
+                ApContext ctx = new ApContext(living, source, TorpedoBallisticsMath.TORPEDO_ARMOR_IGNORE);
+                var stack = ACTIVE_AP_STACK.get();
+                stack.push(ctx);
+                try {
+                    hit = living.hurt(source, finalDmg);
+                } finally {
+                    stack.remove(ctx);
+                    if (stack.isEmpty()) ACTIVE_AP_STACK.remove();
+                }
+            } else {
+                hit = target.hurt(source, finalDmg);
+            }
+            if (hit) {
+                hitCount++;
+                maxApplied = Math.max(maxApplied, finalDmg);
+                if (target instanceof LivingEntity living && living.isDeadOrDying()) {
+                    killedAny = true;
+                }
+            }
+        }
+        if (hitCount > 0 && shooter instanceof ServerPlayer serverShooter) {
+            byte kind = killedAny ? RiggingHitFeedbackPayload.HIT_KILL : RiggingHitFeedbackPayload.HIT_NORMAL;
+            PlayerRiggingNetworking.sendHitFeedback(serverShooter, kind, maxApplied);
+        }
+        return hitCount;
+    }
+
+    // 鱼雷水下撞底/撞山丘时的可选地形破坏：与炮弹共用 shellTerrainDestruction 开关；爆炸前严格校验完整射线包络区块已加载，绝不触发同步强载。
+    public static void triggerOptionalUnderwaterTerrainExplosion(Level level, Entity direct, @Nullable Entity shooter,
+                                                                 Vec3 center, float radius) {
+        if (!Config.SHELL_TERRAIN_DESTRUCTION.get()
+                || !net.neoforged.neoforge.event.EventHooks.canEntityGrief(level, shooter != null ? shooter : direct)) return;
+        float blockPower = Math.clamp(radius * 0.75F, 1.2F, 2.8F);
+        if (level instanceof ServerLevel serverLevel && !areChunksLoadedAround(serverLevel, center, Mth.ceil(blockPower * 2.0F) + 2)) {
+            return;
+        }
+        DamageSource source = ModDamageTypes.source(level, ModDamageTypes.NAVAL_EXPLOSION, direct, shooter);
+        level.explode(direct, source, UNDERWATER_BLOCK_ONLY_CALCULATOR, center.x, center.y, center.z,
+                blockPower, false, Level.ExplosionInteraction.TNT);
+    }
+
+    private static boolean areChunksLoadedAround(ServerLevel level, Vec3 center, int blockRadius) {
+        int minCx = Mth.floor(center.x - blockRadius) >> 4;
+        int maxCx = Mth.floor(center.x + blockRadius) >> 4;
+        int minCz = Mth.floor(center.z - blockRadius) >> 4;
+        int maxCz = Mth.floor(center.z + blockRadius) >> 4;
+        var source = level.getChunkSource();
+        for (int cx = minCx; cx <= maxCx; cx++) {
+            for (int cz = minCz; cz <= maxCz; cz++) {
+                if (source.getChunkNow(cx, cz) == null) return false;
+            }
+        }
+        return true;
     }
 
     public static int applySplashDamage(Level level, Entity direct, @Nullable Entity shooter,

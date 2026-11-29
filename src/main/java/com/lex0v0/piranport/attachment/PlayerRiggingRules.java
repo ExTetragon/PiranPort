@@ -229,7 +229,7 @@ public final class PlayerRiggingRules {
             return;
         }
         var spec = specOpt.get();
-        if (region == RiggingRegion.WEAPONS && (spec.isMainGun() || spec.isDepthCharge())) {
+        if (region == RiggingRegion.WEAPONS && (spec.isMainGun() || spec.isDepthCharge() || spec.isTorpedo())) {
             double mult = fitReport != null ? fitReport.weaponReloadMultiplier(slot, spec.isMainGun()) : 1.0;
             int effectiveReload = Math.max(1, (int) Math.round(spec.reloadTicks() * mult));
             long reloadEnd = now + warmup + effectiveReload;
@@ -747,6 +747,7 @@ public final class PlayerRiggingRules {
         if (forceClearFireControl) {
             data.setFireControlActive(false);
             data.setSurfaceSprinting(false);
+            data.setSubmarineInputMask((byte) 0);
             data.resetHorizontalBaseline();
         }
         float restoreCandidate = restoreClampedHealth ? (preferredHealth > 0.0F ? preferredHealth : data.savedHealth()) : PlayerRiggingData.NO_SAVED_HEALTH;
@@ -817,6 +818,13 @@ public final class PlayerRiggingRules {
         }
         dst.setPendingRepairMasks(src.pendingRepairWeaponMask(), src.pendingRepairEquipmentMask());
         dst.copyActiveRepairSchedulesFrom(src, now);
+        dst.setDiveTicksRemaining(src.diveTicksRemainingRaw());
+        dst.setDiveLastUpdateTick(src.diveLastUpdateTick());
+        dst.setSelectedTorpedoType(src.selectedTorpedoType());
+        dst.setFloodingAppliedTick(src.floodingAppliedTick());
+        if (src.stealthBrokenEndTick() > now) {
+            dst.setStealthBrokenEndTick(src.stealthBrokenEndTick());
+        }
         next.setData(ModAttachments.PLAYER_RIGGING, dst);
     }
 

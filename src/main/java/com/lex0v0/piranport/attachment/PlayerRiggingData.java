@@ -2,6 +2,8 @@ package com.lex0v0.piranport.attachment;
 
 import com.lex0v0.piranport.domain.combat.FireMode;
 import com.lex0v0.piranport.domain.combat.ShellType;
+import com.lex0v0.piranport.domain.combat.TorpedoType;
+import com.lex0v0.piranport.domain.equipment.EquipmentCategory;
 import com.lex0v0.piranport.domain.rigging.RiggingFitEvaluator;
 import com.lex0v0.piranport.domain.ship.ShipStats;
 import com.lex0v0.piranport.item.rigging.RiggingCoreRules;
@@ -28,6 +30,7 @@ public final class PlayerRiggingData {
     public static final int WEAPON_WARMUP_SLOTS = 6;
     public static final int EQUIPMENT_WARMUP_SLOTS = 4;
     public static final int TOTAL_WARMUP_SLOTS = WEAPON_WARMUP_SLOTS + EQUIPMENT_WARMUP_SLOTS;
+    public static final int UNINITIALIZED_DIVE_TICKS = -1;
     private static final AtomicLong CORE_GENERATION_SEQ = new AtomicLong(0L);
 
     public static final Codec<PlayerRiggingData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -43,7 +46,10 @@ public final class PlayerRiggingData {
             Codec.INT.optionalFieldOf("pending_repair_equipment_mask", 0).forGetter(PlayerRiggingData::pendingRepairEquipmentMask),
             Codec.LONG.listOf().optionalFieldOf("repair_warmup_ends", List.of()).forGetter(data -> toList(data.repairWarmupEndTicks)),
             Codec.LONG.listOf().optionalFieldOf("repair_reload_ends", List.of()).forGetter(data -> toList(data.repairReloadEndTicks)),
-            Codec.INT.listOf().optionalFieldOf("repair_reload_durations", List.of()).forGetter(data -> toIntList(data.repairReloadDurations))
+            Codec.INT.listOf().optionalFieldOf("repair_reload_durations", List.of()).forGetter(data -> toIntList(data.repairReloadDurations)),
+            Codec.INT.optionalFieldOf("dive_ticks_remaining", UNINITIALIZED_DIVE_TICKS).forGetter(PlayerRiggingData::diveTicksRemainingRaw),
+            Codec.LONG.optionalFieldOf("dive_last_update_tick", 0L).forGetter(PlayerRiggingData::diveLastUpdateTick),
+            Codec.BYTE.optionalFieldOf("selected_torpedo", (byte) 0).forGetter(data -> (byte) data.selectedTorpedoType.ordinal())
     ).apply(instance, PlayerRiggingData::new));
 
     private ItemStack core;
@@ -59,9 +65,15 @@ public final class PlayerRiggingData {
     private final long[] repairWarmupEndTicks = new long[TOTAL_WARMUP_SLOTS];
     private final long[] repairReloadEndTicks = new long[TOTAL_WARMUP_SLOTS];
     private final int[] repairReloadDurations = new int[TOTAL_WARMUP_SLOTS];
+    private int diveTicksRemaining = UNINITIALIZED_DIVE_TICKS;
+    private long diveLastUpdateTick;
 
     private boolean fireControlActive;
     private boolean surfaceSprinting;
+    private byte submarineInputMask;
+    private boolean submarinePoseLocked;
+    private long stealthBrokenEndTick;
+    private long floodingAppliedTick;
     private long coreGeneration;
     private int fuelSubRemainder;
     private CruiseGear cruiseGear = CruiseGear.IDLE;
@@ -89,26 +101,30 @@ public final class PlayerRiggingData {
     // 模块 5 瞬态战斗状态（不持久化，退变身/退射控按边界清理）。
     private int selectedWeaponSlot;
     private ShellType selectedShellType = ShellType.HE;
+    private TorpedoType selectedTorpedoType = TorpedoType.STRAIGHT;
     private FireMode fireMode = FireMode.SALVO;
     private boolean sentryAutoDefense;
     private boolean fireControlSecondaryPaused;
     private byte slotBlockedMask;
     private final long[] weaponReloadEndTicks = new long[WEAPON_WARMUP_SLOTS];
     private final int[] weaponReloadDurationTicks = new int[WEAPON_WARMUP_SLOTS];
+    private final boolean[] weaponAwaitingAmmoReload = new boolean[WEAPON_WARMUP_SLOTS];
     private final long[] secondaryReloadEndTicks = new long[EQUIPMENT_WARMUP_SLOTS];
     private final int[] secondaryReloadDurationTicks = new int[EQUIPMENT_WARMUP_SLOTS];
     private int rippleNextSlot;
     private int secondaryScanCounter;
+    private long nextSalvoId = 1L;
     private final Deque<QueuedSalvoShot> pendingSalvoShots = new ArrayDeque<>();
     private final FireControlLockState lockState = new FireControlLockState();
 
-    record QueuedSalvoShot(long fireAtTick, int slotIndex, ShellType shellType,
+    record QueuedSalvoShot(long fireAtTick, long salvoId, int slotIndex, EquipmentCategory channel, ShellType shellType, TorpedoType torpedoType,
                            @Nullable Vec3 fallbackAimPoint, boolean allowFcsLock, boolean reportFcsWear) {}
 
     private PlayerRiggingData(ItemStack core, boolean transformed, long cooldownEndTick, float savedHealth,
                               List<Long> weaponWarmups, List<Long> equipmentWarmups, Optional<UUID> activeTargetDummy,
                               long damageControlCooldownEndTick, int pendingRepairWeaponMask, int pendingRepairEquipmentMask,
-                              List<Long> repairWarmupEnds, List<Long> repairReloadEnds, List<Integer> repairReloadDurations) {
+                              List<Long> repairWarmupEnds, List<Long> repairReloadEnds, List<Integer> repairReloadDurations,
+                              int diveTicksRemaining, long diveLastUpdateTick, byte selectedTorpedoOrdinal) {
         this.core = core == null || core.isEmpty() ? ItemStack.EMPTY : core.copy();
         this.transformed = transformed;
         this.cooldownEndTick = Math.max(0L, cooldownEndTick);
@@ -122,6 +138,9 @@ public final class PlayerRiggingData {
         copyFromList(repairWarmupEnds, this.repairWarmupEndTicks);
         copyFromList(repairReloadEnds, this.repairReloadEndTicks);
         copyFromIntList(repairReloadDurations, this.repairReloadDurations);
+        this.diveTicksRemaining = diveTicksRemaining < 0 ? UNINITIALIZED_DIVE_TICKS : diveTicksRemaining;
+        this.diveLastUpdateTick = Math.max(0L, diveLastUpdateTick);
+        this.selectedTorpedoType = TorpedoType.fromOrdinal(selectedTorpedoOrdinal);
         this.fireControlActive = false;
         this.coreGeneration = this.core.isEmpty() ? 0L : CORE_GENERATION_SEQ.incrementAndGet();
         this.activeCoreShipId = transformed ? RiggingCoreRules.definition(this.core).map(ship -> ship.id()).orElse(null) : null;
@@ -129,7 +148,7 @@ public final class PlayerRiggingData {
 
     public static PlayerRiggingData empty() {
         return new PlayerRiggingData(ItemStack.EMPTY, false, 0L, NO_SAVED_HEALTH, List.of(), List.of(),
-                Optional.empty(), 0L, 0, 0, List.of(), List.of(), List.of());
+                Optional.empty(), 0L, 0, 0, List.of(), List.of(), List.of(), UNINITIALIZED_DIVE_TICKS, 0L, (byte) 0);
     }
 
     public boolean hasCore() { return !core.isEmpty(); }
@@ -139,6 +158,15 @@ public final class PlayerRiggingData {
     public float savedHealth() { return savedHealth; }
     public boolean fireControlActive() { return fireControlActive; }
     public boolean surfaceSprinting() { return surfaceSprinting; }
+    public byte submarineInputMask() { return submarineInputMask; }
+    public int diveTicksRemainingRaw() { return diveTicksRemaining; }
+    public int resolvedDiveTicksRemaining(int maxTicks) {
+        int cap = Math.max(20, maxTicks);
+        return diveTicksRemaining < 0 ? cap : Math.clamp(diveTicksRemaining, 0, cap);
+    }
+    public long diveLastUpdateTick() { return diveLastUpdateTick; }
+    public long stealthBrokenEndTick() { return stealthBrokenEndTick; }
+    public long floodingAppliedTick() { return floodingAppliedTick; }
     public long coreGeneration() { return coreGeneration; }
     public CruiseGear cruiseGear() { return cruiseGear; }
     public int fuelSubRemainder() { return fuelSubRemainder; }
@@ -146,6 +174,7 @@ public final class PlayerRiggingData {
     public @Nullable ResourceLocation activeCoreShipId() { return activeCoreShipId; }
     public int selectedWeaponSlot() { return selectedWeaponSlot; }
     public ShellType selectedShellType() { return selectedShellType; }
+    public TorpedoType selectedTorpedoType() { return selectedTorpedoType; }
     public FireMode fireMode() { return fireMode; }
     public boolean sentryAutoDefense() { return sentryAutoDefense; }
     public boolean fireControlSecondaryPaused() { return fireControlSecondaryPaused; }
@@ -283,6 +312,46 @@ public final class PlayerRiggingData {
     void setSelectedShellType(ShellType type) {
         this.selectedShellType = type == null ? ShellType.HE : type;
     }
+    void setSelectedTorpedoType(TorpedoType type) {
+        this.selectedTorpedoType = type == null ? TorpedoType.STRAIGHT : type;
+    }
+    void setSubmarineInputMask(byte mask) {
+        this.submarineInputMask = this.transformed ? mask : 0;
+    }
+    boolean isSubmarinePoseLocked() { return submarinePoseLocked; }
+    void setSubmarinePoseLocked(boolean locked) { this.submarinePoseLocked = locked; }
+    long allocateSalvoId() { return nextSalvoId++; }
+    void enqueueSalvoShot(QueuedSalvoShot shot) {
+        if (shot == null) return;
+        if (pendingSalvoShots.isEmpty() || pendingSalvoShots.peekLast().fireAtTick() <= shot.fireAtTick()) {
+            pendingSalvoShots.addLast(shot);
+            return;
+        }
+        List<QueuedSalvoShot> ordered = new ArrayList<>(pendingSalvoShots.size() + 1);
+        boolean inserted = false;
+        for (QueuedSalvoShot existing : pendingSalvoShots) {
+            if (!inserted && shot.fireAtTick() < existing.fireAtTick()) {
+                ordered.add(shot);
+                inserted = true;
+            }
+            ordered.add(existing);
+        }
+        if (!inserted) ordered.add(shot);
+        pendingSalvoShots.clear();
+        pendingSalvoShots.addAll(ordered);
+    }
+    void setDiveTicksRemaining(int ticks) {
+        this.diveTicksRemaining = ticks < 0 ? UNINITIALIZED_DIVE_TICKS : ticks;
+    }
+    void setDiveLastUpdateTick(long tick) {
+        this.diveLastUpdateTick = Math.max(0L, tick);
+    }
+    void setStealthBrokenEndTick(long tick) {
+        this.stealthBrokenEndTick = Math.max(0L, tick);
+    }
+    void setFloodingAppliedTick(long tick) {
+        this.floodingAppliedTick = Math.max(0L, tick);
+    }
     void setFireMode(FireMode mode) {
         this.fireMode = mode == null ? FireMode.SALVO : mode;
     }
@@ -306,9 +375,20 @@ public final class PlayerRiggingData {
         }
         return false;
     }
+    public boolean isWeaponAwaitingAmmoReload(int slot) {
+        return slot >= 0 && slot < WEAPON_WARMUP_SLOTS && weaponAwaitingAmmoReload[slot];
+    }
+
+    void setWeaponAwaitingAmmoReload(int slot, boolean awaiting) {
+        if (slot >= 0 && slot < WEAPON_WARMUP_SLOTS) {
+            weaponAwaitingAmmoReload[slot] = awaiting;
+        }
+    }
+
     void clearCombatTransientState() {
         Arrays.fill(weaponReloadEndTicks, 0L);
         Arrays.fill(weaponReloadDurationTicks, 0);
+        Arrays.fill(weaponAwaitingAmmoReload, false);
         Arrays.fill(secondaryReloadEndTicks, 0L);
         Arrays.fill(secondaryReloadDurationTicks, 0);
         pendingSalvoShots.clear();
@@ -412,7 +492,9 @@ public final class PlayerRiggingData {
                 && activeTargetDummyUuid == null && damageControlCooldownEndTick == 0L
                 && quickRepairCooldownEndTick == 0L
                 && pendingRepairWeaponMask == 0 && pendingRepairEquipmentMask == 0
-                && allZero(repairWarmupEndTicks) && allZero(repairReloadEndTicks);
+                && allZero(repairWarmupEndTicks) && allZero(repairReloadEndTicks)
+                && diveTicksRemaining == UNINITIALIZED_DIVE_TICKS
+                && selectedTorpedoType == TorpedoType.STRAIGHT;
     }
 
     // 仅允许同包服务端规则入口访问权威核心实例与状态写回。
@@ -432,6 +514,8 @@ public final class PlayerRiggingData {
         if (!transformed) {
             this.fireControlActive = false;
             this.surfaceSprinting = false;
+            this.submarineInputMask = 0;
+            this.stealthBrokenEndTick = 0L;
             this.savedHealth = NO_SAVED_HEALTH;
             this.fuelSubRemainder = 0;
             this.cruiseGear = CruiseGear.IDLE;

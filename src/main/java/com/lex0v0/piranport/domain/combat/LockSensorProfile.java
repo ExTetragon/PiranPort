@@ -6,7 +6,7 @@ public record LockSensorProfile(
         float convergeSpeedMultiplier,
         boolean canTrackUnderwater,
         double maxUnderwaterLockRange,
-        double secondaryRange) {
+        double secondaryRange) implements UnderwaterStealthPolicy.SonarDetectionCapability {
 
     public static final double OPTICAL_MAX_LOCK_RANGE = 48.0;
     public static final double OPTICAL_SECONDARY_RANGE = 20.0;
@@ -23,6 +23,11 @@ public record LockSensorProfile(
         convergeSpeedMultiplier = Math.max(0.1F, convergeSpeedMultiplier);
         maxUnderwaterLockRange = canTrackUnderwater ? Math.max(8.0, maxUnderwaterLockRange) : 0.0;
         secondaryRange = Math.max(8.0, secondaryRange);
+    }
+
+    @Override
+    public boolean canDetectSubmergedStealth() {
+        return canTrackUnderwater && maxUnderwaterLockRange > 0.0;
     }
 
     public double effectiveRange(boolean targetUnderwater) {

@@ -7,13 +7,16 @@ import com.lex0v0.piranport.attachment.PlayerRiggingSurvivalController;
 import com.lex0v0.piranport.attachment.RiggingTransformPolicy;
 import com.lex0v0.piranport.attachment.RiggingTransformRules;
 import com.lex0v0.piranport.attachment.SensorContactTracker;
+import com.lex0v0.piranport.domain.combat.UnderwaterStealthPolicy;
 import com.lex0v0.piranport.domain.rigging.RiggingFitEvaluator;
+import com.lex0v0.piranport.entity.projectile.NavalCombatDamage;
 import com.lex0v0.piranport.logging.ModLog;
 import com.lex0v0.piranport.network.PlayerRiggingNetworking;
 import com.lex0v0.piranport.registry.ModMobEffects;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.vehicle.Boat;
@@ -23,9 +26,12 @@ import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityMountEvent;
+import net.neoforged.neoforge.event.entity.living.LivingBreatheEvent;
+import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
+import net.neoforged.neoforge.event.entity.living.LivingEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
@@ -34,6 +40,49 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 @EventBusSubscriber(modid = PiranPort.MODID)
 public final class PlayerRiggingEvents {
     private PlayerRiggingEvents() {}
+
+    // 潜艇独立潜航预算内阻止原版水下耗氧（与 CommonHooks.onLivingBreathe 同源，确保真实 doTick 结束后保持满氧；预算归零恢复原版呼吸）。
+    @SubscribeEvent
+    public static void onLivingBreathe(LivingBreatheEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player) || player.level().isClientSide) return;
+        if (PlayerRiggingSurvivalController.hasActiveSubmarineDiveBudget(player)) {
+            event.setCanBreathe(true);
+            event.setConsumeAirAmount(0);
+            event.setRefillAirAmount(player.getMaxAirSupply());
+        }
+    }
+
+    // 潜艇水下隐匿候选阶段可见度缩放：在 NearestAttackableTargetGoal 挑选最近目标之前即按 0.3x 缩发现距，杜绝隐匿潜艇替身后可见玩家挡普通敌怪索敌；已有仇恨与声呐探测者完全免疫。
+    @SubscribeEvent
+    public static void onLivingVisibility(LivingEvent.LivingVisibilityEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer target) || target.level().isClientSide) return;
+        if (!(event.getLookingEntity() instanceof Mob mob)) return;
+        if (mob.getTarget() == target) return;
+        if (!RiggingTransformRules.isSubmarineStealthed(target)) return;
+        if (mob instanceof UnderwaterStealthPolicy.SonarDetectionCapability sonar
+                && sonar.canDetectSubmergedStealth()) {
+            return;
+        }
+        event.modifyVisibility(UnderwaterStealthPolicy.STEALTH_DETECTION_MULTIPLIER);
+    }
+
+    // 潜艇水下隐匿新发现缩距事件兜底：眼部水下 >= 2 格时对无声呐敌怪与深海水面舰缩发现距至 0.3x，不让已有仇恨瞬间丢锁。
+    @SubscribeEvent
+    public static void onLivingChangeTarget(LivingChangeTargetEvent event) {
+        if (!(event.getNewAboutToBeSetTarget() instanceof ServerPlayer target)) return;
+        if (!(event.getEntity() instanceof Mob mob) || mob.level().isClientSide) return;
+        if (mob.getTarget() == target) return;
+        if (!RiggingTransformRules.isSubmarineStealthed(target)) return;
+        boolean hasSonar = mob instanceof UnderwaterStealthPolicy.SonarDetectionCapability sonar
+                && sonar.canDetectSubmergedStealth();
+        if (hasSonar) return;
+        double followRange = mob.getAttribute(Attributes.FOLLOW_RANGE) != null
+                ? mob.getAttributeValue(Attributes.FOLLOW_RANGE) : 16.0;
+        double maxStealthDetect = UnderwaterStealthPolicy.effectiveDetectionRange(followRange, true, false);
+        if (mob.distanceTo(target) > maxStealthDetect) {
+            event.setNewAboutToBeSetTarget(null);
+        }
+    }
 
     // 致死拦截（HIGHEST 优先级，天然晚于原版手持不死图腾）：符合条件时消耗损管并取消死亡。
     @SubscribeEvent(priority = EventPriority.HIGHEST)
@@ -109,6 +158,8 @@ public final class PlayerRiggingEvents {
 
     @SubscribeEvent
     public static void onLivingDamagePost(LivingDamageEvent.Post event) {
+        // 对所有实体记录穿透护甲与吸收盾后的真实扣血量，供鱼雷进水施加判定（零实际扣血绝不挂进水）。
+        NavalCombatDamage.recordPostDamage(event.getEntity(), event.getSource(), event.getNewDamage());
         if (event.getEntity() instanceof ServerPlayer player && PlayerRiggingRules.isEligiblePlayer(player)) {
             PlayerRiggingSurvivalController.onLivingDamagePost(event);
             PlayerRiggingRules.snapshotTransformedHealth(player);
@@ -126,6 +177,7 @@ public final class PlayerRiggingEvents {
     @SubscribeEvent
     public static void onPlayerTick(PlayerTickEvent.Post event) {
         if (event.getEntity() instanceof ServerPlayer player && PlayerRiggingRules.isEligiblePlayer(player)) {
+            PlayerRiggingSurvivalController.syncSubmarinePoseLock(player);
             if (PlayerRiggingRules.isTransformed(player)) {
                 RiggingTransformRules.serverTickPlayer(player);
             } else {
@@ -246,6 +298,7 @@ public final class PlayerRiggingEvents {
     public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer player && PlayerRiggingRules.isEligiblePlayer(player)) {
             PlayerRiggingRules.snapshotTransformedHealth(player);
+            PlayerRiggingSurvivalController.clearServerPoseLockTracking(player.getUUID());
             SensorContactTracker.clearPlayer(player.getUUID(), player.getServer(), null);
             PlayerRiggingNetworking.clearServerPlayer(player.getUUID());
         }

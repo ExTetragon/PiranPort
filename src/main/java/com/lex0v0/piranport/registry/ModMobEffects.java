@@ -3,6 +3,7 @@ package com.lex0v0.piranport.registry;
 import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.effect.DamageControlRegenMobEffect;
 import com.lex0v0.piranport.effect.FlammableMobEffect;
+import com.lex0v0.piranport.effect.FloodingMobEffect;
 import com.lex0v0.piranport.effect.OutOfFuelMobEffect;
 import com.lex0v0.piranport.effect.OverweightMobEffect;
 import net.minecraft.core.registries.Registries;
@@ -27,6 +28,9 @@ public final class ModMobEffects {
 
     public static final DeferredHolder<MobEffect, OverweightMobEffect> OVERWEIGHT =
             MOB_EFFECTS.register("overweight", OverweightMobEffect::new);
+
+    public static final DeferredHolder<MobEffect, FloodingMobEffect> FLOODING =
+            MOB_EFFECTS.register("flooding", FloodingMobEffect::new);
 
     private ModMobEffects() {}
 

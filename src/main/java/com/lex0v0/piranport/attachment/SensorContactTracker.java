@@ -5,6 +5,7 @@ import com.lex0v0.piranport.domain.combat.LockStatus;
 import com.lex0v0.piranport.domain.combat.SensorContactVisibilityPolicy;
 import com.lex0v0.piranport.domain.combat.SensorContactVisibilityPolicy.DetectionAlertState;
 import com.lex0v0.piranport.domain.combat.SensorContactVisibilityPolicy.SensorMedium;
+import com.lex0v0.piranport.domain.combat.UnderwaterStealthPolicy;
 import com.lex0v0.piranport.domain.combat.ZoomBallisticsMath;
 import com.lex0v0.piranport.entity.abyssal.NavalTargetDummyEntity;
 import com.lex0v0.piranport.entity.projectile.NavalCombatDamage;
@@ -458,10 +459,13 @@ public final class SensorContactTracker {
         List<LivingEntity> candidates = player.serverLevel().getEntitiesOfClass(LivingEntity.class, box, e -> {
             if (!isEligiblePassiveTarget(player, e)) return false;
             boolean underwater = isUnderwaterTarget(e);
-            if (underwater && sonars <= 0) return false;
-            if (!underwater && radars <= 0) return false;
-            double limit = underwater ? sensor.maxUnderwaterLockRange() : sensor.maxLockRange();
-            return limit > 0.0 && eye.distanceToSqr(e.getBoundingBox().getCenter()) <= limit * limit;
+            double distSqr = eye.distanceToSqr(e.getBoundingBox().getCenter());
+            if (underwater) {
+                return sonars > 0 && UnderwaterStealthPolicy.canDetectUnderwaterTarget(sensor, distSqr, sensor.maxUnderwaterLockRange());
+            }
+            if (radars <= 0) return false;
+            double limit = sensor.maxLockRange();
+            return limit > 0.0 && distSqr <= limit * limit;
         });
 
         Map<UUID, LivingEntity> byUuid = new HashMap<>(candidates.size());

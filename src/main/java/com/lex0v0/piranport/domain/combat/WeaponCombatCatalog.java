@@ -45,7 +45,19 @@ public final class WeaponCombatCatalog {
             // 武器栏深弹投射器：刺猬弹，中近程抛物线入水起爆对水中目标高额特攻。
             new WeaponCombatSpec(id("hedgehog_projector"), EquipmentCategory.DEPTH_CHARGE_PROJECTOR,
                     1, 1, 40, 0, 10.0F, 28.0F, 1.2F, 0.050F, 20.0,
-                    1.20F, 1.20F, 2.2F, 4.0F, 0.0F, 0.0F, 1, GuidanceKind.BALLISTIC, false)
+                    1.20F, 1.20F, 2.2F, 4.0F, 0.0F, 0.0F, 1, GuidanceKind.BALLISTIC, false),
+            // 武器栏通用鱼雷：六联 610mm，3 枚极窄扇（-1.5°/0°/+1.5°）、实扣 3 枚、14s 装填、直航 28 / 制导 22。
+            new WeaponCombatSpec(id("japanese_sextuple_610mm"), EquipmentCategory.TORPEDO_LAUNCHER,
+                    3, 3, 280, 25, 28.0F, 22.0F, 0.85F, 0.045F, 80.0,
+                    0.25F, 0.60F, TorpedoBallisticsMath.WATER_SPLASH_RADIUS, (float) TorpedoBallisticsMath.PROXIMITY_FUSE_RADIUS,
+                    TorpedoBallisticsMath.TORPEDO_ARMOR_IGNORE, (float) TorpedoBallisticsMath.PROXIMITY_FUSE_RADIUS,
+                    1, GuidanceKind.ACOUSTIC, false),
+            // 武器栏潜用鱼雷：G7eT10 线导，单发精准点射、实扣 1 枚、5s 装填、直航 32 / 制导 26。
+            new WeaponCombatSpec(id("g7e_t10_submarine"), EquipmentCategory.TORPEDO_LAUNCHER,
+                    1, 1, 100, 20, 32.0F, 26.0F, 0.80F, 0.045F, 88.0,
+                    0.20F, 0.50F, TorpedoBallisticsMath.WATER_SPLASH_RADIUS, (float) TorpedoBallisticsMath.PROXIMITY_FUSE_RADIUS,
+                    TorpedoBallisticsMath.TORPEDO_ARMOR_IGNORE, (float) TorpedoBallisticsMath.PROXIMITY_FUSE_RADIUS,
+                    1, GuidanceKind.ACOUSTIC, false)
     );
 
     private static final Map<ResourceLocation, WeaponCombatSpec> BY_ID = ALL.stream()
@@ -56,6 +68,6 @@ public final class WeaponCombatCatalog {
     }
 
     public static boolean isActiveManualWeapon(@Nullable ResourceLocation equipmentId) {
-        return find(equipmentId).map(spec -> spec.isMainGun() || spec.isDepthCharge()).orElse(false);
+        return find(equipmentId).map(spec -> spec.isMainGun() || spec.isDepthCharge() || spec.isTorpedo()).orElse(false);
     }
 }

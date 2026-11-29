@@ -14,6 +14,7 @@ public class Config {
     public static final ModConfigSpec.IntValue MIN_TRANSFORM_FUEL_MB;
     public static final ModConfigSpec.IntValue HOT_SWAP_WARMUP_SECONDS;
     public static final ModConfigSpec.IntValue AIRCRAFT_REFUEL_RESERVE_SECONDS;
+    public static final ModConfigSpec.IntValue SUBMARINE_MAX_DIVE_SECONDS;
     public static final ModConfigSpec.IntValue LARGE_IDLE_FUEL_PER_SECOND;
     public static final ModConfigSpec.IntValue LARGE_CRUISE_FUEL_PER_SECOND;
     public static final ModConfigSpec.IntValue LARGE_SPRINT_FUEL_PER_SECOND;
@@ -29,9 +30,11 @@ public class Config {
     public static final ModConfigSpec.IntValue QUICK_REPAIR_COOLDOWN_TICKS;
     public static final ModConfigSpec.BooleanValue ALLOW_DAMAGE_CONTROL_FROM_PLAYER_INVENTORY;
     public static final ModConfigSpec.BooleanValue ALLOW_DAMAGE_CONTROL_WHEN_UNTRANSFORMED;
+    public static final ModConfigSpec.BooleanValue ALLOW_QUICK_REPAIR_IMMEDIATE_FLOODING_CLEAR;
     public static final ModConfigSpec.BooleanValue SHELL_TERRAIN_DESTRUCTION;
     public static final ModConfigSpec.DoubleValue PVP_DAMAGE_MULTIPLIER;
     public static final ModConfigSpec.BooleanValue ALLOW_SECONDARY_SENTRY_IN_NORMAL_FORM;
+    public static final ModConfigSpec.IntValue FLOODING_DURATION_SECONDS;
     public static final ModConfigSpec.BooleanValue ENABLE_ABYSSAL_NATURAL_SPAWN;
     public static final ModConfigSpec.DoubleValue ABYSSAL_DAMAGE_MULTIPLIER;
 
@@ -92,6 +95,11 @@ public class Config {
                         "Seconds of cruise fuel reserved in the core during automatic aircraft refueling; refueling pauses when core fuel drops to or below this reserve.")
                 .translation("piranport.configuration.aircraftRefuelReserveSeconds")
                 .defineInRange("aircraftRefuelReserveSeconds", 60, 0, 3600);
+        SUBMARINE_MAX_DIVE_SECONDS = BUILDER
+                .comment("潜艇变身态的最大独立潜航时长（秒）；眼部露出水面按 4 倍速率回充",
+                        "Maximum independent dive duration in seconds for transformed submarines; recharges at 4x rate while eyes are above water.")
+                .translation("piranport.configuration.submarineMaxDiveSeconds")
+                .defineInRange("submarineMaxDiveSeconds", 120, 30, 600);
 
         // 舰娘三船型×三档位耗油子分组。
         BUILDER.comment("大/中/小型船在待机、水面巡航、水面冲刺三档下的每秒耗油率（mB/秒）",
@@ -171,20 +179,25 @@ public class Config {
                         "Allow damage control to trigger while untransformed; requires allowDamageControlFromPlayerInventory and only consumes from the player's vanilla inventory.")
                 .translation("piranport.configuration.allowDamageControlWhenUntransformed")
                 .define("allowDamageControlWhenUntransformed", false);
+        ALLOW_QUICK_REPAIR_IMMEDIATE_FLOODING_CLEAR = BUILDER
+                .comment("是否允许进水后立即消耗快修消除进水状态；默认关闭（须至少进水 6 秒后吃快修才可清除）",
+                        "Allow quick repair tools to clear flooding immediately; disabled by default (requires at least 6 seconds of flooding before quick repair clears it).")
+                .translation("piranport.configuration.allowQuickRepairImmediateFloodingClear")
+                .define("allowQuickRepairImmediateFloodingClear", false);
         BUILDER.pop();
 
         // 火炮与海战战斗分组。
-        BUILDER.comment("火炮、深弹与副炮战斗配置", "Naval artillery, depth charge, and secondary auto-defense combat settings.")
+        BUILDER.comment("火炮、鱼雷、深弹与副炮战斗配置", "Naval artillery, torpedo, depth charge, and secondary auto-defense combat settings.")
                 .translation("piranport.configuration.combat")
                 .push("combat");
         SHELL_TERRAIN_DESTRUCTION = BUILDER
-                .comment("高爆弹与深水炸弹爆炸是否破坏地形方块；默认关闭防止拆家，开启后仍遵守方块抗爆与保护规则",
-                        "Allow HE shell and depth charge explosions to break terrain blocks. Disabled by default to prevent griefing.")
+                .comment("高爆弹、深水炸弹与水下鱼雷爆炸是否破坏地形方块；默认关闭防止拆家，开启后仍遵守方块抗爆与保护规则",
+                        "Allow HE shell, depth charge, and underwater torpedo explosions to break terrain blocks. Disabled by default to prevent griefing.")
                 .translation("piranport.configuration.shellTerrainDestruction")
                 .define("shellTerrainDestruction", false);
         PVP_DAMAGE_MULTIPLIER = BUILDER
-                .comment("舰炮与深水炸弹对玩家目标的伤害倍率；用于避免高口径齐射在 PVP 中单发秒杀玩家",
-                        "Damage multiplier applied when naval shells or depth charges hit player targets.")
+                .comment("舰炮、鱼雷与深水炸弹对玩家目标的伤害倍率；用于避免高口径齐射在 PVP 中单发秒杀玩家",
+                        "Damage multiplier applied when naval shells, torpedoes, or depth charges hit player targets.")
                 .translation("piranport.configuration.pvpDamageMultiplier")
                 .defineInRange("pvpDamageMultiplier", 0.5, 0.0, 2.0);
         ALLOW_SECONDARY_SENTRY_IN_NORMAL_FORM = BUILDER
@@ -192,6 +205,11 @@ public class Config {
                         "Allow secondary guns to automatically fire in non-fire-control transformed state (sentry mode). Secondary guns always assist while fire control is active.")
                 .translation("piranport.configuration.allowSecondarySentryInNormalForm")
                 .define("allowSecondarySentryInNormalForm", false);
+        FLOODING_DURATION_SECONDS = BUILDER
+                .comment("鱼雷有效命中后附加「进水」减速状态的默认持续时长（秒）",
+                        "Default duration in seconds of the Flooding slowness effect applied on direct or proximity torpedo hits.")
+                .translation("piranport.configuration.floodingDurationSeconds")
+                .defineInRange("floodingDurationSeconds", 12, 2, 60);
         BUILDER.pop();
 
         // 深海标靶与原型敌舰分组。

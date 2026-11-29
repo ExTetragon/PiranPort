@@ -3,6 +3,7 @@ package com.lex0v0.piranport.attachment;
 import com.lex0v0.piranport.domain.combat.BallisticFcsSolver;
 import com.lex0v0.piranport.domain.combat.LockSensorProfile;
 import com.lex0v0.piranport.domain.combat.LockStatus;
+import com.lex0v0.piranport.domain.combat.UnderwaterStealthPolicy;
 import com.lex0v0.piranport.entity.projectile.NavalCombatDamage;
 import java.util.List;
 import java.util.UUID;
@@ -85,15 +86,23 @@ public final class FireControlLockState {
         }
 
         boolean underwater = living.isUnderWater();
-        if (underwater && !sensor.canTrackUnderwater()) {
+        if (underwater && !sensor.canDetectSubmergedStealth()) {
             return applySuspendedTick(LockStatus.OCCLUDED);
         }
-        double maxRange = sensor.effectiveRange(underwater);
         Vec3 shooterEye = shooter.getEyePosition();
         Vec3 targetCenter = living.getBoundingBox().getCenter();
-        if (maxRange <= 0.0 || shooterEye.distanceToSqr(targetCenter) > maxRange * maxRange) {
-            clear();
-            return true;
+        double distSqr = shooterEye.distanceToSqr(targetCenter);
+        if (underwater) {
+            if (!UnderwaterStealthPolicy.canDetectUnderwaterTarget(sensor, distSqr, sensor.maxUnderwaterLockRange())) {
+                clear();
+                return true;
+            }
+        } else {
+            double maxRange = sensor.effectiveRange(false);
+            if (maxRange <= 0.0 || distSqr > maxRange * maxRange) {
+                clear();
+                return true;
+            }
         }
 
         // 用服务端真实位置差分平滑目标速度，规避 ServerPlayer.getDeltaMovement() 服务端恒为 0 的问题。

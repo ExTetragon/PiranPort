@@ -1,7 +1,9 @@
 package com.lex0v0.piranport.attachment;
 
 import com.lex0v0.piranport.Config;
+import com.lex0v0.piranport.domain.combat.UnderwaterStealthPolicy;
 import com.lex0v0.piranport.domain.ship.ShipSize;
+import com.lex0v0.piranport.domain.ship.ShipType;
 import com.lex0v0.piranport.effect.FlammableMobEffect;
 import com.lex0v0.piranport.item.rigging.RiggingCoreRules;
 import com.lex0v0.piranport.item.rigging.RiggingRegion;
@@ -70,6 +72,27 @@ public final class RiggingTransformRules {
         PlayerRiggingData data = player.getData(ModAttachments.PLAYER_RIGGING);
         if (!data.transformed()) return;
         data.setSurfaceSprinting(sprinting);
+    }
+
+    // 同步客户端潜艇六向潜航输入位掩码（仅在变化沿发送），驱动服务端潜航三档耗油与动力损耗。
+    public static void setSubmarineInputMask(ServerPlayer player, byte mask) {
+        if (!PlayerRiggingRules.isEligiblePlayer(player) || !player.isAlive() || !PlayerRiggingRules.hasData(player)) return;
+        PlayerRiggingData data = player.getData(ModAttachments.PLAYER_RIGGING);
+        if (!data.transformed()) return;
+        data.setSubmarineInputMask(mask);
+    }
+
+    // 判定玩家当前是否处于有效潜艇水下隐匿态（潜深 >= 2 格且未处于发雷 4s 破隐窗口内）。
+    public static boolean isSubmarineStealthed(ServerPlayer player) {
+        if (!PlayerRiggingRules.isEligiblePlayer(player) || !player.isAlive() || !PlayerRiggingRules.hasData(player)) return false;
+        PlayerRiggingData data = player.getData(ModAttachments.PLAYER_RIGGING);
+        if (!data.transformed() || !data.hasCore()) return false;
+        boolean isSub = RiggingCoreRules.definition(data.internalCore())
+                .map(def -> def.type() == ShipType.SUBMARINE).orElse(false);
+        if (!isSub) return false;
+        double depth = ShipSurfaceNavigation.measureEyeDepthBelowWaterSurface(player.level(), player);
+        long now = PlayerRiggingRules.overworldGameTime(player);
+        return UnderwaterStealthPolicy.isStealthActive(true, true, depth, now, data.stealthBrokenEndTick());
     }
 
     // 显式目标意图变身请求：同态重复请求静默忽略，防连按翻转。
@@ -184,6 +207,7 @@ public final class RiggingTransformRules {
 
         boolean sync = reason != ExitReason.DEATH;
         player.setData(ModAttachments.PLAYER_RIGGING, data);
+        PlayerRiggingSurvivalController.releaseSubmarinePoseLock(player);
         SensorContactTracker.clearPlayer(player);
         if (sync) {
             PlayerRiggingNetworking.syncSelfImmediate(player);
@@ -274,11 +298,18 @@ public final class RiggingTransformRules {
             PlayerRiggingNetworking.syncSelfImmediate(player);
         }
 
-        // 计算三档航行状态（供耗油与 HUD 显示）；单次判定可航行水面，离水或下潜时立即清掉冲刺标记。
+        // 计算三档航行状态（水面浮航 + 潜艇水下六向潜航统一接入耗油与动力耐久损耗）。
         double dispSqr = data.recordHorizontalDisplacementSqr(player.getX(), player.getZ());
-        boolean navigable = ShipSurfaceNavigation.isSurfaceNavigable(player, ship.type());
+        int subMask = data.submarineInputMask() & 0xFF;
+        boolean subWantDive = (subMask & ShipSurfaceNavigation.SUB_INPUT_DIVE) != 0;
+        boolean subSubmerged = ShipSurfaceNavigation.isSubmarineSubmergedNavigable(player, ship.type(), subWantDive);
+        boolean navigable = ShipSurfaceNavigation.isSurfaceNavigable(player, ship.type(), subWantDive);
         CruiseGear nextGear;
-        if (!navigable) {
+        if (subSubmerged) {
+            int maxDive = Math.max(20, Config.SUBMARINE_MAX_DIVE_SECONDS.get() * 20);
+            int diveRem = data.resolvedDiveTicksRemaining(maxDive);
+            nextGear = ShipSurfaceNavigation.determineSubmarineGear(player, subMask, diveRem, dispSqr);
+        } else if (!navigable) {
             data.setSurfaceSprinting(false);
             nextGear = CruiseGear.IDLE;
         } else {

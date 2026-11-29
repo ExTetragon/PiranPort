@@ -19,11 +19,13 @@ import com.lex0v0.piranport.domain.combat.WeaponCombatSpec;
 import com.lex0v0.piranport.domain.combat.ZoomBallisticsMath;
 import com.lex0v0.piranport.domain.ship.ShipDefinition;
 import com.lex0v0.piranport.domain.ship.ShipDefinitions;
+import com.lex0v0.piranport.domain.ship.ShipType;
 import com.lex0v0.piranport.item.RiggingCoreItem;
 import com.lex0v0.piranport.item.rigging.RiggingCoreRules;
 import com.lex0v0.piranport.network.payload.RiggingHitFeedbackPayload;
 import com.lex0v0.piranport.network.payload.RiggingSensorSnapshotPayload;
 import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.systems.RenderSystem;
 import java.util.Locale;
 import java.util.Optional;
 import net.minecraft.client.DeltaTracker;
@@ -35,8 +37,11 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.EntityHitResult;
@@ -69,8 +74,64 @@ public final class RiggingHudOverlay {
     private static final int BVR_ARROW_COLOR = 0xee78d8ff;
     private static final double OPTICAL_RANGEFINDER_MAX_RANGE = 128.0;
     private static final int DEPTH_CHARGE_PREDICT_STEPS = 60;
+    private static final ResourceLocation HOTBAR_SPRITE = ResourceLocation.withDefaultNamespace("hud/hotbar");
+    private static final ResourceLocation HOTBAR_OFFHAND_LEFT_SPRITE = ResourceLocation.withDefaultNamespace("hud/hotbar_offhand_left");
+    private static final ResourceLocation HOTBAR_OFFHAND_RIGHT_SPRITE = ResourceLocation.withDefaultNamespace("hud/hotbar_offhand_right");
 
     private RiggingHudOverlay() {}
+
+    // 射控态替代渲染原版快捷栏：完整保留栏位、物品、副手与资源包贴图，仅移除原版选中方框，与屏蔽左右键交互语义统一。
+    public static void renderHotbarWithoutSelection(GuiGraphics g, Minecraft mc, DeltaTracker deltaTracker) {
+        if (!(mc.getCameraEntity() instanceof Player player)) return;
+        ItemStack offhand = player.getOffhandItem();
+        HumanoidArm offhandArm = player.getMainArm().getOpposite();
+        int halfW = g.guiWidth() / 2;
+        int guiH = g.guiHeight();
+        RenderSystem.enableBlend();
+        g.pose().pushPose();
+        g.pose().translate(0.0F, 0.0F, -90.0F);
+        g.blitSprite(HOTBAR_SPRITE, halfW - 91, guiH - 22, 182, 22);
+        if (!offhand.isEmpty()) {
+            if (offhandArm == HumanoidArm.LEFT) {
+                g.blitSprite(HOTBAR_OFFHAND_LEFT_SPRITE, halfW - 91 - 29, guiH - 23, 29, 24);
+            } else {
+                g.blitSprite(HOTBAR_OFFHAND_RIGHT_SPRITE, halfW + 91, guiH - 23, 29, 24);
+            }
+        }
+        g.pose().popPose();
+
+        float partialTick = deltaTracker.getGameTimeDeltaPartialTick(false);
+        int seed = 1;
+        for (int slot = 0; slot < 9; slot++) {
+            int sx = halfW - 90 + slot * 20 + 2;
+            int sy = guiH - 16 - 3;
+            renderHotbarItemSlot(g, mc, player, sx, sy, player.getInventory().items.get(slot), partialTick, seed++);
+        }
+        if (!offhand.isEmpty()) {
+            int oy = guiH - 16 - 3;
+            int ox = offhandArm == HumanoidArm.LEFT ? halfW - 91 - 26 : halfW + 91 + 10;
+            renderHotbarItemSlot(g, mc, player, ox, oy, offhand, partialTick, seed);
+        }
+        RenderSystem.disableBlend();
+    }
+
+    private static void renderHotbarItemSlot(GuiGraphics g, Minecraft mc, Player player,
+                                             int x, int y, ItemStack stack, float partialTick, int seed) {
+        if (stack.isEmpty()) return;
+        float pop = stack.getPopTime() - partialTick;
+        if (pop > 0.0F) {
+            float scale = 1.0F + pop / 5.0F;
+            g.pose().pushPose();
+            g.pose().translate(x + 8.0F, y + 12.0F, 0.0F);
+            g.pose().scale(1.0F / scale, (scale + 1.0F) / 2.0F, 1.0F);
+            g.pose().translate(-(x + 8.0F), -(y + 12.0F), 0.0F);
+        }
+        g.renderItem(player, stack, x, y, seed);
+        if (pop > 0.0F) {
+            g.pose().popPose();
+        }
+        g.renderItemDecorations(mc.font, stack, x, y);
+    }
 
     public static void render(GuiGraphics g, DeltaTracker deltaTracker) {
         Minecraft mc = Minecraft.getInstance();
@@ -99,8 +160,13 @@ public final class RiggingHudOverlay {
         boolean flashWarn = lowFuel && ((now / 10L) % 2L == 0L);
         int border = flashWarn ? BORDER_LOW_FUEL : self.fireControlActive() ? BORDER_FIRE_CONTROL : BORDER_NORMAL;
 
-        g.fill(HUD_X, HUD_Y, HUD_X + HUD_W, HUD_Y + HUD_H, BG_FILL);
-        ManufacturingGuiStyle.outline(g, HUD_X, HUD_Y, HUD_W, HUD_H, border);
+        boolean showDiveBar = self.transformed()
+                && self.shipType().filter(t -> t == ShipType.SUBMARINE).isPresent()
+                && (mc.player.isInWater() || self.diveTicksRemaining() < self.maxDiveTicks());
+        int panelH = showDiveBar ? HUD_H + 12 : HUD_H;
+
+        g.fill(HUD_X, HUD_Y, HUD_X + HUD_W, HUD_Y + panelH, BG_FILL);
+        ManufacturingGuiStyle.outline(g, HUD_X, HUD_Y, HUD_W, panelH, border);
 
         // 第一行：舰名 + 姿态徽标（或冷却读秒）。
         String shipName = self.shipId().map(ShipDefinitions::byId)
@@ -167,6 +233,10 @@ public final class RiggingHudOverlay {
         }
         g.drawString(font, fuelStr, HUD_X + HUD_W - 5 - fuelW, HUD_Y + 26, lowFuel ? BORDER_LOW_FUEL : TEXT_WHITE, false);
 
+        if (showDiveBar) {
+            renderSubmarineDiveBar(g, font, self, HUD_Y + HUD_H - 1, now);
+        }
+
         float partialTick = deltaTracker.getGameTimeDeltaPartialTick(true);
         // 变身态即按客户端配置渲染被动探测四角框标（声呐默认变身态显示、雷达默认仅射控态显示）。
         if (self.transformed() && mc.screen == null) {
@@ -174,9 +244,9 @@ public final class RiggingHudOverlay {
         }
 
         // 射控态武器通道、弹种余量、装填条、火控锁定读数、BVR 贴边箭头与平滑放大光学测距。
-        int alertY = HUD_Y + HUD_H + 3;
+        int alertY = HUD_Y + panelH + 3;
         if (self.fireControlActive()) {
-            int combatPanelH = renderCombatPanel(g, mc, font, self, sensorSnap, now, localNow);
+            int combatPanelH = renderCombatPanel(g, mc, font, self, sensorSnap, alertY, now, localNow);
             alertY += combatPanelH + 3;
             if (mc.screen == null) {
                 renderWorldProjectedMarkers(g, mc, font, self, sensorSnap, partialTick, localNow);
@@ -186,33 +256,86 @@ public final class RiggingHudOverlay {
         if (sensorSnap.selfAlertState() != DetectionAlertState.NONE) {
             renderDetectionAlertBadge(g, font, sensorSnap.selfAlertState(), HUD_X, alertY, now);
         }
+        if (mc.screen == null && self.transformed()
+                && self.shipType().filter(t -> t == ShipType.SUBMARINE).isPresent()
+                && self.isStealthBrokenAt(now)) {
+            renderStealthBrokenBanner(g, mc, font, self.stealthBrokenEndTick() - now, now);
+        }
+    }
+
+    private static void renderSubmarineDiveBar(GuiGraphics g, Font font, PlayerRiggingSummary.SelfSummary self, int y, long now) {
+        int max = Math.max(20, self.maxDiveTicks());
+        int cur = Math.clamp(self.diveTicksRemaining(), 0, max);
+        float ratio = (float) cur / max;
+        boolean lowDive = ratio < 0.20F;
+        boolean blink = lowDive && ((now / 6L) % 2L == 0L);
+        int sec = (int) Math.ceil(cur / 20.0);
+        boolean stealthBroken = self.isStealthBrokenAt(now);
+        String label = Component.translatable("hud.piranport.submarine.dive_seconds", sec).getString();
+        int labelW = font.width(label);
+        int barX = HUD_X + 5;
+        int barW = Math.max(40, HUD_W - 14 - labelW);
+        int barY = y + 2;
+        g.fill(barX, barY, barX + barW, barY + 6, 0xff091622);
+        int fillW = Math.round((barW - 2) * ratio);
+        if (fillW > 0) {
+            int fillColor = blink ? TEXT_AMBER : lowDive ? BORDER_LOW_FUEL : 0xff46d4e6;
+            g.fill(barX + 1, barY + 1, barX + 1 + fillW, barY + 5, fillColor);
+        }
+        ManufacturingGuiStyle.outline(g, barX, barY, barW, 6, blink ? TEXT_AMBER : BORDER_NORMAL);
+        g.drawString(font, label, HUD_X + HUD_W - 5 - labelW, y + 1,
+                stealthBroken ? TEXT_AMBER : (lowDive ? BORDER_LOW_FUEL : TEXT_CYAN), false);
+    }
+
+    // 潜艇水下开火破隐期间在屏幕中上方醒目提示「隐身失效」并附带剩余破隐进度条。
+    private static void renderStealthBrokenBanner(GuiGraphics g, Minecraft mc, Font font, long remainingTicks, long now) {
+        String text = Component.translatable("hud.piranport.submarine.stealth_broken").getString();
+        int textW = font.width(text);
+        int boxW = Math.max(64, textW + 16);
+        int boxH = 16;
+        int cx = mc.getWindow().getGuiScaledWidth() / 2;
+        int cy = mc.getWindow().getGuiScaledHeight() / 2;
+        int bx = cx - boxW / 2;
+        int by = Math.max(36, cy - 42);
+        boolean pulse = ((now / 5L) % 2L == 0L);
+        int border = pulse ? 0xffff5c4d : TEXT_AMBER;
+        g.fill(bx, by, bx + boxW, by + boxH, 0xcc260e12);
+        ManufacturingGuiStyle.outline(g, bx, by, boxW, boxH, border);
+        g.drawString(font, text, cx - textW / 2, by + 3, pulse ? 0xffff7a6e : TEXT_AMBER, true);
+        float frac = Math.clamp((float) remainingTicks / (float) com.lex0v0.piranport.domain.combat.UnderwaterStealthPolicy.FIRE_REVEAL_DURATION_TICKS, 0.0F, 1.0F);
+        int barW = Math.round((boxW - 4) * frac);
+        if (barW > 0) {
+            g.fill(bx + 2, by + boxH - 3, bx + 2 + barW, by + boxH - 1, border);
+        }
     }
 
     private static int renderCombatPanel(GuiGraphics g, Minecraft mc, Font font,
                                          PlayerRiggingSummary.SelfSummary self,
-                                         RiggingSensorSnapshotPayload sensorSnap, long now, long localNow) {
+                                         RiggingSensorSnapshotPayload sensorSnap, int panelY, long now, long localNow) {
         var combat = self.combat();
         var appearance = ClientRiggingCache.appearance(mc.player.getId());
         WeaponCombatSpec selectedSpec = resolveSlotSpec(appearance, combat.selectedSlot());
         boolean depthChannel = selectedSpec != null && selectedSpec.isDepthCharge();
+        boolean torpedoChannel = selectedSpec != null && selectedSpec.isTorpedo();
 
         Entity lockedEntity = combat.lockedEntityId() >= 0 && mc.level != null
                 ? mc.level.getEntity(combat.lockedEntityId()) : null;
         RiggingSensorSnapshotPayload.BvrLockSnapshot bvrLock = resolveActiveBvrLock(combat, sensorSnap, localNow);
         boolean hasLockDisplay = lockedEntity != null || bvrLock != null;
-        int panelY = HUD_Y + HUD_H + 3;
         int panelH = hasLockDisplay ? 55 : 37;
 
         g.fill(HUD_X, panelY, HUD_X + HUD_W, panelY + panelH, BG_FILL);
         ManufacturingGuiStyle.outline(g, HUD_X, panelY, HUD_W, panelH, BORDER_FIRE_CONTROL);
 
-        // 第 1 行：带动态键位提示的发射模式 + 弹种/深弹余量 + 本轮就绪炮座数。
+        // 第 1 行：带动态键位提示的发射模式 + 弹种/鱼雷/深弹余量 + 本轮就绪通道数。
         String modeKey = shortKeyName(ModClientEvents.TOGGLE_FIRE_MODE_KEY);
         String shellKey = shortKeyName(ModClientEvents.CYCLE_SHELL_KEY);
         String modeStr = "[" + modeKey + "]" + Component.translatable(combat.fireMode().translationKey()).getString();
         String ammoLabel = depthChannel
                 ? Component.translatable("hud.piranport.combat.shell.dc").getString()
-                : "[" + shellKey + "]" + Component.translatable(combat.selectedShell().translationKey()).getString();
+                : (torpedoChannel
+                ? "[" + shellKey + "]" + Component.translatable(combat.selectedTorpedo().translationKey()).getString()
+                : "[" + shellKey + "]" + Component.translatable(combat.selectedShell().translationKey()).getString());
         String readyStr = combat.readySalvoCount() + "/" + combat.totalChannelCount();
         int readyW = font.width(readyStr);
         String leftLine = modeStr + " " + ammoLabel + " " + combat.selectedAmmoCount();
@@ -238,21 +361,24 @@ public final class RiggingHudOverlay {
             WeaponCombatSpec spec = resolveSlotSpec(appearance, i);
             boolean selected = i == combat.selectedSlot();
             boolean inSalvoChannel = salvoHighlight && spec != null
-                    && (depthChannel ? spec.isDepthCharge() : spec.isMainGun());
+                    && (depthChannel ? spec.isDepthCharge() : (torpedoChannel ? spec.isTorpedo() : spec.isMainGun()));
             boolean blocked = spec != null && combat.isSlotBlocked(i);
+            boolean noAmmo = spec != null && !mc.player.getAbilities().instabuild && combat.isSlotNoAmmo(i);
             g.fill(sx, barY, sx + slotW, barY + 6, blocked ? SLOT_BLOCKED_BG : 0xff091622);
-            if (spec != null) {
+            if (spec != null && !noAmmo) {
                 long end = combat.reloadEndTick(i);
-                float ratio = end <= now ? 1.0F : 1.0F - Math.clamp((float) (end - now) / Math.max(1, spec.reloadTicks()), 0.0F, 1.0F);
+                int totalReload = combat.reloadDurationTicks(i) > 0 ? combat.reloadDurationTicks(i) : Math.max(1, spec.reloadTicks());
+                float ratio = end <= now ? 1.0F : 1.0F - Math.clamp((float) (end - now) / totalReload, 0.0F, 1.0F);
                 int fillW = Math.round((slotW - 2) * ratio);
+                int readyColorSlot = spec.isDepthCharge() ? 0xff49c6e4 : (spec.isTorpedo() ? 0xff46e0b8 : TEXT_CYAN);
                 int fillColor = blocked
                         ? SLOT_BLOCKED_FILL
-                        : (end <= now ? (spec.isDepthCharge() ? 0xff49c6e4 : TEXT_CYAN) : TEXT_GOLD);
+                        : (end <= now ? readyColorSlot : TEXT_GOLD);
                 if (fillW > 0) {
                     g.fill(sx + 1, barY + 1, sx + 1 + fillW, barY + 5, fillColor);
                 }
             }
-            int frameColor = selected ? TEXT_GOLD : blocked ? BORDER_LOW_FUEL : inSalvoChannel ? BORDER_CHANNEL : BORDER_NORMAL;
+            int frameColor = selected ? TEXT_GOLD : blocked ? BORDER_LOW_FUEL : noAmmo ? TEXT_MUTED : inSalvoChannel ? BORDER_CHANNEL : BORDER_NORMAL;
             ManufacturingGuiStyle.outline(g, sx, barY, slotW, 6, frameColor);
         }
 
@@ -418,13 +544,13 @@ public final class RiggingHudOverlay {
                     String distStr = distMeters + "m";
                     g.drawString(font, distStr, ix - font.width(distStr) / 2, iy + 11, diamondColor, true);
 
-                    // 跟踪且目标移动时叠加低伸提前量小圆点（使用客户端逐刻位置差避免非玩家 Mob deltaMovement 为零）。
-                    if (status == LockStatus.TRACKING && refSpec != null) {
+                    // 仅在主炮通道绘制低伸炮弹提前量点（选中鱼雷槽时严禁误显示主炮初速/重力提前点）。
+                    if (status == LockStatus.TRACKING && selectedSpec != null && selectedSpec.isMainGun()) {
                         Vec3 obsVel = new Vec3(locked.getX() - locked.xo, locked.getY() - locked.yo, locked.getZ() - locked.zo);
                         if (obsVel.horizontalDistanceSqr() > 0.0016) {
                             var solved = BallisticFcsSolver.solveLowArcLead(
                                     mc.player.getEyePosition(partialTick), center, obsVel,
-                                    refSpec.muzzleSpeed(), refSpec.gravity());
+                                    selectedSpec.muzzleSpeed(), selectedSpec.gravity());
                             if (solved.solvable() && solved.aimPoint().distanceToSqr(center) > 0.25) {
                                 CombatHudProjection.ScreenPos lead = CombatHudProjection.project(solved.aimPoint(), guiW, guiH);
                                 if (lead != null) {

@@ -5,6 +5,7 @@ import com.lex0v0.piranport.entity.abyssal.AbyssalCruiserEntity;
 import com.lex0v0.piranport.entity.abyssal.NavalTargetDummyEntity;
 import com.lex0v0.piranport.entity.projectile.DepthChargeEntity;
 import com.lex0v0.piranport.entity.projectile.NavalShellEntity;
+import com.lex0v0.piranport.entity.projectile.NavalTorpedoEntity;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
@@ -32,6 +33,14 @@ public final class ModEntityTypes {
                     .clientTrackingRange(8)
                     .updateInterval(1)
                     .build("piranport:depth_charge"));
+
+    public static final DeferredHolder<EntityType<?>, EntityType<NavalTorpedoEntity>> NAVAL_TORPEDO = ENTITIES.register(
+            "naval_torpedo",
+            () -> EntityType.Builder.<NavalTorpedoEntity>of(NavalTorpedoEntity::new, MobCategory.MISC)
+                    .sized(0.45F, 0.45F)
+                    .clientTrackingRange(10)
+                    .updateInterval(1)
+                    .build("piranport:naval_torpedo"));
 
     public static final DeferredHolder<EntityType<?>, EntityType<NavalTargetDummyEntity>> NAVAL_TARGET_DUMMY = ENTITIES.register(
             "naval_target_dummy",

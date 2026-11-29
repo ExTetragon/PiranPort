@@ -9,7 +9,9 @@ import com.lex0v0.piranport.client.gui.screens.ShipyardScreen;
 import com.lex0v0.piranport.client.render.abyssal.AbyssalShipEntityRenderer;
 import com.lex0v0.piranport.client.render.projectile.DepthChargeRenderer;
 import com.lex0v0.piranport.client.render.projectile.NavalShellRenderer;
+import com.lex0v0.piranport.client.render.projectile.NavalTorpedoRenderer;
 import com.lex0v0.piranport.client.render.rigging.ConditionalCapeLayer;
+import com.lex0v0.piranport.client.render.rigging.ConditionalHeldItemLayer;
 import com.lex0v0.piranport.client.render.rigging.PlayerRiggingRenderLayer;
 import com.lex0v0.piranport.client.render.rigging.RiggingAnimationManager;
 import com.lex0v0.piranport.client.render.rigging.RiggingAssetRegistry;
@@ -69,6 +71,19 @@ public final class ModClientEvents {
             "key.piranport.lock_target", KeyConflictContext.IN_GAME, InputConstants.Type.MOUSE, GLFW.GLFW_MOUSE_BUTTON_MIDDLE, "key.categories.piranport");
     public static final KeyMapping TOGGLE_SENTRY_KEY = new KeyMapping(
             "key.piranport.toggle_sentry", KeyConflictContext.IN_GAME, InputConstants.UNKNOWN, "key.categories.piranport");
+    // 潜艇水下六方向全部可自由改绑键位：下潜默认 X（绝不撞 Shift+左键），其余五向默认 UNKNOWN 自动跟随原版移动/跳跃键、改绑后优先读专属键。
+    public static final KeyMapping SUB_FORWARD_KEY = new KeyMapping(
+            "key.piranport.sub_forward", KeyConflictContext.IN_GAME, InputConstants.UNKNOWN, "key.categories.piranport.submarine");
+    public static final KeyMapping SUB_BACK_KEY = new KeyMapping(
+            "key.piranport.sub_back", KeyConflictContext.IN_GAME, InputConstants.UNKNOWN, "key.categories.piranport.submarine");
+    public static final KeyMapping SUB_LEFT_KEY = new KeyMapping(
+            "key.piranport.sub_left", KeyConflictContext.IN_GAME, InputConstants.UNKNOWN, "key.categories.piranport.submarine");
+    public static final KeyMapping SUB_RIGHT_KEY = new KeyMapping(
+            "key.piranport.sub_right", KeyConflictContext.IN_GAME, InputConstants.UNKNOWN, "key.categories.piranport.submarine");
+    public static final KeyMapping SUB_ASCEND_KEY = new KeyMapping(
+            "key.piranport.sub_ascend", KeyConflictContext.IN_GAME, InputConstants.UNKNOWN, "key.categories.piranport.submarine");
+    public static final KeyMapping SUB_DIVE_KEY = new KeyMapping(
+            "key.piranport.sub_dive", KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_X, "key.categories.piranport.submarine");
     private static final IClientFluidTypeExtensions CRUDE_OIL = new IClientFluidTypeExtensions() {
         @Override
         public ResourceLocation getStillTexture() {
@@ -112,6 +127,7 @@ public final class ModClientEvents {
                 context -> new com.lex0v0.piranport.client.renderer.FuelBarrelRenderer());
         event.registerEntityRenderer(ModEntityTypes.NAVAL_SHELL.get(), NavalShellRenderer::new);
         event.registerEntityRenderer(ModEntityTypes.DEPTH_CHARGE.get(), DepthChargeRenderer::new);
+        event.registerEntityRenderer(ModEntityTypes.NAVAL_TORPEDO.get(), NavalTorpedoRenderer::new);
         event.registerEntityRenderer(ModEntityTypes.NAVAL_TARGET_DUMMY.get(), AbyssalShipEntityRenderer::targetDummy);
         event.registerEntityRenderer(ModEntityTypes.ABYSSAL_CRUISER.get(), AbyssalShipEntityRenderer::abyssalCruiser);
     }
@@ -122,6 +138,7 @@ public final class ModClientEvents {
             if (event.getSkin(skin) instanceof PlayerRenderer playerRenderer) {
                 playerRenderer.addLayer(new PlayerRiggingRenderLayer(playerRenderer));
                 ConditionalCapeLayer.wrapPlayerCapeLayer(playerRenderer);
+                ConditionalHeldItemLayer.wrapPlayerItemInHandLayer(playerRenderer);
             }
         }
     }
@@ -154,6 +171,12 @@ public final class ModClientEvents {
         event.register(TOGGLE_FIRE_MODE_KEY);
         event.register(LOCK_TARGET_KEY);
         event.register(TOGGLE_SENTRY_KEY);
+        event.register(SUB_FORWARD_KEY);
+        event.register(SUB_BACK_KEY);
+        event.register(SUB_LEFT_KEY);
+        event.register(SUB_RIGHT_KEY);
+        event.register(SUB_ASCEND_KEY);
+        event.register(SUB_DIVE_KEY);
     }
 
     @SubscribeEvent public static void registerGuiLayers(RegisterGuiLayersEvent event) {

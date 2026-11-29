@@ -34,7 +34,19 @@ final class AbyssalUnitTest {
         assertEquals(20.0, p3.armor());
         assertTrue(p3.cruising());
 
-        assertEquals(TargetDummyPreset.STATIC_UNARMORED, p3.next());
+        TargetDummyPreset p4 = p3.next();
+        assertEquals(TargetDummyPreset.STATIC_SUBMERGED, p4);
+        assertEquals(10.0, p4.armor());
+        assertTrue(p4.submerged());
+        assertFalse(p4.cruising());
+
+        TargetDummyPreset p5 = p4.next();
+        assertEquals(TargetDummyPreset.CRUISE_SUBMERGED, p5);
+        assertEquals(10.0, p5.armor());
+        assertTrue(p5.submerged());
+        assertTrue(p5.cruising());
+
+        assertEquals(TargetDummyPreset.STATIC_UNARMORED, p5.next());
         assertEquals(TargetDummyPreset.STATIC_UNARMORED, TargetDummyPreset.fromOrdinal(-1));
         assertEquals(TargetDummyPreset.STATIC_UNARMORED, TargetDummyPreset.fromOrdinal(99));
     }

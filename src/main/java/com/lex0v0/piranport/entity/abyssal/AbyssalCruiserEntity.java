@@ -1,8 +1,10 @@
 package com.lex0v0.piranport.entity.abyssal;
 
 import com.lex0v0.piranport.Config;
+import com.lex0v0.piranport.attachment.RiggingTransformRules;
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpec;
 import com.lex0v0.piranport.domain.combat.BallisticFcsSolver;
+import com.lex0v0.piranport.domain.combat.UnderwaterStealthPolicy;
 import com.lex0v0.piranport.entity.projectile.NavalShellEntity;
 import com.lex0v0.piranport.logging.ModLog;
 import net.minecraft.core.BlockPos;
@@ -34,6 +36,7 @@ import org.jetbrains.annotations.Nullable;
 public final class AbyssalCruiserEntity extends AbstractNavalSurfaceEntity implements Enemy {
     private static final double MIN_NATURAL_WATER_DEPTH = 6.0;
     private static final double LEAD_FACTOR = 0.45;
+    private static final int RE_STEALTH_DROP_GRACE_TICKS = 80;
 
     private int fireCooldownTicks = 30;
     private int telegraphRemaining;
@@ -43,6 +46,7 @@ public final class AbyssalCruiserEntity extends AbstractNavalSurfaceEntity imple
     private boolean strafeRight = true;
     private int strafeFlipCooldown;
     private @Nullable Player combatTarget;
+    private int stealthDropGraceTicks;
     private @Nullable Vec3 lastTargetPos;
     private Vec3 targetVelocity = Vec3.ZERO;
 
@@ -137,8 +141,25 @@ public final class AbyssalCruiserEntity extends AbstractNavalSurfaceEntity imple
 
         AbyssalShipSpec spec = AbyssalShipSpec.ABYSSAL_CRUISER;
         LivingEntity previous = getTarget();
-        Player candidate = previous instanceof Player current && isValidTarget(current, spec.sightRange())
-                ? current : findNearestTarget(spec.sightRange());
+        boolean keepPrevious = previous instanceof Player current && isValidTarget(current, spec.sightRange());
+        if (keepPrevious && !canDetectSubmergedStealth()
+                && previous instanceof net.minecraft.server.level.ServerPlayer sp
+                && RiggingTransformRules.isSubmarineStealthed(sp)) {
+            double maxStealthDetect = UnderwaterStealthPolicy.effectiveDetectionRange(spec.sightRange(), true, false);
+            if (distanceToSqr(sp) > maxStealthDetect * maxStealthDetect) {
+                // 破隐 4s 结束后若潜艇仍水下隐匿在 0.3x 发现距外，给予 4s（80t）脱锁宽限让重巡打完当前蓄力后脱战丢锁。
+                stealthDropGraceTicks++;
+                if (stealthDropGraceTicks >= RE_STEALTH_DROP_GRACE_TICKS) {
+                    keepPrevious = false;
+                    stealthDropGraceTicks = 0;
+                }
+            } else {
+                stealthDropGraceTicks = 0;
+            }
+        } else {
+            stealthDropGraceTicks = 0;
+        }
+        Player candidate = keepPrevious ? (Player) previous : findNearestTarget(spec.sightRange());
         if (candidate != previous) {
             setTarget(candidate);
         }
@@ -165,8 +186,17 @@ public final class AbyssalCruiserEntity extends AbstractNavalSurfaceEntity imple
         AABB box = getBoundingBox().inflate(sightRange);
         Player nearest = null;
         double bestDistSqr = sightRange * sightRange;
+        boolean hasSonar = canDetectSubmergedStealth();
         for (Player cand : level().getEntitiesOfClass(Player.class, box, p -> isValidTarget(p, sightRange))) {
             double d = distanceToSqr(cand);
+            // 初次索敌候选筛选阶段直接应用潜艇水下隐匿缩距，避免隐匿潜艇替身后可见玩家挡住重巡索敌。
+            if (cand instanceof net.minecraft.server.level.ServerPlayer sp
+                    && RiggingTransformRules.isSubmarineStealthed(sp)) {
+                double maxStealthDetect = UnderwaterStealthPolicy.effectiveDetectionRange(sightRange, true, hasSonar);
+                if (d > maxStealthDetect * maxStealthDetect) {
+                    continue;
+                }
+            }
             if (d < bestDistSqr) {
                 bestDistSqr = d;
                 nearest = cand;
@@ -321,6 +351,7 @@ public final class AbyssalCruiserEntity extends AbstractNavalSurfaceEntity imple
         volleyStaggerTimer = 0;
         lockedAimPoint = null;
         combatTarget = null;
+        stealthDropGraceTicks = 0;
         lastTargetPos = null;
         targetVelocity = Vec3.ZERO;
         setChargingSalvo(false);

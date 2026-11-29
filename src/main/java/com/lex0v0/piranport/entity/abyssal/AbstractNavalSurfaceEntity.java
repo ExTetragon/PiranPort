@@ -1,5 +1,7 @@
 package com.lex0v0.piranport.entity.abyssal;
 
+import com.lex0v0.piranport.domain.combat.UnderwaterStealthPolicy;
+import com.lex0v0.piranport.registry.ModMobEffects;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -17,8 +19,8 @@ import net.minecraft.world.level.pathfinder.PathFinder;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
-// 水面标靶与深海舰共用底座（纯 PathfinderMob，零 GeckoLib 依赖）：负责水面阻尼浮航、前探避障与炮塔朝向同步。
-public abstract class AbstractNavalSurfaceEntity extends PathfinderMob {
+// 水面标靶与深海舰共用底座（纯 PathfinderMob，零 GeckoLib 依赖）：负责水面阻尼浮航、潜航定深、前探避障、炮塔朝向同步与默认反潜声呐能力契约。
+public abstract class AbstractNavalSurfaceEntity extends PathfinderMob implements UnderwaterStealthPolicy.SonarDetectionCapability {
     private static final double DEFAULT_DRAFT_DEPTH = 0.12;
     private static final double BUOYANCY_DAMPING = 0.25;
     private static final double MAX_VERTICAL_SPEED = 0.18;
@@ -38,6 +40,12 @@ public abstract class AbstractNavalSurfaceEntity extends PathfinderMob {
 
     protected AbstractNavalSurfaceEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
+    }
+
+    // 默认深海水面舰不具备反潜声呐；未来反潜驱逐/轻巡覆写返回 true 即可无视潜艇水下隐匿。
+    @Override
+    public boolean canDetectSubmergedStealth() {
+        return false;
     }
 
     @Override
@@ -92,6 +100,14 @@ public abstract class AbstractNavalSurfaceEntity extends PathfinderMob {
         return DEFAULT_DRAFT_DEPTH;
     }
 
+    protected boolean isSubmergedNavigation() {
+        return false;
+    }
+
+    protected double submergedTargetDepth() {
+        return 4.0;
+    }
+
     @Override
     public void travel(Vec3 travelVector) {
         if (!isEffectiveAi() && !isControlledByLocalInstance()) {
@@ -99,12 +115,22 @@ public abstract class AbstractNavalSurfaceEntity extends PathfinderMob {
             return;
         }
 
+        double speedScale = hasEffect(ModMobEffects.FLOODING) ? UnderwaterStealthPolicy.FLOODING_SPEED_MULTIPLIER : 1.0;
+        if (isSubmergedNavigation()) {
+            travelSubmerged(speedScale);
+            return;
+        }
+
         double surfaceY = sampleVesselWaterSurfaceY();
+        if (Double.isNaN(surfaceY) && level().isLoaded(blockPosition()) && level().getFluidState(blockPosition()).is(FluidTags.WATER)) {
+            // 从水下潜航档切回水面档时实体位于水下 4 格，沿连续水柱向上回溯开阔水面平滑上浮，避免误判为干燥陆地而重力沉底。
+            surfaceY = sampleSubmergedWaterSurfaceY(getX(), getY(), getZ());
+        }
         if (!Double.isNaN(surfaceY)) {
             setSurfaceFloating(true);
             Vec3 vel = getDeltaMovement();
-            double vx = hasDriveCommand ? Mth.lerp(0.35, vel.x, desiredDriveX) : vel.x * WATER_DRAG;
-            double vz = hasDriveCommand ? Mth.lerp(0.35, vel.z, desiredDriveZ) : vel.z * WATER_DRAG;
+            double vx = hasDriveCommand ? Mth.lerp(0.35, vel.x, desiredDriveX * speedScale) : vel.x * WATER_DRAG;
+            double vz = hasDriveCommand ? Mth.lerp(0.35, vel.z, desiredDriveZ * speedScale) : vel.z * WATER_DRAG;
             double targetY = surfaceY - draftDepth();
             double vy = Mth.clamp((targetY - getY()) * BUOYANCY_DAMPING, -MAX_VERTICAL_SPEED, MAX_VERTICAL_SPEED);
             if (Math.abs(targetY - getY()) < 0.025 && Math.abs(vy) < 0.02) {
@@ -132,6 +158,18 @@ public abstract class AbstractNavalSurfaceEntity extends PathfinderMob {
 
         setSurfaceFloating(false);
         clearSurfaceDrive();
+        // 水下顶棚/超深水兜底：实体仍在水中但上方未找到开阔水面时给予温和正浮力上浮，绝不按陆地重力沉底。
+        if (level().isLoaded(blockPosition()) && level().getFluidState(blockPosition()).is(FluidTags.WATER)) {
+            Vec3 vel = getDeltaMovement();
+            Vec3 next = new Vec3(vel.x * WATER_DRAG, Math.min(MAX_VERTICAL_SPEED, Math.max(vel.y * 0.5, 0.12)), vel.z * WATER_DRAG);
+            if (!hasLoadedFootprint(getBoundingBox().expandTowards(next.x, 0.0, next.z))) {
+                next = new Vec3(0.0, next.y, 0.0);
+            }
+            setDeltaMovement(next);
+            move(MoverType.SELF, next);
+            calculateEntityAnimation(false);
+            return;
+        }
         // 陆地/干地兜底：轻微阻尼落地静止，避免窒息或鬼畜弹跳。
         Vec3 vel = getDeltaMovement();
         double vy = onGround() ? Math.min(0.0, vel.y) : Math.max(-0.6, vel.y - 0.08);
@@ -142,6 +180,146 @@ public abstract class AbstractNavalSurfaceEntity extends PathfinderMob {
         setDeltaMovement(next);
         move(MoverType.SELF, next);
         calculateEntityAnimation(false);
+    }
+
+    // 水下潜航档持久化定深目标 Y（仅潜航预设有效，区块卸载重载后保留并在安全水域复核）。
+    protected double savedSubmergedTargetY = Double.NaN;
+
+    public double savedSubmergedTargetY() { return savedSubmergedTargetY; }
+    protected void setSavedSubmergedTargetY(double y) { this.savedSubmergedTargetY = y; }
+
+    // 水下潜航档物理：完全绕开贴水回正逻辑，沿实体所在连续水柱定深悬停或巡航，浅水显式保底绝不压进水底碰撞面；重载或边界采样暂缺时保留最后安全目标深度。
+    private void travelSubmerged(double speedScale) {
+        double surfaceY = sampleSubmergedWaterSurfaceY(getX(), getY(), getZ());
+        double targetY;
+        if (Double.isNaN(surfaceY)) {
+            BlockPos bp = blockPosition();
+            boolean inWaterColumn = level().isLoaded(bp) && level().getFluidState(bp).is(FluidTags.WATER);
+            if (!inWaterColumn || !Double.isFinite(savedSubmergedTargetY)) {
+                setSurfaceFloating(false);
+                clearSurfaceDrive();
+                Vec3 vel = getDeltaMovement();
+                double vy = onGround() ? Math.min(0.0, vel.y) : Math.max(-0.6, vel.y - 0.08);
+                Vec3 next = new Vec3(vel.x * 0.6, vy, vel.z * 0.6);
+                if (!hasLoadedFootprint(getBoundingBox().expandTowards(next.x, 0.0, next.z))) {
+                    next = new Vec3(0.0, vy, 0.0);
+                }
+                setDeltaMovement(next);
+                move(MoverType.SELF, next);
+                calculateEntityAnimation(false);
+                return;
+            }
+            // 重载或区块边界水面暂不可采但本体仍在水中：沿用持久化的 savedSubmergedTargetY 稳住深度，待水柱恢复再更新。
+            setSurfaceFloating(true);
+            targetY = savedSubmergedTargetY;
+        } else {
+            setSurfaceFloating(true);
+            double desiredY = surfaceY - submergedTargetDepth();
+            double floorTop = sampleSeafloorTopY(getX(), surfaceY, getZ());
+            double maxUnderSurface = surfaceY - Math.max(1.0, getBbHeight() * 0.75);
+            if (Double.isFinite(floorTop)) {
+                double minAboveFloor = floorTop + 1.0;
+                if (minAboveFloor <= maxUnderSurface) {
+                    targetY = Mth.clamp(desiredY, minAboveFloor, maxUnderSurface);
+                } else {
+                    // 极浅水域（水面与水底间距不足以同时满足离底 1 格与水下定深）：安全悬停在水底碰撞面之上，绝不向下挤压水底。
+                    targetY = Math.max(floorTop + 0.05, Math.min(surfaceY - 0.35, floorTop + 0.25));
+                }
+            } else {
+                targetY = desiredY;
+            }
+            this.savedSubmergedTargetY = targetY;
+        }
+        Vec3 vel = getDeltaMovement();
+        double vx = hasDriveCommand ? Mth.lerp(0.35, vel.x, desiredDriveX * speedScale) : vel.x * WATER_DRAG;
+        double vz = hasDriveCommand ? Mth.lerp(0.35, vel.z, desiredDriveZ * speedScale) : vel.z * WATER_DRAG;
+        double vy = Mth.clamp((targetY - getY()) * BUOYANCY_DAMPING, -MAX_VERTICAL_SPEED, MAX_VERTICAL_SPEED);
+        if (Math.abs(targetY - getY()) < 0.03 && Math.abs(vy) < 0.02) {
+            vy = 0.0;
+        }
+        double horizontal = Math.hypot(vx, vz);
+        if (horizontal > 0.0 && (!hasLoadedFootprint(getBoundingBox().expandTowards(vx, 0.0, vz))
+                || (!hasDriveCommand && !hasClearSubmergedAhead(vx, vz, horizontal)))) {
+            vx = 0.0;
+            vz = 0.0;
+        }
+        setDeltaMovement(vx, vy, vz);
+        move(MoverType.SELF, getDeltaMovement());
+        if (vx * vx + vz * vz > 1.0E-4) {
+            float targetYaw = (float) Math.toDegrees(Math.atan2(-vx, vz));
+            float nextYaw = Mth.approachDegrees(getYRot(), targetYaw, 10.0F);
+            setYRot(nextYaw);
+            yBodyRot = nextYaw;
+            setYHeadRot(nextYaw);
+        }
+        calculateEntityAnimation(false);
+        clearSurfaceDrive();
+    }
+
+    // 潜航档连续水柱向上采样：仅在连续水柱直达开阔非水顶面时返回确认的 surfaceY；遇水下实心顶板或超过 14 格未见开阔水面返回 NaN，交由 travelSubmerged 沿用已保存目标深度。
+    protected double sampleSubmergedWaterSurfaceY(double x, double baseY, double z) {
+        int bx = Mth.floor(x);
+        int bz = Mth.floor(z);
+        int startY = Mth.floor(baseY);
+        BlockPos probe = new BlockPos(bx, startY, bz);
+        if (!level().isLoaded(probe)) return Double.NaN;
+
+        int waterY = Integer.MIN_VALUE;
+        for (int offset : new int[]{0, 1, -1}) {
+            BlockPos cand = new BlockPos(bx, startY + offset, bz);
+            if (level().getFluidState(cand).is(FluidTags.WATER)) {
+                waterY = startY + offset;
+                break;
+            }
+        }
+        if (waterY == Integer.MIN_VALUE) return Double.NaN;
+
+        int topWaterY = waterY;
+        for (int step = 1; step <= 14; step++) {
+            BlockPos above = new BlockPos(bx, waterY + step, bz);
+            if (level().getBlockState(above).blocksMotion()) {
+                // 上方遇到水下实心顶板/悬崖：本水柱无确认开阔水面，返回 NaN 让调用方沿用持久化的 savedSubmergedTargetY。
+                return Double.NaN;
+            }
+            if (!level().getFluidState(above).is(FluidTags.WATER)) {
+                BlockPos topPos = new BlockPos(bx, topWaterY, bz);
+                FluidState topFluid = level().getFluidState(topPos);
+                return topPos.getY() + topFluid.getHeight(level(), topPos);
+            }
+            topWaterY = waterY + step;
+        }
+        return Double.NaN;
+    }
+
+    private double sampleSeafloorTopY(double x, double surfaceY, double z) {
+        int bx = Mth.floor(x);
+        int bz = Mth.floor(z);
+        int startY = Mth.floor(surfaceY - 0.05);
+        if (!level().isLoaded(new BlockPos(bx, startY, bz))) return Double.NaN;
+        for (int dy = 0; dy <= 16; dy++) {
+            BlockPos check = new BlockPos(bx, startY - dy, bz);
+            if (level().getBlockState(check).blocksMotion() || !level().getFluidState(check).is(FluidTags.WATER)) {
+                return check.getY() + 1.0;
+            }
+        }
+        return Double.NaN;
+    }
+
+    // 探测潜航前方水下通道是否通畅（已加载、无实心方块碰撞且包络中心处于水体中）。
+    protected boolean hasClearSubmergedAhead(double dirX, double dirZ, double distance) {
+        double len = Math.sqrt(dirX * dirX + dirZ * dirZ);
+        if (len < 1.0E-4) return false;
+        double nx = dirX / len;
+        double nz = dirZ / len;
+        int steps = Math.max(1, Mth.ceil(distance / 0.9));
+        for (int i = 1; i <= steps; i++) {
+            double step = distance * i / steps;
+            AABB hull = getBoundingBox().move(nx * step, 0.0, nz * step);
+            if (!hasLoadedFootprint(hull) || level().getBlockCollisions(this, hull).iterator().hasNext()) return false;
+            Vec3 center = hull.getCenter();
+            if (!level().getFluidState(BlockPos.containing(center)).is(FluidTags.WATER)) return false;
+        }
+        return true;
     }
 
     // 沿船体前后采样水面高度，先检 isLoaded 严禁触发区块同步强载。

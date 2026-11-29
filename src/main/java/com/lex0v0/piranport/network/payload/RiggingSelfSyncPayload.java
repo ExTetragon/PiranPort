@@ -6,6 +6,7 @@ import com.lex0v0.piranport.attachment.PlayerRiggingSummary;
 import com.lex0v0.piranport.domain.combat.FireMode;
 import com.lex0v0.piranport.domain.combat.LockStatus;
 import com.lex0v0.piranport.domain.combat.ShellType;
+import com.lex0v0.piranport.domain.combat.TorpedoType;
 import com.lex0v0.piranport.domain.rigging.RiggingFitEvaluator;
 import com.lex0v0.piranport.domain.ship.ShipSize;
 import com.lex0v0.piranport.domain.ship.ShipStats;
@@ -50,10 +51,12 @@ public record RiggingSelfSyncPayload(PlayerRiggingSummary.SelfSummary summary) i
             CruiseGear gear = CruiseGear.fromOrdinal(buf.readByte());
             int selectedSlot = buf.readByte();
             ShellType selectedShell = ShellType.fromOrdinal(buf.readByte());
+            TorpedoType selectedTorpedo = TorpedoType.fromOrdinal(buf.readByte());
             FireMode fireMode = FireMode.fromOrdinal(buf.readByte());
             boolean sentryEnabled = buf.readBoolean();
             boolean fcSecondaryPaused = buf.readBoolean();
             byte slotBlockedMask = buf.readByte();
+            byte slotNoAmmoMask = buf.readByte();
             int selectedAmmoCount = buf.readVarInt();
             int readySalvoCount = buf.readVarInt();
             int totalChannelCount = buf.readVarInt();
@@ -85,8 +88,11 @@ public record RiggingSelfSyncPayload(PlayerRiggingSummary.SelfSummary summary) i
             for (int i = 0; i < 4; i++) {
                 secDurations.add(Math.max(0, buf.readVarInt()));
             }
+            int diveTicksRemaining = Math.max(0, buf.readVarInt());
+            int maxDiveTicks = Math.max(20, buf.readVarInt());
+            long stealthBrokenEndTick = Math.max(0L, buf.readVarLong());
             var combat = new PlayerRiggingSummary.CombatSnapshot(
-                    selectedSlot, selectedShell, fireMode, sentryEnabled, fcSecondaryPaused, slotBlockedMask,
+                    selectedSlot, selectedShell, selectedTorpedo, fireMode, sentryEnabled, fcSecondaryPaused, slotBlockedMask, slotNoAmmoMask,
                     selectedAmmoCount, readySalvoCount, totalChannelCount, reloadTicks, reloadDurations,
                     lockedEntityId, accumulatedLockTicks, lockStatus, sensorConvergeMultiplier);
             ShipStats stats = Double.isFinite(durability) && Double.isFinite(armor) && Double.isFinite(speed)
@@ -96,7 +102,8 @@ public record RiggingSelfSyncPayload(PlayerRiggingSummary.SelfSummary summary) i
                     transformed, fireControl, Math.max(0L, cooldownEndTick), weapons, equipment, ammo, cargo,
                     stats, gear, combat, serverOverworldTick, overweight, unfitSlotMask,
                     quickRepairCount, damageControlCount, damageControlCooldownEndTick,
-                    quickRepairCooldownEndTick, quickRepairCooldownTicks, secReloads, secDurations));
+                    quickRepairCooldownEndTick, quickRepairCooldownTicks, secReloads, secDurations,
+                    diveTicksRemaining, maxDiveTicks, stealthBrokenEndTick));
         }
 
         @Override
@@ -125,10 +132,12 @@ public record RiggingSelfSyncPayload(PlayerRiggingSummary.SelfSummary summary) i
             buf.writeByte(s.cruiseGear().ordinal());
             buf.writeByte(c.selectedSlot());
             buf.writeByte(c.selectedShell().ordinal());
+            buf.writeByte(c.selectedTorpedo().ordinal());
             buf.writeByte(c.fireMode().ordinal());
             buf.writeBoolean(c.sentryEnabled());
             buf.writeBoolean(c.fireControlSecondaryPaused());
             buf.writeByte(c.slotBlockedMask());
+            buf.writeByte(c.slotNoAmmoMask());
             buf.writeVarInt(c.selectedAmmoCount());
             buf.writeVarInt(c.readySalvoCount());
             buf.writeVarInt(c.totalChannelCount());
@@ -156,6 +165,9 @@ public record RiggingSelfSyncPayload(PlayerRiggingSummary.SelfSummary summary) i
             for (int i = 0; i < 4; i++) {
                 buf.writeVarInt(s.secondaryReloadDurationTicks(i));
             }
+            buf.writeVarInt(s.diveTicksRemaining());
+            buf.writeVarInt(s.maxDiveTicks());
+            buf.writeVarLong(s.stealthBrokenEndTick());
         }
     };
 

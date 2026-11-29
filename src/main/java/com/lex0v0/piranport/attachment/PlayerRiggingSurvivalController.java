@@ -1,8 +1,10 @@
 package com.lex0v0.piranport.attachment;
 
 import com.lex0v0.piranport.Config;
+import com.lex0v0.piranport.domain.combat.UnderwaterStealthPolicy;
 import com.lex0v0.piranport.domain.equipment.EquipmentCategory;
 import com.lex0v0.piranport.domain.equipment.EquipmentSurvivalMath;
+import com.lex0v0.piranport.domain.ship.ShipType;
 import com.lex0v0.piranport.entity.projectile.NavalCombatDamage;
 import com.lex0v0.piranport.item.equipment.EquipmentRules;
 import com.lex0v0.piranport.item.rigging.RiggingCoreRules;
@@ -19,10 +21,12 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -33,6 +37,9 @@ import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 // 装备生存闭环服务端总控：负责抗冲击减伤与 AP 穿透联动、快修双轨、损管免死与抢修带及被动设备损耗。
 public final class PlayerRiggingSurvivalController {
     private static final int MAIN_INVENTORY_SIZE = 36;
+    // 独立记录本模组实际设置过 STANDING 强制姿态的服务端玩家集合，确保外部移除 Attachment 后也能安全释放自己的锁，且绝不认领或覆盖其他模组的强制姿态。
+    private static final java.util.Set<java.util.UUID> OWNED_SERVER_POSE_LOCKS =
+            java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     private PlayerRiggingSurvivalController() {}
 
@@ -107,6 +114,7 @@ public final class PlayerRiggingSurvivalController {
         if (sourceKind == null) return false;
 
         event.setCanceled(true);
+        NavalCombatDamage.markDamageControlTriggered(player, event.getSource());
         PlayerRiggingData data = player.getData(ModAttachments.PLAYER_RIGGING);
         float maxHp = Math.max(1.0F, player.getMaxHealth());
         float instantHp = Math.max(1.0F, maxHp * EquipmentSurvivalMath.DAMAGE_CONTROL_INSTANT_RATIO);
@@ -114,6 +122,8 @@ public final class PlayerRiggingSurvivalController {
         player.getFoodData().setFoodLevel(20);
         player.getFoodData().setSaturation(20.0F);
         player.clearFire();
+        player.removeEffect(ModMobEffects.FLOODING);
+        data.setFloodingAppliedTick(0L);
         RiggingTransformRules.cleanseMilkCurableHarmfulEffects(player);
         player.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE,
                 EquipmentSurvivalMath.DAMAGE_CONTROL_FIRE_RESIST_TICKS, 0, false, true, true));
@@ -196,6 +206,15 @@ public final class PlayerRiggingSurvivalController {
         player.heal(EquipmentSurvivalMath.QUICK_REPAIR_HEAL);
         player.getFoodData().eat(EquipmentSurvivalMath.QUICK_REPAIR_FOOD,
                 EquipmentSurvivalMath.QUICK_REPAIR_SATURATION / (2.0F * EquipmentSurvivalMath.QUICK_REPAIR_FOOD));
+        if (player.hasEffect(ModMobEffects.FLOODING)) {
+            int cfgDurationTicks = Math.max(40, Config.FLOODING_DURATION_SECONDS.get() * 20);
+            boolean allowImmediate = Config.ALLOW_QUICK_REPAIR_IMMEDIATE_FLOODING_CLEAR.get();
+            if (UnderwaterStealthPolicy.canQuickRepairClearFlooding(now, data.floodingAppliedTick(),
+                    cfgDurationTicks, allowImmediate)) {
+                player.removeEffect(ModMobEffects.FLOODING);
+                data.setFloodingAppliedTick(0L);
+            }
+        }
         int cdTicks = Math.max(10, Config.QUICK_REPAIR_COOLDOWN_TICKS.get());
         data.setQuickRepairCooldownEndTick(now + cdTicks);
         if (data.transformed()) {
@@ -248,19 +267,195 @@ public final class PlayerRiggingSurvivalController {
         return true;
     }
 
-    // 每刻生存巡检：清理残留抢修预算，并在变身态生命仍低于快修阈值时按冷却自动连续触发快修（损管抢修带生效期间跳过，避免白耗快修）。
-    public static void serverTickSurvival(ServerPlayer player) {
-        if (!PlayerRiggingRules.isEligiblePlayer(player) || !player.isAlive() || !PlayerRiggingRules.hasData(player)) return;
+    // 登记玩家本轮进水首次生效时刻（刷新时长时不覆盖，用于快修 6s 清除门槛校验）。
+    public static void recordFloodingApplied(ServerPlayer player) {
+        if (!PlayerRiggingRules.isEligiblePlayer(player)) return;
+        long now = PlayerRiggingRules.overworldGameTime(player);
         PlayerRiggingData data = player.getData(ModAttachments.PLAYER_RIGGING);
+        if (data.floodingAppliedTick() <= 0L) {
+            data.setFloodingAppliedTick(now);
+            player.setData(ModAttachments.PLAYER_RIGGING, data);
+        }
+    }
+
+    // 每刻生存巡检：清理残留抢修预算、推进进水加速消退（退变身 2x / 上岸 3x）、推进潜艇独立潜航值与低血自动快修。
+    public static void serverTickSurvival(ServerPlayer player) {
+        if (!PlayerRiggingRules.isEligiblePlayer(player) || !player.isAlive()) return;
+        long now = PlayerRiggingRules.overworldGameTime(player);
+        boolean hasData = PlayerRiggingRules.hasData(player);
+        PlayerRiggingData data = hasData ? player.getData(ModAttachments.PLAYER_RIGGING) : null;
+
+        // 进水加速消退（无论是否拥有核心数据均生效）：正常水中 1x、退变身 2x、上岸 3x（同时取 3x）。
+        MobEffectInstance flooding = player.getEffect(ModMobEffects.FLOODING);
+        if (flooding != null) {
+            if (data != null && data.floodingAppliedTick() <= 0L) {
+                data.setFloodingAppliedTick(now);
+            }
+            boolean transformed = data != null && data.transformed();
+            int extraDecay = UnderwaterStealthPolicy.extraFloodingDecayPerTick(transformed, player.isInWater());
+            if (extraDecay > 0) {
+                int remaining = flooding.getDuration() - extraDecay;
+                if (remaining <= 1) {
+                    player.removeEffect(ModMobEffects.FLOODING);
+                    if (data != null) data.setFloodingAppliedTick(0L);
+                } else {
+                    player.forceAddEffect(new MobEffectInstance(
+                            ModMobEffects.FLOODING, remaining, flooding.getAmplifier(),
+                            flooding.isAmbient(), flooding.isVisible(), flooding.showIcon()), null);
+                }
+            }
+        } else if (data != null && data.floodingAppliedTick() > 0L) {
+            data.setFloodingAppliedTick(0L);
+        }
+
+        if (data == null) return;
+
+        // 潜艇独立潜航值持久化推进（防切态/重登白嫖回满）：眼部没水 -1/t（潜艇变身态），眼部露水 +4/t 四倍回充。
+        tickSubmarineDiveBudget(player, data, now);
+
         boolean hasRegenBand = player.hasEffect(ModMobEffects.DAMAGE_CONTROL_REGEN);
         if (!hasRegenBand
                 && (data.damageControlRegenBudget() > 0.0F || data.damageControlRegenPulsesRemaining() > 0)) {
             data.clearDamageControlRegen();
         }
         if (!hasRegenBand && data.transformed() && data.hasCore()) {
-            long now = PlayerRiggingRules.overworldGameTime(player);
             tryAutoQuickRepairAfterDamage(player, data, now);
         }
+    }
+
+    private static void tickSubmarineDiveBudget(ServerPlayer player, PlayerRiggingData data, long now) {
+        int maxDiveTicks = Math.max(20, Config.SUBMARINE_MAX_DIVE_SECONDS.get() * 20);
+        boolean isSubTransformed = data.transformed() && data.hasCore()
+                && RiggingCoreRules.definition(data.internalCore())
+                .map(def -> def.type() == ShipType.SUBMARINE).orElse(false);
+        int raw = data.diveTicksRemainingRaw();
+        if (raw == PlayerRiggingData.UNINITIALIZED_DIVE_TICKS && !isSubTransformed) {
+            return;
+        }
+        int current = data.resolvedDiveTicksRemaining(maxDiveTicks);
+        boolean eyeInWater = player.isEyeInFluid(FluidTags.WATER);
+        int next;
+        if (isSubTransformed) {
+            next = UnderwaterStealthPolicy.advanceDiveTicks(current, maxDiveTicks, eyeInWater, player.isCreative());
+            if (next > 0) {
+                // 潜航预算内不额外消耗原版氧气（配合 LivingBreatheEvent 阻止本 tick 原版扣氧）。
+                player.setAirSupply(player.getMaxAirSupply());
+            } else if (eyeInWater && !player.isCreative()) {
+                // 潜航值归零兜底施加缓速正浮力上浮，同时保留水平侧移脱困。
+                var vel = player.getDeltaMovement();
+                player.setDeltaMovement(vel.x, Math.clamp(vel.y * 0.55 + 0.09, -0.04, 0.14), vel.z);
+            }
+        } else {
+            // 非潜艇变身态：仅眼部露水时自然按 4x 回充（水中绝不白嫖刷满）。
+            next = eyeInWater ? current : Math.min(maxDiveTicks, current + UnderwaterStealthPolicy.SURFACE_RECHARGE_PER_TICK);
+        }
+        applyServerSubmarinePoseLock(player, data, isSubTransformed ? ShipType.SUBMARINE : null, isSubTransformed ? next : 0);
+
+        boolean changed = next != raw || (next < maxDiveTicks && data.diveLastUpdateTick() != now);
+        if (changed) {
+            int prevSec = current / 20;
+            int nextSec = next / 20;
+            boolean exhaustedFlip = (current == 0) != (next == 0);
+            data.setDiveTicksRemaining(next);
+            data.setDiveLastUpdateTick(now);
+            player.setData(ModAttachments.PLAYER_RIGGING, data);
+            if (isSubTransformed && (exhaustedFlip || prevSec != nextSec || next == maxDiveTicks)) {
+                PlayerRiggingNetworking.syncSelfThrottled(player);
+            }
+        }
+    }
+
+    // 判断玩家当前是否处于潜艇变身态且仍持有 >0 的独立潜航预算（供 LivingBreatheEvent 阻止原版扣氧）。
+    public static boolean hasActiveSubmarineDiveBudget(ServerPlayer player) {
+        if (!PlayerRiggingRules.isEligiblePlayer(player) || !player.isAlive() || !PlayerRiggingRules.hasData(player)) {
+            return false;
+        }
+        PlayerRiggingData data = player.getData(ModAttachments.PLAYER_RIGGING);
+        if (!data.transformed() || !data.hasCore()) return false;
+        boolean isSub = RiggingCoreRules.definition(data.internalCore())
+                .map(d -> d.type() == ShipType.SUBMARINE).orElse(false);
+        if (!isSub) return false;
+        if (player.isCreative()) return true;
+        int maxDive = Math.max(20, Config.SUBMARINE_MAX_DIVE_SECONDS.get() * 20);
+        return data.resolvedDiveTicksRemaining(maxDive) > 0;
+    }
+
+    // 服务端潜艇姿态锁同步：所有权记录于独立集合，外部移除 Attachment 也能可靠释放自己的锁，且绝不认领或覆盖其他模组已设置的强制姿态。
+    public static void syncSubmarinePoseLock(ServerPlayer player) {
+        if (!PlayerRiggingRules.isEligiblePlayer(player) || !player.isAlive()) return;
+        if (!PlayerRiggingRules.hasData(player)) {
+            releaseSubmarinePoseLock(player);
+            return;
+        }
+        PlayerRiggingData data = player.getData(ModAttachments.PLAYER_RIGGING);
+        boolean isSub = data.transformed() && data.hasCore()
+                && RiggingCoreRules.definition(data.internalCore()).map(d -> d.type() == ShipType.SUBMARINE).orElse(false);
+        int maxDive = Math.max(20, Config.SUBMARINE_MAX_DIVE_SECONDS.get() * 20);
+        int diveRem = isSub ? data.resolvedDiveTicksRemaining(maxDive) : 0;
+        applyServerSubmarinePoseLock(player, data, isSub ? ShipType.SUBMARINE : null, diveRem);
+    }
+
+    public static void releaseSubmarinePoseLock(ServerPlayer player) {
+        if (player == null) return;
+        boolean owned = OWNED_SERVER_POSE_LOCKS.remove(player.getUUID());
+        if (owned && player.getForcedPose() == Pose.STANDING) {
+            player.setForcedPose(null);
+        }
+        if (PlayerRiggingRules.hasData(player)) {
+            player.getData(ModAttachments.PLAYER_RIGGING).setSubmarinePoseLocked(false);
+        }
+    }
+
+    public static void clearServerPoseLockTracking(java.util.UUID playerId) {
+        if (playerId != null) {
+            OWNED_SERVER_POSE_LOCKS.remove(playerId);
+        }
+    }
+
+    private static void applyServerSubmarinePoseLock(ServerPlayer player, PlayerRiggingData data,
+                                                     @org.jetbrains.annotations.Nullable ShipType shipType,
+                                                     int diveTicksRemaining) {
+        boolean owned = OWNED_SERVER_POSE_LOCKS.contains(player.getUUID());
+        boolean nextOwned = updateOwnedSubmarinePoseLock(player, shipType, diveTicksRemaining, owned);
+        if (nextOwned) {
+            OWNED_SERVER_POSE_LOCKS.add(player.getUUID());
+        } else {
+            OWNED_SERVER_POSE_LOCKS.remove(player.getUUID());
+        }
+        data.setSubmarinePoseLocked(nextOwned);
+    }
+
+    // 通用姿态锁辅助：仅在原 forcedPose == null 时由本模组写入并认领所有权；若其他模组已设置任意强制姿态（含 STANDING）则不认领也不覆盖。
+    public static boolean updateOwnedSubmarinePoseLock(net.minecraft.world.entity.player.Player player,
+                                                       @org.jetbrains.annotations.Nullable ShipType shipType,
+                                                       int diveTicksRemaining, boolean currentlyOwned) {
+        boolean wantLock = ShipSurfaceNavigation.shouldLockSubmarinePose(player, shipType, diveTicksRemaining);
+        Pose currentForced = player.getForcedPose();
+        if (wantLock) {
+            player.setSwimming(false);
+            if (currentlyOwned) {
+                if (currentForced == Pose.STANDING) return true;
+                if (currentForced == null) {
+                    player.setForcedPose(Pose.STANDING);
+                    return true;
+                }
+                // 另一模组改写了非 STANDING 强制姿态：交出所有权，不再覆盖。
+                return false;
+            }
+            if (currentForced == null) {
+                player.setForcedPose(Pose.STANDING);
+                return true;
+            }
+            // 外部模组已存在强制姿态：绝不覆盖，也绝不认领其所有权。
+            return false;
+        }
+        if (currentlyOwned) {
+            if (currentForced == Pose.STANDING) {
+                player.setForcedPose(null);
+            }
+            return false;
+        }
+        return false;
     }
 
     // 先进型动力系统水上位移损耗：巡航每 150 格扣 1、冲刺每 75 格扣 1，兼容未来旱地行舟钩子。

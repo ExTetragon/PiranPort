@@ -29,12 +29,36 @@ public record WeaponCombatSpec(
 
     public boolean isMainGun() { return category == EquipmentCategory.MAIN_GUN; }
     public boolean isDepthCharge() { return category == EquipmentCategory.DEPTH_CHARGE_PROJECTOR; }
+    public boolean isTorpedo() { return category == EquipmentCategory.TORPEDO_LAUNCHER; }
     public boolean isSecondary() { return category == EquipmentCategory.SECONDARY_GUN; }
 
     public AmmunitionType requiredAmmo(ShellType selectedShell) {
+        return requiredAmmo(selectedShell, TorpedoType.STRAIGHT);
+    }
+
+    public AmmunitionType requiredAmmo(ShellType selectedShell, TorpedoType selectedTorpedo) {
         if (isDepthCharge()) return AmmunitionType.DEPTH_CHARGE;
         if (isSecondary()) return AmmunitionType.ANTI_AIRCRAFT_SHELL;
+        if (isTorpedo()) return (selectedTorpedo != null ? selectedTorpedo : TorpedoType.STRAIGHT).ammunitionType();
         return (selectedShell != null ? selectedShell : ShellType.HE).ammunitionType();
+    }
+
+    // 鱼雷基准伤害：baseDamage 存直航伤害，underwaterDamage 存制导伤害。
+    public float torpedoDamage(TorpedoType type) {
+        return type != null && type.isGuided() ? underwaterDamage : baseDamage;
+    }
+
+    // 鱼雷水下航速：直航用 muzzleSpeed，制导略降速换取 5°/tick 高机动声自导。
+    public float torpedoWaterSpeed(TorpedoType type) {
+        if (type != null && type.isGuided()) {
+            return "g7e_t10_submarine".equals(equipmentId.getPath()) ? 0.72F : 0.75F;
+        }
+        return muzzleSpeed;
+    }
+
+    // 鱼雷入水后有效航行 tick（六联 100t / G7eT10 110t）。
+    public int torpedoMaxWaterTicks() {
+        return "g7e_t10_submarine".equals(equipmentId.getPath()) ? 110 : 100;
     }
 
     // 按当前武器派生收敛度（0..1）线性插值角散布 σ。

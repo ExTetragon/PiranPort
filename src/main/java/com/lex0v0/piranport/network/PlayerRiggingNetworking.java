@@ -31,7 +31,7 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 // 玩家舰装分级同步注册与推送：节流窗口内记待发并到期冲刷，外观广播逐追踪者校验接收通道。
 @EventBusSubscriber(modid = PiranPort.MODID)
 public final class PlayerRiggingNetworking {
-    public static final String PROTOCOL_VERSION = "8";
+    public static final String PROTOCOL_VERSION = "9";
     public static final long SELF_SUMMARY_THROTTLE_TICKS = 5L;
     private static final Map<UUID, Long> LAST_THROTTLED_SYNC = new ConcurrentHashMap<>();
     private static final Set<UUID> PENDING_SELF_SYNC = ConcurrentHashMap.newKeySet();
@@ -73,6 +73,7 @@ public final class PlayerRiggingNetworking {
                         case RiggingTransformActionPayload.ACTION_EXIT_FIRE_CONTROL -> RiggingTransformRules.requestFireControl(serverPlayer, false);
                         case RiggingTransformActionPayload.ACTION_SURFACE_SPRINT_ON -> RiggingTransformRules.setSurfaceSprinting(serverPlayer, true);
                         case RiggingTransformActionPayload.ACTION_SURFACE_SPRINT_OFF -> RiggingTransformRules.setSurfaceSprinting(serverPlayer, false);
+                        case RiggingTransformActionPayload.ACTION_SUBMARINE_INPUT -> RiggingTransformRules.setSubmarineInputMask(serverPlayer, payload.param());
                         default -> {}
                     }
                 }));

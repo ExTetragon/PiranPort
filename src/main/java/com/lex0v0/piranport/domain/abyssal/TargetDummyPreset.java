@@ -1,22 +1,29 @@
 package com.lex0v0.piranport.domain.abyssal;
 
-// 演习标靶四档预设：覆盖无甲/中甲/重甲与静止/定速巡航，一键切换用于 HE/AP 与火控提前量验收。
+// 演习标靶六档预设：4 档水面（无甲/中甲/重甲 × 静止/巡航）+ 2 档水下定深潜靶（静止/巡航），用于主炮/深弹/声呐/鱼雷验收。
 public enum TargetDummyPreset {
-    STATIC_UNARMORED("static_unarmored", 0.0, 0.0, 0.0),
-    STATIC_HEAVY("static_heavy", 20.0, 4.0, 0.0),
-    CRUISE_MEDIUM("cruise_medium", 10.0, 2.0, 0.20),
-    CRUISE_HEAVY("cruise_heavy", 20.0, 4.0, 0.20);
+    STATIC_UNARMORED("static_unarmored", 0.0, 0.0, 0.0, false, 0.0),
+    STATIC_HEAVY("static_heavy", 20.0, 4.0, 0.0, false, 0.0),
+    CRUISE_MEDIUM("cruise_medium", 10.0, 2.0, 0.20, false, 0.0),
+    CRUISE_HEAVY("cruise_heavy", 20.0, 4.0, 0.20, false, 0.0),
+    STATIC_SUBMERGED("static_submerged", 10.0, 2.0, 0.0, true, 4.0),
+    CRUISE_SUBMERGED("cruise_submerged", 10.0, 2.0, 0.15, true, 4.0);
 
     private final String keySuffix;
     private final double armor;
     private final double armorToughness;
     private final double cruiseSpeed;
+    private final boolean submerged;
+    private final double submergedDepth;
 
-    TargetDummyPreset(String keySuffix, double armor, double armorToughness, double cruiseSpeed) {
+    TargetDummyPreset(String keySuffix, double armor, double armorToughness, double cruiseSpeed,
+                      boolean submerged, double submergedDepth) {
         this.keySuffix = keySuffix;
         this.armor = armor;
         this.armorToughness = armorToughness;
         this.cruiseSpeed = cruiseSpeed;
+        this.submerged = submerged;
+        this.submergedDepth = submergedDepth;
     }
 
     public String translationKey() {
@@ -27,6 +34,8 @@ public enum TargetDummyPreset {
     public double armorToughness() { return armorToughness; }
     public double cruiseSpeed() { return cruiseSpeed; }
     public boolean cruising() { return cruiseSpeed > 0.001; }
+    public boolean submerged() { return submerged; }
+    public double submergedDepth() { return submergedDepth; }
 
     public TargetDummyPreset next() {
         TargetDummyPreset[] all = values();

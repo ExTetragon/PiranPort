@@ -3,6 +3,7 @@
   "values": [
     "piranport:naval_shell",
     "piranport:naval_explosion",
-    "piranport:depth_charge"
+    "piranport:depth_charge",
+    "piranport:naval_torpedo"
   ]
 }

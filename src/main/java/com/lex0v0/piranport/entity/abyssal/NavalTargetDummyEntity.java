@@ -56,12 +56,17 @@ public final class NavalTargetDummyEntity extends AbstractNavalSurfaceEntity {
     // 按射手 UUID 隔离的瞬态伤害统计（服务端权威，切换预设时清空）。
     private final Map<UUID, ShooterStats> statsByShooter = new HashMap<>();
 
-    private enum DamageBucket { HE_EXPLOSION, AP_SHELL, OTHER }
+    private enum DamageBucket { HE_EXPLOSION, AP_SHELL, TORPEDO, OTHER }
 
     private record HitRecord(long tick, float damage, DamageBucket bucket) {}
 
     public record StatsSummary(int burstHits, float burstDamage, int windowHits, float windowDamage,
-                               float windowDps, float heDamage, float apDamage, float otherDamage) {}
+                               float windowDps, float heDamage, float apDamage, float torpedoDamage, float otherDamage) {
+        public StatsSummary(int burstHits, float burstDamage, int windowHits, float windowDamage,
+                            float windowDps, float heDamage, float apDamage, float otherDamage) {
+            this(burstHits, burstDamage, windowHits, windowDamage, windowDps, heDamage, apDamage, 0.0F, otherDamage);
+        }
+    }
 
     private static final class ShooterStats {
         long burstLastHitTick = Long.MIN_VALUE;
@@ -92,12 +97,14 @@ public final class NavalTargetDummyEntity extends AbstractNavalSurfaceEntity {
             float total = 0.0F;
             float he = 0.0F;
             float ap = 0.0F;
+            float torpedo = 0.0F;
             float other = 0.0F;
             for (HitRecord rec : window) {
                 total += rec.damage();
                 switch (rec.bucket()) {
                     case HE_EXPLOSION -> he += rec.damage();
                     case AP_SHELL -> ap += rec.damage();
+                    case TORPEDO -> torpedo += rec.damage();
                     case OTHER -> other += rec.damage();
                 }
             }
@@ -111,7 +118,7 @@ public final class NavalTargetDummyEntity extends AbstractNavalSurfaceEntity {
             float dps = window.isEmpty() ? 0.0F : total / spanSec;
             int activeBurstHits = (burstLastHitTick != Long.MIN_VALUE && now - burstLastHitTick <= BURST_SILENCE_TICKS) ? burstHits : 0;
             float activeBurstDmg = activeBurstHits > 0 ? burstDamage : 0.0F;
-            return new StatsSummary(activeBurstHits, activeBurstDmg, window.size(), total, dps, he, ap, other);
+            return new StatsSummary(activeBurstHits, activeBurstDmg, window.size(), total, dps, he, ap, torpedo, other);
         }
     }
 
@@ -139,10 +146,21 @@ public final class NavalTargetDummyEntity extends AbstractNavalSurfaceEntity {
         return TargetDummyPreset.fromOrdinal(entityData.get(DATA_PRESET));
     }
 
+    @Override
+    protected boolean isSubmergedNavigation() {
+        return preset().submerged();
+    }
+
+    @Override
+    protected double submergedTargetDepth() {
+        return preset().submergedDepth();
+    }
+
     public void setPreset(TargetDummyPreset preset) {
         TargetDummyPreset next = preset == null ? TargetDummyPreset.STATIC_UNARMORED : preset;
         entityData.set(DATA_PRESET, (byte) next.ordinal());
         applyPresetAttributes(next);
+        setSavedSubmergedTargetY(Double.NaN);
         statsByShooter.clear();
         if (!hasAnchor) {
             setAnchor(getX(), getZ());
@@ -218,14 +236,14 @@ public final class NavalTargetDummyEntity extends AbstractNavalSurfaceEntity {
         }
 
         TargetDummyPreset current = preset();
-        if (current.cruising() && isSurfaceFloating()) {
-            driveOrbitCruise(current.cruiseSpeed());
+        if (current.cruising() && (isSurfaceFloating() || current.submerged())) {
+            driveOrbitCruise(current.cruiseSpeed(), current.submerged());
         } else {
             clearSurfaceDrive();
         }
     }
 
-    private void driveOrbitCruise(double speed) {
+    private void driveOrbitCruise(double speed, boolean submerged) {
         double dx = getX() - anchorX;
         double dz = getZ() - anchorZ;
         double dist = Math.sqrt(dx * dx + dz * dz);
@@ -248,11 +266,13 @@ public final class NavalTargetDummyEntity extends AbstractNavalSurfaceEntity {
         if (len < 1.0E-4) return;
         double nx = dirX / len;
         double nz = dirZ / len;
-        if (!hasClearSurfaceAhead(nx, nz, 2.0)) {
+        boolean clearForward = submerged ? hasClearSubmergedAhead(nx, nz, 2.0) : hasClearSurfaceAhead(nx, nz, 2.0);
+        if (!clearForward) {
             orbitClockwise = !orbitClockwise;
             double revX = -nx;
             double revZ = -nz;
-            if (hasClearSurfaceAhead(revX, revZ, 2.0)) {
+            boolean clearRev = submerged ? hasClearSubmergedAhead(revX, revZ, 2.0) : hasClearSurfaceAhead(revX, revZ, 2.0);
+            if (clearRev) {
                 setSurfaceDrive(revX * speed, revZ * speed);
             } else {
                 clearSurfaceDrive();
@@ -338,8 +358,9 @@ public final class NavalTargetDummyEntity extends AbstractNavalSurfaceEntity {
                         "message.piranport.target_dummy.summary_total",
                         format1(summary.windowDamage()), summary.windowHits(), format1(summary.windowDps())), false);
                 sp.displayClientMessage(Component.translatable(
-                        "message.piranport.target_dummy.summary_breakdown",
-                        format1(summary.heDamage()), format1(summary.apDamage()), format1(summary.otherDamage())), false);
+                        "message.piranport.target_dummy.summary_breakdown_torpedo",
+                        format1(summary.heDamage()), format1(summary.apDamage()),
+                        format1(summary.torpedoDamage()), format1(summary.otherDamage())), false);
                 return InteractionResult.SUCCESS;
             }
             return InteractionResult.PASS;
@@ -369,6 +390,7 @@ public final class NavalTargetDummyEntity extends AbstractNavalSurfaceEntity {
     private static DamageBucket classifyBucket(DamageSource source) {
         if (source.is(ModDamageTypes.NAVAL_EXPLOSION)) return DamageBucket.HE_EXPLOSION;
         if (source.is(ModDamageTypes.NAVAL_SHELL)) return DamageBucket.AP_SHELL;
+        if (source.is(ModDamageTypes.NAVAL_TORPEDO)) return DamageBucket.TORPEDO;
         return DamageBucket.OTHER;
     }
 
@@ -385,6 +407,9 @@ public final class NavalTargetDummyEntity extends AbstractNavalSurfaceEntity {
         tag.putDouble("AnchorZ", anchorZ);
         tag.putBoolean("HasAnchor", hasAnchor);
         tag.putBoolean("OrbitClockwise", orbitClockwise);
+        if (Double.isFinite(savedSubmergedTargetY)) {
+            tag.putDouble("SubmergedTargetY", savedSubmergedTargetY);
+        }
     }
 
     @Override
@@ -400,5 +425,6 @@ public final class NavalTargetDummyEntity extends AbstractNavalSurfaceEntity {
             hasAnchor = true;
         }
         orbitClockwise = !tag.contains("OrbitClockwise") || tag.getBoolean("OrbitClockwise");
+        savedSubmergedTargetY = tag.contains("SubmergedTargetY") ? tag.getDouble("SubmergedTargetY") : Double.NaN;
     }
 }
