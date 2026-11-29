@@ -48,30 +48,31 @@ public record RiggingStatsSnapshot(
         int radars = 0;
         int sonars = 0;
         long earliestExpiry = 0L;
-        List<RiggingFitEvaluator.SlotEntry> activeWeapons = new ArrayList<>();
+        List<RiggingFitEvaluator.SlotEntry> fitWeapons = new ArrayList<>();
         List<RiggingFitEvaluator.SlotEntry> activeEquipment = new ArrayList<>();
 
         for (RiggingRegion region : new RiggingRegion[]{RiggingRegion.WEAPONS, RiggingRegion.EQUIPMENT}) {
             var items = RiggingCoreRules.inventory(core, region);
             int cap = region.capacity(ship.size());
             for (int slot = 0; slot < cap; slot++) {
+                ItemStack stack = items.getStackInSlot(slot);
+                if (stack.isEmpty() || !items.isItemValid(slot, stack)) continue;
+                var defOpt = EquipmentRules.definition(stack);
+                if (region == RiggingRegion.WEAPONS && defOpt.isPresent()) {
+                    // 武器槽适配与超限名额严格按容量内有效型号固定槽序统计，不因维修预热或损坏归零漂移顺位。
+                    fitWeapons.add(new RiggingFitEvaluator.SlotEntry(slot, defOpt.get()));
+                }
                 long endTick = data != null ? data.warmupEndTick(region, slot) : 0L;
                 if (endTick > now) {
                     earliestExpiry = earliestExpiry == 0L ? endTick : Math.min(earliestExpiry, endTick);
                     continue;
                 }
-                ItemStack stack = items.getStackInSlot(slot);
-                if (stack.isEmpty() || !items.isItemValid(slot, stack)) continue;
                 if (stack.getItem() instanceof RiggingEquipment equipment) {
                     stats = stats.add(equipment.riggingStats(stack));
                 }
-                if (!EquipmentRules.operational(stack)) continue;
-                var defOpt = EquipmentRules.definition(stack);
-                if (defOpt.isEmpty()) continue;
+                if (!EquipmentRules.operational(stack) || defOpt.isEmpty()) continue;
                 EquipmentDefinition def = defOpt.get();
-                if (region == RiggingRegion.WEAPONS) {
-                    activeWeapons.add(new RiggingFitEvaluator.SlotEntry(slot, def));
-                } else {
+                if (region == RiggingRegion.EQUIPMENT) {
                     activeEquipment.add(new RiggingFitEvaluator.SlotEntry(slot, def));
                     if (def.category() == EquipmentCategory.ARMOR) {
                         toughness += EquipmentSurvivalMath.armorToughnessBonus(def);
@@ -86,7 +87,7 @@ public record RiggingStatsSnapshot(
         }
 
         LockSensorProfile sensor = EquipmentSurvivalMath.sensorProfile(radars, sonars);
-        RiggingFitEvaluator.FitReport fit = RiggingFitEvaluator.evaluate(ship, activeWeapons, activeEquipment);
+        RiggingFitEvaluator.FitReport fit = RiggingFitEvaluator.evaluate(ship, fitWeapons, activeEquipment);
         return new RiggingStatsSnapshot(stats, toughness, armorPoints, radars, sonars, sensor, fit, earliestExpiry);
     }
 }

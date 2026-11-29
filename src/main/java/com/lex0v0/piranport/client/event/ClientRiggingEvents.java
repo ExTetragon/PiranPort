@@ -12,6 +12,8 @@ import com.lex0v0.piranport.client.gui.RiggingHudOverlay;
 import com.lex0v0.piranport.client.gui.RiggingZoomController;
 import com.lex0v0.piranport.client.render.abyssal.AbyssalShipEntityRenderer;
 import com.lex0v0.piranport.client.render.rigging.RiggingAnimationManager;
+import com.lex0v0.piranport.domain.combat.WeaponCombatCatalog;
+import com.lex0v0.piranport.domain.combat.WeaponCombatSpec;
 import com.lex0v0.piranport.domain.equipment.EquipmentSurvivalMath;
 import com.lex0v0.piranport.domain.ship.ShipType;
 import com.lex0v0.piranport.network.payload.OpenRiggingMenuPayload;
@@ -166,12 +168,14 @@ public final class ClientRiggingEvents {
         // 模块 5 战斗快捷键：仅射控态响应切弹、切齐射/轮射与火控锁定；哨戒开关在变身态即可响应。
         while (ModClientEvents.CYCLE_SHELL_KEY.consumeClick()) {
             if (canAct && ClientRiggingCache.self().fireControlActive()) {
-                PacketDistributor.sendToServer(RiggingCombatActionPayload.cycleShell());
+                int expectedSlot = ClientRiggingCache.self().combat().selectedSlot();
+                PacketDistributor.sendToServer(RiggingCombatActionPayload.cycleShell(expectedSlot));
             }
         }
         while (ModClientEvents.TOGGLE_FIRE_MODE_KEY.consumeClick()) {
             if (canAct && ClientRiggingCache.self().fireControlActive()) {
-                PacketDistributor.sendToServer(RiggingCombatActionPayload.toggleFireMode());
+                int expectedSlot = ClientRiggingCache.self().combat().selectedSlot();
+                PacketDistributor.sendToServer(RiggingCombatActionPayload.toggleFireMode(expectedSlot));
             }
         }
         while (ModClientEvents.LOCK_TARGET_KEY.consumeClick()) {
@@ -184,18 +188,26 @@ public final class ClientRiggingEvents {
                 PacketDistributor.sendToServer(RiggingCombatActionPayload.toggleSentry());
             }
         }
+        while (ModClientEvents.TOGGLE_MISSILE_GUARD_KEY.consumeClick()) {
+            if (canAct && ClientRiggingCache.self().transformed()) {
+                PacketDistributor.sendToServer(RiggingCombatActionPayload.toggleMissileGuard());
+            }
+        }
 
         var self = ClientRiggingCache.self();
-        if (attackHeld && canAct && self.fireControlActive() && mc.options.keyAttack.isDown()) {
+        if (attackHeld && canAct && self.fireControlActive() && mc.options.keyAttack.isDown()
+                && !isSelectedMissileSlot(mc, self.combat().selectedSlot())) {
             holdFireTicks++;
             if (holdFireTicks >= HOLD_FIRE_INTERVAL_TICKS) {
                 holdFireTicks = 0;
+                int expectedSlot = self.combat().selectedSlot();
                 boolean forceFree = mc.options.keyShift.isDown();
                 PacketDistributor.sendToServer(forceFree
-                        ? RiggingCombatActionPayload.fireFreeHold()
-                        : RiggingCombatActionPayload.fireHold());
+                        ? RiggingCombatActionPayload.fireFreeHold(expectedSlot)
+                        : RiggingCombatActionPayload.fireHold(expectedSlot));
             }
-        } else if (!mc.options.keyAttack.isDown() || !canAct || !self.fireControlActive()) {
+        } else if (!mc.options.keyAttack.isDown() || !canAct || !self.fireControlActive()
+                || isSelectedMissileSlot(mc, self.combat().selectedSlot())) {
             attackHeld = false;
             holdFireTicks = 0;
         }
@@ -220,13 +232,14 @@ public final class ClientRiggingEvents {
         if (event.isAttack()) {
             event.setCanceled(true);
             event.setSwingHand(false);
+            int expectedSlot = ClientRiggingCache.self().combat().selectedSlot();
             if (!attackHeld) {
-                attackHeld = true;
+                attackHeld = !isSelectedMissileSlot(mc, expectedSlot);
                 holdFireTicks = 0;
                 boolean forceFree = mc.options.keyShift.isDown();
                 PacketDistributor.sendToServer(forceFree
-                        ? RiggingCombatActionPayload.fireFree()
-                        : RiggingCombatActionPayload.fire());
+                        ? RiggingCombatActionPayload.fireFree(expectedSlot)
+                        : RiggingCombatActionPayload.fire(expectedSlot));
             }
             return;
         }
@@ -242,6 +255,14 @@ public final class ClientRiggingEvents {
     }
 
     // 射控态且无打开界面时接管鼠标滚轮切换可用武器槽，退出射控立刻归还原版快捷栏。
+    private static boolean isSelectedMissileSlot(Minecraft mc, int selectedSlot) {
+        if (mc.player == null || selectedSlot < 0) return false;
+        var models = ClientRiggingCache.appearance(mc.player.getId()).weaponModels();
+        if (selectedSlot >= models.size()) return false;
+        return models.get(selectedSlot).flatMap(WeaponCombatCatalog::find)
+                .map(WeaponCombatSpec::isMissile).orElse(false);
+    }
+
     @SubscribeEvent
     public static void onMouseScroll(InputEvent.MouseScrollingEvent event) {
         Minecraft mc = Minecraft.getInstance();

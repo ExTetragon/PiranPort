@@ -35,6 +35,10 @@ public class Config {
     public static final ModConfigSpec.DoubleValue PVP_DAMAGE_MULTIPLIER;
     public static final ModConfigSpec.BooleanValue ALLOW_SECONDARY_SENTRY_IN_NORMAL_FORM;
     public static final ModConfigSpec.IntValue FLOODING_DURATION_SECONDS;
+    public static final ModConfigSpec.BooleanValue ANTI_SHIP_MISSILE_TERRAIN_DESTRUCTION;
+    public static final ModConfigSpec.BooleanValue ENABLE_MAWS_WARNING;
+    public static final ModConfigSpec.BooleanValue ENABLE_MK10_AUTO_INTERCEPT;
+    public static final ModConfigSpec.IntValue MK10_AUTO_GUARD_COOLDOWN_TICKS;
     public static final ModConfigSpec.BooleanValue ENABLE_ABYSSAL_NATURAL_SPAWN;
     public static final ModConfigSpec.DoubleValue ABYSSAL_DAMAGE_MULTIPLIER;
 
@@ -210,6 +214,26 @@ public class Config {
                         "Default duration in seconds of the Flooding slowness effect applied on direct or proximity torpedo hits.")
                 .translation("piranport.configuration.floodingDurationSeconds")
                 .defineInRange("floodingDurationSeconds", 12, 2, 60);
+        ANTI_SHIP_MISSILE_TERRAIN_DESTRUCTION = BUILDER
+                .comment("反舰导弹命中时是否允许破坏地形方块（被 MK-10 拦截销毁的导弹始终禁止破块）；默认关闭防止拆家",
+                        "Allow anti-ship missiles to break terrain blocks on target impact (intercepted missiles never break blocks). Disabled by default.")
+                .translation("piranport.configuration.antiShipMissileTerrainDestruction")
+                .define("antiShipMissileTerrainDestruction", false);
+        ENABLE_MAWS_WARNING = BUILDER
+                .comment("是否启用玩家变身态来袭导弹逼近告警（MAWS）",
+                        "Enable Missile Approach Warning System (MAWS) alerts for transformed players.")
+                .translation("piranport.configuration.enableMawsWarning")
+                .define("enableMawsWarning", true);
+        ENABLE_MK10_AUTO_INTERCEPT = BUILDER
+                .comment("是否允许玩家开启 MK-10 自动反导警戒开关（单个玩家默认仍处于关闭状态，须自行按 C 或按键开启）",
+                        "Allow players to enable MK-10 auto anti-missile guard (individual preference still defaults to OFF).")
+                .translation("piranport.configuration.enableMk10AutoIntercept")
+                .define("enableMk10AutoIntercept", true);
+        MK10_AUTO_GUARD_COOLDOWN_TICKS = BUILDER
+                .comment("MK-10 自动反导警戒触发后的玩家级共享冷却时长（tick，20 tick = 1 秒）；配置重载不影响已开始的冷却",
+                        "Player-wide shared cooldown in ticks after MK-10 auto anti-missile guard fires (20 ticks = 1 second). Reloading does not reset active cooldowns.")
+                .translation("piranport.configuration.mk10AutoGuardCooldownTicks")
+                .defineInRange("mk10AutoGuardCooldownTicks", 120, 20, 600);
         BUILDER.pop();
 
         // 深海标靶与原型敌舰分组。

@@ -4,6 +4,7 @@
     "piranport:naval_shell",
     "piranport:naval_explosion",
     "piranport:depth_charge",
-    "piranport:naval_torpedo"
+    "piranport:naval_torpedo",
+    "piranport:naval_missile"
   ]
 }

@@ -202,6 +202,7 @@ public final class PlayerRiggingRules {
         var previewFit = data.transformed() ? RiggingStatsSnapshot.evaluatePreview(core).fitReport() : null;
         for (StagedSlot item : staged) {
             if (item.region() == RiggingRegion.WEAPONS) {
+                data.bumpWeaponSlotRevision(item.slotIndex());
                 data.pendingSalvoShots().removeIf(shot -> shot.slotIndex() == item.slotIndex());
             }
             if (data.transformed()) {
@@ -541,6 +542,7 @@ public final class PlayerRiggingRules {
         data.clearPendingRepair(region, slot);
         data.clearRepairScheduleSlot(region, slot);
         if (region == RiggingRegion.WEAPONS) {
+            data.bumpWeaponSlotRevision(slot);
             data.pendingSalvoShots().removeIf(shot -> shot.slotIndex() == slot);
             data.setWeaponReloadEndTick(slot, 0L);
         } else {
@@ -658,6 +660,9 @@ public final class PlayerRiggingRules {
     // 双端事务完全提交后的延迟通知入口，防止发包在第二端提交前中断造成半提交。
     public static void notifyAfterRegionChange(ServerPlayer player, RiggingRegion region) {
         if (!isEligiblePlayer(player) || player.level().isClientSide) return;
+        if (region == RiggingRegion.WEAPONS && hasData(player)) {
+            player.getData(ModAttachments.PLAYER_RIGGING).bumpAllWeaponSlotRevisions();
+        }
         PlayerRiggingNetworking.syncSelfImmediate(player);
         if (region == RiggingRegion.WEAPONS) {
             PlayerRiggingNetworking.syncAppearanceToTracking(player);
@@ -875,6 +880,13 @@ public final class PlayerRiggingRules {
 
     public static long overworldGameTime(ServerPlayer player) {
         return player.server != null ? player.server.overworld().getGameTime() : player.level().getGameTime();
+    }
+
+    public static boolean isExplicitlyLocking(ServerPlayer player, UUID targetUuid) {
+        if (player == null || targetUuid == null || !hasData(player)) return false;
+        PlayerRiggingData data = player.getData(ModAttachments.PLAYER_RIGGING);
+        return data.fireControlActive() && data.lockState().hasLock()
+                && targetUuid.equals(data.lockState().targetUuid());
     }
 
     private static boolean hasValidCore(ServerPlayer player) {

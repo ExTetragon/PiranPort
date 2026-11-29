@@ -11,9 +11,11 @@ import java.util.function.Consumer;
 // 纯数据结构客户端缓存，不引用客户端渲染类，避免专服载荷注册加载客户端依赖。
 public final class ClientRiggingCache {
     public static final long BVR_SNAPSHOT_TTL_TICKS = 15L;
+    public static final long MAWS_SNAPSHOT_TTL_TICKS = 15L;
     private static volatile PlayerRiggingSummary.SelfSummary self = PlayerRiggingSummary.SelfSummary.EMPTY;
     private static volatile RiggingSensorSnapshotPayload sensorSnapshot = RiggingSensorSnapshotPayload.EMPTY;
     private static volatile long bvrSnapshotLocalTick = -100L;
+    private static volatile long mawsSnapshotLocalTick = -100L;
     private static volatile long lastBvrServerTick = Long.MIN_VALUE;
     private static volatile int lastOccludedEntityId = -1;
     private static volatile byte lastMenuTab = 0;
@@ -44,6 +46,12 @@ public final class ClientRiggingCache {
         return age >= 0L && age <= BVR_SNAPSHOT_TTL_TICKS;
     }
 
+    public static boolean isMawsThreatFresh(long localLevelTick) {
+        if (!self.transformed() || self.mawsThreat() == null) return false;
+        long age = localLevelTick - mawsSnapshotLocalTick;
+        return age >= 0L && age <= MAWS_SNAPSHOT_TTL_TICKS;
+    }
+
     public static boolean isLockedEntityOccluded(int entityId) {
         return entityId >= 0 && lastOccludedEntityId == entityId;
     }
@@ -71,6 +79,7 @@ public final class ClientRiggingCache {
     public static void clearSensorSnapshot() {
         sensorSnapshot = RiggingSensorSnapshotPayload.EMPTY;
         bvrSnapshotLocalTick = -100L;
+        mawsSnapshotLocalTick = -100L;
         lastBvrServerTick = Long.MIN_VALUE;
         lastOccludedEntityId = -1;
     }
@@ -98,6 +107,9 @@ public final class ClientRiggingCache {
     public static void updateSelf(PlayerRiggingSummary.SelfSummary summary) {
         boolean wasFireControl = self.fireControlActive();
         self = summary == null ? PlayerRiggingSummary.SelfSummary.EMPTY : summary;
+        if (!self.transformed() || self.mawsThreat() == null) {
+            mawsSnapshotLocalTick = -100L;
+        }
         if (self.combat().lockedEntityId() < 0) {
             lastOccludedEntityId = -1;
         }
@@ -111,6 +123,8 @@ public final class ClientRiggingCache {
     // 用服务端主世界权威刻与客户端当前维度刻计算偏差，确保跨下界/末地时冷却与装填条零漂移。
     public static void updateSelfWithLocalClock(PlayerRiggingSummary.SelfSummary summary, long localLevelTick) {
         updateSelf(summary);
+        mawsSnapshotLocalTick = (summary != null && summary.transformed() && summary.mawsThreat() != null)
+                ? localLevelTick : -100L;
         if (summary != null && summary.serverOverworldTick() > 0L) {
             serverClockOffset = summary.serverOverworldTick() - localLevelTick;
             hasClockOffset = true;
@@ -160,6 +174,7 @@ public final class ClientRiggingCache {
         self = PlayerRiggingSummary.SelfSummary.EMPTY;
         sensorSnapshot = RiggingSensorSnapshotPayload.EMPTY;
         bvrSnapshotLocalTick = -100L;
+        mawsSnapshotLocalTick = -100L;
         lastBvrServerTick = Long.MIN_VALUE;
         lastOccludedEntityId = -1;
         lastMenuTab = 0;

@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import static com.tngtech.archunit.base.DescribedPredicate.not;
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.equivalentTo;
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAPackage;
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAnyPackage;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -73,23 +74,27 @@ class PiranPortArchitectureTest {
                 .check(mainClasses);
     }
 
-    // R4：domain 领域层不得依赖具体物品、方块、界面、事件、网络、注册表或客户端实现。
+    // R4：domain 领域层不得依赖具体物品、方块、实体、界面、事件、网络、注册表、Level 或客户端实现。
     @Test
     void domainPackageShouldNotDependOnGameplayOrClientLayers() {
         noClasses()
                 .that().resideInAPackage(ROOT_PACKAGE + ".domain..")
-                .should().dependOnClassesThat().resideInAnyPackage(
-                        "..item..",
-                        "..block..",
-                        "..blockentity..",
-                        "..menu..",
-                        "..client..",
-                        "..event..",
-                        "..network..",
-                        "..registry..",
-                        "..recipe..",
-                        "..attachment..")
-                .because("domain 跨系统领域模型不得反向依赖具体游戏对象、网络或界面层")
+                .should().dependOnClassesThat(
+                        resideInAnyPackage(
+                                "..item..",
+                                "..block..",
+                                "..blockentity..",
+                                "..entity..",
+                                "..menu..",
+                                "..client..",
+                                "..event..",
+                                "..network..",
+                                "..registry..",
+                                "..recipe..",
+                                "..attachment..",
+                                "net.minecraft.server.level..")
+                                .or(equivalentTo(net.minecraft.world.level.Level.class)))
+                .because("domain 跨系统领域模型不得反向依赖具体游戏对象、实体、Level、网络或界面层")
                 .check(mainClasses);
     }
 

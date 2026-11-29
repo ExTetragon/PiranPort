@@ -2,9 +2,13 @@ package com.lex0v0.piranport.domain.combat;
 
 import com.lex0v0.piranport.domain.ammunition.AmmunitionType;
 import com.lex0v0.piranport.domain.equipment.EquipmentCategory;
+import com.lex0v0.piranport.domain.equipment.MissileRole;
+import com.lex0v0.piranport.domain.equipment.MissileSpec;
+import java.util.Objects;
+import java.util.Optional;
 import net.minecraft.resources.ResourceLocation;
 
-// 单型武器/副炮/深弹的不可变战斗参数：采用单炮座单逻辑弹口径，按联装数扣弹并标定整座威力。
+// 单型武器/副炮/深弹/导弹的不可变战斗参数：按武器用途通道严格隔离装填、耗弹、导引与近炸参数。
 public record WeaponCombatSpec(
         ResourceLocation equipmentId,
         EquipmentCategory category,
@@ -25,12 +29,56 @@ public record WeaponCombatSpec(
         float aaProximityRadius,
         int durabilityCost,
         GuidanceKind guidanceKind,
-        boolean requiresFullLock) {
+        boolean requiresFullLock,
+        Optional<MissileSpec> missileSpec) {
+
+    public WeaponCombatSpec {
+        Objects.requireNonNull(equipmentId);
+        Objects.requireNonNull(category);
+        Objects.requireNonNull(guidanceKind);
+        Objects.requireNonNull(missileSpec);
+        if ((category == EquipmentCategory.MISSILE_LAUNCHER) != missileSpec.isPresent()) {
+            throw new IllegalArgumentException("MissileLauncher spec requires MissileSpec: " + equipmentId);
+        }
+    }
+
+    public WeaponCombatSpec(
+            ResourceLocation equipmentId, EquipmentCategory category, int barrels, int ammoCostPerShot,
+            int reloadTicks, int convergeTicks, float baseDamage, float underwaterDamage,
+            float muzzleSpeed, float gravity, double effectiveRange, float lockedSigmaDeg, float freeSigmaDeg,
+            float heSplashRadius, float underwaterSplashRadius, float apArmorIgnore, float aaProximityRadius,
+            int durabilityCost, GuidanceKind guidanceKind, boolean requiresFullLock) {
+        this(equipmentId, category, barrels, ammoCostPerShot, reloadTicks, convergeTicks, baseDamage,
+                underwaterDamage, muzzleSpeed, gravity, effectiveRange, lockedSigmaDeg, freeSigmaDeg,
+                heSplashRadius, underwaterSplashRadius, apArmorIgnore, aaProximityRadius,
+                durabilityCost, guidanceKind, requiresFullLock, Optional.empty());
+    }
 
     public boolean isMainGun() { return category == EquipmentCategory.MAIN_GUN; }
     public boolean isDepthCharge() { return category == EquipmentCategory.DEPTH_CHARGE_PROJECTOR; }
     public boolean isTorpedo() { return category == EquipmentCategory.TORPEDO_LAUNCHER; }
     public boolean isSecondary() { return category == EquipmentCategory.SECONDARY_GUN; }
+    public boolean isMissile() { return category == EquipmentCategory.MISSILE_LAUNCHER; }
+    public boolean isAntiShipMissile() { return isMissile() && missileSpec.map(MissileSpec::isAntiShip).orElse(false); }
+    public boolean isAntiAirMissile() { return isMissile() && missileSpec.map(MissileSpec::isAntiAir).orElse(false); }
+    public boolean isSubmarineCapableMissile() { return isMissile() && missileSpec.map(MissileSpec::submarineCapable).orElse(false); }
+    public boolean isAircraft() { return category.group() == EquipmentCategory.Group.AIRCRAFT; }
+
+    public CombatWeaponChannel combatChannel() {
+        return switch (category) {
+            case MAIN_GUN -> CombatWeaponChannel.MAIN_GUN;
+            case DEPTH_CHARGE_PROJECTOR -> CombatWeaponChannel.DEPTH_CHARGE;
+            case TORPEDO_LAUNCHER -> CombatWeaponChannel.TORPEDO;
+            case SECONDARY_GUN -> CombatWeaponChannel.SECONDARY_GUN;
+            case MISSILE_LAUNCHER -> missileSpec.map(MissileSpec::role).orElse(MissileRole.ANTI_SHIP) == MissileRole.ANTI_AIR
+                    ? CombatWeaponChannel.ANTI_AIR_MISSILE : CombatWeaponChannel.ANTI_SHIP_MISSILE;
+            case FIGHTER -> CombatWeaponChannel.FIGHTER;
+            case BOMBER -> CombatWeaponChannel.BOMBER;
+            case TORPEDO_BOMBER -> CombatWeaponChannel.TORPEDO_BOMBER;
+            case RECONNAISSANCE_AIRCRAFT -> CombatWeaponChannel.RECONNAISSANCE;
+            default -> CombatWeaponChannel.MAIN_GUN;
+        };
+    }
 
     public AmmunitionType requiredAmmo(ShellType selectedShell) {
         return requiredAmmo(selectedShell, TorpedoType.STRAIGHT);
@@ -40,6 +88,7 @@ public record WeaponCombatSpec(
         if (isDepthCharge()) return AmmunitionType.DEPTH_CHARGE;
         if (isSecondary()) return AmmunitionType.ANTI_AIRCRAFT_SHELL;
         if (isTorpedo()) return (selectedTorpedo != null ? selectedTorpedo : TorpedoType.STRAIGHT).ammunitionType();
+        if (isMissile()) return isAntiAirMissile() ? AmmunitionType.ANTI_AIRCRAFT_MISSILE : AmmunitionType.ANTI_SHIP_MISSILE;
         return (selectedShell != null ? selectedShell : ShellType.HE).ammunitionType();
     }
 

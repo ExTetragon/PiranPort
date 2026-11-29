@@ -18,6 +18,7 @@ public final class ModDamageTypes {
     public static final ResourceKey<DamageType> NAVAL_EXPLOSION = key("naval_explosion");
     public static final ResourceKey<DamageType> DEPTH_CHARGE = key("depth_charge");
     public static final ResourceKey<DamageType> NAVAL_TORPEDO = key("naval_torpedo");
+    public static final ResourceKey<DamageType> NAVAL_MISSILE = key("naval_missile");
 
     public static final TagKey<EntityType<?>> AERIAL_TARGETS = TagKey.create(
             Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "aerial"));

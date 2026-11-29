@@ -2,6 +2,7 @@ package com.lex0v0.piranport.attachment;
 
 import com.lex0v0.piranport.Config;
 import com.lex0v0.piranport.domain.ammunition.AmmunitionType;
+import com.lex0v0.piranport.domain.combat.CombatWeaponChannel;
 import com.lex0v0.piranport.domain.combat.FireMode;
 import com.lex0v0.piranport.domain.combat.LockStatus;
 import com.lex0v0.piranport.domain.combat.ShellType;
@@ -52,12 +53,29 @@ public final class PlayerRiggingSummary {
             int lockedEntityId,
             int accumulatedLockTicks,
             LockStatus lockStatus,
-            float sensorConvergeMultiplier) {
+            float sensorConvergeMultiplier,
+            FireMode missileFireMode,
+            boolean missileAutoGuardEnabled,
+            int mk10ThreatEntityId,
+            long mk10AutoGuardCooldownEndTick) {
         public static final List<Integer> ZERO_WEAPON_DURATIONS = List.of(0, 0, 0, 0, 0, 0);
 
         public static final CombatSnapshot EMPTY = new CombatSnapshot(
                 0, ShellType.HE, TorpedoType.STRAIGHT, FireMode.SALVO, false, false, (byte) 0, (byte) 0, 0, 0, 0,
-                List.of(0L, 0L, 0L, 0L, 0L, 0L), ZERO_WEAPON_DURATIONS, -1, 0, LockStatus.TRACKING, 1.0F);
+                List.of(0L, 0L, 0L, 0L, 0L, 0L), ZERO_WEAPON_DURATIONS, -1, 0, LockStatus.TRACKING, 1.0F,
+                FireMode.SALVO, false, -1, 0L);
+
+        public CombatSnapshot(int selectedSlot, ShellType selectedShell, TorpedoType selectedTorpedo, FireMode fireMode,
+                              boolean sentryEnabled, boolean fireControlSecondaryPaused, byte slotBlockedMask,
+                              byte slotNoAmmoMask, int selectedAmmoCount, int readySalvoCount, int totalChannelCount,
+                              List<Long> weaponReloadEndTicks, List<Integer> weaponReloadDurations,
+                              int lockedEntityId, int accumulatedLockTicks,
+                              LockStatus lockStatus, float sensorConvergeMultiplier) {
+            this(selectedSlot, selectedShell, selectedTorpedo, fireMode, sentryEnabled, fireControlSecondaryPaused,
+                    slotBlockedMask, slotNoAmmoMask, selectedAmmoCount, readySalvoCount, totalChannelCount,
+                    weaponReloadEndTicks, weaponReloadDurations, lockedEntityId, accumulatedLockTicks,
+                    lockStatus, sensorConvergeMultiplier, FireMode.SALVO, false, -1, 0L);
+        }
 
         public CombatSnapshot(int selectedSlot, ShellType selectedShell, TorpedoType selectedTorpedo, FireMode fireMode,
                               boolean sentryEnabled, boolean fireControlSecondaryPaused, byte slotBlockedMask,
@@ -195,20 +213,21 @@ public final class PlayerRiggingSummary {
                     }
                 }
             }
-            boolean depthChannel = selectedSpec != null && selectedSpec.isDepthCharge();
-            boolean torpedoChannel = selectedSpec != null && selectedSpec.isTorpedo();
-            AmmunitionType activeAmmo = depthChannel
-                    ? AmmunitionType.DEPTH_CHARGE
-                    : (torpedoChannel
-                    ? data.selectedTorpedoType().ammunitionType()
-                    : data.selectedShellType().ammunitionType());
+            CombatWeaponChannel activeChannel = selectedSpec != null
+                    ? selectedSpec.combatChannel()
+                    : CombatWeaponChannel.MAIN_GUN;
+            AmmunitionType activeAmmo = selectedSpec != null
+                    ? selectedSpec.requiredAmmo(data.selectedShellType(), data.selectedTorpedoType())
+                    : data.selectedShellType().ammunitionType();
             int ammoCount = countAmmo(core, activeAmmo);
 
             int totalChannel = 0;
             int readyCount = 0;
             int simulatedAmmo = ammoCount;
-            boolean singleMode = data.fireMode() == FireMode.SINGLE;
-            var fitReport = data.effectiveSnapshot(now).fitReport();
+            boolean singleMode = activeChannel == CombatWeaponChannel.ANTI_AIR_MISSILE
+                    || (activeChannel == CombatWeaponChannel.ANTI_SHIP_MISSILE
+                    ? data.missileFireMode() == FireMode.SINGLE
+                    : data.fireMode() == FireMode.SINGLE);
             byte noAmmoMask = 0;
             List<Long> reloads = new ArrayList<>(MAX_VISIBLE_WEAPONS);
             List<Integer> reloadDurations = new ArrayList<>(MAX_VISIBLE_WEAPONS);
@@ -216,11 +235,7 @@ public final class PlayerRiggingSummary {
                 WeaponCombatSpec slotSp = i < slots ? slotSpec(weaponInv, i) : null;
                 boolean slotNoAmmo = false;
                 if (!creative && slotSp != null) {
-                    AmmunitionType slotAmmo = slotSp.isDepthCharge()
-                            ? AmmunitionType.DEPTH_CHARGE
-                            : (slotSp.isTorpedo()
-                            ? data.selectedTorpedoType().ammunitionType()
-                            : data.selectedShellType().ammunitionType());
+                    AmmunitionType slotAmmo = slotSp.requiredAmmo(data.selectedShellType(), data.selectedTorpedoType());
                     slotNoAmmo = countAmmo(core, slotAmmo) < slotSp.ammoCostPerShot();
                     if (slotNoAmmo) {
                         noAmmoMask |= (byte) (1 << i);
@@ -236,13 +251,10 @@ public final class PlayerRiggingSummary {
                 }
                 if (i >= slots || slotSp == null) continue;
                 WeaponCombatSpec spec = slotSp;
-                if (PlayerRiggingCombatController.isWeaponSlotBlockedByLimit(fitReport, i)) continue;
                 if (singleMode) {
                     if (i != selected) continue;
-                } else {
-                    boolean matches = depthChannel ? spec.isDepthCharge()
-                            : (torpedoChannel ? spec.isTorpedo() : spec.isMainGun());
-                    if (!matches) continue;
+                } else if (spec.combatChannel() != activeChannel) {
+                    continue;
                 }
                 totalChannel++;
                 boolean warming = data.warmupEndTick(RiggingRegion.WEAPONS, i) > now;
@@ -260,7 +272,9 @@ public final class PlayerRiggingSummary {
             return new CombatSnapshot(selected, data.selectedShellType(), data.selectedTorpedoType(), data.fireMode(), sentry,
                     data.fireControlSecondaryPaused(), data.slotBlockedMask(), noAmmoMask,
                     ammoCount, readyCount, totalChannel, reloads, reloadDurations,
-                    lock.targetEntityId(), lock.accumulatedLockTicks(), lock.status(), convergeMult);
+                    lock.targetEntityId(), lock.accumulatedLockTicks(), lock.status(), convergeMult,
+                    data.missileFireMode(), data.isMissileAutoGuardEnabled(),
+                    data.mk10ThreatEntityId(), Math.max(0L, data.mk10AutoGuardCooldownEndTick()));
         }
 
         private static WeaponCombatSpec slotSpec(com.lex0v0.piranport.item.rigging.RiggingItemHandler inv, int slot) {
@@ -269,7 +283,7 @@ public final class PlayerRiggingSummary {
             if (!inv.isItemValid(slot, stack) || !EquipmentRules.operational(stack)) return null;
             return EquipmentRules.definition(stack)
                     .flatMap(def -> WeaponCombatCatalog.find(def.id()))
-                    .filter(spec -> spec.isMainGun() || spec.isDepthCharge() || spec.isTorpedo())
+                    .filter(spec -> spec.combatChannel().isActiveManualChannel())
                     .orElse(null);
         }
 
@@ -317,7 +331,8 @@ public final class PlayerRiggingSummary {
             List<Integer> secondaryReloadDurations,
             int diveTicksRemaining,
             int maxDiveTicks,
-            long stealthBrokenEndTick) {
+            long stealthBrokenEndTick,
+            @Nullable PlayerRiggingData.MawsThreatSnapshot mawsThreat) {
         public static final List<Long> ZERO_SECONDARY_RELOADS = List.of(0L, 0L, 0L, 0L);
         public static final List<Integer> ZERO_SECONDARY_DURATIONS = List.of(0, 0, 0, 0);
         public static final int DEFAULT_MAX_DIVE_TICKS = 2400;
@@ -326,7 +341,7 @@ public final class PlayerRiggingSummary {
                 false, RiggingCoreRules.IdentityStatus.MISSING, Optional.empty(), Optional.empty(), Optional.empty(),
                 0, 0, 0, false, false, 0L, 0, 0, 0, 0, ShipStats.ZERO, CruiseGear.IDLE, CombatSnapshot.EMPTY, 0L,
                 RiggingFitEvaluator.OverweightLevel.NONE, (byte) 0, 0, 0, 0L, 0L, 40,
-                ZERO_SECONDARY_RELOADS, ZERO_SECONDARY_DURATIONS, DEFAULT_MAX_DIVE_TICKS, DEFAULT_MAX_DIVE_TICKS, 0L);
+                ZERO_SECONDARY_RELOADS, ZERO_SECONDARY_DURATIONS, DEFAULT_MAX_DIVE_TICKS, DEFAULT_MAX_DIVE_TICKS, 0L, null);
 
         public boolean isStealthBrokenAt(long overworldTick) {
             return stealthBrokenEndTick > overworldTick;
@@ -372,6 +387,27 @@ public final class PlayerRiggingSummary {
             } else {
                 secondaryReloadDurations = List.copyOf(secondaryReloadDurations);
             }
+        }
+
+        public SelfSummary(boolean hasCore, RiggingCoreRules.IdentityStatus identityStatus,
+                           Optional<ResourceLocation> shipId, Optional<ShipSize> shipSize,
+                           Optional<ShipType> shipType, int proficiency, int fuelAmount, int fuelCapacity,
+                           boolean transformed, boolean fireControlActive, long cooldownEndTick,
+                           int weaponOccupied, int equipmentOccupied, int ammunitionOccupied, int cargoOccupied,
+                           ShipStats totalStats, CruiseGear cruiseGear, CombatSnapshot combat,
+                           long serverOverworldTick, RiggingFitEvaluator.OverweightLevel overweightLevel,
+                           byte unfitSlotMask, int quickRepairCount, int damageControlCount,
+                           long damageControlCooldownEndTick, long quickRepairCooldownEndTick,
+                           int quickRepairCooldownTicks, List<Long> secondaryReloadEndTicks,
+                           List<Integer> secondaryReloadDurations, int diveTicksRemaining, int maxDiveTicks,
+                           long stealthBrokenEndTick) {
+            this(hasCore, identityStatus, shipId, shipSize, shipType, proficiency, fuelAmount, fuelCapacity,
+                    transformed, fireControlActive, cooldownEndTick, weaponOccupied, equipmentOccupied,
+                    ammunitionOccupied, cargoOccupied, totalStats, cruiseGear, combat, serverOverworldTick,
+                    overweightLevel, unfitSlotMask, quickRepairCount, damageControlCount,
+                    damageControlCooldownEndTick, quickRepairCooldownEndTick, quickRepairCooldownTicks,
+                    secondaryReloadEndTicks, secondaryReloadDurations, diveTicksRemaining, maxDiveTicks,
+                    stealthBrokenEndTick, null);
         }
 
         public SelfSummary(boolean hasCore, RiggingCoreRules.IdentityStatus identityStatus,
@@ -519,7 +555,8 @@ public final class PlayerRiggingSummary {
                         0, 0, 0, 0, ShipStats.ZERO, data.cruiseGear(), CombatSnapshot.EMPTY, now,
                         RiggingFitEvaluator.OverweightLevel.NONE, (byte) 0,
                         quickRepairs, damageControls, data.damageControlCooldownEndTick(),
-                        qrEnd, qrCooldownTicks, secReloads, secDurations, diveRemaining, maxDiveTicks, stealthBrokenEnd);
+                        qrEnd, qrCooldownTicks, secReloads, secDurations, diveRemaining, maxDiveTicks, stealthBrokenEnd,
+                        data.mawsThreat());
             }
             var status = RiggingCoreRules.status(core);
             var identity = core.get(ModDataComponents.RIGGING_IDENTITY);
@@ -548,7 +585,8 @@ public final class PlayerRiggingSummary {
                     weapons, equipment, ammo, cargo, stats, data.cruiseGear(), combat, now,
                     snapshot.fitReport().overweightLevel(), snapshot.fitReport().unfitWeaponMask(),
                     quickRepairs, damageControls, data.damageControlCooldownEndTick(),
-                    qrEnd, qrCooldownTicks, secReloads, secDurations, diveRemaining, maxDiveTicks, stealthBrokenEnd);
+                    qrEnd, qrCooldownTicks, secReloads, secDurations, diveRemaining, maxDiveTicks, stealthBrokenEnd,
+                    data.transformed() ? data.mawsThreat() : null);
         }
     }
 

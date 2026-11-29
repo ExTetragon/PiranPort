@@ -36,9 +36,11 @@ public final class RiggingMenuNetworking {
                 }));
         registrar.playToClient(RiggingMenuStatePayload.TYPE, RiggingMenuStatePayload.STREAM_CODEC, (payload, context) ->
                 context.enqueueWork(() -> {
-                    ClientRiggingCache.updateSelfWithLocalClock(payload.summary(), context.player().level().getGameTime());
-                    if (context.player().containerMenu instanceof RiggingMenu menu
+                    var player = context.player();
+                    if (player != null && player.containerMenu instanceof RiggingMenu menu
                             && menu.containerId == payload.containerId()) {
+                        long localTick = player.level() != null ? player.level().getGameTime() : 0L;
+                        ClientRiggingCache.updateSelfWithLocalClock(payload.summary(), localTick);
                         boolean needsAck = menu.applyClientState(payload);
                         if (needsAck) {
                             PacketDistributor.sendToServer(

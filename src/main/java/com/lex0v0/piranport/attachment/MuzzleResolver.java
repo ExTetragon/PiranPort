@@ -1,5 +1,6 @@
 package com.lex0v0.piranport.attachment;
 
+import com.lex0v0.piranport.domain.combat.MissileBallisticsMath;
 import com.lex0v0.piranport.domain.rigging.RiggingMountLayout;
 import com.lex0v0.piranport.domain.rigging.RiggingMountSlot;
 import com.lex0v0.piranport.domain.ship.ShipDefinition;
@@ -8,11 +9,13 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
-// 双端共享纯数学炮口坐标解析器：基于玩家位置、躯干朝向、挂点机械限位与视线方向计算世界炮口，严禁读取客户端渲染骨骼。
+// 双端共享纯数学炮口坐标解析器：基于玩家位置、躯干朝向、挂点机械限位与视线方向计算世界炮口；导弹独立解析挂点直接出筒姿态，豁免炮座偏航裁剪。
 public final class MuzzleResolver {
     private static final double CROUCH_Y_OFFSET = -0.25;
+    private static final double MISSILE_MOUNT_VERTICAL_LIFT = 0.25;
 
     public record MuzzlePose(Vec3 worldPos, Vec3 aimDirection, boolean withinTraverseLimits) {}
+    public record MissileLaunchPose(Vec3 launchOrigin, Vec3 launchDirection) {}
 
     private MuzzleResolver() {}
 
@@ -59,5 +62,44 @@ public final class MuzzleResolver {
         Vec3 mountPos = playerPos.add(worldDx, worldDy, worldDz);
         Vec3 muzzlePos = mountPos.add(effectiveDir.scale(slot.barrelLength()));
         return new MuzzlePose(muzzlePos, effectiveDir, withinLimits);
+    }
+
+    // 导弹发射架独立姿态：从挂点直接以固定斜上仰角出筒，绝不沿机械限幅炮管外推、不受水平偏航 ±115° 限制。
+    public static MissileLaunchPose resolveMissileLaunchPose(Player player, @Nullable ShipDefinition ship, int weaponSlot,
+                                                             @Nullable Vec3 towardWorldPos, float partialTick) {
+        float clampedTick = Mth.clamp(partialTick, 0.0F, 1.0F);
+        Vec3 basePos = player.getPosition(clampedTick);
+        float bodyYawDeg = Mth.rotLerp(clampedTick, player.yBodyRotO, player.yBodyRot);
+        var slotOpt = RiggingMountLayout.slotFor(ship, weaponSlot);
+        Vec3 horizAim;
+        if (towardWorldPos != null) {
+            Vec3 d = towardWorldPos.subtract(basePos);
+            horizAim = new Vec3(d.x, 0.0, d.z);
+        } else {
+            Vec3 v = player.getViewVector(clampedTick);
+            horizAim = new Vec3(v.x, 0.0, v.z);
+        }
+        float launchYawDeg = horizAim.lengthSqr() > 1.0E-6
+                ? (float) Math.toDegrees(Math.atan2(-horizAim.x, horizAim.z))
+                : bodyYawDeg;
+        if (slotOpt.isEmpty()) {
+            Vec3 fallbackOrigin = player.getEyePosition(clampedTick).add(0.0, MISSILE_MOUNT_VERTICAL_LIFT, 0.0);
+            Vec3 dir = MissileBallisticsMath.missileLaunchDirection(launchYawDeg, MissileBallisticsMath.LAUNCH_PITCH_UP_DEG);
+            return new MissileLaunchPose(fallbackOrigin, dir);
+        }
+        return resolveMissileLaunchPoseFromValues(basePos, bodyYawDeg, player.isCrouching(), launchYawDeg, slotOpt.get());
+    }
+
+    public static MissileLaunchPose resolveMissileLaunchPoseFromValues(Vec3 playerPos, float bodyYawDeg, boolean crouching,
+                                                                       float launchYawDeg, RiggingMountSlot slot) {
+        double bodyRad = bodyYawDeg * Mth.DEG_TO_RAD;
+        double sin = Math.sin(bodyRad);
+        double cos = Math.cos(bodyRad);
+        double worldDx = slot.offsetX() * cos - slot.offsetZ() * sin;
+        double worldDz = slot.offsetX() * sin + slot.offsetZ() * cos;
+        double worldDy = slot.offsetY() + MISSILE_MOUNT_VERTICAL_LIFT + (crouching ? CROUCH_Y_OFFSET : 0.0);
+        Vec3 mountPos = playerPos.add(worldDx, worldDy, worldDz);
+        Vec3 launchDir = MissileBallisticsMath.missileLaunchDirection(launchYawDeg, MissileBallisticsMath.LAUNCH_PITCH_UP_DEG);
+        return new MissileLaunchPose(mountPos, launchDir);
     }
 }

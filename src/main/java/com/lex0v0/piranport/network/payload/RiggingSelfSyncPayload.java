@@ -2,6 +2,7 @@ package com.lex0v0.piranport.network.payload;
 
 import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.attachment.CruiseGear;
+import com.lex0v0.piranport.attachment.PlayerRiggingData;
 import com.lex0v0.piranport.attachment.PlayerRiggingSummary;
 import com.lex0v0.piranport.domain.combat.FireMode;
 import com.lex0v0.piranport.domain.combat.LockStatus;
@@ -91,10 +92,26 @@ public record RiggingSelfSyncPayload(PlayerRiggingSummary.SelfSummary summary) i
             int diveTicksRemaining = Math.max(0, buf.readVarInt());
             int maxDiveTicks = Math.max(20, buf.readVarInt());
             long stealthBrokenEndTick = Math.max(0L, buf.readVarLong());
+            FireMode missileFireMode = FireMode.fromOrdinal(buf.readByte());
+            boolean missileAutoGuardEnabled = buf.readBoolean();
+            int mk10ThreatEntityId = buf.readVarInt();
+            long mk10AutoGuardCooldownEndTick = Math.max(0L, buf.readVarLong());
+            PlayerRiggingData.MawsThreatSnapshot mawsThreat = null;
+            if (buf.readBoolean()) {
+                int mId = buf.readVarInt();
+                double mx = buf.readDouble();
+                double my = buf.readDouble();
+                double mz = buf.readDouble();
+                int mDist = Math.max(0, buf.readVarInt());
+                if (Double.isFinite(mx) && Double.isFinite(my) && Double.isFinite(mz)) {
+                    mawsThreat = new PlayerRiggingData.MawsThreatSnapshot(mId, mx, my, mz, mDist);
+                }
+            }
             var combat = new PlayerRiggingSummary.CombatSnapshot(
                     selectedSlot, selectedShell, selectedTorpedo, fireMode, sentryEnabled, fcSecondaryPaused, slotBlockedMask, slotNoAmmoMask,
                     selectedAmmoCount, readySalvoCount, totalChannelCount, reloadTicks, reloadDurations,
-                    lockedEntityId, accumulatedLockTicks, lockStatus, sensorConvergeMultiplier);
+                    lockedEntityId, accumulatedLockTicks, lockStatus, sensorConvergeMultiplier,
+                    missileFireMode, missileAutoGuardEnabled, mk10ThreatEntityId, mk10AutoGuardCooldownEndTick);
             ShipStats stats = Double.isFinite(durability) && Double.isFinite(armor) && Double.isFinite(speed)
                     ? new ShipStats(durability, armor, speed) : ShipStats.ZERO;
             return new RiggingSelfSyncPayload(new PlayerRiggingSummary.SelfSummary(
@@ -103,7 +120,7 @@ public record RiggingSelfSyncPayload(PlayerRiggingSummary.SelfSummary summary) i
                     stats, gear, combat, serverOverworldTick, overweight, unfitSlotMask,
                     quickRepairCount, damageControlCount, damageControlCooldownEndTick,
                     quickRepairCooldownEndTick, quickRepairCooldownTicks, secReloads, secDurations,
-                    diveTicksRemaining, maxDiveTicks, stealthBrokenEndTick));
+                    diveTicksRemaining, maxDiveTicks, stealthBrokenEndTick, mawsThreat));
         }
 
         @Override
@@ -168,6 +185,19 @@ public record RiggingSelfSyncPayload(PlayerRiggingSummary.SelfSummary summary) i
             buf.writeVarInt(s.diveTicksRemaining());
             buf.writeVarInt(s.maxDiveTicks());
             buf.writeVarLong(s.stealthBrokenEndTick());
+            buf.writeByte(c.missileFireMode().ordinal());
+            buf.writeBoolean(c.missileAutoGuardEnabled());
+            buf.writeVarInt(c.mk10ThreatEntityId());
+            buf.writeVarLong(c.mk10AutoGuardCooldownEndTick());
+            var maws = s.mawsThreat();
+            buf.writeBoolean(maws != null);
+            if (maws != null) {
+                buf.writeVarInt(maws.missileEntityId());
+                buf.writeDouble(maws.x());
+                buf.writeDouble(maws.y());
+                buf.writeDouble(maws.z());
+                buf.writeVarInt(Math.max(0, maws.distanceMeters()));
+            }
         }
     };
 

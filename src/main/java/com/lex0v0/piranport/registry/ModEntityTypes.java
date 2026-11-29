@@ -2,8 +2,10 @@ package com.lex0v0.piranport.registry;
 
 import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.entity.abyssal.AbyssalCruiserEntity;
+import com.lex0v0.piranport.entity.abyssal.AerialTargetDummyEntity;
 import com.lex0v0.piranport.entity.abyssal.NavalTargetDummyEntity;
 import com.lex0v0.piranport.entity.projectile.DepthChargeEntity;
+import com.lex0v0.piranport.entity.projectile.NavalMissileEntity;
 import com.lex0v0.piranport.entity.projectile.NavalShellEntity;
 import com.lex0v0.piranport.entity.projectile.NavalTorpedoEntity;
 import net.minecraft.core.registries.Registries;
@@ -42,6 +44,14 @@ public final class ModEntityTypes {
                     .updateInterval(1)
                     .build("piranport:naval_torpedo"));
 
+    public static final DeferredHolder<EntityType<?>, EntityType<NavalMissileEntity>> NAVAL_MISSILE = ENTITIES.register(
+            "naval_missile",
+            () -> EntityType.Builder.<NavalMissileEntity>of(NavalMissileEntity::new, MobCategory.MISC)
+                    .sized(0.45F, 0.45F)
+                    .clientTrackingRange(10)
+                    .updateInterval(1)
+                    .build("piranport:naval_missile"));
+
     public static final DeferredHolder<EntityType<?>, EntityType<NavalTargetDummyEntity>> NAVAL_TARGET_DUMMY = ENTITIES.register(
             "naval_target_dummy",
             () -> EntityType.Builder.of(NavalTargetDummyEntity::new, MobCategory.MISC)
@@ -49,6 +59,14 @@ public final class ModEntityTypes {
                     .clientTrackingRange(10)
                     .updateInterval(2)
                     .build("piranport:naval_target_dummy"));
+
+    public static final DeferredHolder<EntityType<?>, EntityType<AerialTargetDummyEntity>> AERIAL_TARGET_DUMMY = ENTITIES.register(
+            "aerial_target_dummy",
+            () -> EntityType.Builder.of(AerialTargetDummyEntity::new, MobCategory.MISC)
+                    .sized(1.4F, 1.3F)
+                    .clientTrackingRange(10)
+                    .updateInterval(2)
+                    .build("piranport:aerial_target_dummy"));
 
     public static final DeferredHolder<EntityType<?>, EntityType<AbyssalCruiserEntity>> ABYSSAL_CRUISER = ENTITIES.register(
             "abyssal_cruiser",

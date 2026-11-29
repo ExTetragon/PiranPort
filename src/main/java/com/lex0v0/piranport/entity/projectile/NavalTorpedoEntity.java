@@ -161,19 +161,9 @@ public final class NavalTorpedoEntity extends Projectile {
         updateRotation();
     }
 
-    // 校验线段及其外扩安全边际覆盖的全部区块均已加载，防止原版 traverseBlocks 1e-7 端点扩张或入水探针微推越界触发同步强载。
+    // 复用 NavalCombatDamage 共享区块包络检查，防同步强载。
     static boolean areSegmentMarginChunksLoaded(ServerLevel level, Vec3 a, Vec3 b, double margin) {
-        int minCx = Mth.floor(Math.min(a.x, b.x) - margin) >> 4;
-        int maxCx = Mth.floor(Math.max(a.x, b.x) + margin) >> 4;
-        int minCz = Mth.floor(Math.min(a.z, b.z) - margin) >> 4;
-        int maxCz = Mth.floor(Math.max(a.z, b.z) + margin) >> 4;
-        var source = level.getChunkSource();
-        for (int cx = minCx; cx <= maxCx; cx++) {
-            for (int cz = minCz; cz <= maxCz; cz++) {
-                if (source.getChunkNow(cx, cz) == null) return false;
-            }
-        }
-        return true;
+        return NavalCombatDamage.areSegmentMarginChunksLoaded(level, a, b, margin);
     }
 
     // 空抛阶段：实心面与水体按真实扫掠交点距离裁定（含水实心块优先判实心哑弹）；未入水撞实心方块直接碎裂哑弹（零伤、零爆、零破块）。

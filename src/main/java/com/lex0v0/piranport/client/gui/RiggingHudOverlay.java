@@ -261,6 +261,37 @@ public final class RiggingHudOverlay {
                 && self.isStealthBrokenAt(now)) {
             renderStealthBrokenBanner(g, mc, font, self.stealthBrokenEndTick() - now, now);
         }
+        if (mc.screen == null && self.transformed() && ClientConfig.SHOW_MAWS_HUD_ALERT.get()
+                && ClientRiggingCache.isMawsThreatFresh(localNow)) {
+            var maws = self.mawsThreat();
+            if (maws != null) {
+                renderMawsAlertBannerAndArrow(g, mc, font, maws, now);
+            }
+        }
+    }
+
+    // 来袭反舰导弹逼近告警条（顶部安全区）+ 贴边来袭方位红色箭头。
+    private static void renderMawsAlertBannerAndArrow(GuiGraphics g, Minecraft mc, Font font,
+                                                      com.lex0v0.piranport.attachment.PlayerRiggingData.MawsThreatSnapshot maws,
+                                                      long now) {
+        int guiW = mc.getWindow().getGuiScaledWidth();
+        int guiH = mc.getWindow().getGuiScaledHeight();
+        boolean pulse = ((now / 4L) % 2L == 0L);
+        int alertColor = pulse ? 0xffff5048 : 0xffffa63b;
+        String text = Component.translatable("hud.piranport.combat.maws_alert", maws.distanceMeters()).getString();
+        int w = font.width(text) + 12;
+        int bx = guiW / 2 - w / 2;
+        int by = 16;
+        g.fill(bx, by, bx + w, by + 13, 0xcc2c0a10);
+        ManufacturingGuiStyle.outline(g, bx, by, w, 13, alertColor);
+        g.drawString(font, text, bx + 6, by + 3, alertColor, true);
+
+        CombatHudProjection.ProjectedMarker marker = CombatHudProjection.projectAny(
+                new Vec3(maws.x(), maws.y(), maws.z()), guiW, guiH);
+        if (marker != null) {
+            drawEdgeBearingArrow(g, font, marker.edgeX(), marker.edgeY(), marker.edgeAngleRad(),
+                    maws.distanceMeters(), alertColor, false, guiW, guiH);
+        }
     }
 
     private static void renderSubmarineDiveBar(GuiGraphics g, Font font, PlayerRiggingSummary.SelfSummary self, int y, long now) {
@@ -317,6 +348,8 @@ public final class RiggingHudOverlay {
         WeaponCombatSpec selectedSpec = resolveSlotSpec(appearance, combat.selectedSlot());
         boolean depthChannel = selectedSpec != null && selectedSpec.isDepthCharge();
         boolean torpedoChannel = selectedSpec != null && selectedSpec.isTorpedo();
+        boolean antiShipMissileChannel = selectedSpec != null && selectedSpec.isAntiShipMissile();
+        boolean antiAirMissileChannel = selectedSpec != null && selectedSpec.isAntiAirMissile();
 
         Entity lockedEntity = combat.lockedEntityId() >= 0 && mc.level != null
                 ? mc.level.getEntity(combat.lockedEntityId()) : null;
@@ -327,15 +360,27 @@ public final class RiggingHudOverlay {
         g.fill(HUD_X, panelY, HUD_X + HUD_W, panelY + panelH, BG_FILL);
         ManufacturingGuiStyle.outline(g, HUD_X, panelY, HUD_W, panelH, BORDER_FIRE_CONTROL);
 
-        // 第 1 行：带动态键位提示的发射模式 + 弹种/鱼雷/深弹余量 + 本轮就绪通道数。
+        // 第 1 行：带动态键位提示的发射模式 + 弹种/鱼雷/深弹/导弹余量与警戒开关 + 本轮就绪通道数。
         String modeKey = shortKeyName(ModClientEvents.TOGGLE_FIRE_MODE_KEY);
         String shellKey = shortKeyName(ModClientEvents.CYCLE_SHELL_KEY);
-        String modeStr = "[" + modeKey + "]" + Component.translatable(combat.fireMode().translationKey()).getString();
-        String ammoLabel = depthChannel
-                ? Component.translatable("hud.piranport.combat.shell.dc").getString()
-                : (torpedoChannel
-                ? "[" + shellKey + "]" + Component.translatable(combat.selectedTorpedo().translationKey()).getString()
-                : "[" + shellKey + "]" + Component.translatable(combat.selectedShell().translationKey()).getString());
+        String modeStr;
+        String ammoLabel;
+        if (antiAirMissileChannel) {
+            modeStr = "[" + shellKey + "]" + Component.translatable(combat.missileAutoGuardEnabled()
+                    ? "hud.piranport.combat.mk10_guard_on"
+                    : "hud.piranport.combat.mk10_guard_off").getString();
+            ammoLabel = Component.translatable("hud.piranport.combat.ammo.anti_aircraft_missile").getString();
+        } else if (antiShipMissileChannel) {
+            modeStr = "[" + modeKey + "]" + Component.translatable(combat.missileFireMode().translationKey()).getString();
+            ammoLabel = Component.translatable("hud.piranport.combat.ammo.anti_ship_missile").getString();
+        } else {
+            modeStr = "[" + modeKey + "]" + Component.translatable(combat.fireMode().translationKey()).getString();
+            ammoLabel = depthChannel
+                    ? Component.translatable("hud.piranport.combat.shell.dc").getString()
+                    : (torpedoChannel
+                    ? "[" + shellKey + "]" + Component.translatable(combat.selectedTorpedo().translationKey()).getString()
+                    : "[" + shellKey + "]" + Component.translatable(combat.selectedShell().translationKey()).getString());
+        }
         String readyStr = combat.readySalvoCount() + "/" + combat.totalChannelCount();
         int readyW = font.width(readyStr);
         String leftLine = modeStr + " " + ammoLabel + " " + combat.selectedAmmoCount();
@@ -355,13 +400,13 @@ public final class RiggingHudOverlay {
         int innerW = HUD_W - 10;
         int slotW = Math.max(12, (innerW - slotGap * (visibleSlots - 1)) / visibleSlots);
         int barY = panelY + 16;
-        boolean salvoHighlight = combat.fireMode() == FireMode.SALVO && selectedSpec != null;
+        boolean salvoHighlight = selectedSpec != null && !antiAirMissileChannel
+                && (antiShipMissileChannel ? combat.missileFireMode() == FireMode.SALVO : combat.fireMode() == FireMode.SALVO);
         for (int i = 0; i < visibleSlots; i++) {
             int sx = HUD_X + 5 + i * (slotW + slotGap);
             WeaponCombatSpec spec = resolveSlotSpec(appearance, i);
             boolean selected = i == combat.selectedSlot();
-            boolean inSalvoChannel = salvoHighlight && spec != null
-                    && (depthChannel ? spec.isDepthCharge() : (torpedoChannel ? spec.isTorpedo() : spec.isMainGun()));
+            boolean inSalvoChannel = salvoHighlight && spec != null && spec.combatChannel() == selectedSpec.combatChannel();
             boolean blocked = spec != null && combat.isSlotBlocked(i);
             boolean noAmmo = spec != null && !mc.player.getAbilities().instabuild && combat.isSlotNoAmmo(i);
             g.fill(sx, barY, sx + slotW, barY + 6, blocked ? SLOT_BLOCKED_BG : 0xff091622);
@@ -370,7 +415,9 @@ public final class RiggingHudOverlay {
                 int totalReload = combat.reloadDurationTicks(i) > 0 ? combat.reloadDurationTicks(i) : Math.max(1, spec.reloadTicks());
                 float ratio = end <= now ? 1.0F : 1.0F - Math.clamp((float) (end - now) / totalReload, 0.0F, 1.0F);
                 int fillW = Math.round((slotW - 2) * ratio);
-                int readyColorSlot = spec.isDepthCharge() ? 0xff49c6e4 : (spec.isTorpedo() ? 0xff46e0b8 : TEXT_CYAN);
+                int readyColorSlot = spec.isAntiShipMissile() ? 0xffff8f40
+                        : (spec.isAntiAirMissile() ? 0xff62b6ff
+                        : (spec.isDepthCharge() ? 0xff49c6e4 : (spec.isTorpedo() ? 0xff46e0b8 : TEXT_CYAN)));
                 int fillColor = blocked
                         ? SLOT_BLOCKED_FILL
                         : (end <= now ? readyColorSlot : TEXT_GOLD);
@@ -408,7 +455,8 @@ public final class RiggingHudOverlay {
             g.drawString(font, clipped, HUD_X + 5, panelY + 25, targetColor, false);
             g.drawString(font, distStr, HUD_X + HUD_W - 5 - distW, panelY + 25, TEXT_WHITE, false);
 
-            WeaponCombatSpec refSpec = selectedSpec != null && selectedSpec.isMainGun() ? selectedSpec : firstMainGun(appearance);
+            WeaponCombatSpec refSpec = selectedSpec != null && (selectedSpec.isMainGun() || selectedSpec.isMissile())
+                    ? selectedSpec : firstMainGun(appearance);
             LockSensorProfile hudSensor = new LockSensorProfile(
                     LockSensorProfile.OPTICAL_MAX_LOCK_RANGE, combat.sensorConvergeMultiplier(), false);
             float progress = refSpec != null
@@ -434,7 +482,7 @@ public final class RiggingHudOverlay {
             } else if (lockStatus == LockStatus.OFF_ANGLE) {
                 statusText = Component.translatable("hud.piranport.combat.lock_off_angle");
                 statusColor = TEXT_OFF_ANGLE;
-            } else if (refSpec != null) {
+            } else if (refSpec != null && !refSpec.isMissile()) {
                 float sigma = refSpec.effectiveSigmaDeg(combat.accumulatedLockTicks(), hudSensor, 1.0F);
                 var tier = BallisticFcsSolver.estimateHitTier(dist, sigma, refSpec.heSplashRadius(), combat.selectedShell() == ShellType.HE);
                 statusText = Component.translatable(tier.translationKey());
@@ -442,7 +490,7 @@ public final class RiggingHudOverlay {
                         : tier == BallisticFcsSolver.HitTier.MEDIUM ? TEXT_GOLD : BORDER_LOW_FUEL;
             } else {
                 statusText = Component.translatable("hud.piranport.combat.locked");
-                statusColor = TEXT_GOLD;
+                statusColor = progress >= 0.99F ? TEXT_GREEN : TEXT_GOLD;
             }
             String sStr = statusText.getString();
             g.drawString(font, sStr, HUD_X + HUD_W - 5 - font.width(sStr), panelY + 34, statusColor, false);
@@ -624,6 +672,26 @@ public final class RiggingHudOverlay {
                     g.fill(sx, sy - 1, sx + 1, sy + 2, ringColor);
                     String rangeStr = Math.round(mc.player.position().distanceTo(impactPos)) + "m";
                     g.drawString(font, rangeStr, sx - font.width(rangeStr) / 2, sy + 10, ringColor, true);
+                }
+            }
+        }
+
+        // 3. 选中 MK-10 防空导弹槽时，对服务端裁定的 72 格内高威胁空中/来袭导弹绘制高亮防空锁框。
+        if (ClientConfig.SHOW_MK10_THREAT_HIGHLIGHT.get() && mc.level != null
+                && selectedSpec != null && selectedSpec.isAntiAirMissile()
+                && combat.mk10ThreatEntityId() >= 0 && combat.mk10ThreatEntityId() != combat.lockedEntityId()) {
+            Entity threat = mc.level.getEntity(combat.mk10ThreatEntityId());
+            if (threat != null && threat.isAlive()) {
+                Vec3 center = threat.getPosition(partialTick).add(0.0, threat.getBbHeight() * 0.5, 0.0);
+                CombatHudProjection.ProjectedMarker marker = CombatHudProjection.projectAny(center, guiW, guiH);
+                if (marker != null && marker.inScreen()) {
+                    int tx = Math.round(marker.screenX());
+                    int ty = Math.round(marker.screenY());
+                    int distMeters = (int) Math.round(mc.player.getEyePosition(partialTick).distanceTo(center));
+                    int color = 0xee40d5ff;
+                    drawRectCornerBrackets(g, tx, ty, 10, 10, 4, color);
+                    String tag = Component.translatable("hud.piranport.combat.mk10_threat", distMeters).getString();
+                    g.drawString(font, tag, tx - font.width(tag) / 2, ty + 13, color, true);
                 }
             }
         }

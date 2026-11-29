@@ -1,7 +1,9 @@
 package com.lex0v0.piranport.item;
 
 import com.lex0v0.piranport.attachment.PlayerRiggingRules;
+import com.lex0v0.piranport.entity.abyssal.AerialTargetDummyEntity;
 import com.lex0v0.piranport.entity.abyssal.NavalTargetDummyEntity;
+import com.lex0v0.piranport.entity.projectile.NavalCombatDamage;
 import com.lex0v0.piranport.logging.ModLog;
 import com.lex0v0.piranport.registry.ModEntityTypes;
 import java.util.List;
@@ -55,14 +57,20 @@ public final class NavalTargetBuoyItem extends Item {
             return InteractionResultHolder.pass(stack);
         }
 
-        BlockHitResult hit = getPlayerPOVHitResult(level, player, ClipContext.Fluid.SOURCE_ONLY);
-        if (hit.getType() != HitResult.Type.BLOCK) {
-            return InteractionResultHolder.pass(stack);
+        Vec3 eye = sp.getEyePosition();
+        Vec3 reachEnd = eye.add(sp.getLookAngle().scale(Math.max(4.5, sp.blockInteractionRange())));
+        if (!NavalCombatDamage.areSegmentMarginChunksLoaded(sl, eye, reachEnd, 1.0)) {
+            return InteractionResultHolder.fail(stack);
         }
-
+        BlockHitResult hit = getPlayerPOVHitResult(level, player, ClipContext.Fluid.SOURCE_ONLY);
         if (!sp.isCreative() && PlayerRiggingRules.activeTargetDummy(sp) != null) {
             sp.displayClientMessage(Component.translatable("message.piranport.target_buoy.quota_reached"), true);
             return InteractionResultHolder.fail(stack);
+        }
+
+        // 无 Shift 瞄准开阔天空：零新物品原地放飞空中演习靶机（共享浮标单人配额与潜行解绑）。
+        if (hit.getType() != HitResult.Type.BLOCK) {
+            return deployAerialDummy(sl, sp, stack);
         }
 
         BlockPos pos = hit.getBlockPos();
@@ -104,6 +112,45 @@ public final class NavalTargetBuoyItem extends Item {
         sl.playSound(null, spawnPos.x, spawnPos.y, spawnPos.z, SoundEvents.PLAYER_SPLASH, SoundSource.PLAYERS, 0.8F, 1.1F);
         sp.displayClientMessage(Component.translatable("message.piranport.target_buoy.deployed"), true);
         ModLog.debug(ModLog.Event.ABYSSAL_COMBAT, "action", "deploy_dummy", "player", sp.getUUID(), "dummy", dummy.getUUID());
+        return InteractionResultHolder.success(stack);
+    }
+
+    private static InteractionResultHolder<ItemStack> deployAerialDummy(ServerLevel sl, ServerPlayer sp, ItemStack stack) {
+        Vec3 eye = sp.getEyePosition();
+        Vec3 look = sp.getLookAngle().normalize();
+        Vec3 spawnPos = eye.add(look.scale(20.0));
+        double minValidY = sl.getMinBuildHeight() + 2.0;
+        double maxValidY = sl.getMaxBuildHeight() - 3.0;
+        spawnPos = new Vec3(spawnPos.x, Math.clamp(spawnPos.y, minValidY, maxValidY), spawnPos.z);
+        if (!NavalCombatDamage.areSegmentMarginChunksLoaded(sl, eye, spawnPos, 3.0)) {
+            return InteractionResultHolder.fail(stack);
+        }
+        BlockPos blockPos = BlockPos.containing(spawnPos);
+        if (sl.isOutsideBuildHeight(blockPos) || NavalCombatDamage.isWaterAt(sl, spawnPos)) {
+            return InteractionResultHolder.fail(stack);
+        }
+        AerialTargetDummyEntity dummy = ModEntityTypes.AERIAL_TARGET_DUMMY.get().create(sl);
+        if (dummy == null) {
+            return InteractionResultHolder.fail(stack);
+        }
+        dummy.moveTo(spawnPos.x, spawnPos.y, spawnPos.z, sp.getYRot(), 0.0F);
+        if (!sl.getWorldBorder().isWithinBounds(dummy.getBoundingBox()) || !sl.noCollision(dummy)) {
+            return InteractionResultHolder.fail(stack);
+        }
+        dummy.setAnchor(spawnPos.x, spawnPos.y, spawnPos.z);
+        if (!sp.isCreative()) {
+            dummy.setOwnerUuid(sp.getUUID());
+        }
+        if (!sl.addFreshEntity(dummy)) {
+            return InteractionResultHolder.fail(stack);
+        }
+        if (!sp.isCreative()) {
+            PlayerRiggingRules.setActiveTargetDummy(sp, dummy.getUUID());
+            stack.shrink(1);
+        }
+        sl.playSound(null, spawnPos.x, spawnPos.y, spawnPos.z, SoundEvents.PHANTOM_FLAP, SoundSource.PLAYERS, 0.8F, 1.1F);
+        sp.displayClientMessage(Component.translatable("message.piranport.target_buoy.aerial_deployed"), true);
+        ModLog.debug(ModLog.Event.ABYSSAL_COMBAT, "action", "deploy_aerial_dummy", "player", sp.getUUID(), "dummy", dummy.getUUID());
         return InteractionResultHolder.success(stack);
     }
 

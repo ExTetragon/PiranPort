@@ -31,7 +31,7 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 // 玩家舰装分级同步注册与推送：节流窗口内记待发并到期冲刷，外观广播逐追踪者校验接收通道。
 @EventBusSubscriber(modid = PiranPort.MODID)
 public final class PlayerRiggingNetworking {
-    public static final String PROTOCOL_VERSION = "9";
+    public static final String PROTOCOL_VERSION = "10";
     public static final long SELF_SUMMARY_THROTTLE_TICKS = 5L;
     private static final Map<UUID, Long> LAST_THROTTLED_SYNC = new ConcurrentHashMap<>();
     private static final Set<UUID> PENDING_SELF_SYNC = ConcurrentHashMap.newKeySet();
@@ -86,18 +86,38 @@ public final class PlayerRiggingNetworking {
                         PlayerRiggingCombatController.selectSlot(serverPlayer, act - RiggingCombatActionPayload.ACTION_SELECT_SLOT_BASE);
                         return;
                     }
+                    int expectedSlot = payload.expectedSlot();
                     switch (act) {
-                        case RiggingCombatActionPayload.ACTION_FIRE -> PlayerRiggingCombatController.requestFire(serverPlayer, false, false);
-                        case RiggingCombatActionPayload.ACTION_FIRE_HOLD -> PlayerRiggingCombatController.requestFire(serverPlayer, true, false);
-                        case RiggingCombatActionPayload.ACTION_FIRE_FREE -> PlayerRiggingCombatController.requestFire(serverPlayer, false, true);
-                        case RiggingCombatActionPayload.ACTION_FIRE_FREE_HOLD -> PlayerRiggingCombatController.requestFire(serverPlayer, true, true);
+                        case RiggingCombatActionPayload.ACTION_FIRE -> {
+                            if (expectedSlot < 0) { syncSelfImmediate(serverPlayer); return; }
+                            PlayerRiggingCombatController.requestFire(serverPlayer, false, false, expectedSlot);
+                        }
+                        case RiggingCombatActionPayload.ACTION_FIRE_HOLD -> {
+                            if (expectedSlot < 0) { syncSelfImmediate(serverPlayer); return; }
+                            PlayerRiggingCombatController.requestFire(serverPlayer, true, false, expectedSlot);
+                        }
+                        case RiggingCombatActionPayload.ACTION_FIRE_FREE -> {
+                            if (expectedSlot < 0) { syncSelfImmediate(serverPlayer); return; }
+                            PlayerRiggingCombatController.requestFire(serverPlayer, false, true, expectedSlot);
+                        }
+                        case RiggingCombatActionPayload.ACTION_FIRE_FREE_HOLD -> {
+                            if (expectedSlot < 0) { syncSelfImmediate(serverPlayer); return; }
+                            PlayerRiggingCombatController.requestFire(serverPlayer, true, true, expectedSlot);
+                        }
                         case RiggingCombatActionPayload.ACTION_STEP_SLOT_NEXT -> PlayerRiggingCombatController.stepSelectedSlot(serverPlayer, 1);
                         case RiggingCombatActionPayload.ACTION_STEP_SLOT_PREV -> PlayerRiggingCombatController.stepSelectedSlot(serverPlayer, -1);
-                        case RiggingCombatActionPayload.ACTION_CYCLE_SHELL -> PlayerRiggingCombatController.cycleShellType(serverPlayer);
-                        case RiggingCombatActionPayload.ACTION_TOGGLE_FIRE_MODE -> PlayerRiggingCombatController.toggleFireMode(serverPlayer);
+                        case RiggingCombatActionPayload.ACTION_CYCLE_SHELL -> {
+                            if (expectedSlot < 0) { syncSelfImmediate(serverPlayer); return; }
+                            PlayerRiggingCombatController.cycleShellType(serverPlayer, expectedSlot);
+                        }
+                        case RiggingCombatActionPayload.ACTION_TOGGLE_FIRE_MODE -> {
+                            if (expectedSlot < 0) { syncSelfImmediate(serverPlayer); return; }
+                            PlayerRiggingCombatController.toggleFireMode(serverPlayer, expectedSlot);
+                        }
                         case RiggingCombatActionPayload.ACTION_TOGGLE_LOCK -> PlayerRiggingCombatController.toggleLock(serverPlayer);
                         case RiggingCombatActionPayload.ACTION_TOGGLE_SENTRY -> PlayerRiggingCombatController.toggleSentryAutoDefense(serverPlayer);
                         case RiggingCombatActionPayload.ACTION_TOGGLE_FC_SECONDARY -> PlayerRiggingCombatController.toggleFireControlSecondary(serverPlayer);
+                        case RiggingCombatActionPayload.ACTION_TOGGLE_MISSILE_GUARD -> PlayerRiggingCombatController.toggleMissileAutoGuard(serverPlayer);
                         default -> {}
                     }
                 }));

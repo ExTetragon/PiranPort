@@ -7,6 +7,8 @@ import com.lex0v0.piranport.client.event.ModClientEvents;
 import com.lex0v0.piranport.client.gui.ManufacturingGuiStyle;
 import com.lex0v0.piranport.client.render.rigging.RiggingPreviewContext;
 import com.lex0v0.piranport.client.render.rigging.RiggingRenderState;
+import com.lex0v0.piranport.domain.combat.WeaponCombatCatalog;
+import com.lex0v0.piranport.domain.combat.WeaponCombatSpec;
 import com.lex0v0.piranport.domain.equipment.EquipmentSurvivalMath;
 import com.lex0v0.piranport.domain.ship.ShipDefinition;
 import com.lex0v0.piranport.domain.ship.ShipDefinitions;
@@ -60,6 +62,7 @@ public final class RiggingScreen extends AbstractContainerScreen<RiggingMenu> {
     private TabButton armamentTab;
     private TabButton cargoTab;
     private TransformButton transformButton;
+    private Mk10GuardButton mk10GuardButton;
     private ResourceLocation cachedPreviewShipId;
     private RiggingCoreRules.IdentityStatus cachedPreviewStatus;
     private ItemStack cachedPreviewStack = ItemStack.EMPTY;
@@ -84,6 +87,16 @@ public final class RiggingScreen extends AbstractContainerScreen<RiggingMenu> {
         armamentTab = addRenderableWidget(new TabButton(leftPos + 8, topPos - 24, RiggingMenu.Tab.ARMAMENT));
         cargoTab = addRenderableWidget(new TabButton(leftPos + 36, topPos - 24, RiggingMenu.Tab.CARGO));
         transformButton = addRenderableWidget(new TransformButton(leftPos + 80, topPos + 135, 96, 22));
+        mk10GuardButton = addRenderableWidget(new Mk10GuardButton(leftPos + 307, topPos + 35, 47, 18));
+        mk10GuardButton.syncState();
+    }
+
+    @Override
+    protected void containerTick() {
+        super.containerTick();
+        if (mk10GuardButton != null) {
+            mk10GuardButton.syncState();
+        }
     }
 
     @Override
@@ -136,6 +149,7 @@ public final class RiggingScreen extends AbstractContainerScreen<RiggingMenu> {
 
     @Override
     protected void renderBg(GuiGraphics g, float partialTick, int mouseX, int mouseY) {
+        if (mk10GuardButton != null) mk10GuardButton.syncState();
         var summary = menu.summary();
         Component header = tr(menu.activeTab() == RiggingMenu.Tab.ARMAMENT ? "title.armament" : "title.cargo");
         int titleSpan = Math.max(90, font.width(header));
@@ -478,6 +492,8 @@ public final class RiggingScreen extends AbstractContainerScreen<RiggingMenu> {
             lines.add(tr("tab.cargo"));
         } else if (inside(mx, my, CORE_SLOT_X, CORE_SLOT_Y, 18, 18)) {
             buildCoreSlotTooltip(lines, summary);
+        } else if (mk10GuardButton != null && mk10GuardButton.visible && inside(mx, my, 307, 35, 47, 18)) {
+            lines.add(tr("mk10_guard_tooltip"));
         } else if (inside(mx, my, 80, 135, 96, 22)) {
             buildTransformTooltip(lines, summary);
         } else if (inside(mx, my, FUEL_BAR_X, FUEL_BAR_Y, FUEL_BAR_W, FUEL_BAR_H)) {
@@ -718,6 +734,43 @@ public final class RiggingScreen extends AbstractContainerScreen<RiggingMenu> {
                 int textColor = summary.transformed() ? AMBER : WHITE;
                 g.drawString(font, label, getX() + (width - font.width(label)) / 2, getY() + 7, textColor, false);
             }
+        }
+    }
+
+    private boolean hasInstalledMk10Slot() {
+        for (int i = 0; i < RiggingMenu.WEAPONS_COUNT; i++) {
+            ItemStack stack = menu.getSlot(RiggingMenu.WEAPONS_START + i).getItem();
+            if (!stack.isEmpty() && EquipmentRules.definition(stack)
+                    .flatMap(def -> WeaponCombatCatalog.find(def.id()))
+                    .map(WeaponCombatSpec::isAntiAirMissile)
+                    .orElse(false)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // MK-10 自动反导警戒开关：仅在武装页签且核心装有 mk10_launcher 时显示，避免占满无导弹舰种布局。
+    private final class Mk10GuardButton extends Button {
+        Mk10GuardButton(int x, int y, int width, int height) {
+            super(x, y, width, height, tr("mk10_guard_off"), b -> PacketDistributor.sendToServer(
+                    RiggingMenuActionPayload.toggleMissileGuard(menu.containerId, menu.coreRevision())), DEFAULT_NARRATION);
+        }
+
+        void syncState() {
+            boolean show = menu.activeTab() == RiggingMenu.Tab.ARMAMENT && menu.summary().hasCore() && hasInstalledMk10Slot();
+            this.visible = show;
+            this.active = show && !menu.awaitingCoreAck();
+        }
+
+        @Override
+        public void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+            syncState();
+            if (!this.visible) return;
+            boolean enabled = menu.summary().combat().missileAutoGuardEnabled();
+            String text = shorten(tr(enabled ? "mk10_guard_on" : "mk10_guard_off").getString(), width - 6);
+            ManufacturingGuiStyle.button(g, getX(), getY(), width, height, this.active, isHoveredOrFocused());
+            g.drawString(font, text, getX() + (width - font.width(text)) / 2, getY() + 5, enabled ? GREEN : MUTED, false);
         }
     }
 }

@@ -1,9 +1,9 @@
 package com.lex0v0.piranport.attachment;
 
+import com.lex0v0.piranport.domain.combat.CombatWeaponChannel;
 import com.lex0v0.piranport.domain.combat.FireMode;
 import com.lex0v0.piranport.domain.combat.ShellType;
 import com.lex0v0.piranport.domain.combat.TorpedoType;
-import com.lex0v0.piranport.domain.equipment.EquipmentCategory;
 import com.lex0v0.piranport.domain.rigging.RiggingFitEvaluator;
 import com.lex0v0.piranport.domain.ship.ShipStats;
 import com.lex0v0.piranport.item.rigging.RiggingCoreRules;
@@ -14,7 +14,9 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
@@ -49,7 +51,7 @@ public final class PlayerRiggingData {
             Codec.INT.listOf().optionalFieldOf("repair_reload_durations", List.of()).forGetter(data -> toIntList(data.repairReloadDurations)),
             Codec.INT.optionalFieldOf("dive_ticks_remaining", UNINITIALIZED_DIVE_TICKS).forGetter(PlayerRiggingData::diveTicksRemainingRaw),
             Codec.LONG.optionalFieldOf("dive_last_update_tick", 0L).forGetter(PlayerRiggingData::diveLastUpdateTick),
-            Codec.BYTE.optionalFieldOf("selected_torpedo", (byte) 0).forGetter(data -> (byte) data.selectedTorpedoType.ordinal())
+            Codec.BYTE.optionalFieldOf("selected_torpedo", (byte) 0).forGetter(PlayerRiggingData::encodeTorpedoAndGuardFlags)
     ).apply(instance, PlayerRiggingData::new));
 
     private ItemStack core;
@@ -98,17 +100,26 @@ public final class PlayerRiggingData {
     private int radarTrackingWearCounter;
     private int sonarTrackingWearCounter;
 
-    // 模块 5 瞬态战斗状态（不持久化，退变身/退射控按边界清理）。
+    // 模块 5 / 0.2.11 瞬态战斗状态（不持久化，退变身/退射控按边界清理）。
     private int selectedWeaponSlot;
     private ShellType selectedShellType = ShellType.HE;
     private TorpedoType selectedTorpedoType = TorpedoType.STRAIGHT;
     private FireMode fireMode = FireMode.SALVO;
+    private FireMode missileFireMode = FireMode.SALVO;
     private boolean sentryAutoDefense;
+    private boolean missileAutoGuardEnabled;
     private boolean fireControlSecondaryPaused;
+    private boolean quickRepairSuppressedByFire;
     private byte slotBlockedMask;
+    private long mk10AutoGuardCooldownEndTick;
+    private @Nullable UUID activeAutoInterceptorUuid;
+    private int mk10ThreatEntityId = -1;
+    private @Nullable MawsThreatSnapshot mawsThreat;
+    private final Map<UUID, Long> mawsAlertCooldowns = new HashMap<>();
     private final long[] weaponReloadEndTicks = new long[WEAPON_WARMUP_SLOTS];
     private final int[] weaponReloadDurationTicks = new int[WEAPON_WARMUP_SLOTS];
     private final boolean[] weaponAwaitingAmmoReload = new boolean[WEAPON_WARMUP_SLOTS];
+    private final int[] weaponSlotRevisions = new int[WEAPON_WARMUP_SLOTS];
     private final long[] secondaryReloadEndTicks = new long[EQUIPMENT_WARMUP_SLOTS];
     private final int[] secondaryReloadDurationTicks = new int[EQUIPMENT_WARMUP_SLOTS];
     private int rippleNextSlot;
@@ -117,14 +128,25 @@ public final class PlayerRiggingData {
     private final Deque<QueuedSalvoShot> pendingSalvoShots = new ArrayDeque<>();
     private final FireControlLockState lockState = new FireControlLockState();
 
-    record QueuedSalvoShot(long fireAtTick, long salvoId, int slotIndex, EquipmentCategory channel, ShellType shellType, TorpedoType torpedoType,
-                           @Nullable Vec3 fallbackAimPoint, boolean allowFcsLock, boolean reportFcsWear) {}
+    public record MawsThreatSnapshot(int missileEntityId, double x, double y, double z, int distanceMeters) {}
+
+    public enum LockSource {
+        NONE,
+        FIRE_CONTROL
+    }
+
+    record QueuedSalvoShot(long fireAtTick, long salvoId, int slotIndex, CombatWeaponChannel channel,
+                           ShellType shellType, TorpedoType torpedoType,
+                           @Nullable Vec3 fallbackAimPoint, boolean allowFcsLock, boolean reportFcsWear,
+                           long snapshotCoreGen, int snapshotSlotRevision,
+                           @Nullable ResourceLocation snapshotEquipId, @Nullable UUID snapshotTargetUuid,
+                           LockSource snapshotLockSource) {}
 
     private PlayerRiggingData(ItemStack core, boolean transformed, long cooldownEndTick, float savedHealth,
                               List<Long> weaponWarmups, List<Long> equipmentWarmups, Optional<UUID> activeTargetDummy,
                               long damageControlCooldownEndTick, int pendingRepairWeaponMask, int pendingRepairEquipmentMask,
                               List<Long> repairWarmupEnds, List<Long> repairReloadEnds, List<Integer> repairReloadDurations,
-                              int diveTicksRemaining, long diveLastUpdateTick, byte selectedTorpedoOrdinal) {
+                              int diveTicksRemaining, long diveLastUpdateTick, byte torpedoAndGuardFlags) {
         this.core = core == null || core.isEmpty() ? ItemStack.EMPTY : core.copy();
         this.transformed = transformed;
         this.cooldownEndTick = Math.max(0L, cooldownEndTick);
@@ -140,10 +162,15 @@ public final class PlayerRiggingData {
         copyFromIntList(repairReloadDurations, this.repairReloadDurations);
         this.diveTicksRemaining = diveTicksRemaining < 0 ? UNINITIALIZED_DIVE_TICKS : diveTicksRemaining;
         this.diveLastUpdateTick = Math.max(0L, diveLastUpdateTick);
-        this.selectedTorpedoType = TorpedoType.fromOrdinal(selectedTorpedoOrdinal);
+        this.selectedTorpedoType = TorpedoType.fromOrdinal(torpedoAndGuardFlags & 0x0F);
+        this.missileAutoGuardEnabled = (torpedoAndGuardFlags & 0x10) != 0;
         this.fireControlActive = false;
         this.coreGeneration = this.core.isEmpty() ? 0L : CORE_GENERATION_SEQ.incrementAndGet();
         this.activeCoreShipId = transformed ? RiggingCoreRules.definition(this.core).map(ship -> ship.id()).orElse(null) : null;
+    }
+
+    private byte encodeTorpedoAndGuardFlags() {
+        return (byte) ((selectedTorpedoType.ordinal() & 0x0F) | (missileAutoGuardEnabled ? 0x10 : 0));
     }
 
     public static PlayerRiggingData empty() {
@@ -176,8 +203,15 @@ public final class PlayerRiggingData {
     public ShellType selectedShellType() { return selectedShellType; }
     public TorpedoType selectedTorpedoType() { return selectedTorpedoType; }
     public FireMode fireMode() { return fireMode; }
+    public FireMode missileFireMode() { return missileFireMode; }
     public boolean sentryAutoDefense() { return sentryAutoDefense; }
+    public boolean isMissileAutoGuardEnabled() { return missileAutoGuardEnabled; }
     public boolean fireControlSecondaryPaused() { return fireControlSecondaryPaused; }
+    public boolean isQuickRepairSuppressedByFire() { return quickRepairSuppressedByFire; }
+    public long mk10AutoGuardCooldownEndTick() { return mk10AutoGuardCooldownEndTick; }
+    public @Nullable UUID activeAutoInterceptorUuid() { return activeAutoInterceptorUuid; }
+    public int mk10ThreatEntityId() { return mk10ThreatEntityId; }
+    public @Nullable MawsThreatSnapshot mawsThreat() { return mawsThreat; }
     public byte slotBlockedMask() { return slotBlockedMask; }
     public FireControlLockState lockState() { return lockState; }
     public long weaponReloadEndTick(int slot) {
@@ -227,6 +261,11 @@ public final class PlayerRiggingData {
                 secondaryReloadDurationTicks[i] = source.secondaryReloadDurationTicks[i];
             }
         }
+        if (source.mk10AutoGuardCooldownEndTick > now) {
+            mk10AutoGuardCooldownEndTick = source.mk10AutoGuardCooldownEndTick;
+        }
+        missileAutoGuardEnabled = source.missileAutoGuardEnabled;
+        missileFireMode = source.missileFireMode;
     }
     int pendingRepairWeaponMask() { return pendingRepairWeaponMask; }
     int pendingRepairEquipmentMask() { return pendingRepairEquipmentMask; }
@@ -355,17 +394,61 @@ public final class PlayerRiggingData {
     void setFireMode(FireMode mode) {
         this.fireMode = mode == null ? FireMode.SALVO : mode;
     }
+    void setMissileFireMode(FireMode mode) {
+        this.missileFireMode = mode == null ? FireMode.SALVO : mode;
+    }
     void setSentryAutoDefense(boolean enabled) {
         this.sentryAutoDefense = enabled;
     }
+    void setMissileAutoGuardEnabled(boolean enabled) {
+        this.missileAutoGuardEnabled = enabled;
+    }
     void setFireControlSecondaryPaused(boolean paused) {
         this.fireControlSecondaryPaused = paused;
+    }
+    void setQuickRepairSuppressedByFire(boolean suppressed) {
+        this.quickRepairSuppressedByFire = suppressed;
+    }
+    void setMk10AutoGuardCooldownEndTick(long tick) {
+        this.mk10AutoGuardCooldownEndTick = Math.max(0L, tick);
+    }
+    void setActiveAutoInterceptorUuid(@Nullable UUID uuid) {
+        this.activeAutoInterceptorUuid = uuid;
+    }
+    void setMk10ThreatEntityId(int entityId) {
+        this.mk10ThreatEntityId = entityId;
+    }
+    void setMawsThreat(@Nullable MawsThreatSnapshot threat) {
+        this.mawsThreat = threat;
+    }
+    boolean tryConsumeMawsAlertCooldown(UUID missileUuid, long now, int cooldownTicks) {
+        if (missileUuid == null) return false;
+        if (mawsAlertCooldowns.size() > 32) {
+            mawsAlertCooldowns.entrySet().removeIf(e -> e.getValue() <= now);
+        }
+        Long nextAllowed = mawsAlertCooldowns.get(missileUuid);
+        if (nextAllowed != null && nextAllowed > now) return false;
+        mawsAlertCooldowns.put(missileUuid, now + Math.max(1, cooldownTicks));
+        return true;
     }
     void setSlotBlockedMask(byte mask) {
         this.slotBlockedMask = mask;
     }
     int rippleNextSlot() { return rippleNextSlot; }
     void setRippleNextSlot(int slot) { this.rippleNextSlot = Math.floorMod(slot, WEAPON_WARMUP_SLOTS); }
+    int weaponSlotRevision(int slot) {
+        return slot >= 0 && slot < WEAPON_WARMUP_SLOTS ? weaponSlotRevisions[slot] : 0;
+    }
+    void bumpWeaponSlotRevision(int slot) {
+        if (slot >= 0 && slot < WEAPON_WARMUP_SLOTS) {
+            weaponSlotRevisions[slot]++;
+        }
+    }
+    void bumpAllWeaponSlotRevisions() {
+        for (int i = 0; i < WEAPON_WARMUP_SLOTS; i++) {
+            weaponSlotRevisions[i]++;
+        }
+    }
     int secondaryScanCounter() { return secondaryScanCounter; }
     void setSecondaryScanCounter(int counter) { this.secondaryScanCounter = Math.max(0, counter); }
     Deque<QueuedSalvoShot> pendingSalvoShots() { return pendingSalvoShots; }
@@ -396,6 +479,10 @@ public final class PlayerRiggingData {
         rippleNextSlot = 0;
         secondaryScanCounter = 0;
         fireControlSecondaryPaused = false;
+        quickRepairSuppressedByFire = false;
+        mk10ThreatEntityId = -1;
+        mawsThreat = null;
+        mawsAlertCooldowns.clear();
         slotBlockedMask = 0;
     }
 
@@ -494,7 +581,8 @@ public final class PlayerRiggingData {
                 && pendingRepairWeaponMask == 0 && pendingRepairEquipmentMask == 0
                 && allZero(repairWarmupEndTicks) && allZero(repairReloadEndTicks)
                 && diveTicksRemaining == UNINITIALIZED_DIVE_TICKS
-                && selectedTorpedoType == TorpedoType.STRAIGHT;
+                && selectedTorpedoType == TorpedoType.STRAIGHT
+                && !missileAutoGuardEnabled;
     }
 
     // 仅允许同包服务端规则入口访问权威核心实例与状态写回。

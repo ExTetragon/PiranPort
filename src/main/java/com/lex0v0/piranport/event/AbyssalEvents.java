@@ -2,6 +2,7 @@ package com.lex0v0.piranport.event;
 
 import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.entity.abyssal.AbyssalCruiserEntity;
+import com.lex0v0.piranport.entity.abyssal.AerialTargetDummyEntity;
 import com.lex0v0.piranport.entity.abyssal.NavalTargetDummyEntity;
 import com.lex0v0.piranport.registry.ModEntityTypes;
 import net.minecraft.world.entity.SpawnPlacementTypes;
@@ -19,6 +20,7 @@ public final class AbyssalEvents {
     @SubscribeEvent
     public static void registerAttributes(EntityAttributeCreationEvent event) {
         event.put(ModEntityTypes.NAVAL_TARGET_DUMMY.get(), NavalTargetDummyEntity.createAttributes().build());
+        event.put(ModEntityTypes.AERIAL_TARGET_DUMMY.get(), AerialTargetDummyEntity.createAttributes().build());
         event.put(ModEntityTypes.ABYSSAL_CRUISER.get(), AbyssalCruiserEntity.createAttributes().build());
     }
 

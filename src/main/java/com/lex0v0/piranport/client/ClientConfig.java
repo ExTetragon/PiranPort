@@ -19,6 +19,8 @@ public final class ClientConfig {
     public static final ModConfigSpec.BooleanValue SHOW_RADAR_SURFACE_CONTACTS;
     public static final ModConfigSpec.BooleanValue RADAR_CONTACTS_REQUIRE_FIRE_CONTROL;
     public static final ModConfigSpec.BooleanValue ENABLE_SONAR_UNDERWATER_FOG_RELAX;
+    public static final ModConfigSpec.BooleanValue SHOW_MAWS_HUD_ALERT;
+    public static final ModConfigSpec.BooleanValue SHOW_MK10_THREAT_HIGHLIGHT;
 
     static {
         BUILDER.comment("客户端舰装渲染与界面预览显示配置", "Client-side rigging rendering and GUI preview settings.")
@@ -90,6 +92,16 @@ public final class ClientConfig {
                         "Relax underwater fog distance when an operational sonar is equipped (visual enhancement without shaders).")
                 .translation("piranport.configuration.enableSonarUnderwaterFogRelax")
                 .define("enableSonarUnderwaterFogRelax", true);
+        SHOW_MAWS_HUD_ALERT = BUILDER
+                .comment("是否在 HUD 绘制来袭导弹逼近告警条（仅影响客户端提示，不影响服务端计算）",
+                        "Render the Missile Approach Warning (MAWS) alert banner on HUD (client rendering only).")
+                .translation("piranport.configuration.showMawsHudAlert")
+                .define("showMawsHudAlert", true);
+        SHOW_MK10_THREAT_HIGHLIGHT = BUILDER
+                .comment("选中 MK-10 导弹槽时，是否在 HUD 标出可主动拦截的高威胁空中目标框标",
+                        "Highlight the highest-priority valid aerial threat when MK-10 launcher slot is selected.")
+                .translation("piranport.configuration.showMk10ThreatHighlight")
+                .define("showMk10ThreatHighlight", true);
         BUILDER.pop();
     }
 

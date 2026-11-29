@@ -1,6 +1,7 @@
 package com.lex0v0.piranport.domain.combat;
 
 import com.lex0v0.piranport.domain.equipment.EquipmentCategory;
+import com.lex0v0.piranport.domain.equipment.MissileSpec;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -9,7 +10,7 @@ import java.util.stream.Collectors;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
 
-// 0.2.5 首批 5 型主炮、1 型副炮与 1 型深弹投射器的战斗参数目录（与设计方案第 4 节严格对齐）。
+// 战斗武器参数目录：涵括主炮、副炮、深弹、鱼雷及 0.2.11 上游-1/MK-10 双导弹体系。
 public final class WeaponCombatCatalog {
     private WeaponCombatCatalog() {}
 
@@ -57,7 +58,21 @@ public final class WeaponCombatCatalog {
                     1, 1, 100, 20, 32.0F, 26.0F, 0.80F, 0.045F, 88.0,
                     0.20F, 0.50F, TorpedoBallisticsMath.WATER_SPLASH_RADIUS, (float) TorpedoBallisticsMath.PROXIMITY_FUSE_RADIUS,
                     TorpedoBallisticsMath.TORPEDO_ARMOR_IGNORE, (float) TorpedoBallisticsMath.PROXIMITY_FUSE_RADIUS,
-                    1, GuidanceKind.ACOUSTIC, false)
+                    1, GuidanceKind.ACOUSTIC, false),
+            // 武器栏反舰导弹：上游-1，严格锁定、1 枚反舰导弹、160t 装填、38 伤 + 35% 穿甲、0.8 格贴体近炸无隔墙溅射。
+            new WeaponCombatSpec(id("sy1_launcher"), EquipmentCategory.MISSILE_LAUNCHER,
+                    1, 1, 160, 30, MissileBallisticsMath.SY1_BASE_DAMAGE, 0.0F,
+                    MissileBallisticsMath.SY1_LAUNCH_SPEED, 0.0F, 128.0,
+                    0.25F, 0.60F, 0.0F, 0.0F,
+                    MissileBallisticsMath.SY1_ARMOR_IGNORE, MissileBallisticsMath.SY1_PROXIMITY_RADIUS,
+                    1, GuidanceKind.GUIDED, true, Optional.of(MissileSpec.SURFACE_ANTI_SHIP)),
+            // 武器栏防空导弹：MK-10，快速主动防空 + 默认关玩家级严限反导，1 枚防空导弹、100t 手动冷却、72 格上限、2.5 格近炸 24 伤。
+            new WeaponCombatSpec(id("mk10_launcher"), EquipmentCategory.MISSILE_LAUNCHER,
+                    1, 1, 100, 0, MissileBallisticsMath.MK10_AIR_DAMAGE, 0.0F,
+                    MissileBallisticsMath.MK10_LAUNCH_SPEED, 0.0F, MissileBallisticsMath.MK10_MAX_ENGAGE_RANGE,
+                    0.20F, 0.50F, 0.0F, 0.0F,
+                    0.0F, MissileBallisticsMath.MK10_PROXIMITY_RADIUS,
+                    1, GuidanceKind.GUIDED, false, Optional.of(MissileSpec.SURFACE_ANTI_AIR))
     );
 
     private static final Map<ResourceLocation, WeaponCombatSpec> BY_ID = ALL.stream()
@@ -68,6 +83,6 @@ public final class WeaponCombatCatalog {
     }
 
     public static boolean isActiveManualWeapon(@Nullable ResourceLocation equipmentId) {
-        return find(equipmentId).map(spec -> spec.isMainGun() || spec.isDepthCharge() || spec.isTorpedo()).orElse(false);
+        return find(equipmentId).map(spec -> spec.combatChannel().isActiveManualChannel()).orElse(false);
     }
 }

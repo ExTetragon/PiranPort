@@ -12,6 +12,7 @@ import com.lex0v0.piranport.item.rigging.RiggingRegion;
 import com.lex0v0.piranport.logging.ModLog;
 import com.lex0v0.piranport.network.PlayerRiggingNetworking;
 import com.lex0v0.piranport.registry.ModAttachments;
+import com.lex0v0.piranport.registry.ModDamageTypes;
 import com.lex0v0.piranport.registry.ModItems;
 import com.lex0v0.piranport.registry.ModMobEffects;
 import net.minecraft.core.particles.ParticleTypes;
@@ -24,6 +25,7 @@ import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Pose;
@@ -84,7 +86,27 @@ public final class PlayerRiggingSurvivalController {
             wearOperationalEquipmentCategory(player, data, EquipmentCategory.ARMOR, 1, now);
         }
 
+        DamageSource source = event.getSource();
+        boolean isFireDot = source.is(DamageTypes.ON_FIRE) || source.is(DamageTypes.IN_FIRE);
+        if (isFireDot) {
+            if (EquipmentSurvivalMath.shouldAutoQuickRepair(player.getHealth(), player.getMaxHealth())) {
+                data.setQuickRepairSuppressedByFire(true);
+            }
+            return;
+        }
+        if (isDirectCombatOrNavalDamage(source)) {
+            data.setQuickRepairSuppressedByFire(false);
+        }
         tryAutoQuickRepairAfterDamage(player, data, now);
+    }
+
+    private static boolean isDirectCombatOrNavalDamage(DamageSource source) {
+        return source.getEntity() != null
+                || source.is(ModDamageTypes.NAVAL_MISSILE)
+                || source.is(ModDamageTypes.NAVAL_SHELL)
+                || source.is(ModDamageTypes.NAVAL_TORPEDO)
+                || source.is(ModDamageTypes.DEPTH_CHARGE)
+                || source.is(ModDamageTypes.NAVAL_EXPLOSION);
     }
 
     // 致死拦截（HIGHEST 优先级，天然晚于原版手持图腾）：排除虚空与 /kill，严格遵循双开关连锁与 60s 冷却。
@@ -188,7 +210,13 @@ public final class PlayerRiggingSurvivalController {
         if (player.hasEffect(ModMobEffects.DAMAGE_CONTROL_REGEN) || data.damageControlRegenPulsesRemaining() > 0) {
             return false;
         }
-        if (!EquipmentSurvivalMath.shouldAutoQuickRepair(player.getHealth(), player.getMaxHealth())) return false;
+        if (!EquipmentSurvivalMath.shouldAutoQuickRepair(player.getHealth(), player.getMaxHealth())) {
+            data.setQuickRepairSuppressedByFire(false);
+            return false;
+        }
+        if (data.isQuickRepairSuppressedByFire()) {
+            return false;
+        }
 
         String sourceKind = consumeConsumable(player, data, ModItems.QUICK_REPAIR.get(),
                 true, Config.ALLOW_AUTO_QUICK_REPAIR_FROM_INVENTORY_AND_CARGO.get());
@@ -317,6 +345,9 @@ public final class PlayerRiggingSurvivalController {
         if (!hasRegenBand
                 && (data.damageControlRegenBudget() > 0.0F || data.damageControlRegenPulsesRemaining() > 0)) {
             data.clearDamageControlRegen();
+        }
+        if (data.isQuickRepairSuppressedByFire() && !player.isOnFire() && !player.isInLava()) {
+            data.setQuickRepairSuppressedByFire(false);
         }
         if (!hasRegenBand && data.transformed() && data.hasCore()) {
             tryAutoQuickRepairAfterDamage(player, data, now);

@@ -4,11 +4,15 @@ import com.lex0v0.piranport.domain.equipment.ArmorClass;
 import com.lex0v0.piranport.domain.equipment.EquipmentCategory;
 import com.lex0v0.piranport.domain.equipment.EquipmentDefinition;
 import com.lex0v0.piranport.domain.equipment.GunClass;
+import com.lex0v0.piranport.domain.equipment.MissileRole;
+import com.lex0v0.piranport.domain.equipment.MissileSpec;
 import com.lex0v0.piranport.domain.equipment.TorpedoUse;
 import com.lex0v0.piranport.domain.ship.ShipDefinition;
 import com.lex0v0.piranport.domain.ship.ShipSize;
 import com.lex0v0.piranport.domain.ship.ShipType;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -143,19 +147,25 @@ public final class RiggingFitEvaluator {
         int validMainGunCount = 0;
         int validTorpedoCount = 0;
         int validDepthChargeCount = 0;
-        int validMissileCount = 0;
+        int validAntiShipMissileCount = 0;
+        int validAntiAirMissileCount = 0;
         int maxOverstep = 0;
 
         if (weapons != null) {
+            List<SlotEntry> orderedWeapons = new ArrayList<>();
             for (SlotEntry entry : weapons) {
-                if (entry == null) continue;
+                if (entry != null) orderedWeapons.add(entry);
+            }
+            orderedWeapons.sort(Comparator.comparingInt(SlotEntry::slot));
+            for (SlotEntry entry : orderedWeapons) {
                 EquipmentDefinition def = entry.definition();
                 ModelException override = policy.check(type, def.id());
                 if (override == ModelException.FORBID) {
                     unfit.put(entry.slot(), defaultForbidReason(def.category()));
-                } else if (override != ModelException.ALLOW) {
-                    SlotUnfitReason reason = evaluateWeaponSlot(type, def,
-                            validMainGunCount, validTorpedoCount, validDepthChargeCount, validMissileCount);
+                } else {
+                    SlotUnfitReason reason = override == ModelException.ALLOW ? null
+                            : evaluateWeaponSlot(type, def, validMainGunCount, validTorpedoCount,
+                                    validDepthChargeCount, validAntiShipMissileCount, validAntiAirMissileCount);
                     if (reason != null) {
                         unfit.put(entry.slot(), reason);
                     } else {
@@ -163,7 +173,14 @@ public final class RiggingFitEvaluator {
                             case MAIN_GUN -> validMainGunCount++;
                             case TORPEDO_LAUNCHER -> validTorpedoCount++;
                             case DEPTH_CHARGE_PROJECTOR -> validDepthChargeCount++;
-                            case MISSILE_LAUNCHER -> validMissileCount++;
+                            case MISSILE_LAUNCHER -> {
+                                MissileSpec ms = def.missileSpec().orElse(MissileSpec.SURFACE_ANTI_SHIP);
+                                if (ms.isAntiAir()) {
+                                    validAntiAirMissileCount++;
+                                } else {
+                                    validAntiShipMissileCount++;
+                                }
+                            }
                             default -> {}
                         }
                     }
@@ -203,7 +220,8 @@ public final class RiggingFitEvaluator {
 
     private static @Nullable SlotUnfitReason evaluateWeaponSlot(ShipType type, EquipmentDefinition def,
                                                                 int mainGuns, int torpedoes,
-                                                                int depthCharges, int missiles) {
+                                                                int depthCharges,
+                                                                int antiShipMissiles, int antiAirMissiles) {
         EquipmentCategory cat = def.category();
         if (cat == EquipmentCategory.MAIN_GUN) {
             GunClass gun = def.gunClass().orElse(GunClass.SMALL);
@@ -245,9 +263,15 @@ public final class RiggingFitEvaluator {
             return null;
         }
         if (cat == EquipmentCategory.MISSILE_LAUNCHER) {
-            if (type == ShipType.SUBMARINE) return SlotUnfitReason.MISSILE_FORBIDDEN;
-            if ((type == ShipType.AIRCRAFT_CARRIER || type == ShipType.LIGHT_AIRCRAFT_CARRIER) && missiles >= 1) {
-                return SlotUnfitReason.MISSILE_LIMIT_EXCEEDED;
+            MissileSpec missileSpec = def.missileSpec().orElse(MissileSpec.SURFACE_ANTI_SHIP);
+            if (type == ShipType.SUBMARINE) {
+                return missileSpec.submarineCapable() ? null : SlotUnfitReason.MISSILE_FORBIDDEN;
+            }
+            if (type == ShipType.AIRCRAFT_CARRIER || type == ShipType.LIGHT_AIRCRAFT_CARRIER) {
+                int usedForRole = missileSpec.role() == MissileRole.ANTI_AIR ? antiAirMissiles : antiShipMissiles;
+                if (usedForRole >= 1) {
+                    return SlotUnfitReason.MISSILE_LIMIT_EXCEEDED;
+                }
             }
             return null;
         }

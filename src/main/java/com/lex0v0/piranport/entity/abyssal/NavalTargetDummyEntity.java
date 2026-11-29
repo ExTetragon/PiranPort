@@ -56,15 +56,21 @@ public final class NavalTargetDummyEntity extends AbstractNavalSurfaceEntity {
     // 按射手 UUID 隔离的瞬态伤害统计（服务端权威，切换预设时清空）。
     private final Map<UUID, ShooterStats> statsByShooter = new HashMap<>();
 
-    private enum DamageBucket { HE_EXPLOSION, AP_SHELL, TORPEDO, OTHER }
+    private enum DamageBucket { HE_EXPLOSION, AP_SHELL, TORPEDO, MISSILE, OTHER }
 
     private record HitRecord(long tick, float damage, DamageBucket bucket) {}
 
     public record StatsSummary(int burstHits, float burstDamage, int windowHits, float windowDamage,
-                               float windowDps, float heDamage, float apDamage, float torpedoDamage, float otherDamage) {
+                               float windowDps, float heDamage, float apDamage, float torpedoDamage,
+                               float missileDamage, float otherDamage) {
+        public StatsSummary(int burstHits, float burstDamage, int windowHits, float windowDamage,
+                            float windowDps, float heDamage, float apDamage, float torpedoDamage, float otherDamage) {
+            this(burstHits, burstDamage, windowHits, windowDamage, windowDps, heDamage, apDamage, torpedoDamage, 0.0F, otherDamage);
+        }
+
         public StatsSummary(int burstHits, float burstDamage, int windowHits, float windowDamage,
                             float windowDps, float heDamage, float apDamage, float otherDamage) {
-            this(burstHits, burstDamage, windowHits, windowDamage, windowDps, heDamage, apDamage, 0.0F, otherDamage);
+            this(burstHits, burstDamage, windowHits, windowDamage, windowDps, heDamage, apDamage, 0.0F, 0.0F, otherDamage);
         }
     }
 
@@ -98,6 +104,7 @@ public final class NavalTargetDummyEntity extends AbstractNavalSurfaceEntity {
             float he = 0.0F;
             float ap = 0.0F;
             float torpedo = 0.0F;
+            float missile = 0.0F;
             float other = 0.0F;
             for (HitRecord rec : window) {
                 total += rec.damage();
@@ -105,6 +112,7 @@ public final class NavalTargetDummyEntity extends AbstractNavalSurfaceEntity {
                     case HE_EXPLOSION -> he += rec.damage();
                     case AP_SHELL -> ap += rec.damage();
                     case TORPEDO -> torpedo += rec.damage();
+                    case MISSILE -> missile += rec.damage();
                     case OTHER -> other += rec.damage();
                 }
             }
@@ -118,7 +126,7 @@ public final class NavalTargetDummyEntity extends AbstractNavalSurfaceEntity {
             float dps = window.isEmpty() ? 0.0F : total / spanSec;
             int activeBurstHits = (burstLastHitTick != Long.MIN_VALUE && now - burstLastHitTick <= BURST_SILENCE_TICKS) ? burstHits : 0;
             float activeBurstDmg = activeBurstHits > 0 ? burstDamage : 0.0F;
-            return new StatsSummary(activeBurstHits, activeBurstDmg, window.size(), total, dps, he, ap, torpedo, other);
+            return new StatsSummary(activeBurstHits, activeBurstDmg, window.size(), total, dps, he, ap, torpedo, missile, other);
         }
     }
 
@@ -210,8 +218,13 @@ public final class NavalTargetDummyEntity extends AbstractNavalSurfaceEntity {
 
     public static void revokeDeployment(ServerPlayer owner, UUID dummyId) {
         for (ServerLevel level : owner.serverLevel().getServer().getAllLevels()) {
-            if (level.getEntity(dummyId) instanceof NavalTargetDummyEntity dummy && owner.getUUID().equals(dummy.ownerUuid)) {
+            Entity existing = level.getEntity(dummyId);
+            if (existing instanceof NavalTargetDummyEntity dummy && owner.getUUID().equals(dummy.ownerUuid)) {
                 dummy.discard();
+                return;
+            }
+            if (existing instanceof AerialTargetDummyEntity airDummy && owner.getUUID().equals(airDummy.ownerUuid())) {
+                airDummy.discard();
                 return;
             }
         }
@@ -317,7 +330,8 @@ public final class NavalTargetDummyEntity extends AbstractNavalSurfaceEntity {
 
     @Override
     public boolean skipAttackInteraction(Entity attacker) {
-        if (attacker instanceof ServerPlayer sp && sp.isShiftKeyDown() && sp.getMainHandItem().isEmpty()) {
+        if (attacker instanceof ServerPlayer sp && sp.isShiftKeyDown()
+                && (sp.getMainHandItem().isEmpty() || sp.getMainHandItem().is(ModItems.NAVAL_TARGET_BUOY.get()))) {
             return tryReclaim(sp);
         }
         return false;
@@ -332,6 +346,9 @@ public final class NavalTargetDummyEntity extends AbstractNavalSurfaceEntity {
             return true;
         }
         reclaimed = true;
+        if (getUUID().equals(PlayerRiggingRules.activeTargetDummy(player))) {
+            PlayerRiggingRules.setActiveTargetDummy(player, null);
+        }
         discard();
         if (!player.isCreative()) {
             ItemStack buoy = new ItemStack(ModItems.NAVAL_TARGET_BUOY.get());
@@ -358,9 +375,9 @@ public final class NavalTargetDummyEntity extends AbstractNavalSurfaceEntity {
                         "message.piranport.target_dummy.summary_total",
                         format1(summary.windowDamage()), summary.windowHits(), format1(summary.windowDps())), false);
                 sp.displayClientMessage(Component.translatable(
-                        "message.piranport.target_dummy.summary_breakdown_torpedo",
+                        "message.piranport.target_dummy.summary_breakdown_missile",
                         format1(summary.heDamage()), format1(summary.apDamage()),
-                        format1(summary.torpedoDamage()), format1(summary.otherDamage())), false);
+                        format1(summary.torpedoDamage()), format1(summary.missileDamage()), format1(summary.otherDamage())), false);
                 return InteractionResult.SUCCESS;
             }
             return InteractionResult.PASS;
@@ -391,6 +408,7 @@ public final class NavalTargetDummyEntity extends AbstractNavalSurfaceEntity {
         if (source.is(ModDamageTypes.NAVAL_EXPLOSION)) return DamageBucket.HE_EXPLOSION;
         if (source.is(ModDamageTypes.NAVAL_SHELL)) return DamageBucket.AP_SHELL;
         if (source.is(ModDamageTypes.NAVAL_TORPEDO)) return DamageBucket.TORPEDO;
+        if (source.is(ModDamageTypes.NAVAL_MISSILE)) return DamageBucket.MISSILE;
         return DamageBucket.OTHER;
     }
 

@@ -1,5 +1,6 @@
 package com.lex0v0.piranport.menu;
 
+import com.lex0v0.piranport.attachment.PlayerRiggingCombatController;
 import com.lex0v0.piranport.attachment.PlayerRiggingData;
 import com.lex0v0.piranport.attachment.PlayerRiggingRules;
 import com.lex0v0.piranport.attachment.PlayerRiggingSummary;
@@ -316,6 +317,12 @@ public final class RiggingMenu extends AbstractContainerMenu {
             case RiggingMenuActionPayload.ACTION_SET_TRANSFORM -> {
                 if (rejectStaleRevision(serverPlayer, payload.revision())) return;
                 RiggingTransformRules.requestTransform(serverPlayer, payload.flag());
+                pushStateAndBroadcast(serverPlayer, false);
+            }
+            case RiggingMenuActionPayload.ACTION_TOGGLE_MISSILE_GUARD -> {
+                if (rejectStaleRevision(serverPlayer, payload.revision())) return;
+                PlayerRiggingCombatController.toggleMissileAutoGuardFromMenu(serverPlayer);
+                refreshServerControlState();
                 pushStateAndBroadcast(serverPlayer, false);
             }
             default -> {}

@@ -1,10 +1,9 @@
 package com.lex0v0.piranport.entity.projectile;
 
 import com.lex0v0.piranport.Config;
-import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.attachment.PlayerRiggingSurvivalController;
-import com.lex0v0.piranport.attachment.SensorContactTracker;
 import com.lex0v0.piranport.domain.combat.TorpedoBallisticsMath;
+import com.lex0v0.piranport.entity.abyssal.AerialTargetDummyEntity;
 import com.lex0v0.piranport.entity.abyssal.NavalTargetDummyEntity;
 import com.lex0v0.piranport.network.PlayerRiggingNetworking;
 import com.lex0v0.piranport.network.payload.RiggingHitFeedbackPayload;
@@ -23,6 +22,13 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.CombatRules;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.ambient.AmbientCreature;
+import net.minecraft.world.entity.ambient.Bat;
+import net.minecraft.world.entity.animal.Animal;
+import net.minecraft.world.entity.animal.Bee;
+import net.minecraft.world.entity.animal.Parrot;
+import net.minecraft.world.entity.animal.WaterAnimal;
+import net.minecraft.world.entity.animal.allay.Allay;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ClipContext;
@@ -227,6 +233,7 @@ public final class NavalCombatDamage {
     public static boolean isProtectedFromSecondaryFire(Entity target, @Nullable Entity shooter) {
         return target instanceof Player
                 || target instanceof NavalTargetDummyEntity
+                || target instanceof AerialTargetDummyEntity
                 || target instanceof NavalTorpedoEntity
                 || target instanceof AbstractVillager
                 || target instanceof IronGolem
@@ -234,11 +241,151 @@ public final class NavalCombatDamage {
                 || isUnprovokedNeutral(target, shooter);
     }
 
-    // 鱼雷统一目标策略（覆盖直击、显式声自导、无锁搜捕、0.9 格近炸与水下溅射）：严格排除自身 UUID、同队玩家（即使开启 friendlyFire）、村民、铁傀儡、已驯服宠物、中立/被动生物与未主动锁定演习标靶。
+    public enum AirTargetContext {
+        SY1_SURFACE_LOCK,
+        MK10_MANUAL,
+        MK10_AUTO_INTERCEPT,
+        CAP_INTERCEPT,
+        EXERCISE
+    }
+
+    public static boolean areSegmentMarginChunksLoaded(ServerLevel level, Vec3 a, Vec3 b, double margin) {
+        int minCx = Mth.floor(Math.min(a.x, b.x) - margin) >> 4;
+        int maxCx = Mth.floor(Math.max(a.x, b.x) + margin) >> 4;
+        int minCz = Mth.floor(Math.min(a.z, b.z) - margin) >> 4;
+        int maxCz = Mth.floor(Math.max(a.z, b.z) + margin) >> 4;
+        var source = level.getChunkSource();
+        for (int cx = minCx; cx <= maxCx; cx++) {
+            for (int cz = minCz; cz <= maxCz; cz++) {
+                if (source.getChunkNow(cx, cz) == null) return false;
+            }
+        }
+        return true;
+    }
+
+    public static boolean isEligiblePvpPlayer(@Nullable ServerPlayer shooterSp, Player targetPlayer) {
+        if (shooterSp == null || !(targetPlayer instanceof ServerPlayer targetSp)) return false;
+        if (targetSp == shooterSp || targetSp.isCreative() || targetSp.isSpectator()) return false;
+        if (targetSp.getTeam() != null && targetSp.getTeam() == shooterSp.getTeam()) return false;
+        if (shooterSp.isAlliedTo(targetSp)) return false;
+        var server = targetSp.getServer();
+        return server != null && server.isPvpAllowed() && shooterSp.canHarmPlayer(targetSp);
+    }
+
+    public static boolean isMissileHostileTo(NavalMissileEntity missile, @Nullable Entity observer) {
+        if (missile == null || missile.isTerminated() || observer == null) return false;
+        if (missile.isHostile()) {
+            return !observer.getType().is(ModDamageTypes.ABYSSAL_ENTITIES);
+        }
+        UUID missileOwnerUuid = missile.ownerUuid();
+        if (missileOwnerUuid != null && missileOwnerUuid.equals(observer.getUUID())) return false;
+        Entity owner = missile.getOwner();
+        if (owner == null && missileOwnerUuid != null && missile.level() instanceof ServerLevel sl) {
+            owner = sl.getEntity(missileOwnerUuid);
+        }
+        if (observer instanceof ServerPlayer obsSp && owner instanceof ServerPlayer shooterSp) {
+            return isEligiblePvpPlayer(shooterSp, obsSp);
+        }
+        if (observer.getType().is(ModDamageTypes.ABYSSAL_ENTITIES)) {
+            return owner instanceof Player;
+        }
+        return false;
+    }
+
+    // 统一空域目标资格过滤网：彻底隔离 #piranport:aerial 中的蜜蜂/蝙蝠/鹦鹉/悦灵与未显式锁定空靶。
+    public static boolean isValidCombatAirTarget(Entity target, @Nullable Entity observer,
+                                                 @Nullable UUID explicitLockUuid, AirTargetContext context) {
+        if (target == null || !target.isAlive() || target.isSpectator()) return false;
+        if (observer != null && (target.getUUID().equals(observer.getUUID()) || observer.isAlliedTo(target))) {
+            return false;
+        }
+
+        if (target instanceof NavalMissileEntity missile) {
+            return switch (context) {
+                case MK10_AUTO_INTERCEPT -> missile.canBeAutoInterceptedBy(observer);
+                case MK10_MANUAL, EXERCISE -> missile.isAntiShip() && missile.canBeAutoInterceptedBy(observer);
+                case SY1_SURFACE_LOCK, CAP_INTERCEPT -> false;
+            };
+        }
+        if (context == AirTargetContext.MK10_AUTO_INTERCEPT) return false;
+
+        if (target instanceof AerialTargetDummyEntity) {
+            return context != AirTargetContext.SY1_SURFACE_LOCK
+                    && explicitLockUuid != null && target.getUUID().equals(explicitLockUuid);
+        }
+        if (target instanceof NavalTargetDummyEntity) {
+            return context == AirTargetContext.SY1_SURFACE_LOCK
+                    && explicitLockUuid != null && target.getUUID().equals(explicitLockUuid);
+        }
+        if (!(target instanceof LivingEntity living)) return false;
+        if (target instanceof Bee || target instanceof Bat || target instanceof Parrot || target instanceof Allay) {
+            return false;
+        }
+        if (target instanceof AbstractVillager || target instanceof IronGolem) return false;
+        if (target instanceof OwnableEntity ownable && ownable.getOwnerUUID() != null) return false;
+        if (isUnprovokedNeutral(target, observer) || isFriendlyOrImmune(target, observer, false)) return false;
+
+        if (target instanceof Player targetPlayer) {
+            if (!(observer instanceof ServerPlayer shooterSp) || !isEligiblePvpPlayer(shooterSp, targetPlayer)) {
+                return false;
+            }
+            if (context == AirTargetContext.SY1_SURFACE_LOCK) return true;
+            return !targetPlayer.onGround() && !targetPlayer.isInWater();
+        }
+        if (context == AirTargetContext.SY1_SURFACE_LOCK) {
+            return target instanceof Enemy || (target instanceof Mob mob && isMobTargeting(mob, observer));
+        }
+        if (living.isInWater() || !(target instanceof Enemy)) return false;
+        if (target.getType().is(ModDamageTypes.AERIAL_TARGETS)) {
+            return true;
+        }
+        if (living.onGround()) return false;
+        if (living.level() instanceof ServerLevel sl
+                && !areSegmentMarginChunksLoaded(sl, living.position(), living.position().add(0.0, -1.25, 0.0), 1.0)) {
+            return false;
+        }
+        return living.level().noCollision(living, living.getBoundingBox().move(0.0, -1.25, 0.0));
+    }
+
+    // 反舰导弹在轨实体直撞/近炸白名单：隔离友军/同队、已授权外空靶/被动物种，敌对反舰弹仅命中玩家或非被动实体。
+    public static boolean isValidAntiShipMissileImpactTarget(Entity target, @Nullable Entity owner,
+                                                             @Nullable UUID authorizedDummyUuid, boolean hostile) {
+        if (target == null || !target.isAlive() || target.isSpectator()) return false;
+        if (target instanceof NavalMissileEntity || target instanceof NavalTorpedoEntity
+                || target instanceof AerialTargetDummyEntity) {
+            return false;
+        }
+        if (owner != null && (target.getUUID().equals(owner.getUUID()) || owner.isAlliedTo(target))) {
+            return false;
+        }
+        if (target instanceof NavalTargetDummyEntity) {
+            return !hostile && authorizedDummyUuid != null && target.getUUID().equals(authorizedDummyUuid);
+        }
+        if (!(target instanceof LivingEntity)) return false;
+        if (target instanceof AbstractVillager || target instanceof IronGolem
+                || target instanceof Bee || target instanceof Bat || target instanceof Parrot || target instanceof Allay) {
+            return false;
+        }
+        if (target instanceof OwnableEntity ownable && ownable.getOwnerUUID() != null) return false;
+        if (isFriendlyOrImmune(target, owner, hostile)) return false;
+        if (hostile) {
+            if (target instanceof Player targetPlayer) {
+                return !targetPlayer.isCreative() && !targetPlayer.isSpectator();
+            }
+            return !(target instanceof Animal || target instanceof WaterAnimal || target instanceof AmbientCreature);
+        }
+        if (isUnprovokedNeutral(target, owner)) return false;
+        if (target instanceof Player targetPlayer) {
+            return owner instanceof ServerPlayer shooterSp && isEligiblePvpPlayer(shooterSp, targetPlayer);
+        }
+        return target instanceof Enemy || (target instanceof Mob mob && isMobTargeting(mob, owner));
+    }
+
     public static boolean isEligibleTorpedoTarget(Entity target, @Nullable Entity owner,
                                                   @Nullable UUID explicitLockUuid, boolean lockedWasExplicit) {
         if (target == null || !target.isAlive() || target.isSpectator()) return false;
-        if (target instanceof NavalTorpedoEntity) return false;
+        if (target instanceof NavalTorpedoEntity || target instanceof NavalMissileEntity
+                || target instanceof AerialTargetDummyEntity) return false;
         if (owner != null && target.getUUID().equals(owner.getUUID())) return false;
         if (target instanceof AbstractVillager || target instanceof IronGolem) return false;
         if (target instanceof OwnableEntity ownable && ownable.getOwnerUUID() != null) return false;
@@ -246,14 +393,7 @@ public final class NavalCombatDamage {
             return lockedWasExplicit && explicitLockUuid != null && target.getUUID().equals(explicitLockUuid);
         }
         if (target instanceof Player targetPlayer) {
-            if (!(targetPlayer instanceof ServerPlayer targetSp) || !(owner instanceof ServerPlayer shooterSp)) {
-                return false;
-            }
-            if (targetSp.isCreative() || targetSp.isSpectator()) return false;
-            if (targetSp.getTeam() != null && targetSp.getTeam() == shooterSp.getTeam()) return false;
-            if (shooterSp.isAlliedTo(targetSp)) return false;
-            var server = targetSp.getServer();
-            return server != null && server.isPvpAllowed() && shooterSp.canHarmPlayer(targetSp);
+            return owner instanceof ServerPlayer shooterSp && isEligiblePvpPlayer(shooterSp, targetPlayer);
         }
         if (isFriendlyOrImmune(target, owner)) return false;
         if (target.getType().is(ModDamageTypes.SENSOR_IGNORED_ENTITIES)) return false;
@@ -266,15 +406,20 @@ public final class NavalCombatDamage {
 
     // 保留真正的线段与碰撞箱交点；原版此路径的实体命中默认用实体坐标。
     static HitResult traceImpact(Entity projectile, Predicate<Entity> canHit) {
-        Vec3 start = projectile.position();
-        Vec3 motion = projectile.getDeltaMovement();
+        return traceImpactSegment(projectile, projectile.position(), projectile.getDeltaMovement(), canHit);
+    }
+
+    public static HitResult traceImpactSegment(Entity projectile, Vec3 start, Vec3 motion, Predicate<Entity> canHit) {
         HitResult block = projectile.level().clip(new ClipContext(
                 start, start.add(motion), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, projectile));
         Vec3 end = block.getLocation();
         HitResult first = block;
         double nearest = start.distanceToSqr(end);
-        for (Entity target : projectile.level().getEntities(projectile,
-                projectile.getBoundingBox().expandTowards(motion).inflate(1.0), canHit)) {
+        AABB sweptBox = projectile.getBoundingBox()
+                .move(start.subtract(projectile.position()))
+                .expandTowards(motion)
+                .inflate(1.0);
+        for (Entity target : projectile.level().getEntities(projectile, sweptBox, canHit)) {
             AABB hitbox = target.getBoundingBox();
             Vec3 point = hitbox.contains(start) ? start : hitbox.clip(start, end).orElse(null);
             if (point == null) continue;
@@ -287,8 +432,11 @@ public final class NavalCombatDamage {
         return first;
     }
 
-    static boolean isWaterAt(Level level, Vec3 point) {
+    public static boolean isWaterAt(Level level, Vec3 point) {
         BlockPos pos = BlockPos.containing(point);
+        if (level instanceof ServerLevel sl && sl.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4) == null) {
+            return false;
+        }
         var fluid = level.getFluidState(pos);
         return fluid.is(FluidTags.WATER) && point.y < pos.getY() + fluid.getHeight(level, pos);
     }
@@ -323,12 +471,25 @@ public final class NavalCombatDamage {
         return Math.sqrt(dx * dx + dy * dy + dz * dz);
     }
 
+    // 检查两点之间是否存在实心方块遮挡（严格校验线段包络区块已加载，绝不触发同步强载）。
+    public static boolean hasClearBlockLine(Level level, Entity direct, Vec3 origin, Vec3 target) {
+        if (level instanceof ServerLevel sl && !areSegmentMarginChunksLoaded(sl, origin, target, 0.25)) {
+            return false;
+        }
+        HitResult clip = level.clip(new ClipContext(
+                origin, target, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, direct));
+        return clip.getType() != HitResult.Type.BLOCK;
+    }
+
     // 检查爆心到目标质心之间是否存在实心方块遮挡（沿射线微推 0.1 格离开碰撞表面，防开阔地面误判自遮挡）。
     public static boolean hasClearBlastLine(Level level, Entity direct, Vec3 origin, Entity target) {
         Vec3 center = target.getBoundingBox().getCenter();
         Vec3 delta = center.subtract(origin);
         double distSqr = delta.lengthSqr();
         if (distSqr < 0.25) return true;
+        if (level instanceof ServerLevel sl && !areSegmentMarginChunksLoaded(sl, origin, center, 0.25)) {
+            return false;
+        }
         Vec3 start = origin.add(delta.scale(0.1 / Math.sqrt(distSqr)));
         HitResult clip = level.clip(new ClipContext(
                 start, center, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, direct));
@@ -338,10 +499,26 @@ public final class NavalCombatDamage {
     // 结算 AP 穿甲直击：仅将 (target, source, armorIgnore) 压栈供本次 DamageContainer 消费，零共享属性改动。
     public static boolean hurtWithArmorPenetration(Level level, Entity direct, @Nullable Entity shooter,
                                                    Entity target, float damage, float armorIgnore) {
-        if (isFriendlyOrImmune(target, shooter)) return false;
-        float finalDmg = applyCombatMultiplier(shooter, target, damage, false);
+        return hurtWithCustomArmorPenetration(level, direct, shooter, target, damage, armorIgnore,
+                ModDamageTypes.NAVAL_SHELL, false, RiggingHitFeedbackPayload.HIT_AP_PENETRATION);
+    }
+
+    // 结算导弹直击/近炸命中：严格使用 NAVAL_MISSILE 独立伤害类型，并同时应用 PVP/PVE 倍率与抗冲击层穿透。
+    public static boolean hurtWithMissileDirect(Level level, Entity direct, @Nullable Entity shooter,
+                                                Entity target, float damage, float armorIgnore, boolean hostile) {
+        return hurtWithCustomArmorPenetration(level, direct, shooter, target, damage, armorIgnore,
+                ModDamageTypes.NAVAL_MISSILE, hostile,
+                armorIgnore > 0.001F ? RiggingHitFeedbackPayload.HIT_AP_PENETRATION : RiggingHitFeedbackPayload.HIT_NORMAL);
+    }
+
+    private static boolean hurtWithCustomArmorPenetration(Level level, Entity direct, @Nullable Entity shooter,
+                                                          Entity target, float damage, float armorIgnore,
+                                                          ResourceKey<DamageType> damageType, boolean hostile,
+                                                          byte hitFeedbackKind) {
+        if (isFriendlyOrImmune(target, shooter, hostile)) return false;
+        float finalDmg = applyCombatMultiplier(shooter, target, damage, hostile);
         if (finalDmg <= 0.0F) return false;
-        DamageSource source = ModDamageTypes.source(level, ModDamageTypes.NAVAL_SHELL, direct, shooter);
+        DamageSource source = ModDamageTypes.source(level, damageType, direct, shooter);
 
         boolean hit;
         if (target instanceof LivingEntity living && armorIgnore > 0.001F) {
@@ -357,12 +534,32 @@ public final class NavalCombatDamage {
         } else {
             hit = target.hurt(source, finalDmg);
         }
-        if (hit && shooter instanceof ServerPlayer serverShooter) {
+        if (!hostile && hit && shooter instanceof ServerPlayer serverShooter) {
             boolean killed = target instanceof LivingEntity living && living.isDeadOrDying();
-            byte kind = killed ? RiggingHitFeedbackPayload.HIT_KILL : RiggingHitFeedbackPayload.HIT_AP_PENETRATION;
+            byte kind = killed ? RiggingHitFeedbackPayload.HIT_KILL : hitFeedbackKind;
             PlayerRiggingNetworking.sendHitFeedback(serverShooter, kind, finalDmg);
         }
         return hit;
+    }
+
+    // 反舰导弹可选地形破坏：由发射瞬间冻结开关或 Config 控制，且严禁用于被拦截销毁的导弹。
+    public static void triggerOptionalMissileTerrainExplosion(Level level, Entity direct, @Nullable Entity shooter,
+                                                              Vec3 center, float radius) {
+        triggerOptionalMissileTerrainExplosion(level, direct, shooter, center, radius,
+                Config.ANTI_SHIP_MISSILE_TERRAIN_DESTRUCTION.get());
+    }
+
+    public static void triggerOptionalMissileTerrainExplosion(Level level, Entity direct, @Nullable Entity shooter,
+                                                              Vec3 center, float radius, boolean allowTerrainDestruction) {
+        if (!allowTerrainDestruction
+                || !net.neoforged.neoforge.event.EventHooks.canEntityGrief(level, shooter != null ? shooter : direct)) return;
+        float blockPower = Math.clamp(radius * 0.55F, 0.8F, 2.2F);
+        if (level instanceof ServerLevel sl && !areChunksLoadedAround(sl, center, Mth.ceil(blockPower * 2.0F) + 2)) {
+            return;
+        }
+        DamageSource source = ModDamageTypes.source(level, ModDamageTypes.NAVAL_EXPLOSION, direct, shooter);
+        level.explode(direct, source, BLOCK_ONLY_CALCULATOR, center.x, center.y, center.z,
+                blockPower, false, Level.ExplosionInteraction.TNT);
     }
 
     // 结算鱼雷直击/水下近炸命中：现实水下爆破模型（50% 原版护甲穿透 + 50% 抗冲击层穿透），仅在实际扣血 > 0 且本击未触发损管免死时施加 1 级进水。

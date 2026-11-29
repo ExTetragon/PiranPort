@@ -7,7 +7,9 @@ import com.lex0v0.piranport.client.gui.screens.DevelopmentFactoryScreen;
 import com.lex0v0.piranport.client.gui.screens.RiggingScreen;
 import com.lex0v0.piranport.client.gui.screens.ShipyardScreen;
 import com.lex0v0.piranport.client.render.abyssal.AbyssalShipEntityRenderer;
+import com.lex0v0.piranport.client.render.abyssal.AerialTargetDummyRenderer;
 import com.lex0v0.piranport.client.render.projectile.DepthChargeRenderer;
+import com.lex0v0.piranport.client.render.projectile.NavalMissileRenderer;
 import com.lex0v0.piranport.client.render.projectile.NavalShellRenderer;
 import com.lex0v0.piranport.client.render.projectile.NavalTorpedoRenderer;
 import com.lex0v0.piranport.client.render.rigging.ConditionalCapeLayer;
@@ -71,6 +73,8 @@ public final class ModClientEvents {
             "key.piranport.lock_target", KeyConflictContext.IN_GAME, InputConstants.Type.MOUSE, GLFW.GLFW_MOUSE_BUTTON_MIDDLE, "key.categories.piranport");
     public static final KeyMapping TOGGLE_SENTRY_KEY = new KeyMapping(
             "key.piranport.toggle_sentry", KeyConflictContext.IN_GAME, InputConstants.UNKNOWN, "key.categories.piranport");
+    public static final KeyMapping TOGGLE_MISSILE_GUARD_KEY = new KeyMapping(
+            "key.piranport.toggle_missile_guard", KeyConflictContext.IN_GAME, InputConstants.UNKNOWN, "key.categories.piranport");
     // 潜艇水下六方向全部可自由改绑键位：下潜默认 X（绝不撞 Shift+左键），其余五向默认 UNKNOWN 自动跟随原版移动/跳跃键、改绑后优先读专属键。
     public static final KeyMapping SUB_FORWARD_KEY = new KeyMapping(
             "key.piranport.sub_forward", KeyConflictContext.IN_GAME, InputConstants.UNKNOWN, "key.categories.piranport.submarine");
@@ -128,7 +132,9 @@ public final class ModClientEvents {
         event.registerEntityRenderer(ModEntityTypes.NAVAL_SHELL.get(), NavalShellRenderer::new);
         event.registerEntityRenderer(ModEntityTypes.DEPTH_CHARGE.get(), DepthChargeRenderer::new);
         event.registerEntityRenderer(ModEntityTypes.NAVAL_TORPEDO.get(), NavalTorpedoRenderer::new);
+        event.registerEntityRenderer(ModEntityTypes.NAVAL_MISSILE.get(), NavalMissileRenderer::new);
         event.registerEntityRenderer(ModEntityTypes.NAVAL_TARGET_DUMMY.get(), AbyssalShipEntityRenderer::targetDummy);
+        event.registerEntityRenderer(ModEntityTypes.AERIAL_TARGET_DUMMY.get(), AerialTargetDummyRenderer::new);
         event.registerEntityRenderer(ModEntityTypes.ABYSSAL_CRUISER.get(), AbyssalShipEntityRenderer::abyssalCruiser);
     }
 
@@ -171,6 +177,7 @@ public final class ModClientEvents {
         event.register(TOGGLE_FIRE_MODE_KEY);
         event.register(LOCK_TARGET_KEY);
         event.register(TOGGLE_SENTRY_KEY);
+        event.register(TOGGLE_MISSILE_GUARD_KEY);
         event.register(SUB_FORWARD_KEY);
         event.register(SUB_BACK_KEY);
         event.register(SUB_LEFT_KEY);
