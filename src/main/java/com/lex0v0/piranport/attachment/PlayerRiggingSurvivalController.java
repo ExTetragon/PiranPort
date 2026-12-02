@@ -85,28 +85,6 @@ public final class PlayerRiggingSurvivalController {
                 && event.getOriginalDamage() >= EquipmentSurvivalMath.NAVAL_MITIGATION_MIN_DAMAGE) {
             wearOperationalEquipmentCategory(player, data, EquipmentCategory.ARMOR, 1, now);
         }
-
-        DamageSource source = event.getSource();
-        boolean isFireDot = source.is(DamageTypes.ON_FIRE) || source.is(DamageTypes.IN_FIRE);
-        if (isFireDot) {
-            if (EquipmentSurvivalMath.shouldAutoQuickRepair(player.getHealth(), player.getMaxHealth())) {
-                data.setQuickRepairSuppressedByFire(true);
-            }
-            return;
-        }
-        if (isDirectCombatOrNavalDamage(source)) {
-            data.setQuickRepairSuppressedByFire(false);
-        }
-        tryAutoQuickRepairAfterDamage(player, data, now);
-    }
-
-    private static boolean isDirectCombatOrNavalDamage(DamageSource source) {
-        return source.getEntity() != null
-                || source.is(ModDamageTypes.NAVAL_MISSILE)
-                || source.is(ModDamageTypes.NAVAL_SHELL)
-                || source.is(ModDamageTypes.NAVAL_TORPEDO)
-                || source.is(ModDamageTypes.DEPTH_CHARGE)
-                || source.is(ModDamageTypes.NAVAL_EXPLOSION);
     }
 
     // 致死拦截（HIGHEST 优先级，天然晚于原版手持图腾）：排除虚空与 /kill，严格遵循双开关连锁与 60s 冷却。
@@ -200,21 +178,17 @@ public final class PlayerRiggingSurvivalController {
         return true;
     }
 
-    // 变身态自动快修：受击后触发，10 tick 损管短保护期与共享冷却期内静默跳过。
-    public static boolean tryAutoQuickRepairAfterDamage(ServerPlayer player, PlayerRiggingData data, long now) {
+    // 变身态自动快修（纯血量阈值轮询，不绑定受击事件）：只要当前血量未达使用阈值上限且不在损管保护/抢修带/冷却期内即自动使用。
+    public static boolean tryAutoQuickRepair(ServerPlayer player, PlayerRiggingData data, long now) {
         if (!data.transformed() || !data.hasCore() || !player.isAlive() || player.isDeadOrDying() || player.isSpectator()) {
             return false;
         }
         if (data.damageControlShieldEndTick() > now || data.quickRepairCooldownEndTick() > now) return false;
-        // 损管抢修带（10s 免费回血）生效期间静默跳过自动快修（含受击回调与每刻巡检双入口），避免白耗快修。
+        // 损管抢修带（10s 免费回血）生效期间静默跳过自动快修，避免白耗快修。
         if (player.hasEffect(ModMobEffects.DAMAGE_CONTROL_REGEN) || data.damageControlRegenPulsesRemaining() > 0) {
             return false;
         }
         if (!EquipmentSurvivalMath.shouldAutoQuickRepair(player.getHealth(), player.getMaxHealth())) {
-            data.setQuickRepairSuppressedByFire(false);
-            return false;
-        }
-        if (data.isQuickRepairSuppressedByFire()) {
             return false;
         }
 
@@ -346,11 +320,8 @@ public final class PlayerRiggingSurvivalController {
                 && (data.damageControlRegenBudget() > 0.0F || data.damageControlRegenPulsesRemaining() > 0)) {
             data.clearDamageControlRegen();
         }
-        if (data.isQuickRepairSuppressedByFire() && !player.isOnFire() && !player.isInLava()) {
-            data.setQuickRepairSuppressedByFire(false);
-        }
         if (!hasRegenBand && data.transformed() && data.hasCore()) {
-            tryAutoQuickRepairAfterDamage(player, data, now);
+            tryAutoQuickRepair(player, data, now);
         }
     }
 

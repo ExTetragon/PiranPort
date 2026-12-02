@@ -31,7 +31,7 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 // 玩家舰装分级同步注册与推送：节流窗口内记待发并到期冲刷，外观广播逐追踪者校验接收通道。
 @EventBusSubscriber(modid = PiranPort.MODID)
 public final class PlayerRiggingNetworking {
-    public static final String PROTOCOL_VERSION = "10";
+    public static final String PROTOCOL_VERSION = "11";
     public static final long SELF_SUMMARY_THROTTLE_TICKS = 5L;
     private static final Map<UUID, Long> LAST_THROTTLED_SYNC = new ConcurrentHashMap<>();
     private static final Set<UUID> PENDING_SELF_SYNC = ConcurrentHashMap.newKeySet();
@@ -74,6 +74,7 @@ public final class PlayerRiggingNetworking {
                         case RiggingTransformActionPayload.ACTION_SURFACE_SPRINT_ON -> RiggingTransformRules.setSurfaceSprinting(serverPlayer, true);
                         case RiggingTransformActionPayload.ACTION_SURFACE_SPRINT_OFF -> RiggingTransformRules.setSurfaceSprinting(serverPlayer, false);
                         case RiggingTransformActionPayload.ACTION_SUBMARINE_INPUT -> RiggingTransformRules.setSubmarineInputMask(serverPlayer, payload.param());
+                        case RiggingTransformActionPayload.ACTION_TRANSFORM_AND_FIRE_CONTROL -> RiggingTransformRules.requestTransformAndFireControl(serverPlayer);
                         default -> {}
                     }
                 }));
@@ -87,6 +88,30 @@ public final class PlayerRiggingNetworking {
                         return;
                     }
                     int expectedSlot = payload.expectedSlot();
+                    if (act >= RiggingCombatActionPayload.ACTION_SET_SHELL_BASE
+                            && act < RiggingCombatActionPayload.ACTION_SET_SHELL_BASE + 8) {
+                        PlayerRiggingCombatController.setShellType(serverPlayer, expectedSlot,
+                                com.lex0v0.piranport.domain.combat.ShellType.fromOrdinal(act - RiggingCombatActionPayload.ACTION_SET_SHELL_BASE));
+                        return;
+                    }
+                    if (act >= RiggingCombatActionPayload.ACTION_SET_TORPEDO_BASE
+                            && act < RiggingCombatActionPayload.ACTION_SET_TORPEDO_BASE + 8) {
+                        PlayerRiggingCombatController.setTorpedoType(serverPlayer, expectedSlot,
+                                com.lex0v0.piranport.domain.combat.TorpedoType.fromOrdinal(act - RiggingCombatActionPayload.ACTION_SET_TORPEDO_BASE));
+                        return;
+                    }
+                    if (act >= RiggingCombatActionPayload.ACTION_SET_FIRE_MODE_BASE
+                            && act < RiggingCombatActionPayload.ACTION_SET_FIRE_MODE_BASE + 8) {
+                        PlayerRiggingCombatController.setFireMode(serverPlayer, expectedSlot,
+                                com.lex0v0.piranport.domain.combat.FireMode.fromOrdinal(act - RiggingCombatActionPayload.ACTION_SET_FIRE_MODE_BASE));
+                        return;
+                    }
+                    if (act >= RiggingCombatActionPayload.ACTION_SET_FIGHTER_MODE_BASE
+                            && act < RiggingCombatActionPayload.ACTION_SET_FIGHTER_MODE_BASE + 8) {
+                        PlayerRiggingCombatController.setFighterTacticalMode(serverPlayer, expectedSlot,
+                                com.lex0v0.piranport.domain.combat.AircraftTacticalMode.fromOrdinal(act - RiggingCombatActionPayload.ACTION_SET_FIGHTER_MODE_BASE));
+                        return;
+                    }
                     switch (act) {
                         case RiggingCombatActionPayload.ACTION_FIRE -> {
                             if (expectedSlot < 0) { syncSelfImmediate(serverPlayer); return; }
@@ -118,6 +143,10 @@ public final class PlayerRiggingNetworking {
                         case RiggingCombatActionPayload.ACTION_TOGGLE_SENTRY -> PlayerRiggingCombatController.toggleSentryAutoDefense(serverPlayer);
                         case RiggingCombatActionPayload.ACTION_TOGGLE_FC_SECONDARY -> PlayerRiggingCombatController.toggleFireControlSecondary(serverPlayer);
                         case RiggingCombatActionPayload.ACTION_TOGGLE_MISSILE_GUARD -> PlayerRiggingCombatController.toggleMissileAutoGuard(serverPlayer);
+                        case RiggingCombatActionPayload.ACTION_RECALL_AIRCRAFT ->
+                                com.lex0v0.piranport.attachment.PlayerRiggingAircraftController.recallAircraft(serverPlayer, false, expectedSlot);
+                        case RiggingCombatActionPayload.ACTION_RECALL_ALL_AIRCRAFT ->
+                                com.lex0v0.piranport.attachment.PlayerRiggingAircraftController.recallAircraft(serverPlayer, true, -1);
                         default -> {}
                     }
                 }));

@@ -1,5 +1,8 @@
 package com.lex0v0.piranport.attachment;
 
+import com.lex0v0.piranport.domain.ammunition.AmmunitionType;
+import com.lex0v0.piranport.domain.combat.AircraftFlightState;
+import com.lex0v0.piranport.domain.combat.AircraftTacticalMode;
 import com.lex0v0.piranport.domain.combat.CombatWeaponChannel;
 import com.lex0v0.piranport.domain.combat.FireMode;
 import com.lex0v0.piranport.domain.combat.ShellType;
@@ -35,6 +38,60 @@ public final class PlayerRiggingData {
     public static final int UNINITIALIZED_DIVE_TICKS = -1;
     private static final AtomicLong CORE_GENERATION_SEQ = new AtomicLong(0L);
 
+    // 持久化的在空出击账本条目（不保存实体本身，登录/边界缺实体直接按统一安全清算解锁）。
+    public record ActiveSortieRecord(
+            int slotIndex,
+            ResourceLocation equipmentId,
+            AircraftTacticalMode tacticalMode,
+            Optional<AmmunitionType> ammoType,
+            int remainingAmmoCount,
+            float remainingBattleHp,
+            float maxBattleHp,
+            long lastDamagedTick,
+            int remainingFuelMb) {
+        public static final Codec<ActiveSortieRecord> CODEC = RecordCodecBuilder.create(inst -> inst.group(
+                Codec.INT.fieldOf("slot").forGetter(ActiveSortieRecord::slotIndex),
+                ResourceLocation.CODEC.fieldOf("equipment_id").forGetter(ActiveSortieRecord::equipmentId),
+                Codec.INT.optionalFieldOf("tactical_mode", 0)
+                        .xmap(AircraftTacticalMode::fromOrdinal, AircraftTacticalMode::ordinal)
+                        .forGetter(ActiveSortieRecord::tacticalMode),
+                Codec.STRING.optionalFieldOf("ammo_type")
+                        .xmap(opt -> opt.flatMap(ActiveSortieRecord::parseAmmo),
+                                opt -> opt.map(Enum::name))
+                        .forGetter(ActiveSortieRecord::ammoType),
+                Codec.INT.optionalFieldOf("remaining_ammo", 0).forGetter(ActiveSortieRecord::remainingAmmoCount),
+                Codec.FLOAT.optionalFieldOf("remaining_hp", 1.0F).forGetter(ActiveSortieRecord::remainingBattleHp),
+                Codec.FLOAT.optionalFieldOf("max_hp", 1.0F).forGetter(ActiveSortieRecord::maxBattleHp),
+                Codec.LONG.optionalFieldOf("last_damaged_tick", 0L).forGetter(ActiveSortieRecord::lastDamagedTick),
+                Codec.INT.optionalFieldOf("remaining_fuel_mb", 0).forGetter(ActiveSortieRecord::remainingFuelMb)
+        ).apply(inst, ActiveSortieRecord::new));
+
+        private static Optional<AmmunitionType> parseAmmo(String name) {
+            if (name == null || name.isBlank()) return Optional.empty();
+            try {
+                return Optional.of(AmmunitionType.valueOf(name));
+            } catch (IllegalArgumentException ignored) {
+                return Optional.empty();
+            }
+        }
+    }
+
+    private record PendingRepairPersist(
+            int weaponMask,
+            int equipmentMask,
+            List<Long> warmupEnds,
+            List<Long> reloadEnds,
+            List<Integer> reloadDurations) {
+        static final PendingRepairPersist EMPTY = new PendingRepairPersist(0, 0, List.of(), List.of(), List.of());
+        static final Codec<PendingRepairPersist> CODEC = RecordCodecBuilder.create(inst -> inst.group(
+                Codec.INT.optionalFieldOf("weapon_mask", 0).forGetter(PendingRepairPersist::weaponMask),
+                Codec.INT.optionalFieldOf("equipment_mask", 0).forGetter(PendingRepairPersist::equipmentMask),
+                Codec.LONG.listOf().optionalFieldOf("warmup_ends", List.of()).forGetter(PendingRepairPersist::warmupEnds),
+                Codec.LONG.listOf().optionalFieldOf("reload_ends", List.of()).forGetter(PendingRepairPersist::reloadEnds),
+                Codec.INT.listOf().optionalFieldOf("reload_durations", List.of()).forGetter(PendingRepairPersist::reloadDurations)
+        ).apply(inst, PendingRepairPersist::new));
+    }
+
     public static final Codec<PlayerRiggingData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             ItemStack.OPTIONAL_CODEC.optionalFieldOf("core", ItemStack.EMPTY).forGetter(data -> data.core.copy()),
             Codec.BOOL.optionalFieldOf("transformed", false).forGetter(PlayerRiggingData::transformed),
@@ -42,16 +99,12 @@ public final class PlayerRiggingData {
             Codec.FLOAT.optionalFieldOf("saved_health", NO_SAVED_HEALTH).forGetter(PlayerRiggingData::savedHealth),
             Codec.LONG.listOf().optionalFieldOf("weapon_warmups", List.of()).forGetter(data -> toList(data.weaponWarmupEndTicks)),
             Codec.LONG.listOf().optionalFieldOf("equipment_warmups", List.of()).forGetter(data -> toList(data.equipmentWarmupEndTicks)),
-            UUIDUtil.CODEC.optionalFieldOf("active_target_dummy").forGetter(data -> Optional.ofNullable(data.activeTargetDummyUuid)),
             Codec.LONG.optionalFieldOf("damage_control_cooldown_end_tick", 0L).forGetter(PlayerRiggingData::damageControlCooldownEndTick),
-            Codec.INT.optionalFieldOf("pending_repair_weapon_mask", 0).forGetter(PlayerRiggingData::pendingRepairWeaponMask),
-            Codec.INT.optionalFieldOf("pending_repair_equipment_mask", 0).forGetter(PlayerRiggingData::pendingRepairEquipmentMask),
-            Codec.LONG.listOf().optionalFieldOf("repair_warmup_ends", List.of()).forGetter(data -> toList(data.repairWarmupEndTicks)),
-            Codec.LONG.listOf().optionalFieldOf("repair_reload_ends", List.of()).forGetter(data -> toList(data.repairReloadEndTicks)),
-            Codec.INT.listOf().optionalFieldOf("repair_reload_durations", List.of()).forGetter(data -> toIntList(data.repairReloadDurations)),
+            PendingRepairPersist.CODEC.optionalFieldOf("pending_repairs", PendingRepairPersist.EMPTY).forGetter(PlayerRiggingData::exportPendingRepairs),
             Codec.INT.optionalFieldOf("dive_ticks_remaining", UNINITIALIZED_DIVE_TICKS).forGetter(PlayerRiggingData::diveTicksRemainingRaw),
             Codec.LONG.optionalFieldOf("dive_last_update_tick", 0L).forGetter(PlayerRiggingData::diveLastUpdateTick),
-            Codec.BYTE.optionalFieldOf("selected_torpedo", (byte) 0).forGetter(PlayerRiggingData::encodeTorpedoAndGuardFlags)
+            Codec.BYTE.optionalFieldOf("selected_torpedo", (byte) 0).forGetter(PlayerRiggingData::encodeTorpedoAndGuardFlags),
+            ActiveSortieRecord.CODEC.listOf().optionalFieldOf("active_sorties", List.of()).forGetter(PlayerRiggingData::exportActiveSorties)
     ).apply(instance, PlayerRiggingData::new));
 
     private ItemStack core;
@@ -60,7 +113,6 @@ public final class PlayerRiggingData {
     private float savedHealth;
     private final long[] weaponWarmupEndTicks = new long[WEAPON_WARMUP_SLOTS];
     private final long[] equipmentWarmupEndTicks = new long[EQUIPMENT_WARMUP_SLOTS];
-    @Nullable private UUID activeTargetDummyUuid;
     private long damageControlCooldownEndTick;
     private int pendingRepairWeaponMask;
     private int pendingRepairEquipmentMask;
@@ -109,13 +161,18 @@ public final class PlayerRiggingData {
     private boolean sentryAutoDefense;
     private boolean missileAutoGuardEnabled;
     private boolean fireControlSecondaryPaused;
-    private boolean quickRepairSuppressedByFire;
     private byte slotBlockedMask;
     private long mk10AutoGuardCooldownEndTick;
     private @Nullable UUID activeAutoInterceptorUuid;
     private int mk10ThreatEntityId = -1;
     private @Nullable MawsThreatSnapshot mawsThreat;
     private final Map<UUID, Long> mawsAlertCooldowns = new HashMap<>();
+    private final Map<Integer, ActiveSortieRecord> activeSorties = new HashMap<>();
+    private final Map<Integer, UUID> activeSortieEntityUuids = new HashMap<>();
+    private final AircraftTacticalMode[] aircraftTacticalModes = new AircraftTacticalMode[WEAPON_WARMUP_SLOTS];
+    private final AircraftFlightState[] aircraftFlightStates = new AircraftFlightState[WEAPON_WARMUP_SLOTS];
+    private final int[] aircraftLiveFuelMb = new int[WEAPON_WARMUP_SLOTS];
+    private final int[] aircraftLiveAmmo = new int[WEAPON_WARMUP_SLOTS];
     private final long[] weaponReloadEndTicks = new long[WEAPON_WARMUP_SLOTS];
     private final int[] weaponReloadDurationTicks = new int[WEAPON_WARMUP_SLOTS];
     private final boolean[] weaponAwaitingAmmoReload = new boolean[WEAPON_WARMUP_SLOTS];
@@ -143,23 +200,23 @@ public final class PlayerRiggingData {
                            LockSource snapshotLockSource) {}
 
     private PlayerRiggingData(ItemStack core, boolean transformed, long cooldownEndTick, float savedHealth,
-                              List<Long> weaponWarmups, List<Long> equipmentWarmups, Optional<UUID> activeTargetDummy,
-                              long damageControlCooldownEndTick, int pendingRepairWeaponMask, int pendingRepairEquipmentMask,
-                              List<Long> repairWarmupEnds, List<Long> repairReloadEnds, List<Integer> repairReloadDurations,
-                              int diveTicksRemaining, long diveLastUpdateTick, byte torpedoAndGuardFlags) {
+                              List<Long> weaponWarmups, List<Long> equipmentWarmups,
+                              long damageControlCooldownEndTick, PendingRepairPersist pendingRepairs,
+                              int diveTicksRemaining, long diveLastUpdateTick, byte torpedoAndGuardFlags,
+                              List<ActiveSortieRecord> persistedSorties) {
         this.core = core == null || core.isEmpty() ? ItemStack.EMPTY : core.copy();
         this.transformed = transformed;
         this.cooldownEndTick = Math.max(0L, cooldownEndTick);
         this.savedHealth = transformed && Float.isFinite(savedHealth) && savedHealth > 0.0F ? savedHealth : NO_SAVED_HEALTH;
         copyFromList(weaponWarmups, this.weaponWarmupEndTicks);
         copyFromList(equipmentWarmups, this.equipmentWarmupEndTicks);
-        this.activeTargetDummyUuid = activeTargetDummy != null ? activeTargetDummy.orElse(null) : null;
         this.damageControlCooldownEndTick = Math.max(0L, damageControlCooldownEndTick);
-        this.pendingRepairWeaponMask = pendingRepairWeaponMask & ((1 << WEAPON_WARMUP_SLOTS) - 1);
-        this.pendingRepairEquipmentMask = pendingRepairEquipmentMask & ((1 << EQUIPMENT_WARMUP_SLOTS) - 1);
-        copyFromList(repairWarmupEnds, this.repairWarmupEndTicks);
-        copyFromList(repairReloadEnds, this.repairReloadEndTicks);
-        copyFromIntList(repairReloadDurations, this.repairReloadDurations);
+        PendingRepairPersist pr = pendingRepairs == null ? PendingRepairPersist.EMPTY : pendingRepairs;
+        this.pendingRepairWeaponMask = pr.weaponMask() & ((1 << WEAPON_WARMUP_SLOTS) - 1);
+        this.pendingRepairEquipmentMask = pr.equipmentMask() & ((1 << EQUIPMENT_WARMUP_SLOTS) - 1);
+        copyFromList(pr.warmupEnds(), this.repairWarmupEndTicks);
+        copyFromList(pr.reloadEnds(), this.repairReloadEndTicks);
+        copyFromIntList(pr.reloadDurations(), this.repairReloadDurations);
         this.diveTicksRemaining = diveTicksRemaining < 0 ? UNINITIALIZED_DIVE_TICKS : diveTicksRemaining;
         this.diveLastUpdateTick = Math.max(0L, diveLastUpdateTick);
         this.selectedTorpedoType = TorpedoType.fromOrdinal(torpedoAndGuardFlags & 0x0F);
@@ -167,6 +224,31 @@ public final class PlayerRiggingData {
         this.fireControlActive = false;
         this.coreGeneration = this.core.isEmpty() ? 0L : CORE_GENERATION_SEQ.incrementAndGet();
         this.activeCoreShipId = transformed ? RiggingCoreRules.definition(this.core).map(ship -> ship.id()).orElse(null) : null;
+        Arrays.fill(this.aircraftTacticalModes, AircraftTacticalMode.CAP);
+        Arrays.fill(this.aircraftFlightStates, AircraftFlightState.IDLE);
+        if (persistedSorties != null) {
+            for (ActiveSortieRecord rec : persistedSorties) {
+                if (rec != null && rec.slotIndex() >= 0 && rec.slotIndex() < WEAPON_WARMUP_SLOTS) {
+                    this.activeSorties.put(rec.slotIndex(), rec);
+                    this.aircraftTacticalModes[rec.slotIndex()] = rec.tacticalMode();
+                    this.aircraftLiveFuelMb[rec.slotIndex()] = Math.max(0, rec.remainingFuelMb());
+                    this.aircraftLiveAmmo[rec.slotIndex()] = Math.max(0, rec.remainingAmmoCount());
+                }
+            }
+        }
+    }
+
+    private PendingRepairPersist exportPendingRepairs() {
+        return new PendingRepairPersist(
+                pendingRepairWeaponMask,
+                pendingRepairEquipmentMask,
+                toList(repairWarmupEndTicks),
+                toList(repairReloadEndTicks),
+                toIntList(repairReloadDurations));
+    }
+
+    private List<ActiveSortieRecord> exportActiveSorties() {
+        return activeSorties.isEmpty() ? List.of() : List.copyOf(activeSorties.values());
     }
 
     private byte encodeTorpedoAndGuardFlags() {
@@ -175,7 +257,7 @@ public final class PlayerRiggingData {
 
     public static PlayerRiggingData empty() {
         return new PlayerRiggingData(ItemStack.EMPTY, false, 0L, NO_SAVED_HEALTH, List.of(), List.of(),
-                Optional.empty(), 0L, 0, 0, List.of(), List.of(), List.of(), UNINITIALIZED_DIVE_TICKS, 0L, (byte) 0);
+                0L, PendingRepairPersist.EMPTY, UNINITIALIZED_DIVE_TICKS, 0L, (byte) 0, List.of());
     }
 
     public boolean hasCore() { return !core.isEmpty(); }
@@ -207,7 +289,6 @@ public final class PlayerRiggingData {
     public boolean sentryAutoDefense() { return sentryAutoDefense; }
     public boolean isMissileAutoGuardEnabled() { return missileAutoGuardEnabled; }
     public boolean fireControlSecondaryPaused() { return fireControlSecondaryPaused; }
-    public boolean isQuickRepairSuppressedByFire() { return quickRepairSuppressedByFire; }
     public long mk10AutoGuardCooldownEndTick() { return mk10AutoGuardCooldownEndTick; }
     public @Nullable UUID activeAutoInterceptorUuid() { return activeAutoInterceptorUuid; }
     public int mk10ThreatEntityId() { return mk10ThreatEntityId; }
@@ -406,8 +487,126 @@ public final class PlayerRiggingData {
     void setFireControlSecondaryPaused(boolean paused) {
         this.fireControlSecondaryPaused = paused;
     }
-    void setQuickRepairSuppressedByFire(boolean suppressed) {
-        this.quickRepairSuppressedByFire = suppressed;
+    public boolean hasActiveSortie(int slot) {
+        return slot >= 0 && slot < WEAPON_WARMUP_SLOTS && activeSorties.containsKey(slot);
+    }
+    public boolean hasAnyActiveSortie() {
+        return !activeSorties.isEmpty();
+    }
+    public byte lockedAircraftSlotMask() {
+        int mask = 0;
+        for (int slot : activeSorties.keySet()) {
+            if (slot >= 0 && slot < WEAPON_WARMUP_SLOTS) {
+                mask |= (1 << slot);
+            }
+        }
+        return (byte) mask;
+    }
+    public @Nullable ActiveSortieRecord activeSortie(int slot) {
+        return activeSorties.get(slot);
+    }
+    public Map<Integer, ActiveSortieRecord> activeSortiesView() {
+        return Map.copyOf(activeSorties);
+    }
+    public @Nullable UUID activeSortieEntityUuid(int slot) {
+        return activeSortieEntityUuids.get(slot);
+    }
+    public void putActiveSortie(ActiveSortieRecord record, @Nullable UUID entityUuid, AircraftFlightState state) {
+        if (record == null || record.slotIndex() < 0 || record.slotIndex() >= WEAPON_WARMUP_SLOTS) return;
+        int slot = record.slotIndex();
+        activeSorties.put(slot, record);
+        if (entityUuid != null) {
+            activeSortieEntityUuids.put(slot, entityUuid);
+        } else {
+            activeSortieEntityUuids.remove(slot);
+        }
+        aircraftTacticalModes[slot] = record.tacticalMode();
+        aircraftFlightStates[slot] = state == null ? AircraftFlightState.PATROL : state;
+        aircraftLiveFuelMb[slot] = Math.max(0, record.remainingFuelMb());
+        aircraftLiveAmmo[slot] = Math.max(0, record.remainingAmmoCount());
+    }
+    public void updateActiveSortieProgress(int slot, int remainingAmmo, float remainingHp, long lastDamagedTick,
+                                           int remainingFuelMb, AircraftFlightState state,
+                                           AircraftTacticalMode tacticalMode) {
+        ActiveSortieRecord existing = activeSorties.get(slot);
+        if (existing == null) return;
+        AircraftTacticalMode nextMode = tacticalMode != null ? tacticalMode : existing.tacticalMode();
+        ActiveSortieRecord updated = new ActiveSortieRecord(
+                slot,
+                existing.equipmentId(),
+                nextMode,
+                existing.ammoType(),
+                Math.max(0, remainingAmmo),
+                Math.clamp(remainingHp, 0.0F, existing.maxBattleHp()),
+                existing.maxBattleHp(),
+                Math.max(existing.lastDamagedTick(), lastDamagedTick),
+                Math.max(0, remainingFuelMb));
+        activeSorties.put(slot, updated);
+        aircraftTacticalModes[slot] = nextMode;
+        aircraftFlightStates[slot] = state == null ? AircraftFlightState.PATROL : state;
+        aircraftLiveFuelMb[slot] = updated.remainingFuelMb();
+        aircraftLiveAmmo[slot] = updated.remainingAmmoCount();
+    }
+    public @Nullable ActiveSortieRecord removeActiveSortie(int slot) {
+        activeSortieEntityUuids.remove(slot);
+        if (slot >= 0 && slot < WEAPON_WARMUP_SLOTS) {
+            aircraftFlightStates[slot] = AircraftFlightState.IDLE;
+            aircraftLiveFuelMb[slot] = 0;
+            aircraftLiveAmmo[slot] = 0;
+        }
+        return activeSorties.remove(slot);
+    }
+    public AircraftTacticalMode aircraftTacticalMode(int slot) {
+        if (slot < 0 || slot >= WEAPON_WARMUP_SLOTS) return AircraftTacticalMode.CAP;
+        AircraftTacticalMode m = aircraftTacticalModes[slot];
+        return m == null ? AircraftTacticalMode.CAP : m;
+    }
+    public void setAircraftTacticalMode(int slot, AircraftTacticalMode mode) {
+        if (slot >= 0 && slot < WEAPON_WARMUP_SLOTS) {
+            aircraftTacticalModes[slot] = mode == null ? AircraftTacticalMode.CAP : mode;
+        }
+    }
+    public void resetAircraftTacticalMode(int slot) {
+        setAircraftTacticalMode(slot, AircraftTacticalMode.CAP);
+    }
+    public AircraftFlightState aircraftFlightState(int slot) {
+        if (slot < 0 || slot >= WEAPON_WARMUP_SLOTS) return AircraftFlightState.IDLE;
+        AircraftFlightState s = aircraftFlightStates[slot];
+        return s == null ? AircraftFlightState.IDLE : s;
+    }
+    public int aircraftLiveFuelMb(int slot) {
+        return slot >= 0 && slot < WEAPON_WARMUP_SLOTS ? aircraftLiveFuelMb[slot] : 0;
+    }
+    public int aircraftLiveAmmo(int slot) {
+        return slot >= 0 && slot < WEAPON_WARMUP_SLOTS ? aircraftLiveAmmo[slot] : 0;
+    }
+    public List<AircraftTacticalMode> copyAircraftTacticalModes() {
+        List<AircraftTacticalMode> list = new ArrayList<>(WEAPON_WARMUP_SLOTS);
+        for (int i = 0; i < WEAPON_WARMUP_SLOTS; i++) {
+            list.add(aircraftTacticalMode(i));
+        }
+        return List.copyOf(list);
+    }
+    public List<AircraftFlightState> copyAircraftFlightStates() {
+        List<AircraftFlightState> list = new ArrayList<>(WEAPON_WARMUP_SLOTS);
+        for (int i = 0; i < WEAPON_WARMUP_SLOTS; i++) {
+            list.add(aircraftFlightState(i));
+        }
+        return List.copyOf(list);
+    }
+    public List<Integer> copyAircraftLiveFuelMb() {
+        List<Integer> list = new ArrayList<>(WEAPON_WARMUP_SLOTS);
+        for (int i = 0; i < WEAPON_WARMUP_SLOTS; i++) {
+            list.add(aircraftLiveFuelMb[i]);
+        }
+        return List.copyOf(list);
+    }
+    public List<Integer> copyAircraftLiveAmmo() {
+        List<Integer> list = new ArrayList<>(WEAPON_WARMUP_SLOTS);
+        for (int i = 0; i < WEAPON_WARMUP_SLOTS; i++) {
+            list.add(aircraftLiveAmmo[i]);
+        }
+        return List.copyOf(list);
     }
     void setMk10AutoGuardCooldownEndTick(long tick) {
         this.mk10AutoGuardCooldownEndTick = Math.max(0L, tick);
@@ -479,7 +678,6 @@ public final class PlayerRiggingData {
         rippleNextSlot = 0;
         secondaryScanCounter = 0;
         fireControlSecondaryPaused = false;
-        quickRepairSuppressedByFire = false;
         mk10ThreatEntityId = -1;
         mawsThreat = null;
         mawsAlertCooldowns.clear();
@@ -565,24 +763,17 @@ public final class PlayerRiggingData {
     int sonarTrackingWearCounter() { return sonarTrackingWearCounter; }
     void setSonarTrackingWearCounter(int counter) { this.sonarTrackingWearCounter = Math.max(0, counter); }
 
-    public @Nullable UUID activeTargetDummyUuid() {
-        return activeTargetDummyUuid;
-    }
-
-    void setActiveTargetDummyUuid(@Nullable UUID uuid) {
-        this.activeTargetDummyUuid = uuid;
-    }
-
     public boolean isDefaultEmpty() {
         return core.isEmpty() && !transformed && cooldownEndTick == 0L && savedHealth <= 0.0F
                 && !fireControlActive && allZero(weaponWarmupEndTicks) && allZero(equipmentWarmupEndTicks)
-                && activeTargetDummyUuid == null && damageControlCooldownEndTick == 0L
+                && damageControlCooldownEndTick == 0L
                 && quickRepairCooldownEndTick == 0L
                 && pendingRepairWeaponMask == 0 && pendingRepairEquipmentMask == 0
                 && allZero(repairWarmupEndTicks) && allZero(repairReloadEndTicks)
                 && diveTicksRemaining == UNINITIALIZED_DIVE_TICKS
                 && selectedTorpedoType == TorpedoType.STRAIGHT
-                && !missileAutoGuardEnabled;
+                && !missileAutoGuardEnabled
+                && activeSorties.isEmpty();
     }
 
     // 仅允许同包服务端规则入口访问权威核心实例与状态写回。
@@ -594,6 +785,7 @@ public final class PlayerRiggingData {
         this.statsSnapshot = null;
         clearAllPendingRepairs();
         clearAllRepairSchedules();
+        Arrays.fill(this.aircraftTacticalModes, AircraftTacticalMode.CAP);
     }
 
     void setTransformed(boolean transformed) {

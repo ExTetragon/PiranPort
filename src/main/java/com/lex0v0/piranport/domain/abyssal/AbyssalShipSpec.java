@@ -32,4 +32,11 @@ public record AbyssalShipSpec(
             40.0, 18.0, 34.0,
             70, 12, 2, 4,
             12.0F, 1.55F, 0.032F, 2.2F);
+
+    public static final AbyssalShipSpec ABYSSAL_LIGHT_CARRIER = new AbyssalShipSpec(
+            "abyssal_light_carrier",
+            240.0, 14.0, 2.0, 0.09,
+            88.0, 48.0, 72.0,
+            220, 16, 1, 0,
+            8.0F, 1.45F, 0.028F, 1.5F);
 }

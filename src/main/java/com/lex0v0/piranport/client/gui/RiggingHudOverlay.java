@@ -6,6 +6,7 @@ import com.lex0v0.piranport.attachment.MuzzleResolver;
 import com.lex0v0.piranport.attachment.PlayerRiggingSummary;
 import com.lex0v0.piranport.client.ClientConfig;
 import com.lex0v0.piranport.client.ClientRiggingCache;
+import com.lex0v0.piranport.client.event.ClientRiggingEvents;
 import com.lex0v0.piranport.client.event.ModClientEvents;
 import com.lex0v0.piranport.domain.combat.BallisticFcsSolver;
 import com.lex0v0.piranport.domain.combat.FireMode;
@@ -21,12 +22,15 @@ import com.lex0v0.piranport.domain.ship.ShipDefinition;
 import com.lex0v0.piranport.domain.ship.ShipDefinitions;
 import com.lex0v0.piranport.domain.ship.ShipType;
 import com.lex0v0.piranport.item.RiggingCoreItem;
+import com.lex0v0.piranport.item.equipment.EquipmentRules;
 import com.lex0v0.piranport.item.rigging.RiggingCoreRules;
 import com.lex0v0.piranport.network.payload.RiggingHitFeedbackPayload;
 import com.lex0v0.piranport.network.payload.RiggingSensorSnapshotPayload;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.systems.RenderSystem;
+import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.KeyMapping;
@@ -77,6 +81,7 @@ public final class RiggingHudOverlay {
     private static final ResourceLocation HOTBAR_SPRITE = ResourceLocation.withDefaultNamespace("hud/hotbar");
     private static final ResourceLocation HOTBAR_OFFHAND_LEFT_SPRITE = ResourceLocation.withDefaultNamespace("hud/hotbar_offhand_left");
     private static final ResourceLocation HOTBAR_OFFHAND_RIGHT_SPRITE = ResourceLocation.withDefaultNamespace("hud/hotbar_offhand_right");
+    private static final Map<ResourceLocation, ItemStack> WEAPON_ICON_CACHE = new HashMap<>();
 
     private RiggingHudOverlay() {}
 
@@ -268,6 +273,28 @@ public final class RiggingHudOverlay {
                 renderMawsAlertBannerAndArrow(g, mc, font, maws, now);
             }
         }
+        if (mc.screen == null && ClientRiggingEvents.isTransformHoldActive() && self.hasCore()) {
+            renderTransformHoldBar(g, mc, font, self.transformed(), ClientRiggingEvents.transformHoldProgress());
+        }
+    }
+
+    // 长按 R 变身 / 解除变身蓄力进度条（准星下方居中，满格瞬间触发）。
+    private static void renderTransformHoldBar(GuiGraphics g, Minecraft mc, Font font, boolean transformed, float progress) {
+        int cx = mc.getWindow().getGuiScaledWidth() / 2;
+        int cy = mc.getWindow().getGuiScaledHeight() / 2 + 24;
+        String label = Component.translatable(transformed
+                ? "hud.piranport.rigging.holding_detransform"
+                : "hud.piranport.rigging.holding_transform").getString();
+        int barW = Math.max(78, font.width(label) + 12);
+        int bx = cx - barW / 2;
+        g.fill(bx, cy, bx + barW, cy + 16, 0xd408182a);
+        ManufacturingGuiStyle.outline(g, bx, cy, barW, 16, BORDER_FIRE_CONTROL);
+        g.drawString(font, label, cx - font.width(label) / 2, cy + 2, TEXT_WHITE, false);
+        int fillW = Math.round((barW - 4) * Math.clamp(progress, 0.0F, 1.0F));
+        g.fill(bx + 2, cy + 12, bx + barW - 2, cy + 14, 0xff0a1e30);
+        if (fillW > 0) {
+            g.fill(bx + 2, cy + 12, bx + 2 + fillW, cy + 14, transformed ? TEXT_AMBER : TEXT_CYAN);
+        }
     }
 
     // 来袭反舰导弹逼近告警条（顶部安全区）+ 贴边来袭方位红色箭头。
@@ -350,36 +377,54 @@ public final class RiggingHudOverlay {
         boolean torpedoChannel = selectedSpec != null && selectedSpec.isTorpedo();
         boolean antiShipMissileChannel = selectedSpec != null && selectedSpec.isAntiShipMissile();
         boolean antiAirMissileChannel = selectedSpec != null && selectedSpec.isAntiAirMissile();
+        boolean aircraftChannel = selectedSpec != null && selectedSpec.isAircraft();
 
         Entity lockedEntity = combat.lockedEntityId() >= 0 && mc.level != null
                 ? mc.level.getEntity(combat.lockedEntityId()) : null;
         RiggingSensorSnapshotPayload.BvrLockSnapshot bvrLock = resolveActiveBvrLock(combat, sensorSnap, localNow);
         boolean hasLockDisplay = lockedEntity != null || bvrLock != null;
-        int panelH = hasLockDisplay ? 55 : 37;
+        int slotExtraH = 18;
+        int panelH = (hasLockDisplay ? 55 : 37) + slotExtraH;
 
         g.fill(HUD_X, panelY, HUD_X + HUD_W, panelY + panelH, BG_FILL);
         ManufacturingGuiStyle.outline(g, HUD_X, panelY, HUD_W, panelH, BORDER_FIRE_CONTROL);
 
-        // 第 1 行：带动态键位提示的发射模式 + 弹种/鱼雷/深弹/导弹余量与警戒开关 + 本轮就绪通道数。
-        String modeKey = shortKeyName(ModClientEvents.TOGGLE_FIRE_MODE_KEY);
-        String shellKey = shortKeyName(ModClientEvents.CYCLE_SHELL_KEY);
+        // 第 1 行：带 Tab 战术轮盘键位提示的发射模式 + 弹种/鱼雷/深弹/导弹余量与警戒开关 + 本轮就绪通道数。
+        String wheelKey = shortKeyName(ModClientEvents.TACTICAL_WHEEL_KEY);
         String modeStr;
         String ammoLabel;
-        if (antiAirMissileChannel) {
-            modeStr = "[" + shellKey + "]" + Component.translatable(combat.missileAutoGuardEnabled()
+        if (aircraftChannel && ClientConfig.SHOW_AIRCRAFT_STATUS_HUD.get()) {
+            int sel = combat.selectedSlot();
+            boolean airborne = combat.isAircraftSlotLocked(sel);
+            var flightState = combat.aircraftFlightState(sel);
+            if (selectedSpec.category() == com.lex0v0.piranport.domain.equipment.EquipmentCategory.FIGHTER) {
+                modeStr = "[" + wheelKey + "]" + Component.translatable(combat.aircraftTacticalMode(sel).translationKey()).getString();
+            } else {
+                modeStr = Component.translatable(flightState.translationKey()).getString();
+            }
+            if (airborne) {
+                int fuelPct = Math.round(combat.aircraftLiveFuelMb(sel) * 100.0F / com.lex0v0.piranport.domain.combat.AircraftCombatSpec.FUEL_CAPACITY_MB);
+                ammoLabel = Component.translatable(flightState.translationKey()).getString() + " " + fuelPct + "%";
+            } else {
+                ammoLabel = selectedSpec.category() == com.lex0v0.piranport.domain.equipment.EquipmentCategory.RECONNAISSANCE_AIRCRAFT
+                        ? Component.translatable("hud.piranport.aircraft.recon_ready").getString()
+                        : Component.translatable("hud.piranport.aircraft.ammo").getString();
+            }
+        } else if (antiAirMissileChannel) {
+            modeStr = "[" + wheelKey + "]" + Component.translatable(combat.missileAutoGuardEnabled()
                     ? "hud.piranport.combat.mk10_guard_on"
                     : "hud.piranport.combat.mk10_guard_off").getString();
             ammoLabel = Component.translatable("hud.piranport.combat.ammo.anti_aircraft_missile").getString();
         } else if (antiShipMissileChannel) {
-            modeStr = "[" + modeKey + "]" + Component.translatable(combat.missileFireMode().translationKey()).getString();
+            modeStr = "[" + wheelKey + "]" + Component.translatable(combat.missileFireMode().translationKey()).getString();
             ammoLabel = Component.translatable("hud.piranport.combat.ammo.anti_ship_missile").getString();
         } else {
-            modeStr = "[" + modeKey + "]" + Component.translatable(combat.fireMode().translationKey()).getString();
+            modeStr = "[" + wheelKey + "]" + Component.translatable(combat.fireMode().translationKey()).getString();
             ammoLabel = depthChannel
                     ? Component.translatable("hud.piranport.combat.shell.dc").getString()
                     : (torpedoChannel
-                    ? "[" + shellKey + "]" + Component.translatable(combat.selectedTorpedo().translationKey()).getString()
-                    : "[" + shellKey + "]" + Component.translatable(combat.selectedShell().translationKey()).getString());
+                    ? Component.translatable(combat.selectedTorpedo().translationKey()).getString()
+                    : Component.translatable(combat.selectedShell().translationKey()).getString());
         }
         String readyStr = combat.readySalvoCount() + "/" + combat.totalChannelCount();
         int readyW = font.width(readyStr);
@@ -394,43 +439,71 @@ public final class RiggingHudOverlay {
         int readyColor = combat.readySalvoCount() > 0 ? TEXT_GREEN : TEXT_MUTED;
         g.drawString(font, readyStr, HUD_X + HUD_W - 5 - readyW, panelY + 4, readyColor, false);
 
-        // 第 2 行：最多 6 格紧凑武器槽装填条（选中槽金框，齐射模式下同通道参与槽亮蓝框提示）。
+        // 第 2 行：最多 6 格带高清武器图标与装填/余油条的武器槽（选中槽亮金框，齐射参与槽青蓝框）。
         int visibleSlots = self.shipSize().map(s -> s.weapons()).orElse(PlayerRiggingSummary.MAX_VISIBLE_WEAPONS);
         int slotGap = 3;
         int innerW = HUD_W - 10;
-        int slotW = Math.max(12, (innerW - slotGap * (visibleSlots - 1)) / visibleSlots);
-        int barY = panelY + 16;
+        int slotW = Math.max(20, (innerW - slotGap * (visibleSlots - 1)) / visibleSlots);
+        int slotTop = panelY + 15;
+        int slotH = 24;
+        int barY = slotTop + slotH - 5;
         boolean salvoHighlight = selectedSpec != null && !antiAirMissileChannel
                 && (antiShipMissileChannel ? combat.missileFireMode() == FireMode.SALVO : combat.fireMode() == FireMode.SALVO);
         for (int i = 0; i < visibleSlots; i++) {
             int sx = HUD_X + 5 + i * (slotW + slotGap);
             WeaponCombatSpec spec = resolveSlotSpec(appearance, i);
+            ItemStack iconStack = resolveWeaponIcon(appearance, i);
             boolean selected = i == combat.selectedSlot();
             boolean inSalvoChannel = salvoHighlight && spec != null && spec.combatChannel() == selectedSpec.combatChannel();
             boolean blocked = spec != null && combat.isSlotBlocked(i);
-            boolean noAmmo = spec != null && !mc.player.getAbilities().instabuild && combat.isSlotNoAmmo(i);
-            g.fill(sx, barY, sx + slotW, barY + 6, blocked ? SLOT_BLOCKED_BG : 0xff091622);
-            if (spec != null && !noAmmo) {
+            boolean airborneAircraft = spec != null && spec.isAircraft() && combat.isAircraftSlotLocked(i);
+            boolean noAmmo = spec != null && !airborneAircraft && !mc.player.getAbilities().instabuild && combat.isSlotNoAmmo(i);
+            int slotBg = blocked ? SLOT_BLOCKED_BG : (selected ? 0xd0183a58 : 0xb8091622);
+            g.fill(sx, slotTop, sx + slotW, slotTop + slotH, slotBg);
+
+            // 居中渲染 16x16 原生装备图标，直观识别每个武器槽装备型号。
+            if (!iconStack.isEmpty()) {
+                int iconX = sx + (slotW - 16) / 2;
+                int iconY = slotTop + 2;
+                g.renderItem(iconStack, iconX, iconY);
+                if (noAmmo) {
+                    g.fill(sx + 1, slotTop + 1, sx + slotW - 1, barY, 0x70000000);
+                }
+            }
+            // 左上角槽号微标
+            g.drawString(font, String.valueOf(i + 1), sx + 2, slotTop + 1,
+                    selected ? TEXT_GOLD : (spec != null ? TEXT_WHITE : TEXT_MUTED), true);
+
+            // 底部 4px 装填 / 在空余油进度条
+            g.fill(sx + 1, barY, sx + slotW - 1, barY + 4, 0xff06101a);
+            if (airborneAircraft) {
+                float fuelRatio = Math.clamp(combat.aircraftLiveFuelMb(i) / (float) com.lex0v0.piranport.domain.combat.AircraftCombatSpec.FUEL_CAPACITY_MB, 0.0F, 1.0F);
+                int fillW = Math.max(1, Math.round((slotW - 2) * fuelRatio));
+                int airColor = combat.aircraftFlightState(i) == com.lex0v0.piranport.domain.combat.AircraftFlightState.RTB
+                        ? TEXT_AMBER : 0xff6bffb8;
+                g.fill(sx + 1, barY + 1, sx + 1 + fillW, barY + 3, airColor);
+            } else if (spec != null && !noAmmo) {
                 long end = combat.reloadEndTick(i);
                 int totalReload = combat.reloadDurationTicks(i) > 0 ? combat.reloadDurationTicks(i) : Math.max(1, spec.reloadTicks());
                 float ratio = end <= now ? 1.0F : 1.0F - Math.clamp((float) (end - now) / totalReload, 0.0F, 1.0F);
                 int fillW = Math.round((slotW - 2) * ratio);
-                int readyColorSlot = spec.isAntiShipMissile() ? 0xffff8f40
+                int readyColorSlot = spec.isAircraft() ? 0xff7ce3ff
+                        : (spec.isAntiShipMissile() ? 0xffff8f40
                         : (spec.isAntiAirMissile() ? 0xff62b6ff
-                        : (spec.isDepthCharge() ? 0xff49c6e4 : (spec.isTorpedo() ? 0xff46e0b8 : TEXT_CYAN)));
+                        : (spec.isDepthCharge() ? 0xff49c6e4 : (spec.isTorpedo() ? 0xff46e0b8 : TEXT_CYAN))));
                 int fillColor = blocked
                         ? SLOT_BLOCKED_FILL
                         : (end <= now ? readyColorSlot : TEXT_GOLD);
                 if (fillW > 0) {
-                    g.fill(sx + 1, barY + 1, sx + 1 + fillW, barY + 5, fillColor);
+                    g.fill(sx + 1, barY + 1, sx + 1 + fillW, barY + 3, fillColor);
                 }
             }
             int frameColor = selected ? TEXT_GOLD : blocked ? BORDER_LOW_FUEL : noAmmo ? TEXT_MUTED : inSalvoChannel ? BORDER_CHANNEL : BORDER_NORMAL;
-            ManufacturingGuiStyle.outline(g, sx, barY, slotW, 6, frameColor);
+            ManufacturingGuiStyle.outline(g, sx, slotTop, slotW, slotH, frameColor);
         }
 
         // 第 3–4 行（存在锁定目标或有效 BVR 快照时）：目标名/距离 + 收敛条 + 预估命中档位/遮挡/偏离视界提示。
-        int hintY = panelY + 25;
+        int hintY = panelY + 25 + slotExtraH;
         if (hasLockDisplay) {
             LockStatus lockStatus = lockedEntity != null ? combat.lockStatus() : bvrLock.status();
             boolean occluded = lockStatus == LockStatus.OCCLUDED
@@ -452,8 +525,8 @@ public final class RiggingHudOverlay {
                     : font.plainSubstrByWidth(targetName, Math.max(0, maxTargetW - font.width("…"))) + "…";
             int targetColor = lockStatus == LockStatus.TRACKING ? (lockedEntity != null ? TEXT_GOLD : BVR_ARROW_COLOR)
                     : lockStatus == LockStatus.OFF_ANGLE ? TEXT_OFF_ANGLE : BORDER_LOW_FUEL;
-            g.drawString(font, clipped, HUD_X + 5, panelY + 25, targetColor, false);
-            g.drawString(font, distStr, HUD_X + HUD_W - 5 - distW, panelY + 25, TEXT_WHITE, false);
+            g.drawString(font, clipped, HUD_X + 5, panelY + 25 + slotExtraH, targetColor, false);
+            g.drawString(font, distStr, HUD_X + HUD_W - 5 - distW, panelY + 25 + slotExtraH, TEXT_WHITE, false);
 
             WeaponCombatSpec refSpec = selectedSpec != null && (selectedSpec.isMainGun() || selectedSpec.isMissile())
                     ? selectedSpec : firstMainGun(appearance);
@@ -463,7 +536,7 @@ public final class RiggingHudOverlay {
                     ? refSpec.lockProgress(combat.accumulatedLockTicks(), hudSensor)
                     : 1.0F;
             int convW = HUD_W - 56;
-            int convY = panelY + 36;
+            int convY = panelY + 36 + slotExtraH;
             g.fill(HUD_X + 5, convY, HUD_X + 5 + convW, convY + 4, 0xff091622);
             int filled = Math.round((convW - 2) * progress);
             if (filled > 0) {
@@ -493,8 +566,8 @@ public final class RiggingHudOverlay {
                 statusColor = progress >= 0.99F ? TEXT_GREEN : TEXT_GOLD;
             }
             String sStr = statusText.getString();
-            g.drawString(font, sStr, HUD_X + HUD_W - 5 - font.width(sStr), panelY + 34, statusColor, false);
-            hintY = panelY + 44;
+            g.drawString(font, sStr, HUD_X + HUD_W - 5 - font.width(sStr), panelY + 34 + slotExtraH, statusColor, false);
+            hintY = panelY + 44 + slotExtraH;
         }
 
         // 底行动态快捷键提示（锁定、右键瞄准放大与退射控键，明确提示射控态右键已转瞄准）。
@@ -924,6 +997,12 @@ public final class RiggingHudOverlay {
         if (slot < 0 || slot >= appearance.weaponModels().size()) return null;
         Optional<ResourceLocation> id = appearance.weaponModels().get(slot);
         return id.flatMap(WeaponCombatCatalog::find).orElse(null);
+    }
+
+    private static ItemStack resolveWeaponIcon(PlayerRiggingSummary.AppearanceSnapshot appearance, int slot) {
+        if (slot < 0 || slot >= appearance.weaponModels().size()) return ItemStack.EMPTY;
+        Optional<ResourceLocation> id = appearance.weaponModels().get(slot);
+        return id.map(model -> WEAPON_ICON_CACHE.computeIfAbsent(model, EquipmentRules::create)).orElse(ItemStack.EMPTY);
     }
 
     private static WeaponCombatSpec firstMainGun(PlayerRiggingSummary.AppearanceSnapshot appearance) {

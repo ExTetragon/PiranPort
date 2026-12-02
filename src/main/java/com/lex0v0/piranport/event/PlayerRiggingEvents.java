@@ -1,6 +1,7 @@
 package com.lex0v0.piranport.event;
 
 import com.lex0v0.piranport.PiranPort;
+import com.lex0v0.piranport.attachment.PlayerRiggingAircraftController;
 import com.lex0v0.piranport.attachment.PlayerRiggingData;
 import com.lex0v0.piranport.attachment.PlayerRiggingRules;
 import com.lex0v0.piranport.attachment.PlayerRiggingSurvivalController;
@@ -105,6 +106,8 @@ public final class PlayerRiggingEvents {
     public static void onLivingDrops(LivingDropsEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player) || !PlayerRiggingRules.isEligiblePlayer(player)) return;
         if (!PlayerRiggingRules.hasData(player)) return;
+        // 真死亡进入掉落阶段（已越过损管免死取消）：先幂等清算全部在空飞机再交付核心。
+        PlayerRiggingAircraftController.settleAllSortiesOnBoundary(player, "death_drops");
         if (player.isSpectator()) {
             PlayerRiggingRules.forceExitTransformed(player, "death_spectator", true);
             return;
@@ -132,13 +135,12 @@ public final class PlayerRiggingEvents {
         if (!PlayerRiggingRules.hasData(original)) return;
 
         long now = PlayerRiggingRules.overworldGameTime(next);
-        var activeDummy = PlayerRiggingRules.activeTargetDummy(original);
         if (event.isWasDeath()) {
             ItemStack carried = PlayerRiggingRules.coreCopy(original);
             long nextCooldown = PlayerRiggingRules.policy().onDeathCooldown(next, PlayerRiggingRules.cooldownEndTick(original), now);
             PlayerRiggingRules.writeClonedData(next, carried, false,
                     PlayerRiggingRules.clampCooldown(nextCooldown, now, PlayerRiggingRules.policy().maxCooldownTicks()),
-                    null, activeDummy);
+                    null);
             PlayerRiggingRules.applyTransientModifiers(next, false, 0.0, 0.0);
             ModLog.debug(ModLog.Event.PLAYER_RIGGING_LIFECYCLE, "player", next.getUUID(), "event", "clone_death", "keptCore", !carried.isEmpty());
             return;
@@ -149,7 +151,7 @@ public final class PlayerRiggingEvents {
         long oldDcCooldown = PlayerRiggingRules.damageControlCooldownEndTick(original);
         long[] oldWarmups = PlayerRiggingRules.warmupEndTicks(original);
         float oldHealth = original.getHealth();
-        PlayerRiggingRules.writeClonedData(next, carried, wasTransformed, oldCooldown, oldWarmups, activeDummy, oldDcCooldown);
+        PlayerRiggingRules.writeClonedData(next, carried, wasTransformed, oldCooldown, oldWarmups, oldDcCooldown);
         PlayerRiggingRules.copyNonDeathTransientCooldowns(original, next, now);
         PlayerRiggingRules.reconcilePlayerState(next, true, false, true, oldHealth);
         ModLog.debug(ModLog.Event.PLAYER_RIGGING_LIFECYCLE, "player", next.getUUID(), "event", "clone_end_return",
@@ -199,10 +201,11 @@ public final class PlayerRiggingEvents {
         }
     }
 
-    // 登录读档路径允许用持久化血量快照恢复被原版先截断的变身血量。
+    // 登录读档路径允许用持久化血量快照恢复被原版先截断的变身血量；若存在无在线实体的残留出击记录立刻安全清算解锁。
     @SubscribeEvent
     public static void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer player && PlayerRiggingRules.isEligiblePlayer(player)) {
+            PlayerRiggingAircraftController.settleAllSortiesOnBoundary(player, "login_reconcile");
             PlayerRiggingRules.reconcilePlayerState(player, true, true, true, PlayerRiggingData.NO_SAVED_HEALTH);
         }
     }
@@ -219,6 +222,7 @@ public final class PlayerRiggingEvents {
     @SubscribeEvent
     public static void onPlayerChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
         if (event.getEntity() instanceof ServerPlayer player && PlayerRiggingRules.isEligiblePlayer(player)) {
+            PlayerRiggingAircraftController.settleAllSortiesOnBoundary(player, "dimension_change");
             SensorContactTracker.clearPlayerAndTargetRelations(player, true);
             PlayerRiggingRules.reconcilePlayerState(player, true, true, false, PlayerRiggingData.NO_SAVED_HEALTH);
         }
@@ -297,6 +301,7 @@ public final class PlayerRiggingEvents {
     @SubscribeEvent
     public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer player && PlayerRiggingRules.isEligiblePlayer(player)) {
+            PlayerRiggingAircraftController.settleAllSortiesOnBoundary(player, "logout");
             PlayerRiggingRules.snapshotTransformedHealth(player);
             PlayerRiggingSurvivalController.clearServerPoseLockTracking(player.getUUID());
             SensorContactTracker.clearPlayer(player.getUUID(), player.getServer(), null);

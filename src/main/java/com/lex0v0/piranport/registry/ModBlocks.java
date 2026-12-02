@@ -3,6 +3,7 @@ package com.lex0v0.piranport.registry;
 import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.block.FuelBarrelBlock;
 import com.lex0v0.piranport.block.ShipyardBlock;
+import com.lex0v0.piranport.block.TargetBeaconBlock;
 import com.lex0v0.piranport.block.DevelopmentFactoryBlock;
 
 import net.minecraft.world.level.block.Block;
@@ -76,6 +77,15 @@ public final class ModBlocks {
                     .sound(SoundType.METAL)
                     .strength(3.0F, 6.0F)
                     .pushReaction(PushReaction.BLOCK)));
+
+    public static final DeferredBlock<TargetBeaconBlock> TARGET_BEACON = BLOCKS.register("naval_target_buoy",
+            () -> new TargetBeaconBlock(BlockBehaviour.Properties.of()
+                    .noOcclusion()
+                    .mapColor(MapColor.COLOR_LIGHT_BLUE)
+                    .sound(SoundType.METAL)
+                    .strength(1.5F, 6.0F)
+                    .lightLevel(state -> 12)
+                    .pushReaction(PushReaction.DESTROY)));
 
     // 流体方块
     public static final DeferredBlock<LiquidBlock> CRUDE_OIL_BLOCK = BLOCKS.register("crude_oil",

@@ -88,6 +88,7 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
     private @Nullable ResourceLocation clientShipId;
     private int clientWeaponCapacity;
     private int clientEquipCapacity;
+    private byte clientLockedAircraftMask;
     private int pendingLayoutAckRev = -1;
 
     public DevelopmentFactoryMenu(int id, Inventory inventory, RegistryFriendlyByteBuf buffer) {
@@ -166,6 +167,11 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
                 && stack.getDamageValue() > 0;
     }
 
+    public boolean isMirrorSlotLockedByAircraft(int mirrorIndex) {
+        return mirrorIndex >= 0 && mirrorIndex < MIRROR_WEAPON_COUNT
+                && ((clientLockedAircraftMask & (1 << mirrorIndex)) != 0);
+    }
+
     private ItemStack[] readLiveMirrorStacks(ServerPlayer serverPlayer) {
         ItemStack[] live = new ItemStack[MIRROR_TOTAL];
         Arrays.fill(live, ItemStack.EMPTY);
@@ -211,6 +217,14 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
             tag.putString("ShipId", ship.id().toString());
             tag.putInt("WeaponCap", ship.size().weapons());
             tag.putInt("EquipCap", ship.size().equipment());
+            byte lockedMask = 0;
+            for (int i = 0; i < MIRROR_WEAPON_COUNT; i++) {
+                if (com.lex0v0.piranport.attachment.RiggingTransformRules.isSlotLockedByDeployedAircraft(
+                        serverPlayer, RiggingRegion.WEAPONS, i)) {
+                    lockedMask |= (byte) (1 << i);
+                }
+            }
+            tag.putByte("LockedMask", lockedMask);
             if (activeTab == TAB_REPAIR) {
                 ListTag list = new ListTag();
                 for (int i = 0; i < MIRROR_TOTAL; i++) {
@@ -229,9 +243,16 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
     }
 
     private int computeViewHash(ServerPlayer serverPlayer) {
+        byte lockedMask = 0;
+        for (int i = 0; i < MIRROR_WEAPON_COUNT; i++) {
+            if (com.lex0v0.piranport.attachment.RiggingTransformRules.isSlotLockedByDeployedAircraft(
+                    serverPlayer, RiggingRegion.WEAPONS, i)) {
+                lockedMask |= (byte) (1 << i);
+            }
+        }
         return Objects.hash(activeTab, cargoBridge.cargoViewActive(), cargoBridge.rowOffset(),
                 cargoBridge.cargoCapacity(), cargoBridge.layoutRevision(), cargoBridge.isAwaitingLayoutAck(),
-                PlayerRiggingRules.coreGeneration(serverPlayer));
+                PlayerRiggingRules.coreGeneration(serverPlayer), lockedMask);
     }
 
     private boolean repairTargetsDifferFromLastSent(ServerPlayer serverPlayer) {
@@ -315,6 +336,7 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
                 ? ResourceLocation.tryParse(view.getString("ShipId")) : null;
         this.clientWeaponCapacity = view.getInt("WeaponCap");
         this.clientEquipCapacity = view.getInt("EquipCap");
+        this.clientLockedAircraftMask = view.contains("LockedMask", Tag.TAG_BYTE) ? view.getByte("LockedMask") : 0;
         Arrays.fill(this.mirrorStacks, ItemStack.EMPTY);
         if (view.contains("Mirror", Tag.TAG_LIST)) {
             ListTag list = view.getList("Mirror", Tag.TAG_COMPOUND);

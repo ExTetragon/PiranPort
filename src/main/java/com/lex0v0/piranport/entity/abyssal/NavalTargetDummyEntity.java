@@ -1,17 +1,17 @@
 package com.lex0v0.piranport.entity.abyssal;
 
-import com.lex0v0.piranport.attachment.PlayerRiggingRules;
+import com.lex0v0.piranport.blockentity.TargetBeaconBlockEntity;
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpec;
+import com.lex0v0.piranport.domain.abyssal.TargetBeaconConfig;
 import com.lex0v0.piranport.domain.abyssal.TargetDummyPreset;
-import com.lex0v0.piranport.logging.ModLog;
 import com.lex0v0.piranport.registry.ModDamageTypes;
-import com.lex0v0.piranport.registry.ModItems;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -32,12 +32,10 @@ import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
-// 海上演习标靶（非 Enemy）：和平模式保留、不进副炮自动近防池、零经验零掉落，支持四档预设、实时本轮齐射统计、30s DPS 与回收。
+// 海上/水下演习标靶（非 Enemy）：和平模式保留、不进副炮自动近防池、零经验零掉落；由演习靶场信标托管时不落盘、零玩家绑定，支持发光轮廓开关。
 public final class NavalTargetDummyEntity extends AbstractNavalSurfaceEntity {
     public static final int BURST_SILENCE_TICKS = 60;
     public static final int ROLLING_WINDOW_TICKS = 600;
@@ -46,14 +44,12 @@ public final class NavalTargetDummyEntity extends AbstractNavalSurfaceEntity {
     private static final EntityDataAccessor<Byte> DATA_PRESET =
             SynchedEntityData.defineId(NavalTargetDummyEntity.class, EntityDataSerializers.BYTE);
 
-    private @Nullable UUID ownerUuid;
+    private @Nullable BlockPos beaconPos;
     private double anchorX;
     private double anchorZ;
     private boolean hasAnchor;
     private boolean orbitClockwise = true;
-    private boolean reclaimed;
 
-    // 按射手 UUID 隔离的瞬态伤害统计（服务端权威，切换预设时清空）。
     private final Map<UUID, ShooterStats> statsByShooter = new HashMap<>();
 
     private enum DamageBucket { HE_EXPLOSION, AP_SHELL, TORPEDO, MISSILE, OTHER }
@@ -150,6 +146,20 @@ public final class NavalTargetDummyEntity extends AbstractNavalSurfaceEntity {
         builder.define(DATA_PRESET, (byte) 0);
     }
 
+    @Override
+    public boolean shouldBeSaved() {
+        // 由演习靶场信标方块托管的靶体绝不落盘，区块重载时由信标自动重建；刷怪蛋直刷靶体正常保存。
+        return beaconPos == null && super.shouldBeSaved();
+    }
+
+    @Override
+    public boolean isCurrentlyGlowing() {
+        if (level().isClientSide && TargetBeaconConfig.isClientTargetGlowingEnabled()) {
+            return true;
+        }
+        return super.isCurrentlyGlowing();
+    }
+
     public TargetDummyPreset preset() {
         return TargetDummyPreset.fromOrdinal(entityData.get(DATA_PRESET));
     }
@@ -167,7 +177,7 @@ public final class NavalTargetDummyEntity extends AbstractNavalSurfaceEntity {
     public void setPreset(TargetDummyPreset preset) {
         TargetDummyPreset next = preset == null ? TargetDummyPreset.STATIC_UNARMORED : preset;
         entityData.set(DATA_PRESET, (byte) next.ordinal());
-        applyPresetAttributes(next);
+        applyArmorAttributes(next.armor(), next.armorToughness());
         setSavedSubmergedTargetY(Double.NaN);
         statsByShooter.clear();
         if (!hasAnchor) {
@@ -175,12 +185,25 @@ public final class NavalTargetDummyEntity extends AbstractNavalSurfaceEntity {
         }
     }
 
-    public void setOwnerUuid(@Nullable UUID ownerUuid) {
-        this.ownerUuid = ownerUuid;
+    // 由演习靶场信标方块下发配置：应用域别、机动与精准护甲档位，并标记托管来源。
+    public void configureFromBeacon(BlockPos sourceBeacon, boolean submerged, boolean cruising, TargetBeaconConfig.ArmorTier tier) {
+        this.beaconPos = sourceBeacon.immutable();
+        TargetDummyPreset mapped = TargetBeaconConfig.toNavalPreset(
+                submerged ? TargetBeaconConfig.Domain.SUBMERGED : TargetBeaconConfig.Domain.SURFACE,
+                cruising, tier);
+        entityData.set(DATA_PRESET, (byte) mapped.ordinal());
+        applyArmorAttributes(tier.armor(), tier.toughness());
+        setSavedSubmergedTargetY(Double.NaN);
+        statsByShooter.clear();
+        setAnchor(sourceBeacon.getX() + 0.5, sourceBeacon.getZ() + 0.5);
     }
 
-    public @Nullable UUID ownerUuid() {
-        return ownerUuid;
+    public @Nullable BlockPos beaconPos() {
+        return beaconPos;
+    }
+
+    public void clearStats() {
+        statsByShooter.clear();
     }
 
     public void setAnchor(double x, double z) {
@@ -189,11 +212,11 @@ public final class NavalTargetDummyEntity extends AbstractNavalSurfaceEntity {
         this.hasAnchor = true;
     }
 
-    private void applyPresetAttributes(TargetDummyPreset preset) {
+    private void applyArmorAttributes(double armorValue, double toughnessValue) {
         AttributeInstance armor = getAttribute(Attributes.ARMOR);
-        if (armor != null) armor.setBaseValue(preset.armor());
+        if (armor != null) armor.setBaseValue(armorValue);
         AttributeInstance toughness = getAttribute(Attributes.ARMOR_TOUGHNESS);
-        if (toughness != null) toughness.setBaseValue(preset.armorToughness());
+        if (toughness != null) toughness.setBaseValue(toughnessValue);
     }
 
     @Override
@@ -203,7 +226,7 @@ public final class NavalTargetDummyEntity extends AbstractNavalSurfaceEntity {
 
     @Override
     public boolean isPersistenceRequired() {
-        return true;
+        return beaconPos == null;
     }
 
     @Override
@@ -216,28 +239,13 @@ public final class NavalTargetDummyEntity extends AbstractNavalSurfaceEntity {
         return false;
     }
 
-    public static void revokeDeployment(ServerPlayer owner, UUID dummyId) {
-        for (ServerLevel level : owner.serverLevel().getServer().getAllLevels()) {
-            Entity existing = level.getEntity(dummyId);
-            if (existing instanceof NavalTargetDummyEntity dummy && owner.getUUID().equals(dummy.ownerUuid)) {
-                dummy.discard();
-                return;
-            }
-            if (existing instanceof AerialTargetDummyEntity airDummy && owner.getUUID().equals(airDummy.ownerUuid())) {
-                airDummy.discard();
-                return;
-            }
-        }
-        TargetDummyRevocations.get(owner.serverLevel()).revoke(dummyId);
-        PlayerRiggingRules.setActiveTargetDummy(owner, null);
-    }
-
     @Override
     public void tick() {
-        if (ownerUuid != null && level() instanceof ServerLevel serverLevel && tickCount % 20 == 0) {
-            ServerPlayer owner = serverLevel.getServer().getPlayerList().getPlayer(ownerUuid);
-            if (TargetDummyRevocations.get(serverLevel).consume(getUUID())
-                    || (owner != null && !getUUID().equals(PlayerRiggingRules.activeTargetDummy(owner)))) {
+        if (!level().isClientSide && beaconPos != null && level() instanceof ServerLevel sl && tickCount % 20 == 0) {
+            if (!sl.isLoaded(beaconPos)
+                    || !(sl.getBlockEntity(beaconPos) instanceof TargetBeaconBlockEntity be)
+                    || !be.isActive()
+                    || !getUUID().equals(be.managedTargetUuid())) {
                 discard();
                 return;
             }
@@ -268,7 +276,6 @@ public final class NavalTargetDummyEntity extends AbstractNavalSurfaceEntity {
         } else {
             double rx = dx / dist;
             double rz = dz / dist;
-            // 切向绕圆巡航 + 轻微径向修正，维持在 ORBIT_RADIUS 半径附近。
             double tx = orbitClockwise ? -rz : rz;
             double tz = orbitClockwise ? rx : -rx;
             double radialError = Mth.clamp((ORBIT_RADIUS - dist) * 0.12, -0.45, 0.45);
@@ -301,7 +308,6 @@ public final class NavalTargetDummyEntity extends AbstractNavalSurfaceEntity {
         super.actuallyHurt(source, damageAmount);
         float finalDmg = healthBefore - getHealth();
         if (finalDmg <= 0.0F) return;
-        // 在 LivingEntity.hurt 检查死亡之前复原，保留原版与 NeoForge 的伤害结算。
         setHealth(getMaxHealth());
 
         long now = level().getGameTime();
@@ -328,38 +334,31 @@ public final class NavalTargetDummyEntity extends AbstractNavalSurfaceEntity {
         return stats.summarize(level().getGameTime());
     }
 
-    @Override
-    public boolean skipAttackInteraction(Entity attacker) {
-        if (attacker instanceof ServerPlayer sp && sp.isShiftKeyDown()
-                && (sp.getMainHandItem().isEmpty() || sp.getMainHandItem().is(ModItems.NAVAL_TARGET_BUOY.get()))) {
-            return tryReclaim(sp);
+    public int aggregateWindowHits() {
+        long now = level().getGameTime();
+        int total = 0;
+        for (ShooterStats stats : statsByShooter.values()) {
+            total += stats.summarize(now).windowHits();
         }
-        return false;
+        return total;
     }
 
-    public boolean tryReclaim(ServerPlayer player) {
-        if (reclaimed || !isAlive()) return true;
-        boolean allowed = player.isCreative() || (player.getUUID().equals(ownerUuid)
-                && getUUID().equals(PlayerRiggingRules.activeTargetDummy(player)));
-        if (!allowed) {
-            player.displayClientMessage(Component.translatable("message.piranport.target_dummy.not_owner"), true);
-            return true;
+    public float aggregateWindowDamage() {
+        long now = level().getGameTime();
+        float total = 0.0F;
+        for (ShooterStats stats : statsByShooter.values()) {
+            total += stats.summarize(now).windowDamage();
         }
-        reclaimed = true;
-        if (getUUID().equals(PlayerRiggingRules.activeTargetDummy(player))) {
-            PlayerRiggingRules.setActiveTargetDummy(player, null);
+        return total;
+    }
+
+    public float aggregateWindowDps() {
+        long now = level().getGameTime();
+        float total = 0.0F;
+        for (ShooterStats stats : statsByShooter.values()) {
+            total += stats.summarize(now).windowDps();
         }
-        discard();
-        if (!player.isCreative()) {
-            ItemStack buoy = new ItemStack(ModItems.NAVAL_TARGET_BUOY.get());
-            if (!player.getInventory().add(buoy)) {
-                player.drop(buoy, false);
-            }
-        }
-        level().playSound(null, blockPosition(), SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS, 0.7F, 1.15F);
-        player.displayClientMessage(Component.translatable("message.piranport.target_dummy.reclaimed"), true);
-        ModLog.debug(ModLog.Event.ABYSSAL_COMBAT, "action", "reclaim_dummy", "player", player.getUUID());
-        return true;
+        return total;
     }
 
     @Override
@@ -368,19 +367,17 @@ public final class NavalTargetDummyEntity extends AbstractNavalSurfaceEntity {
         if (level().isClientSide) return InteractionResult.SUCCESS;
         if (!(player instanceof ServerPlayer sp)) return InteractionResult.PASS;
 
-        if (sp.isShiftKeyDown()) {
-            if (sp.getMainHandItem().isEmpty()) {
-                StatsSummary summary = statsFor(sp.getUUID());
-                sp.displayClientMessage(Component.translatable(
-                        "message.piranport.target_dummy.summary_total",
-                        format1(summary.windowDamage()), summary.windowHits(), format1(summary.windowDps())), false);
-                sp.displayClientMessage(Component.translatable(
-                        "message.piranport.target_dummy.summary_breakdown_missile",
-                        format1(summary.heDamage()), format1(summary.apDamage()),
-                        format1(summary.torpedoDamage()), format1(summary.missileDamage()), format1(summary.otherDamage())), false);
-                return InteractionResult.SUCCESS;
-            }
-            return InteractionResult.PASS;
+        // 若由信标托管，右键靶体直接输出详细 30s 分摊统计；若为独立刷怪蛋靶体，则允许直接轮切预设。
+        if (beaconPos != null || sp.isShiftKeyDown()) {
+            StatsSummary summary = statsFor(sp.getUUID());
+            sp.displayClientMessage(Component.translatable(
+                    "message.piranport.target_dummy.summary_total",
+                    format1(summary.windowDamage()), summary.windowHits(), format1(summary.windowDps())), false);
+            sp.displayClientMessage(Component.translatable(
+                    "message.piranport.target_dummy.summary_breakdown_missile",
+                    format1(summary.heDamage()), format1(summary.apDamage()),
+                    format1(summary.torpedoDamage()), format1(summary.missileDamage()), format1(summary.otherDamage())), false);
+            return InteractionResult.SUCCESS;
         }
 
         TargetDummyPreset next = preset().next();
@@ -391,17 +388,6 @@ public final class NavalTargetDummyEntity extends AbstractNavalSurfaceEntity {
                 Component.translatable(next.translationKey()),
                 (int) next.armor()), true);
         return InteractionResult.SUCCESS;
-    }
-
-    @Override
-    public void remove(RemovalReason reason) {
-        if (!level().isClientSide && reason.shouldDestroy() && ownerUuid != null && level() instanceof ServerLevel sl) {
-            ServerPlayer owner = sl.getServer().getPlayerList().getPlayer(ownerUuid);
-            if (owner != null && getUUID().equals(PlayerRiggingRules.activeTargetDummy(owner))) {
-                PlayerRiggingRules.setActiveTargetDummy(owner, null);
-            }
-        }
-        super.remove(reason);
     }
 
     private static DamageBucket classifyBucket(DamageSource source) {
@@ -420,7 +406,6 @@ public final class NavalTargetDummyEntity extends AbstractNavalSurfaceEntity {
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         tag.putByte("Preset", (byte) preset().ordinal());
-        if (ownerUuid != null) tag.putUUID("OwnerUuid", ownerUuid);
         tag.putDouble("AnchorX", anchorX);
         tag.putDouble("AnchorZ", anchorZ);
         tag.putBoolean("HasAnchor", hasAnchor);
@@ -435,8 +420,7 @@ public final class NavalTargetDummyEntity extends AbstractNavalSurfaceEntity {
         super.readAdditionalSaveData(tag);
         TargetDummyPreset loaded = TargetDummyPreset.fromOrdinal(tag.getByte("Preset"));
         entityData.set(DATA_PRESET, (byte) loaded.ordinal());
-        applyPresetAttributes(loaded);
-        ownerUuid = tag.hasUUID("OwnerUuid") ? tag.getUUID("OwnerUuid") : null;
+        applyArmorAttributes(loaded.armor(), loaded.armorToughness());
         if (tag.getBoolean("HasAnchor")) {
             anchorX = tag.getDouble("AnchorX");
             anchorZ = tag.getDouble("AnchorZ");

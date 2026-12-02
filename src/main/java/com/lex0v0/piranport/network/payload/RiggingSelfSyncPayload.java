@@ -4,6 +4,8 @@ import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.attachment.CruiseGear;
 import com.lex0v0.piranport.attachment.PlayerRiggingData;
 import com.lex0v0.piranport.attachment.PlayerRiggingSummary;
+import com.lex0v0.piranport.domain.combat.AircraftFlightState;
+import com.lex0v0.piranport.domain.combat.AircraftTacticalMode;
 import com.lex0v0.piranport.domain.combat.FireMode;
 import com.lex0v0.piranport.domain.combat.LockStatus;
 import com.lex0v0.piranport.domain.combat.ShellType;
@@ -96,6 +98,25 @@ public record RiggingSelfSyncPayload(PlayerRiggingSummary.SelfSummary summary) i
             boolean missileAutoGuardEnabled = buf.readBoolean();
             int mk10ThreatEntityId = buf.readVarInt();
             long mk10AutoGuardCooldownEndTick = Math.max(0L, buf.readVarLong());
+            byte packedAirAndFlags = buf.readByte();
+            byte lockedAircraftSlotMask = (byte) (packedAirAndFlags & 0x3F);
+            boolean hasSecondaryGun = (packedAirAndFlags & 0x40) != 0;
+            List<AircraftTacticalMode> aircraftModes = new ArrayList<>(PlayerRiggingSummary.MAX_VISIBLE_WEAPONS);
+            for (int i = 0; i < PlayerRiggingSummary.MAX_VISIBLE_WEAPONS; i++) {
+                aircraftModes.add(AircraftTacticalMode.fromOrdinal(buf.readByte()));
+            }
+            List<AircraftFlightState> aircraftStates = new ArrayList<>(PlayerRiggingSummary.MAX_VISIBLE_WEAPONS);
+            for (int i = 0; i < PlayerRiggingSummary.MAX_VISIBLE_WEAPONS; i++) {
+                aircraftStates.add(AircraftFlightState.fromOrdinal(buf.readByte()));
+            }
+            List<Integer> aircraftFuel = new ArrayList<>(PlayerRiggingSummary.MAX_VISIBLE_WEAPONS);
+            for (int i = 0; i < PlayerRiggingSummary.MAX_VISIBLE_WEAPONS; i++) {
+                aircraftFuel.add(Math.max(0, buf.readVarInt()));
+            }
+            List<Integer> aircraftAmmo = new ArrayList<>(PlayerRiggingSummary.MAX_VISIBLE_WEAPONS);
+            for (int i = 0; i < PlayerRiggingSummary.MAX_VISIBLE_WEAPONS; i++) {
+                aircraftAmmo.add(Math.max(0, buf.readVarInt()));
+            }
             PlayerRiggingData.MawsThreatSnapshot mawsThreat = null;
             if (buf.readBoolean()) {
                 int mId = buf.readVarInt();
@@ -111,7 +132,8 @@ public record RiggingSelfSyncPayload(PlayerRiggingSummary.SelfSummary summary) i
                     selectedSlot, selectedShell, selectedTorpedo, fireMode, sentryEnabled, fcSecondaryPaused, slotBlockedMask, slotNoAmmoMask,
                     selectedAmmoCount, readySalvoCount, totalChannelCount, reloadTicks, reloadDurations,
                     lockedEntityId, accumulatedLockTicks, lockStatus, sensorConvergeMultiplier,
-                    missileFireMode, missileAutoGuardEnabled, mk10ThreatEntityId, mk10AutoGuardCooldownEndTick);
+                    missileFireMode, missileAutoGuardEnabled, mk10ThreatEntityId, mk10AutoGuardCooldownEndTick,
+                    lockedAircraftSlotMask, aircraftModes, aircraftStates, aircraftFuel, aircraftAmmo, hasSecondaryGun);
             ShipStats stats = Double.isFinite(durability) && Double.isFinite(armor) && Double.isFinite(speed)
                     ? new ShipStats(durability, armor, speed) : ShipStats.ZERO;
             return new RiggingSelfSyncPayload(new PlayerRiggingSummary.SelfSummary(
@@ -189,6 +211,20 @@ public record RiggingSelfSyncPayload(PlayerRiggingSummary.SelfSummary summary) i
             buf.writeBoolean(c.missileAutoGuardEnabled());
             buf.writeVarInt(c.mk10ThreatEntityId());
             buf.writeVarLong(c.mk10AutoGuardCooldownEndTick());
+            byte packedAirAndFlags = (byte) ((c.lockedAircraftSlotMask() & 0x3F) | (c.hasSecondaryGun() ? 0x40 : 0));
+            buf.writeByte(packedAirAndFlags);
+            for (int i = 0; i < PlayerRiggingSummary.MAX_VISIBLE_WEAPONS; i++) {
+                buf.writeByte(c.aircraftTacticalMode(i).ordinal());
+            }
+            for (int i = 0; i < PlayerRiggingSummary.MAX_VISIBLE_WEAPONS; i++) {
+                buf.writeByte(c.aircraftFlightState(i).ordinal());
+            }
+            for (int i = 0; i < PlayerRiggingSummary.MAX_VISIBLE_WEAPONS; i++) {
+                buf.writeVarInt(c.aircraftLiveFuelMb(i));
+            }
+            for (int i = 0; i < PlayerRiggingSummary.MAX_VISIBLE_WEAPONS; i++) {
+                buf.writeVarInt(c.aircraftLiveAmmo(i));
+            }
             var maws = s.mawsThreat();
             buf.writeBoolean(maws != null);
             if (maws != null) {

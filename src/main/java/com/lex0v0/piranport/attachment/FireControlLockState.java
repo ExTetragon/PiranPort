@@ -1,8 +1,10 @@
 package com.lex0v0.piranport.attachment;
 
+import com.lex0v0.piranport.domain.combat.AircraftBallisticsMath;
 import com.lex0v0.piranport.domain.combat.BallisticFcsSolver;
 import com.lex0v0.piranport.domain.combat.LockSensorProfile;
 import com.lex0v0.piranport.domain.combat.LockStatus;
+import com.lex0v0.piranport.domain.combat.SensorContactVisibilityPolicy.ObservationSource;
 import com.lex0v0.piranport.domain.combat.UnderwaterStealthPolicy;
 import com.lex0v0.piranport.entity.projectile.NavalCombatDamage;
 import java.util.List;
@@ -31,6 +33,7 @@ public final class FireControlLockState {
     private int accumulatedLockTicks;
     private int graceTicksRemaining;
     private LockStatus status = LockStatus.TRACKING;
+    private ObservationSource observationSource = ObservationSource.SELF;
     private @Nullable ResourceKey<Level> lastDimension;
     private @Nullable Vec3 lastSamplePos;
     private Vec3 smoothedVelocity = Vec3.ZERO;
@@ -40,6 +43,7 @@ public final class FireControlLockState {
     public int accumulatedLockTicks() { return accumulatedLockTicks; }
     public int graceTicksRemaining() { return graceTicksRemaining; }
     public LockStatus status() { return status; }
+    public ObservationSource observationSource() { return observationSource; }
     public boolean lineOfSightValid() { return hasLock() && status == LockStatus.TRACKING; }
     public Vec3 smoothedVelocity() { return smoothedVelocity; }
     public boolean hasLock() { return targetUuid != null && targetEntityId >= 0; }
@@ -50,6 +54,7 @@ public final class FireControlLockState {
         accumulatedLockTicks = 0;
         graceTicksRemaining = 0;
         status = LockStatus.TRACKING;
+        observationSource = ObservationSource.SELF;
         lastDimension = null;
         lastSamplePos = null;
         smoothedVelocity = Vec3.ZERO;
@@ -57,6 +62,10 @@ public final class FireControlLockState {
 
     // 锁定目标：同目标宽限期重捕保留全额进度，切换新目标折半继承累积进度。
     public void lockTarget(Entity target) {
+        lockTarget(target, ObservationSource.SELF);
+    }
+
+    public void lockTarget(Entity target, ObservationSource source) {
         if (target == null || !target.isAlive()) {
             clear();
             return;
@@ -71,6 +80,7 @@ public final class FireControlLockState {
         targetEntityId = target.getId();
         graceTicksRemaining = GRACE_TICKS;
         status = LockStatus.TRACKING;
+        observationSource = source == null ? ObservationSource.SELF : source;
         lastDimension = target.level().dimension();
     }
 
@@ -92,34 +102,57 @@ public final class FireControlLockState {
         Vec3 shooterEye = shooter.getEyePosition();
         Vec3 targetCenter = living.getBoundingBox().getCenter();
         double distSqr = shooterEye.distanceToSqr(targetCenter);
+        boolean selfVisible = false;
+        boolean relayVisible = false;
         if (underwater) {
             if (!UnderwaterStealthPolicy.canDetectUnderwaterTarget(sensor, distSqr, sensor.maxUnderwaterLockRange())) {
                 clear();
                 return true;
             }
+            selfVisible = hasClearLineOfSight(shooter, shooterEye, targetCenter, living);
         } else {
-            double maxRange = sensor.effectiveRange(false);
-            if (maxRange <= 0.0 || distSqr > maxRange * maxRange) {
-                clear();
-                return true;
+            double selfRange = sensor.effectiveRange(false);
+            boolean withinSelfRange = selfRange > 0.0 && distSqr <= selfRange * selfRange;
+            if (withinSelfRange && hasClearLineOfSight(shooter, shooterEye, targetCenter, living)) {
+                selfVisible = true;
+            } else if (distSqr <= AircraftBallisticsMath.RECON_RELAY_MAX_RANGE * AircraftBallisticsMath.RECON_RELAY_MAX_RANGE) {
+                relayVisible = SensorContactTracker.isReconRelayTargetVisible(shooter, living);
+            }
+            if (!selfVisible && !relayVisible) {
+                if (observationSource == ObservationSource.RECON_RELAY) {
+                    // 彩云中继断链同 tick 零宽限：不继承 3 秒重捕坐标，立即清锁。
+                    clear();
+                    return true;
+                }
+                if (!withinSelfRange) {
+                    clear();
+                    return true;
+                }
+                updateTargetVelocity(living);
+                return applySuspendedTick(LockStatus.OCCLUDED);
             }
         }
 
         // 用服务端真实位置差分平滑目标速度，规避 ServerPlayer.getDeltaMovement() 服务端恒为 0 的问题。
         updateTargetVelocity(living);
 
-        if (!hasClearLineOfSight(shooter, shooterEye, targetCenter, living)) {
+        if (underwater && !selfVisible) {
             return applySuspendedTick(LockStatus.OCCLUDED);
         }
 
+        ObservationSource nextSource = selfVisible ? ObservationSource.SELF : ObservationSource.RECON_RELAY;
+        boolean sourceChanged = observationSource != nextSource;
+        observationSource = nextSource;
+
         Vec3 look = shooter.getLookAngle();
         Vec3 toTarget = targetCenter.subtract(shooterEye);
-        boolean withinCone = BallisticFcsSolver.angularDistanceDeg(look, toTarget) <= MAINTAIN_CONE_DEG;
+        boolean withinCone = nextSource == ObservationSource.RECON_RELAY
+                || BallisticFcsSolver.angularDistanceDeg(look, toTarget) <= MAINTAIN_CONE_DEG;
         if (!withinCone) {
             return applySuspendedTick(LockStatus.OFF_ANGLE);
         }
 
-        boolean changed = status != LockStatus.TRACKING;
+        boolean changed = status != LockStatus.TRACKING || sourceChanged;
         status = LockStatus.TRACKING;
         graceTicksRemaining = GRACE_TICKS;
         if (accumulatedLockTicks < MAX_ACCUMULATED_TICKS) {

@@ -10,6 +10,7 @@ import com.lex0v0.piranport.client.ClientRiggingCache;
 import com.lex0v0.piranport.client.gui.CombatHudProjection;
 import com.lex0v0.piranport.client.gui.RiggingHudOverlay;
 import com.lex0v0.piranport.client.gui.RiggingZoomController;
+import com.lex0v0.piranport.client.gui.TacticalWheelOverlay;
 import com.lex0v0.piranport.client.render.abyssal.AbyssalShipEntityRenderer;
 import com.lex0v0.piranport.client.render.rigging.RiggingAnimationManager;
 import com.lex0v0.piranport.domain.combat.WeaponCombatCatalog;
@@ -19,8 +20,8 @@ import com.lex0v0.piranport.domain.ship.ShipType;
 import com.lex0v0.piranport.network.payload.OpenRiggingMenuPayload;
 import com.lex0v0.piranport.network.payload.RiggingCombatActionPayload;
 import com.lex0v0.piranport.network.payload.RiggingTransformActionPayload;
-import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import org.lwjgl.glfw.GLFW;
 import net.minecraft.world.level.material.FogType;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -46,22 +47,35 @@ import net.neoforged.neoforge.network.PacketDistributor;
 @EventBusSubscriber(modid = PiranPort.MODID, value = Dist.CLIENT)
 public final class ClientRiggingEvents {
     private static final int HOLD_FIRE_INTERVAL_TICKS = 4;
+    private static final int TRANSFORM_HOLD_TICKS = 16;
     private static boolean lastSentSurfaceSprint;
     private static byte lastSentSubmarineMask;
     private static boolean needSubmarineMaskResync;
     private static boolean clientSubmarinePoseLocked;
     private static boolean attackHeld;
     private static int holdFireTicks;
+    private static int rKeyHoldTicks;
+    private static boolean rKeyHoldTriggered;
+    private static boolean rKeyWasDown;
 
     private ClientRiggingEvents() {}
 
-    // 在原版 handleKeybinds() 之前截获射控态数字键 1–6，直接切换对应武器槽且不改动物品快捷栏。
+    public static boolean isTransformHoldActive() {
+        return rKeyWasDown && !rKeyHoldTriggered && rKeyHoldTicks >= 2;
+    }
+
+    public static float transformHoldProgress() {
+        if (!isTransformHoldActive()) return 0.0F;
+        return Math.clamp((float) rKeyHoldTicks / (float) TRANSFORM_HOLD_TICKS, 0.0F, 1.0F);
+    }
+
+    // 在原版 handleKeybinds() 之前截获射控态或 Tab 战术轮盘开启时的数字键 1–6，直接切换对应武器槽且不改动物品快捷栏。
     @SubscribeEvent
     public static void onClientTickPre(ClientTickEvent.Pre event) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.screen != null || mc.player == null || !mc.player.isAlive() || mc.player.isSpectator()) return;
         var self = ClientRiggingCache.self();
-        if (!self.fireControlActive()) return;
+        if (!self.fireControlActive() && !TacticalWheelOverlay.isActive()) return;
         int visibleSlots = Math.min(PlayerRiggingSummary.MAX_VISIBLE_WEAPONS,
                 self.shipSize().map(s -> s.weapons()).orElse(PlayerRiggingSummary.MAX_VISIBLE_WEAPONS));
         for (int i = 0; i < visibleSlots; i++) {
@@ -86,11 +100,15 @@ public final class ClientRiggingEvents {
                 event.getCamera().getPosition());
     }
 
-    // 每渲染帧起始推进一次放大状态，保证 FOV 与鼠标转向在同一帧内消费完全一致的倍率。
+    // 每渲染帧起始推进战术轮盘与放大状态，保证 FOV、游标与鼠标转向在同一帧内消费一致状态。
     @SubscribeEvent
     public static void onRenderFramePre(RenderFrameEvent.Pre event) {
+        Minecraft mc = Minecraft.getInstance();
+        TacticalWheelOverlay.onRenderFramePre(mc);
         RiggingZoomController.ensureRegistered();
-        RiggingZoomController.onRenderFramePre(Minecraft.getInstance());
+        if (!TacticalWheelOverlay.isActive()) {
+            RiggingZoomController.onRenderFramePre(mc);
+        }
     }
 
     // 射控态第一人称按住右键固定档位平滑 FOV 放大（叠乘在既有速度 FOV 修正之上）。
@@ -99,9 +117,14 @@ public final class ClientRiggingEvents {
         RiggingZoomController.onComputeFov(event);
     }
 
-    // 零 Mixin 同步放大灵敏度（反解三次方曲线，绝不触碰 options.txt）。
+    // 零 Mixin 视角锁定与放大灵敏度同步：Tab 轮盘开启时反解灵敏度公式使视角纹丝不动，否则走开镜灵敏度曲线。
     @SubscribeEvent
     public static void onCalculatePlayerTurn(CalculatePlayerTurnEvent event) {
+        if (TacticalWheelOverlay.isActive()) {
+            event.setMouseSensitivity(-1.0 / 3.0);
+            event.setCinematicCameraEnabled(false);
+            return;
+        }
         RiggingZoomController.onCalculatePlayerTurn(event);
     }
 
@@ -135,78 +158,63 @@ public final class ClientRiggingEvents {
             }
         }
 
-        // 变身快捷键（默认 Alt+G）：射控态下先退射控防战斗误解变身，常规态发送显式进入/解除意图。
-        boolean sentTransformThisTick = false;
-        while (ModClientEvents.TRANSFORM_RIGGING_KEY.consumeClick()) {
-            if (canAct && !sentTransformThisTick) {
-                sentTransformThisTick = true;
-                var self = ClientRiggingCache.self();
-                if (self.fireControlActive()) {
-                    PacketDistributor.sendToServer(RiggingTransformActionPayload.exitFireControl());
-                } else if (self.transformed()) {
-                    PacketDistributor.sendToServer(RiggingTransformActionPayload.exitTransform());
-                } else {
-                    PacketDistributor.sendToServer(RiggingTransformActionPayload.enterTransform());
+        // 共用 R 键（短按切换射控 / 长按 0.8s 变身与解除变身，蓄力满格瞬间立刻触发，绝不误吃 10s 冷却）：
+        while (ModClientEvents.TOGGLE_FIRE_CONTROL_KEY.consumeClick()) {
+            // 排空原版点击队列，由下方连续物理按住状态机精确区分短按与长按。
+        }
+        boolean rDown = canAct && !TacticalWheelOverlay.isActive()
+                && TacticalWheelOverlay.isKeyPhysicallyDown(mc, ModClientEvents.TOGGLE_FIRE_CONTROL_KEY);
+        if (rDown) {
+            rKeyWasDown = true;
+            if (!rKeyHoldTriggered) {
+                rKeyHoldTicks++;
+                if (rKeyHoldTicks >= TRANSFORM_HOLD_TICKS) {
+                    rKeyHoldTriggered = true;
+                    var curSelf = ClientRiggingCache.self();
+                    PacketDistributor.sendToServer(curSelf.transformed()
+                            ? RiggingTransformActionPayload.exitTransform()
+                            : RiggingTransformActionPayload.enterTransform());
                 }
             }
-        }
-
-        // 射控快捷键（默认 R）：仅变身态响应，发送显式切入/退出射控意图。
-        boolean sentFireControlThisTick = false;
-        while (ModClientEvents.TOGGLE_FIRE_CONTROL_KEY.consumeClick()) {
-            if (canAct && !sentFireControlThisTick) {
-                sentFireControlThisTick = true;
-                var self = ClientRiggingCache.self();
-                if (self.transformed()) {
-                    PacketDistributor.sendToServer(self.fireControlActive()
+        } else {
+            if (rKeyWasDown && !rKeyHoldTriggered && canAct && !TacticalWheelOverlay.isActive()) {
+                var curSelf = ClientRiggingCache.self();
+                if (curSelf.transformed()) {
+                    PacketDistributor.sendToServer(curSelf.fireControlActive()
                             ? RiggingTransformActionPayload.exitFireControl()
                             : RiggingTransformActionPayload.enterFireControl());
+                } else if (curSelf.hasCore() && mc.player != null) {
+                    String keyName = ModClientEvents.TOGGLE_FIRE_CONTROL_KEY.getTranslatedKeyMessage().getString();
+                    mc.player.displayClientMessage(
+                            net.minecraft.network.chat.Component.translatable("message.piranport.rigging.hold_to_transform", keyName), true);
                 }
             }
+            rKeyWasDown = false;
+            rKeyHoldTicks = 0;
+            rKeyHoldTriggered = false;
         }
 
-        // 模块 5 战斗快捷键：仅射控态响应切弹、切齐射/轮射与火控锁定；哨戒开关在变身态即可响应。
-        while (ModClientEvents.CYCLE_SHELL_KEY.consumeClick()) {
-            if (canAct && ClientRiggingCache.self().fireControlActive()) {
-                int expectedSlot = ClientRiggingCache.self().combat().selectedSlot();
-                PacketDistributor.sendToServer(RiggingCombatActionPayload.cycleShell(expectedSlot));
-            }
-        }
-        while (ModClientEvents.TOGGLE_FIRE_MODE_KEY.consumeClick()) {
-            if (canAct && ClientRiggingCache.self().fireControlActive()) {
-                int expectedSlot = ClientRiggingCache.self().combat().selectedSlot();
-                PacketDistributor.sendToServer(RiggingCombatActionPayload.toggleFireMode(expectedSlot));
-            }
-        }
         while (ModClientEvents.LOCK_TARGET_KEY.consumeClick()) {
-            if (canAct && ClientRiggingCache.self().fireControlActive()) {
+            if (canAct && ClientRiggingCache.self().fireControlActive() && !TacticalWheelOverlay.isActive()) {
                 PacketDistributor.sendToServer(RiggingCombatActionPayload.toggleLock());
-            }
-        }
-        while (ModClientEvents.TOGGLE_SENTRY_KEY.consumeClick()) {
-            if (canAct && ClientRiggingCache.self().transformed()) {
-                PacketDistributor.sendToServer(RiggingCombatActionPayload.toggleSentry());
-            }
-        }
-        while (ModClientEvents.TOGGLE_MISSILE_GUARD_KEY.consumeClick()) {
-            if (canAct && ClientRiggingCache.self().transformed()) {
-                PacketDistributor.sendToServer(RiggingCombatActionPayload.toggleMissileGuard());
             }
         }
 
         var self = ClientRiggingCache.self();
-        if (attackHeld && canAct && self.fireControlActive() && mc.options.keyAttack.isDown()
+        if (attackHeld && canAct && self.fireControlActive() && !TacticalWheelOverlay.isActive()
+                && mc.options.keyAttack.isDown()
                 && !isSelectedMissileSlot(mc, self.combat().selectedSlot())) {
             holdFireTicks++;
             if (holdFireTicks >= HOLD_FIRE_INTERVAL_TICKS) {
                 holdFireTicks = 0;
                 int expectedSlot = self.combat().selectedSlot();
-                boolean forceFree = mc.options.keyShift.isDown();
+                boolean forceFree = isAltPhysicallyDown(mc);
                 PacketDistributor.sendToServer(forceFree
                         ? RiggingCombatActionPayload.fireFreeHold(expectedSlot)
                         : RiggingCombatActionPayload.fireHold(expectedSlot));
             }
         } else if (!mc.options.keyAttack.isDown() || !canAct || !self.fireControlActive()
+                || TacticalWheelOverlay.isActive()
                 || isSelectedMissileSlot(mc, self.combat().selectedSlot())) {
             attackHeld = false;
             holdFireTicks = 0;
@@ -217,11 +225,16 @@ public final class ClientRiggingEvents {
         }
     }
 
-    // 射控态且无打开界面时截断原版左键（开火）与原版右键（改由 RiggingZoomController 接管）；退射控松手前继续拦截 UseItem 防误掷物品。
+    // 射控态或轮盘开启且无打开界面时截断原版左键（开火/防误触）与原版右键（改由 RiggingZoomController 接管）。
     @SubscribeEvent
     public static void onInteractionKey(InputEvent.InteractionKeyMappingTriggered event) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.screen != null || mc.player == null || !mc.player.isAlive() || mc.player.isSpectator()) return;
+        if (TacticalWheelOverlay.isActive()) {
+            event.setCanceled(true);
+            event.setSwingHand(false);
+            return;
+        }
         if (event.isUseItem() && RiggingZoomController.shouldBlockVanillaUseItem(mc)) {
             event.setCanceled(true);
             event.setSwingHand(false);
@@ -236,7 +249,7 @@ public final class ClientRiggingEvents {
             if (!attackHeld) {
                 attackHeld = !isSelectedMissileSlot(mc, expectedSlot);
                 holdFireTicks = 0;
-                boolean forceFree = mc.options.keyShift.isDown();
+                boolean forceFree = isAltPhysicallyDown(mc);
                 PacketDistributor.sendToServer(forceFree
                         ? RiggingCombatActionPayload.fireFree(expectedSlot)
                         : RiggingCombatActionPayload.fire(expectedSlot));
@@ -254,20 +267,26 @@ public final class ClientRiggingEvents {
         }
     }
 
+    private static boolean isAltPhysicallyDown(Minecraft mc) {
+        long window = mc.getWindow().getWindow();
+        return GLFW.glfwGetKey(window, GLFW.GLFW_KEY_LEFT_ALT) == GLFW.GLFW_PRESS
+                || GLFW.glfwGetKey(window, GLFW.GLFW_KEY_RIGHT_ALT) == GLFW.GLFW_PRESS;
+    }
+
     // 射控态且无打开界面时接管鼠标滚轮切换可用武器槽，退出射控立刻归还原版快捷栏。
     private static boolean isSelectedMissileSlot(Minecraft mc, int selectedSlot) {
         if (mc.player == null || selectedSlot < 0) return false;
         var models = ClientRiggingCache.appearance(mc.player.getId()).weaponModels();
         if (selectedSlot >= models.size()) return false;
         return models.get(selectedSlot).flatMap(WeaponCombatCatalog::find)
-                .map(WeaponCombatSpec::isMissile).orElse(false);
+                .map(spec -> spec.isMissile() || spec.isAircraft()).orElse(false);
     }
 
     @SubscribeEvent
     public static void onMouseScroll(InputEvent.MouseScrollingEvent event) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.screen != null || mc.player == null || !mc.player.isAlive() || mc.player.isSpectator()) return;
-        if (!ClientRiggingCache.self().fireControlActive()) return;
+        if (!ClientRiggingCache.self().fireControlActive() && !TacticalWheelOverlay.isActive()) return;
         double delta = event.getScrollDeltaY();
         if (Math.abs(delta) <= 1.0E-4) return;
         event.setCanceled(true);
@@ -416,7 +435,7 @@ public final class ClientRiggingEvents {
         }
 
         CruiseGear localGear = ShipSurfaceNavigation.applyLocalPlayerSurfaceMotion(
-                player, shipType, self.totalStats().speed(), sprintHeld, self.overweightLevel());
+                player, shipType, self.totalStats().speed(), sprintHeld, self.overweightLevel(), self.fireControlActive());
         boolean nowSprinting = localGear == CruiseGear.SPRINT;
         if (nowSprinting != lastSentSurfaceSprint) {
             lastSentSurfaceSprint = nowSprinting;
@@ -426,21 +445,16 @@ public final class ClientRiggingEvents {
 
     private static byte sampleSubmarineInputMask(Minecraft mc, boolean sprintHeld) {
         int mask = 0;
-        if (isSubKeyDown(ModClientEvents.SUB_FORWARD_KEY, mc.options.keyUp)) mask |= ShipSurfaceNavigation.SUB_INPUT_FORWARD;
-        if (isSubKeyDown(ModClientEvents.SUB_BACK_KEY, mc.options.keyDown)) mask |= ShipSurfaceNavigation.SUB_INPUT_BACK;
-        if (isSubKeyDown(ModClientEvents.SUB_LEFT_KEY, mc.options.keyLeft)) mask |= ShipSurfaceNavigation.SUB_INPUT_LEFT;
-        if (isSubKeyDown(ModClientEvents.SUB_RIGHT_KEY, mc.options.keyRight)) mask |= ShipSurfaceNavigation.SUB_INPUT_RIGHT;
-        if (isSubKeyDown(ModClientEvents.SUB_ASCEND_KEY, mc.options.keyJump)) mask |= ShipSurfaceNavigation.SUB_INPUT_ASCEND;
-        if (!ModClientEvents.SUB_DIVE_KEY.isUnbound() && ModClientEvents.SUB_DIVE_KEY.isDown()) {
+        if (mc.options.keyUp.isDown()) mask |= ShipSurfaceNavigation.SUB_INPUT_FORWARD;
+        if (mc.options.keyDown.isDown()) mask |= ShipSurfaceNavigation.SUB_INPUT_BACK;
+        if (mc.options.keyLeft.isDown()) mask |= ShipSurfaceNavigation.SUB_INPUT_LEFT;
+        if (mc.options.keyRight.isDown()) mask |= ShipSurfaceNavigation.SUB_INPUT_RIGHT;
+        if (mc.options.keyJump.isDown()) mask |= ShipSurfaceNavigation.SUB_INPUT_ASCEND;
+        if (TacticalWheelOverlay.isKeyPhysicallyDown(mc, ModClientEvents.SUB_DIVE_KEY)) {
             mask |= ShipSurfaceNavigation.SUB_INPUT_DIVE;
         }
         if (sprintHeld) mask |= ShipSurfaceNavigation.SUB_INPUT_SPRINT;
         return (byte) mask;
-    }
-
-    // 专属键未绑定时自动复用原版移动/跳跃键，玩家改绑后优先读专属键，零原版按键红字冲突。
-    private static boolean isSubKeyDown(KeyMapping dedicated, KeyMapping vanillaFallback) {
-        return dedicated.isUnbound() ? vanillaFallback.isDown() : dedicated.isDown();
     }
 
     @SubscribeEvent
@@ -462,7 +476,11 @@ public final class ClientRiggingEvents {
             clientSubmarinePoseLocked = false;
             attackHeld = false;
             holdFireTicks = 0;
+            rKeyWasDown = false;
+            rKeyHoldTicks = 0;
+            rKeyHoldTriggered = false;
             RiggingZoomController.onClientDimensionOrWorldReset(Minecraft.getInstance());
+            TacticalWheelOverlay.clear();
             CombatHudProjection.clear();
             ClientRiggingCache.clearSensorSnapshot();
             ClientRiggingCache.clearAppearances();
@@ -479,7 +497,11 @@ public final class ClientRiggingEvents {
         clientSubmarinePoseLocked = false;
         attackHeld = false;
         holdFireTicks = 0;
+        rKeyWasDown = false;
+        rKeyHoldTicks = 0;
+        rKeyHoldTriggered = false;
         RiggingZoomController.clearAll();
+        TacticalWheelOverlay.clear();
         CombatHudProjection.clear();
         ClientRiggingCache.clear();
         RiggingAnimationManager.clear();

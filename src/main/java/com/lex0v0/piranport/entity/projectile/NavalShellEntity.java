@@ -2,6 +2,7 @@ package com.lex0v0.piranport.entity.projectile;
 
 import com.lex0v0.piranport.domain.combat.ShellType;
 import com.lex0v0.piranport.domain.combat.WeaponCombatSpec;
+import com.lex0v0.piranport.entity.aircraft.NavalAircraftEntity;
 import com.lex0v0.piranport.registry.ModDamageTypes;
 import com.lex0v0.piranport.registry.ModEntityTypes;
 import java.util.List;
@@ -246,9 +247,10 @@ public final class NavalShellEntity extends Projectile {
         Vec3 end = pos.add(vel.scale(maxT));
         AABB box = new AABB(pos, end).inflate(radius);
         List<Entity> candidates = level().getEntities(this, box,
-                e -> e instanceof LivingEntity
+                e -> ((e instanceof LivingEntity
                         && !NavalCombatDamage.isFriendlyOrImmune(e, getOwner(), isHostile())
-                        && (!secondaryAutoFire || !NavalCombatDamage.isProtectedFromSecondaryFire(e, getOwner())));
+                        && (!secondaryAutoFire || !NavalCombatDamage.isProtectedFromSecondaryFire(e, getOwner())))
+                        || (e instanceof NavalAircraftEntity plane && !plane.isTerminated() && plane.isHostileTo(getOwner()))));
         Vec3 bestDetonation = null;
         double bestT = Double.MAX_VALUE;
         for (Entity candidate : candidates) {
@@ -343,6 +345,18 @@ public final class NavalShellEntity extends Projectile {
                 target -> (!secondaryAutoFire || !NavalCombatDamage.isProtectedFromSecondaryFire(target, getOwner()))
                         && hasClearBlastLine(impact, target),
                 null, isHostile());
+        // 对防空近炸球内的敌方在空舰载机执行统一原子终局受击。
+        AABB airBox = new AABB(
+                impact.x - aaProximityRadius, impact.y - aaProximityRadius, impact.z - aaProximityRadius,
+                impact.x + aaProximityRadius, impact.y + aaProximityRadius, impact.z + aaProximityRadius);
+        float airDmg = baseDamage * ShellType.AA_AERIAL_MULTIPLIER;
+        for (NavalAircraftEntity plane : level().getEntitiesOfClass(NavalAircraftEntity.class, airBox,
+                p -> !p.isTerminated() && p.isHostileTo(getOwner()))) {
+            if (NavalCombatDamage.distanceToHitbox(plane, impact) <= aaProximityRadius
+                    && hasClearBlastLine(impact, plane)) {
+                plane.hurtAircraft(getOwner(), airDmg, isHostile());
+            }
+        }
         if (level() instanceof ServerLevel sl) {
             sl.sendParticles(ParticleTypes.POOF, impact.x, impact.y, impact.z, 12, 0.45, 0.45, 0.45, 0.04);
             sl.sendParticles(ParticleTypes.FIREWORK, impact.x, impact.y, impact.z, 10, 0.35, 0.35, 0.35, 0.08);

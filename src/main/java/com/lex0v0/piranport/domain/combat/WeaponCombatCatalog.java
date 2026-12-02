@@ -72,7 +72,37 @@ public final class WeaponCombatCatalog {
                     MissileBallisticsMath.MK10_LAUNCH_SPEED, 0.0F, MissileBallisticsMath.MK10_MAX_ENGAGE_RANGE,
                     0.20F, 0.50F, 0.0F, 0.0F,
                     0.0F, MissileBallisticsMath.MK10_PROXIMITY_RADIUS,
-                    1, GuidanceKind.GUIDED, false, Optional.of(MissileSpec.SURFACE_ANTI_AIR))
+                    1, GuidanceKind.GUIDED, false, Optional.of(MissileSpec.SURFACE_ANTI_AIR)),
+            // 武器栏四型舰载机：100t 返航整备冷却（不适配 135t），具体飞行与载荷参数由 AircraftCombatCatalog 定义。
+            new WeaponCombatSpec(id("phantom_fg1"), EquipmentCategory.FIGHTER,
+                    3, 2, AircraftCombatSpec.DEFAULT_TURNAROUND_TICKS, 0,
+                    AircraftCombatCatalog.PHANTOM_FG1.primaryBaseDamage(),
+                    AircraftCombatCatalog.PHANTOM_FG1.secondaryBaseDamage(),
+                    AircraftCombatCatalog.PHANTOM_FG1.cruiseSpeedBlocksPerTick(), 0.0F,
+                    AircraftCombatCatalog.PHANTOM_FG1.maxOperatingRadius(),
+                    0.30F, 0.60F, 0.0F, 0.0F, 0.0F, 0.0F,
+                    1, GuidanceKind.GUIDED, false),
+            new WeaponCombatSpec(id("b25_doolittle"), EquipmentCategory.BOMBER,
+                    3, 1, AircraftCombatSpec.DEFAULT_TURNAROUND_TICKS, 0,
+                    AircraftCombatCatalog.B25_DOOLITTLE.primaryBaseDamage(), 0.0F,
+                    AircraftCombatCatalog.B25_DOOLITTLE.cruiseSpeedBlocksPerTick(), 0.0F,
+                    AircraftCombatCatalog.B25_DOOLITTLE.maxOperatingRadius(),
+                    0.35F, 0.70F, AircraftCombatCatalog.B25_DOOLITTLE.splashRadius(), 0.0F, 0.0F, 0.0F,
+                    1, GuidanceKind.GUIDED, true),
+            new WeaponCombatSpec(id("tu91"), EquipmentCategory.TORPEDO_BOMBER,
+                    2, 1, AircraftCombatSpec.DEFAULT_TURNAROUND_TICKS, 0,
+                    AircraftCombatCatalog.TU91.primaryBaseDamage(), 0.0F,
+                    AircraftCombatCatalog.TU91.cruiseSpeedBlocksPerTick(), 0.0F,
+                    AircraftCombatCatalog.TU91.maxOperatingRadius(),
+                    0.30F, 0.60F, 0.0F, 0.0F, TorpedoBallisticsMath.TORPEDO_ARMOR_IGNORE, 0.0F,
+                    1, GuidanceKind.GUIDED, true),
+            new WeaponCombatSpec(id("c6n_saiun"), EquipmentCategory.RECONNAISSANCE_AIRCRAFT,
+                    1, 0, AircraftCombatSpec.DEFAULT_TURNAROUND_TICKS, 0,
+                    0.0F, 0.0F,
+                    AircraftCombatCatalog.C6N_SAIUN.cruiseSpeedBlocksPerTick(), 0.0F,
+                    AircraftCombatCatalog.C6N_SAIUN.maxOperatingRadius(),
+                    0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F,
+                    1, GuidanceKind.GUIDED, false)
     );
 
     private static final Map<ResourceLocation, WeaponCombatSpec> BY_ID = ALL.stream()

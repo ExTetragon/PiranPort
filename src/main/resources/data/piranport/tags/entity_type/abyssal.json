@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
-    "piranport:abyssal_cruiser"
+    "piranport:abyssal_cruiser",
+    "piranport:abyssal_light_carrier"
   ]
 }

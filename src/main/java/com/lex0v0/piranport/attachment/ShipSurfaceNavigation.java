@@ -57,14 +57,21 @@ public final class ShipSurfaceNavigation {
     }
 
     public static boolean isSurfaceNavigable(Player player, @Nullable ShipType shipType) {
-        return isSurfaceNavigable(player, shipType, false);
+        return isSurfaceNavigable(player, shipType, false, false);
     }
 
     public static boolean isSurfaceNavigable(Player player, @Nullable ShipType shipType, boolean submarineDiving) {
+        return isSurfaceNavigable(player, shipType, submarineDiving, false);
+    }
+
+    // 非潜艇水面舰处于射控态时 ignoreShiftSink=true，按潜行键不再触发沉水。
+    public static boolean isSurfaceNavigable(Player player, @Nullable ShipType shipType,
+                                             boolean submarineDiving, boolean ignoreShiftSink) {
         if (player == null || shipType == null) return false;
         if (shipType == ShipType.SUBMARINE && submarineDiving) return false;
+        boolean shiftBlocks = player.isShiftKeyDown() && !(ignoreShiftSink && shipType != ShipType.SUBMARINE);
         if (player.isSpectator() || player.isPassenger() || player.getAbilities().flying || player.isFallFlying()
-                || player.isShiftKeyDown() || player.isEyeInFluid(FluidTags.WATER)) {
+                || shiftBlocks || player.isEyeInFluid(FluidTags.WATER)) {
             return false;
         }
         if (canNavigateOnLand(player) && player.onGround()) return true;
@@ -240,7 +247,13 @@ public final class ShipSurfaceNavigation {
 
     public static CruiseGear applyLocalPlayerSurfaceMotion(Player player, @Nullable ShipType shipType, double baseSpeed,
                                                            boolean sprintInput, RiggingFitEvaluator.OverweightLevel overweight) {
-        if (!isSurfaceNavigable(player, shipType) || !Double.isFinite(baseSpeed) || baseSpeed <= 0.0) {
+        return applyLocalPlayerSurfaceMotion(player, shipType, baseSpeed, sprintInput, overweight, false);
+    }
+
+    public static CruiseGear applyLocalPlayerSurfaceMotion(Player player, @Nullable ShipType shipType, double baseSpeed,
+                                                           boolean sprintInput, RiggingFitEvaluator.OverweightLevel overweight,
+                                                           boolean ignoreShiftSink) {
+        if (!isSurfaceNavigable(player, shipType, false, ignoreShiftSink) || !Double.isFinite(baseSpeed) || baseSpeed <= 0.0) {
             return CruiseGear.IDLE;
         }
         Vec3 vel = player.getDeltaMovement();

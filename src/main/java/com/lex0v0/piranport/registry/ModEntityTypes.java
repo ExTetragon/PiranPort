@@ -2,8 +2,10 @@ package com.lex0v0.piranport.registry;
 
 import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.entity.abyssal.AbyssalCruiserEntity;
+import com.lex0v0.piranport.entity.abyssal.AbyssalLightCarrierEntity;
 import com.lex0v0.piranport.entity.abyssal.AerialTargetDummyEntity;
 import com.lex0v0.piranport.entity.abyssal.NavalTargetDummyEntity;
+import com.lex0v0.piranport.entity.aircraft.NavalAircraftEntity;
 import com.lex0v0.piranport.entity.projectile.DepthChargeEntity;
 import com.lex0v0.piranport.entity.projectile.NavalMissileEntity;
 import com.lex0v0.piranport.entity.projectile.NavalShellEntity;
@@ -76,6 +78,23 @@ public final class ModEntityTypes {
                     .clientTrackingRange(10)
                     .updateInterval(2)
                     .build("piranport:abyssal_cruiser"));
+
+    public static final DeferredHolder<EntityType<?>, EntityType<AbyssalLightCarrierEntity>> ABYSSAL_LIGHT_CARRIER = ENTITIES.register(
+            "abyssal_light_carrier",
+            () -> EntityType.Builder.of(AbyssalLightCarrierEntity::new, MobCategory.MONSTER)
+                    .sized(1.0F, 1.95F)
+                    .eyeHeight(1.62F)
+                    .clientTrackingRange(12)
+                    .updateInterval(2)
+                    .build("piranport:abyssal_light_carrier"));
+
+    public static final DeferredHolder<EntityType<?>, EntityType<NavalAircraftEntity>> NAVAL_AIRCRAFT = ENTITIES.register(
+            "naval_aircraft",
+            () -> EntityType.Builder.<NavalAircraftEntity>of(NavalAircraftEntity::new, MobCategory.MISC)
+                    .sized(1.3F, 0.8F)
+                    .clientTrackingRange(12)
+                    .updateInterval(1)
+                    .build("piranport:naval_aircraft"));
 
     private ModEntityTypes() {}
 

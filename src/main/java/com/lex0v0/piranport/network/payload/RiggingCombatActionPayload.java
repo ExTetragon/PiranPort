@@ -20,7 +20,13 @@ public record RiggingCombatActionPayload(byte action, int expectedSlot) implemen
     public static final byte ACTION_FIRE_FREE_HOLD = 9;
     public static final byte ACTION_TOGGLE_FC_SECONDARY = 10;
     public static final byte ACTION_TOGGLE_MISSILE_GUARD = 11;
+    public static final byte ACTION_RECALL_AIRCRAFT = 12;
+    public static final byte ACTION_RECALL_ALL_AIRCRAFT = 13;
     public static final byte ACTION_SELECT_SLOT_BASE = 16;
+    public static final byte ACTION_SET_SHELL_BASE = 24;
+    public static final byte ACTION_SET_TORPEDO_BASE = 32;
+    public static final byte ACTION_SET_FIRE_MODE_BASE = 40;
+    public static final byte ACTION_SET_FIGHTER_MODE_BASE = 48;
 
     public RiggingCombatActionPayload(byte action) {
         this(action, -1);
@@ -60,9 +66,23 @@ public record RiggingCombatActionPayload(byte action, int expectedSlot) implemen
     public static RiggingCombatActionPayload toggleSentry() { return new RiggingCombatActionPayload(ACTION_TOGGLE_SENTRY); }
     public static RiggingCombatActionPayload toggleFireControlSecondary() { return new RiggingCombatActionPayload(ACTION_TOGGLE_FC_SECONDARY); }
     public static RiggingCombatActionPayload toggleMissileGuard() { return new RiggingCombatActionPayload(ACTION_TOGGLE_MISSILE_GUARD); }
+    public static RiggingCombatActionPayload recallAircraft(int expectedSlot) { return new RiggingCombatActionPayload(ACTION_RECALL_AIRCRAFT, expectedSlot); }
+    public static RiggingCombatActionPayload recallAllAircraft() { return new RiggingCombatActionPayload(ACTION_RECALL_ALL_AIRCRAFT); }
     public static RiggingCombatActionPayload selectSlot(int slot) {
         int clamped = Math.clamp(slot, 0, 5);
         return new RiggingCombatActionPayload((byte) (ACTION_SELECT_SLOT_BASE + clamped));
+    }
+    public static RiggingCombatActionPayload setShell(int expectedSlot, int ordinal) {
+        return new RiggingCombatActionPayload((byte) (ACTION_SET_SHELL_BASE + Math.clamp(ordinal, 0, 7)), expectedSlot);
+    }
+    public static RiggingCombatActionPayload setTorpedo(int expectedSlot, int ordinal) {
+        return new RiggingCombatActionPayload((byte) (ACTION_SET_TORPEDO_BASE + Math.clamp(ordinal, 0, 7)), expectedSlot);
+    }
+    public static RiggingCombatActionPayload setFireMode(int expectedSlot, int ordinal) {
+        return new RiggingCombatActionPayload((byte) (ACTION_SET_FIRE_MODE_BASE + Math.clamp(ordinal, 0, 7)), expectedSlot);
+    }
+    public static RiggingCombatActionPayload setFighterMode(int expectedSlot, int ordinal) {
+        return new RiggingCombatActionPayload((byte) (ACTION_SET_FIGHTER_MODE_BASE + Math.clamp(ordinal, 0, 7)), expectedSlot);
     }
 
     @Override

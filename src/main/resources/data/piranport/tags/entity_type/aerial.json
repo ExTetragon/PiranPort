@@ -11,6 +11,7 @@
     "minecraft:bee",
     "minecraft:bat",
     "minecraft:parrot",
-    "minecraft:allay"
+    "minecraft:allay",
+    "piranport:naval_aircraft"
   ]
 }

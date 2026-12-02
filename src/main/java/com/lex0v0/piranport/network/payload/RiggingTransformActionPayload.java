@@ -15,6 +15,7 @@ public record RiggingTransformActionPayload(byte action, byte param) implements 
     public static final byte ACTION_SURFACE_SPRINT_ON = 4;
     public static final byte ACTION_SURFACE_SPRINT_OFF = 5;
     public static final byte ACTION_SUBMARINE_INPUT = 6;
+    public static final byte ACTION_TRANSFORM_AND_FIRE_CONTROL = 7;
 
     public RiggingTransformActionPayload(byte action) {
         this(action, (byte) 0);
@@ -58,6 +59,10 @@ public record RiggingTransformActionPayload(byte action, byte param) implements 
 
     public static RiggingTransformActionPayload submarineInput(byte mask) {
         return new RiggingTransformActionPayload(ACTION_SUBMARINE_INPUT, mask);
+    }
+
+    public static RiggingTransformActionPayload transformAndFireControl() {
+        return new RiggingTransformActionPayload(ACTION_TRANSFORM_AND_FIRE_CONTROL, (byte) 0);
     }
 
     @Override

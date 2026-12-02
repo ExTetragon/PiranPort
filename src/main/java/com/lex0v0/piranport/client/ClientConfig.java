@@ -21,6 +21,8 @@ public final class ClientConfig {
     public static final ModConfigSpec.BooleanValue ENABLE_SONAR_UNDERWATER_FOG_RELAX;
     public static final ModConfigSpec.BooleanValue SHOW_MAWS_HUD_ALERT;
     public static final ModConfigSpec.BooleanValue SHOW_MK10_THREAT_HIGHLIGHT;
+    public static final ModConfigSpec.BooleanValue SHOW_AIRCRAFT_STATUS_HUD;
+    public static final ModConfigSpec.BooleanValue SHOW_TARGET_BEACON_VISUALS;
 
     static {
         BUILDER.comment("客户端舰装渲染与界面预览显示配置", "Client-side rigging rendering and GUI preview settings.")
@@ -102,6 +104,16 @@ public final class ClientConfig {
                         "Highlight the highest-priority valid aerial threat when MK-10 launcher slot is selected.")
                 .translation("piranport.configuration.showMk10ThreatHighlight")
                 .define("showMk10ThreatHighlight", true);
+        SHOW_AIRCRAFT_STATUS_HUD = BUILDER
+                .comment("是否在 HUD 显示舰载机在空模式、状态与余油指示（仅影响客户端呈现）",
+                        "Render deployed aircraft mode, status, and fuel indicators on HUD (client rendering only).")
+                .translation("piranport.configuration.showAircraftStatusHud")
+                .define("showAircraftStatusHud", true);
+        SHOW_TARGET_BEACON_VISUALS = BUILDER
+                .comment("是否显示演习靶场信标的垂直光柱及演习靶体的发光轮廓高亮（仅影响客户端视觉，不影响服务端判伤）",
+                        "Render the vertical beam on Exercise Target Beacons and glowing outlines on target dummies (client visual only).")
+                .translation("piranport.configuration.showTargetBeaconVisuals")
+                .define("showTargetBeaconVisuals", true);
         BUILDER.pop();
     }
 

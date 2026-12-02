@@ -2,6 +2,8 @@ package com.lex0v0.piranport.attachment;
 
 import com.lex0v0.piranport.Config;
 import com.lex0v0.piranport.domain.ammunition.AmmunitionType;
+import com.lex0v0.piranport.domain.combat.AircraftFlightState;
+import com.lex0v0.piranport.domain.combat.AircraftTacticalMode;
 import com.lex0v0.piranport.domain.combat.CombatWeaponChannel;
 import com.lex0v0.piranport.domain.combat.FireMode;
 import com.lex0v0.piranport.domain.combat.LockStatus;
@@ -57,13 +59,63 @@ public final class PlayerRiggingSummary {
             FireMode missileFireMode,
             boolean missileAutoGuardEnabled,
             int mk10ThreatEntityId,
-            long mk10AutoGuardCooldownEndTick) {
+            long mk10AutoGuardCooldownEndTick,
+            byte lockedAircraftSlotMask,
+            List<AircraftTacticalMode> aircraftTacticalModes,
+            List<AircraftFlightState> aircraftFlightStates,
+            List<Integer> aircraftLiveFuelMb,
+            List<Integer> aircraftLiveAmmo,
+            boolean hasSecondaryGun) {
         public static final List<Integer> ZERO_WEAPON_DURATIONS = List.of(0, 0, 0, 0, 0, 0);
+        public static final List<AircraftTacticalMode> DEFAULT_AIRCRAFT_MODES = List.of(
+                AircraftTacticalMode.CAP, AircraftTacticalMode.CAP, AircraftTacticalMode.CAP,
+                AircraftTacticalMode.CAP, AircraftTacticalMode.CAP, AircraftTacticalMode.CAP);
+        public static final List<AircraftFlightState> DEFAULT_AIRCRAFT_STATES = List.of(
+                AircraftFlightState.IDLE, AircraftFlightState.IDLE, AircraftFlightState.IDLE,
+                AircraftFlightState.IDLE, AircraftFlightState.IDLE, AircraftFlightState.IDLE);
 
         public static final CombatSnapshot EMPTY = new CombatSnapshot(
                 0, ShellType.HE, TorpedoType.STRAIGHT, FireMode.SALVO, false, false, (byte) 0, (byte) 0, 0, 0, 0,
                 List.of(0L, 0L, 0L, 0L, 0L, 0L), ZERO_WEAPON_DURATIONS, -1, 0, LockStatus.TRACKING, 1.0F,
-                FireMode.SALVO, false, -1, 0L);
+                FireMode.SALVO, false, -1, 0L, (byte) 0, DEFAULT_AIRCRAFT_MODES, DEFAULT_AIRCRAFT_STATES,
+                ZERO_WEAPON_DURATIONS, ZERO_WEAPON_DURATIONS, false);
+
+        public CombatSnapshot(int selectedSlot, ShellType selectedShell, TorpedoType selectedTorpedo, FireMode fireMode,
+                              boolean sentryEnabled, boolean fireControlSecondaryPaused, byte slotBlockedMask,
+                              byte slotNoAmmoMask, int selectedAmmoCount, int readySalvoCount, int totalChannelCount,
+                              List<Long> weaponReloadEndTicks, List<Integer> weaponReloadDurations,
+                              int lockedEntityId, int accumulatedLockTicks,
+                              LockStatus lockStatus, float sensorConvergeMultiplier,
+                              FireMode missileFireMode, boolean missileAutoGuardEnabled,
+                              int mk10ThreatEntityId, long mk10AutoGuardCooldownEndTick,
+                              byte lockedAircraftSlotMask,
+                              List<AircraftTacticalMode> aircraftTacticalModes,
+                              List<AircraftFlightState> aircraftFlightStates,
+                              List<Integer> aircraftLiveFuelMb,
+                              List<Integer> aircraftLiveAmmo) {
+            this(selectedSlot, selectedShell, selectedTorpedo, fireMode, sentryEnabled, fireControlSecondaryPaused,
+                    slotBlockedMask, slotNoAmmoMask, selectedAmmoCount, readySalvoCount, totalChannelCount,
+                    weaponReloadEndTicks, weaponReloadDurations, lockedEntityId, accumulatedLockTicks,
+                    lockStatus, sensorConvergeMultiplier, missileFireMode, missileAutoGuardEnabled,
+                    mk10ThreatEntityId, mk10AutoGuardCooldownEndTick, lockedAircraftSlotMask,
+                    aircraftTacticalModes, aircraftFlightStates, aircraftLiveFuelMb, aircraftLiveAmmo, false);
+        }
+
+        public CombatSnapshot(int selectedSlot, ShellType selectedShell, TorpedoType selectedTorpedo, FireMode fireMode,
+                              boolean sentryEnabled, boolean fireControlSecondaryPaused, byte slotBlockedMask,
+                              byte slotNoAmmoMask, int selectedAmmoCount, int readySalvoCount, int totalChannelCount,
+                              List<Long> weaponReloadEndTicks, List<Integer> weaponReloadDurations,
+                              int lockedEntityId, int accumulatedLockTicks,
+                              LockStatus lockStatus, float sensorConvergeMultiplier,
+                              FireMode missileFireMode, boolean missileAutoGuardEnabled,
+                              int mk10ThreatEntityId, long mk10AutoGuardCooldownEndTick) {
+            this(selectedSlot, selectedShell, selectedTorpedo, fireMode, sentryEnabled, fireControlSecondaryPaused,
+                    slotBlockedMask, slotNoAmmoMask, selectedAmmoCount, readySalvoCount, totalChannelCount,
+                    weaponReloadEndTicks, weaponReloadDurations, lockedEntityId, accumulatedLockTicks,
+                    lockStatus, sensorConvergeMultiplier, missileFireMode, missileAutoGuardEnabled,
+                    mk10ThreatEntityId, mk10AutoGuardCooldownEndTick, (byte) 0,
+                    DEFAULT_AIRCRAFT_MODES, DEFAULT_AIRCRAFT_STATES, ZERO_WEAPON_DURATIONS, ZERO_WEAPON_DURATIONS);
+        }
 
         public CombatSnapshot(int selectedSlot, ShellType selectedShell, TorpedoType selectedTorpedo, FireMode fireMode,
                               boolean sentryEnabled, boolean fireControlSecondaryPaused, byte slotBlockedMask,
@@ -170,6 +222,67 @@ public final class PlayerRiggingSummary {
             lockStatus = lockStatus == null ? LockStatus.TRACKING : lockStatus;
             sensorConvergeMultiplier = Float.isFinite(sensorConvergeMultiplier) && sensorConvergeMultiplier > 0.1F
                     ? sensorConvergeMultiplier : 1.0F;
+            aircraftTacticalModes = normalizeModes(aircraftTacticalModes);
+            aircraftFlightStates = normalizeStates(aircraftFlightStates);
+            aircraftLiveFuelMb = normalizeInts(aircraftLiveFuelMb);
+            aircraftLiveAmmo = normalizeInts(aircraftLiveAmmo);
+        }
+
+        private static List<AircraftTacticalMode> normalizeModes(List<AircraftTacticalMode> input) {
+            if (input != null && input.size() == MAX_VISIBLE_WEAPONS) return List.copyOf(input);
+            AircraftTacticalMode[] arr = new AircraftTacticalMode[MAX_VISIBLE_WEAPONS];
+            Arrays.fill(arr, AircraftTacticalMode.CAP);
+            if (input != null) {
+                for (int i = 0; i < Math.min(MAX_VISIBLE_WEAPONS, input.size()); i++) {
+                    arr[i] = input.get(i) != null ? input.get(i) : AircraftTacticalMode.CAP;
+                }
+            }
+            return List.of(arr);
+        }
+
+        private static List<AircraftFlightState> normalizeStates(List<AircraftFlightState> input) {
+            if (input != null && input.size() == MAX_VISIBLE_WEAPONS) return List.copyOf(input);
+            AircraftFlightState[] arr = new AircraftFlightState[MAX_VISIBLE_WEAPONS];
+            Arrays.fill(arr, AircraftFlightState.IDLE);
+            if (input != null) {
+                for (int i = 0; i < Math.min(MAX_VISIBLE_WEAPONS, input.size()); i++) {
+                    arr[i] = input.get(i) != null ? input.get(i) : AircraftFlightState.IDLE;
+                }
+            }
+            return List.of(arr);
+        }
+
+        private static List<Integer> normalizeInts(List<Integer> input) {
+            if (input != null && input.size() == MAX_VISIBLE_WEAPONS) return List.copyOf(input);
+            Integer[] arr = new Integer[MAX_VISIBLE_WEAPONS];
+            Arrays.fill(arr, 0);
+            if (input != null) {
+                for (int i = 0; i < Math.min(MAX_VISIBLE_WEAPONS, input.size()); i++) {
+                    Integer v = input.get(i);
+                    arr[i] = v != null && v > 0 ? v : 0;
+                }
+            }
+            return List.of(arr);
+        }
+
+        public boolean isAircraftSlotLocked(int slot) {
+            return slot >= 0 && slot < MAX_VISIBLE_WEAPONS && ((lockedAircraftSlotMask & (1 << slot)) != 0);
+        }
+
+        public AircraftTacticalMode aircraftTacticalMode(int slot) {
+            return slot >= 0 && slot < aircraftTacticalModes.size() ? aircraftTacticalModes.get(slot) : AircraftTacticalMode.CAP;
+        }
+
+        public AircraftFlightState aircraftFlightState(int slot) {
+            return slot >= 0 && slot < aircraftFlightStates.size() ? aircraftFlightStates.get(slot) : AircraftFlightState.IDLE;
+        }
+
+        public int aircraftLiveFuelMb(int slot) {
+            return slot >= 0 && slot < aircraftLiveFuelMb.size() ? aircraftLiveFuelMb.get(slot) : 0;
+        }
+
+        public int aircraftLiveAmmo(int slot) {
+            return slot >= 0 && slot < aircraftLiveAmmo.size() ? aircraftLiveAmmo.get(slot) : 0;
         }
 
         public boolean isSlotBlocked(int slot) {
@@ -269,12 +382,29 @@ public final class PlayerRiggingSummary {
             }
             FireControlLockState lock = data.lockState();
             float convergeMult = data.effectiveSnapshot(now).sensorProfile().convergeSpeedMultiplier();
+            boolean hasSecondary = hasInstalledSecondaryGun(core);
             return new CombatSnapshot(selected, data.selectedShellType(), data.selectedTorpedoType(), data.fireMode(), sentry,
                     data.fireControlSecondaryPaused(), data.slotBlockedMask(), noAmmoMask,
                     ammoCount, readyCount, totalChannel, reloads, reloadDurations,
                     lock.targetEntityId(), lock.accumulatedLockTicks(), lock.status(), convergeMult,
                     data.missileFireMode(), data.isMissileAutoGuardEnabled(),
-                    data.mk10ThreatEntityId(), Math.max(0L, data.mk10AutoGuardCooldownEndTick()));
+                    data.mk10ThreatEntityId(), Math.max(0L, data.mk10AutoGuardCooldownEndTick()),
+                    data.lockedAircraftSlotMask(), data.copyAircraftTacticalModes(),
+                    data.copyAircraftFlightStates(), data.copyAircraftLiveFuelMb(), data.copyAircraftLiveAmmo(),
+                    hasSecondary);
+        }
+
+        private static boolean hasInstalledSecondaryGun(ItemStack core) {
+            var equipInv = RiggingCoreRules.inventory(core, RiggingRegion.EQUIPMENT);
+            for (int i = 0; i < equipInv.getSlots(); i++) {
+                ItemStack stack = equipInv.getStackInSlot(i);
+                if (stack.isEmpty()) continue;
+                boolean isSec = EquipmentRules.definition(stack)
+                        .map(def -> def.category() == com.lex0v0.piranport.domain.equipment.EquipmentCategory.SECONDARY_GUN)
+                        .orElse(false);
+                if (isSec) return true;
+            }
+            return false;
         }
 
         private static WeaponCombatSpec slotSpec(com.lex0v0.piranport.item.rigging.RiggingItemHandler inv, int slot) {
@@ -345,6 +475,10 @@ public final class PlayerRiggingSummary {
 
         public boolean isStealthBrokenAt(long overworldTick) {
             return stealthBrokenEndTick > overworldTick;
+        }
+
+        public boolean isAircraftSlotLocked(int slot) {
+            return combat.isAircraftSlotLocked(slot);
         }
 
         public SelfSummary {

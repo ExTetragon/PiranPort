@@ -309,13 +309,15 @@ public final class ModItems {
     public static final DeferredItem<Item> DAMAGE_CONTROL = ITEMS.register("damage_control", () -> new Item(new Item.Properties().stacksTo(16)));
     public static final DeferredItem<EquipmentItem> SECONDARY_GUN = ITEMS.register("secondary_gun", () -> new EquipmentItem(EquipmentCategory.SECONDARY_GUN, new Item.Properties()));
 
-    // 2.2.5 深海测试标靶与原型深海舰
+    // 2.2.5 深海测试标靶与原型深海舰（演习靶场信标方块物品）
     public static final DeferredItem<NavalTargetBuoyItem> NAVAL_TARGET_BUOY = ITEMS.register("naval_target_buoy",
-            () -> new NavalTargetBuoyItem(new Item.Properties().stacksTo(16)));
+            () -> new NavalTargetBuoyItem(ModBlocks.TARGET_BEACON.get(), new Item.Properties().stacksTo(16)));
     public static final DeferredItem<DeferredSpawnEggItem> NAVAL_TARGET_DUMMY_SPAWN_EGG = ITEMS.register("naval_target_dummy_spawn_egg",
             () -> new DeferredSpawnEggItem(ModEntityTypes.NAVAL_TARGET_DUMMY, 0x2F5F8F, 0xE6EEF5, new Item.Properties()));
     public static final DeferredItem<DeferredSpawnEggItem> ABYSSAL_CRUISER_SPAWN_EGG = ITEMS.register("abyssal_cruiser_spawn_egg",
             () -> new DeferredSpawnEggItem(ModEntityTypes.ABYSSAL_CRUISER, 0x1F2430, 0xC82838, new Item.Properties()));
+    public static final DeferredItem<DeferredSpawnEggItem> ABYSSAL_LIGHT_CARRIER_SPAWN_EGG = ITEMS.register("abyssal_light_carrier_spawn_egg",
+            () -> new DeferredSpawnEggItem(ModEntityTypes.ABYSSAL_LIGHT_CARRIER, 0x262D3F, 0x4EA3D8, new Item.Properties()));
 
     public static Item equipment(EquipmentCategory category) {
         return switch (category) {

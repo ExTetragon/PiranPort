@@ -109,6 +109,41 @@ public final class NavalTorpedoEntity extends Projectile {
         return torpedo;
     }
 
+    // 鱼雷机（Tu-91）空投直航雷工厂：复用标准直航雷体与 shellTerrainDestruction 规则，且标记空投不触发潜艇破隐。
+    public static NavalTorpedoEntity createAirDropped(Level level, LivingEntity shooter, Vec3 dropPos, Vec3 dropDir,
+                                                      WeaponCombatSpec spec, float damage,
+                                                      @Nullable UUID explicitLockTarget) {
+        NavalTorpedoEntity torpedo = new NavalTorpedoEntity(ModEntityTypes.NAVAL_TORPEDO.get(), level);
+        torpedo.setOwner(shooter);
+        torpedo.setPos(dropPos.x, dropPos.y, dropPos.z);
+        torpedo.torpedoType = TorpedoType.STRAIGHT;
+        torpedo.baseDamage = Math.max(1.0F, damage);
+        torpedo.waterSpeed = 0.85F;
+        torpedo.airGravity = 0.045F;
+        torpedo.remainingWaterTicks = 100;
+        torpedo.launchedUnderwater = false;
+        torpedo.allowUnlockedAcquire = false;
+        torpedo.authorizedDummyUuid = explicitLockTarget;
+        torpedo.lockedTargetUuid = null;
+        torpedo.lockedWasExplicit = explicitLockTarget != null;
+        torpedo.entityData.set(DATA_GUIDED, false);
+
+        Vec3 norm = dropDir.lengthSqr() > 1.0E-9 ? dropDir.normalize() : new Vec3(0.0, -0.35, 1.0).normalize();
+        boolean startsInWater = NavalCombatDamage.isWaterAt(level, dropPos);
+        torpedo.enteredWater = startsInWater;
+        torpedo.levelSurfaceCruise = true;
+        torpedo.entityData.set(DATA_IN_WATER_CRUISE, startsInWater);
+        if (startsInWater) {
+            Vec3 flat = new Vec3(norm.x, 0.0, norm.z);
+            norm = flat.lengthSqr() > 1.0E-7 ? flat.normalize() : norm;
+            torpedo.setDeltaMovement(norm.scale(torpedo.waterSpeed));
+        } else {
+            torpedo.setDeltaMovement(norm.scale(Math.max(0.95F, torpedo.waterSpeed * 1.15F)));
+        }
+        torpedo.updateRotation();
+        return torpedo;
+    }
+
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         builder.define(DATA_GUIDED, false);

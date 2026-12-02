@@ -18,6 +18,7 @@ public final class ModMenus {
     public static final DeferredHolder<MenuType<?>, MenuType<com.lex0v0.piranport.menu.DevelopmentFactoryMenu>> DEVELOPMENT_FACTORY = MENUS.register("development_factory", () -> IMenuTypeExtension.create(com.lex0v0.piranport.menu.DevelopmentFactoryMenu::new));
     public static final DeferredHolder<MenuType<?>, MenuType<com.lex0v0.piranport.menu.AmmunitionFactoryMenu>> AMMUNITION_FACTORY = MENUS.register("ammunition_factory", () -> IMenuTypeExtension.create(com.lex0v0.piranport.menu.AmmunitionFactoryMenu::new));
     public static final DeferredHolder<MenuType<?>, MenuType<RiggingMenu>> RIGGING = MENUS.register("rigging", () -> new MenuType<>(RiggingMenu::clientMenu, FeatureFlags.VANILLA_SET));
+    public static final DeferredHolder<MenuType<?>, MenuType<com.lex0v0.piranport.menu.TargetBeaconMenu>> TARGET_BEACON = MENUS.register("target_beacon", () -> IMenuTypeExtension.create(com.lex0v0.piranport.menu.TargetBeaconMenu::new));
     private ModMenus() {}
     public static void register(IEventBus bus) { MENUS.register(bus); }
 }

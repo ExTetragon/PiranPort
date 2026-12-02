@@ -387,7 +387,8 @@ public final class RiggingScreen extends AbstractContainerScreen<RiggingMenu> {
             Slot rawSlot = menu.getSlot(i);
             if (!rawSlot.isActive()) continue;
             if (rawSlot instanceof RiggingMenu.RiggingRegionSlot slot) {
-                if (slot.isPolicyLocked()) {
+                if (slot.isPolicyLocked()
+                        || (slot.region == RiggingRegion.WEAPONS && summary.isAircraftSlotLocked(slot.localSlot))) {
                     ManufacturingGuiStyle.policyLockOverlay(g, slot.x - 1, slot.y - 1);
                     continue;
                 }

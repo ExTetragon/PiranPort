@@ -18,7 +18,7 @@ public final class RiggingTransformPolicy implements RiggingAccessPolicy {
 
     @Override
     public boolean canReplaceOrExtractCore(Player player, PlayerRiggingData data) {
-        return !data.transformed();
+        return !data.transformed() && !data.hasAnyActiveSortie();
     }
 
     @Override

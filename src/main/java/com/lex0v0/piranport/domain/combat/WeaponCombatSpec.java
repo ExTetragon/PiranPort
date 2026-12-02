@@ -89,6 +89,14 @@ public record WeaponCombatSpec(
         if (isSecondary()) return AmmunitionType.ANTI_AIRCRAFT_SHELL;
         if (isTorpedo()) return (selectedTorpedo != null ? selectedTorpedo : TorpedoType.STRAIGHT).ammunitionType();
         if (isMissile()) return isAntiAirMissile() ? AmmunitionType.ANTI_AIRCRAFT_MISSILE : AmmunitionType.ANTI_SHIP_MISSILE;
+        if (isAircraft()) {
+            return switch (category) {
+                case FIGHTER -> AmmunitionType.ANTI_AIRCRAFT_SHELL;
+                case BOMBER -> AmmunitionType.HIGH_EXPLOSIVE_SHELL;
+                case TORPEDO_BOMBER -> AmmunitionType.STRAIGHT_RUNNING_TORPEDO;
+                default -> AmmunitionType.HIGH_EXPLOSIVE_SHELL;
+            };
+        }
         return (selectedShell != null ? selectedShell : ShellType.HE).ammunitionType();
     }
 

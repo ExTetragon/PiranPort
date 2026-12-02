@@ -1,11 +1,16 @@
 package com.lex0v0.piranport.client.event;
 
+import com.lex0v0.piranport.client.ClientConfig;
 import com.lex0v0.piranport.client.ClientRiggingCache;
 import com.lex0v0.piranport.client.gui.CombatHudProjection;
 import com.lex0v0.piranport.client.gui.RiggingHudOverlay;
+import com.lex0v0.piranport.client.gui.TacticalWheelOverlay;
 import com.lex0v0.piranport.client.gui.screens.DevelopmentFactoryScreen;
 import com.lex0v0.piranport.client.gui.screens.RiggingScreen;
 import com.lex0v0.piranport.client.gui.screens.ShipyardScreen;
+import com.lex0v0.piranport.client.gui.screens.TargetBeaconScreen;
+import com.lex0v0.piranport.client.renderer.TargetBeaconBlockEntityRenderer;
+import com.lex0v0.piranport.domain.abyssal.TargetBeaconConfig;
 import com.lex0v0.piranport.client.render.abyssal.AbyssalShipEntityRenderer;
 import com.lex0v0.piranport.client.render.abyssal.AerialTargetDummyRenderer;
 import com.lex0v0.piranport.client.render.projectile.DepthChargeRenderer;
@@ -59,35 +64,17 @@ import org.lwjgl.glfw.GLFW;
 // 仅在客户端注册流体外观、核心身份模型属性、界面与按键绑定。
 @EventBusSubscriber(modid = PiranPort.MODID, value = Dist.CLIENT)
 public final class ModClientEvents {
+    // 终极极简 5 键单分类注册：G 舰装、R 射控（短按）/ 变身与解除变身（长按）、Tab 战术轮盘、中键锁定、Left Shift 潜艇下潜（独立可改绑）。
     public static final KeyMapping OPEN_RIGGING_KEY = new KeyMapping(
             "key.piranport.open_rigging", KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_G, "key.categories.piranport");
-    public static final KeyMapping TRANSFORM_RIGGING_KEY = new KeyMapping(
-            "key.piranport.transform_rigging", KeyConflictContext.IN_GAME, KeyModifier.ALT, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_G, "key.categories.piranport");
     public static final KeyMapping TOGGLE_FIRE_CONTROL_KEY = new KeyMapping(
             "key.piranport.toggle_fire_control", KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_R, "key.categories.piranport");
-    public static final KeyMapping CYCLE_SHELL_KEY = new KeyMapping(
-            "key.piranport.cycle_shell", KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_C, "key.categories.piranport");
-    public static final KeyMapping TOGGLE_FIRE_MODE_KEY = new KeyMapping(
-            "key.piranport.toggle_fire_mode", KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_B, "key.categories.piranport");
+    public static final KeyMapping TACTICAL_WHEEL_KEY = new KeyMapping(
+            "key.piranport.tactical_wheel", KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_TAB, "key.categories.piranport");
     public static final KeyMapping LOCK_TARGET_KEY = new KeyMapping(
             "key.piranport.lock_target", KeyConflictContext.IN_GAME, InputConstants.Type.MOUSE, GLFW.GLFW_MOUSE_BUTTON_MIDDLE, "key.categories.piranport");
-    public static final KeyMapping TOGGLE_SENTRY_KEY = new KeyMapping(
-            "key.piranport.toggle_sentry", KeyConflictContext.IN_GAME, InputConstants.UNKNOWN, "key.categories.piranport");
-    public static final KeyMapping TOGGLE_MISSILE_GUARD_KEY = new KeyMapping(
-            "key.piranport.toggle_missile_guard", KeyConflictContext.IN_GAME, InputConstants.UNKNOWN, "key.categories.piranport");
-    // 潜艇水下六方向全部可自由改绑键位：下潜默认 X（绝不撞 Shift+左键），其余五向默认 UNKNOWN 自动跟随原版移动/跳跃键、改绑后优先读专属键。
-    public static final KeyMapping SUB_FORWARD_KEY = new KeyMapping(
-            "key.piranport.sub_forward", KeyConflictContext.IN_GAME, InputConstants.UNKNOWN, "key.categories.piranport.submarine");
-    public static final KeyMapping SUB_BACK_KEY = new KeyMapping(
-            "key.piranport.sub_back", KeyConflictContext.IN_GAME, InputConstants.UNKNOWN, "key.categories.piranport.submarine");
-    public static final KeyMapping SUB_LEFT_KEY = new KeyMapping(
-            "key.piranport.sub_left", KeyConflictContext.IN_GAME, InputConstants.UNKNOWN, "key.categories.piranport.submarine");
-    public static final KeyMapping SUB_RIGHT_KEY = new KeyMapping(
-            "key.piranport.sub_right", KeyConflictContext.IN_GAME, InputConstants.UNKNOWN, "key.categories.piranport.submarine");
-    public static final KeyMapping SUB_ASCEND_KEY = new KeyMapping(
-            "key.piranport.sub_ascend", KeyConflictContext.IN_GAME, InputConstants.UNKNOWN, "key.categories.piranport.submarine");
     public static final KeyMapping SUB_DIVE_KEY = new KeyMapping(
-            "key.piranport.sub_dive", KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_X, "key.categories.piranport.submarine");
+            "key.piranport.sub_dive", KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_SHIFT, "key.categories.piranport");
     private static final IClientFluidTypeExtensions CRUDE_OIL = new IClientFluidTypeExtensions() {
         @Override
         public ResourceLocation getStillTexture() {
@@ -129,6 +116,8 @@ public final class ModClientEvents {
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerBlockEntityRenderer(com.lex0v0.piranport.registry.ModBlockEntities.FUEL_BARREL.get(),
                 context -> new com.lex0v0.piranport.client.renderer.FuelBarrelRenderer());
+        event.registerBlockEntityRenderer(com.lex0v0.piranport.registry.ModBlockEntities.TARGET_BEACON.get(),
+                TargetBeaconBlockEntityRenderer::new);
         event.registerEntityRenderer(ModEntityTypes.NAVAL_SHELL.get(), NavalShellRenderer::new);
         event.registerEntityRenderer(ModEntityTypes.DEPTH_CHARGE.get(), DepthChargeRenderer::new);
         event.registerEntityRenderer(ModEntityTypes.NAVAL_TORPEDO.get(), NavalTorpedoRenderer::new);
@@ -136,6 +125,9 @@ public final class ModClientEvents {
         event.registerEntityRenderer(ModEntityTypes.NAVAL_TARGET_DUMMY.get(), AbyssalShipEntityRenderer::targetDummy);
         event.registerEntityRenderer(ModEntityTypes.AERIAL_TARGET_DUMMY.get(), AerialTargetDummyRenderer::new);
         event.registerEntityRenderer(ModEntityTypes.ABYSSAL_CRUISER.get(), AbyssalShipEntityRenderer::abyssalCruiser);
+        event.registerEntityRenderer(ModEntityTypes.ABYSSAL_LIGHT_CARRIER.get(), AbyssalShipEntityRenderer::abyssalLightCarrier);
+        event.registerEntityRenderer(ModEntityTypes.NAVAL_AIRCRAFT.get(),
+                com.lex0v0.piranport.client.render.aircraft.NavalAircraftRenderer::new);
     }
 
     @SubscribeEvent
@@ -167,22 +159,14 @@ public final class ModClientEvents {
         event.register(ModMenus.DEVELOPMENT_FACTORY.get(), DevelopmentFactoryScreen::new);
         event.register(ModMenus.AMMUNITION_FACTORY.get(), com.lex0v0.piranport.client.gui.screens.AmmunitionFactoryScreen::new);
         event.register(ModMenus.RIGGING.get(), RiggingScreen::new);
+        event.register(ModMenus.TARGET_BEACON.get(), TargetBeaconScreen::new);
     }
 
     @SubscribeEvent public static void registerKeyMappings(RegisterKeyMappingsEvent event) {
         event.register(OPEN_RIGGING_KEY);
-        event.register(TRANSFORM_RIGGING_KEY);
         event.register(TOGGLE_FIRE_CONTROL_KEY);
-        event.register(CYCLE_SHELL_KEY);
-        event.register(TOGGLE_FIRE_MODE_KEY);
+        event.register(TACTICAL_WHEEL_KEY);
         event.register(LOCK_TARGET_KEY);
-        event.register(TOGGLE_SENTRY_KEY);
-        event.register(TOGGLE_MISSILE_GUARD_KEY);
-        event.register(SUB_FORWARD_KEY);
-        event.register(SUB_BACK_KEY);
-        event.register(SUB_LEFT_KEY);
-        event.register(SUB_RIGHT_KEY);
-        event.register(SUB_ASCEND_KEY);
         event.register(SUB_DIVE_KEY);
     }
 
@@ -190,6 +174,10 @@ public final class ModClientEvents {
         event.registerAbove(VanillaGuiLayers.HOTBAR,
                 ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "rigging_hud"),
                 RiggingHudOverlay::render);
+        // 严格注册在原版玩家列表（TAB_LIST）之上，保证同绑 Tab 键时互不干扰且轮盘位于玩家列表上层。
+        event.registerAbove(VanillaGuiLayers.TAB_LIST,
+                ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "tactical_wheel"),
+                TacticalWheelOverlay::render);
     }
 
     @SubscribeEvent
@@ -211,6 +199,7 @@ public final class ModClientEvents {
             ItemBlockRenderTypes.setRenderLayer(ModFluids.FLOWING_FUEL_OIL.get(), RenderType.translucent());
             ClientRiggingCache.setFireEffectHandler(ModClientEvents::handleClientFireEffect);
             ClientRiggingCache.setHitFeedbackHandler(ModClientEvents::handleClientHitFeedback);
+            TargetBeaconConfig.setClientGlowingSupplier(() -> ClientConfig.SHOW_TARGET_BEACON_VISUALS.get());
         });
     }
 

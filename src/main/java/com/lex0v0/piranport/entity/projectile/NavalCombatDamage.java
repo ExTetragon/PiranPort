@@ -5,6 +5,7 @@ import com.lex0v0.piranport.attachment.PlayerRiggingSurvivalController;
 import com.lex0v0.piranport.domain.combat.TorpedoBallisticsMath;
 import com.lex0v0.piranport.entity.abyssal.AerialTargetDummyEntity;
 import com.lex0v0.piranport.entity.abyssal.NavalTargetDummyEntity;
+import com.lex0v0.piranport.entity.aircraft.NavalAircraftEntity;
 import com.lex0v0.piranport.network.PlayerRiggingNetworking;
 import com.lex0v0.piranport.network.payload.RiggingHitFeedbackPayload;
 import com.lex0v0.piranport.registry.ModDamageTypes;
@@ -231,6 +232,9 @@ public final class NavalCombatDamage {
     }
 
     public static boolean isProtectedFromSecondaryFire(Entity target, @Nullable Entity shooter) {
+        if (target instanceof NavalAircraftEntity aircraft) {
+            return !aircraft.isHostileTo(shooter);
+        }
         return target instanceof Player
                 || target instanceof NavalTargetDummyEntity
                 || target instanceof AerialTargetDummyEntity
@@ -308,6 +312,12 @@ public final class NavalCombatDamage {
             };
         }
         if (context == AirTargetContext.MK10_AUTO_INTERCEPT) return false;
+        if (target instanceof NavalAircraftEntity aircraft) {
+            return switch (context) {
+                case MK10_MANUAL, CAP_INTERCEPT, EXERCISE -> aircraft.isHostileTo(observer);
+                case SY1_SURFACE_LOCK, MK10_AUTO_INTERCEPT -> false;
+            };
+        }
 
         if (target instanceof AerialTargetDummyEntity) {
             return context != AirTargetContext.SY1_SURFACE_LOCK
@@ -316,6 +326,9 @@ public final class NavalCombatDamage {
         if (target instanceof NavalTargetDummyEntity) {
             return context == AirTargetContext.SY1_SURFACE_LOCK
                     && explicitLockUuid != null && target.getUUID().equals(explicitLockUuid);
+        }
+        if (target instanceof com.lex0v0.piranport.entity.abyssal.AbstractNavalSurfaceEntity) {
+            return context == AirTargetContext.SY1_SURFACE_LOCK;
         }
         if (!(target instanceof LivingEntity living)) return false;
         if (target instanceof Bee || target instanceof Bat || target instanceof Parrot || target instanceof Allay) {
@@ -509,6 +522,57 @@ public final class NavalCombatDamage {
         return hurtWithCustomArmorPenetration(level, direct, shooter, target, damage, armorIgnore,
                 ModDamageTypes.NAVAL_MISSILE, hostile,
                 armorIgnore > 0.001F ? RiggingHitFeedbackPayload.HIT_AP_PENETRATION : RiggingHitFeedbackPayload.HIT_NORMAL);
+    }
+
+    // 结算舰载机空战/扫射直击命中：使用 NAVAL_AIRCRAFT 基础伤害（0.0F 穿甲、走正常护甲与抗冲击层减伤、接入 PVP/PVE 倍率）。
+    public static boolean hurtWithAircraftDirect(Level level, Entity direct, @Nullable Entity shooter,
+                                                 Entity target, float damage, boolean hostile) {
+        return hurtWithCustomArmorPenetration(level, direct, shooter, target, damage, 0.0F,
+                ModDamageTypes.NAVAL_AIRCRAFT, hostile, RiggingHitFeedbackPayload.HIT_NORMAL);
+    }
+
+    // 结算轰炸机与深海袭击机的清晰视线地面航空高爆弹溅射（永不破块，隔离友方与未显式授权标靶）。
+    public static int applyAircraftBombSplash(Level level, Entity direct, @Nullable Entity shooter,
+                                              Vec3 center, float radius, float baseDamage,
+                                              @Nullable UUID authorizedDummyUuid, boolean hostile) {
+        if (radius <= 0.05F || baseDamage <= 0.0F) return 0;
+        AABB search = new AABB(
+                center.x - radius, center.y - radius, center.z - radius,
+                center.x + radius, center.y + radius, center.z + radius);
+        List<Entity> targets = level.getEntities(direct, search, e -> {
+            if (!(e instanceof LivingEntity living) || !living.isAlive() || living.isSpectator()) return false;
+            if (living instanceof AerialTargetDummyEntity) return false;
+            if (living instanceof NavalTargetDummyEntity) {
+                return !hostile && authorizedDummyUuid != null && living.getUUID().equals(authorizedDummyUuid);
+            }
+            if (isFriendlyOrImmune(living, shooter, hostile)) return false;
+            if (!hostile && isUnprovokedNeutral(living, shooter)) return false;
+            return hasClearBlastLine(level, direct, center, living);
+        });
+        if (targets.isEmpty()) return 0;
+        DamageSource source = ModDamageTypes.source(level, ModDamageTypes.NAVAL_AIRCRAFT, direct, shooter);
+        int hitCount = 0;
+        boolean killedAny = false;
+        float maxApplied = 0.0F;
+        for (Entity target : targets) {
+            double dist = distanceToHitbox(target, center);
+            if (dist > radius) continue;
+            float falloff = (float) Math.max(0.35, 1.0 - 0.55 * (dist / radius));
+            float finalDmg = applyCombatMultiplier(shooter, target, baseDamage * falloff, hostile);
+            if (finalDmg > 0.0F && target.hurt(source, finalDmg)) {
+                hitCount++;
+                maxApplied = Math.max(maxApplied, finalDmg);
+                if (target instanceof LivingEntity living && living.isDeadOrDying()) {
+                    killedAny = true;
+                }
+            }
+        }
+        if (!hostile && hitCount > 0 && shooter instanceof ServerPlayer sp) {
+            PlayerRiggingNetworking.sendHitFeedback(sp,
+                    killedAny ? RiggingHitFeedbackPayload.HIT_KILL : RiggingHitFeedbackPayload.HIT_NORMAL,
+                    maxApplied);
+        }
+        return hitCount;
     }
 
     private static boolean hurtWithCustomArmorPenetration(Level level, Entity direct, @Nullable Entity shooter,

@@ -23,6 +23,7 @@ public enum CombatWeaponChannel {
 
     public boolean isActiveManualChannel() {
         return this == MAIN_GUN || this == DEPTH_CHARGE || this == TORPEDO
-                || this == ANTI_SHIP_MISSILE || this == ANTI_AIR_MISSILE;
+                || this == ANTI_SHIP_MISSILE || this == ANTI_AIR_MISSILE
+                || isAircraft();
     }
 }

@@ -1,6 +1,7 @@
 package com.lex0v0.piranport.attachment;
 
 import com.lex0v0.piranport.Config;
+import com.lex0v0.piranport.client.ClientRiggingCache;
 import com.lex0v0.piranport.domain.combat.UnderwaterStealthPolicy;
 import com.lex0v0.piranport.domain.ship.ShipSize;
 import com.lex0v0.piranport.domain.ship.ShipType;
@@ -42,9 +43,17 @@ public final class RiggingTransformRules {
 
     private RiggingTransformRules() {}
 
-    // 预留 0.3 已放飞飞机锁槽钩子；模块 3 默认未放飞。
+    // 在空舰载机锁槽判定：物理物品永驻核心槽，放飞期间服务端查出击账本、客户端查轻量缓存掩码。
     public static boolean isSlotLockedByDeployedAircraft(Player player, RiggingRegion region, int localSlot) {
-        return false;
+        if (player == null || region != RiggingRegion.WEAPONS
+                || localSlot < 0 || localSlot >= PlayerRiggingData.WEAPON_WARMUP_SLOTS) {
+            return false;
+        }
+        if (player.level().isClientSide) {
+            return ClientRiggingCache.self().isAircraftSlotLocked(localSlot);
+        }
+        return PlayerRiggingRules.hasData(player)
+                && player.getData(ModAttachments.PLAYER_RIGGING).hasActiveSortie(localSlot);
     }
 
     public static long cooldownDurationTicks() {
@@ -116,6 +125,18 @@ public final class RiggingTransformRules {
         return changed;
     }
 
+    // 快捷一键「变身 + 进入射控态」（默认 R 键在未变身时触发）：满足变身门槛则一步到位，否则按正常变身失败路径提示。
+    public static boolean requestTransformAndFireControl(ServerPlayer player) {
+        if (!PlayerRiggingRules.isEligiblePlayer(player) || !player.isAlive() || player.isSpectator()) return false;
+        if (player.containerMenu != player.inventoryMenu) return false;
+        if (!PlayerRiggingRules.isTransformed(player)) {
+            if (!enterTransformed(player)) {
+                return false;
+            }
+        }
+        return requestFireControl(player, true);
+    }
+
     public static boolean enterTransformed(ServerPlayer player) {
         if (!PlayerRiggingRules.isEligiblePlayer(player) || !player.isAlive() || player.isSpectator()) return false;
         if (!PlayerRiggingRules.hasData(player)) return false;
@@ -178,6 +199,10 @@ public final class RiggingTransformRules {
         if (reason == ExitReason.VOLUNTARY && !creative && data.cooldownEndTick() > now) {
             return false;
         }
+
+        // 退变身前先幂等安全清算所有在空舰载机，保证耐久、余油与退弹准确写回核心。
+        PlayerRiggingAircraftController.settleAllSortiesOnBoundary(player, "exit_" + reason.name());
+        data = player.getData(ModAttachments.PLAYER_RIGGING);
 
         data.setTransformed(false);
         data.setFireControlActive(false);
@@ -303,7 +328,7 @@ public final class RiggingTransformRules {
         int subMask = data.submarineInputMask() & 0xFF;
         boolean subWantDive = (subMask & ShipSurfaceNavigation.SUB_INPUT_DIVE) != 0;
         boolean subSubmerged = ShipSurfaceNavigation.isSubmarineSubmergedNavigable(player, ship.type(), subWantDive);
-        boolean navigable = ShipSurfaceNavigation.isSurfaceNavigable(player, ship.type(), subWantDive);
+        boolean navigable = ShipSurfaceNavigation.isSurfaceNavigable(player, ship.type(), subWantDive, data.fireControlActive());
         CruiseGear nextGear;
         if (subSubmerged) {
             int maxDive = Math.max(20, Config.SUBMARINE_MAX_DIVE_SECONDS.get() * 20);
@@ -360,6 +385,7 @@ public final class RiggingTransformRules {
                 PlayerRiggingNetworking.syncSelfThrottled(player);
             }
         }
+        PlayerRiggingAircraftController.serverTickPlayerAircraft(player, data, now);
         PlayerRiggingCombatController.serverTickCombat(player, data, ship, now);
         PlayerRiggingRules.snapshotTransformedHealth(player);
     }

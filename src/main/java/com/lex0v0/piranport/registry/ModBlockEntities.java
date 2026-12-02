@@ -29,6 +29,8 @@ public final class ModBlockEntities {
     }
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.lex0v0.piranport.blockentity.AmmunitionFactoryBlockEntity>> AMMUNITION_FACTORY =
             BLOCK_ENTITIES.register("ammunition_factory", () -> BlockEntityType.Builder.of(com.lex0v0.piranport.blockentity.AmmunitionFactoryBlockEntity::new, ModBlocks.AMMUNITION_FACTORY.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.lex0v0.piranport.blockentity.TargetBeaconBlockEntity>> TARGET_BEACON =
+            BLOCK_ENTITIES.register("target_beacon", () -> BlockEntityType.Builder.of(com.lex0v0.piranport.blockentity.TargetBeaconBlockEntity::new, ModBlocks.TARGET_BEACON.get()).build(null));
 
     public static void register(IEventBus modEventBus) {
         BLOCK_ENTITIES.register(modEventBus);

@@ -5,6 +5,7 @@ import com.lex0v0.piranport.domain.combat.MissileBallisticsMath;
 import com.lex0v0.piranport.domain.combat.WeaponCombatSpec;
 import com.lex0v0.piranport.domain.equipment.MissileRole;
 import com.lex0v0.piranport.entity.abyssal.AerialTargetDummyEntity;
+import com.lex0v0.piranport.entity.aircraft.NavalAircraftEntity;
 import com.lex0v0.piranport.entity.abyssal.NavalTargetDummyEntity;
 import com.lex0v0.piranport.network.PlayerRiggingNetworking;
 import com.lex0v0.piranport.network.payload.RiggingHitFeedbackPayload;
@@ -395,6 +396,11 @@ public final class NavalMissileEntity extends Projectile {
                 lockedTargetUuid = null;
                 target = null;
             }
+        } else if (target instanceof NavalAircraftEntity plane) {
+            if (plane.isTerminated() || plane.level().dimension() != sl.dimension()) {
+                lockedTargetUuid = null;
+                target = null;
+            }
         } else if (!target.isAlive() || target.isSpectator() || target.level().dimension() != sl.dimension()) {
             lockedTargetUuid = null;
             target = null;
@@ -473,12 +479,12 @@ public final class NavalMissileEntity extends Projectile {
             }
         }
 
-        // 对敌方飞行生物/空中靶机的 2.5 格互斥防空近炸（严禁穿实心墙体）。
-        if (target instanceof LivingEntity airLiving && canAntiAirDamage(airLiving)) {
-            double dist = NavalCombatDamage.distanceToHitbox(airLiving, next);
-            if (dist <= proximityRadius && NavalCombatDamage.hasClearBlastLine(sl, this, next, airLiving)) {
+        // 对敌方飞行生物/空中靶机/敌方在空舰载机的 2.5 格互斥防空近炸（严禁穿实心墙体）。
+        if ((target instanceof LivingEntity || target instanceof NavalAircraftEntity) && canAntiAirDamage(target)) {
+            double dist = NavalCombatDamage.distanceToHitbox(target, next);
+            if (dist <= proximityRadius && NavalCombatDamage.hasClearBlastLine(sl, this, next, target)) {
                 if (terminateOnce(TerminationCause.PROXIMITY_DETONATE)) {
-                    detonateAntiAirOnTarget(sl, airLiving, next);
+                    detonateAntiAirOnTarget(sl, target, next);
                 }
                 return;
             }
@@ -506,6 +512,11 @@ public final class NavalMissileEntity extends Projectile {
 
     private void detonateAntiAirOnTarget(ServerLevel sl, Entity target, Vec3 pos) {
         Entity owner = resolveOwner(sl);
+        if (target instanceof NavalAircraftEntity aircraft) {
+            aircraft.hurtAircraft(owner, baseDamage, isHostile());
+            spawnInterceptFlash(sl, pos);
+            return;
+        }
         if (target instanceof AerialTargetDummyEntity aerialDummy) {
             aerialDummy.recordInterceptEvent(owner);
         }

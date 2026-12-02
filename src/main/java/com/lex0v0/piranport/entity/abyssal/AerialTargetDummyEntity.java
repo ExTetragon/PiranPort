@@ -1,16 +1,16 @@
 package com.lex0v0.piranport.entity.abyssal;
 
-import com.lex0v0.piranport.attachment.PlayerRiggingRules;
+import com.lex0v0.piranport.blockentity.TargetBeaconBlockEntity;
+import com.lex0v0.piranport.domain.abyssal.TargetBeaconConfig;
 import com.lex0v0.piranport.entity.projectile.NavalCombatDamage;
-import com.lex0v0.piranport.entity.projectile.NavalMissileEntity;
 import com.lex0v0.piranport.registry.ModDamageTypes;
-import com.lex0v0.piranport.registry.ModItems;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -18,8 +18,6 @@ import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -27,15 +25,15 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
-// 空中演习标靶（非 Enemy）：无自然刷怪/零经验零掉落，默认不触发 MAWS/自动反导；仅显式锁定计入实战伤害、拦截次数与 30s DPS。
+// 空中演习标靶（非 Enemy）：无自然刷怪/零经验零掉落；自动防空（副炮/CAP/MK-10 自动反导）仍严格忽略，玩家任意手动武器命中均正常计伤。
 public final class AerialTargetDummyEntity extends PathfinderMob {
     public static final int BURST_SILENCE_TICKS = NavalTargetDummyEntity.BURST_SILENCE_TICKS;
     public static final int ROLLING_WINDOW_TICKS = NavalTargetDummyEntity.ROLLING_WINDOW_TICKS;
@@ -45,12 +43,11 @@ public final class AerialTargetDummyEntity extends PathfinderMob {
     private static final EntityDataAccessor<Boolean> DATA_ORBITING =
             SynchedEntityData.defineId(AerialTargetDummyEntity.class, EntityDataSerializers.BOOLEAN);
 
-    private @Nullable UUID ownerUuid;
+    private @Nullable BlockPos beaconPos;
     private double anchorX;
     private double anchorY;
     private double anchorZ;
     private boolean hasAnchor;
-    private boolean reclaimed;
 
     private final Map<UUID, ShooterStats> statsByShooter = new HashMap<>();
 
@@ -98,7 +95,12 @@ public final class AerialTargetDummyEntity extends PathfinderMob {
                 if (rec.missile()) missileDmg += rec.damage();
                 else otherDmg += rec.damage();
             }
-            float dps = total / (ROLLING_WINDOW_TICKS / 20.0F);
+            float spanSec = 1.0F;
+            if (window.size() >= 2) {
+                long ticks = Math.max(20L, window.peekLast().tick() - window.peekFirst().tick());
+                spanSec = ticks / 20.0F;
+            }
+            float dps = window.isEmpty() ? 0.0F : total / spanSec;
             return new StatsSummary(burstHits, burstDamage, window.size(), total, dps, missileDmg, otherDmg, interceptCount);
         }
     }
@@ -107,7 +109,6 @@ public final class AerialTargetDummyEntity extends PathfinderMob {
         super(type, level);
         this.noCulling = true;
         this.setNoGravity(true);
-        this.setPersistenceRequired();
     }
 
     public static AttributeSupplier.Builder createAttributes() {
@@ -125,6 +126,19 @@ public final class AerialTargetDummyEntity extends PathfinderMob {
         builder.define(DATA_ORBITING, false);
     }
 
+    @Override
+    public boolean shouldBeSaved() {
+        return beaconPos == null && super.shouldBeSaved();
+    }
+
+    @Override
+    public boolean isCurrentlyGlowing() {
+        if (level().isClientSide && TargetBeaconConfig.isClientTargetGlowingEnabled()) {
+            return true;
+        }
+        return super.isCurrentlyGlowing();
+    }
+
     public boolean isOrbiting() { return entityData.get(DATA_ORBITING); }
 
     public void setOrbiting(boolean orbiting) {
@@ -132,8 +146,27 @@ public final class AerialTargetDummyEntity extends PathfinderMob {
         statsByShooter.clear();
     }
 
-    public void setOwnerUuid(@Nullable UUID ownerUuid) { this.ownerUuid = ownerUuid; }
-    public @Nullable UUID ownerUuid() { return ownerUuid; }
+    public void configureFromBeacon(BlockPos sourceBeacon, boolean orbiting, TargetBeaconConfig.ArmorTier tier) {
+        this.beaconPos = sourceBeacon.immutable();
+        entityData.set(DATA_ORBITING, orbiting);
+        applyArmorAttributes(tier.armor(), tier.toughness());
+        statsByShooter.clear();
+    }
+
+    public @Nullable BlockPos beaconPos() {
+        return beaconPos;
+    }
+
+    public void clearStats() {
+        statsByShooter.clear();
+    }
+
+    public void applyArmorAttributes(double armorValue, double toughnessValue) {
+        AttributeInstance armor = getAttribute(Attributes.ARMOR);
+        if (armor != null) armor.setBaseValue(armorValue);
+        AttributeInstance toughness = getAttribute(Attributes.ARMOR_TOUGHNESS);
+        if (toughness != null) toughness.setBaseValue(toughnessValue);
+    }
 
     public void setAnchor(double x, double y, double z) {
         this.anchorX = x;
@@ -148,6 +181,33 @@ public final class AerialTargetDummyEntity extends PathfinderMob {
                 : new StatsSummary(0, 0.0F, 0, 0.0F, 0.0F, 0.0F, 0.0F, 0);
     }
 
+    public int aggregateWindowHits() {
+        long now = level().getGameTime();
+        int total = 0;
+        for (ShooterStats stats : statsByShooter.values()) {
+            total += stats.summarize(now).windowHits();
+        }
+        return total;
+    }
+
+    public float aggregateWindowDamage() {
+        long now = level().getGameTime();
+        float total = 0.0F;
+        for (ShooterStats stats : statsByShooter.values()) {
+            total += stats.summarize(now).windowDamage();
+        }
+        return total;
+    }
+
+    public float aggregateWindowDps() {
+        long now = level().getGameTime();
+        float total = 0.0F;
+        for (ShooterStats stats : statsByShooter.values()) {
+            total += stats.summarize(now).windowDps();
+        }
+        return total;
+    }
+
     public void recordInterceptEvent(@Nullable Entity shooter) {
         if (shooter != null) {
             statsByShooter.computeIfAbsent(shooter.getUUID(), ignored -> new ShooterStats()).recordIntercept();
@@ -158,7 +218,7 @@ public final class AerialTargetDummyEntity extends PathfinderMob {
     public boolean removeWhenFarAway(double distanceToClosestPlayer) { return false; }
 
     @Override
-    public boolean isPersistenceRequired() { return true; }
+    public boolean isPersistenceRequired() { return beaconPos == null; }
 
     @Override
     protected int getBaseExperienceReward() { return 0; }
@@ -168,10 +228,11 @@ public final class AerialTargetDummyEntity extends PathfinderMob {
 
     @Override
     public void tick() {
-        if (ownerUuid != null && level() instanceof ServerLevel sl && tickCount % 20 == 0) {
-            ServerPlayer owner = sl.getServer().getPlayerList().getPlayer(ownerUuid);
-            if (TargetDummyRevocations.get(sl).consume(getUUID())
-                    || (owner != null && !getUUID().equals(PlayerRiggingRules.activeTargetDummy(owner)))) {
+        if (!level().isClientSide && beaconPos != null && level() instanceof ServerLevel sl && tickCount % 20 == 0) {
+            if (!sl.isLoaded(beaconPos)
+                    || !(sl.getBlockEntity(beaconPos) instanceof TargetBeaconBlockEntity be)
+                    || !be.isActive()
+                    || !getUUID().equals(be.managedTargetUuid())) {
                 discard();
                 return;
             }
@@ -228,16 +289,10 @@ public final class AerialTargetDummyEntity extends PathfinderMob {
         if (source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) {
             return super.hurt(source, amount);
         }
-        if (level().isClientSide || !isAlive() || reclaimed) return false;
+        if (level().isClientSide || !isAlive()) return false;
         Entity attacker = source.getEntity();
         if (attacker == null || Float.isNaN(amount) || amount <= 0.0F) return false;
-        boolean explicitMissileHit = source.getDirectEntity() instanceof NavalMissileEntity missile
-                && missile.authorizesDummy(getUUID());
-        boolean explicitLockedPlayer = attacker instanceof ServerPlayer sp
-                && PlayerRiggingRules.isExplicitlyLocking(sp, getUUID());
-        if (!explicitMissileHit && !explicitLockedPlayer) {
-            return false;
-        }
+        // 开放任意手动发射武器与玩家直接命中计伤；副炮哨戒、CAP 巡逻与 MK-10 自动反导已在选敌阶段严格排除演习标靶。
 
         float hpBefore = getHealth();
         boolean applied = super.hurt(source, amount);
@@ -265,64 +320,23 @@ public final class AerialTargetDummyEntity extends PathfinderMob {
     }
 
     @Override
-    public boolean skipAttackInteraction(Entity attacker) {
-        if (attacker instanceof ServerPlayer sp && sp.isShiftKeyDown()) {
-            performReclaim(sp);
-            return true;
-        }
-        return false;
-    }
-
-    private boolean performReclaim(ServerPlayer sp) {
-        if (reclaimed || !isAlive()) return true;
-        boolean allowed = sp.isCreative() || (ownerUuid != null && ownerUuid.equals(sp.getUUID())
-                && getUUID().equals(PlayerRiggingRules.activeTargetDummy(sp)));
-        if (!allowed) {
-            sp.displayClientMessage(Component.translatable("message.piranport.target_dummy.not_owner"), true);
-            return false;
-        }
-        reclaimed = true;
-        if (getUUID().equals(PlayerRiggingRules.activeTargetDummy(sp))) {
-            PlayerRiggingRules.setActiveTargetDummy(sp, null);
-        }
-        discard();
-        if (!sp.isCreative()) {
-            ItemStack buoy = new ItemStack(ModItems.NAVAL_TARGET_BUOY.get());
-            if (!sp.getInventory().add(buoy)) {
-                sp.drop(buoy, false);
-            }
-        }
-        level().playSound(null, getX(), getY(), getZ(), SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS, 0.7F, 1.1F);
-        sp.displayClientMessage(Component.translatable("message.piranport.aerial_dummy.reclaimed"), true);
-        return true;
-    }
-
-    @Override
     protected InteractionResult mobInteract(Player player, InteractionHand hand) {
         if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
         if (level().isClientSide) return InteractionResult.SUCCESS;
         if (!(player instanceof ServerPlayer sp)) return InteractionResult.PASS;
-
-        if (sp.isShiftKeyDown()) {
-            return performReclaim(sp) ? InteractionResult.SUCCESS : InteractionResult.FAIL;
+        if (beaconPos != null) {
+            StatsSummary summary = statsFor(sp.getUUID());
+            sp.displayClientMessage(Component.translatable(
+                    "message.piranport.aerial_dummy.stats",
+                    "0.0", summary.burstHits(), format1(summary.burstDamage()),
+                    format1(summary.windowDps()), summary.interceptCount()), true);
+            return InteractionResult.SUCCESS;
         }
-
         boolean nextOrbit = !isOrbiting();
         setOrbiting(nextOrbit);
         sp.displayClientMessage(Component.translatable(
                 nextOrbit ? "message.piranport.aerial_dummy.mode.orbit" : "message.piranport.aerial_dummy.mode.hover"), true);
         return InteractionResult.SUCCESS;
-    }
-
-    @Override
-    public void remove(RemovalReason reason) {
-        if (!level().isClientSide && reason.shouldDestroy() && ownerUuid != null && level() instanceof ServerLevel sl) {
-            ServerPlayer owner = sl.getServer().getPlayerList().getPlayer(ownerUuid);
-            if (owner != null && getUUID().equals(PlayerRiggingRules.activeTargetDummy(owner))) {
-                PlayerRiggingRules.setActiveTargetDummy(owner, null);
-            }
-        }
-        super.remove(reason);
     }
 
     private static String format1(float value) {
@@ -333,7 +347,6 @@ public final class AerialTargetDummyEntity extends PathfinderMob {
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         tag.putBoolean("Orbiting", isOrbiting());
-        if (ownerUuid != null) tag.putUUID("OwnerUuid", ownerUuid);
         tag.putDouble("AnchorX", anchorX);
         tag.putDouble("AnchorY", anchorY);
         tag.putDouble("AnchorZ", anchorZ);
@@ -344,7 +357,6 @@ public final class AerialTargetDummyEntity extends PathfinderMob {
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
         entityData.set(DATA_ORBITING, tag.getBoolean("Orbiting"));
-        ownerUuid = tag.hasUUID("OwnerUuid") ? tag.getUUID("OwnerUuid") : null;
         if (tag.getBoolean("HasAnchor")) {
             anchorX = tag.getDouble("AnchorX");
             anchorY = tag.getDouble("AnchorY");

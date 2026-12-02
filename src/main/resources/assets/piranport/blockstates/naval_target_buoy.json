@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "piranport:block/naval_target_buoy"
+    }
+  }
+}

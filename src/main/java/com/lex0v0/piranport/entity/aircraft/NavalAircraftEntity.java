@@ -1,0 +1,1313 @@
+package com.lex0v0.piranport.entity.aircraft;
+
+import com.lex0v0.piranport.attachment.PlayerRiggingAircraftController;
+import com.lex0v0.piranport.attachment.PlayerRiggingData;
+import com.lex0v0.piranport.attachment.PlayerRiggingRules;
+import com.lex0v0.piranport.domain.combat.AircraftBallisticsMath;
+import com.lex0v0.piranport.domain.combat.AircraftCombatCatalog;
+import com.lex0v0.piranport.domain.combat.AircraftCombatSpec;
+import com.lex0v0.piranport.domain.combat.AircraftControlMode;
+import com.lex0v0.piranport.domain.combat.AircraftFlightState;
+import com.lex0v0.piranport.domain.combat.AircraftRole;
+import com.lex0v0.piranport.domain.combat.AircraftTacticalMode;
+import com.lex0v0.piranport.domain.combat.TorpedoType;
+import com.lex0v0.piranport.domain.combat.WeaponCombatCatalog;
+import com.lex0v0.piranport.domain.combat.WeaponCombatSpec;
+import com.lex0v0.piranport.entity.abyssal.AbyssalLightCarrierEntity;
+import com.lex0v0.piranport.entity.abyssal.AerialTargetDummyEntity;
+import com.lex0v0.piranport.entity.projectile.NavalCombatDamage;
+import com.lex0v0.piranport.entity.projectile.NavalTorpedoEntity;
+import com.lex0v0.piranport.network.PlayerRiggingNetworking;
+import com.lex0v0.piranport.network.payload.RiggingHitFeedbackPayload;
+import com.lex0v0.piranport.registry.ModAttachments;
+import com.lex0v0.piranport.registry.ModDamageTypes;
+import com.lex0v0.piranport.registry.ModEntityTypes;
+import java.util.List;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.util.Mth;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+
+// 统一舰载机逻辑实体（覆盖玩家四型舰载机与原型深海轻母任务机）：不落盘、原子终局、半翼展区块防护、高速母舰前馈与视角/操控接口预留。
+public final class NavalAircraftEntity extends Entity {
+    public enum TerminationCause {
+        RTB_LANDED,
+        SHOT_DOWN,
+        OUT_OF_FUEL,
+        RECALLED_BOUNDARY,
+        OWNER_INVALID
+    }
+
+    // 预留给未来侦察机视角切换的相机锚点数据（纯坐标/朝向，零客户端类依赖）。
+    public record CameraAnchor(Vec3 position, float yawDeg, float pitchDeg) {}
+
+    private static final EntityDataAccessor<Byte> DATA_ROLE =
+            SynchedEntityData.defineId(NavalAircraftEntity.class, EntityDataSerializers.BYTE);
+    private static final EntityDataAccessor<Boolean> DATA_HOSTILE =
+            SynchedEntityData.defineId(NavalAircraftEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Byte> DATA_TACTICAL_MODE =
+            SynchedEntityData.defineId(NavalAircraftEntity.class, EntityDataSerializers.BYTE);
+    private static final EntityDataAccessor<Byte> DATA_FLIGHT_STATE =
+            SynchedEntityData.defineId(NavalAircraftEntity.class, EntityDataSerializers.BYTE);
+    private static final EntityDataAccessor<Float> DATA_BATTLE_HP =
+            SynchedEntityData.defineId(NavalAircraftEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Float> DATA_MAX_BATTLE_HP =
+            SynchedEntityData.defineId(NavalAircraftEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Integer> DATA_FUEL_MB =
+            SynchedEntityData.defineId(NavalAircraftEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> DATA_AMMO_COUNT =
+            SynchedEntityData.defineId(NavalAircraftEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Byte> DATA_CONTROL_MODE =
+            SynchedEntityData.defineId(NavalAircraftEntity.class, EntityDataSerializers.BYTE);
+    private static final EntityDataAccessor<Float> DATA_BANK_ROLL =
+            SynchedEntityData.defineId(NavalAircraftEntity.class, EntityDataSerializers.FLOAT);
+
+    private @Nullable UUID ownerUuid;
+    private int sourceSlot = -1;
+    private ResourceLocation equipmentId = AircraftCombatCatalog.PHANTOM_FG1.equipmentId();
+    private float dispersionMultiplier = 1.0F;
+    private boolean unfitPenalty;
+    private boolean terminated;
+    private int remainingAmmo;
+    private int fuelMb;
+    private float battleHp = 24.0F;
+    private float maxBattleHp = 24.0F;
+    private long lastDamagedTick;
+    private int airCombatCooldownTicks;
+    private int escortStandbyTicks;
+    private int abyssalPatrolRemainingTicks;
+    private boolean attackDropExecuted;
+    private @Nullable UUID targetUuid;
+    private @Nullable Vec3 lastKnownTargetPos;
+    private @Nullable Vec3 reconStationPos;
+    private @Nullable UUID escortingWaveUuid;
+    private float orbitAngleRad;
+    private @Nullable Vec3 lastOwnerPos;
+    private Vec3 smoothedOwnerVel = Vec3.ZERO;
+    private @Nullable Vec3 pendingManualInput;
+    private float manualYawDeg;
+    private float manualPitchDeg;
+
+    // 定翼机运动学与四段式航线状态（起飞拉平 -> 切入平飞 -> 越顶脱离 -> 压坡度回环返航）。
+    private boolean hasHeading;
+    private float headingYawDeg;
+    private float headingPitchDeg;
+    private float smoothedBankRollDeg;
+    private int approachTicks;
+    private int breakawayTicks;
+    private float breakawayYawDeg;
+    private double breakawayTargetY;
+    private @Nullable Vec3 setupEntryPoint;
+    private boolean setupEntryCompleted;
+
+    // 客户端 3-tick 位置/姿态平滑插值（杜绝服务端同步包覆盖导致的橡皮筋抖动与闪烁）。
+    private int lerpSteps;
+    private double lerpX;
+    private double lerpY;
+    private double lerpZ;
+    private float lerpYRot;
+    private float lerpXRot;
+    private float clientRollDeg;
+    private float clientRollDegO;
+
+    public NavalAircraftEntity(EntityType<? extends NavalAircraftEntity> type, Level level) {
+        super(type, level);
+        this.noCulling = true;
+        this.noPhysics = true;
+    }
+
+    public static NavalAircraftEntity createPlayerAircraft(
+            ServerLevel level, ServerPlayer owner, int slot, AircraftCombatSpec spec,
+            AircraftTacticalMode tacticalMode, int loadedAmmo, int initialFuelMb,
+            boolean unfitPenalty, float dispersionMultiplier,
+            @Nullable Entity initialTarget, @Nullable Vec3 stationPos) {
+        NavalAircraftEntity plane = new NavalAircraftEntity(ModEntityTypes.NAVAL_AIRCRAFT.get(), level);
+        plane.ownerUuid = owner.getUUID();
+        plane.sourceSlot = slot;
+        plane.equipmentId = spec.equipmentId();
+        plane.unfitPenalty = unfitPenalty;
+        plane.dispersionMultiplier = Math.max(1.0F, dispersionMultiplier);
+        plane.remainingAmmo = Math.max(0, loadedAmmo);
+        plane.fuelMb = Math.max(0, initialFuelMb);
+        plane.battleHp = spec.maxBattleHp();
+        plane.maxBattleHp = spec.maxBattleHp();
+        plane.lastOwnerPos = owner.position();
+        plane.orbitAngleRad = (slot * 1.15F) % Mth.TWO_PI;
+
+        Vec3 launchForward = new Vec3(owner.getLookAngle().x, 0.0, owner.getLookAngle().z);
+        if (launchForward.lengthSqr() < 1.0E-4) {
+            launchForward = new Vec3(0.0, 0.0, 1.0);
+        } else {
+            launchForward = launchForward.normalize();
+        }
+        Vec3 spawnPos = owner.position().add(launchForward.scale(1.8)).add(0.0, 2.2, 0.0);
+        plane.setPos(spawnPos.x, spawnPos.y, spawnPos.z);
+        float initYaw = (float) (Mth.atan2(-launchForward.x, launchForward.z) * Mth.RAD_TO_DEG);
+        float initPitch = -14.0F;
+        plane.initializeLaunchHeading(initYaw, initPitch, spec.cruiseSpeedBlocksPerTick());
+
+        plane.entityData.set(DATA_ROLE, (byte) spec.role().ordinal());
+        plane.entityData.set(DATA_HOSTILE, false);
+        plane.entityData.set(DATA_TACTICAL_MODE, (byte) (tacticalMode != null ? tacticalMode.ordinal() : 0));
+        plane.entityData.set(DATA_BATTLE_HP, plane.battleHp);
+        plane.entityData.set(DATA_MAX_BATTLE_HP, plane.maxBattleHp);
+        plane.entityData.set(DATA_FUEL_MB, plane.fuelMb);
+        plane.entityData.set(DATA_AMMO_COUNT, plane.remainingAmmo);
+        plane.entityData.set(DATA_CONTROL_MODE, (byte) AircraftControlMode.AUTONOMOUS.ordinal());
+        plane.entityData.set(DATA_BANK_ROLL, 0.0F);
+
+        if (initialTarget != null && initialTarget.isAlive()) {
+            plane.targetUuid = initialTarget.getUUID();
+            plane.lastKnownTargetPos = initialTarget.getBoundingBox().getCenter();
+        }
+        plane.reconStationPos = stationPos;
+        plane.setFlightState(initialFlightState(spec.role(), tacticalMode, initialTarget != null));
+        return plane;
+    }
+
+    public static NavalAircraftEntity createAbyssalMissionAircraft(
+            ServerLevel level, AbyssalLightCarrierEntity carrier, boolean escortRole, @Nullable Entity target) {
+        NavalAircraftEntity plane = new NavalAircraftEntity(ModEntityTypes.NAVAL_AIRCRAFT.get(), level);
+        plane.ownerUuid = carrier.getUUID();
+        plane.sourceSlot = -1;
+        plane.equipmentId = escortRole
+                ? AircraftCombatCatalog.PHANTOM_FG1.equipmentId()
+                : AircraftCombatCatalog.B25_DOOLITTLE.equipmentId();
+        plane.battleHp = escortRole ? AircraftBallisticsMath.ABYSSAL_ESCORT_HP : AircraftBallisticsMath.ABYSSAL_STRIKE_HP;
+        plane.maxBattleHp = plane.battleHp;
+        plane.remainingAmmo = escortRole ? 6 : AircraftBallisticsMath.ABYSSAL_STRIKE_BOMB_COUNT;
+        plane.fuelMb = AircraftCombatSpec.FUEL_CAPACITY_MB;
+        plane.abyssalPatrolRemainingTicks = escortRole ? AircraftBallisticsMath.ABYSSAL_ESCORT_PATROL_TICKS : 400;
+        plane.lastOwnerPos = carrier.position();
+        if (target != null && target.isAlive()) {
+            plane.targetUuid = target.getUUID();
+            plane.lastKnownTargetPos = target.getBoundingBox().getCenter();
+        }
+        Vec3 forward = target != null
+                ? target.position().subtract(carrier.position()).multiply(1.0, 0.0, 1.0)
+                : carrier.getLookAngle().multiply(1.0, 0.0, 1.0);
+        if (forward.lengthSqr() < 1.0E-4) forward = new Vec3(0.0, 0.0, 1.0);
+        else forward = forward.normalize();
+        Vec3 spawn = carrier.position().add(forward.scale(1.8)).add(0.0, 2.8, 0.0);
+        plane.setPos(spawn.x, spawn.y, spawn.z);
+        float initYaw = (float) (Mth.atan2(-forward.x, forward.z) * Mth.RAD_TO_DEG);
+        plane.initializeLaunchHeading(initYaw, -12.0F,
+                escortRole ? AircraftBallisticsMath.ABYSSAL_ESCORT_SPEED : AircraftBallisticsMath.ABYSSAL_STRIKE_SPEED);
+        plane.entityData.set(DATA_ROLE, (byte) (escortRole ? AircraftRole.FIGHTER.ordinal() : AircraftRole.BOMBER.ordinal()));
+        plane.entityData.set(DATA_HOSTILE, true);
+        plane.entityData.set(DATA_TACTICAL_MODE, (byte) AircraftTacticalMode.CAP.ordinal());
+        plane.entityData.set(DATA_BATTLE_HP, plane.battleHp);
+        plane.entityData.set(DATA_MAX_BATTLE_HP, plane.maxBattleHp);
+        plane.entityData.set(DATA_FUEL_MB, plane.fuelMb);
+        plane.entityData.set(DATA_AMMO_COUNT, plane.remainingAmmo);
+        plane.entityData.set(DATA_CONTROL_MODE, (byte) AircraftControlMode.AUTONOMOUS.ordinal());
+        plane.entityData.set(DATA_BANK_ROLL, 0.0F);
+        plane.setFlightState(escortRole ? AircraftFlightState.PATROL : AircraftFlightState.APPROACH);
+        return plane;
+    }
+
+    private void initializeLaunchHeading(float yawDeg, float pitchDeg, float speed) {
+        this.hasHeading = true;
+        this.headingYawDeg = Mth.wrapDegrees(yawDeg);
+        this.headingPitchDeg = Mth.clamp(pitchDeg, -38.0F, 38.0F);
+        this.setYRot(this.headingYawDeg);
+        this.yRotO = this.headingYawDeg;
+        this.setXRot(this.headingPitchDeg);
+        this.xRotO = this.headingPitchDeg;
+        Vec3 dir = directionFromAngles(this.headingYawDeg, this.headingPitchDeg);
+        this.setDeltaMovement(dir.scale(speed));
+    }
+
+    private static AircraftFlightState initialFlightState(AircraftRole role, @Nullable AircraftTacticalMode mode, boolean hasTarget) {
+        return switch (role) {
+            case FIGHTER -> {
+                AircraftTacticalMode m = mode == null ? AircraftTacticalMode.CAP : mode;
+                yield switch (m) {
+                    case CAP -> AircraftFlightState.PATROL;
+                    case ESCORT -> AircraftFlightState.ESCORT;
+                    case STRAFE -> hasTarget ? AircraftFlightState.APPROACH : AircraftFlightState.PATROL;
+                };
+            }
+            case BOMBER, TORPEDO_BOMBER -> AircraftFlightState.APPROACH;
+            case RECONNAISSANCE -> AircraftFlightState.PATROL;
+        };
+    }
+
+    @Override
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        builder.define(DATA_ROLE, (byte) 0);
+        builder.define(DATA_HOSTILE, false);
+        builder.define(DATA_TACTICAL_MODE, (byte) 0);
+        builder.define(DATA_FLIGHT_STATE, (byte) AircraftFlightState.PATROL.ordinal());
+        builder.define(DATA_BATTLE_HP, 24.0F);
+        builder.define(DATA_MAX_BATTLE_HP, 24.0F);
+        builder.define(DATA_FUEL_MB, AircraftCombatSpec.FUEL_CAPACITY_MB);
+        builder.define(DATA_AMMO_COUNT, 0);
+        builder.define(DATA_CONTROL_MODE, (byte) AircraftControlMode.AUTONOMOUS.ordinal());
+        builder.define(DATA_BANK_ROLL, 0.0F);
+    }
+
+    @Override
+    public boolean shouldRenderAtSqrDistance(double distance) {
+        return distance < 256.0 * 256.0;
+    }
+
+    // 覆写客户端网络插值目标：确保服务端每 3 tick 的实体同步包平滑过渡，避免瞬移抽搐与动画跳帧。
+    @Override
+    public void lerpTo(double x, double y, double z, float yRot, float xRot, int steps) {
+        if (tickCount <= 1 || position().distanceToSqr(x, y, z) > 48.0 * 48.0) {
+            setPos(x, y, z);
+            setYRot(yRot);
+            setXRot(xRot);
+            this.yRotO = yRot;
+            this.xRotO = xRot;
+            this.lerpSteps = 0;
+            return;
+        }
+        this.lerpX = x;
+        this.lerpY = y;
+        this.lerpZ = z;
+        this.lerpYRot = yRot;
+        this.lerpXRot = xRot;
+        this.lerpSteps = Math.max(steps, 2);
+    }
+
+    public float getBankRoll(float partialTick) {
+        if (level().isClientSide) {
+            return Mth.lerp(partialTick, clientRollDegO, clientRollDeg);
+        }
+        return entityData.get(DATA_BANK_ROLL);
+    }
+
+    // 舰载机实体不随世界持久化；重启或重载后由玩家附件统一执行安全清算解锁，杜绝卡槽死锁。
+    @Override
+    public boolean shouldBeSaved() {
+        return false;
+    }
+
+    @Override
+    protected void readAdditionalSaveData(CompoundTag tag) {}
+
+    @Override
+    protected void addAdditionalSaveData(CompoundTag tag) {}
+
+    @Override
+    public boolean isPickable() {
+        return !isTerminated();
+    }
+
+    @Override
+    public boolean isAttackable() {
+        return !isTerminated();
+    }
+
+    public AircraftRole role() {
+        return AircraftRole.fromOrdinal(entityData.get(DATA_ROLE));
+    }
+
+    public boolean isHostile() {
+        return entityData.get(DATA_HOSTILE);
+    }
+
+    public AircraftTacticalMode tacticalMode() {
+        return AircraftTacticalMode.fromOrdinal(entityData.get(DATA_TACTICAL_MODE));
+    }
+
+    public AircraftFlightState flightState() {
+        return AircraftFlightState.fromOrdinal(entityData.get(DATA_FLIGHT_STATE));
+    }
+
+    public float battleHp() {
+        return entityData.get(DATA_BATTLE_HP);
+    }
+
+    public float maxBattleHp() {
+        return Math.max(1.0F, entityData.get(DATA_MAX_BATTLE_HP));
+    }
+
+    public int fuelMb() {
+        return entityData.get(DATA_FUEL_MB);
+    }
+
+    public int remainingAmmo() {
+        return entityData.get(DATA_AMMO_COUNT);
+    }
+
+    public AircraftControlMode controlMode() {
+        return AircraftControlMode.fromOrdinal(entityData.get(DATA_CONTROL_MODE));
+    }
+
+    // 预留给未来版本：切换自主飞行 / 手动操控模式（0.2.12 默认保持 AUTONOMOUS）。
+    public void setControlMode(AircraftControlMode mode) {
+        AircraftControlMode next = mode == null ? AircraftControlMode.AUTONOMOUS : mode;
+        entityData.set(DATA_CONTROL_MODE, (byte) next.ordinal());
+    }
+
+    // 预留给未来版本：接收手动驾驶向量与视角输入（当切换至 MANUAL_PILOT 时消费）。
+    public void applyManualPilotInput(Vec3 moveInput, float yawDeg, float pitchDeg) {
+        this.pendingManualInput = moveInput;
+        this.manualYawDeg = yawDeg;
+        this.manualPitchDeg = Mth.clamp(pitchDeg, -60.0F, 60.0F);
+    }
+
+    // 预留给未来版本：提供平滑插值相机锚点供侦察视角附着（无客户端类依赖，双端安全）。
+    public CameraAnchor getReconCameraAnchor(float partialTick) {
+        Vec3 pos = getPosition(partialTick).add(0.0, -0.35, 0.0);
+        return new CameraAnchor(pos, getViewYRot(partialTick), getViewXRot(partialTick));
+    }
+
+    public @Nullable UUID ownerUuid() { return ownerUuid; }
+    public int sourceSlot() { return sourceSlot; }
+    public ResourceLocation equipmentId() { return equipmentId; }
+    public long lastDamagedTick() { return lastDamagedTick; }
+    public boolean isTerminated() { return terminated || isRemoved(); }
+    public boolean isReturningToBase() { return flightState() == AircraftFlightState.RTB; }
+    public boolean isAttackDropExecuted() { return attackDropExecuted; }
+    public @Nullable UUID targetUuid() { return targetUuid; }
+    public @Nullable Vec3 reconStationPos() { return reconStationPos; }
+
+    public int visualWingmenCount() {
+        return AircraftBallisticsMath.visualWingmenCount(role(), battleHp(), maxBattleHp());
+    }
+
+    public void setFlightState(AircraftFlightState state) {
+        entityData.set(DATA_FLIGHT_STATE, (byte) (state == null ? AircraftFlightState.PATROL : state).ordinal());
+    }
+
+    public void commandRtb() {
+        if (isTerminated()) return;
+        setFlightState(AircraftFlightState.RTB);
+        targetUuid = null;
+        escortingWaveUuid = null;
+    }
+
+    public void reassignFighterOrder(AircraftTacticalMode newMode, @Nullable Entity newTarget) {
+        if (isTerminated() || role() != AircraftRole.FIGHTER || isHostile()) return;
+        AircraftTacticalMode mode = newMode == null ? AircraftTacticalMode.CAP : newMode;
+        entityData.set(DATA_TACTICAL_MODE, (byte) mode.ordinal());
+        escortStandbyTicks = 0;
+        escortingWaveUuid = null;
+        if (mode == AircraftTacticalMode.STRAFE && newTarget != null && newTarget.isAlive()) {
+            targetUuid = newTarget.getUUID();
+            lastKnownTargetPos = newTarget.getBoundingBox().getCenter();
+            setFlightState(AircraftFlightState.APPROACH);
+        } else if (mode == AircraftTacticalMode.ESCORT) {
+            targetUuid = null;
+            setFlightState(AircraftFlightState.ESCORT);
+        } else {
+            targetUuid = null;
+            setFlightState(AircraftFlightState.PATROL);
+        }
+    }
+
+    public boolean reassignAttackTarget(Entity newTarget) {
+        if (isTerminated() || isHostile() || !role().isAttackWave()) return false;
+        if (attackDropExecuted || isReturningToBase() || newTarget == null || !newTarget.isAlive()) return false;
+        targetUuid = newTarget.getUUID();
+        lastKnownTargetPos = newTarget.getBoundingBox().getCenter();
+        setFlightState(AircraftFlightState.APPROACH);
+        return true;
+    }
+
+    public void reassignReconStation(@Nullable Entity newTarget, @Nullable Vec3 stationPos) {
+        if (isTerminated() || isHostile() || role() != AircraftRole.RECONNAISSANCE) return;
+        if (newTarget != null && newTarget.isAlive()) {
+            targetUuid = newTarget.getUUID();
+            lastKnownTargetPos = newTarget.getBoundingBox().getCenter();
+            reconStationPos = null;
+        } else {
+            targetUuid = null;
+            reconStationPos = stationPos;
+        }
+        setFlightState(AircraftFlightState.PATROL);
+    }
+
+    public boolean isHostileTo(@Nullable Entity observer) {
+        if (isTerminated() || observer == null) return false;
+        if (isHostile()) {
+            return !observer.getType().is(ModDamageTypes.ABYSSAL_ENTITIES);
+        }
+        if (ownerUuid != null && ownerUuid.equals(observer.getUUID())) return false;
+        if (observer.getType().is(ModDamageTypes.ABYSSAL_ENTITIES)) {
+            return true;
+        }
+        if (observer instanceof ServerPlayer obsSp && level() instanceof ServerLevel sl && ownerUuid != null) {
+            Entity owner = sl.getEntity(ownerUuid);
+            if (owner instanceof ServerPlayer ownerSp) {
+                return NavalCombatDamage.isEligiblePvpPlayer(ownerSp, obsSp);
+            }
+        }
+        return false;
+    }
+
+    // 统一单向原子终局裁定：无论由击落、油尽、着舰还是边界清算触发，仅首次生效。
+    public boolean terminateOnce(TerminationCause cause) {
+        if (terminated) return false;
+        terminated = true;
+        if (level() instanceof ServerLevel sl) {
+            if (isHostile()) {
+                if (ownerUuid != null && sl.getEntity(ownerUuid) instanceof AbyssalLightCarrierEntity carrier) {
+                    carrier.onMissionAircraftEnded(getUUID(), cause);
+                }
+            } else if (ownerUuid != null && sl.getEntity(ownerUuid) instanceof ServerPlayer ownerSp) {
+                PlayerRiggingAircraftController.onAircraftEntityTerminated(ownerSp, this, cause);
+            }
+        }
+        if (!isRemoved()) {
+            discard();
+        }
+        return true;
+    }
+
+    @Override
+    public boolean hurt(DamageSource source, float amount) {
+        if (level().isClientSide || isTerminated() || amount <= 0.0F) return false;
+        Entity attacker = source.getEntity() != null ? source.getEntity() : source.getDirectEntity();
+        return hurtAircraft(attacker, amount, false);
+    }
+
+    // 供 MK-10 防空导弹、副炮 AA 弹、敌/友方 CAP 战斗机统一调用的原子受击入口。
+    public boolean hurtAircraft(@Nullable Entity attacker, float rawDamage, boolean hostileAttack) {
+        if (level().isClientSide || isTerminated() || rawDamage <= 0.0F) return false;
+        if (attacker != null && ownerUuid != null && attacker.getUUID().equals(ownerUuid)) return false;
+        if (attacker != null && isHostile() && attacker.getType().is(ModDamageTypes.ABYSSAL_ENTITIES)) return false;
+        float finalDmg = rawDamage;
+        if (hostileAttack) {
+            finalDmg = NavalCombatDamage.applyCombatMultiplier(attacker, this, rawDamage, true);
+        } else if (!isHostile() && attacker instanceof ServerPlayer shooterSp && level() instanceof ServerLevel sl && ownerUuid != null) {
+            Entity owner = sl.getEntity(ownerUuid);
+            if (owner instanceof ServerPlayer ownerSp) {
+                if (!NavalCombatDamage.isEligiblePvpPlayer(shooterSp, ownerSp)) {
+                    return false;
+                }
+                finalDmg = NavalCombatDamage.applyCombatMultiplier(shooterSp, ownerSp, rawDamage, false);
+            }
+        }
+        if (finalDmg <= 0.0F) return false;
+
+        battleHp = Math.max(0.0F, battleHp - finalDmg);
+        entityData.set(DATA_BATTLE_HP, battleHp);
+        long now = level() instanceof ServerLevel sl ? sl.getServer().overworld().getGameTime() : 0L;
+        lastDamagedTick = now;
+
+        boolean killed = battleHp <= 0.0F;
+        if (level() instanceof ServerLevel sl) {
+            sl.sendParticles(killed ? ParticleTypes.EXPLOSION : ParticleTypes.SMOKE,
+                    getX(), getY(), getZ(), killed ? 2 : 5, 0.4, 0.3, 0.4, 0.05);
+            if (!hostileAttack && attacker instanceof ServerPlayer shooterSp) {
+                PlayerRiggingNetworking.sendHitFeedback(shooterSp,
+                        killed ? RiggingHitFeedbackPayload.HIT_KILL : RiggingHitFeedbackPayload.HIT_NORMAL,
+                        finalDmg);
+            }
+            if (!isHostile() && ownerUuid != null && sl.getEntity(ownerUuid) instanceof ServerPlayer ownerSp) {
+                PlayerRiggingAircraftController.syncAircraftProgress(ownerSp, this);
+            }
+        }
+        if (killed) {
+            terminateOnce(TerminationCause.SHOT_DOWN);
+        }
+        return true;
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (level().isClientSide) {
+            clientTick();
+            return;
+        }
+        if (isTerminated() || !(level() instanceof ServerLevel sl)) {
+            discard();
+            return;
+        }
+        if (airCombatCooldownTicks > 0) {
+            airCombatCooldownTicks--;
+        }
+        if (isHostile()) {
+            tickAbyssalAircraft(sl);
+        } else {
+            tickPlayerAircraft(sl);
+        }
+    }
+
+    private void clientTick() {
+        clientRollDegO = clientRollDeg;
+        float targetRoll = entityData.get(DATA_BANK_ROLL);
+        clientRollDeg = Mth.lerp(0.35F, clientRollDeg, targetRoll);
+
+        if (lerpSteps > 0) {
+            double inv = 1.0 / lerpSteps;
+            double nx = getX() + (lerpX - getX()) * inv;
+            double ny = getY() + (lerpY - getY()) * inv;
+            double nz = getZ() + (lerpZ - getZ()) * inv;
+            float nyRot = getYRot() + Mth.wrapDegrees(lerpYRot - getYRot()) * (float) inv;
+            float nxRot = getXRot() + (lerpXRot - getXRot()) * (float) inv;
+            setPos(nx, ny, nz);
+            setYRot(nyRot);
+            setXRot(nxRot);
+            lerpSteps--;
+        }
+        if (tickCount % 3 == 0) {
+            Vec3 vel = getDeltaMovement();
+            level().addParticle(isHostile() ? ParticleTypes.SMOKE : ParticleTypes.CLOUD,
+                    getX(), getY(), getZ(), -vel.x * 0.04, 0.01, -vel.z * 0.04);
+        }
+    }
+
+    private void tickPlayerAircraft(ServerLevel sl) {
+        if (ownerUuid == null) {
+            terminateOnce(TerminationCause.OWNER_INVALID);
+            return;
+        }
+        Entity ownerEnt = sl.getEntity(ownerUuid);
+        if (!(ownerEnt instanceof ServerPlayer owner) || !owner.isAlive() || owner.isSpectator()
+                || !PlayerRiggingRules.isTransformed(owner)) {
+            terminateOnce(TerminationCause.OWNER_INVALID);
+            return;
+        }
+        PlayerRiggingData data = owner.getData(ModAttachments.PLAYER_RIGGING);
+        UUID registered = data.activeSortieEntityUuid(sourceSlot);
+        if (registered == null || !registered.equals(getUUID())) {
+            discard();
+            return;
+        }
+
+        AircraftCombatSpec spec = AircraftCombatCatalog.find(equipmentId).orElse(AircraftCombatCatalog.PHANTOM_FG1);
+        updateOwnerVelocity(owner.position());
+
+        // 耗油结算：RTB 阶段保底飞回不因耗干悬空；非 RTB 低于 400 mB 自动强制 RTB，彻底耗干迫降。
+        AircraftFlightState state = flightState();
+        boolean inCombatOrBoost = state == AircraftFlightState.ATTACK || state == AircraftFlightState.RTB;
+        int drain = inCombatOrBoost ? AircraftCombatSpec.COMBAT_FUEL_MB_PER_TICK : AircraftCombatSpec.CRUISE_FUEL_MB_PER_TICK;
+        if (!owner.isCreative()) {
+            if (state != AircraftFlightState.RTB) {
+                fuelMb = Math.max(0, fuelMb - drain);
+                entityData.set(DATA_FUEL_MB, fuelMb);
+                if (fuelMb <= 0) {
+                    terminateOnce(TerminationCause.OUT_OF_FUEL);
+                    return;
+                }
+                if (fuelMb < AircraftCombatSpec.RTB_FUEL_THRESHOLD_MB) {
+                    commandRtb();
+                    state = AircraftFlightState.RTB;
+                }
+            } else if (fuelMb > 1) {
+                fuelMb = Math.max(1, fuelMb - AircraftCombatSpec.CRUISE_FUEL_MB_PER_TICK);
+                entityData.set(DATA_FUEL_MB, fuelMb);
+            }
+        }
+
+        // 预留手动操控分支（0.2.12 默认走 AUTONOMOUS）。
+        if (controlMode() == AircraftControlMode.MANUAL_PILOT && pendingManualInput != null && state != AircraftFlightState.RTB) {
+            Vec3 desired = pendingManualInput.lengthSqr() > 1.0E-6
+                    ? pendingManualInput.normalize().scale(spec.cruiseSpeedBlocksPerTick())
+                    : Vec3.ZERO;
+            moveWithWingSpanGuard(sl, owner.position(), desired, spec.maxOperatingRadius());
+            setYRot(manualYawDeg);
+            setXRot(manualPitchDeg);
+            PlayerRiggingAircraftController.syncAircraftProgress(owner, this);
+            return;
+        }
+
+        if (state == AircraftFlightState.RTB) {
+            tickPlayerRtb(sl, owner, spec);
+        } else {
+            switch (spec.role()) {
+                case FIGHTER -> tickPlayerFighter(sl, owner, spec);
+                case BOMBER -> tickPlayerBomber(sl, owner, spec);
+                case TORPEDO_BOMBER -> tickPlayerTorpedoBomber(sl, owner, spec);
+                case RECONNAISSANCE -> tickPlayerRecon(sl, owner, spec);
+            }
+        }
+
+        if (!isTerminated()) {
+            PlayerRiggingAircraftController.syncAircraftProgress(owner, this);
+        }
+    }
+
+    private void tickPlayerRtb(ServerLevel sl, ServerPlayer owner, AircraftCombatSpec spec) {
+        Vec3 carrierDeck = owner.position().add(0.0, 1.4, 0.0);
+        if (position().distanceTo(carrierDeck) <= AircraftBallisticsMath.RTB_LANDING_RADIUS) {
+            terminateOnce(TerminationCause.RTB_LANDED);
+            return;
+        }
+        double[] lead = AircraftBallisticsMath.predictCarrierInterceptPoint(
+                getX(), getY(), getZ(),
+                carrierDeck.x, carrierDeck.y, carrierDeck.z,
+                smoothedOwnerVel.x, smoothedOwnerVel.y, smoothedOwnerVel.z,
+                spec.boostSpeedBlocksPerTick(), 30.0);
+        Vec3 dest = new Vec3(lead[0], lead[1], lead[2]);
+        steerAndMove(sl, owner.position(), dest, spec.boostSpeedBlocksPerTick(), spec.maxOperatingRadius() + 24.0, true);
+        if (position().distanceTo(owner.position().add(0.0, 1.4, 0.0)) <= AircraftBallisticsMath.RTB_LANDING_RADIUS) {
+            terminateOnce(TerminationCause.RTB_LANDED);
+        }
+    }
+
+    private void tickPlayerFighter(ServerLevel sl, ServerPlayer owner, AircraftCombatSpec spec) {
+        if (remainingAmmo < spec.ammoPerEngagement()) {
+            commandRtb();
+            return;
+        }
+        AircraftTacticalMode mode = tacticalMode();
+        if (mode == AircraftTacticalMode.STRAFE) {
+            tickFighterStrafe(sl, owner, spec);
+            return;
+        }
+
+        // 先检测敌方在空飞行目标（绝不拦截导弹、绝不打未显式锁定的演习空靶）。
+        Entity airEnemy = findCapAirTarget(sl, owner, 44.0);
+        if (airEnemy != null) {
+            setFlightState(AircraftFlightState.ATTACK);
+            Vec3 goal = airEnemy.getBoundingBox().getCenter().add(0.0, 1.0, 0.0);
+            steerAndMove(sl, owner.position(), goal, spec.boostSpeedBlocksPerTick(), spec.maxOperatingRadius(), false);
+            if (position().distanceTo(airEnemy.getBoundingBox().getCenter()) <= 10.5 && airCombatCooldownTicks <= 0) {
+                executeFighterAirBurst(sl, owner, airEnemy, spec);
+            }
+            return;
+        }
+
+        if (mode == AircraftTacticalMode.ESCORT) {
+            NavalAircraftEntity wave = resolveEscortWave(sl, owner);
+            if (wave != null) {
+                setFlightState(AircraftFlightState.ESCORT);
+                escortStandbyTicks = 0;
+                Vec3 waveDir = wave.getDeltaMovement().horizontalDistanceSqr() > 1.0E-4
+                        ? new Vec3(wave.getDeltaMovement().x, 0.0, wave.getDeltaMovement().z).normalize()
+                        : owner.getLookAngle().multiply(1.0, 0.0, 1.0).normalize();
+                Vec3 escortPos = wave.position().add(waveDir.scale(AircraftBallisticsMath.ESCORT_LEAD_DISTANCE))
+                        .add(0.0, 3.0, 0.0);
+                steerAndMove(sl, owner.position(), escortPos, spec.boostSpeedBlocksPerTick(), spec.maxOperatingRadius(), false);
+                return;
+            }
+            // 无攻击波时在母舰前上方 20 格盘旋等候 240t；超时自动转 CAP。
+            escortStandbyTicks++;
+            if (escortStandbyTicks > AircraftBallisticsMath.ESCORT_STANDBY_MAX_TICKS) {
+                entityData.set(DATA_TACTICAL_MODE, (byte) AircraftTacticalMode.CAP.ordinal());
+                setFlightState(AircraftFlightState.PATROL);
+            } else {
+                setFlightState(AircraftFlightState.ESCORT);
+                Vec3 lookFlat = new Vec3(owner.getLookAngle().x, 0.0, owner.getLookAngle().z);
+                if (lookFlat.lengthSqr() < 1.0E-4) lookFlat = new Vec3(0.0, 0.0, 1.0);
+                else lookFlat = lookFlat.normalize();
+                orbitAngleRad = (orbitAngleRad + 0.09F) % Mth.TWO_PI;
+                Vec3 center = owner.position().add(smoothedOwnerVel.scale(8.0))
+                        .add(lookFlat.scale(AircraftBallisticsMath.ESCORT_STANDBY_OFFSET));
+                double patrolY = resolveSafeCruiseY(sl, center.x, center.z, owner.getY(), spec.cruiseAltitudeAboveWater());
+                Vec3 desired = new Vec3(center.x + Math.cos(orbitAngleRad) * 6.0, patrolY, center.z + Math.sin(orbitAngleRad) * 6.0);
+                steerAndMove(sl, owner.position(), desired, spec.boostSpeedBlocksPerTick(), spec.maxOperatingRadius(), false);
+                return;
+            }
+        }
+
+        // CAP 自主防空伞：绑定「母舰实时坐标 + 速度前馈」，高速航母冲刺时不掉队。
+        setFlightState(AircraftFlightState.PATROL);
+        orbitAngleRad = (orbitAngleRad + 0.075F) % Mth.TWO_PI;
+        double[] lead = AircraftBallisticsMath.predictCarrierInterceptPoint(
+                getX(), getY(), getZ(),
+                owner.getX(), owner.getY(), owner.getZ(),
+                smoothedOwnerVel.x, 0.0, smoothedOwnerVel.z,
+                spec.boostSpeedBlocksPerTick(), 24.0);
+        double patrolRadius = 14.0;
+        double gx = lead[0] + Math.cos(orbitAngleRad) * patrolRadius;
+        double gz = lead[2] + Math.sin(orbitAngleRad) * patrolRadius;
+        double gy = resolveSafeCruiseY(sl, gx, gz, owner.getY(), spec.cruiseAltitudeAboveWater());
+        double distToCarrier = position().distanceTo(owner.position());
+        float speed = distToCarrier > 24.0 ? spec.boostSpeedBlocksPerTick() : spec.cruiseSpeedBlocksPerTick();
+        steerAndMove(sl, owner.position(), new Vec3(gx, gy, gz), speed, spec.maxOperatingRadius(), false);
+    }
+
+    private void tickFighterStrafe(ServerLevel sl, ServerPlayer owner, AircraftCombatSpec spec) {
+        Entity target = targetUuid != null ? sl.getEntity(targetUuid) : null;
+        if (target == null || !target.isAlive() || target.isSpectator()
+                || target.isUnderWater()
+                || owner.position().distanceTo(target.position()) > AircraftBallisticsMath.STRAFE_MAX_LOCK_RANGE
+                || !NavalCombatDamage.hasClearBlockLine(sl, this, position(), target.getBoundingBox().getCenter())) {
+            // 俯冲入口目标无效或遮挡，恢复 CAP 待命（若油弹不够则 RTB）。
+            revertFighterAfterStrafe(spec);
+            return;
+        }
+        setFlightState(AircraftFlightState.ATTACK);
+        Vec3 diveGoal = target.getBoundingBox().getCenter().add(0.0, 3.5, 0.0);
+        steerAndMove(sl, owner.position(), diveGoal, spec.boostSpeedBlocksPerTick(), spec.maxOperatingRadius(), false);
+
+        if (position().distanceTo(diveGoal) <= 9.0) {
+            if (remainingAmmo >= spec.ammoPerEngagement()
+                    && NavalCombatDamage.hasClearBlockLine(sl, this, position(), target.getBoundingBox().getCenter())) {
+                remainingAmmo = Math.max(0, remainingAmmo - spec.ammoPerEngagement());
+                entityData.set(DATA_AMMO_COUNT, remainingAmmo);
+                float dmg = spec.primaryBaseDamage();
+                if (unfitPenalty && random.nextFloat() < 0.25F) {
+                    // 不适配软惩罚：扫射偏移增大，偶发擦边衰减。
+                    dmg *= 0.85F;
+                }
+                if (target instanceof NavalAircraftEntity enemyPlane) {
+                    enemyPlane.hurtAircraft(owner, dmg, false);
+                } else {
+                    NavalCombatDamage.hurtWithAircraftDirect(sl, this, owner, target, dmg, false);
+                }
+                sl.sendParticles(ParticleTypes.CRIT, target.getX(), target.getY() + 0.8, target.getZ(), 10, 0.35, 0.35, 0.35, 0.15);
+                sl.playSound(null, getX(), getY(), getZ(), SoundEvents.CROSSBOW_SHOOT, SoundSource.PLAYERS, 0.85F, 1.6F);
+            }
+            revertFighterAfterStrafe(spec);
+        }
+    }
+
+    private void revertFighterAfterStrafe(AircraftCombatSpec spec) {
+        targetUuid = null;
+        entityData.set(DATA_TACTICAL_MODE, (byte) AircraftTacticalMode.CAP.ordinal());
+        if (remainingAmmo < spec.ammoPerEngagement() || fuelMb < AircraftCombatSpec.RTB_FUEL_THRESHOLD_MB) {
+            commandRtb();
+        } else {
+            setFlightState(AircraftFlightState.PATROL);
+        }
+    }
+
+    private void executeFighterAirBurst(ServerLevel sl, ServerPlayer owner, Entity airEnemy, AircraftCombatSpec spec) {
+        if (remainingAmmo < spec.ammoPerEngagement()) {
+            commandRtb();
+            return;
+        }
+        remainingAmmo = Math.max(0, remainingAmmo - spec.ammoPerEngagement());
+        entityData.set(DATA_AMMO_COUNT, remainingAmmo);
+        airCombatCooldownTicks = Math.max(10, spec.airCombatIntervalTicks());
+        float dmg = spec.secondaryBaseDamage();
+        if (airEnemy instanceof NavalAircraftEntity enemyPlane) {
+            enemyPlane.hurtAircraft(owner, dmg, false);
+        } else {
+            NavalCombatDamage.hurtWithAircraftDirect(sl, this, owner, airEnemy, dmg, false);
+        }
+        sl.sendParticles(ParticleTypes.CRIT, airEnemy.getX(), airEnemy.getY() + 0.5, airEnemy.getZ(), 8, 0.3, 0.3, 0.3, 0.12);
+        sl.playSound(null, getX(), getY(), getZ(), SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.PLAYERS, 0.65F, 1.8F);
+        if (remainingAmmo < spec.ammoPerEngagement()) {
+            commandRtb();
+        }
+    }
+
+    private void tickPlayerBomber(ServerLevel sl, ServerPlayer owner, AircraftCombatSpec spec) {
+        if (breakawayTicks > 0) {
+            tickBreakawaySegment(sl, owner.position(), spec.boostSpeedBlocksPerTick(), spec.maxOperatingRadius());
+            return;
+        }
+        if (attackDropExecuted || remainingAmmo <= 0) {
+            commandRtb();
+            return;
+        }
+        Entity target = targetUuid != null ? sl.getEntity(targetUuid) : null;
+        if (target == null || !target.isAlive() || target.isSpectator()
+                || target.level().dimension() != sl.dimension()
+                || NavalCombatDamage.isFriendlyOrImmune(target, owner)) {
+            // 中途目标死亡/切维/失格：取消投弹直接 RTB 全额退弹。
+            commandRtb();
+            return;
+        }
+        // 目标存活：若可见则刷新有效坐标，若进掩体遮挡则沿用最后有效位置空投。
+        Vec3 targetCenter = target.getBoundingBox().getCenter();
+        if (NavalCombatDamage.hasClearBlockLine(sl, this, position(), targetCenter)) {
+            lastKnownTargetPos = targetCenter;
+        }
+        Vec3 dropAnchor = lastKnownTargetPos != null ? lastKnownTargetPos : targetCenter;
+        double cruiseY = resolveSafeCruiseY(sl, dropAnchor.x, dropAnchor.z, dropAnchor.y, spec.cruiseAltitudeAboveWater());
+        approachTicks++;
+
+        // 近距目标先绕飞侧向拉平切入点建立平飞航线，防止斜向上草率投弹或 2-tick 闪灭。
+        Vec3 steerGoal = new Vec3(dropAnchor.x, cruiseY, dropAnchor.z);
+        double horizDist = Math.hypot(getX() - dropAnchor.x, getZ() - dropAnchor.z);
+        if (!setupEntryCompleted) {
+            if (setupEntryPoint == null && approachTicks == 1 && horizDist < 20.0 && Math.abs(getY() - cruiseY) > 2.2) {
+                setupEntryPoint = computeLateralSetupPoint(dropAnchor, owner.position(), 22.0, cruiseY, (sourceSlot & 1) == 0);
+            }
+            if (setupEntryPoint != null) {
+                double entryDist = Math.hypot(getX() - setupEntryPoint.x, getZ() - setupEntryPoint.z);
+                if (entryDist <= 7.0 || approachTicks >= 22 || Math.abs(getY() - cruiseY) <= 1.8 && horizDist >= 12.0) {
+                    setupEntryCompleted = true;
+                    setupEntryPoint = null;
+                } else {
+                    steerGoal = setupEntryPoint;
+                }
+            } else {
+                setupEntryCompleted = true;
+            }
+        }
+
+        setFlightState(AircraftFlightState.APPROACH);
+        steerAndMove(sl, owner.position(), steerGoal, spec.cruiseSpeedBlocksPerTick(), spec.maxOperatingRadius(), false);
+
+        horizDist = Math.hypot(getX() - dropAnchor.x, getZ() - dropAnchor.z);
+        boolean altitudeReady = Math.abs(getY() - cruiseY) <= 2.4 && tickCount >= 8;
+        if (setupEntryCompleted && horizDist <= 5.5 && (altitudeReady || approachTicks >= 45)) {
+            int dropCount = AircraftBallisticsMath.actualDropCount(role(), remainingAmmo, battleHp, maxBattleHp);
+            if (dropCount > 0) {
+                remainingAmmo = Math.max(0, remainingAmmo - dropCount);
+                entityData.set(DATA_AMMO_COUNT, remainingAmmo);
+                double scatterBase = 0.8 * dispersionMultiplier;
+                for (int i = 0; i < dropCount; i++) {
+                    double ox = (random.nextDouble() * 2.0 - 1.0) * scatterBase;
+                    double oz = (random.nextDouble() * 2.0 - 1.0) * scatterBase;
+                    Vec3 impact = resolveBombGroundImpact(sl, dropAnchor.add(ox, 0.0, oz), Math.max(getY(), cruiseY));
+                    NavalCombatDamage.applyAircraftBombSplash(sl, this, owner, impact,
+                            spec.splashRadius(), spec.primaryBaseDamage(), targetUuid, false);
+                    sl.sendParticles(ParticleTypes.EXPLOSION, impact.x, impact.y + 0.2, impact.z, 1, 0.15, 0.1, 0.15, 0.0);
+                }
+                sl.playSound(null, dropAnchor.x, dropAnchor.y, dropAnchor.z,
+                        SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.9F, 1.15F);
+            }
+            attackDropExecuted = true;
+            startBreakaway(11, (sourceSlot & 1) == 0 ? 18.0F : -18.0F, cruiseY + 2.5);
+        }
+    }
+
+    private void tickPlayerTorpedoBomber(ServerLevel sl, ServerPlayer owner, AircraftCombatSpec spec) {
+        if (breakawayTicks > 0) {
+            tickBreakawaySegment(sl, owner.position(), spec.boostSpeedBlocksPerTick(), spec.maxOperatingRadius());
+            return;
+        }
+        if (attackDropExecuted || remainingAmmo <= 0) {
+            commandRtb();
+            return;
+        }
+        Entity target = targetUuid != null ? sl.getEntity(targetUuid) : null;
+        if (target == null || !target.isAlive() || target.isSpectator()
+                || target.level().dimension() != sl.dimension()
+                || NavalCombatDamage.isFriendlyOrImmune(target, owner)) {
+            commandRtb();
+            return;
+        }
+        Vec3 targetCenter = target.getBoundingBox().getCenter();
+        if (NavalCombatDamage.hasClearBlockLine(sl, this, position(), targetCenter)) {
+            lastKnownTargetPos = targetCenter;
+        }
+        Vec3 aimTarget = lastKnownTargetPos != null ? lastKnownTargetPos : targetCenter;
+        Vec3 fromTarget = position().subtract(aimTarget);
+        Vec3 horizFrom = new Vec3(fromTarget.x, 0.0, fromTarget.z);
+        if (horizFrom.lengthSqr() < 1.0E-4) {
+            horizFrom = owner.position().subtract(aimTarget).multiply(1.0, 0.0, 1.0);
+        }
+        Vec3 approachDir = horizFrom.lengthSqr() > 1.0E-4 ? horizFrom.normalize() : new Vec3(0.0, 0.0, 1.0);
+        Vec3 releaseStandOff = aimTarget.add(approachDir.scale(15.0));
+        double skimY = resolveSafeCruiseY(sl, releaseStandOff.x, releaseStandOff.z, aimTarget.y, spec.cruiseAltitudeAboveWater());
+        Vec3 steerGoal = new Vec3(releaseStandOff.x, skimY, releaseStandOff.z);
+        approachTicks++;
+
+        double distToTarget = Math.hypot(getX() - aimTarget.x, getZ() - aimTarget.z);
+        if (!setupEntryCompleted) {
+            if (setupEntryPoint == null && approachTicks == 1 && distToTarget < 22.0) {
+                setupEntryPoint = computeLateralSetupPoint(aimTarget, owner.position(), 26.0, skimY, (sourceSlot & 1) == 0);
+            }
+            if (setupEntryPoint != null) {
+                double entryDist = Math.hypot(getX() - setupEntryPoint.x, getZ() - setupEntryPoint.z);
+                if (entryDist <= 7.5 || approachTicks >= 24) {
+                    setupEntryCompleted = true;
+                    setupEntryPoint = null;
+                } else {
+                    steerGoal = setupEntryPoint;
+                }
+            } else {
+                setupEntryCompleted = true;
+            }
+        }
+
+        setFlightState(AircraftFlightState.APPROACH);
+        steerAndMove(sl, owner.position(), steerGoal, spec.cruiseSpeedBlocksPerTick(), spec.maxOperatingRadius(), false);
+
+        distToTarget = Math.hypot(getX() - aimTarget.x, getZ() - aimTarget.z);
+        float yawToTarget = (float) (Mth.atan2(-(aimTarget.x - getX()), aimTarget.z - getZ()) * Mth.RAD_TO_DEG);
+        float headingErr = Math.abs(Mth.wrapDegrees(yawToTarget - headingYawDeg));
+        boolean linedUp = tickCount >= 8 && Math.abs(getY() - skimY) <= 2.2 && headingErr <= 42.0F;
+        if (setupEntryCompleted && distToTarget <= 21.0 && (linedUp || approachTicks >= 45)) {
+            int dropCount = AircraftBallisticsMath.actualDropCount(role(), remainingAmmo, battleHp, maxBattleHp);
+            if (dropCount > 0) {
+                remainingAmmo = Math.max(0, remainingAmmo - dropCount);
+                entityData.set(DATA_AMMO_COUNT, remainingAmmo);
+                Vec3 toTarget = aimTarget.subtract(position());
+                Vec3 baseDir = new Vec3(toTarget.x, -0.28, toTarget.z).normalize();
+                WeaponCombatSpec torpSpec = WeaponCombatCatalog.find(spec.equipmentId())
+                        .orElse(WeaponCombatCatalog.ALL.getFirst());
+                double yawSpreadDeg = 3.0 * dispersionMultiplier;
+                for (int i = 0; i < dropCount; i++) {
+                    double fanDeg = dropCount == 1 ? 0.0 : (i == 0 ? -yawSpreadDeg : yawSpreadDeg);
+                    double rad = Math.toRadians(fanDeg);
+                    double cos = Math.cos(rad);
+                    double sin = Math.sin(rad);
+                    Vec3 dir = new Vec3(baseDir.x * cos - baseDir.z * sin, baseDir.y, baseDir.x * sin + baseDir.z * cos).normalize();
+                    NavalTorpedoEntity torpedo = NavalTorpedoEntity.createAirDropped(
+                            sl, owner, position().add(0.0, -0.5, 0.0), dir,
+                            torpSpec, spec.primaryBaseDamage(), targetUuid);
+                    sl.addFreshEntity(torpedo);
+                }
+                sl.playSound(null, getX(), getY(), getZ(), SoundEvents.BOAT_PADDLE_WATER, SoundSource.PLAYERS, 0.9F, 0.9F);
+            }
+            attackDropExecuted = true;
+            // 投雷后拉起越顶并偏侧脱离，随后平滑转入压坡度半圆掉头返航。
+            startBreakaway(11, (sourceSlot & 1) == 0 ? 24.0F : -24.0F, skimY + 4.5);
+        }
+    }
+
+    private void startBreakaway(int ticks, float yawOffsetDeg, double climbY) {
+        this.breakawayTicks = ticks;
+        this.breakawayYawDeg = Mth.wrapDegrees(this.headingYawDeg + yawOffsetDeg);
+        this.breakawayTargetY = climbY;
+        setFlightState(AircraftFlightState.ATTACK);
+    }
+
+    private void tickBreakawaySegment(ServerLevel sl, Vec3 carrierPos, float speed, double maxRadius) {
+        Vec3 forward = directionFromAngles(breakawayYawDeg, 0.0F);
+        Vec3 goal = new Vec3(getX() + forward.x * 16.0, breakawayTargetY, getZ() + forward.z * 16.0);
+        steerAndMove(sl, carrierPos, goal, speed, maxRadius + 16.0, false);
+        breakawayTicks--;
+        if (breakawayTicks <= 0) {
+            commandRtb();
+        }
+    }
+
+    private static Vec3 computeLateralSetupPoint(Vec3 targetPos, Vec3 carrierPos, double radius, double altitudeY, boolean rightSide) {
+        Vec3 dir = new Vec3(targetPos.x - carrierPos.x, 0.0, targetPos.z - carrierPos.z);
+        if (dir.lengthSqr() < 1.0E-4) dir = new Vec3(0.0, 0.0, 1.0);
+        else dir = dir.normalize();
+        Vec3 side = rightSide ? new Vec3(-dir.z, 0.0, dir.x) : new Vec3(dir.z, 0.0, -dir.x);
+        // 落在目标侧后方约 45° 位置，迫使机群先爬升/拉平并拐入正对目标的平飞进近航线。
+        Vec3 offset = side.scale(radius * 0.80).add(dir.scale(-radius * 0.55));
+        return new Vec3(targetPos.x + offset.x, altitudeY, targetPos.z + offset.z);
+    }
+
+    private void tickPlayerRecon(ServerLevel sl, ServerPlayer owner, AircraftCombatSpec spec) {
+        setFlightState(AircraftFlightState.PATROL);
+        Vec3 anchor;
+        if (targetUuid != null) {
+            Entity t = sl.getEntity(targetUuid);
+            if (t != null && t.isAlive() && t.level().dimension() == sl.dimension()) {
+                anchor = t.position();
+            } else {
+                targetUuid = null;
+                anchor = reconStationPos != null ? reconStationPos : owner.position();
+            }
+        } else if (reconStationPos != null) {
+            anchor = reconStationPos;
+        } else {
+            anchor = owner.position().add(smoothedOwnerVel.scale(8.0));
+        }
+
+        // 限制彩云哨位不超过最大离舰半径 128 格。
+        Vec3 offset = anchor.subtract(owner.position());
+        double horizDist = Math.hypot(offset.x, offset.z);
+        if (horizDist > spec.maxOperatingRadius() - 4.0) {
+            double scale = (spec.maxOperatingRadius() - 4.0) / horizDist;
+            anchor = new Vec3(owner.getX() + offset.x * scale, anchor.y, owner.getZ() + offset.z * scale);
+        }
+
+        orbitAngleRad = (orbitAngleRad + 0.055F) % Mth.TWO_PI;
+        double gx = anchor.x + Math.cos(orbitAngleRad) * 9.0;
+        double gz = anchor.z + Math.sin(orbitAngleRad) * 9.0;
+        double gy = resolveSafeCruiseY(sl, gx, gz, owner.getY(), spec.cruiseAltitudeAboveWater());
+        steerAndMove(sl, owner.position(), new Vec3(gx, gy, gz), spec.cruiseSpeedBlocksPerTick(), spec.maxOperatingRadius(), false);
+    }
+
+    private void tickAbyssalAircraft(ServerLevel sl) {
+        if (sl.getDifficulty() == net.minecraft.world.Difficulty.PEACEFUL || ownerUuid == null) {
+            terminateOnce(TerminationCause.OWNER_INVALID);
+            return;
+        }
+        Entity carrierEnt = sl.getEntity(ownerUuid);
+        if (!(carrierEnt instanceof AbyssalLightCarrierEntity carrier) || !carrier.isAlive() || carrier.isNoAi()) {
+            terminateOnce(TerminationCause.OWNER_INVALID);
+            return;
+        }
+        abyssalPatrolRemainingTicks--;
+        if (abyssalPatrolRemainingTicks <= 0) {
+            commandRtb();
+        }
+        if (isReturningToBase()) {
+            Vec3 home = carrier.position().add(0.0, 2.2, 0.0);
+            if (position().distanceTo(home) <= 4.5) {
+                terminateOnce(TerminationCause.RTB_LANDED);
+                return;
+            }
+            steerAndMove(sl, carrier.position(), home, 1.45F, 128.0, true);
+            return;
+        }
+
+        if (role() == AircraftRole.FIGHTER) {
+            // 深海护航机：优先拦截附近玩家飞机，否则在轻母上方警戒盘旋。
+            Entity enemyPlane = findAbyssalEscortTarget(sl, carrier, 44.0);
+            if (enemyPlane != null) {
+                setFlightState(AircraftFlightState.ATTACK);
+                steerAndMove(sl, carrier.position(), enemyPlane.getBoundingBox().getCenter(),
+                        AircraftBallisticsMath.ABYSSAL_ESCORT_SPEED, 96.0, false);
+                if (position().distanceTo(enemyPlane.getBoundingBox().getCenter()) <= 9.0 && airCombatCooldownTicks <= 0) {
+                    airCombatCooldownTicks = 30;
+                    if (enemyPlane instanceof NavalAircraftEntity p) {
+                        p.hurtAircraft(carrier, 8.0F, true);
+                    }
+                    sl.playSound(null, getX(), getY(), getZ(), SoundEvents.CROSSBOW_SHOOT, SoundSource.HOSTILE, 0.65F, 1.4F);
+                }
+                return;
+            }
+            setFlightState(AircraftFlightState.PATROL);
+            orbitAngleRad = (orbitAngleRad + 0.075F) % Mth.TWO_PI;
+            double gx = carrier.getX() + Math.cos(orbitAngleRad) * 14.0;
+            double gz = carrier.getZ() + Math.sin(orbitAngleRad) * 14.0;
+            double gy = resolveSafeCruiseY(sl, gx, gz, carrier.getY(), 12.0);
+            steerAndMove(sl, carrier.position(), new Vec3(gx, gy, gz),
+                    AircraftBallisticsMath.ABYSSAL_ESCORT_SPEED, 96.0, false);
+            return;
+        }
+
+        // 深海袭击机：越顶脱离段完毕后平滑掉头返航。
+        if (breakawayTicks > 0) {
+            tickBreakawaySegment(sl, carrier.position(), 1.35F, 112.0);
+            return;
+        }
+
+        // 深海袭击机：飞向目标投放 2 枚永不破块低伤深海航空炸弹后越顶脱离再返航。
+        Entity target = targetUuid != null ? sl.getEntity(targetUuid) : null;
+        if (target == null || !target.isAlive() || target.isSpectator()
+                || (target instanceof ServerPlayer sp && sp.isCreative())) {
+            commandRtb();
+            return;
+        }
+        Vec3 targetCenter = target.getBoundingBox().getCenter();
+        double gy = resolveSafeCruiseY(sl, targetCenter.x, targetCenter.z, targetCenter.y, 10.0);
+        setFlightState(AircraftFlightState.APPROACH);
+        steerAndMove(sl, carrier.position(), new Vec3(targetCenter.x, gy, targetCenter.z),
+                AircraftBallisticsMath.ABYSSAL_STRIKE_SPEED, 112.0, false);
+        if (tickCount >= 8 && Math.hypot(getX() - targetCenter.x, getZ() - targetCenter.z) <= 5.5) {
+            if (!attackDropExecuted) {
+                for (int i = 0; i < AircraftBallisticsMath.ABYSSAL_STRIKE_BOMB_COUNT; i++) {
+                    double ox = (random.nextDouble() * 2.0 - 1.0) * 1.1;
+                    double oz = (random.nextDouble() * 2.0 - 1.0) * 1.1;
+                    Vec3 impact = resolveBombGroundImpact(sl, targetCenter.add(ox, 0.0, oz), Math.max(getY(), gy));
+                    NavalCombatDamage.applyAircraftBombSplash(sl, this, carrier, impact,
+                            AircraftBallisticsMath.ABYSSAL_STRIKE_SPLASH_RADIUS,
+                            AircraftBallisticsMath.ABYSSAL_STRIKE_BOMB_DAMAGE, null, true);
+                    sl.sendParticles(ParticleTypes.EXPLOSION, impact.x, impact.y + 0.2, impact.z, 1, 0.15, 0.1, 0.15, 0.0);
+                }
+                sl.playSound(null, targetCenter.x, targetCenter.y, targetCenter.z,
+                        SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 0.85F, 1.1F);
+                attackDropExecuted = true;
+            }
+            startBreakaway(10, 20.0F, gy + 2.5);
+        }
+    }
+
+    // 定翼机有限转弯速率与俯仰平滑控制：实时推导压坡度机翼滚转角（Roll），杜绝折线急拐与原地 180° 折返。
+    private void steerAndMove(ServerLevel sl, Vec3 carrierPos, Vec3 desiredPoint,
+                              float speed, double maxRadius, boolean isRtb) {
+        Vec3 delta = desiredPoint.subtract(position());
+        double dist = delta.length();
+        if (dist < 1.0E-4) {
+            updateBankRoll(0.0F);
+            return;
+        }
+        float desiredYaw = (float) (Mth.atan2(-delta.x, delta.z) * Mth.RAD_TO_DEG);
+        float desiredPitch = Mth.clamp((float) (-Mth.atan2(delta.y, delta.horizontalDistance()) * Mth.RAD_TO_DEG), -38.0F, 38.0F);
+        if (!hasHeading) {
+            headingYawDeg = Mth.wrapDegrees(desiredYaw);
+            headingPitchDeg = desiredPitch;
+            hasHeading = true;
+        }
+
+        float maxYawRate;
+        if (isRtb && dist < 16.0) {
+            maxYawRate = 36.0F;
+        } else if (role() == AircraftRole.FIGHTER) {
+            maxYawRate = 18.0F;
+        } else {
+            maxYawRate = 13.0F;
+        }
+        float yawDiff = Mth.wrapDegrees(desiredYaw - headingYawDeg);
+        float appliedYawDelta = Mth.clamp(yawDiff, -maxYawRate, maxYawRate);
+        headingYawDeg = Mth.wrapDegrees(headingYawDeg + appliedYawDelta);
+
+        float maxPitchRate = isRtb && dist < 16.0 ? 22.0F : 9.0F;
+        float pitchDiff = desiredPitch - headingPitchDeg;
+        headingPitchDeg = Mth.clamp(headingPitchDeg + Mth.clamp(pitchDiff, -maxPitchRate, maxPitchRate), -38.0F, 38.0F);
+
+        float targetBankRoll = Mth.clamp(-appliedYawDelta * 2.8F, -42.0F, 42.0F);
+        updateBankRoll(targetBankRoll);
+
+        Vec3 dir = directionFromAngles(headingYawDeg, headingPitchDeg);
+        double actualSpeed = isRtb && dist < speed ? dist : speed;
+        Vec3 step = dir.scale(actualSpeed);
+        moveWithWingSpanGuard(sl, carrierPos, step, isRtb ? maxRadius + 64.0 : maxRadius);
+    }
+
+    private void updateBankRoll(float targetRoll) {
+        smoothedBankRollDeg = Mth.lerp(0.45F, smoothedBankRollDeg, targetRoll);
+        if (Math.abs(smoothedBankRollDeg - entityData.get(DATA_BANK_ROLL)) > 1.2F
+                || (Math.abs(smoothedBankRollDeg) < 0.5F && entityData.get(DATA_BANK_ROLL) != 0.0F)) {
+            entityData.set(DATA_BANK_ROLL, Math.abs(smoothedBankRollDeg) < 0.5F ? 0.0F : smoothedBankRollDeg);
+        }
+    }
+
+    private static Vec3 directionFromAngles(float yawDeg, float pitchDeg) {
+        float yawRad = yawDeg * Mth.DEG_TO_RAD;
+        float pitchRad = pitchDeg * Mth.DEG_TO_RAD;
+        float cosPitch = Mth.cos(pitchRad);
+        return new Vec3(-Mth.sin(yawRad) * cosPitch, -Mth.sin(pitchRad), Mth.cos(yawRad) * cosPitch);
+    }
+
+    private void moveWithWingSpanGuard(ServerLevel sl, Vec3 carrierPos, Vec3 step, double maxRadius) {
+        Vec3 start = position();
+        Vec3 next = start.add(step);
+        var chunkSource = sl.getChunkSource();
+        boolean chunksReady = AircraftBallisticsMath.allWingSpanChunksMatch(
+                start.x, start.z, next.x, next.z,
+                AircraftBallisticsMath.WINGSPAN_HALF_RADIUS,
+                (cx, cz) -> chunkSource.getChunkNow(cx, cz) != null);
+        if (!chunksReady) {
+            if (!isReturningToBase()) {
+                commandRtb();
+            } else {
+                // 返航途中若边缘区块未加载，停步朝母舰方向待命或由母舰距离清算。
+                setDeltaMovement(Vec3.ZERO);
+            }
+            return;
+        }
+        double nextCarrierDist = Math.hypot(next.x - carrierPos.x, next.z - carrierPos.z);
+        if (!isReturningToBase() && nextCarrierDist > maxRadius) {
+            commandRtb();
+            return;
+        }
+        setDeltaMovement(step);
+        setPos(next.x, next.y, next.z);
+        syncRotationFromVelocity(step);
+    }
+
+    private void syncRotationFromVelocity(Vec3 vel) {
+        if (vel.lengthSqr() < 1.0E-6) return;
+        float yaw = (float) (Mth.atan2(-vel.x, vel.z) * Mth.RAD_TO_DEG);
+        float pitch = (float) (-Mth.atan2(vel.y, vel.horizontalDistance()) * Mth.RAD_TO_DEG);
+        setYRot(yaw);
+        setXRot(Mth.clamp(pitch, -65.0F, 65.0F));
+    }
+
+    private void updateOwnerVelocity(Vec3 currentOwnerPos) {
+        if (lastOwnerPos == null) {
+            lastOwnerPos = currentOwnerPos;
+            smoothedOwnerVel = Vec3.ZERO;
+            return;
+        }
+        Vec3 delta = currentOwnerPos.subtract(lastOwnerPos);
+        lastOwnerPos = currentOwnerPos;
+        if (delta.lengthSqr() > 16.0) {
+            smoothedOwnerVel = Vec3.ZERO;
+            return;
+        }
+        smoothedOwnerVel = smoothedOwnerVel.scale(0.5).add(delta.scale(0.5));
+    }
+
+    private @Nullable NavalAircraftEntity resolveEscortWave(ServerLevel sl, ServerPlayer owner) {
+        if (escortingWaveUuid != null) {
+            Entity existing = sl.getEntity(escortingWaveUuid);
+            if (existing instanceof NavalAircraftEntity wave && !wave.isTerminated() && !wave.isReturningToBase()
+                    && !wave.isHostile() && owner.getUUID().equals(wave.ownerUuid()) && wave.role().isAttackWave()) {
+                return wave;
+            }
+            escortingWaveUuid = null;
+        }
+        PlayerRiggingData data = owner.getData(ModAttachments.PLAYER_RIGGING);
+        NavalAircraftEntity newest = null;
+        int newestAge = Integer.MAX_VALUE;
+        for (int slot = 0; slot < PlayerRiggingData.WEAPON_WARMUP_SLOTS; slot++) {
+            UUID id = data.activeSortieEntityUuid(slot);
+            if (id == null || id.equals(getUUID())) continue;
+            Entity ent = sl.getEntity(id);
+            if (ent instanceof NavalAircraftEntity wave && !wave.isTerminated() && !wave.isReturningToBase()
+                    && wave.role().isAttackWave()) {
+                if (wave.tickCount < newestAge) {
+                    newestAge = wave.tickCount;
+                    newest = wave;
+                }
+            }
+        }
+        if (newest != null) {
+            escortingWaveUuid = newest.getUUID();
+        }
+        return newest;
+    }
+
+    private @Nullable Entity findCapAirTarget(ServerLevel sl, ServerPlayer owner, double radius) {
+        AABB box = getBoundingBox().inflate(radius);
+        List<Entity> candidates = sl.getEntities(this, box, e ->
+                NavalCombatDamage.isValidCombatAirTarget(e, owner, null, NavalCombatDamage.AirTargetContext.CAP_INTERCEPT));
+        Entity best = null;
+        double bestDistSqr = Double.MAX_VALUE;
+        for (Entity cand : candidates) {
+            if (cand instanceof AerialTargetDummyEntity) continue;
+            double d2 = distanceToSqr(cand);
+            if (d2 < bestDistSqr && NavalCombatDamage.hasClearBlockLine(sl, this, position(), cand.getBoundingBox().getCenter())) {
+                bestDistSqr = d2;
+                best = cand;
+            }
+        }
+        return best;
+    }
+
+    private @Nullable Entity findAbyssalEscortTarget(ServerLevel sl, AbyssalLightCarrierEntity carrier, double radius) {
+        AABB box = getBoundingBox().inflate(radius);
+        List<NavalAircraftEntity> candidates = sl.getEntitiesOfClass(NavalAircraftEntity.class, box,
+                plane -> !plane.isTerminated() && !plane.isHostile());
+        NavalAircraftEntity best = null;
+        double bestD2 = Double.MAX_VALUE;
+        for (NavalAircraftEntity cand : candidates) {
+            double d2 = distanceToSqr(cand);
+            if (d2 < bestD2 && NavalCombatDamage.hasClearBlockLine(sl, this, position(), cand.position())) {
+                bestD2 = d2;
+                best = cand;
+            }
+        }
+        return best;
+    }
+
+    private static double resolveSafeCruiseY(ServerLevel sl, double x, double z, double fallbackY, double offsetAboveWater) {
+        int bx = Mth.floor(x);
+        int bz = Mth.floor(z);
+        if (sl.getChunkSource().getChunkNow(bx >> 4, bz >> 4) == null) {
+            return fallbackY + offsetAboveWater;
+        }
+        double base = fallbackY;
+        BlockPos probe = BlockPos.containing(x, fallbackY, z);
+        if (sl.getFluidState(probe).is(FluidTags.WATER)) {
+            while (sl.getFluidState(probe.above()).is(FluidTags.WATER) && probe.getY() < sl.getMaxBuildHeight() - 4) {
+                probe = probe.above();
+            }
+            base = probe.getY() + 1.0;
+        }
+        return Math.min(sl.getMaxBuildHeight() - 6.0, base + offsetAboveWater);
+    }
+
+    private Vec3 resolveBombGroundImpact(ServerLevel sl, Vec3 targetXZ, double dropY) {
+        Vec3 top = new Vec3(targetXZ.x, dropY, targetXZ.z);
+        Vec3 bottom = new Vec3(targetXZ.x, Math.max(sl.getMinBuildHeight() + 1.0, targetXZ.y - 6.0), targetXZ.z);
+        if (!NavalCombatDamage.areSegmentMarginChunksLoaded(sl, top, bottom, 0.5)) {
+            return targetXZ.add(0.0, 0.20, 0.0);
+        }
+        HitResult clip = sl.clip(new ClipContext(top, bottom, ClipContext.Block.COLLIDER, ClipContext.Fluid.SOURCE_ONLY, this));
+        if (clip instanceof net.minecraft.world.phys.BlockHitResult bhr
+                && clip.getType() == HitResult.Type.BLOCK
+                && !sl.getBlockState(bhr.getBlockPos()).is(net.minecraft.world.level.block.Blocks.BARRIER)) {
+            // 爆心相对命中的顶面微抬 0.20 格，防止贴死地面碰撞面导致 hasClearBlastLine 自遮挡吞掉同层溅射。
+            return clip.getLocation().add(0.0, 0.20, 0.0);
+        }
+        return targetXZ.add(0.0, 0.20, 0.0);
+    }
+}

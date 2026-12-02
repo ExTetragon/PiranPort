@@ -20,6 +20,16 @@ public interface SensorContactVisibilityPolicy {
         }
     }
 
+    enum ObservationSource {
+        SELF,
+        RECON_RELAY;
+
+        public static ObservationSource fromOrdinal(int ordinal) {
+            ObservationSource[] values = values();
+            return ordinal >= 0 && ordinal < values.length ? values[ordinal] : SELF;
+        }
+    }
+
     enum DetectionAlertState {
         NONE,
         DETECTED,

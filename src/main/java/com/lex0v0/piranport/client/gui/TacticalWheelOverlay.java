@@ -1,0 +1,501 @@
+package com.lex0v0.piranport.client.gui;
+
+import com.lex0v0.piranport.attachment.PlayerRiggingSummary;
+import com.lex0v0.piranport.client.ClientRiggingCache;
+import com.lex0v0.piranport.client.event.ModClientEvents;
+import com.lex0v0.piranport.domain.combat.AircraftFlightState;
+import com.lex0v0.piranport.domain.combat.AircraftTacticalMode;
+import com.lex0v0.piranport.domain.combat.FireMode;
+import com.lex0v0.piranport.domain.combat.ShellType;
+import com.lex0v0.piranport.domain.combat.TorpedoType;
+import com.lex0v0.piranport.domain.combat.WeaponCombatCatalog;
+import com.lex0v0.piranport.domain.combat.WeaponCombatSpec;
+import com.lex0v0.piranport.domain.equipment.EquipmentCategory;
+import com.lex0v0.piranport.item.equipment.EquipmentRules;
+import com.lex0v0.piranport.network.payload.RiggingCombatActionPayload;
+import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.Mth;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.network.PacketDistributor;
+import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix4f;
+import org.lwjgl.glfw.GLFW;
+
+// 零 Mixin 纯 HUD 叠层战术轮盘（默认按住 Tab 弹出、松手生效）：
+// 注册于 VanillaGuiLayers.TAB_LIST 之上，与原版玩家列表互不干扰且叠层置顶；机动不断档、锁定视角并驱动柔和虚拟游标。
+public final class TacticalWheelOverlay {
+    private static final float DEADZONE_RADIUS = 22.0F;
+    private static final float RING_INNER_RADIUS = 38.0F;
+    private static final float RING_OUTER_RADIUS = 96.0F;
+    private static final float MAX_CURSOR_RADIUS = 142.0F;
+    private static final int CAPSULE_W = 90;
+    private static final int CAPSULE_H = 20;
+    private static final int CAPSULE_GAP = 6;
+    private static final int CAPSULE_OFFSET_Y = 110;
+
+    private static final int COL_RING_IDLE = 0xCC0B1C32;
+    private static final int COL_RING_ACTIVE = 0xD8153E66;
+    private static final int COL_RING_HOVER = 0xE81E6898;
+    private static final int COL_BORDER_IDLE = 0xDD326A99;
+    private static final int COL_BORDER_HOVER = 0xFF68EAFF;
+    private static final int COL_OUTER_FRAME = 0xEE52C9F2;
+    private static final int COL_OUTER_GLOW = 0x552278A8;
+    private static final int COL_CENTER_FILL = 0xE8081526;
+    private static final int COL_TEXT_MAIN = 0xFFEAF7FF;
+    private static final int COL_TEXT_ACTIVE = 0xFF68EAFF;
+    private static final int COL_TEXT_DIM = 0xFF8CA8C4;
+
+    private static final Map<ResourceLocation, ItemStack> ICON_CACHE = new HashMap<>();
+
+    private static boolean active;
+    private static double cursorX;
+    private static double cursorY;
+    private static double lastRawMouseX;
+    private static double lastRawMouseY;
+    private static boolean rawMouseInitialized;
+
+    private record WheelOption(Component label, boolean currentActive, RiggingCombatActionPayload payload) {}
+
+    private TacticalWheelOverlay() {}
+
+    public static boolean isActive() {
+        return active;
+    }
+
+    public static void clear() {
+        active = false;
+        cursorX = 0.0;
+        cursorY = 0.0;
+        rawMouseInitialized = false;
+    }
+
+    // 每渲染帧更新轮盘激活状态与虚拟游标位置（松手瞬间自动提交高亮项）。
+    public static void onRenderFramePre(Minecraft mc) {
+        if (mc == null || mc.player == null || mc.level == null) {
+            clear();
+            return;
+        }
+        var self = ClientRiggingCache.self();
+        boolean eligible = mc.screen == null && mc.player.isAlive() && !mc.player.isSpectator()
+                && self.transformed() && !mc.options.hideGui;
+        boolean keyHeld = eligible && isKeyPhysicallyDown(mc, ModClientEvents.TACTICAL_WHEEL_KEY);
+
+        if (keyHeld) {
+            double rawX = mc.mouseHandler.xpos();
+            double rawY = mc.mouseHandler.ypos();
+            if (!active) {
+                active = true;
+                cursorX = 0.0;
+                cursorY = 0.0;
+                lastRawMouseX = rawX;
+                lastRawMouseY = rawY;
+                rawMouseInitialized = true;
+                return;
+            }
+            if (rawMouseInitialized) {
+                double scale = Math.max(1.0, mc.getWindow().getGuiScale());
+                double dx = (rawX - lastRawMouseX) / scale;
+                double dy = (rawY - lastRawMouseY) / scale;
+                cursorX += dx;
+                cursorY += dy;
+                double len = Math.hypot(cursorX, cursorY);
+                if (len > MAX_CURSOR_RADIUS) {
+                    cursorX = cursorX * (MAX_CURSOR_RADIUS / len);
+                    cursorY = cursorY * (MAX_CURSOR_RADIUS / len);
+                }
+            }
+            lastRawMouseX = rawX;
+            lastRawMouseY = rawY;
+            rawMouseInitialized = true;
+        } else if (active) {
+            // 松开 Tab：仅在条件仍合法时提交当前高亮动作。
+            if (eligible) {
+                commitHighlightedOption(mc, self);
+            }
+            clear();
+        }
+    }
+
+    private static void commitHighlightedOption(Minecraft mc, PlayerRiggingSummary.SelfSummary self) {
+        var layout = buildLayout(mc, self);
+        WheelOption chosen = resolveHoveredOption(layout);
+        if (chosen == null || chosen.payload() == null) {
+            return;
+        }
+        PacketDistributor.sendToServer(chosen.payload());
+        if (mc.player != null) {
+            mc.player.playSound(SoundEvents.UI_BUTTON_CLICK.value(), 0.45F, 1.25F);
+        }
+    }
+
+    public static void render(GuiGraphics g, DeltaTracker deltaTracker) {
+        if (!active) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.screen != null || mc.options.hideGui) return;
+        var self = ClientRiggingCache.self();
+        if (!self.transformed()) return;
+
+        int cx = mc.getWindow().getGuiScaledWidth() / 2;
+        int cy = mc.getWindow().getGuiScaledHeight() / 2;
+        Font font = mc.font;
+        var layout = buildLayout(mc, self);
+        int hoveredRingIdx = hitTestRing(layout.ringOptions().size());
+        int hoveredCapsuleIdx = hoveredRingIdx >= 0 ? -1 : hitTestCapsule(layout.capsules().size());
+
+        // 0. 绘制完整圆形外框（深海青外光晕 + 锐利青金外圈 + 内圈装饰线）
+        drawArcSector(g, cx, cy, RING_OUTER_RADIUS + 4.0F, RING_OUTER_RADIUS + 7.2F, 0.0, Math.PI * 2.0, COL_OUTER_GLOW);
+        drawArcSector(g, cx, cy, RING_OUTER_RADIUS + 1.8F, RING_OUTER_RADIUS + 4.0F, 0.0, Math.PI * 2.0, COL_OUTER_FRAME);
+        drawArcSector(g, cx, cy, RING_INNER_RADIUS - 1.5F, RING_INNER_RADIUS, 0.0, Math.PI * 2.0, COL_BORDER_IDLE);
+
+        // 1. 绘制主环动态扇区
+        int count = layout.ringOptions().size();
+        if (count > 0) {
+            double stepRad = (Math.PI * 2.0) / count;
+            double startOffset = -Math.PI / 2.0 - stepRad / 2.0;
+            for (int i = 0; i < count; i++) {
+                WheelOption opt = layout.ringOptions().get(i);
+                double a0 = startOffset + i * stepRad + 0.03;
+                double a1 = startOffset + (i + 1) * stepRad - 0.03;
+                boolean hovered = i == hoveredRingIdx;
+                int fill = hovered ? COL_RING_HOVER : (opt.currentActive() ? COL_RING_ACTIVE : COL_RING_IDLE);
+                int border = hovered ? COL_BORDER_HOVER : (opt.currentActive() ? COL_TEXT_ACTIVE : COL_BORDER_IDLE);
+                drawArcSector(g, cx, cy, RING_INNER_RADIUS, RING_OUTER_RADIUS, a0, a1, fill);
+                drawArcBorder(g, cx, cy, RING_OUTER_RADIUS - 1.8F, RING_OUTER_RADIUS, a0, a1, border);
+
+                double mid = (a0 + a1) * 0.5;
+                float labelR = (RING_INNER_RADIUS + RING_OUTER_RADIUS) * 0.52F;
+                int lx = cx + Math.round((float) (Math.cos(mid) * labelR));
+                int ly = cy + Math.round((float) (Math.sin(mid) * labelR));
+                String text = opt.label().getString();
+                int tw = font.width(text);
+                int textColor = hovered ? COL_TEXT_MAIN : (opt.currentActive() ? COL_TEXT_ACTIVE : COL_TEXT_MAIN);
+                g.drawString(font, text, lx - tw / 2, ly - 4, textColor, true);
+            }
+        } else {
+            drawArcSector(g, cx, cy, RING_INNER_RADIUS, RING_OUTER_RADIUS, 0.0, Math.PI * 2.0, COL_RING_IDLE);
+            String empty = Component.translatable("gui.piranport.tactical_wheel.no_slot_modes").getString();
+            g.drawString(font, empty, cx - font.width(empty) / 2, cy - 66, COL_TEXT_DIM, true);
+        }
+
+        // 2. 绘制中心圆（取消盲区 + 当前武器高清图标 + 槽号/状态）
+        boolean inCancelZone = Math.hypot(cursorX, cursorY) < DEADZONE_RADIUS;
+        drawArcSector(g, cx, cy, 0.0F, RING_INNER_RADIUS - 2.0F, 0.0, Math.PI * 2.0, COL_CENTER_FILL);
+        drawArcBorder(g, cx, cy, RING_INNER_RADIUS - 3.6F, RING_INNER_RADIUS - 2.0F, 0.0, Math.PI * 2.0,
+                inCancelZone ? COL_BORDER_HOVER : COL_BORDER_IDLE);
+        g.flush();
+
+        if (!layout.slotIcon().isEmpty()) {
+            g.renderItem(layout.slotIcon(), cx - 8, cy - 24);
+            String header = "[" + (layout.selectedSlot() + 1) + "] " + layout.slotTitle();
+            g.drawString(font, header, cx - font.width(header) / 2, cy - 4, COL_TEXT_MAIN, true);
+            String sub = inCancelZone
+                    ? Component.translatable("gui.piranport.tactical_wheel.cancel").getString()
+                    : layout.statusSummary();
+            g.drawString(font, sub, cx - font.width(sub) / 2, cy + 7, inCancelZone ? COL_TEXT_DIM : COL_TEXT_ACTIVE, true);
+        } else {
+            String header = "[" + (layout.selectedSlot() + 1) + "] " + layout.slotTitle();
+            g.drawString(font, header, cx - font.width(header) / 2, cy - 9, COL_TEXT_MAIN, true);
+            String sub = inCancelZone
+                    ? Component.translatable("gui.piranport.tactical_wheel.cancel").getString()
+                    : layout.statusSummary();
+            g.drawString(font, sub, cx - font.width(sub) / 2, cy + 2, inCancelZone ? COL_TEXT_DIM : COL_TEXT_ACTIVE, true);
+        }
+
+        // 3. 绘制底部全舰通用胶囊开关
+        List<WheelOption> capsules = layout.capsules();
+        if (!capsules.isEmpty()) {
+            int totalW = capsules.size() * CAPSULE_W + (capsules.size() - 1) * CAPSULE_GAP;
+            int startX = cx - totalW / 2;
+            int y = cy + CAPSULE_OFFSET_Y;
+            for (int i = 0; i < capsules.size(); i++) {
+                WheelOption cap = capsules.get(i);
+                int bx = startX + i * (CAPSULE_W + CAPSULE_GAP);
+                boolean hovered = i == hoveredCapsuleIdx;
+                int fill = hovered ? COL_RING_HOVER : (cap.currentActive() ? COL_RING_ACTIVE : COL_RING_IDLE);
+                int border = hovered ? COL_BORDER_HOVER : (cap.currentActive() ? COL_TEXT_ACTIVE : COL_BORDER_IDLE);
+                g.fill(bx, y, bx + CAPSULE_W, y + CAPSULE_H, fill);
+                ManufacturingGuiStyle.outline(g, bx, y, CAPSULE_W, CAPSULE_H, border);
+                String text = cap.label().getString();
+                int tw = font.width(text);
+                g.drawString(font, text, bx + (CAPSULE_W - tw) / 2, y + 6,
+                        hovered || cap.currentActive() ? COL_TEXT_MAIN : COL_TEXT_DIM, false);
+            }
+        }
+
+        // 4. 底部操作提示行
+        String hint = Component.translatable("gui.piranport.tactical_wheel.hint").getString();
+        int hintY = cy + CAPSULE_OFFSET_Y + (capsules.isEmpty() ? 4 : CAPSULE_H + 6);
+        g.drawString(font, hint, cx - font.width(hint) / 2, hintY, COL_TEXT_DIM, true);
+
+        // 5. 绘制柔和虚拟游标
+        int px = cx + Math.round((float) cursorX);
+        int py = cy + Math.round((float) cursorY);
+        g.fill(px - 3, py - 1, px + 4, py + 2, COL_BORDER_HOVER);
+        g.fill(px - 1, py - 3, px + 2, py + 4, COL_BORDER_HOVER);
+    }
+
+    private record WheelLayout(int selectedSlot, String slotTitle, String statusSummary, ItemStack slotIcon,
+                               List<WheelOption> ringOptions, List<WheelOption> capsules) {}
+
+    private static ItemStack resolveIcon(PlayerRiggingSummary.AppearanceSnapshot appearance, int slot) {
+        if (slot < 0 || slot >= appearance.weaponModels().size()) return ItemStack.EMPTY;
+        var idOpt = appearance.weaponModels().get(slot);
+        if (idOpt.isEmpty()) return ItemStack.EMPTY;
+        return ICON_CACHE.computeIfAbsent(idOpt.get(), EquipmentRules::create);
+    }
+
+    private static WheelLayout buildLayout(Minecraft mc, PlayerRiggingSummary.SelfSummary self) {
+        var combat = self.combat();
+        var appearance = mc.player != null
+                ? ClientRiggingCache.appearance(mc.player.getId())
+                : PlayerRiggingSummary.AppearanceSnapshot.EMPTY;
+        int sel = combat.selectedSlot();
+        WeaponCombatSpec spec = resolveSpec(appearance, sel);
+        List<WheelOption> ring = new ArrayList<>();
+        String title = spec != null ? shortWeaponTitle(spec) : "--";
+        String summary = "";
+
+        if (spec != null) {
+            if (spec.isMainGun()) {
+                for (ShellType st : ShellType.values()) {
+                    ring.add(new WheelOption(
+                            Component.translatable(st.translationKey()),
+                            combat.selectedShell() == st,
+                            RiggingCombatActionPayload.setShell(sel, st.ordinal())));
+                }
+                for (FireMode fm : FireMode.values()) {
+                    ring.add(new WheelOption(
+                            Component.translatable(fm.translationKey()),
+                            combat.fireMode() == fm,
+                            RiggingCombatActionPayload.setFireMode(sel, fm.ordinal())));
+                }
+                summary = Component.translatable(combat.selectedShell().translationKey()).getString()
+                        + " · " + Component.translatable(combat.fireMode().translationKey()).getString();
+            } else if (spec.isTorpedo()) {
+                for (TorpedoType tt : TorpedoType.values()) {
+                    ring.add(new WheelOption(
+                            Component.translatable(tt.translationKey()),
+                            combat.selectedTorpedo() == tt,
+                            RiggingCombatActionPayload.setTorpedo(sel, tt.ordinal())));
+                }
+                for (FireMode fm : FireMode.values()) {
+                    ring.add(new WheelOption(
+                            Component.translatable(fm.translationKey()),
+                            combat.fireMode() == fm,
+                            RiggingCombatActionPayload.setFireMode(sel, fm.ordinal())));
+                }
+                summary = Component.translatable(combat.selectedTorpedo().translationKey()).getString()
+                        + " · " + Component.translatable(combat.fireMode().translationKey()).getString();
+            } else if (spec.isDepthCharge()) {
+                for (FireMode fm : FireMode.values()) {
+                    ring.add(new WheelOption(
+                            Component.translatable(fm.translationKey()),
+                            combat.fireMode() == fm,
+                            RiggingCombatActionPayload.setFireMode(sel, fm.ordinal())));
+                }
+                summary = Component.translatable(combat.fireMode().translationKey()).getString();
+            } else if (spec.isAntiShipMissile()) {
+                for (FireMode fm : FireMode.values()) {
+                    ring.add(new WheelOption(
+                            Component.translatable(fm.translationKey()),
+                            combat.missileFireMode() == fm,
+                            RiggingCombatActionPayload.setFireMode(sel, fm.ordinal())));
+                }
+                summary = Component.translatable(combat.missileFireMode().translationKey()).getString();
+            } else if (spec.isAntiAirMissile()) {
+                boolean guardOn = combat.missileAutoGuardEnabled();
+                ring.add(new WheelOption(
+                        Component.translatable(guardOn ? "gui.piranport.tactical_wheel.mk10_off" : "gui.piranport.tactical_wheel.mk10_on"),
+                        guardOn,
+                        RiggingCombatActionPayload.toggleMissileGuard()));
+                summary = Component.translatable(guardOn
+                        ? "hud.piranport.combat.mk10_guard_on"
+                        : "hud.piranport.combat.mk10_guard_off").getString();
+            } else if (spec.isAircraft()) {
+                boolean airborne = combat.isAircraftSlotLocked(sel);
+                boolean alreadyRtb = combat.aircraftFlightState(sel) == AircraftFlightState.RTB;
+                if (spec.category() == EquipmentCategory.FIGHTER) {
+                    AircraftTacticalMode curMode = combat.aircraftTacticalMode(sel);
+                    for (AircraftTacticalMode tm : AircraftTacticalMode.values()) {
+                        ring.add(new WheelOption(
+                                Component.translatable(tm.translationKey()),
+                                curMode == tm,
+                                RiggingCombatActionPayload.setFighterMode(sel, tm.ordinal())));
+                    }
+                    summary = Component.translatable(curMode.translationKey()).getString();
+                } else {
+                    summary = Component.translatable(combat.aircraftFlightState(sel).translationKey()).getString();
+                }
+                if (airborne && !alreadyRtb) {
+                    ring.add(new WheelOption(
+                            Component.translatable("gui.piranport.tactical_wheel.recall_slot"),
+                            false,
+                            RiggingCombatActionPayload.recallAircraft(sel)));
+                }
+            }
+        }
+
+        // 底部全舰通用胶囊开关：仅核心实际装备副炮时显示副炮近防/哨戒；射控态切近防、非射控变身态切常规哨戒。
+        List<WheelOption> capsules = new ArrayList<>();
+        if (combat.hasSecondaryGun()) {
+            if (self.fireControlActive()) {
+                boolean secondaryOn = !combat.fireControlSecondaryPaused();
+                capsules.add(new WheelOption(
+                        Component.translatable(secondaryOn
+                                ? "gui.piranport.tactical_wheel.fc_secondary_on"
+                                : "gui.piranport.tactical_wheel.fc_secondary_off"),
+                        secondaryOn,
+                        RiggingCombatActionPayload.toggleFireControlSecondary()));
+            } else {
+                capsules.add(new WheelOption(
+                        Component.translatable(combat.sentryEnabled()
+                                ? "gui.piranport.tactical_wheel.sentry_on"
+                                : "gui.piranport.tactical_wheel.sentry_off"),
+                        combat.sentryEnabled(),
+                        RiggingCombatActionPayload.toggleSentry()));
+            }
+        }
+
+        boolean hasMk10 = hasWeaponOfCategory(appearance, EquipmentCategory.MISSILE_LAUNCHER, true);
+        if (hasMk10 && (spec == null || !spec.isAntiAirMissile())) {
+            capsules.add(new WheelOption(
+                    Component.translatable(combat.missileAutoGuardEnabled()
+                            ? "gui.piranport.tactical_wheel.mk10_on"
+                            : "gui.piranport.tactical_wheel.mk10_off"),
+                    combat.missileAutoGuardEnabled(),
+                    RiggingCombatActionPayload.toggleMissileGuard()));
+        }
+
+        if (combat.lockedAircraftSlotMask() != 0) {
+            capsules.add(new WheelOption(
+                    Component.translatable("gui.piranport.tactical_wheel.recall_all"),
+                    false,
+                    RiggingCombatActionPayload.recallAllAircraft()));
+        }
+
+        return new WheelLayout(sel, title, summary, resolveIcon(appearance, sel), ring, capsules);
+    }
+
+    private static @Nullable WheelOption resolveHoveredOption(WheelLayout layout) {
+        int ringIdx = hitTestRing(layout.ringOptions().size());
+        if (ringIdx >= 0) return layout.ringOptions().get(ringIdx);
+        int capIdx = hitTestCapsule(layout.capsules().size());
+        if (capIdx >= 0) return layout.capsules().get(capIdx);
+        return null;
+    }
+
+    private static int hitTestRing(int count) {
+        if (count <= 0) return -1;
+        double r = Math.hypot(cursorX, cursorY);
+        if (r < DEADZONE_RADIUS || r > RING_OUTER_RADIUS + 8.0) return -1;
+        // 向下滑入底部胶囊区域时不抢占胶囊命中。
+        if (cursorY >= CAPSULE_OFFSET_Y - 4.0) return -1;
+        double angle = Math.atan2(cursorY, cursorX);
+        double step = (Math.PI * 2.0) / count;
+        double rel = angle - (-Math.PI / 2.0 - step / 2.0);
+        while (rel < 0.0) rel += Math.PI * 2.0;
+        while (rel >= Math.PI * 2.0) rel -= Math.PI * 2.0;
+        int idx = (int) Math.floor(rel / step);
+        return Math.clamp(idx, 0, count - 1);
+    }
+
+    private static int hitTestCapsule(int count) {
+        if (count <= 0) return -1;
+        if (cursorY < CAPSULE_OFFSET_Y - 2.0 || cursorY > CAPSULE_OFFSET_Y + CAPSULE_H + 4.0) return -1;
+        double totalW = count * CAPSULE_W + (count - 1) * CAPSULE_GAP;
+        double startX = -totalW / 2.0;
+        for (int i = 0; i < count; i++) {
+            double bx = startX + i * (CAPSULE_W + CAPSULE_GAP);
+            if (cursorX >= bx && cursorX <= bx + CAPSULE_W) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private static @Nullable WeaponCombatSpec resolveSpec(PlayerRiggingSummary.AppearanceSnapshot appearance, int slot) {
+        if (slot < 0 || slot >= appearance.weaponModels().size()) return null;
+        return appearance.weaponModels().get(slot).flatMap(WeaponCombatCatalog::find).orElse(null);
+    }
+
+    private static boolean hasWeaponOfCategory(PlayerRiggingSummary.AppearanceSnapshot appearance,
+                                               EquipmentCategory category, boolean onlyAntiAirMissile) {
+        for (var opt : appearance.weaponModels()) {
+            if (opt.isEmpty()) continue;
+            var spec = WeaponCombatCatalog.find(opt.get()).orElse(null);
+            if (spec == null || spec.category() != category) continue;
+            if (!onlyAntiAirMissile || spec.isAntiAirMissile()) return true;
+        }
+        return false;
+    }
+
+    private static String shortWeaponTitle(WeaponCombatSpec spec) {
+        if (spec.isMainGun()) return Component.translatable("gui.piranport.tactical_wheel.slot.main_gun").getString();
+        if (spec.isTorpedo()) return Component.translatable("gui.piranport.tactical_wheel.slot.torpedo").getString();
+        if (spec.isDepthCharge()) return Component.translatable("gui.piranport.tactical_wheel.slot.depth_charge").getString();
+        if (spec.isAntiShipMissile()) return "SY-1";
+        if (spec.isAntiAirMissile()) return "MK-10";
+        return switch (spec.category()) {
+            case FIGHTER -> Component.translatable("gui.piranport.tactical_wheel.slot.fighter").getString();
+            case BOMBER -> Component.translatable("gui.piranport.tactical_wheel.slot.bomber").getString();
+            case TORPEDO_BOMBER -> Component.translatable("gui.piranport.tactical_wheel.slot.torpedo_bomber").getString();
+            case RECONNAISSANCE_AIRCRAFT -> Component.translatable("gui.piranport.tactical_wheel.slot.recon").getString();
+            default -> "--";
+        };
+    }
+
+    // 读取物理键盘或鼠标绑定状态，绝不消费也不拦截原版 keyPlayerList。
+    public static boolean isKeyPhysicallyDown(Minecraft mc, KeyMapping mapping) {
+        if (mc == null || mapping == null || mapping.isUnbound()) return false;
+        long window = mc.getWindow().getWindow();
+        InputConstants.Key key = mapping.getKey();
+        if (key.getType() == InputConstants.Type.KEYSYM) {
+            return GLFW.glfwGetKey(window, key.getValue()) == GLFW.GLFW_PRESS;
+        }
+        if (key.getType() == InputConstants.Type.MOUSE) {
+            return GLFW.glfwGetMouseButton(window, key.getValue()) == GLFW.GLFW_PRESS;
+        }
+        return false;
+    }
+
+    private static void drawArcSector(GuiGraphics g, float cx, float cy, float innerR, float outerR,
+                                      double startRad, double endRad, int argb) {
+        int segs = Math.max(8, (int) Math.ceil(Math.abs(endRad - startRad) / 0.14));
+        Matrix4f mat = g.pose().last().pose();
+        VertexConsumer vc = g.bufferSource().getBuffer(RenderType.gui());
+        int a = (argb >>> 24) & 0xFF;
+        int r = (argb >>> 16) & 0xFF;
+        int gr = (argb >>> 8) & 0xFF;
+        int b = argb & 0xFF;
+        for (int i = 0; i < segs; i++) {
+            double t0 = Mth.lerp((double) i / segs, startRad, endRad);
+            double t1 = Mth.lerp((double) (i + 1) / segs, startRad, endRad);
+            float c0 = (float) Math.cos(t0), s0 = (float) Math.sin(t0);
+            float c1 = (float) Math.cos(t1), s1 = (float) Math.sin(t1);
+            // 与 GuiGraphics.fill 保持一致的屏幕正面顶点缠绕顺序（+Y 向下坐标系负叉积），避免被 OpenGL 背面剔除。
+            vc.addVertex(mat, cx + c0 * innerR, cy + s0 * innerR, 0).setColor(r, gr, b, a);
+            vc.addVertex(mat, cx + c1 * innerR, cy + s1 * innerR, 0).setColor(r, gr, b, a);
+            vc.addVertex(mat, cx + c1 * outerR, cy + s1 * outerR, 0).setColor(r, gr, b, a);
+            vc.addVertex(mat, cx + c0 * outerR, cy + s0 * outerR, 0).setColor(r, gr, b, a);
+        }
+    }
+
+    private static void drawArcBorder(GuiGraphics g, float cx, float cy, float innerR, float outerR,
+                                      double startRad, double endRad, int argb) {
+        drawArcSector(g, cx, cy, innerR, outerR, startRad, endRad, argb);
+    }
+}

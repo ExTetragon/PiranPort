@@ -209,7 +209,8 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
         trackedCoreGeneration = gen;
         lastTrackedTab = tab;
         for (int i = 0; i < DevelopmentFactoryMenu.MIRROR_TOTAL; i++) {
-            boolean dmg = DevelopmentFactoryMenu.isRepairableEquipment(menu.mirrorStack(i));
+            boolean locked = menu.isMirrorSlotLockedByAircraft(i);
+            boolean dmg = !locked && DevelopmentFactoryMenu.isRepairableEquipment(menu.mirrorStack(i));
             if (resetAll) {
                 selectedMirror[i] = dmg;
             } else if (!dmg) {
@@ -227,7 +228,8 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
         if (damaged <= 0) return;
         boolean selectAll = countSelectedEquipped() < damaged;
         for (int i = 0; i < DevelopmentFactoryMenu.MIRROR_TOTAL; i++) {
-            selectedMirror[i] = selectAll && DevelopmentFactoryMenu.isRepairableEquipment(menu.mirrorStack(i));
+            selectedMirror[i] = selectAll && !menu.isMirrorSlotLockedByAircraft(i)
+                    && DevelopmentFactoryMenu.isRepairableEquipment(menu.mirrorStack(i));
         }
         playClickSound();
     }
@@ -238,7 +240,7 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
         payload.putLong("CoreGen", menu.mirrorCoreGeneration());
         ListTag equippedList = new ListTag();
         for (int i = 0; i < DevelopmentFactoryMenu.MIRROR_TOTAL; i++) {
-            if (!selectedMirror[i]) continue;
+            if (!selectedMirror[i] || menu.isMirrorSlotLockedByAircraft(i)) continue;
             ItemStack stack = menu.mirrorStack(i);
             if (!DevelopmentFactoryMenu.isRepairableEquipment(stack)) continue;
             var defOpt = EquipmentRules.definition(stack);
@@ -278,7 +280,7 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
         int manCount = 0;
         EquipmentSurvivalMath.RepairCost total = EquipmentSurvivalMath.RepairCost.ZERO;
         for (int i = 0; i < DevelopmentFactoryMenu.MIRROR_TOTAL; i++) {
-            if (!selectedMirror[i]) continue;
+            if (!selectedMirror[i] || menu.isMirrorSlotLockedByAircraft(i)) continue;
             ItemStack stack = menu.mirrorStack(i);
             if (DevelopmentFactoryMenu.isRepairableEquipment(stack)) {
                 eqCount++;
@@ -501,12 +503,17 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
         if (stack.isEmpty()) return;
         g.renderItem(stack, x + 1, y + 1);
         g.renderItemDecorations(font, stack, x + 1, y + 1);
-        boolean repairable = DevelopmentFactoryMenu.isRepairableEquipment(stack);
+        boolean locked = menu.isMirrorSlotLockedByAircraft(mirrorIndex);
+        boolean repairable = !locked && DevelopmentFactoryMenu.isRepairableEquipment(stack);
         if (!repairable) {
-            // 满耐久或不可修件压暗不可勾选。
+            // 满耐久、不可修件或在空锁槽压暗不可勾选。
             g.pose().pushPose();
             g.pose().translate(0, 0, 260);
-            g.fill(x + 1, y + 1, x + 17, y + 17, 0x8c0a1826);
+            if (locked) {
+                ManufacturingGuiStyle.policyLockOverlay(g, x, y);
+            } else {
+                g.fill(x + 1, y + 1, x + 17, y + 17, 0x8c0a1826);
+            }
             g.pose().popPose();
             return;
         }
@@ -543,7 +550,8 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
         if (menu.activeTab() == DevelopmentFactoryMenu.TAB_REPAIR) {
             int mirrorIdx = hoveredMirrorSlot(x, y);
             if (mirrorIdx >= 0) {
-                if (DevelopmentFactoryMenu.isRepairableEquipment(menu.mirrorStack(mirrorIdx))) {
+                if (!menu.isMirrorSlotLockedByAircraft(mirrorIdx)
+                        && DevelopmentFactoryMenu.isRepairableEquipment(menu.mirrorStack(mirrorIdx))) {
                     selectedMirror[mirrorIdx] = !selectedMirror[mirrorIdx];
                     playClickSound();
                 }
