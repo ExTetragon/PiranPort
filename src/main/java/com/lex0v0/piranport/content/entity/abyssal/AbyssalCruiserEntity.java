@@ -57,6 +57,15 @@ public final class AbyssalCruiserEntity extends AbstractNavalSurfaceEntity imple
     private @Nullable Vec3 lastTargetPos;
     private Vec3 targetVelocity = Vec3.ZERO;
     private long syncedCatalogRevision = -1L;
+    private @Nullable BlockPos homeAnchor;
+
+    public void setHomeAnchor(@Nullable BlockPos anchor) {
+        this.homeAnchor = anchor == null ? null : anchor.immutable();
+    }
+
+    public @Nullable BlockPos homeAnchor() {
+        return homeAnchor;
+    }
 
     public AbyssalCruiserEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
@@ -222,7 +231,18 @@ public final class AbyssalCruiserEntity extends AbstractNavalSurfaceEntity imple
         LivingEntity accepted = getTarget();
         if (!(accepted instanceof Player target) || (accepted != candidate && !isValidTarget(target, spec.sightRange()))) {
             resetCombatCycle();
-            clearSurfaceDrive();
+            if (homeAnchor != null && isSurfaceFloating()) {
+                double dx = homeAnchor.getX() + 0.5 - getX();
+                double dz = homeAnchor.getZ() + 0.5 - getZ();
+                double dist = Math.hypot(dx, dz);
+                if (dist > 44.0) {
+                    setSurfaceDrive((dx / dist) * spec.cruiseSpeed() * 0.65, (dz / dist) * spec.cruiseSpeed() * 0.65);
+                } else {
+                    clearSurfaceDrive();
+                }
+            } else {
+                clearSurfaceDrive();
+            }
             return;
         }
         if (target != combatTarget) {
@@ -429,6 +449,11 @@ public final class AbyssalCruiserEntity extends AbstractNavalSurfaceEntity imple
         super.addAdditionalSaveData(tag);
         tag.putString("SpecId", specId.toString());
         tag.putInt("FireCooldown", fireCooldownTicks);
+        if (homeAnchor != null) {
+            tag.putInt("HomeX", homeAnchor.getX());
+            tag.putInt("HomeY", homeAnchor.getY());
+            tag.putInt("HomeZ", homeAnchor.getZ());
+        }
     }
 
     @Override
@@ -440,6 +465,9 @@ public final class AbyssalCruiserEntity extends AbstractNavalSurfaceEntity imple
         }
         syncAttributesFromSpec(false);
         fireCooldownTicks = Math.max(0, tag.getInt("FireCooldown"));
+        if (tag.contains("HomeX") && tag.contains("HomeY") && tag.contains("HomeZ")) {
+            homeAnchor = new BlockPos(tag.getInt("HomeX"), tag.getInt("HomeY"), tag.getInt("HomeZ"));
+        }
         resetCombatCycle();
     }
 }

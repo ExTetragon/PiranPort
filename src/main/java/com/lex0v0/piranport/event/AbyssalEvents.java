@@ -1,6 +1,7 @@
 package com.lex0v0.piranport.event;
 
 import com.lex0v0.piranport.PiranPort;
+import com.lex0v0.piranport.content.entity.abyssal.AbyssalBattlecruiserEntity;
 import com.lex0v0.piranport.content.entity.abyssal.AbyssalCruiserEntity;
 import com.lex0v0.piranport.content.entity.abyssal.AbyssalDestroyerEntity;
 import com.lex0v0.piranport.content.entity.abyssal.AbyssalLightCarrierEntity;
@@ -29,6 +30,7 @@ public final class AbyssalEvents {
         event.put(ModEntityTypes.ABYSSAL_SUPPLY_SHIP.get(), AbyssalSupplyShipEntity.createAttributes().build());
         event.put(ModEntityTypes.ABYSSAL_DESTROYER.get(), AbyssalDestroyerEntity.createAttributes().build());
         event.put(ModEntityTypes.ABYSSAL_LIGHT_CRUISER.get(), AbyssalLightCruiserEntity.createAttributes().build());
+        event.put(ModEntityTypes.ABYSSAL_BATTLECRUISER.get(), AbyssalBattlecruiserEntity.createAttributes().build());
     }
 
     @SubscribeEvent
@@ -62,6 +64,12 @@ public final class AbyssalEvents {
                 SpawnPlacementTypes.IN_WATER,
                 Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                 AbyssalLightCruiserEntity::checkNaturalSpawnRules,
+                RegisterSpawnPlacementsEvent.Operation.REPLACE);
+        event.register(
+                ModEntityTypes.ABYSSAL_BATTLECRUISER.get(),
+                SpawnPlacementTypes.IN_WATER,
+                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                AbyssalBattlecruiserEntity::checkNaturalSpawnRules,
                 RegisterSpawnPlacementsEvent.Operation.REPLACE);
     }
 }

@@ -104,8 +104,10 @@ public final class AbyssalPortalRuinPiece extends TemplateStructurePiece {
             MarineStructureHelper.extendSupportPillarsToSeabed(
                     level, chunkBox, structBox, structBox.minY(), MarineStructureHelper.MAX_PILLAR_EXTEND, random);
             MarineStructureHelper.clearOverheadIce(level, chunkBox, structBox, seaLevel);
-            MarineStructureHelper.applyEdgeBattleDamage(level, chunkBox, structBox, seaLevel + 2, random, 1);
-            MarineStructureHelper.scatterFloatingDebris(level, chunkBox, structBox, seaLevel, random, 4);
+            MarineStructureHelper.applyTieredStructuralDecay(level, chunkBox, structBox, seaLevel, random,
+                    MarineStructureHelper.DecayProfile.ANCIENT_RUIN);
+            MarineStructureHelper.scatterFloatingDebris(level, chunkBox, structBox, seaLevel, random,
+                    MarineStructureHelper.DecayProfile.ANCIENT_RUIN.debrisClusterAttempts);
         }
 
         // 绑定所有战利品箱并随机轻微裂化 0–1 块多余门框（严守保底完好数量，增加单座门框断口多样性）。

@@ -61,6 +61,15 @@ public final class AbyssalLightCarrierEntity extends AbstractNavalSurfaceEntity 
     private boolean strafeRight = true;
     private int strafeFlipCooldown;
     private long syncedCatalogRevision = -1L;
+    private @Nullable BlockPos homeAnchor;
+
+    public void setHomeAnchor(@Nullable BlockPos anchor) {
+        this.homeAnchor = anchor == null ? null : anchor.immutable();
+    }
+
+    public @Nullable BlockPos homeAnchor() {
+        return homeAnchor;
+    }
 
     public AbyssalLightCarrierEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
@@ -231,6 +240,16 @@ public final class AbyssalLightCarrierEntity extends AbstractNavalSurfaceEntity 
         validateOrRescanTarget(sl, spec);
         if (combatTarget == null) {
             clearAllMissionAircraft();
+            if (homeAnchor != null && isSurfaceFloating()) {
+                double dx = homeAnchor.getX() + 0.5 - getX();
+                double dz = homeAnchor.getZ() + 0.5 - getZ();
+                double dist = Math.hypot(dx, dz);
+                if (dist > 56.0) {
+                    setSurfaceDrive((dx / dist) * spec.cruiseSpeed() * 0.70, (dz / dist) * spec.cruiseSpeed() * 0.70);
+                } else {
+                    clearSurfaceDrive();
+                }
+            }
             return;
         }
 
@@ -411,6 +430,11 @@ public final class AbyssalLightCarrierEntity extends AbstractNavalSurfaceEntity 
         tag.putString("SpecId", specId.toString());
         tag.putInt("WaveCooldown", waveCooldownTicks);
         tag.putBoolean("NextWaveEscort", nextWaveEscort);
+        if (homeAnchor != null) {
+            tag.putInt("HomeX", homeAnchor.getX());
+            tag.putInt("HomeY", homeAnchor.getY());
+            tag.putInt("HomeZ", homeAnchor.getZ());
+        }
     }
 
     @Override
@@ -423,5 +447,8 @@ public final class AbyssalLightCarrierEntity extends AbstractNavalSurfaceEntity 
         syncAttributesFromSpec(false);
         if (tag.contains("WaveCooldown")) waveCooldownTicks = Math.max(0, tag.getInt("WaveCooldown"));
         if (tag.contains("NextWaveEscort")) nextWaveEscort = tag.getBoolean("NextWaveEscort");
+        if (tag.contains("HomeX") && tag.contains("HomeY") && tag.contains("HomeZ")) {
+            homeAnchor = new BlockPos(tag.getInt("HomeX"), tag.getInt("HomeY"), tag.getInt("HomeZ"));
+        }
     }
 }

@@ -110,6 +110,36 @@ public final class BlueprintData implements DataProvider {
         return table(array(pool(families)));
     }
 
+    // 0.3.2 前哨站进阶蓝图表：开放全舰型（小权2 / 中权3 / 大权2）与全装备（武器权2 / 设备权2 / 飞机权3），贴合机场主题。
+    private static JsonObject outpostTable() {
+        JsonArray shipSubclasses = new JsonArray();
+        JsonObject smallShip = inline(subclassTable(BlueprintSubclass.SMALL));
+        smallShip.addProperty("weight", 2);
+        shipSubclasses.add(smallShip);
+        JsonObject mediumShip = inline(subclassTable(BlueprintSubclass.MEDIUM));
+        mediumShip.addProperty("weight", 3);
+        shipSubclasses.add(mediumShip);
+        JsonObject largeShip = inline(subclassTable(BlueprintSubclass.LARGE));
+        largeShip.addProperty("weight", 2);
+        shipSubclasses.add(largeShip);
+
+        JsonArray equipmentSubclasses = new JsonArray();
+        JsonObject weaponEq = inline(subclassTable(BlueprintSubclass.WEAPON));
+        weaponEq.addProperty("weight", 2);
+        equipmentSubclasses.add(weaponEq);
+        JsonObject deviceEq = inline(subclassTable(BlueprintSubclass.DEVICE));
+        deviceEq.addProperty("weight", 2);
+        equipmentSubclasses.add(deviceEq);
+        JsonObject aircraftEq = inline(subclassTable(BlueprintSubclass.AIRCRAFT));
+        aircraftEq.addProperty("weight", 3);
+        equipmentSubclasses.add(aircraftEq);
+
+        JsonArray families = new JsonArray();
+        families.add(inline(table(array(pool(shipSubclasses)))));
+        families.add(inline(table(array(pool(equipmentSubclasses)))));
+        return table(array(pool(families)));
+    }
+
     // 两次独立抽取分别生成物品，保留同内容的两个数量 1 结果。
     private static JsonObject reward(boolean buried) {
         JsonArray pools = new JsonArray();
@@ -157,6 +187,7 @@ public final class BlueprintData implements DataProvider {
             save(output, writes, "piranport/recipe/blueprint_expand", object("type", "piranport:blueprint_expand", "category", "misc"));
             save(output, writes, "piranport/loot_table/blueprints/content", contentTable());
             save(output, writes, "piranport/loot_table/blueprints/supply_station", supplyStationTable());
+            save(output, writes, "piranport/loot_table/blueprints/outpost", outpostTable());
             save(output, writes, "piranport/loot_table/blueprints/shipwreck", reward(false));
             save(output, writes, "piranport/loot_table/blueprints/buried_treasure", reward(true));
             save(output, writes, "piranport/loot_modifiers/blueprints_shipwreck", modifier("minecraft:chests/shipwreck_treasure", "shipwreck"));

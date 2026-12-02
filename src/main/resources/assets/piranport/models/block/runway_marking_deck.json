@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "piranport:block/runway_marking_deck_top",
+    "bottom": "piranport:block/abyssal_steel_deck",
+    "side": "piranport:block/abyssal_steel_deck"
+  }
+}

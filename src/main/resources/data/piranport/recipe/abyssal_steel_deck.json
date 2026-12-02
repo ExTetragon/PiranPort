@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "B": { "item": "piranport:abyssal_stone_bricks" },
+    "N": { "tag": "c:nuggets/steel" },
+    "S": { "tag": "c:ingots/steel" }
+  },
+  "pattern": [
+    "BNB",
+    "NSN",
+    "BNB"
+  ],
+  "result": {
+    "count": 4,
+    "id": "piranport:abyssal_steel_deck"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "D": { "item": "piranport:abyssal_steel_deck" },
+    "W": { "tag": "c:dyes/white" }
+  },
+  "pattern": [
+    "DWD"
+  ],
+  "result": {
+    "count": 2,
+    "id": "piranport:runway_marking_deck"
+  }
+}

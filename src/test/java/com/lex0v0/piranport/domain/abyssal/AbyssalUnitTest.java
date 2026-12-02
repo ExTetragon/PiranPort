@@ -82,6 +82,15 @@ final class AbyssalUnitTest {
         assertEquals(12.0, cl.armor());
         assertEquals(2, cl.volleySize());
 
-        assertEquals(6, AbyssalShipSpecCatalog.BUILTINS.size());
+        AbyssalShipSpec bc = AbyssalShipSpec.ABYSSAL_BATTLECRUISER;
+        assertEquals(360.0, bc.maxHealth());
+        assertEquals(16.0, bc.armor());
+        assertEquals(4.0, bc.armorToughness());
+        assertEquals(3, bc.volleySize());
+        assertEquals(15.0F, bc.shellDamage());
+        assertTrue(bc.cruiseSpeed() > cruiser.cruiseSpeed());
+        assertTrue(bc.sightRange() >= 60.0);
+
+        assertEquals(7, AbyssalShipSpecCatalog.BUILTINS.size());
     }
 }

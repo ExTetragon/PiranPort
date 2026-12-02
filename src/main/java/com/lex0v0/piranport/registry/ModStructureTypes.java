@@ -1,6 +1,8 @@
 package com.lex0v0.piranport.registry;
 
 import com.lex0v0.piranport.PiranPort;
+import com.lex0v0.piranport.content.worldgen.structure.AbyssalCoastalOutpostStructure;
+import com.lex0v0.piranport.content.worldgen.structure.AbyssalOutpostStructure;
 import com.lex0v0.piranport.content.worldgen.structure.AbyssalPortalRuinStructure;
 import com.lex0v0.piranport.content.worldgen.structure.AbyssalSupplyStationStructure;
 import net.minecraft.core.registries.Registries;
@@ -19,6 +21,12 @@ public final class ModStructureTypes {
 
     public static final DeferredHolder<StructureType<?>, StructureType<AbyssalSupplyStationStructure>> ABYSSAL_SUPPLY_STATION =
             STRUCTURE_TYPES.register("abyssal_supply_station", () -> () -> AbyssalSupplyStationStructure.CODEC);
+
+    public static final DeferredHolder<StructureType<?>, StructureType<AbyssalOutpostStructure>> ABYSSAL_OUTPOST =
+            STRUCTURE_TYPES.register("abyssal_outpost", () -> () -> AbyssalOutpostStructure.CODEC);
+
+    public static final DeferredHolder<StructureType<?>, StructureType<AbyssalCoastalOutpostStructure>> ABYSSAL_COASTAL_OUTPOST =
+            STRUCTURE_TYPES.register("abyssal_coastal_outpost", () -> () -> AbyssalCoastalOutpostStructure.CODEC);
 
     private ModStructureTypes() {}
 

@@ -59,6 +59,9 @@ public final class ModBlockLoot extends BlockLootSubProvider {
         add(ModBlocks.ABYSSAL_STONE_BRICK_SLAB.get(), this::createSlabItemTable);
         dropSelf(ModBlocks.ABYSSAL_STONE_BRICK_WALL.get());
         dropSelf(ModBlocks.ABYSSAL_GLOW_STONE.get());
+        dropSelf(ModBlocks.ABYSSAL_STEEL_DECK.get());
+        dropSelf(ModBlocks.RUNWAY_MARKING_DECK.get());
+        dropSelf(ModBlocks.ABYSSAL_WARNING_LAMP.get());
         add(ModBlocks.FUEL_BARREL.get(), block -> createSingleItemTable(block).apply(
                 CopyComponentsFunction.copyComponents(CopyComponentsFunction.Source.BLOCK_ENTITY)
                         .include(ModDataComponents.FLUID_CONTENT.get())));
@@ -90,6 +93,9 @@ public final class ModBlockLoot extends BlockLootSubProvider {
                 ModBlocks.ABYSSAL_STONE_BRICK_SLAB.get(),
                 ModBlocks.ABYSSAL_STONE_BRICK_WALL.get(),
                 ModBlocks.ABYSSAL_GLOW_STONE.get(),
+                ModBlocks.ABYSSAL_STEEL_DECK.get(),
+                ModBlocks.RUNWAY_MARKING_DECK.get(),
+                ModBlocks.ABYSSAL_WARNING_LAMP.get(),
                 ModBlocks.FUEL_BARREL.get(),
                 ModBlocks.SHIPYARD.get(),
                 ModBlocks.DEVELOPMENT_FACTORY.get(),

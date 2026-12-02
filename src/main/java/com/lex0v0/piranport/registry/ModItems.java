@@ -10,6 +10,7 @@ import com.lex0v0.piranport.content.item.BlueprintItem;
 import com.lex0v0.piranport.content.item.blueprint.BlueprintFamily;
 import com.lex0v0.piranport.content.item.RiggingCoreItem;
 import com.lex0v0.piranport.content.item.AmmunitionItem;
+import com.lex0v0.piranport.content.item.AbyssalResonanceCoreItem;
 import com.lex0v0.piranport.content.item.NavalTargetBuoyItem;
 import com.lex0v0.piranport.content.item.NavalTrophyItem;
 import com.lex0v0.piranport.content.item.SeaChartLocatorItem;
@@ -350,6 +351,18 @@ public final class ModItems {
             () -> new DeferredSpawnEggItem(ModEntityTypes.ABYSSAL_DESTROYER, 0x202736, 0xE05252, new Item.Properties()));
     public static final DeferredItem<DeferredSpawnEggItem> ABYSSAL_LIGHT_CRUISER_SPAWN_EGG = ITEMS.register("abyssal_light_cruiser_spawn_egg",
             () -> new DeferredSpawnEggItem(ModEntityTypes.ABYSSAL_LIGHT_CRUISER, 0x242F42, 0x46B8C9, new Item.Properties()));
+
+    // 4.2.3 前哨站军工建材、中阶传送门组件与深海战巡刷怪蛋（0.3.2）
+    public static final DeferredItem<BlockItem> ABYSSAL_STEEL_DECK_ITEM =
+            ITEMS.registerSimpleBlockItem(ModBlocks.ABYSSAL_STEEL_DECK);
+    public static final DeferredItem<BlockItem> RUNWAY_MARKING_DECK_ITEM =
+            ITEMS.registerSimpleBlockItem(ModBlocks.RUNWAY_MARKING_DECK);
+    public static final DeferredItem<BlockItem> ABYSSAL_WARNING_LAMP_ITEM =
+            ITEMS.registerSimpleBlockItem(ModBlocks.ABYSSAL_WARNING_LAMP);
+    public static final DeferredItem<AbyssalResonanceCoreItem> ABYSSAL_RESONANCE_CORE = ITEMS.register("abyssal_resonance_core",
+            () -> new AbyssalResonanceCoreItem(new Item.Properties().stacksTo(16)));
+    public static final DeferredItem<DeferredSpawnEggItem> ABYSSAL_BATTLECRUISER_SPAWN_EGG = ITEMS.register("abyssal_battlecruiser_spawn_egg",
+            () -> new DeferredSpawnEggItem(ModEntityTypes.ABYSSAL_BATTLECRUISER, 0x1A1E2B, 0xD92B4B, new Item.Properties()));
 
     public static Item equipment(EquipmentCategory category) {
         return switch (category) {

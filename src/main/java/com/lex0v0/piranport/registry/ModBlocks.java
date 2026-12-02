@@ -2,6 +2,7 @@ package com.lex0v0.piranport.registry;
 
 import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.content.block.AbyssalPortalFrameBlock;
+import com.lex0v0.piranport.content.block.RunwayMarkingDeckBlock;
 import com.lex0v0.piranport.content.block.FuelBarrelBlock;
 import com.lex0v0.piranport.content.block.ShipyardBlock;
 import com.lex0v0.piranport.content.block.TargetBeaconBlock;
@@ -140,6 +141,32 @@ public final class ModBlocks {
                     .sound(SoundType.DEEPSLATE_TILES)
                     .strength(1.8F, 6.0F)
                     .lightLevel(state -> 11)));
+
+    // 4.2.3 前哨站与深海基地共用军工建材（0.3.2）
+    public static final DeferredBlock<Block> ABYSSAL_STEEL_DECK = BLOCKS.register("abyssal_steel_deck",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.METAL)
+                    .instrument(NoteBlockInstrument.IRON_XYLOPHONE)
+                    .requiresCorrectToolForDrops()
+                    .sound(SoundType.NETHERITE_BLOCK)
+                    .strength(3.5F, 8.0F)));
+
+    public static final DeferredBlock<RunwayMarkingDeckBlock> RUNWAY_MARKING_DECK = BLOCKS.register("runway_marking_deck",
+            () -> new RunwayMarkingDeckBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.METAL)
+                    .instrument(NoteBlockInstrument.IRON_XYLOPHONE)
+                    .requiresCorrectToolForDrops()
+                    .sound(SoundType.NETHERITE_BLOCK)
+                    .strength(3.5F, 8.0F)));
+
+    public static final DeferredBlock<Block> ABYSSAL_WARNING_LAMP = BLOCKS.register("abyssal_warning_lamp",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_RED)
+                    .instrument(NoteBlockInstrument.HAT)
+                    .requiresCorrectToolForDrops()
+                    .sound(SoundType.LANTERN)
+                    .strength(2.0F, 6.0F)
+                    .lightLevel(state -> 12)));
 
     // 流体方块
     public static final DeferredBlock<LiquidBlock> CRUDE_OIL_BLOCK = BLOCKS.register("crude_oil",

@@ -76,7 +76,7 @@ public final class AbyssalSupplyStationPiece extends TemplateStructurePiece {
                 .setMirror(Mirror.NONE)
                 .setLiquidSettings(LiquidSettings.IGNORE_WATERLOGGING)
                 .addProcessor(BlockIgnoreProcessor.STRUCTURE_BLOCK)
-                .addProcessor(AbyssalMarineWeatheringProcessor.DEFAULT);
+                .addProcessor(AbyssalMarineWeatheringProcessor.SUPPLY_STATION);
     }
 
     public boolean isFuelDepot() {
@@ -111,8 +111,10 @@ public final class AbyssalSupplyStationPiece extends TemplateStructurePiece {
         MarineStructureHelper.extendSupportPillarsToSeabed(
                 level, chunkBox, structBox, structBox.minY(), MarineStructureHelper.MAX_PILLAR_EXTEND, random);
         MarineStructureHelper.clearOverheadIce(level, chunkBox, structBox, seaLevel);
-        MarineStructureHelper.applyEdgeBattleDamage(level, chunkBox, structBox, seaLevel + 2, random, 1);
-        MarineStructureHelper.scatterFloatingDebris(level, chunkBox, structBox, seaLevel, random, 5);
+        MarineStructureHelper.applyTieredStructuralDecay(level, chunkBox, structBox, seaLevel, random,
+                MarineStructureHelper.DecayProfile.WAR_TORN_SUPPLY);
+        MarineStructureHelper.scatterFloatingDebris(level, chunkBox, structBox, seaLevel, random,
+                MarineStructureHelper.DecayProfile.WAR_TORN_SUPPLY.debrisClusterAttempts);
 
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         for (int x = Math.max(structBox.minX(), chunkBox.minX()); x <= Math.min(structBox.maxX(), chunkBox.maxX()); x++) {
@@ -202,6 +204,8 @@ public final class AbyssalSupplyStationPiece extends TemplateStructurePiece {
                 supply.setHomeAnchor(anchor);
             } else if (mob instanceof AbstractAbyssalGunshipEntity gunship) {
                 gunship.setHomeAnchor(anchor);
+            } else if (mob instanceof com.lex0v0.piranport.content.entity.abyssal.AbyssalCruiserEntity cruiser) {
+                cruiser.setHomeAnchor(anchor);
             }
             if (level.addFreshEntity(mob)) {
                 spawned.add(mob);

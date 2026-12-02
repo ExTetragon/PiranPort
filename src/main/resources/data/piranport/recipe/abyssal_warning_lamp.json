@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "B": { "item": "piranport:abyssal_stone_bricks" },
+    "L": { "item": "minecraft:redstone_lamp" },
+    "N": { "tag": "c:nuggets/steel" }
+  },
+  "pattern": [
+    "BNB",
+    "NLN",
+    "BNB"
+  ],
+  "result": {
+    "count": 2,
+    "id": "piranport:abyssal_warning_lamp"
+  }
+}

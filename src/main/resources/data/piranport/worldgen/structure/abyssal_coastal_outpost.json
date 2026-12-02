@@ -1,0 +1,7 @@
+{
+  "type": "piranport:abyssal_coastal_outpost",
+  "biomes": "#piranport:has_structure/abyssal_coastal_outpost",
+  "spawn_overrides": {},
+  "step": "surface_structures",
+  "terrain_adaptation": "none"
+}

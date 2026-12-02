@@ -1,0 +1,18 @@
+{
+  "structures": [
+    {
+      "structure": "piranport:abyssal_coastal_outpost",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "spacing": 26,
+    "separation": 10,
+    "salt": 32981743,
+    "exclusion_zone": {
+      "other_set": "piranport:abyssal_outpost",
+      "chunk_count": 6
+    }
+  }
+}

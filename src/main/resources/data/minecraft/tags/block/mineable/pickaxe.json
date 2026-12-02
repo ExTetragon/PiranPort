@@ -15,6 +15,9 @@
     "piranport:abyssal_stone_brick_stairs",
     "piranport:abyssal_stone_brick_slab",
     "piranport:abyssal_stone_brick_wall",
-    "piranport:abyssal_glow_stone"
+    "piranport:abyssal_glow_stone",
+    "piranport:abyssal_steel_deck",
+    "piranport:runway_marking_deck",
+    "piranport:abyssal_warning_lamp"
   ]
 }

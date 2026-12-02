@@ -83,4 +83,11 @@ public record AbyssalShipSpec(
             40.0, 16.0, 30.0,
             58, 12, 2, 4,
             8.5F, 1.58F, 0.030F, 1.8F);
+
+    public static final AbyssalShipSpec ABYSSAL_BATTLECRUISER = new AbyssalShipSpec(
+            "abyssal_battlecruiser",
+            360.0, 16.0, 4.0, 0.13,
+            60.0, 28.0, 56.0,
+            85, 15, 3, 4,
+            15.0F, 1.75F, 0.028F, 2.4F);
 }

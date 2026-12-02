@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "piranport:block/runway_marking_deck"
+    },
+    "facing=south": {
+      "model": "piranport:block/runway_marking_deck",
+      "y": 180
+    },
+    "facing=east": {
+      "model": "piranport:block/runway_marking_deck",
+      "y": 90
+    },
+    "facing=west": {
+      "model": "piranport:block/runway_marking_deck",
+      "y": 270
+    }
+  }
+}

@@ -14,7 +14,8 @@ import java.util.List;
 import java.util.zip.GZIPInputStream;
 import org.junit.jupiter.api.Test;
 
-// 0.3.0 / 0.3.1 主世界海洋结构无启动纯静态资源契约测试：验证全部 7 个 .nbt 模板、structure_set 互斥与配置一致性。
+// 0.3.0 / 0.3.1 / 0.3.2 主世界海洋与沿海结构无启动纯静态契约测试：
+// 验证全部 17 份 .nbt 模板、structure_set 互斥与 3D 低频斑块噪声的连续非均匀分布。
 final class OverworldStructuresUnitTest {
     private static final List<String> ALL_TEMPLATES = List.of(
             "data/piranport/structure/abyssal_portal_ruin/surface_pillar.nbt",
@@ -23,11 +24,21 @@ final class OverworldStructuresUnitTest {
             "data/piranport/structure/abyssal_portal_ruin/submerged_ruin.nbt",
             "data/piranport/structure/abyssal_supply_station/floating_berth.nbt",
             "data/piranport/structure/abyssal_supply_station/sunken_barge.nbt",
-            "data/piranport/structure/abyssal_supply_station/fuel_depot.nbt"
+            "data/piranport/structure/abyssal_supply_station/fuel_depot.nbt",
+            "data/piranport/structure/abyssal_outpost/runway_pier.nbt",
+            "data/piranport/structure/abyssal_outpost/runway_quay.nbt",
+            "data/piranport/structure/abyssal_outpost/wing_tower_a.nbt",
+            "data/piranport/structure/abyssal_outpost/wing_tower_b.nbt",
+            "data/piranport/structure/abyssal_outpost/wing_hangar_a.nbt",
+            "data/piranport/structure/abyssal_outpost/wing_hangar_b.nbt",
+            "data/piranport/structure/abyssal_outpost/wing_berth_a.nbt",
+            "data/piranport/structure/abyssal_outpost/wing_berth_b.nbt",
+            "data/piranport/structure/abyssal_outpost/wing_landgate_a.nbt",
+            "data/piranport/structure/abyssal_outpost/wing_landgate_b.nbt"
     );
 
     @Test
-    void allSevenStructureTemplatesAreValidGzipNbtResources() throws IOException {
+    void allSeventeenStructureTemplatesAreValidGzipNbtResources() throws IOException {
         ClassLoader cl = OverworldStructuresUnitTest.class.getClassLoader();
         for (String path : ALL_TEMPLATES) {
             try (InputStream raw = cl.getResourceAsStream(path)) {
@@ -42,22 +53,56 @@ final class OverworldStructuresUnitTest {
     }
 
     @Test
-    void structureSetExclusionPreventsOverlapWithoutOverSpacing() throws IOException {
+    void structureSetExclusionsMatch030To032Design() throws IOException {
         JsonObject portalSet = readJson("data/piranport/worldgen/structure_set/abyssal_portal_ruin.json");
         JsonObject supplySet = readJson("data/piranport/worldgen/structure_set/abyssal_supply_station.json");
+        JsonObject outpostSet = readJson("data/piranport/worldgen/structure_set/abyssal_outpost.json");
+        JsonObject coastalSet = readJson("data/piranport/worldgen/structure_set/abyssal_coastal_outpost.json");
 
-        JsonObject portalPlacement = portalSet.getAsJsonObject("placement");
-        assertEquals(34, portalPlacement.get("spacing").getAsInt());
-        assertEquals(14, portalPlacement.get("separation").getAsInt());
+        assertEquals(34, portalSet.getAsJsonObject("placement").get("spacing").getAsInt());
+        assertEquals(14, portalSet.getAsJsonObject("placement").get("separation").getAsInt());
 
         JsonObject supplyPlacement = supplySet.getAsJsonObject("placement");
         assertEquals(30, supplyPlacement.get("spacing").getAsInt());
         assertEquals(12, supplyPlacement.get("separation").getAsInt());
+        assertEquals("piranport:abyssal_portal_ruin",
+                supplyPlacement.getAsJsonObject("exclusion_zone").get("other_set").getAsString());
 
-        JsonObject exclusion = supplyPlacement.getAsJsonObject("exclusion_zone");
-        assertNotNull(exclusion, "supply_station must define exclusion_zone to prevent clipping into portal_ruin");
-        assertEquals("piranport:abyssal_portal_ruin", exclusion.get("other_set").getAsString());
-        assertEquals(1, exclusion.get("chunk_count").getAsInt());
+        JsonObject outpostPlacement = outpostSet.getAsJsonObject("placement");
+        assertEquals(48, outpostPlacement.get("spacing").getAsInt());
+        assertEquals(20, outpostPlacement.get("separation").getAsInt());
+        assertEquals(2, outpostPlacement.getAsJsonObject("exclusion_zone").get("chunk_count").getAsInt());
+
+        JsonObject coastalPlacement = coastalSet.getAsJsonObject("placement");
+        assertEquals(26, coastalPlacement.get("spacing").getAsInt());
+        assertEquals(10, coastalPlacement.get("separation").getAsInt());
+        assertEquals("piranport:abyssal_outpost",
+                coastalPlacement.getAsJsonObject("exclusion_zone").get("other_set").getAsString());
+        assertEquals(6, coastalPlacement.getAsJsonObject("exclusion_zone").get("chunk_count").getAsInt());
+    }
+
+    @Test
+    void patchWeatheringNoiseIsSpatiallyClusteredNotWhiteNoise() {
+        int cleanCount = 0;
+        int weatheredCount = 0;
+        double adjDiffSum = 0.0;
+        int samples = 0;
+        for (int x = 0; x < 32; x++) {
+            for (int z = 0; z < 32; z++) {
+                float v = AbyssalMarineWeatheringProcessor.samplePatchNoise(x, 65, z);
+                assertTrue(v >= 0.0F && v <= 1.0F);
+                if (v < 0.45F) cleanCount++;
+                if (v > 0.65F) weatheredCount++;
+                float vx = AbyssalMarineWeatheringProcessor.samplePatchNoise(x + 1, 65, z);
+                adjDiffSum += Math.abs(v - vx);
+                samples++;
+            }
+        }
+        double meanAdjDiff = adjDiffSum / samples;
+        // 纯白噪声相邻差均值约 0.33；尺度 4.5 格的三线性低频斑块噪声相邻差应显著小于 0.14，且同时具备整洁区与斑块区。
+        assertTrue(meanAdjDiff < 0.14, "Patch noise must be spatially smooth/clustered, got meanAdjDiff=" + meanAdjDiff);
+        assertTrue(cleanCount > 150 && weatheredCount > 80,
+                "Patch noise must leave both clean zones and weathered clusters: clean=" + cleanCount + ", weathered=" + weatheredCount);
     }
 
     private static JsonObject readJson(String path) throws IOException {

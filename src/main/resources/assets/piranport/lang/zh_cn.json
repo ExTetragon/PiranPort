@@ -862,5 +862,12 @@
   "message.piranport.sea_chart_locator.uncalibrated": "海图定位仪尚未校准，暂时无法锁定目标海域",
   "tooltip.piranport.sea_chart_locator": "记录未知海域坐标的精密罗盘，有待后续校准启用",
   "advancements.piranport.discover_portal_ruin.title": "沉眠门扉的回响",
-  "advancements.piranport.discover_portal_ruin.description": "从远海传送门遗迹中回收深海传送门框架或门框残片"
+  "advancements.piranport.discover_portal_ruin.description": "从远海传送门遗迹中回收深海传送门框架或门框残片",
+  "block.piranport.abyssal_steel_deck": "深海钢制甲板",
+  "block.piranport.runway_marking_deck": "跑道标线甲板",
+  "block.piranport.abyssal_warning_lamp": "深海助航警示灯",
+  "item.piranport.abyssal_resonance_core": "深海共鸣核心",
+  "tooltip.piranport.abyssal_resonance_core": "前哨站指挥塔回收的中阶传送门调谐组件，留待后续合成深海开门密钥",
+  "item.piranport.abyssal_battlecruiser_spawn_egg": "深海战列巡洋舰刷怪蛋",
+  "entity.piranport.abyssal_battlecruiser": "深海战列巡洋舰"
 }

@@ -862,5 +862,12 @@
   "message.piranport.sea_chart_locator.uncalibrated": "Sea Chart Locator is uncalibrated and cannot lock onto any sea zone yet",
   "tooltip.piranport.sea_chart_locator": "A nautical compass awaiting calibration to chart distant sea zones",
   "advancements.piranport.discover_portal_ruin.title": "Echoes of a Dormant Gate",
-  "advancements.piranport.discover_portal_ruin.description": "Salvage an Abyssal Portal Frame or Fragment from an ocean Portal Ruin"
+  "advancements.piranport.discover_portal_ruin.description": "Salvage an Abyssal Portal Frame or Fragment from an ocean Portal Ruin",
+  "block.piranport.abyssal_steel_deck": "Abyssal Steel Deck",
+  "block.piranport.runway_marking_deck": "Runway Marking Deck",
+  "block.piranport.abyssal_warning_lamp": "Abyssal Warning Lamp",
+  "item.piranport.abyssal_resonance_core": "Abyssal Resonance Core",
+  "tooltip.piranport.abyssal_resonance_core": "Mid-tier portal tuning component salvaged from Outpost command towers",
+  "item.piranport.abyssal_battlecruiser_spawn_egg": "Abyssal Battlecruiser Spawn Egg",
+  "entity.piranport.abyssal_battlecruiser": "Abyssal Battlecruiser"
 }
