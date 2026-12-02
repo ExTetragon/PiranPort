@@ -1,0 +1,12 @@
+{
+  "order": 40,
+  "ship_type": "battlecruiser",
+  "nationality": "e",
+  "aliases": [
+    "胡德",
+    "Hood"
+  ],
+  "durability": 38,
+  "armor": 6,
+  "reference_speed": 31.0
+}

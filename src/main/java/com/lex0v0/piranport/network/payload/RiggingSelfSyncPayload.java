@@ -1,9 +1,9 @@
 package com.lex0v0.piranport.network.payload;
 
 import com.lex0v0.piranport.PiranPort;
-import com.lex0v0.piranport.attachment.CruiseGear;
-import com.lex0v0.piranport.attachment.PlayerRiggingData;
-import com.lex0v0.piranport.attachment.PlayerRiggingSummary;
+import com.lex0v0.piranport.rigging.CruiseGear;
+import com.lex0v0.piranport.rigging.PlayerRiggingData;
+import com.lex0v0.piranport.rigging.PlayerRiggingSummary;
 import com.lex0v0.piranport.domain.combat.AircraftFlightState;
 import com.lex0v0.piranport.domain.combat.AircraftTacticalMode;
 import com.lex0v0.piranport.domain.combat.FireMode;
@@ -14,7 +14,7 @@ import com.lex0v0.piranport.domain.rigging.RiggingFitEvaluator;
 import com.lex0v0.piranport.domain.ship.ShipSize;
 import com.lex0v0.piranport.domain.ship.ShipStats;
 import com.lex0v0.piranport.domain.ship.ShipType;
-import com.lex0v0.piranport.item.rigging.RiggingCoreRules;
+import com.lex0v0.piranport.content.item.rigging.RiggingCoreRules;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;

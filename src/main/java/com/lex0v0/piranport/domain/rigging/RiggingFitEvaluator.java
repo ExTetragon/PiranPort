@@ -77,6 +77,10 @@ public final class RiggingFitEvaluator {
     @FunctionalInterface
     public interface ModelExceptionPolicy {
         ModelException check(ShipType shipType, ResourceLocation equipmentId);
+
+        default ModelException check(ShipDefinition ship, EquipmentDefinition equipment) {
+            return ship == null || equipment == null ? ModelException.NONE : check(ship.type(), equipment.id());
+        }
     }
 
     public static final ModelExceptionPolicy DEFAULT_EXCEPTIONS = (shipType, equipmentId) -> ModelException.NONE;
@@ -132,7 +136,7 @@ public final class RiggingFitEvaluator {
     private RiggingFitEvaluator() {}
 
     public static FitReport evaluate(ShipDefinition ship, List<SlotEntry> weapons, List<SlotEntry> equipment) {
-        return evaluate(ship, weapons, equipment, DEFAULT_EXCEPTIONS);
+        return evaluate(ship, weapons, equipment, RiggingFitExceptions.activePolicy());
     }
 
     // 判定优先级：单型号特许例外表 -> 舰种适配表（主炮向下兼容） -> 船体体型越级超重（方案 A）。
@@ -159,7 +163,7 @@ public final class RiggingFitEvaluator {
             orderedWeapons.sort(Comparator.comparingInt(SlotEntry::slot));
             for (SlotEntry entry : orderedWeapons) {
                 EquipmentDefinition def = entry.definition();
-                ModelException override = policy.check(type, def.id());
+                ModelException override = policy.check(ship, def);
                 if (override == ModelException.FORBID) {
                     unfit.put(entry.slot(), defaultForbidReason(def.category()));
                 } else {

@@ -1,0 +1,12 @@
+{
+  "order": 30,
+  "ship_type": "battleship",
+  "nationality": "i",
+  "aliases": [
+    "维托里奥·维内托",
+    "Vittorio Veneto"
+  ],
+  "durability": 38,
+  "armor": 8,
+  "reference_speed": 31.0
+}

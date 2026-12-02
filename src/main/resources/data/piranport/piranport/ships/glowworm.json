@@ -1,0 +1,12 @@
+{
+  "order": 80,
+  "ship_type": "destroyer",
+  "nationality": "e",
+  "aliases": [
+    "萤火虫",
+    "Glowworm"
+  ],
+  "durability": 10,
+  "armor": 1,
+  "reference_speed": 36.0
+}

@@ -1,0 +1,33 @@
+{
+  "order": 20,
+  "category": "main_gun",
+  "aliases": [
+    "英国双联MK.N5型6英寸高平速射炮",
+    "British Twin Mk.N5 6-inch Guns",
+    "MK.N5",
+    "MkN5",
+    "英国六英寸炮"
+  ],
+  "max_damage": 1561,
+  "gun_class": "medium_light",
+  "combat": {
+    "barrels": 2,
+    "ammo_cost_per_shot": 2,
+    "reload_ticks": 42,
+    "converge_ticks": 30,
+    "base_damage": 16.0,
+    "secondary_damage": 16.0,
+    "muzzle_speed": 3.0,
+    "gravity": 0.035,
+    "effective_range": 36.0,
+    "spread_base_deg": 0.56,
+    "spread_free_deg": 1.15,
+    "he_splash_radius": 2.2,
+    "depth_charge_water_radius": 2.2,
+    "ap_armor_ignore": 0.35,
+    "aa_proximity_radius": 3.4,
+    "durability_cost": 1,
+    "guidance": "ballistic",
+    "requires_lock": false
+  }
+}

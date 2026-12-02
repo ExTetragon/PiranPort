@@ -1,10 +1,10 @@
 package com.lex0v0.piranport.registry;
 
 import com.lex0v0.piranport.PiranPort;
-import com.lex0v0.piranport.block.FuelBarrelBlock;
-import com.lex0v0.piranport.block.ShipyardBlock;
-import com.lex0v0.piranport.block.TargetBeaconBlock;
-import com.lex0v0.piranport.block.DevelopmentFactoryBlock;
+import com.lex0v0.piranport.content.block.FuelBarrelBlock;
+import com.lex0v0.piranport.content.block.ShipyardBlock;
+import com.lex0v0.piranport.content.block.TargetBeaconBlock;
+import com.lex0v0.piranport.content.block.DevelopmentFactoryBlock;
 
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.LiquidBlock;
@@ -20,7 +20,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 // 注册实体与流体方块，对应物品交由 ModItems 注册。
 public final class ModBlocks {
     public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(PiranPort.MODID);
-    public static final DeferredBlock<com.lex0v0.piranport.block.AmmunitionFactoryBlock> AMMUNITION_FACTORY = BLOCKS.register("ammunition_factory", () -> new com.lex0v0.piranport.block.AmmunitionFactoryBlock(machine()));
+    public static final DeferredBlock<com.lex0v0.piranport.content.block.AmmunitionFactoryBlock> AMMUNITION_FACTORY = BLOCKS.register("ammunition_factory", () -> new com.lex0v0.piranport.content.block.AmmunitionFactoryBlock(machine()));
     public static final DeferredBlock<DevelopmentFactoryBlock> DEVELOPMENT_FACTORY = BLOCKS.register("development_factory", () -> new DevelopmentFactoryBlock(machine()));
     public static final DeferredBlock<ShipyardBlock> SHIPYARD = BLOCKS.register("shipyard", () -> new ShipyardBlock(machine()));
 

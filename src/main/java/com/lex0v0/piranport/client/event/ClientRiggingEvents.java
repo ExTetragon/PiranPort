@@ -1,16 +1,15 @@
 package com.lex0v0.piranport.client.event;
 
 import com.lex0v0.piranport.PiranPort;
-import com.lex0v0.piranport.attachment.CruiseGear;
-import com.lex0v0.piranport.attachment.PlayerRiggingSummary;
-import com.lex0v0.piranport.attachment.PlayerRiggingSurvivalController;
-import com.lex0v0.piranport.attachment.ShipSurfaceNavigation;
+import com.lex0v0.piranport.rigging.CruiseGear;
+import com.lex0v0.piranport.rigging.PlayerRiggingSummary;
+import com.lex0v0.piranport.rigging.PlayerRiggingSurvivalController;
+import com.lex0v0.piranport.rigging.ShipSurfaceNavigation;
 import com.lex0v0.piranport.client.ClientConfig;
 import com.lex0v0.piranport.client.ClientRiggingCache;
-import com.lex0v0.piranport.client.gui.CombatHudProjection;
-import com.lex0v0.piranport.client.gui.RiggingHudOverlay;
-import com.lex0v0.piranport.client.gui.RiggingZoomController;
-import com.lex0v0.piranport.client.gui.TacticalWheelOverlay;
+import com.lex0v0.piranport.client.gui.hud.CombatHudProjection;
+import com.lex0v0.piranport.client.gui.hud.RiggingHudOverlay;
+import com.lex0v0.piranport.client.gui.hud.TacticalWheelOverlay;
 import com.lex0v0.piranport.client.render.abyssal.AbyssalShipEntityRenderer;
 import com.lex0v0.piranport.client.render.rigging.RiggingAnimationManager;
 import com.lex0v0.piranport.domain.combat.WeaponCombatCatalog;
@@ -506,5 +505,10 @@ public final class ClientRiggingEvents {
         ClientRiggingCache.clear();
         RiggingAnimationManager.clear();
         AbyssalShipEntityRenderer.clearCache();
+        boolean integrated = (event.getConnection() != null && event.getConnection().isMemoryConnection())
+                || Minecraft.getInstance().getSingleplayerServer() != null;
+        if (!integrated) {
+            com.lex0v0.piranport.network.DataCatalogNetworking.resetClientToBuiltins();
+        }
     }
 }

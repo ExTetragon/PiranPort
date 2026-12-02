@@ -1,0 +1,15 @@
+{
+  "order": 150,
+  "category": "armor",
+  "aliases": [
+    "附加装甲（小型）",
+    "Additional Armor (Small)",
+    "小型装甲",
+    "附加装甲(小型)"
+  ],
+  "max_damage": 600,
+  "armor_class": "small",
+  "modifiers": {
+    "armor": 2.0
+  }
+}

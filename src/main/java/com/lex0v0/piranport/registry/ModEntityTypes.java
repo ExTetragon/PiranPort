@@ -1,15 +1,15 @@
 package com.lex0v0.piranport.registry;
 
 import com.lex0v0.piranport.PiranPort;
-import com.lex0v0.piranport.entity.abyssal.AbyssalCruiserEntity;
-import com.lex0v0.piranport.entity.abyssal.AbyssalLightCarrierEntity;
-import com.lex0v0.piranport.entity.abyssal.AerialTargetDummyEntity;
-import com.lex0v0.piranport.entity.abyssal.NavalTargetDummyEntity;
-import com.lex0v0.piranport.entity.aircraft.NavalAircraftEntity;
-import com.lex0v0.piranport.entity.projectile.DepthChargeEntity;
-import com.lex0v0.piranport.entity.projectile.NavalMissileEntity;
-import com.lex0v0.piranport.entity.projectile.NavalShellEntity;
-import com.lex0v0.piranport.entity.projectile.NavalTorpedoEntity;
+import com.lex0v0.piranport.content.entity.abyssal.AbyssalCruiserEntity;
+import com.lex0v0.piranport.content.entity.abyssal.AbyssalLightCarrierEntity;
+import com.lex0v0.piranport.content.entity.abyssal.AerialTargetDummyEntity;
+import com.lex0v0.piranport.content.entity.abyssal.NavalTargetDummyEntity;
+import com.lex0v0.piranport.content.entity.combat.NavalAircraftEntity;
+import com.lex0v0.piranport.content.entity.combat.DepthChargeEntity;
+import com.lex0v0.piranport.content.entity.combat.NavalMissileEntity;
+import com.lex0v0.piranport.content.entity.combat.NavalShellEntity;
+import com.lex0v0.piranport.content.entity.combat.NavalTorpedoEntity;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;

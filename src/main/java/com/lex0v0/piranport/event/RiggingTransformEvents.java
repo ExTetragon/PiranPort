@@ -2,11 +2,11 @@ package com.lex0v0.piranport.event;
 
 import com.lex0v0.piranport.Config;
 import com.lex0v0.piranport.PiranPort;
-import com.lex0v0.piranport.attachment.PlayerRiggingRules;
-import com.lex0v0.piranport.attachment.PlayerRiggingSurvivalController;
-import com.lex0v0.piranport.attachment.RiggingTransformRules;
-import com.lex0v0.piranport.effect.FlammableMobEffect;
-import com.lex0v0.piranport.entity.projectile.NavalCombatDamage;
+import com.lex0v0.piranport.rigging.PlayerRiggingRules;
+import com.lex0v0.piranport.rigging.PlayerRiggingSurvivalController;
+import com.lex0v0.piranport.rigging.RiggingTransformRules;
+import com.lex0v0.piranport.content.effect.FlammableMobEffect;
+import com.lex0v0.piranport.content.entity.combat.NavalCombatDamage;
 import com.lex0v0.piranport.registry.ModItems;
 import com.lex0v0.piranport.registry.ModMobEffects;
 import net.minecraft.server.level.ServerPlayer;

@@ -1,9 +1,9 @@
 package com.lex0v0.piranport.registry;
 
 import com.lex0v0.piranport.PiranPort;
-import com.lex0v0.piranport.item.blueprint.BlueprintContent;
-import com.lex0v0.piranport.item.rigging.RiggingIdentity;
-import com.lex0v0.piranport.item.rigging.RiggingProficiency;
+import com.lex0v0.piranport.content.item.blueprint.BlueprintContent;
+import com.lex0v0.piranport.content.item.rigging.RiggingIdentity;
+import com.lex0v0.piranport.content.item.rigging.RiggingProficiency;
 
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
@@ -26,10 +26,10 @@ public final class ModDataComponents {
                     .networkSynchronized(SimpleFluidContent.STREAM_CODEC)
                     .build());
 
-    public static final DeferredHolder<DataComponentType<?>, DataComponentType<com.lex0v0.piranport.item.equipment.EquipmentIdentity>> EQUIPMENT_IDENTITY =
-            DATA_COMPONENTS.register("equipment_identity", () -> DataComponentType.<com.lex0v0.piranport.item.equipment.EquipmentIdentity>builder()
-                    .persistent(com.lex0v0.piranport.item.equipment.EquipmentIdentity.CODEC)
-                    .networkSynchronized(com.lex0v0.piranport.item.equipment.EquipmentIdentity.STREAM_CODEC).build());
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<com.lex0v0.piranport.content.item.equipment.EquipmentIdentity>> EQUIPMENT_IDENTITY =
+            DATA_COMPONENTS.register("equipment_identity", () -> DataComponentType.<com.lex0v0.piranport.content.item.equipment.EquipmentIdentity>builder()
+                    .persistent(com.lex0v0.piranport.content.item.equipment.EquipmentIdentity.CODEC)
+                    .networkSynchronized(com.lex0v0.piranport.content.item.equipment.EquipmentIdentity.STREAM_CODEC).build());
 
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<CustomData>> DEVELOPMENT_FACTORY_STORAGE =
             DATA_COMPONENTS.register("development_factory_storage", () -> DataComponentType.<CustomData>builder().persistent(CustomData.CODEC).networkSynchronized(CustomData.STREAM_CODEC).build());

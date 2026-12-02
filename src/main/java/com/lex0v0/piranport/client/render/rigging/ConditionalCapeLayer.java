@@ -2,7 +2,7 @@ package com.lex0v0.piranport.client.render.rigging;
 
 import com.lex0v0.piranport.client.ClientConfig;
 import com.lex0v0.piranport.client.ClientRiggingCache;
-import com.lex0v0.piranport.logging.ModLog;
+import com.lex0v0.piranport.util.ModLog;
 import com.mojang.blaze3d.vertex.PoseStack;
 import java.lang.reflect.Field;
 import java.util.List;

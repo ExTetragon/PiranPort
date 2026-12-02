@@ -1,8 +1,8 @@
 package com.lex0v0.piranport.network.payload;
 
 import com.lex0v0.piranport.PiranPort;
-import com.lex0v0.piranport.attachment.CruiseGear;
-import com.lex0v0.piranport.attachment.PlayerRiggingSummary;
+import com.lex0v0.piranport.rigging.CruiseGear;
+import com.lex0v0.piranport.rigging.PlayerRiggingSummary;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;

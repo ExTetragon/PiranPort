@@ -1,0 +1,28 @@
+{
+  "values": {
+    "piranport:borscht": {
+      "effects": [
+        {
+          "effect": "minecraft:regeneration",
+          "duration_ticks": 100,
+          "amplifier": 0,
+          "probability": 1.0,
+          "transformed_only": false
+        }
+      ],
+      "transformed_bonus_heal": 2.0
+    },
+    "piranport:kvass": {
+      "effects": [
+        {
+          "effect": "minecraft:speed",
+          "duration_ticks": 160,
+          "amplifier": 0,
+          "probability": 1.0,
+          "transformed_only": true
+        }
+      ],
+      "dive_restore_ticks": 200
+    }
+  }
+}

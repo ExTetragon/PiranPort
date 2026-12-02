@@ -1,0 +1,33 @@
+{
+  "order": 60,
+  "category": "torpedo_launcher",
+  "aliases": [
+    "日本六联61厘米鱼雷",
+    "Japanese Sextuple 61 cm Torpedoes",
+    "六联610",
+    "六联鱼雷",
+    "六联61厘米鱼雷发射器"
+  ],
+  "max_damage": 1561,
+  "torpedo_use": "general",
+  "combat": {
+    "barrels": 3,
+    "ammo_cost_per_shot": 3,
+    "reload_ticks": 280,
+    "converge_ticks": 25,
+    "base_damage": 28.0,
+    "secondary_damage": 22.0,
+    "muzzle_speed": 0.85,
+    "gravity": 0.045,
+    "effective_range": 80.0,
+    "spread_base_deg": 0.25,
+    "spread_free_deg": 0.6,
+    "he_splash_radius": 2.4,
+    "depth_charge_water_radius": 0.9,
+    "ap_armor_ignore": 0.5,
+    "aa_proximity_radius": 0.9,
+    "durability_cost": 1,
+    "guidance": "acoustic",
+    "requires_lock": false
+  }
+}

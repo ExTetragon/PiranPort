@@ -33,11 +33,9 @@ public class Config {
     public static final ModConfigSpec.BooleanValue ALLOW_QUICK_REPAIR_IMMEDIATE_FLOODING_CLEAR;
     public static final ModConfigSpec.BooleanValue SHELL_TERRAIN_DESTRUCTION;
     public static final ModConfigSpec.DoubleValue PVP_DAMAGE_MULTIPLIER;
-    public static final ModConfigSpec.BooleanValue ALLOW_SECONDARY_SENTRY_IN_NORMAL_FORM;
     public static final ModConfigSpec.IntValue FLOODING_DURATION_SECONDS;
     public static final ModConfigSpec.BooleanValue ANTI_SHIP_MISSILE_TERRAIN_DESTRUCTION;
     public static final ModConfigSpec.BooleanValue ENABLE_MAWS_WARNING;
-    public static final ModConfigSpec.BooleanValue ENABLE_MK10_AUTO_INTERCEPT;
     public static final ModConfigSpec.IntValue MK10_AUTO_GUARD_COOLDOWN_TICKS;
     public static final ModConfigSpec.BooleanValue ENABLE_ABYSSAL_NATURAL_SPAWN;
     public static final ModConfigSpec.DoubleValue ABYSSAL_DAMAGE_MULTIPLIER;
@@ -174,10 +172,10 @@ public class Config {
                 .translation("piranport.configuration.quickRepairCooldownTicks")
                 .defineInRange("quickRepairCooldownTicks", 40, 10, 600);
         ALLOW_DAMAGE_CONTROL_FROM_PLAYER_INVENTORY = BUILDER
-                .comment("变身态除核心设备栏外是否允许顺延消耗舰船仓库与玩家背包中的损管；非变身态触发亦须开启此项",
-                        "Allow damage control consumption from ship cargo and player inventory after equipment slots while transformed. Also required for untransformed damage control.")
+                .comment("变身态除核心设备栏外是否允许顺延消耗舰船仓库与玩家背包中的损管；非变身态触发亦须开启此项；默认开启",
+                        "Allow damage control consumption from ship cargo and player inventory after equipment slots while transformed. Also required for untransformed damage control. Enabled by default.")
                 .translation("piranport.configuration.allowDamageControlFromPlayerInventory")
-                .define("allowDamageControlFromPlayerInventory", false);
+                .define("allowDamageControlFromPlayerInventory", true);
         ALLOW_DAMAGE_CONTROL_WHEN_UNTRANSFORMED = BUILDER
                 .comment("是否允许非变身态触发损管免死；须与允许背包损管开关同时开启，且仅消耗玩家原版背包",
                         "Allow damage control to trigger while untransformed; requires allowDamageControlFromPlayerInventory and only consumes from the player's vanilla inventory.")
@@ -204,11 +202,6 @@ public class Config {
                         "Damage multiplier applied when naval shells, torpedoes, or depth charges hit player targets.")
                 .translation("piranport.configuration.pvpDamageMultiplier")
                 .defineInRange("pvpDamageMultiplier", 0.5, 0.0, 2.0);
-        ALLOW_SECONDARY_SENTRY_IN_NORMAL_FORM = BUILDER
-                .comment("是否允许在常规变身态（未开射控）开启副炮常驻自动近防（哨戒模式）；射控态下副炮默认自动协防",
-                        "Allow secondary guns to automatically fire in non-fire-control transformed state (sentry mode). Secondary guns always assist while fire control is active.")
-                .translation("piranport.configuration.allowSecondarySentryInNormalForm")
-                .define("allowSecondarySentryInNormalForm", false);
         FLOODING_DURATION_SECONDS = BUILDER
                 .comment("鱼雷有效命中后附加「进水」减速状态的默认持续时长（秒）",
                         "Default duration in seconds of the Flooding slowness effect applied on direct or proximity torpedo hits.")
@@ -224,11 +217,6 @@ public class Config {
                         "Enable Missile Approach Warning System (MAWS) alerts for transformed players.")
                 .translation("piranport.configuration.enableMawsWarning")
                 .define("enableMawsWarning", true);
-        ENABLE_MK10_AUTO_INTERCEPT = BUILDER
-                .comment("是否允许玩家开启 MK-10 自动反导警戒开关（单个玩家默认仍处于关闭状态，须自行按 C 或按键开启）",
-                        "Allow players to enable MK-10 auto anti-missile guard (individual preference still defaults to OFF).")
-                .translation("piranport.configuration.enableMk10AutoIntercept")
-                .define("enableMk10AutoIntercept", true);
         MK10_AUTO_GUARD_COOLDOWN_TICKS = BUILDER
                 .comment("MK-10 自动反导警戒触发后的玩家级共享冷却时长（tick，20 tick = 1 秒）；配置重载不影响已开始的冷却",
                         "Player-wide shared cooldown in ticks after MK-10 auto anti-missile guard fires (20 ticks = 1 second). Reloading does not reset active cooldowns.")

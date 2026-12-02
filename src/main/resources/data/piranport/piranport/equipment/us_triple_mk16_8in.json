@@ -1,0 +1,33 @@
+{
+  "order": 30,
+  "category": "main_gun",
+  "aliases": [
+    "MK.16三联8英寸自动炮",
+    "Triple Mk.16 8-inch Automatic Guns",
+    "MK16",
+    "德梅因炮",
+    "三联八英寸炮"
+  ],
+  "max_damage": 1561,
+  "gun_class": "medium_heavy",
+  "combat": {
+    "barrels": 3,
+    "ammo_cost_per_shot": 3,
+    "reload_ticks": 56,
+    "converge_ticks": 30,
+    "base_damage": 23.0,
+    "secondary_damage": 23.0,
+    "muzzle_speed": 2.8,
+    "gravity": 0.04,
+    "effective_range": 44.0,
+    "spread_base_deg": 0.46,
+    "spread_free_deg": 0.95,
+    "he_splash_radius": 2.6,
+    "depth_charge_water_radius": 2.6,
+    "ap_armor_ignore": 0.45,
+    "aa_proximity_radius": 3.0,
+    "durability_cost": 1,
+    "guidance": "ballistic",
+    "requires_lock": false
+  }
+}

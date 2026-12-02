@@ -5,6 +5,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.lex0v0.piranport.PiranPort;
+import com.lex0v0.piranport.domain.combat.AircraftRole;
 import com.lex0v0.piranport.domain.equipment.EquipmentCategory;
 import com.lex0v0.piranport.domain.equipment.EquipmentDefinition;
 import com.lex0v0.piranport.domain.equipment.EquipmentDefinitions;
@@ -12,7 +13,7 @@ import com.lex0v0.piranport.domain.rigging.RiggingMountLayout;
 import com.lex0v0.piranport.domain.ship.ShipDefinitions;
 import com.lex0v0.piranport.domain.ship.ShipSize;
 import com.lex0v0.piranport.domain.ship.ShipType;
-import com.lex0v0.piranport.logging.ModLog;
+import com.lex0v0.piranport.util.ModLog;
 import java.io.BufferedReader;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -151,6 +152,34 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
         return this.catalog.characters().get(shipId);
     }
 
+    // 解析在空舰载机外观：敌我隔离（敌对走 hostileModels -> hostileRoles -> 默认，友方走 models -> roles -> 默认）。
+    public AircraftVisualDef resolveAircraft(@Nullable ResourceLocation equipmentId, AircraftRole role, boolean hostile) {
+        return resolveAircraft(this.catalog, equipmentId, role, hostile);
+    }
+
+    public static AircraftVisualDef resolveAircraft(VisualCatalog catalog, @Nullable ResourceLocation equipmentId,
+                                                    AircraftRole role, boolean hostile) {
+        AircraftRole safeRole = role == null ? AircraftRole.FIGHTER : role;
+        if (catalog != null) {
+            if (hostile) {
+                if (equipmentId != null) {
+                    AircraftVisualDef byModel = catalog.hostileAircraftModels().get(equipmentId);
+                    if (byModel != null) return byModel;
+                }
+                AircraftVisualDef byRole = catalog.hostileAircraftRoles().get(safeRole);
+                if (byRole != null) return byRole;
+            } else {
+                if (equipmentId != null) {
+                    AircraftVisualDef byModel = catalog.aircraftModels().get(equipmentId);
+                    if (byModel != null) return byModel;
+                }
+                AircraftVisualDef byRole = catalog.aircraftRoles().get(safeRole);
+                if (byRole != null) return byRole;
+            }
+        }
+        return AircraftVisualDef.defaultFor(safeRole, hostile);
+    }
+
     public @Nullable ModelResourceLocation resolveWeaponModel(@Nullable ResourceLocation equipmentModelId) {
         return resolveAvailableWeaponModel(equipmentModelId, mrl -> true);
     }
@@ -212,6 +241,12 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
         Map<EquipmentCategory, ResourceLocation> weaponCategories = new EnumMap<>(EquipmentCategory.class);
         weaponCategories.putAll(defaults.weaponCategories());
         Map<ResourceLocation, CharacterVisualDef> characters = new HashMap<>(defaults.characters());
+        Map<ResourceLocation, AircraftVisualDef> aircraftModels = new HashMap<>(defaults.aircraftModels());
+        Map<AircraftRole, AircraftVisualDef> aircraftRoles = new EnumMap<>(AircraftRole.class);
+        aircraftRoles.putAll(defaults.aircraftRoles());
+        Map<ResourceLocation, AircraftVisualDef> hostileAircraftModels = new HashMap<>(defaults.hostileAircraftModels());
+        Map<AircraftRole, AircraftVisualDef> hostileAircraftRoles = new EnumMap<>(AircraftRole.class);
+        hostileAircraftRoles.putAll(defaults.hostileAircraftRoles());
 
         List<JsonObject> hullLayers = new ArrayList<>();
         for (Resource resource : resources) {
@@ -222,6 +257,7 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
                 if (hulls != null) hullLayers.add(hulls);
                 parseWeapons(root, weaponModels, weaponCategories);
                 parseCharacters(root, characters);
+                parseAircraft(root, aircraftModels, aircraftRoles, hostileAircraftModels, hostileAircraftRoles);
             } catch (Exception ex) {
                 ModLog.warn(ModLog.Event.RIGGING_RENDER, "Failed to parse {}: {}", VISUALS_FILE, ex.getMessage());
             }
@@ -242,7 +278,62 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
                 Collections.unmodifiableMap(shipSizes),
                 Map.copyOf(weaponModels),
                 Collections.unmodifiableMap(weaponCategories),
-                Map.copyOf(characters));
+                Map.copyOf(characters),
+                Map.copyOf(aircraftModels),
+                Collections.unmodifiableMap(aircraftRoles),
+                Map.copyOf(hostileAircraftModels),
+                Collections.unmodifiableMap(hostileAircraftRoles));
+    }
+
+    // 供零启动单元测试直接从 JSON 层解析 VisualCatalog（与资源包叠加语义完全一致）。
+    public static VisualCatalog parseCatalogLayers(List<JsonObject> roots) {
+        VisualCatalog defaults = VisualCatalog.builtinDefaults();
+        if (roots == null || roots.isEmpty()) return defaults;
+        Map<ResourceLocation, HullVisualDef> ships = new HashMap<>(defaults.ships());
+        Map<ShipType, HullVisualDef> shipTypes = new EnumMap<>(ShipType.class);
+        shipTypes.putAll(defaults.shipTypes());
+        Map<ShipSize, HullVisualDef> shipSizes = new EnumMap<>(ShipSize.class);
+        shipSizes.putAll(defaults.shipSizes());
+        Map<ResourceLocation, ResourceLocation> weaponModels = new HashMap<>(defaults.weaponModels());
+        Map<EquipmentCategory, ResourceLocation> weaponCategories = new EnumMap<>(EquipmentCategory.class);
+        weaponCategories.putAll(defaults.weaponCategories());
+        Map<ResourceLocation, CharacterVisualDef> characters = new HashMap<>(defaults.characters());
+        Map<ResourceLocation, AircraftVisualDef> aircraftModels = new HashMap<>(defaults.aircraftModels());
+        Map<AircraftRole, AircraftVisualDef> aircraftRoles = new EnumMap<>(AircraftRole.class);
+        aircraftRoles.putAll(defaults.aircraftRoles());
+        Map<ResourceLocation, AircraftVisualDef> hostileAircraftModels = new HashMap<>(defaults.hostileAircraftModels());
+        Map<AircraftRole, AircraftVisualDef> hostileAircraftRoles = new EnumMap<>(AircraftRole.class);
+        hostileAircraftRoles.putAll(defaults.hostileAircraftRoles());
+
+        List<JsonObject> hullLayers = new ArrayList<>();
+        for (JsonObject root : roots) {
+            if (root == null) continue;
+            JsonObject hulls = GsonHelper.getAsJsonObject(root, "hulls", null);
+            if (hulls != null) hullLayers.add(hulls);
+            parseWeapons(root, weaponModels, weaponCategories);
+            parseCharacters(root, characters);
+            parseAircraft(root, aircraftModels, aircraftRoles, hostileAircraftModels, hostileAircraftRoles);
+        }
+        for (JsonObject hulls : hullLayers) mergeHullSection(hulls, "sizes", shipSizes,
+                id -> parseEnum(ShipSize.class, id), HullVisualDef::defaultForSize);
+        for (JsonObject hulls : hullLayers) mergeHullSection(hulls, "types", shipTypes,
+                id -> parseEnum(ShipType.class, id), type -> shipSizes.get(type.size()));
+        for (JsonObject hulls : hullLayers) mergeHullSection(hulls, "ships", ships,
+                ResourceLocation::tryParse, id -> {
+                    var ship = ShipDefinitions.byId(id);
+                    return ship == null ? null : shipTypes.getOrDefault(ship.type(), shipSizes.get(ship.type().size()));
+                });
+        return new VisualCatalog(
+                Map.copyOf(ships),
+                Collections.unmodifiableMap(shipTypes),
+                Collections.unmodifiableMap(shipSizes),
+                Map.copyOf(weaponModels),
+                Collections.unmodifiableMap(weaponCategories),
+                Map.copyOf(characters),
+                Map.copyOf(aircraftModels),
+                Collections.unmodifiableMap(aircraftRoles),
+                Map.copyOf(hostileAircraftModels),
+                Collections.unmodifiableMap(hostileAircraftRoles));
     }
 
     @Override
@@ -373,6 +464,89 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
         }
     }
 
+    private static void parseAircraft(JsonObject root,
+                                      Map<ResourceLocation, AircraftVisualDef> models,
+                                      Map<AircraftRole, AircraftVisualDef> roles,
+                                      Map<ResourceLocation, AircraftVisualDef> hostileModels,
+                                      Map<AircraftRole, AircraftVisualDef> hostileRoles) {
+        JsonObject aircraft = GsonHelper.getAsJsonObject(root, "aircraft", null);
+        if (aircraft == null) return;
+        mergeAircraftRoles(aircraft, "roles", roles, false);
+        mergeAircraftRoles(aircraft, "hostileRoles", hostileRoles, true);
+        mergeAircraftModels(aircraft, "models", models, roles, false);
+        mergeAircraftModels(aircraft, "hostileModels", hostileModels, hostileRoles, true);
+    }
+
+    private static void mergeAircraftRoles(JsonObject parent, String section,
+                                           Map<AircraftRole, AircraftVisualDef> target, boolean hostile) {
+        JsonObject obj = GsonHelper.getAsJsonObject(parent, section, null);
+        if (obj == null) return;
+        for (var entry : obj.entrySet()) {
+            AircraftRole role = parseEnum(AircraftRole.class, entry.getKey());
+            if (role == null || !entry.getValue().isJsonObject()) continue;
+            AircraftVisualDef base = target.getOrDefault(role, AircraftVisualDef.defaultFor(role, hostile));
+            target.put(role, parseAircraftVisualDef(entry.getValue().getAsJsonObject(), base));
+        }
+    }
+
+    private static void mergeAircraftModels(JsonObject parent, String section,
+                                            Map<ResourceLocation, AircraftVisualDef> target,
+                                            Map<AircraftRole, AircraftVisualDef> roleDefaults,
+                                            boolean hostile) {
+        JsonObject obj = GsonHelper.getAsJsonObject(parent, section, null);
+        if (obj == null) return;
+        for (var entry : obj.entrySet()) {
+            ResourceLocation equipId = ResourceLocation.tryParse(entry.getKey());
+            if (equipId == null || !entry.getValue().isJsonObject()) continue;
+            JsonObject defObj = entry.getValue().getAsJsonObject();
+            AircraftRole roleHint = defObj.has("role") ? parseEnum(AircraftRole.class, GsonHelper.getAsString(defObj, "role")) : null;
+            if (roleHint == null) {
+                roleHint = com.lex0v0.piranport.domain.combat.AircraftCombatCatalog.find(equipId)
+                        .map(com.lex0v0.piranport.domain.combat.AircraftCombatSpec::role)
+                        .orElse(AircraftRole.FIGHTER);
+            }
+            AircraftVisualDef base = target.getOrDefault(equipId,
+                    roleDefaults.getOrDefault(roleHint, AircraftVisualDef.defaultFor(roleHint, hostile)));
+            target.put(equipId, parseAircraftVisualDef(defObj, base));
+        }
+    }
+
+    private static AircraftVisualDef parseAircraftVisualDef(JsonObject obj, AircraftVisualDef base) {
+        float wingSpan = Math.clamp(GsonHelper.getAsFloat(obj, "wingSpan", base.wingSpan()), 0.35F, 3.0F);
+        float bodyLength = Math.clamp(GsonHelper.getAsFloat(obj, "bodyLength", base.bodyLength()), 0.30F, 2.5F);
+        int bodyColor = parseArgbColor(obj.get("bodyColor"), base.bodyColor());
+        int wingColor = parseArgbColor(obj.get("wingColor"), base.wingColor());
+        int accentColor = parseArgbColor(obj.get("accentColor"), base.accentColor());
+        float[] wingmanOffset = parseVec3(obj, "wingmanOffset",
+                base.wingmanOffsetX(), base.wingmanOffsetY(), base.wingmanOffsetZ());
+        float wingmanScale = Math.clamp(GsonHelper.getAsFloat(obj, "wingmanScale", base.wingmanScale()), 0.35F, 1.5F);
+        ResourceLocation model = obj.has("model") ? parsePrimitiveLoc(obj.get("model")) : base.model();
+        return new AircraftVisualDef(wingSpan, bodyLength, bodyColor, wingColor, accentColor,
+                wingmanOffset[0], wingmanOffset[1], wingmanOffset[2], wingmanScale, model);
+    }
+
+    private static int parseArgbColor(@Nullable JsonElement el, int fallback) {
+        if (el == null || !el.isJsonPrimitive()) return fallback;
+        var prim = el.getAsJsonPrimitive();
+        if (prim.isNumber()) return prim.getAsInt();
+        if (prim.isString()) {
+            String raw = prim.getAsString().trim();
+            if (raw.startsWith("#")) raw = raw.substring(1);
+            else if (raw.startsWith("0x") || raw.startsWith("0X")) raw = raw.substring(2);
+            try {
+                if (raw.length() == 6) {
+                    return 0xFF000000 | Integer.parseInt(raw, 16);
+                }
+                if (raw.length() == 8) {
+                    return (int) Long.parseLong(raw, 16);
+                }
+            } catch (NumberFormatException ignored) {
+                return fallback;
+            }
+        }
+        return fallback;
+    }
+
     private static float[] parseVec3(JsonObject obj, String key, float defX, float defY, float defZ) {
         if (!obj.has(key) || !obj.get(key).isJsonArray()) {
             return new float[] {defX, defY, defZ};
@@ -472,24 +646,84 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
         }
     }
 
+    public record AircraftVisualDef(
+            float wingSpan,
+            float bodyLength,
+            int bodyColor,
+            int wingColor,
+            int accentColor,
+            float wingmanOffsetX,
+            float wingmanOffsetY,
+            float wingmanOffsetZ,
+            float wingmanScale,
+            @Nullable ResourceLocation model) {
+
+        public static AircraftVisualDef defaultFor(AircraftRole role, boolean hostile) {
+            AircraftRole safeRole = role == null ? AircraftRole.FIGHTER : role;
+            float span = switch (safeRole) {
+                case BOMBER -> 1.15F;
+                case TORPEDO_BOMBER -> 0.98F;
+                case RECONNAISSANCE -> 0.92F;
+                case FIGHTER -> 0.82F;
+            };
+            float length = safeRole == AircraftRole.BOMBER ? 0.78F : 0.68F;
+            int bodyColor = hostile
+                    ? (safeRole == AircraftRole.FIGHTER ? 0xFF2E2738 : 0xFF3A1E2A)
+                    : switch (safeRole) {
+                        case FIGHTER -> 0xFF4C6886;
+                        case BOMBER -> 0xFF566B53;
+                        case TORPEDO_BOMBER -> 0xFF3E5F74;
+                        case RECONNAISSANCE -> 0xFF456D65;
+                    };
+            int wingColor = hostile
+                    ? (safeRole == AircraftRole.FIGHTER ? 0xFF4B375C : 0xFF5D2638)
+                    : switch (safeRole) {
+                        case FIGHTER -> 0xFF7B9AB8;
+                        case BOMBER -> 0xFF798F73;
+                        case TORPEDO_BOMBER -> 0xFF618AA4;
+                        case RECONNAISSANCE -> 0xFF70A298;
+                    };
+            int accentColor = hostile ? 0xFFE6485A : switch (safeRole) {
+                case FIGHTER -> 0xFF5CE1FF;
+                case BOMBER -> 0xFFFFB64D;
+                case TORPEDO_BOMBER -> 0xFF49E0B8;
+                case RECONNAISSANCE -> 0xFF8CFF9E;
+            };
+            return new AircraftVisualDef(span, length, bodyColor, wingColor, accentColor,
+                    1.35F, 0.12F, -1.15F, 0.88F, null);
+        }
+    }
+
     public record VisualCatalog(
             Map<ResourceLocation, HullVisualDef> ships,
             Map<ShipType, HullVisualDef> shipTypes,
             Map<ShipSize, HullVisualDef> shipSizes,
             Map<ResourceLocation, ResourceLocation> weaponModels,
             Map<EquipmentCategory, ResourceLocation> weaponCategories,
-            Map<ResourceLocation, CharacterVisualDef> characters) {
+            Map<ResourceLocation, CharacterVisualDef> characters,
+            Map<ResourceLocation, AircraftVisualDef> aircraftModels,
+            Map<AircraftRole, AircraftVisualDef> aircraftRoles,
+            Map<ResourceLocation, AircraftVisualDef> hostileAircraftModels,
+            Map<AircraftRole, AircraftVisualDef> hostileAircraftRoles) {
 
         public static VisualCatalog builtinDefaults() {
             Map<ShipSize, HullVisualDef> sizes = new EnumMap<>(ShipSize.class);
             for (ShipSize size : ShipSize.values()) {
                 sizes.put(size, HullVisualDef.defaultForSize(size));
             }
+            Map<AircraftRole, AircraftVisualDef> friendlyRoles = new EnumMap<>(AircraftRole.class);
+            Map<AircraftRole, AircraftVisualDef> enemyRoles = new EnumMap<>(AircraftRole.class);
+            for (AircraftRole role : AircraftRole.values()) {
+                friendlyRoles.put(role, AircraftVisualDef.defaultFor(role, false));
+                enemyRoles.put(role, AircraftVisualDef.defaultFor(role, true));
+            }
 
             Map<ResourceLocation, ResourceLocation> models = Map.of(
                     ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "italian_triple_381mm"), WEAPON_ITALIAN_381);
             return new VisualCatalog(Map.of(), Map.of(), Collections.unmodifiableMap(sizes),
-                    models, BUILTIN_WEAPON_CATEGORIES, Map.of());
+                    models, BUILTIN_WEAPON_CATEGORIES, Map.of(),
+                    Map.of(), Collections.unmodifiableMap(friendlyRoles),
+                    Map.of(), Collections.unmodifiableMap(enemyRoles));
         }
 
         public Set<ResourceLocation> allWeaponModelIds() {

@@ -1,7 +1,7 @@
 package com.lex0v0.piranport.event;
 
 import com.lex0v0.piranport.PiranPort;
-import com.lex0v0.piranport.item.EquipmentItem;
+import com.lex0v0.piranport.content.item.EquipmentItem;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.AnvilUpdateEvent;

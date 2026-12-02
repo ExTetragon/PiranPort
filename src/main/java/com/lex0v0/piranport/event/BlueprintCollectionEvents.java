@@ -1,8 +1,8 @@
 package com.lex0v0.piranport.event;
 
-import com.lex0v0.piranport.logging.ModLog;
+import com.lex0v0.piranport.util.ModLog;
 import com.lex0v0.piranport.PiranPort;
-import com.lex0v0.piranport.item.blueprint.BlueprintRules;
+import com.lex0v0.piranport.content.item.blueprint.BlueprintRules;
 import net.minecraft.advancements.CriteriaTriggers;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.SubscribeEvent;

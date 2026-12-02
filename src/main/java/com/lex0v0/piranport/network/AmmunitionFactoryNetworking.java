@@ -1,8 +1,8 @@
 package com.lex0v0.piranport.network;
 
 import com.lex0v0.piranport.PiranPort;
-import com.lex0v0.piranport.menu.AmmunitionFactoryMenu;
-import com.lex0v0.piranport.menu.CargoBridgeHost;
+import com.lex0v0.piranport.content.menu.AmmunitionFactoryMenu;
+import com.lex0v0.piranport.content.menu.CargoBridgeHost;
 import com.lex0v0.piranport.network.payload.AmmunitionFactoryActionPayload;
 import com.lex0v0.piranport.network.payload.AmmunitionFactorySyncPayload;
 import net.minecraft.nbt.CompoundTag;
@@ -11,8 +11,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
-// 弹药生产线独立通道：复用 CargoBridgeHost 布局版本确认契约，不污染舰装协议。
-@EventBusSubscriber(modid = PiranPort.MODID)
+// 弹药生产线独立通道（由 PiranPort 在 Mod 总线显式注册）：复用 CargoBridgeHost 布局版本确认契约，不污染舰装协议。
 public final class AmmunitionFactoryNetworking {
     public static final String PROTOCOL_VERSION = "2";
     private AmmunitionFactoryNetworking() {}

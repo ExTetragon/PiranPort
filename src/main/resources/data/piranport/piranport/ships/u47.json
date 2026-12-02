@@ -1,0 +1,11 @@
+{
+  "order": 100,
+  "ship_type": "submarine",
+  "nationality": "g",
+  "aliases": [
+    "U-47"
+  ],
+  "durability": 10,
+  "armor": 1,
+  "reference_speed": 18.0
+}

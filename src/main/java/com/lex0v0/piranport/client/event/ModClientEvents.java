@@ -2,21 +2,21 @@ package com.lex0v0.piranport.client.event;
 
 import com.lex0v0.piranport.client.ClientConfig;
 import com.lex0v0.piranport.client.ClientRiggingCache;
-import com.lex0v0.piranport.client.gui.CombatHudProjection;
-import com.lex0v0.piranport.client.gui.RiggingHudOverlay;
-import com.lex0v0.piranport.client.gui.TacticalWheelOverlay;
-import com.lex0v0.piranport.client.gui.screens.DevelopmentFactoryScreen;
-import com.lex0v0.piranport.client.gui.screens.RiggingScreen;
-import com.lex0v0.piranport.client.gui.screens.ShipyardScreen;
-import com.lex0v0.piranport.client.gui.screens.TargetBeaconScreen;
-import com.lex0v0.piranport.client.renderer.TargetBeaconBlockEntityRenderer;
+import com.lex0v0.piranport.client.gui.hud.CombatHudProjection;
+import com.lex0v0.piranport.client.gui.hud.RiggingHudOverlay;
+import com.lex0v0.piranport.client.gui.hud.TacticalWheelOverlay;
+import com.lex0v0.piranport.client.gui.screen.DevelopmentFactoryScreen;
+import com.lex0v0.piranport.client.gui.screen.RiggingScreen;
+import com.lex0v0.piranport.client.gui.screen.ShipyardScreen;
+import com.lex0v0.piranport.client.gui.screen.TargetBeaconScreen;
+import com.lex0v0.piranport.client.render.blockentity.TargetBeaconBlockEntityRenderer;
 import com.lex0v0.piranport.domain.abyssal.TargetBeaconConfig;
 import com.lex0v0.piranport.client.render.abyssal.AbyssalShipEntityRenderer;
 import com.lex0v0.piranport.client.render.abyssal.AerialTargetDummyRenderer;
-import com.lex0v0.piranport.client.render.projectile.DepthChargeRenderer;
-import com.lex0v0.piranport.client.render.projectile.NavalMissileRenderer;
-import com.lex0v0.piranport.client.render.projectile.NavalShellRenderer;
-import com.lex0v0.piranport.client.render.projectile.NavalTorpedoRenderer;
+import com.lex0v0.piranport.client.render.combat.DepthChargeRenderer;
+import com.lex0v0.piranport.client.render.combat.NavalMissileRenderer;
+import com.lex0v0.piranport.client.render.combat.NavalShellRenderer;
+import com.lex0v0.piranport.client.render.combat.NavalTorpedoRenderer;
 import com.lex0v0.piranport.client.render.rigging.ConditionalCapeLayer;
 import com.lex0v0.piranport.client.render.rigging.ConditionalHeldItemLayer;
 import com.lex0v0.piranport.client.render.rigging.PlayerRiggingRenderLayer;
@@ -24,17 +24,14 @@ import com.lex0v0.piranport.client.render.rigging.RiggingAnimationManager;
 import com.lex0v0.piranport.client.render.rigging.RiggingAssetRegistry;
 
 import com.lex0v0.piranport.PiranPort;
+import com.lex0v0.piranport.client.render.item.DynamicIdentityItemModel;
 import com.lex0v0.piranport.registry.ModEntityTypes;
 import com.lex0v0.piranport.registry.ModFluids;
-import com.lex0v0.piranport.registry.ModItems;
-import com.lex0v0.piranport.item.rigging.RiggingCoreRules;
-import com.lex0v0.piranport.domain.ship.ShipDefinitions;
 import com.mojang.blaze3d.platform.InputConstants;
 import java.util.List;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
-import net.minecraft.client.renderer.item.ItemProperties;
 import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.client.resources.model.ModelResourceLocation;
 import net.minecraft.core.particles.ParticleTypes;
@@ -61,8 +58,7 @@ import net.neoforged.neoforge.client.settings.KeyModifier;
 import com.lex0v0.piranport.registry.ModMenus;
 import org.lwjgl.glfw.GLFW;
 
-// 仅在客户端注册流体外观、核心身份模型属性、界面与按键绑定。
-@EventBusSubscriber(modid = PiranPort.MODID, value = Dist.CLIENT)
+// 仅在客户端 Mod 总线（由 PiranPortClient 显式注册）挂接流体外观、动态模型烘焙、界面与按键绑定。
 public final class ModClientEvents {
     // 终极极简 5 键单分类注册：G 舰装、R 射控（短按）/ 变身与解除变身（长按）、Tab 战术轮盘、中键锁定、Left Shift 潜艇下潜（独立可改绑）。
     public static final KeyMapping OPEN_RIGGING_KEY = new KeyMapping(
@@ -115,7 +111,7 @@ public final class ModClientEvents {
     @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerBlockEntityRenderer(com.lex0v0.piranport.registry.ModBlockEntities.FUEL_BARREL.get(),
-                context -> new com.lex0v0.piranport.client.renderer.FuelBarrelRenderer());
+                context -> new com.lex0v0.piranport.client.render.blockentity.FuelBarrelRenderer());
         event.registerBlockEntityRenderer(com.lex0v0.piranport.registry.ModBlockEntities.TARGET_BEACON.get(),
                 TargetBeaconBlockEntityRenderer::new);
         event.registerEntityRenderer(ModEntityTypes.NAVAL_SHELL.get(), NavalShellRenderer::new);
@@ -127,7 +123,7 @@ public final class ModClientEvents {
         event.registerEntityRenderer(ModEntityTypes.ABYSSAL_CRUISER.get(), AbyssalShipEntityRenderer::abyssalCruiser);
         event.registerEntityRenderer(ModEntityTypes.ABYSSAL_LIGHT_CARRIER.get(), AbyssalShipEntityRenderer::abyssalLightCarrier);
         event.registerEntityRenderer(ModEntityTypes.NAVAL_AIRCRAFT.get(),
-                com.lex0v0.piranport.client.render.aircraft.NavalAircraftRenderer::new);
+                com.lex0v0.piranport.client.render.combat.NavalAircraftRenderer::new);
     }
 
     @SubscribeEvent
@@ -153,11 +149,19 @@ public final class ModClientEvents {
         for (ResourceLocation modelId : RiggingAssetRegistry.INSTANCE.collectWeaponModelsForBaking(resourceManager)) {
             event.register(ModelResourceLocation.standalone(modelId));
         }
+        for (ResourceLocation modelId : DynamicIdentityItemModel.collectItemModelsForBaking(resourceManager)) {
+            event.register(ModelResourceLocation.standalone(modelId));
+        }
+    }
+
+    @SubscribeEvent
+    public static void onModifyBakingResult(ModelEvent.ModifyBakingResult event) {
+        DynamicIdentityItemModel.wrapBakedModels(event.getModels());
     }
     @SubscribeEvent public static void registerScreens(RegisterMenuScreensEvent event) {
         event.register(ModMenus.SHIPYARD.get(), ShipyardScreen::new);
         event.register(ModMenus.DEVELOPMENT_FACTORY.get(), DevelopmentFactoryScreen::new);
-        event.register(ModMenus.AMMUNITION_FACTORY.get(), com.lex0v0.piranport.client.gui.screens.AmmunitionFactoryScreen::new);
+        event.register(ModMenus.AMMUNITION_FACTORY.get(), com.lex0v0.piranport.client.gui.screen.AmmunitionFactoryScreen::new);
         event.register(ModMenus.RIGGING.get(), RiggingScreen::new);
         event.register(ModMenus.TARGET_BEACON.get(), TargetBeaconScreen::new);
     }
@@ -183,16 +187,6 @@ public final class ModClientEvents {
     @SubscribeEvent
     public static void setup(FMLClientSetupEvent event) {
         event.enqueueWork(() -> {
-            for (var ship : ShipDefinitions.ALL) {
-                ItemProperties.register(ModItems.RIGGING_CORE.get(),
-                        ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "ship/" + ship.id().getPath()),
-                        (stack, level, entity, seed) -> RiggingCoreRules.definition(stack).filter(value -> value.id().equals(ship.id())).isPresent() ? 1.0F : 0.0F);
-            }
-            for (var model : com.lex0v0.piranport.domain.equipment.EquipmentDefinitions.ALL) {
-                ItemProperties.register(ModItems.equipment(model.category()), model.id().withPath("equipment/" + model.id().getPath()),
-                        (stack, level, entity, seed) -> com.lex0v0.piranport.item.equipment.EquipmentRules.definition(stack)
-                                .filter(value -> value.id().equals(model.id())).isPresent() ? 1.0F : 0.0F);
-            }
             ItemBlockRenderTypes.setRenderLayer(ModFluids.CRUDE_OIL.get(), RenderType.translucent());
             ItemBlockRenderTypes.setRenderLayer(ModFluids.FLOWING_CRUDE_OIL.get(), RenderType.translucent());
             ItemBlockRenderTypes.setRenderLayer(ModFluids.FUEL_OIL.get(), RenderType.translucent());

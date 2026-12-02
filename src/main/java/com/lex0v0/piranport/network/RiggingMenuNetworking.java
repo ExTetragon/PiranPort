@@ -2,7 +2,7 @@ package com.lex0v0.piranport.network;
 
 import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.client.ClientRiggingCache;
-import com.lex0v0.piranport.menu.RiggingMenu;
+import com.lex0v0.piranport.content.menu.RiggingMenu;
 import com.lex0v0.piranport.network.payload.OpenRiggingMenuPayload;
 import com.lex0v0.piranport.network.payload.RiggingMenuActionPayload;
 import com.lex0v0.piranport.network.payload.RiggingMenuStatePayload;
@@ -12,8 +12,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
-// 舰装界面菜单载荷注册与分发：通用路径不依赖客户端界面类，收到换核世代更新立即回发确认。
-@EventBusSubscriber(modid = PiranPort.MODID)
+// 舰装界面菜单载荷注册与分发（由 PiranPort 在 Mod 总线显式注册）：通用路径不依赖客户端界面类，收到换核世代更新立即回发确认。
 public final class RiggingMenuNetworking {
     private RiggingMenuNetworking() {}
 

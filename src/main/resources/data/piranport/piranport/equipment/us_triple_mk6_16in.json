@@ -1,0 +1,33 @@
+{
+  "order": 40,
+  "category": "main_gun",
+  "aliases": [
+    "美国三联16英寸炮(MK6)",
+    "US Triple Mk.6 16-inch Guns",
+    "MK6",
+    "MK.6",
+    "三联16英寸炮"
+  ],
+  "max_damage": 2031,
+  "gun_class": "large",
+  "combat": {
+    "barrels": 3,
+    "ammo_cost_per_shot": 3,
+    "reload_ticks": 116,
+    "converge_ticks": 50,
+    "base_damage": 35.0,
+    "secondary_damage": 35.0,
+    "muzzle_speed": 2.6,
+    "gravity": 0.045,
+    "effective_range": 64.0,
+    "spread_base_deg": 0.31,
+    "spread_free_deg": 0.65,
+    "he_splash_radius": 3.2,
+    "depth_charge_water_radius": 3.2,
+    "ap_armor_ignore": 0.55,
+    "aa_proximity_radius": 3.2,
+    "durability_cost": 1,
+    "guidance": "ballistic",
+    "requires_lock": false
+  }
+}

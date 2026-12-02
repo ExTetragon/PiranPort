@@ -39,13 +39,11 @@
   "piranport.configuration.equipment.tooltip": "Broken equipment retention and inventory quick-repair/damage-control consumption switches.",
   "piranport.configuration.combat": "Artillery & Combat",
   "piranport.configuration.combat.title": "Artillery & Combat Configs",
-  "piranport.configuration.combat.tooltip": "Shell terrain destruction, PVP damage scaling, and normal-form secondary auto-defense settings.",
+  "piranport.configuration.combat.tooltip": "Shell terrain destruction, PVP damage scaling, and global missile combat settings.",
   "piranport.configuration.shellTerrainDestruction": "Shell Terrain Destruction",
   "piranport.configuration.shellTerrainDestruction.tooltip": "Allow HE shells and depth charges to break terrain blocks. Disabled by default to prevent griefing.",
   "piranport.configuration.pvpDamageMultiplier": "PVP Damage Multiplier",
   "piranport.configuration.pvpDamageMultiplier.tooltip": "Damage multiplier applied when naval shells or depth charges hit player targets.",
-  "piranport.configuration.allowSecondarySentryInNormalForm": "Normal-Form Secondary Auto-Defense (Sentry)",
-  "piranport.configuration.allowSecondarySentryInNormalForm.tooltip": "Allow secondary guns to automatically fire in non-fire-control transformed form. Secondary guns always assist in fire control.",
   "piranport.configuration.debugLogging": "Debug Logging",
   "piranport.configuration.debugLogging.tooltip": "Enable extra PiranPort debug logs for actual state changes. Frequent operations are summarized about every 5 seconds. Other mods' logging levels are unchanged.",
   "piranport.configuration.fuelBarrelCapacity": "Fuel Barrel Capacity (mB)",
@@ -756,8 +754,6 @@
   "piranport.configuration.antiShipMissileTerrainDestruction.tooltip": "Allow anti-ship missiles to break blocks on impact (intercepted missiles never break blocks). Disabled by default.",
   "piranport.configuration.enableMawsWarning": "Enable MAWS Incoming Alert",
   "piranport.configuration.enableMawsWarning.tooltip": "Enable Missile Approach Warning System alerts for transformed players.",
-  "piranport.configuration.enableMk10AutoIntercept": "Allow MK-10 Auto Anti-Missile Guard",
-  "piranport.configuration.enableMk10AutoIntercept.tooltip": "Server-side allowance for MK-10 auto anti-missile guard (individual preference still defaults to OFF).",
   "piranport.configuration.mk10AutoGuardCooldownTicks": "MK-10 Auto-Guard Cooldown (Ticks)",
   "piranport.configuration.mk10AutoGuardCooldownTicks.tooltip": "Player-wide cooldown in ticks after MK-10 auto-intercept fires.",
   "piranport.configuration.showMawsHudAlert": "Show MAWS HUD Alert",
@@ -842,5 +838,7 @@
   "gui.piranport.tactical_wheel.fc_secondary_off": "Secondary AA: OFF",
   "hud.piranport.rigging.holding_transform": "Hold to Transform...",
   "hud.piranport.rigging.holding_detransform": "Hold to Detransform...",
-  "message.piranport.rigging.hold_to_transform": "Hold [%s] to transform rigging"
+  "message.piranport.rigging.hold_to_transform": "Hold [%s] to transform rigging",
+  "message.piranport.fuel_barrel.refueled": "Refueled rigging core +%s mB (%s / %s mB)",
+  "message.piranport.fuel_barrel.core_full": "Equipped rigging core fuel tank is already full"
 }

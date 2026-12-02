@@ -1,0 +1,12 @@
+{
+  "order": 70,
+  "ship_type": "light_cruiser",
+  "nationality": "c",
+  "aliases": [
+    "逸仙",
+    "Yat Sen"
+  ],
+  "durability": 10,
+  "armor": 2,
+  "reference_speed": 20.0
+}

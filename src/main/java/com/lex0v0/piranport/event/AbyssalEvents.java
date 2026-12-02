@@ -1,10 +1,10 @@
 package com.lex0v0.piranport.event;
 
 import com.lex0v0.piranport.PiranPort;
-import com.lex0v0.piranport.entity.abyssal.AbyssalCruiserEntity;
-import com.lex0v0.piranport.entity.abyssal.AbyssalLightCarrierEntity;
-import com.lex0v0.piranport.entity.abyssal.AerialTargetDummyEntity;
-import com.lex0v0.piranport.entity.abyssal.NavalTargetDummyEntity;
+import com.lex0v0.piranport.content.entity.abyssal.AbyssalCruiserEntity;
+import com.lex0v0.piranport.content.entity.abyssal.AbyssalLightCarrierEntity;
+import com.lex0v0.piranport.content.entity.abyssal.AerialTargetDummyEntity;
+import com.lex0v0.piranport.content.entity.abyssal.NavalTargetDummyEntity;
 import com.lex0v0.piranport.registry.ModEntityTypes;
 import net.minecraft.world.entity.SpawnPlacementTypes;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -13,8 +13,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
 import net.neoforged.neoforge.event.entity.RegisterSpawnPlacementsEvent;
 
-// 注册演习标靶与原型深海重巡的基础属性及自然生成位置校验规则。
-@EventBusSubscriber(modid = PiranPort.MODID)
+// 注册演习标靶与原型深海重巡的基础属性及自然生成位置校验规则（由 PiranPort 在 Mod 总线显式注册）。
 public final class AbyssalEvents {
     private AbyssalEvents() {}
 

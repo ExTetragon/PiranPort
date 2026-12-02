@@ -1,7 +1,7 @@
 package com.lex0v0.piranport.registry;
 
 import com.lex0v0.piranport.PiranPort;
-import com.lex0v0.piranport.fluid.OilFluid;
+import com.lex0v0.piranport.content.block.OilFluid;
 
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.material.Fluid;

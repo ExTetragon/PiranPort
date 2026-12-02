@@ -1,7 +1,7 @@
 package com.lex0v0.piranport.client.render.rigging;
 
-import com.lex0v0.piranport.attachment.CruiseGear;
-import com.lex0v0.piranport.attachment.PlayerRiggingSummary;
+import com.lex0v0.piranport.rigging.CruiseGear;
+import com.lex0v0.piranport.rigging.PlayerRiggingSummary;
 import com.lex0v0.piranport.domain.rigging.RiggingMountLayout;
 import com.lex0v0.piranport.domain.rigging.RiggingMountSlot;
 import java.util.Objects;

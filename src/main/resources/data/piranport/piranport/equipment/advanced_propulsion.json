@@ -1,0 +1,15 @@
+{
+  "order": 180,
+  "category": "propulsion_system",
+  "aliases": [
+    "先进型动力系统",
+    "Advanced Propulsion System",
+    "先进动力",
+    "彩马达",
+    "马达"
+  ],
+  "max_damage": 1800,
+  "modifiers": {
+    "speed": 1.2
+  }
+}

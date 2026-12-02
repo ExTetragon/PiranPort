@@ -1,8 +1,8 @@
 package com.lex0v0.piranport.network;
 
 import com.lex0v0.piranport.PiranPort;
-import com.lex0v0.piranport.menu.CargoBridgeHost;
-import com.lex0v0.piranport.menu.ManufacturingMenu;
+import com.lex0v0.piranport.content.menu.CargoBridgeHost;
+import com.lex0v0.piranport.content.menu.ManufacturingMenu;
 import com.lex0v0.piranport.network.payload.ManufacturingActionPayload;
 import com.lex0v0.piranport.network.payload.ManufacturingSyncPayload;
 import net.minecraft.nbt.CompoundTag;
@@ -11,8 +11,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
-// 船坞与开发工厂共用载荷，按窗口编号分发到当前菜单；统一面向 CargoBridgeHost 回发舰仓布局版本确认。
-@EventBusSubscriber(modid = PiranPort.MODID)
+// 船坞与开发工厂共用载荷（由 PiranPort 在 Mod 总线显式注册），按窗口编号分发到当前菜单；统一回发舰仓布局版本确认。
 public final class ManufacturingNetworking {
     public static final String PROTOCOL_VERSION = "2";
     private ManufacturingNetworking() {}

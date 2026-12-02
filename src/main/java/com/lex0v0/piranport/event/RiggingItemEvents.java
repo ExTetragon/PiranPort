@@ -1,7 +1,7 @@
 package com.lex0v0.piranport.event;
 
 import com.lex0v0.piranport.PiranPort;
-import com.lex0v0.piranport.item.rigging.RiggingCoreRules;
+import com.lex0v0.piranport.content.item.rigging.RiggingCoreRules;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;

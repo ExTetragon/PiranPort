@@ -1,0 +1,12 @@
+{
+  "order": 90,
+  "ship_type": "destroyer",
+  "nationality": "c",
+  "aliases": [
+    "长春",
+    "Changchun"
+  ],
+  "durability": 16,
+  "armor": 2,
+  "reference_speed": 39.0
+}

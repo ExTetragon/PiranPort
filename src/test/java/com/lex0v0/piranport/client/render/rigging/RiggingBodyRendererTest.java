@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
 import com.lex0v0.piranport.PiranPort;
-import com.lex0v0.piranport.attachment.CruiseGear;
+import com.lex0v0.piranport.rigging.CruiseGear;
 import com.lex0v0.piranport.domain.ship.ShipSize;
 import com.lex0v0.piranport.domain.ship.ShipType;
 import java.util.List;

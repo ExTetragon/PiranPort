@@ -32,6 +32,20 @@ public record WeaponCombatSpec(
         boolean requiresFullLock,
         Optional<MissileSpec> missileSpec) {
 
+    public static final int MAX_BARRELS = 16;
+    public static final int MAX_AMMO_COST_PER_SHOT = 64;
+    public static final int MAX_RELOAD_TICKS = 24_000;
+    public static final int MAX_CONVERGE_TICKS = 2_400;
+    public static final float MAX_DAMAGE = 10_000.0F;
+    public static final float MIN_MUZZLE_SPEED = 0.05F;
+    public static final float MAX_MUZZLE_SPEED = 32.0F;
+    public static final float MAX_GRAVITY = 2.0F;
+    public static final double MIN_EFFECTIVE_RANGE = 1.0;
+    public static final double MAX_EFFECTIVE_RANGE = 512.0;
+    public static final float MAX_SIGMA_DEG = 90.0F;
+    public static final float MAX_SPLASH_RADIUS = 32.0F;
+    public static final int MAX_DURABILITY_COST = 1_000;
+
     public WeaponCombatSpec {
         Objects.requireNonNull(equipmentId);
         Objects.requireNonNull(category);
@@ -39,6 +53,43 @@ public record WeaponCombatSpec(
         Objects.requireNonNull(missileSpec);
         if ((category == EquipmentCategory.MISSILE_LAUNCHER) != missileSpec.isPresent()) {
             throw new IllegalArgumentException("MissileLauncher spec requires MissileSpec: " + equipmentId);
+        }
+        requireIntRange(equipmentId, "barrels", barrels, 1, MAX_BARRELS);
+        requireIntRange(equipmentId, "ammo_cost_per_shot", ammoCostPerShot, 0, MAX_AMMO_COST_PER_SHOT);
+        requireIntRange(equipmentId, "reload_ticks", reloadTicks, 1, MAX_RELOAD_TICKS);
+        requireIntRange(equipmentId, "converge_ticks", convergeTicks, 0, MAX_CONVERGE_TICKS);
+        requireFloatRange(equipmentId, "base_damage", baseDamage, 0.0F, MAX_DAMAGE);
+        requireFloatRange(equipmentId, "secondary_damage", underwaterDamage, 0.0F, MAX_DAMAGE);
+        requireFloatRange(equipmentId, "muzzle_speed", muzzleSpeed, MIN_MUZZLE_SPEED, MAX_MUZZLE_SPEED);
+        requireFloatRange(equipmentId, "gravity", gravity, 0.0F, MAX_GRAVITY);
+        requireDoubleRange(equipmentId, "effective_range", effectiveRange, MIN_EFFECTIVE_RANGE, MAX_EFFECTIVE_RANGE);
+        requireFloatRange(equipmentId, "spread_base_deg", lockedSigmaDeg, 0.0F, MAX_SIGMA_DEG);
+        requireFloatRange(equipmentId, "spread_free_deg", freeSigmaDeg, 0.0F, MAX_SIGMA_DEG);
+        requireFloatRange(equipmentId, "he_splash_radius", heSplashRadius, 0.0F, MAX_SPLASH_RADIUS);
+        requireFloatRange(equipmentId, "depth_charge_water_radius", underwaterSplashRadius, 0.0F, MAX_SPLASH_RADIUS);
+        requireFloatRange(equipmentId, "ap_armor_ignore", apArmorIgnore, 0.0F, 1.0F);
+        requireFloatRange(equipmentId, "aa_proximity_radius", aaProximityRadius, 0.0F, MAX_SPLASH_RADIUS);
+        requireIntRange(equipmentId, "durability_cost", durabilityCost, 0, MAX_DURABILITY_COST);
+    }
+
+    private static void requireIntRange(ResourceLocation id, String field, int value, int min, int max) {
+        if (value < min || value > max) {
+            throw new IllegalArgumentException("Invalid weapon spec " + id + ": " + field + "=" + value
+                    + " out of range [" + min + ", " + max + "]");
+        }
+    }
+
+    private static void requireFloatRange(ResourceLocation id, String field, float value, float min, float max) {
+        if (!Float.isFinite(value) || value < min || value > max) {
+            throw new IllegalArgumentException("Invalid weapon spec " + id + ": " + field + "=" + value
+                    + " out of range [" + min + ", " + max + "]");
+        }
+    }
+
+    private static void requireDoubleRange(ResourceLocation id, String field, double value, double min, double max) {
+        if (!Double.isFinite(value) || value < min || value > max) {
+            throw new IllegalArgumentException("Invalid weapon spec " + id + ": " + field + "=" + value
+                    + " out of range [" + min + ", " + max + "]");
         }
     }
 

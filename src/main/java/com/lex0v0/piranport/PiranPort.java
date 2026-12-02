@@ -1,10 +1,19 @@
 package com.lex0v0.piranport;
 
+import com.lex0v0.piranport.data.gen.ModDataGenerators;
+import com.lex0v0.piranport.event.AbyssalEvents;
+import com.lex0v0.piranport.network.AmmunitionFactoryNetworking;
+import com.lex0v0.piranport.network.DataCatalogNetworking;
+import com.lex0v0.piranport.network.ManufacturingNetworking;
+import com.lex0v0.piranport.network.PlayerRiggingNetworking;
+import com.lex0v0.piranport.network.RiggingMenuNetworking;
 import com.lex0v0.piranport.registry.ModAttachments;
 import com.lex0v0.piranport.registry.ModBlockEntities;
 import com.lex0v0.piranport.registry.ModBlocks;
+import com.lex0v0.piranport.registry.ModCapabilities;
 import com.lex0v0.piranport.registry.ModCreativeTabs;
 import com.lex0v0.piranport.registry.ModDataComponents;
+import com.lex0v0.piranport.registry.ModDataMaps;
 import com.lex0v0.piranport.registry.ModEntityTypes;
 import com.lex0v0.piranport.registry.ModFeatures;
 import com.lex0v0.piranport.registry.ModFluids;
@@ -15,7 +24,7 @@ import com.lex0v0.piranport.registry.ModItemPredicates;
 import com.lex0v0.piranport.registry.ModRecipeTypes;
 import com.lex0v0.piranport.registry.ModMenus;
 import com.lex0v0.piranport.registry.ModSounds;
-import com.lex0v0.piranport.logging.ModLog;
+import com.lex0v0.piranport.util.ModLog;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
@@ -46,6 +55,17 @@ public class PiranPort {
         ModCreativeTabs.register(modEventBus);
 
         modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
+
+        // 显式注册全部 Mod 总线监听器，兼容 NeoForge 21.1.0–21.1.259+ 全系版本（旧版 @EventBusSubscriber 默认仅挂 Game 总线）。
+        modEventBus.register(ModCapabilities.class);
+        modEventBus.register(ModDataMaps.class);
+        modEventBus.register(ModDataGenerators.class);
+        modEventBus.register(AbyssalEvents.class);
+        modEventBus.register(AmmunitionFactoryNetworking.class);
+        modEventBus.register(DataCatalogNetworking.class);
+        modEventBus.register(ManufacturingNetworking.class);
+        modEventBus.register(RiggingMenuNetworking.class);
+        modEventBus.addListener(PlayerRiggingNetworking::register);
 
         ModLog.register(modEventBus, modContainer);
     }

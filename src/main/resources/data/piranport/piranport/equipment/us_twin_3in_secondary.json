@@ -1,0 +1,32 @@
+{
+  "order": 210,
+  "category": "secondary_gun",
+  "aliases": [
+    "美国双联3英寸副炮",
+    "US Twin 3-inch Secondary Guns",
+    "美国双联3英寸防空炮",
+    "双联3英寸",
+    "3in AA"
+  ],
+  "max_damage": 1561,
+  "combat": {
+    "barrels": 2,
+    "ammo_cost_per_shot": 1,
+    "reload_ticks": 22,
+    "converge_ticks": 0,
+    "base_damage": 6.0,
+    "secondary_damage": 6.0,
+    "muzzle_speed": 3.6,
+    "gravity": 0.015,
+    "effective_range": 20.0,
+    "spread_base_deg": 0.9,
+    "spread_free_deg": 0.9,
+    "he_splash_radius": 1.5,
+    "depth_charge_water_radius": 1.5,
+    "ap_armor_ignore": 0.15,
+    "aa_proximity_radius": 2.8,
+    "durability_cost": 1,
+    "guidance": "ballistic",
+    "requires_lock": false
+  }
+}

@@ -39,6 +39,11 @@ public final class EquipmentSurvivalMath {
     public static final int DAMAGE_CONTROL_FIRE_RESIST_TICKS = 300;
     public static final long DAMAGE_CONTROL_COOLDOWN_TICKS = 1200L;
 
+    // 0.2.13 变身 10s 截断血量存返恢复与战斗态补油判定窗口常量。
+    public static final int TRANSFORM_REGEN_DURATION_TICKS = 200;
+    public static final int TRANSFORM_REGEN_INTERVAL_TICKS = 5;
+    public static final long COMBAT_HURT_WINDOW_TICKS = 200L;
+
     // 开发工厂维修计价常量。
     public static final int DEFAULT_RECIPE_FUEL = 200;
     public static final int DEFAULT_RECIPE_STEEL_INGOTS = 2;
@@ -131,6 +136,13 @@ public final class EquipmentSurvivalMath {
         if (currentHealth >= maxHealth) return false;
         float threshold = Math.max(maxHealth - QUICK_REPAIR_HEAL, maxHealth * 0.5F);
         return currentHealth <= threshold;
+    }
+
+    // 变身 10s 整备恢复预算：首次/满血退变身/重生（savedTruncatedBonus < 0）享受完整上限增量，否则严格以截断值封顶，杜绝切态刷血。
+    public static float computeTransformRegenBudget(float maxHealthIncrement, float savedTruncatedBonus) {
+        if (!Float.isFinite(maxHealthIncrement) || maxHealthIncrement <= 0.0F) return 0.0F;
+        if (!Float.isFinite(savedTruncatedBonus) || savedTruncatedBonus < 0.0F) return maxHealthIncrement;
+        return Math.min(maxHealthIncrement, Math.max(0.0F, savedTruncatedBonus));
     }
 
     // 水面巡航与冲刺速率（含硬上限与超重倍率）。

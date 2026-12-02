@@ -1,0 +1,13 @@
+{
+  "order": 190,
+  "category": "radar",
+  "aliases": [
+    "先进型雷达",
+    "Advanced Radar",
+    "先进型对海雷达",
+    "先进型对空雷达",
+    "对海雷达",
+    "对空雷达"
+  ],
+  "max_damage": 1561
+}

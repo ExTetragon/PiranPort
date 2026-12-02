@@ -1,17 +1,17 @@
 # PiranPort 项目指引
 
-> 状态快照：2026-12-02。供后续开发者和编码代理读取；行为变更后应同步更新本文与 `../docs/开发日志.md`。
+> 状态快照：2026-12-03。供后续开发者和编码代理读取；行为变更后应同步更新本文与 `../docs/开发日志.md`。
 
 ## 1. 工作范围与文档约定
 
 - **策划书保持原样**。`../docs/策划书.pdf` 是原始设计资料，保持原样，不追加实施校正、不重新排版或重建。只有用户明确要求修改它时才改变此约定。
 - 开发历史、与原设计的差异、实施校正及验收不通过项按第 10 节规范写入 `../docs/开发日志.md`，不记录通过结果、待验收项或文档编辑过程。当前PDF为用户更新后的12页、864263字节，SHA-256：`42239fe3d46146684a2bb02ff8644f003ada1ecc2b7811814f160f8675e65c8d`；弹药物品实现期间未修改。
-- 具体规则参考 `../docs/3.1-矿物资源-实现方案.md`；逐项问题见 `../docs/3.1-矿物资源-修复说明.md`；人工验收和历史自动用例见 `../docs/3.1-矿物资源-测试清单.md`。
-- 蓝图模块规则与 BP01–BP18 验收范围见 `../docs/3.2.1-蓝图-实现方案.md`，参数及状态见 `../docs/后勤-军工.xlsx`。船坞规则与 SY01–SY20 验收范围见 `../docs/3.2.2-船坞-实现方案.md`；开发工厂已实现，规则与DF01–DF22见`../docs/3.2.3-开发工厂-实现方案.md`，23项费用／产量见军工表；八弹种物品及逐弹种点数已实现，规则与AM01–AM05见`../docs/3.2.4-弹药物品-实现方案.md`；弹药生产线、八项配方及铜粒已实现，规则与AL01–AL25范围见`../docs/3.2.4-弹药生产线-实现方案.md`，参数见军工表新增两页。
-- 舰装核心规则、接口与 RC01–RC24 验收范围见 `../docs/2.1.1-舰装核心-实现方案.md`，参数及状态见 `../docs/舰装-舰装核心.xlsx`；玩家舰装栏数据挂载、四边界生命周期、分级同步与 RS01–RS18 验收范围已于 `0.2.0` 实现，规则见 `../docs/2.1.2-舰装栏与数据挂载-实现方案.md`；完整核心版舰装界面 GUI（`364×228` 本体 + 顶部框外双页签、虚拟核心槽、换核确认门禁、横向带刻度燃油条与 `RG01–RG24` 验收范围）已于 `0.2.1` 实现并通过实机验收，规则见 `../docs/2.1.2-舰装界面-实现方案.md`，视觉源见 `../docs/gui/舰装界面-风格源.svg`；舰娘状态与变身系统（`Alt+G` 变身与 `R` 射控快捷键、双向 10s 冷却、牛奶净化负面效果、血量/护甲瞬态加成与截断、核心锁与外部失效兜底、4s 热换装预热、三船型三档余数耗油与双端同源水面巡航/冲刺物理、20 tick 舰载机自动补油、油尽/易燃效果、轻量状态 HUD、五分组公共配置与 `TS01–TS24` 验收范围）已于 `0.2.2` 实现并通过实机验收，规则见 `../docs/2.1.3-舰娘状态与变身-实现方案.md`；舰装渲染与模型架构及第一人称/扩展骨架强化已于 `0.2.3`/`0.2.4` 实现，规则分别见 `../docs/2.1.3.3-舰装渲染与模型架构-实现方案.md` 与 `../docs/2.1.3.3b-舰装渲染骨架强化与扩展契约-实现方案.md`；火炮与深弹战斗系统（5 型主炮 + 1 型深弹投射器 + 1 型设备栏自动近防副炮、核心弹药库扣弹与单炮座逻辑弹 + `#minecraft:bypasses_cooldown`、射控左键连发/数字键 `1–6` 与滚轮选槽/`Shift+左键` 自由直瞄/`C` 切弹/`B` 切齐射与轮射与单射/鼠标中键火控锁定、双端同源低伸抛物线解算与物理角散布收敛、`[combat]` 配置与 3D 投影战斗 HUD/Hitmarker 及 `CB01–CB17` 范围）已于 `0.2.5` 实现并于 `0.2.7` 完成 P0 缺陷修复与 P1 射控投影体验优化，规则见 `../docs/2.2.1-火炮与深弹战斗-实现方案.md`；深海测试标靶与原型深海重巡（纯 `PathfinderMob` 水面底座、非 `Enemy` 四档预设靶船与 3s 齐射/30s HE-AP 分摊统计、可合成标靶浮标与跨维度配额/持久化撤销、300 HP/20 护甲/4 韧性主动敌对深海重巡、双侧炮口 12 tick 前兆与硬编码永不破块红光敌弹、PVP/PVE 伤害倍率隔离、`[abyssal]` 公共配置、官方 MC 原版增强 Slim 同构人形骨架+核心骨热替换契约与 `AB01–AB18` 范围）已于 `0.2.6` 实现，规则见 `../docs/2.2.5-深海测试标靶与原型深海舰-实现方案.md`；装备生存闭环、开发工厂维修页与共享底部舰仓桥（护甲方案 A 与可被 AP 穿透且封顶 50% 抗冲击层、快修自动受击/低血连续续吃与手动瞬时双轨、损管免死与 10s 不可净化抢修带/10 tick 短保护、6 型被动设备叠加/递减曲线与耐久损耗、纯领域舰种适配向下兼容与超重软惩罚、`RiggingScreen` 四色冷却读条、开发工厂「装备维修」页签 6+4 在装镜像勾选 + 3×4 瞬态手动槽与修后重预热装弹、`ShipCargoMenuBridge` 底部「物品栏｜舰仓」与同风格可拖拽滑块、协议 `"7"` 及 `ES01–ES20` 范围）已于 `0.2.8` 实现，规则见 `../docs/2.3-装备生存闭环-实现方案.md`；雷达超视距与声呐水下感知呈现、射控右键固定档放大与全设施共享舰仓桥（BVR 贴边方位箭头与精确米数、`SensorContactTracker` 防加载区块 DDA 扫描与 `1+4` 穿水不穿墙 LOS/同 tick 去重磨损/被发现与被锁定告警、客户端 `[perception]` 5 项显示开关与有封顶水雾放宽、友方共享 `SensorContactVisibilityPolicy.SELF_ONLY` 接口、零 Mixin 射控右键 `1.5×–4.5×` 平滑放大/三次方灵敏度与光学测距、船坞与弹药生产线共享「物品栏｜舰仓」切换及 `CommitSeq` 原子开工、协议 `PlayerRiggingNetworking` `"8"` / `ManufacturingNetworking` `"2"` / `AmmunitionFactoryNetworking` `"2"` 与 `SP01–SP20` 范围）已于 `0.2.9` 实现并通过实机验收，规则见 `../docs/2.4-感知呈现与全设施舰仓-实现方案.md`；鱼雷作战、进水纯减速状态、潜艇六向潜航/独立潜航值/水下隐匿反潜及水下演习标靶预设（六联 610mm 3 枚极窄扇与 G7eT10 单发及水面舰机制分化、空抛入水与陆地哑弹、直航遇水面转 `0.45` 格平航、双轨声自导 `5°/tick`+`120°` 上限+`0.9` 格水下近炸、50% 护甲与抗冲击穿透、`piranport:flooding` 纯减速及五维消除衰减、可全改绑六向潜航/默认 `120s` 潜航值/水下隐匿 `0.3×` 发现距与 `4s` 开火破隐、第 5/6 档 4 格潜靶与协议 `"9"`、`TP01–TP20` 范围）已于 `0.2.10` 实现并通过实机验收，规则见 `../docs/2.2.2-鱼雷与潜艇作战-实现方案.md`；海空一体化第一轮导弹作战、公共空域与统一软惩罚（`SY-1`/`MK-10` 发射与连续包络净空、全武器统一 `1.35×` 装填与 `1.50×` 散布软惩罚、`NavalMissileEntity` 原子 `terminateOnce` 防双爆、MAWS 与 `MK-10` 默认关闭自动反导运动学拦截、`AerialTargetDummyEntity` 对空靶机、显式失败提示区分与海空靶潜行左右键直接回收、火焰 DOT 快修抑制、`PlayerRiggingNetworking`/`RiggingMenuNetworking` `"10"` 与 `MS01–MS20` 范围）已于 `0.2.11` 实现并通过实机验收，规则见 `../docs/2.2.3a-导弹与公共空域-实现方案.md`；海空一体化第二轮舰载机体系、彩云有限中继、原型深海轻母、演习靶场信标方块化重构与终极 5 键 + 零 Mixin `Tab` 战术轮盘（4 型舰载机与定翼机有限转弯/机翼滚转/客户端平滑插值/四段式攻脱离回环、`16/12/9/4.5` 格四档平飞高度、`C6N` 72 格定点与 `RECON_RELAY` 中继赋能飞机与 `SY-1`、单切面幂等出击清算与在空锁槽、`AbyssalLightCarrierEntity` 原型深海轻母、自动快修纯血量阈值轮询、`TargetBeaconBlock` 演习靶场信标方块/海军蓝配置 GUI/青蓝光柱/靶体发光及开放空靶手动计伤、终极 5 键 `G`/`R`(短按射控+长按 0.8s 变身解除)/`Tab`(叠层战术轮盘含 `HE/AP/AA` 与双轨副炮开关)/`中键`/`Left Shift`(可改绑下潜)、`Alt+左键` 统一组合、HUD 高清武器图标槽与协议 `"11"`、`AR01–AR19` 范围）已于 `0.2.12` 实现并通过实机验收，规则见 `../docs/2.2.3b-舰载机与深海轻母-实现方案.md`；熟练度增长及其他模块仍未实现。
-- 武器、设备和飞机的初步设计见 `../docs/2.2-装备-初步开发方案.md` 与 `../docs/舰装-装备.xlsx`：15类注册、21个耐久型号及2种普通消耗品，全部条目列入创造栏；耐久装备不可堆叠并保存装备耐久，飞机另存燃油；快修／损管堆叠64／16，导弹和雷达取消目标域细分，防空炮类别改为副炮，首批以原作素材改造为32×32贴图。物品层、开发工厂23项配方与维修、6型被动设备数值与损耗、快修/损管自动及手动生存闭环已于 `0.2.8` 实现（附加装甲初版耐久 `600/1200/1800`，动力 `1800`，飞机容量 `2000 mB`）。
-- `../docs/后勤-矿物.xlsx` 为矿物参数及实现说明，包含物品、方块、流体三表；`../docs/舰R食物.xlsx` 同时保留食物设计与实现状态。实现状态不能代替或覆盖未实现的设计效果。修改表格时保留样式、筛选、冻结窗格及无关单元格。
-- 快修／损管普通消耗品规则已于 `0.2.8` 完整接入：无耐久、型号组件及属性修正，保留独立注册ID和设备标签；物品与设备栏堆叠分别64／16，开发一次1张图纸产8个快修或1个损管；`[equipment]` 配置提供 `allowAutoQuickRepairFromInventoryAndCargo`（默认 `true`）、`allowManualQuickRepair`（默认 `false`）、`quickRepairCooldownTicks`（默认 `40`）、`allowDamageControlFromPlayerInventory`（默认 `false`）与 `allowDamageControlWhenUntransformed`（默认 `false`），详细规则见[装备生存闭环方案](../docs/2.3-装备生存闭环-实现方案.md)。
+- 具体规则参考 `../docs/designs/3.1-矿物资源-实现方案.md`；逐项问题见 `../docs/guides/3.1-矿物资源-修复说明.md`；人工验收和历史自动用例见 `../docs/guides/3.1-矿物资源-测试清单.md`。
+- 蓝图模块规则与 BP01–BP18 验收范围见 `../docs/designs/3.2.1-蓝图-实现方案.md`，参数及状态见 `../docs/tables/后勤-军工.xlsx`。船坞规则与 SY01–SY20 验收范围见 `../docs/designs/3.2.2-船坞-实现方案.md`；开发工厂已实现，规则与DF01–DF22见`../docs/designs/3.2.3-开发工厂-实现方案.md`，23项费用／产量见军工表；八弹种物品及逐弹种点数已实现，规则与AM01–AM05见`../docs/designs/3.2.4-弹药物品-实现方案.md`；弹药生产线、八项配方及铜粒已实现，规则与AL01–AL25范围见`../docs/designs/3.2.4-弹药生产线-实现方案.md`，参数见军工表新增两页。
+- 舰装核心规则、接口与 RC01–RC24 验收范围见 `../docs/designs/2.1.1-舰装核心-实现方案.md`，参数及状态见 `../docs/tables/舰装-舰装核心.xlsx`；玩家舰装栏数据挂载、四边界生命周期、分级同步与 RS01–RS18 验收范围已于 `0.2.0` 实现，规则见 `../docs/designs/2.1.2-舰装栏与数据挂载-实现方案.md`；完整核心版舰装界面 GUI（`364×228` 本体 + 顶部框外双页签、虚拟核心槽、换核确认门禁、横向带刻度燃油条与 `RG01–RG24` 验收范围）已于 `0.2.1` 实现并通过实机验收，规则见 `../docs/designs/2.1.2-舰装界面-实现方案.md`，视觉源见 `../docs/gui/舰装界面-风格源.svg`；舰娘状态与变身系统（`Alt+G` 变身与 `R` 射控快捷键、双向 10s 冷却、牛奶净化负面效果、血量/护甲瞬态加成与截断、核心锁与外部失效兜底、4s 热换装预热、三船型三档余数耗油与双端同源水面巡航/冲刺物理、20 tick 舰载机自动补油、油尽/易燃效果、轻量状态 HUD、五分组公共配置与 `TS01–TS24` 验收范围）已于 `0.2.2` 实现并通过实机验收，规则见 `../docs/designs/2.1.3-舰娘状态与变身-实现方案.md`；舰装渲染与模型架构及第一人称/扩展骨架强化已于 `0.2.3`/`0.2.4` 实现，规则分别见 `../docs/designs/2.1.3.3-舰装渲染与模型架构-实现方案.md` 与 `../docs/designs/2.1.3.3b-舰装渲染骨架强化与扩展契约-实现方案.md`；火炮与深弹战斗系统（5 型主炮 + 1 型深弹投射器 + 1 型设备栏自动近防副炮、核心弹药库扣弹与单炮座逻辑弹 + `#minecraft:bypasses_cooldown`、射控左键连发/数字键 `1–6` 与滚轮选槽/`Shift+左键` 自由直瞄/`C` 切弹/`B` 切齐射与轮射与单射/鼠标中键火控锁定、双端同源低伸抛物线解算与物理角散布收敛、`[combat]` 配置与 3D 投影战斗 HUD/Hitmarker 及 `CB01–CB17` 范围）已于 `0.2.5` 实现并于 `0.2.7` 完成 P0 缺陷修复与 P1 射控投影体验优化，规则见 `../docs/designs/2.2.1-火炮与深弹战斗-实现方案.md`；深海测试标靶与原型深海重巡（纯 `PathfinderMob` 水面底座、非 `Enemy` 四档预设靶船与 3s 齐射/30s HE-AP 分摊统计、可合成标靶浮标与跨维度配额/持久化撤销、300 HP/20 护甲/4 韧性主动敌对深海重巡、双侧炮口 12 tick 前兆与硬编码永不破块红光敌弹、PVP/PVE 伤害倍率隔离、`[abyssal]` 公共配置、官方 MC 原版增强 Slim 同构人形骨架+核心骨热替换契约与 `AB01–AB18` 范围）已于 `0.2.6` 实现，规则见 `../docs/designs/2.2.5-深海测试标靶与原型深海舰-实现方案.md`；装备生存闭环、开发工厂维修页与共享底部舰仓桥（护甲方案 A 与可被 AP 穿透且封顶 50% 抗冲击层、快修自动受击/低血连续续吃与手动瞬时双轨、损管免死与 10s 不可净化抢修带/10 tick 短保护、6 型被动设备叠加/递减曲线与耐久损耗、纯领域舰种适配向下兼容与超重软惩罚、`RiggingScreen` 四色冷却读条、开发工厂「装备维修」页签 6+4 在装镜像勾选 + 3×4 瞬态手动槽与修后重预热装弹、`ShipCargoMenuBridge` 底部「物品栏｜舰仓」与同风格可拖拽滑块、协议 `"7"` 及 `ES01–ES20` 范围）已于 `0.2.8` 实现，规则见 `../docs/designs/2.3-装备生存闭环-实现方案.md`；雷达超视距与声呐水下感知呈现、射控右键固定档放大与全设施共享舰仓桥（BVR 贴边方位箭头与精确米数、`SensorContactTracker` 防加载区块 DDA 扫描与 `1+4` 穿水不穿墙 LOS/同 tick 去重磨损/被发现与被锁定告警、客户端 `[perception]` 5 项显示开关与有封顶水雾放宽、友方共享 `SensorContactVisibilityPolicy.SELF_ONLY` 接口、零 Mixin 射控右键 `1.5×–4.5×` 平滑放大/三次方灵敏度与光学测距、船坞与弹药生产线共享「物品栏｜舰仓」切换及 `CommitSeq` 原子开工、协议 `PlayerRiggingNetworking` `"8"` / `ManufacturingNetworking` `"2"` / `AmmunitionFactoryNetworking` `"2"` 与 `SP01–SP20` 范围）已于 `0.2.9` 实现并通过实机验收，规则见 `../docs/designs/2.4-感知呈现与全设施舰仓-实现方案.md`；鱼雷作战、进水纯减速状态、潜艇六向潜航/独立潜航值/水下隐匿反潜及水下演习标靶预设（六联 610mm 3 枚极窄扇与 G7eT10 单发及水面舰机制分化、空抛入水与陆地哑弹、直航遇水面转 `0.45` 格平航、双轨声自导 `5°/tick`+`120°` 上限+`0.9` 格水下近炸、50% 护甲与抗冲击穿透、`piranport:flooding` 纯减速及五维消除衰减、可全改绑六向潜航/默认 `120s` 潜航值/水下隐匿 `0.3×` 发现距与 `4s` 开火破隐、第 5/6 档 4 格潜靶与协议 `"9"`、`TP01–TP20` 范围）已于 `0.2.10` 实现并通过实机验收，规则见 `../docs/designs/2.2.2-鱼雷与潜艇作战-实现方案.md`；海空一体化第一轮导弹作战、公共空域与统一软惩罚（`SY-1`/`MK-10` 发射与连续包络净空、全武器统一 `1.35×` 装填与 `1.50×` 散布软惩罚、`NavalMissileEntity` 原子 `terminateOnce` 防双爆、MAWS 与 `MK-10` 默认关闭自动反导运动学拦截、`AerialTargetDummyEntity` 对空靶机、显式失败提示区分与海空靶潜行左右键直接回收、火焰 DOT 快修抑制、`PlayerRiggingNetworking`/`RiggingMenuNetworking` `"10"` 与 `MS01–MS20` 范围）已于 `0.2.11` 实现并通过实机验收，规则见 `../docs/designs/2.2.3a-导弹与公共空域-实现方案.md`；海空一体化第二轮舰载机体系、彩云有限中继、原型深海轻母、演习靶场信标方块化重构与终极 5 键 + 零 Mixin `Tab` 战术轮盘（4 型舰载机与定翼机有限转弯/机翼滚转/客户端平滑插值/四段式攻脱离回环、`16/12/9/4.5` 格四档平飞高度、`C6N` 72 格定点与 `RECON_RELAY` 中继赋能飞机与 `SY-1`、单切面幂等出击清算与在空锁槽、`AbyssalLightCarrierEntity` 原型深海轻母、自动快修纯血量阈值轮询、`TargetBeaconBlock` 演习靶场信标方块/海军蓝配置 GUI/青蓝光柱/靶体发光及开放空靶手动计伤、终极 5 键 `G`/`R`(短按射控+长按 0.8s 变身解除)/`Tab`(叠层战术轮盘含 `HE/AP/AA` 与双轨副炮开关)/`中键`/`Left Shift`(可改绑下潜)、`Alt+左键` 统一组合、HUD 高清武器图标槽与协议 `"11"`、`AR01–AR19` 范围）已于 `0.2.12` 实现并通过实机验收，规则见 `../docs/designs/2.2.3b-舰载机与深海轻母-实现方案.md`；熟练度增长及其他模块仍未实现。
+- 武器、设备和飞机的初步设计见 `../docs/designs/2.2-装备-初步开发方案.md` 与 `../docs/tables/舰装-装备.xlsx`：15类注册、21个耐久型号及2种普通消耗品，全部条目列入创造栏；耐久装备不可堆叠并保存装备耐久，飞机另存燃油；快修／损管堆叠64／16，导弹和雷达取消目标域细分，防空炮类别改为副炮，首批以原作素材改造为32×32贴图。物品层、开发工厂23项配方与维修、6型被动设备数值与损耗、快修/损管自动及手动生存闭环已于 `0.2.8` 实现（附加装甲初版耐久 `600/1200/1800`，动力 `1800`，飞机容量 `2000 mB`）。
+- `../docs/tables/后勤-矿物.xlsx` 为矿物参数及实现说明，包含物品、方块、流体三表；`../docs/tables/舰R食物.xlsx` 同时保留食物设计与实现状态。实现状态不能代替或覆盖未实现的设计效果。修改表格时保留样式、筛选、冻结窗格及无关单元格。
+- 快修／损管普通消耗品规则已于 `0.2.8` 完整接入：无耐久、型号组件及属性修正，保留独立注册ID和设备标签；物品与设备栏堆叠分别64／16，开发一次1张图纸产8个快修或1个损管；`[equipment]` 配置提供 `allowAutoQuickRepairFromInventoryAndCargo`（默认 `true`）、`allowManualQuickRepair`（默认 `false`）、`quickRepairCooldownTicks`（默认 `40`）、`allowDamageControlFromPlayerInventory`（`0.2.13` 起默认 `true`）与 `allowDamageControlWhenUntransformed`（默认 `false`），详细规则见[装备生存闭环方案](../docs/designs/2.3-装备生存闭环-实现方案.md)。
 - 参考模组源码、素材与拆解分析统一保存在仓库外的 `../../mc-refs/` 目录，不纳入模组构建；通用美术参考保存在同级 `art-refs`，文档美术目录内的 `references/README.md` 与 `sources.json` 只记录来源索引。格雷科技花纹参考统一使用 `GregTechCEu/GregTech-Modern`，不另建或混用其他格雷科技版本目录。
 - **目录与 Git 边界**：项目文档统一放在上层 `../docs/`；参考模组按项目归入 `../../mc-refs/`。GameTest、工具及验收 Gradle 脚本统一放在 `../dev/1.21.1-neoforge/`，三者不在当前 Git 跟踪树内。默认 `build` 不加载本地测试；显式加 `-PwithLocalTests=true` 才加载外置测试源集和验收任务，`-PlocalTestRoot=...` 可指定路径。不要把外置内容复制回项目上传。
 - 项目已有大量暂存的功能变更和额外工作区修改。先检查 `git status` 与差异，保留已有工作；不要通过 reset/checkout/clean 批量消除修改，不自动提交或发布。
@@ -25,14 +25,14 @@
 |---|---|
 | 名称 / Mod ID | 皮兰港 PiranPort / `piranport` |
 | 包 / Maven Group | `com.lex0v0.piranport` |
-| 当前版本 / jar | `0.2.12` / `piranport-0.2.12.jar` |
+| 当前版本 / jar | `0.2.13` / `piranport-0.2.13.jar` |
 | Minecraft / Java | `1.21.1` / JDK 21 |
 | NeoForge / GeckoLib | NeoForge `21.1.259`；GeckoLib 4 开发基线 `4.9.3`（客户端必需前置 `[4.9.0,5.0)`，不内嵌） |
 | Gradle / 插件 | Wrapper `9.2.1` / ModDevGradle `2.0.148` |
 | Parchment | Minecraft `1.21.1`，映射 `2024.11.17` |
 | 许可证 | GPL-3.0 |
 
-`neoforge.mods.toml` 依赖下限为 `[21.1.0,)`，不代表所有允许版本都经过验证。版本配置集中在 `gradle.properties`，构建逻辑在 `build.gradle`。
+`neoforge.mods.toml` 依赖下限为 `[21.1.148,)`（规避 `<= 21.1.147` 上游 `ComponentItemHandler#extractItem` 越界抽取复制缺陷，基线兼容 `21.1.150–21.1.259+`）。版本配置集中在 `gradle.properties`，构建逻辑在 `build.gradle`。
 
 这是**单个 Gradle 模组**。IDE 中的 `PiranPort`、`PiranPort.main`、`PiranPort.test`、`PiranPort.gameTest` 是项目/源集视图，不是四个可独立发布的模组。普通 `test` 源集承载零游戏启动的 JUnit 5 + ArchUnit 静态架构守护测试（不进入发行包）；`gameTest` 的外置现状见第 7 节。
 
@@ -42,97 +42,55 @@
 - 60 个食物/相关物品中 59 个可食用，列入 `piranport:feast`；`royal_naval_salted_beef` 不可食用，不在 feast 中。
 - 已有基础食物值、部分容器/堆叠行为、创造栏及中英文语言资源。食物表与 `FoodValues` 中的特殊效果设计尚未全部实现，不以注释或表格当作运行功能。
 - 矿物含矾土、铝、硝土、钢、原油/燃油及燃料桶；连同船坞、工厂与演习靶场信标共 10 个固体方块、2 个流体方块，2 个 FluidType、4 个静止/流动 Fluid。
-- 69 张手写配方（含10张船坞、23张开发、8张弹药生产配方、机器及铜粒拆合配方）、2 张生成的动态图纸配方；手写和生成资源合计363个JSON。35个生成资源包括矿物、船坞与工厂掉落／标签、三个核心装备分类标签、设备消耗品标签及弹药总标签／四个类别子标签，以及图纸配方、纸标签、奖励表、追加配置与两个进度。
-- 物品贴图共112个，其中2张16×16蓝图图标、 60 个食物相关占位图、9 个矿物材料/油桶图（含铜粒）、10 个逐舰核心占位图、8 个弹药图标（保留1张16×16占位图、新增7张32×32代码绘制图）、23张装备32×32改绘图。9张材料及油桶物品图已替换为16×16首版像素图，材料规则与来源见[材料贴图记录](../docs/art/materials-20261030/README.md)，两种油桶已改为原版水桶样式；油品配色、动画及源文件见[油品外观记录](../docs/art/oil-appearance-20261031/README.md)，视觉效果待确认；23张装备与消耗品图已在0.1.129重新绘制并替换为32×32原生像素图，来源、源文件与对照见[装备重绘记录](../docs/art/equipment-native32-20261101/README.md)；其余占位及美术任务见[美术资源清单](../docs/美术资源-贴图与建模待办清单.md)。
+- 69 张手写配方（含10张船坞、23张开发、8张弹药生产配方、机器及铜粒拆合配方）、2 张生成的动态图纸配方、34 份数据化目录/食物 DataMap 与视觉映射 JSON；手写与生成资源合计 402 个 JSON（零重复路径）。46 份 DataGen 生成资源（`src/generated/resources`）统一覆盖全部 10 个固体方块掉落、`c:` 矿物与模组核心/装备/弹药物品标签、图纸配方、纸标签、奖励表、追加配置与两个进度。
+- 物品贴图共112个，其中2张16×16蓝图图标、 60 个食物相关占位图、9 个矿物材料/油桶图（含铜粒）、10 个逐舰核心占位图、8 个弹药图标（保留1张16×16占位图、新增7张32×32代码绘制图）、23张装备32×32改绘图。9张材料及油桶物品图已替换为16×16首版像素图，材料规则与来源见[材料贴图记录](../docs/art/materials-20261030/README.md)，两种油桶已改为原版水桶样式；油品配色、动画及源文件见[油品外观记录](../docs/art/oil-appearance-20261031/README.md)，视觉效果待确认；23张装备与消耗品图已在0.1.129重新绘制并替换为32×32原生像素图，来源、源文件与对照见[装备重绘记录](../docs/art/equipment-native32-20261101/README.md)；其余占位及美术任务见[美术资源清单](../docs/guides/美术资源-贴图与建模待办清单.md)。
 - 蓝图包含舰船/装备两个物品、24项许可、六个有效创造栏示例、动态名称/悬浮说明、2–4 格合并、有序扩展、两类宝箱奖励、纯许可查询和两个累计收集进度。模型采用两张16×16独立蓝图图标，以原版纸张轮廓和纸面中央的舰R舵轮／炮弹图案区分两类，两种图案同为7像素高，按纸面视觉中心放置；纸边采用连续浅灰渐变，淡色网格与纸边方向一致，来源与首版见[蓝图贴图记录](../docs/art/blueprints-20261031/README.md)。
 - 舰装核心提供十个身份示例、共用舰种/船型、四区存储与恢复读取、燃油能力、属性汇总、熟练度 0–200 的基础接口、Shift 详情、逐舰图标及身份无关的掉落保护。普通 `/give` 无身份核心保持未初始化；创造栏图标为列克星敦。
 - 船坞提供全船型单工位、12 格缓存与 32000 mB 燃油、十舰配方、图纸预留、取消退款、混投找零、缓存保存和分面能力；GUI 已接入查询、船型与舰种联动／国籍筛选、中英文搜索、右键清除、默认模型、状态点、进度与完成音效。八弹种仅材料用途，配方和战斗另议。船坞方块与物品已接入[舰R协调配色与结构花纹模型](../docs/art/shipyard-20261031-draft/README.md)，使用中性灰坞墙和钢壳、鲜明蓝黄红强调色；蓝梁沿用开发工厂横档的细亮边、对称端部接缝与中央净漆面，横档六面的深蓝边条与接缝全部为2像素，亮边1像素，黄色横档六面装饰仅用黄铜色系，保留细亮边、大块漆面与原有竖杆凹槽，图集为128×128；碰撞和选中框贴合模型并支持四向旋转。
 - 开发工厂提供单工位、12格材料与16000 mB燃油、23项配方、产量快照、图纸预留、取消退款、拆除缓存、分面能力及双页签舰R风格GUI（装备开发 + 装备维修）；装备维修页提供 6+4 在装镜像勾选、3×4 瞬态手动维修槽、按钢/铝粒与燃油原子瞬修（不干扰开发任务，在装件修后重触发预热与装弹）及底部共享「物品栏｜舰仓」切换与同风格可拖拽滑块。方块与物品已接入36元素装配台模型、独立贴图及四向轮廓碰撞。五种主炮、两类鱼雷、深弹、两类导弹、副炮及四种飞机采用最新32×32稿；23个条目在预览和列表中统一使用当前物品图标，预览居中放大。原15张舰R高清原图已移出构建目录并本地归档。
 - 弹药生产线提供单工位、8格原料及8格产物、八项数据包配方、枚数转有限次数、逐次扣料、缺料／满库暂停续产、中断收尾及缓存拆除；五面输出严格产物优先，四侧可输入，无图纸、流体或动力。铜粒及9:1拆合已实现；GUI支持单次／总需求切换和机器共享的最后关闭浏览状态。方块和物品已接入45元素压装输送模型、独立贴图和四向轮廓碰撞；与船坞、开发工厂共用[材质灰阶与协调配色](../docs/art/manufacturing-family-20261101/README.md)。
-- 深海测试标靶与原型深海重巡已于 `0.2.6` 实现：演习标靶保持无人浮标靶船（非 `Enemy`、4 档预设、按实际扣血统计并复原血量、副炮严格保护），浮标部署校验通过且入场后才占用跨维度配额并扣件，远程解绑在旧靶未加载时持久化撤销，仅当前配额主人回收返还浮标；原型深海重巡采用 `1.0 × 1.95`（眼高 `1.62`、`0.02` 踏水吃水）同构 Slim 人形+背挂双联重炮（`128×128` 双区图集左上兼容标准 MC Slim 皮肤，核心骨热替换兼容高精模型包），双侧炮口 12 tick 前兆后交替发射永不破块红光敌弹，仅在 `[abyssal]` 启用时接入深海开阔水面生成，死亡/`NoAI` 或目标切换即时清除蓄力及待发弹。规则见[深海标靶与原型舰方案](../docs/2.2.5-深海测试标靶与原型深海舰-实现方案.md)。
-- 装备生存闭环与开发工厂维修已于 `0.2.8` 实现：护甲方案 A（附加装甲原版护甲/韧性 + 可被 AP 穿透且封顶 50% 的舰装抗冲击层）、快修自动受击/低血连续续吃与手动瞬时双轨、损管免死与 10s 不可净化抢修带/10 tick 短保护、6 型被动设备叠加/边际递减曲线与耐久损耗、纯领域舰种适配向下兼容与超重软惩罚、`RiggingScreen` 四色冷却读条、开发工厂维修页签与共享底部舰仓桥；网络协议为 `"7"`（舰装菜单维持 `"7"`）。规则见[装备生存闭环方案](../docs/2.3-装备生存闭环-实现方案.md)。
-- 感知呈现、射控右键放大与全设施舰仓桥已于 `0.2.9` 实现：BVR 超视距锁定贴边青金方位箭头与精确整数米距离（正前方独立文字横幅、遮挡即时切 `OCCLUDED`）、`SensorContactTracker` 10t 白名单扫描与精确区块 DDA + `1+4` 穿水不穿墙 LOS/被动接触框标/被发现与被锁定轻量告警/有封顶声呐水雾放宽、射控态双端右键拦截与 `1.5×–4.5×` 零 Mixin 平滑放大及独立光学测距、船坞与弹药生产线全面接入共享底部「物品栏｜舰仓」与滑块；三线协议独立演进为 `PlayerRiggingNetworking` `"8"`、`ManufacturingNetworking` `"2"`、`AmmunitionFactoryNetworking` `"2"`。规则见[感知呈现与全设施舰仓方案](../docs/2.4-感知呈现与全设施舰仓-实现方案.md)。
-- 鱼雷作战、进水状态与潜艇体系已于 `0.2.10` 实现并通过实机验收：六联 610mm（3 枚 `-1.5°/0°/+1.5°` 极窄扇）与 G7eT10（单发、水面舰无锁退化直航）接入射控与核心弹药库，支持空抛入水拉平与陆地哑弹、直航水下俯仰遇水面转 `0.45` 格平航、双轨声自导（`5°/tick` + `120°` 上限 + `0.9` 格防穿墙近炸）及 50% 护甲与抗冲击穿透（`#minecraft:bypasses_cooldown`）；新增不可牛奶净化 `piranport:flooding` 纯减速状态（默认 `12s`、`-25%` 航速、快修默认满 `6s` 后清除、损管必清、退变身 `2×`/上岸 `3×` 加速消退）；潜艇支持可全改绑六向中性浮力潜航（下潜默认 `X`、水面保留原版潜行一致、水下独占下潜键、锁姿态不切 0.6 高游泳）、持久化 `120s` 独立潜航值（预算内隐藏原版气泡栏、眼部露水 `4×` 回充）、水下隐匿 `0.3×` 发现距与 `4s` 开火破隐（「隐身失效」屏幕提示、重巡 4s 脱锁宽限）及通用声呐探测接口；深弹入水改走减速下沉与 `1.8` 格质心近炸/锁定定深起爆，生存模式无可用弹种不走装填条且单一弹种禁切弹，射控态零 Mixin 隐藏第一/第三人称手持物并取消原版快捷栏选中方框；演习标靶扩展第 5/6 档水下 4 格潜靶与 `TORPEDO` 统计，`PlayerRiggingNetworking` 升至 `"9"`。规则见[鱼雷与潜艇作战方案](../docs/2.2.2-鱼雷与潜艇作战-实现方案.md)。
-- 导弹与公共空域拦截已于 `0.2.11` 完成第一轮实现并通过实机验收：实装 `SY-1` 反舰与 `MK-10` 防空导弹、独立导弹 `+45°` 挂点出筒与连续线段-AABB 净空扫掠、`isWaterAt` 浸水阻断与 `submerged` 预留、独立 `missileFireMode` 与 `PendingSalvoShot` 四字段重验、显式拒发原因区分（无效水面目标/超出射程/净空受阻）、全武器统一 `1.35×` 装填/`1.50×` 散布软惩罚（撤除 4 处鱼雷超限硬阻断并更新 `TP02`）、`NavalMissileEntity` 原子 `terminateOnce` 防双爆、MAWS 与 `MK-10` 默认关闭自动反导运动学拦截、`AerialTargetDummyEntity` 对空靶机与海空靶潜行左右键直接回收、火焰 DOT 快修抑制及协议 `"10"`。规则见[导弹与公共空域方案](../docs/2.2.3a-导弹与公共空域-实现方案.md)。
-- 舰载机体系、原型深海轻母、演习靶场信标重构与 5 键 + `Tab` 战术轮盘已于 `0.2.12` 实现并通过实机验收：实装 `phantom_fg1` / `b25_doolittle` / `tu91` / `c6n_saiun` 四型舰载机与程序化几何 1–3 僚机渲染、定翼机有限转弯角速率/压坡度滚转/客户端平滑插值、四段式攻击脱离回环与四档平飞高度（`16/12/9/4.5` 格）、`C6N` 72 格定点与 `RECON_RELAY` 中继赋能飞机与 `SY-1`、单切面幂等出击清算与在空锁槽、`AbyssalLightCarrierEntity` 原型深海轻母、自动快修纯血量阈值轮询；将 `piranport:naval_target_buoy` 重构为「演习靶场信标」方块（支持睡莲式放水面、零玩家绑定托管唯一不落盘海/潜/空靶体、海军蓝配置 GUI、垂直青蓝光柱与靶体发光开关及开放空靶手动计伤）；全模组收口至终极 5 键（`G` 舰装、`R` 短按射控/长按 `0.8s` 变身与解除、`Tab` 叠层战术轮盘、`中键` 锁定、`Left Shift` 可改绑下潜），战斗组合统一为 `Alt+左键`，HUD 武器槽升级为高清装备图标格，协议升至 `"11"`。规则见[舰载机与深海轻母方案](../docs/2.2.3b-舰载机与深海轻母-实现方案.md)。
+- 深海测试标靶与原型深海重巡已于 `0.2.6` 实现：演习标靶保持无人浮标靶船（非 `Enemy`、4 档预设、按实际扣血统计并复原血量、副炮严格保护），浮标部署校验通过且入场后才占用跨维度配额并扣件，远程解绑在旧靶未加载时持久化撤销，仅当前配额主人回收返还浮标；原型深海重巡采用 `1.0 × 1.95`（眼高 `1.62`、`0.02` 踏水吃水）同构 Slim 人形+背挂双联重炮（`128×128` 双区图集左上兼容标准 MC Slim 皮肤，核心骨热替换兼容高精模型包），双侧炮口 12 tick 前兆后交替发射永不破块红光敌弹，仅在 `[abyssal]` 启用时接入深海开阔水面生成，死亡/`NoAI` 或目标切换即时清除蓄力及待发弹。规则见[深海标靶与原型舰方案](../docs/designs/2.2.5-深海测试标靶与原型深海舰-实现方案.md)。
+- 装备生存闭环与开发工厂维修已于 `0.2.8` 实现：护甲方案 A（附加装甲原版护甲/韧性 + 可被 AP 穿透且封顶 50% 的舰装抗冲击层）、快修自动受击/低血连续续吃与手动瞬时双轨、损管免死与 10s 不可净化抢修带/10 tick 短保护、6 型被动设备叠加/边际递减曲线与耐久损耗、纯领域舰种适配向下兼容与超重软惩罚、`RiggingScreen` 四色冷却读条、开发工厂维修页签与共享底部舰仓桥；网络协议为 `"7"`（舰装菜单维持 `"7"`）。规则见[装备生存闭环方案](../docs/designs/2.3-装备生存闭环-实现方案.md)。
+- 感知呈现、射控右键放大与全设施舰仓桥已于 `0.2.9` 实现：BVR 超视距锁定贴边青金方位箭头与精确整数米距离（正前方独立文字横幅、遮挡即时切 `OCCLUDED`）、`SensorContactTracker` 10t 白名单扫描与精确区块 DDA + `1+4` 穿水不穿墙 LOS/被动接触框标/被发现与被锁定轻量告警/有封顶声呐水雾放宽、射控态双端右键拦截与 `1.5×–4.5×` 零 Mixin 平滑放大及独立光学测距、船坞与弹药生产线全面接入共享底部「物品栏｜舰仓」与滑块；三线协议独立演进为 `PlayerRiggingNetworking` `"8"`、`ManufacturingNetworking` `"2"`、`AmmunitionFactoryNetworking` `"2"`。规则见[感知呈现与全设施舰仓方案](../docs/designs/2.4-感知呈现与全设施舰仓-实现方案.md)。
+- 鱼雷作战、进水状态与潜艇体系已于 `0.2.10` 实现并通过实机验收：六联 610mm（3 枚 `-1.5°/0°/+1.5°` 极窄扇）与 G7eT10（单发、水面舰无锁退化直航）接入射控与核心弹药库，支持空抛入水拉平与陆地哑弹、直航水下俯仰遇水面转 `0.45` 格平航、双轨声自导（`5°/tick` + `120°` 上限 + `0.9` 格防穿墙近炸）及 50% 护甲与抗冲击穿透（`#minecraft:bypasses_cooldown`）；新增不可牛奶净化 `piranport:flooding` 纯减速状态（默认 `12s`、`-25%` 航速、快修默认满 `6s` 后清除、损管必清、退变身 `2×`/上岸 `3×` 加速消退）；潜艇支持可全改绑六向中性浮力潜航（下潜默认 `X`、水面保留原版潜行一致、水下独占下潜键、锁姿态不切 0.6 高游泳）、持久化 `120s` 独立潜航值（预算内隐藏原版气泡栏、眼部露水 `4×` 回充）、水下隐匿 `0.3×` 发现距与 `4s` 开火破隐（「隐身失效」屏幕提示、重巡 4s 脱锁宽限）及通用声呐探测接口；深弹入水改走减速下沉与 `1.8` 格质心近炸/锁定定深起爆，生存模式无可用弹种不走装填条且单一弹种禁切弹，射控态零 Mixin 隐藏第一/第三人称手持物并取消原版快捷栏选中方框；演习标靶扩展第 5/6 档水下 4 格潜靶与 `TORPEDO` 统计，`PlayerRiggingNetworking` 升至 `"9"`。规则见[鱼雷与潜艇作战方案](../docs/designs/2.2.2-鱼雷与潜艇作战-实现方案.md)。
+- 导弹与公共空域拦截已于 `0.2.11` 完成第一轮实现并通过实机验收：实装 `SY-1` 反舰与 `MK-10` 防空导弹、独立导弹 `+45°` 挂点出筒与连续线段-AABB 净空扫掠、`isWaterAt` 浸水阻断与 `submerged` 预留、独立 `missileFireMode` 与 `PendingSalvoShot` 四字段重验、显式拒发原因区分（无效水面目标/超出射程/净空受阻）、全武器统一 `1.35×` 装填/`1.50×` 散布软惩罚（撤除 4 处鱼雷超限硬阻断并更新 `TP02`）、`NavalMissileEntity` 原子 `terminateOnce` 防双爆、MAWS 与 `MK-10` 默认关闭自动反导运动学拦截、`AerialTargetDummyEntity` 对空靶机与海空靶潜行左右键直接回收、火焰 DOT 快修抑制及协议 `"10"`。规则见[导弹与公共空域方案](../docs/designs/2.2.3a-导弹与公共空域-实现方案.md)。
+- 舰载机体系、原型深海轻母、演习靶场信标重构与 5 键 + `Tab` 战术轮盘已于 `0.2.12` 实现并通过实机验收：实装 `phantom_fg1` / `b25_doolittle` / `tu91` / `c6n_saiun` 四型舰载机与程序化几何 1–3 僚机渲染、定翼机有限转弯角速率/压坡度滚转/客户端平滑插值、四段式攻击脱离回环与四档平飞高度（`16/12/9/4.5` 格）、`C6N` 72 格定点与 `RECON_RELAY` 中继赋能飞机与 `SY-1`、单切面幂等出击清算与在空锁槽、`AbyssalLightCarrierEntity` 原型深海轻母、自动快修纯血量阈值轮询；将 `piranport:naval_target_buoy` 重构为「演习靶场信标」方块（支持睡莲式放水面、零玩家绑定托管唯一不落盘海/潜/空靶体、海军蓝配置 GUI、垂直青蓝光柱与靶体发光开关及开放空靶手动计伤）；全模组收口至终极 5 键（`G` 舰装、`R` 短按射控/长按 `0.8s` 变身与解除、`Tab` 叠层战术轮盘、`中键` 锁定、`Left Shift` 可改绑下潜），战斗组合统一为 `Alt+左键`，HUD 武器槽升级为高清装备图标格，协议升至 `"11"`。规则见[舰载机与深海轻母方案](../docs/designs/2.2.3b-舰载机与深海轻母-实现方案.md)。
+- 形态常驻与体验减负包、全 8 项数据化架构改造、全仓包结构收口及兼容性/性能/安全加固已于 `0.2.13` 实现：
+  - **体验减负包**：变身改为「截断血量存返 + 10s 整备恢复」（每 5t 一跳共 40 跳，期间禁用自动快修、实际扣血中断，残血退态守恒防刷血）；陆地脱战待机零耗油；变身态手动补油仅战斗态施加 15s 易燃；燃料桶主手空手右键直充已穿戴有效核心（客户端 `getDisplayFluid()` + `ClientRiggingCache` 预测阻断副手穿透，服务端保留流体组件）；水面浮航动态 `Attributes.STEP_HEIGHT +0.5`；退出射控 60t 火控锁定宽限；移除与轮盘重复的哨戒/反导配置项并将 `allowDamageControlFromPlayerInventory` 默认改为 `true`。详见[体验优化与机制简化待办清单](../docs/体验优化与机制简化待办清单.md)。
+  - **全 8 项数据化架构改造**：舰船目录（10 JSON）、装备三表合一（21 JSON）、零 Mixin 客户端动态物品图标路由（`DynamicIdentityItemModel`，清空 14 根模型静态 `overrides`）、舰装逻辑挂点（3 JSON）、深海敌舰规格（3 JSON + 动态 `SpecId` + 目录修订号热重载属性同步 + `telegraph_ticks=0` 即时攻击）、舰种/单舰配装特许例外（`RiggingFitExceptions`）、食物 `DataMapType<Item, FoodBonusData>`（`food_effects.json`）及舰载机外观 `visuals.json`（敌我隔离 + `F3+T` 热重载），配套 `DataCatalogNetworking` 协议 `"1"`。详见[数据化架构改造方案](../docs/designs/数据化架构改造-实现方案.md)与[数据包与资源包扩展编写指南](../docs/guides/数据包与资源包扩展编写指南.md)。
+  - **工程收口与高危缺陷修复**：主源码顶层收口为 9 业务/表现域 + `util`，`ModBlockLoot`/`ModItemTagsProvider` 统一接管掉落与标签 DataGen，`docs/` 归档至 `designs/`、`tables/`、`guides/`、`art/`；船坞/开发工厂/弹药生产线 `VoxelShape` 简化为 8/6/4 粗轮廓盒（315/196/90 格）消除瞄准掉帧；Mod 总线事件改由 `PiranPort`/`PiranPortClient` 显式注册并新增 ArchUnit `R8` 兼容 NeoForge `21.1.150+`；补齐目录同步编解码长度上限与截断校验、武器/飞机/深海规格业务范围校验、舰载机出击账本 `creativeFree` 按起飞支付清算与跨模式结清、`RiggingItemHandler` 实存抽取夹紧、配方 JSON/网络流解码解耦目录竞态、单人登出目录复位迁至 `ServerStoppedEvent` 及 `RiggingCoreRules.definition()` 单次快照查找、玩家炮弹统一未加载区块线段预检。
 - 熟练度增长、其他军工制造设施、完整烹饪设施、树木作物、NPC、海图及深海世界仍是路线规划，不能描述成已完成。
 
 数量为上述日期的快照，增加或移除注册项后重新核实，不为维持文档数字而限制正常开发。
 
-## 4. 目录及职责
+## 4. 目录及职责（0.2.13 方案 B 收口结构）
+
+主源码 `src/main/java/com/lex0v0/piranport/` 根包仅保留入口 `PiranPort` 与公共配置 `Config`（ArchUnit `R6` 守卫），其余全部收拢至 **9 个业务/表现域 + `util`**（共 10 个顶层子包）：
 
 | 路径 | 职责 |
 |---|---|
-| `src/main/java/com/lex0v0/piranport/PiranPort.java` | 通用模组入口，挂接注册器、注册 COMMON 配置与独立日志监听 |
-| `client/PiranPortClient.java`、`client/ClientConfig.java` | 客户端配置界面与独立 `CLIENT` 配置（`piranport-client.toml` 渲染七项 + `[perception]` 五项感知显示开关）；客户端类不得从专用服务器通用路径加载 |
-| `Config.java` | 六分组公共配置（`general`、`logistics`、`rigging` 含子页 `fuel_rates`、`equipment`、`combat`、`abyssal`）：覆盖调试日志、燃料桶、变身冷却/入场油量/预热/补油保底/三档耗油率、装备消耗品、战斗破块/PVP 倍率/常规哨戒与深海自然生成/PVE 伤害倍率；全项支持中英文与双语 TOML 注释 |
-| `logging/ModLog.java` | 集中管理 Java 控制台文案、分级、配置事件及约5秒汇总；主类不持有日志器，验收标记保持原格式 |
-| `registry/` | 物品、方块、流体、方块实体、组件、Feature、创造栏、配方序列化器和物品子判定注册 |
-| `item/food/FoodValues.java` | 食物基础营养、饱和系数及食用容器定义，不负责注册 |
-| `block/FuelBarrelBlock.java` | 放置轴向、桶交互、斧切轴、连接计划刻、破坏与比较器 |
-| `blockentity/ShipyardBlockEntity.java`、`blockentity/shipyard/` | 船坞许可、产物与容量差异，舰船浏览筛选 |
-| `blockentity/DevelopmentFactoryBlockEntity.java`、`blockentity/developmentfactory/` | 工厂许可、产物与容量差异，装备浏览筛选 |
-| `block/AmmunitionFactoryBlock.java`、`blockentity/AmmunitionFactoryBlockEntity.java`、`blockentity/ammunitionfactory/` | 弹药生产线、有限计划、逐批投入及缓存拆除 |
-| `blockentity/manufacturing/AmmunitionMaterials.java`、`recipe/AmmunitionFactoryRecipe.java` | 生产线专用四原料规划与数据包配方，不扩大原有设施准入 |
-| `menu/AmmunitionFactoryMenu.java`、`network/AmmunitionFactoryNetworking.java`、`client/gui/screens/AmmunitionFactoryScreen.java` | 独立浏览草稿、公共菜单与载荷、统一风格生产界面 |
-| `blockentity/manufacturing/` | 船坞与工厂共用的单工位事务基类、任务快照、浏览状态与钢铝／弹药扣料找零规划 |
-| `menu/`、`network/`、`client/gui/screens/ShipyardScreen.java`、`client/gui/screens/DevelopmentFactoryScreen.java`、`client/gui/screens/CargoBottomPanelHelper.java`、`client/gui/screens/CargoScrollbarDrag.java` | 服务端菜单、跨三座设施通用 `ShipCargoMenuBridge`/`CargoBridgeHost`/`ShipCargoClickGuard` 舰仓桥与同步、客户端制造/维修界面及共享底部栏与滑块状态机 |
-| `blockentity/FuelBarrelBlockEntity.java` | 本格储罐、伙伴关系、共享能力、NBT、组件及守恒结算 |
-| `item/FuelBarrelItem.java` | 燃料桶 BlockItem 类型；不在放置消耗后额外恢复内容 |
-| `item/blueprint/`、`item/BlueprintItem.java` | 稳定许可目录、不可变组件、纯查询/合并和动态显示 |
-| `domain/ship/` | 跨系统共用的舰种、船型、舰船定义与属性值类型 |
-| `text/` | 舰船／装备分类、制造数值格式与搜索匹配，不依赖客户端类 |
-| `domain/ammunition/` | 四类别、八弹种及固定逐弹种点数，不保存单件身份组件 |
-| `domain/equipment/` | 装备类别、细分、21个耐久型号（含附加装甲与动力属性修正）及纯函数 `EquipmentSurvivalMath`（抗冲击、传感器递减曲线与维修费用），不含国籍 |
-| `item/EquipmentItem.java`、`item/equipment/` | 型号身份、创建、耐久、飞机燃油与纯查询接口 |
-| `item/rigging/`、`item/RiggingCoreItem.java` | 核心身份/熟练度、存储、恢复读取、装配属性汇总与掉落保护 |
-| `domain/rigging/`、`domain/combat/`、`domain/abyssal/` | 双端通用逻辑挂点定义、大/中/小默认布局与覆写表、纯领域舰种适配与超重评估器 `RiggingFitEvaluator`，以及弹种/鱼雷弹种、发射模式、传感器档位、友方可见性策略 `SensorContactVisibilityPolicy`、水下隐匿与通用声呐接口 `UnderwaterStealthPolicy`、9 型武器战斗梯度、双端同源低伸抛物线解算器 `BallisticFcsSolver`、鱼雷弹道与破甲纯函数 `TorpedoBallisticsMath`、放大与区块 DDA 数学工具 `ZoomBallisticsMath` 与 6 档深海标靶/舰船规格枚举，零客户端依赖 |
-| `entity/projectile/`、`entity/abyssal/`、`registry/ModEntityTypes.java`、`registry/ModDamageTypes.java` | `NavalShellEntity`（含敌方红光与硬编码永不破块）、`DepthChargeEntity`、`NavalTorpedoEntity`（空抛入水、陆地哑弹、直航遇水面平航、双轨声自导与水下近炸）、`NavalCombatDamage`（`#minecraft:bypasses_cooldown`、瞬态 AP/鱼雷穿甲与抗冲击联动、PVP/PVE 倍率隔离、副炮保护与纯破块爆炸），以及纯 `PathfinderMob` 水面底座 `AbstractNavalSurfaceEntity`（实现通用声呐接口）、6 档演习标靶（含持久化撤销表与 4 格潜靶）与原型深海重巡 |
-| `attachment/`、`registry/ModAttachments.java` | 玩家级舰装数据挂载（自定义 `copyHandler` 交由 `PlayerRiggingEvents` 管辖）、变身状态机、三档耗油与双端水面/潜艇水下六向中性浮力物理、独立潜航值与水下隐匿/破隐、禁坐船裁定、双端 `MuzzleResolver` 炮口解算、服务端战斗总控 `PlayerRiggingCombatController`、服务端感知追踪 `SensorContactTracker`、装备生存闭环总控 `PlayerRiggingSurvivalController`、瞬态火控锁定 `FireControlLockState`、生效属性快照、4s 热换装预热、持久化维修排程及分级摘要 |
-| `effect/`、`registry/ModMobEffects.java` | `piranport:out_of_fuel`、`piranport:flammable`、`piranport:damage_control_regen`、`piranport:overweight` 与 `piranport:flooding` 不可牛奶净化专用状态效果 |
-| `menu/RiggingMenu.java`、`network/RiggingMenuNetworking.java`、`client/gui/screens/RiggingScreen.java` | 玩家舰装界面菜单、受控双端事务、换核确认门禁、热换装预热/装填/快修/损管四色冷却读条与校准时钟、双页签网络载荷（协议 `"7"`；本人摘要、潜航输入与感知快照归 `PlayerRiggingNetworking` 协议 `"9"`）与框外页签界面（含左栏实时 3D 舰装预览） |
-| `client/render/rigging/`、`client/render/abyssal/` | GeckoLib 4 背挂舰装、原生 3D 武器挂件与深海同构人形/标靶包装渲染器（含资产回退、核心骨绑定热替换、动画缓存与零 Mixin 披风/射控态手持物条件隐藏）；ArchUnit `R7` 守卫 GeckoLib 依赖仅限 `client.render..` |
-| `client/gui/RiggingHudOverlay.java`、`client/gui/CombatHudProjection.java`、`client/gui/RiggingZoomController.java` | 左上角轻量舰娘状态与战斗 HUD（跨维度时钟校准、三档油耗与潜艇浅青蓝潜航条、鱼雷直航/制导与副炮/哨戒徽标、受阻槽标红、3D→HUD 锁定菱形/主炮提前点/深弹落水预测环、BVR 贴边方位箭头、被动接触框标、被发现/被锁定告警、独立光学测距与准星 Hitmarker）及射控态零 Mixin 平滑放大控制器 |
-| `client/render/projectile/` | 舰炮曳光弹、深水炸弹与水下鱼雷实体渲染器（按弹种着色、比例缩放与气泡尾迹） |
-| `client/ClientRiggingCache.java` | 纯数据结构客户端舰装缓存（本人摘要、会话页签与追踪者外观），不引用渲染类 |
-| `advancement/predicate/` | 将图纸许可等领域规则接入进度物品判定 |
-| `recipe/` | 图纸合成、空桶制造约束、船坞与工厂配方及共用制造配方接口 |
-| `recipe/developmentfactory/` | 开发产物目录与条目；组合耐久型号和普通消耗品，负责对应产物创建 |
-| `network/`、`network/payload/` | 网络注册入口与动作／同步载荷分开；通用路径不依赖客户端类 |
-| `event/` | 流体能力注册、油桶燃料时间事件、图纸收集的登录补判 |
-| `client/event/` | 流体外观、核心身份模型与客户端标题/Shift 说明、原版归属行顺序调整 |
-| `fluid/OilFluid.java` | 原油／燃油自然传播保护水格及水面横向铺开；倒桶保持原版替换行为 |
-| `worldgen/` | 硝土簇、油湖 Feature 及配置 Codec |
-| `datagen/ModDataGenerators.java` | 挂接数据生成 provider，不内嵌资源生成规则 |
-| `datagen/loot/ModBlockLoot.java`、`datagen/tags/ModItemTagsProvider.java` | 方块掉落与矿物／装备／弹药物品标签生成 |
-| `datagen/BlueprintData.java` | 生成图纸配方、纸标签、178种奖励候选、追加器配置和两个进度 |
-| `src/main/resources/` | 手写配方、模型、语言、世界生成、其余掉落/标签等 |
-| `src/generated/resources/` | runData 生成并版本控制的掉落/标签；构建包含此目录 |
-| `src/test/java/` | JUnit 5 + ArchUnit 静态架构守护测试（端隔离、领域层解耦、日志收口、根包整洁与反例自测），不启动游戏、不进入发行包 |
-| `../dev/1.21.1-neoforge/gameTest/` | 311项GameTest、24×12×24 空场景模板、独立自然采样及图纸/核心客户端模型与双语检查；测试装备夹具及资源不得进入发行包 |
-| `../dev/1.21.1-neoforge/tools/run_acceptance.py` | 统一执行静态检查、构建、GameTest、可选自然采样/客户端启动，校验数量与发行包并生成报告 |
-| `../dev/1.21.1-neoforge/tools/acceptance_coverage.json` | 255项覆盖映射，172项完整、83项部分；不把部分覆盖记作通过 |
-| `../dev/1.21.1-neoforge/tools/setup_acceptance_helpers.py` | 安装锁定的 JEI、spark 及依赖到独立客户端，校验 SHA-512；不作为发行依赖 |
-| `../dev/1.21.1-neoforge/tools/verify_resources.py` | 仅依赖 Python 标准库的静态资源检查 |
-| `../dev/1.21.1-neoforge/tools/generate_food_placeholders.py` | 仅生成缺失的 16×16 食物 PNG，不覆盖已有图 |
-| `../docs/` | 原设计、实现文档、测试清单、开发日志及参数工作簿 |
+| `PiranPort.java`、`Config.java` | 通用模组入口（含 Mod 总线显式注册，ArchUnit `R8` 守卫）与六分组公共配置（`general`/`logistics`/`rigging`/`equipment`/`combat`/`abyssal`，双语 TOML 注释） |
+| `client/` | 客户端入口 `PiranPortClient`、`ClientConfig`、纯数据缓存 `ClientRiggingCache`（`R2`/`R3` 守卫）、`client/event/`、`client/gui/hud/`（战斗/状态 HUD、3D 投影、缩放、战术轮盘）、`client/gui/screen/`（舰装与三座制造设施界面/靶场信标界面及共享舰仓滑块）、`client/render/`（`abyssal`/`blockentity`/`combat`/`item`/`rigging`，GeckoLib 严格限定于 `client/render..` 满足 `R7`；含零 Mixin `DynamicIdentityItemModel`） |
+| `content/` | 全部游戏世界内容物：`content/advancement/`（图纸进度谓词）、`content/block/`（燃料桶、三制造设施与 `FacingMachineBlock`、演习靶场信标）、`content/blockentity/`（含 `manufacturing`/`shipyard`/`developmentfactory`/`ammunitionfactory`）、`content/effect/`（5 项不可牛奶净化专用状态）、`content/entity/`（`abyssal` 深海重巡/轻母/靶船、`combat` 炮弹/深弹/鱼雷/导弹/舰载机）、`content/fluid/`、`content/item/`（`blueprint`/`equipment`/`food`/`rigging`）、`content/menu/`（舰装、制造设施、靶场信标菜单与共享 `ShipCargoMenuBridge`）、`content/recipe/`（船坞/工厂/弹药线/图纸配方与 `FactoryCatalog`）、`content/worldgen/`（油湖与硝土簇 Feature） |
+| `data/` | 服务端数据包加载器（`ShipDataLoader`/`EquipmentDataLoader`/`RiggingMountDataLoader`/`AbyssalShipDataLoader`/`RiggingFitExceptionDataLoader`、`PiranPortDataEvents` 同步与 `ServerStoppedEvent` 复位）及 `data/gen/`（`ModDataGenerators`、`ModBlockLoot`、`ModItemTagsProvider`、`BlueprintData`） |
+| `domain/` | 纯领域模型与数学（ArchUnit `R4` 严禁依赖内容物/运行态/数据加载/Level/网络/事件/客户端）：`domain/abyssal/`、`domain/ammunition/`、`domain/combat/`（武器/舰载机规格与弹道纯函数）、`domain/equipment/`（装备目录与生存数学）、`domain/food/`（`FoodBonusData`）、`domain/rigging/`（逻辑挂点与配装适配/特许例外）、`domain/ship/`（舰船目录、舰种、国籍与 `ShipStats`） |
+| `event/` | 通用 Game 总线事件（流体/燃料事件、食物 DataMap 加成事件、舰装生命周期与战斗事件） |
+| `network/` | 独立网络通道注册（`PlayerRiggingNetworking` `"11"`、`RiggingMenuNetworking` `"10"`、`ManufacturingNetworking` `"2"`、`AmmunitionFactoryNetworking` `"2"`、`TargetBeaconNetworking` `"1"`、`DataCatalogNetworking` `"1"`）及 `network/payload/` |
+| `registry/` | 全部延迟注册器（方块、流体、方块实体、组件、实体、状态、菜单、配方、Feature、创造栏、`ModDataMaps`、`ModCapabilities`、`ModAttachments`、`ModDamageTypes`） |
+| `rigging/` | 玩家舰装运行态与总控：`PlayerRiggingData`（含持久化 `ActiveSortieRecord` 与截断血量存返）、`RiggingTransformRules`、战斗/生存/舰载机/感知追踪总控、`FireControlLockState`、`MuzzleResolver`、`PlayerRiggingSummary` |
+| `util/` | `util/ModLog.java`（唯一日志与 5s 聚合出口，`R5` 守卫）与 `util/text/`（分类、数值格式与搜索文本工具，无客户端依赖） |
+| `src/main/resources/`、`src/generated/resources/` | 手写与 DataGen 统一生成的 402 份 JSON 资源（含 `src/generated/resources` 46 份掉落/标签/图纸数据，零同路径重复） |
+| `src/test/java/` | 75 项零游戏启动 JUnit 5 单测与 ArchUnit `R1–R8` 架构守护（不进入发行 jar） |
+| `../dev/1.21.1-neoforge/gameTest/` | 按域分包（`client`/`combat`/`data`/`manufacturing`/`rigging`/`world`）的 342 项 GameTest 与 11 项客户端冒烟检查；测试夹具不进入发行包 |
+| `../dev/1.21.1-neoforge/tools/` | `run_acceptance.py`、`verify_resources.py`、`acceptance_coverage.json`、`setup_acceptance_helpers.py`、`generate_food_placeholders.py` |
+| `../docs/` | 根目录保留 `策划书.pdf`、`开发日志.md`、`体验优化与机制简化待办清单.md`；其余按 `designs/`、`tables/`、`guides/`、`art/`、`gui/` 归档 |
 | `run/`、`build/`、`.gradle/` | 本地运行/构建/缓存目录，不纳入发行资源或 Git |
 
-入口保持注册与生命周期挂接职责；桶逻辑留在 block/blockentity，生成算法留在 worldgen。当前规模无须提前拆为多个 Gradle 工程。
+入口保持注册与生命周期挂接职责；三台制造设施共用 `content/block/FacingMachineBlock`（简化粗轮廓 `VoxelShape`，`AABB <= 16`、体素网格 `<= 1000`），船坞与开发工厂共用 `Manufacturing*` 基类与 `ShipCargoMenuBridge`；开发产物目录 `FactoryCatalog` 随 `EquipmentDefinitions` 修订号动态刷新。
 
-图纸许可模型与规则集中在 `item/blueprint`，进度判定适配器放在 `advancement/predicate`；物品类、配方、事件、数据生成和注册器各自保持职责目录，不再设置顶层 `blueprint` 包。
+Java 控制台输出统一使用 `util/ModLog`（ArchUnit `R5` 守卫），`debugLogging` 默认 `false`，仅控制本模组 DEBUG，流体与世界生成约 5 秒汇总；规则见[日志说明](../docs/guides/日志-实现说明.md)与[输出清单](../docs/tables/日志-输出清单.xlsx)。
 
-船坞与开发工厂的方块、方块实体、菜单、网络载荷、界面和筛选弹窗分别共用`Manufacturing*`基类，子类只保留许可、产物、容量、目录及布局差异；任务快照与浏览状态基类和材料规划归`blockentity/manufacturing`，两设施的浏览状态与筛选分别归`blockentity/shipyard`、`blockentity/developmentfactory`。三台设施的朝向与轮廓碰撞共用`block/FacingMachineBlock`。不设置顶层功能包。方块、菜单、配方、网络和客户端界面继续归各自职责目录。开发产物目录与创建适配归`recipe/developmentfactory`，不归方块实体，也不将依赖物品注册的创建逻辑移入`domain`。
-
-客户端入口归`client/PiranPortClient`；两制造页面与筛选弹窗集中在`client/gui/screens`，共享绘制保留`client/gui/ManufacturingGuiStyle`，客户端事件归`client/event`。网络注册入口保留`network`，船坞与工厂共用一组动作／同步载荷，与生产线载荷同归`network/payload`；不为少量 lambda 处理器新建空的 handler 层。食物属性归`item/food`。数据生成入口只挂接 provider，掉落与标签 provider 分别归`datagen/loot`和`datagen/tags`；蓝图成组生成逻辑保留`datagen/BlueprintData`。
-
-跨系统共用的领域模型集中在 `domain/<领域>/`，当前为 `domain/ship`、`domain/equipment` 与 `domain/ammunition`，舰船国籍归`domain/ship/ShipNationality`。领域模型不依赖具体物品、方块、界面或事件实现；基础属性、装备修正和汇总结果共用 `domain.ship.ShipStats`，核心装配计算仍归 `item/rigging`。单个系统专用的组件、处理器和规则继续留在所属系统。
-
-舰船国籍由`domain/ship/ShipNationality`定义，采用舰R的C/E/F/G/I/J/S/U/其他九组。装备不保留国籍字段或筛选；具体身份从目录读取，长春归 C 国，不在核心或配方重复保存。船坞筛选规则归 `blockentity/shipyard/ShipyardFilter`，客户端弹窗归 `client/gui/screens`；船型作为舰种分组开关，完整选中一组舰种时对应船型高亮；实际提交以舰种集合为准，不再追加船型交集，部分跨组选择继续有效。舰种与国籍各九按钮，单行逐列对齐，英文舰种采用BB／BC／CV／CA／CVL／CL／BM／DD／SS并悬浮全名；国籍与舰名继续同舰种取交集。船坞及开发工厂弹窗均实时显示当前范围、启用条件和关键词，长摘要悬浮查看全文。筛选只影响浏览，继续受“显示全部”范围约束，右键搜索图标清除条件但保留该勾选状态。取消确认按内容居中收紧。
-
-Java 控制台输出统一使用 `logging/ModLog`，不在主类或业务类创建日志器、直接打印或分散日志文案。`debugLogging` 默认 false，仅控制本模组 DEBUG；INFO／WARN／ERROR 保留，实际操作与状态变化才输出，模拟／查询／逐 tick 不输出，流体与世界生成约5秒汇总。Gradle 默认 INFO，`-PverboseGameLogging=true` 才启用框架明细。规则及记录点见[日志说明](../docs/日志-实现说明.md)和[输出清单](../docs/日志-输出清单.xlsx)。
-
-代码注释采用简短的中文单行注释（Java/Gradle 使用 `//`，Python 使用 `#`），概括类或模块职责、主要处理阶段和关键约束。现有冗长多行注释压缩为单行，避免逐句复述代码；保留必要的兼容性、守恒和副作用说明，复杂设计放入实现文档。后续新增与修改代码继续采用此格式。
+代码注释采用简短的中文单行注释（Java/Gradle 使用 `//`，Python 使用 `#`），概括类或模块职责、主要处理阶段和关键约束；复杂设计写入实现方案文档。
 
 ## 5. 修改代码时必须维持的行为
 
@@ -225,7 +183,7 @@ Java 控制台输出统一使用 `logging/ModLog`，不在主类或业务类创�
 - 禁止原版工作台、砂轮修理和铁砧双装备混修；单件改名保留。维修、作战、探测和工具效果未实现，不补伪零值战斗配置，开发工厂制造已接入，自动消耗、维修和作战保持未实现。
 - 装备类别与适用细分合为一行，工厂列表、预览及悬浮共用`text/ClassificationText`；中文如“主炮·中型（轻）”“鱼雷发射器·潜用”“装甲·小型”，英文中点两侧留空格、括号用半角；无细分只显示类别。
 - 装备图标直接在目标32×32网格上重绘，不将高清原图或生成图缩小作为成品；结合原作、实物资料和像素图标库主动选择角度与细节。用材质色阶和明暗分部件，不加统一外描边；原始照片只供观察。
-- 创造栏列21个满耐久型号及2种普通消耗品，飞机空油；未知型号回退类别图标。逐型32×32贴图及来源见 `../docs/2.2-装备-贴图来源.md`，物品归属行继续遵循原版规则。
+- 创造栏列21个满耐久型号及2种普通消耗品，飞机空油；未知型号回退类别图标。逐型32×32贴图及来源见 `../docs/guides/2.2-装备-贴图来源.md`，物品归属行继续遵循原版规则。
 
 
 ### 5.8 开发工厂
@@ -277,7 +235,9 @@ python ../dev/1.21.1-neoforge/tools/verify_resources.py
 
 **人工验收进度（2026-10-22）：** A–D 组按原定范围通过：A1、A2 启动由日志复核，A3–A6 及 B1–B6、C1–C10、D1–D7 已手工验收通过。A2 控制台 stop 正常保存退出仍待补验。逐项证据与范围保留在测试清单 P、Q 节。
 
-**当前构建边界（2026-11-26）：** 普通 `build`、`test` 默认运行仓内 `src/test/java` 的零游戏启动 JUnit 5 + ArchUnit 架构守护（测试类与依赖不进入发行 jar）；`runClient`、`runServer`、`runData` 仅使用发行源集，GameTest 与验收夹具保持外置。本地 GameTest 验收需要 `-PwithLocalTests=true`，统一 Python 脚本自动添加此参数。目录和命令见 [本地验证说明](../dev/1.21.1-neoforge/README.md)。
+**当前构建边界（2026-12-03，0.2.13）：** 普通 `build`、`test` 默认运行仓内 `src/test/java` 的 75 项零游戏启动 JUnit 5 单测与 ArchUnit `R1–R8` 架构守护（测试类与依赖不进入发行 jar）；`runClient`、`runServer`、`runData` 仅使用发行源集，GameTest 与验收夹具保持外置。本地 GameTest 验收需要 `-PwithLocalTests=true`，统一 Python 脚本自动添加此参数。目录和命令见 [本地验证说明](../dev/1.21.1-neoforge/README.md)。
+
+**当前 0.2.13 基线验证（2026-12-03）：** Windows / JDK 21 / NeoForge `21.1.259` 下，`.\gradlew.bat test build`（75/75 单测含 ArchUnit `R1–R8`）及 `python ../dev/1.21.1-neoforge/tools/run_acceptance.py --client-smoke`（402 个 JSON 静态校验、342/342 required GameTest、11/11 客户端冒烟检查与发行包排除）全量通过，产物 `build/libs/piranport-0.2.13.jar`，证据 `build/acceptance/reports/acceptance/summary.json`。NeoForge `21.1.150` 兼容基线已核对全仓 91 个导入类型与 Mod 总线显式注册，实机 `21.1.150` 启动与新机制手测待人工验收。
 
 **上一轮自动验收（2026-10-22，0.1.44）：** 已恢复历史 17 项，并补充 34 项，51 个 required GameTest 全部通过。当时取消测试目录忽略并保留源码和场景模板；当时的 `check` 只编译，实际执行使用 `runGameTestServer` 或统一脚本。普通 `test` 无 JUnit 用例；Python 报告防误判测试有 4 项，通过标准库 unittest 运行。
 
@@ -316,7 +276,7 @@ python -m unittest discover -s tools -p 'test_run_acceptance.py' -v
 
 GameTest 世界为 `run/gametest`；自然采样为 `run/acceptance-worldgen-<执行编号>`，固定种子 20261022，按维度/坐标去重，本轮 540 个区块。仅确认采样范围内的维度隔离；未找到自然油湖，不能据此确认其密度或群系分布。受控地形的 96 次油湖生成与 64 次硝土簇采样另行报告。自然服务器仅绑定 127.0.0.1 的临时端口，采样结束正常保存关闭。
 
-独立客户端为 `run/acceptance-client`，使用 `runAcceptanceClient`。JEI 19.64.0.455、spark 1.10.124 和依赖 MezzConfig 0.6.8（beta）已固定在锁文件；已通过主菜单加载检查。`--client-smoke` 检查图纸、核心和装备模型、双语说明、归属行、核心标题颜色及 Shift/F3+H 切换，到主菜单后自动退出，普通启动供人工操作，不自动退出。此项不代表进世界后的配方界面、光影、流体和管道验收通过。验收范围与证据见测试清单 Q 节、[核心实现方案](../docs/2.1.1-舰装核心-实现方案.md#143-实现与验证记录)和[装备方案](../docs/2.2-装备-初步开发方案.md#11-实现与验收记录)。
+独立客户端为 `run/acceptance-client`，使用 `runAcceptanceClient`。JEI 19.64.0.455、spark 1.10.124 和依赖 MezzConfig 0.6.8（beta）已固定在锁文件；已通过主菜单加载检查。`--client-smoke` 检查图纸、核心和装备模型、双语说明、归属行、核心标题颜色及 Shift/F3+H 切换，到主菜单后自动退出，普通启动供人工操作，不自动退出。此项不代表进世界后的配方界面、光影、流体和管道验收通过。验收范围与证据见测试清单 Q 节、[核心实现方案](../docs/designs/2.1.1-舰装核心-实现方案.md#143-实现与验证记录)和[装备方案](../docs/designs/2.2-装备-初步开发方案.md#11-实现与验收记录)。
 
 **装备物品层验证（2026-10-24 20:50，0.1.83）：** JDK21.0.5／NeoForge21.1.259下，数据生成、构建、264个JSON静态检查、156项required GameTest、发行包排除及独立主菜单客户端检查通过；实际用例数与源码一致。新增16项装备回归，覆盖耐久、损坏保留、飞机燃油、核心接入、创造栏及副炮许可；客户端检查23模型、双语和97个注册物品的归属行。4项脚本回归通过。覆盖映射152项（102完整、50部分）；两份表格的无关单元格、样式和原生结构保留，PDF未修改。证据为 `build/equipment-implementation/validation.json`，范围见装备方案第11节。GameTest使用独立新目录；实际世界外观、其他字体／缩放、工作台／砂轮界面及第三方接口仍保留人工范围，自然采样未重跑。
 
@@ -328,7 +288,7 @@ GameTest 世界为 `run/gametest`；自然采样为 `run/acceptance-worldgen-<�
 
 **统一分类说明验证（2026-10-24 23:05，0.1.93）：** 构建、291个JSON、176项required GameTest、发行包及主菜单双语检查通过；独立新世界复核船坞、工厂和九种装备细分的实际显示。详情及边界见`build/classification-text/validation.json`，截图见`../docs/gui/分类说明/`；未运行数据生成或自然采样，未读取玩家存档。
 
-**项目清理验证（2026-10-24 23:22，0.1.95）：** 构建、291个JSON、176项required GameTest、发行包、主菜单双语及两设施GUI回归通过；真实悬浮采集确认预留说明只出现在图纸槽，材料槽无该提示。清理说明见`../docs/项目检查与清理说明.md`，报告见`build/project-hygiene/validation.json`；未运行数据生成或自然采样，未读取玩家存档。
+**项目清理验证（2026-10-24 23:22，0.1.95）：** 构建、291个JSON、176项required GameTest、发行包、主菜单双语及两设施GUI回归通过；真实悬浮采集确认预留说明只出现在图纸槽，材料槽无该提示。清理说明见`../docs/guides/项目检查与清理说明.md`，报告见`build/project-hygiene/validation.json`；未运行数据生成或自然采样，未读取玩家存档。
 
 **统一制造GUI验证（2026-10-25，0.1.96）：** 构建、291个JSON静态检查、发行包及两个独立新世界GUI专项通过，船坞34项、工厂24项交互检查成功。141个非客户端类与0.1.95一致；旧GUI整页贴图与FactoryGuiBackground已移除。截图见[统一风格归档](../docs/gui/统一风格-实现截图/README.md)，报告见`build/gui-style-20261025/validation.json`。本轮只编译既有GameTest，未运行专用GameTest服务器、数据生成或自然采样，没有读取玩家存档；其他字体／缩放和第三方界面范围仍需人工复核。
 
@@ -391,7 +351,7 @@ GameTest 世界为 `run/gametest`；自然采样为 `run/acceptance-worldgen-<�
 - 真实第三方流体管道、跨区块单侧卸载/重启/重载、真实 TNT 掉落仍需手工验证。
 - 核心的世界内真实铁砧、环境与外观、完整重启/跨维度及第三方容器兼容仍待人工验收；舰装渲染与模型架构已于 `0.2.3` 实现并通过实机验收，火炮战斗、熟练度增长与收益尚未实现。
 - 舰装渲染中，变身禁乘船（含船上变身脱离与动作栏提示）由服务端裁定，客户端不取消乘客包；游泳时仅航空器类甲板挂件在父空间做水平朝向补偿并保留枢轴位置，非游泳姿态与普通武器不受影响；设备槽（含副炮）暂不渲染。
-- 舰装渲染骨架候选由本地相机对应的玩家绘制第一人称侧翼，沿实际左／右舷探测碰撞后裁剪整棵侧翼；资源配置的隐方块不影响子骨。舰名覆写从实际舰种和船型继承，烘焙重载替换世界与预览动画缓存；无本体资产时保留原版玩家渲染。详见[舰装渲染骨架强化与扩展契约](../docs/2.1.3.3b-舰装渲染骨架强化与扩展契约-实现方案.md)。
+- 舰装渲染骨架候选由本地相机对应的玩家绘制第一人称侧翼，沿实际左／右舷探测碰撞后裁剪整棵侧翼；资源配置的隐方块不影响子骨。舰名覆写从实际舰种和船型继承，烘焙重载替换世界与预览动画缓存；无本体资产时保留原版玩家渲染。详见[舰装渲染骨架强化与扩展契约](../docs/designs/2.1.3.3b-舰装渲染骨架强化与扩展契约-实现方案.md)。
 - 食物设计特殊效果未完成，烹饪及其他大系统仍按路线推进。
 - 制造界面共用`text/SearchText`与`text/ManufacturingText`；不恢复重复搜索／格式化方法或多工位槽位激活检查。清理临时文件保留报告、截图、原始美术资料和JAR，保持默认构建输出、Gradle缓存与`run/`玩家数据。
 - 当前为内部测试，不支持内部旧版本存档迁移；结构或字段变化后使用新测试存档。配置降容守恒、数据包有效性和第三方接口兼容属于当前行为，继续保留；油湖修正不重绘已生成区块。
@@ -401,11 +361,11 @@ GameTest 世界为 `run/gametest`；自然采样为 `run/acceptance-worldgen-<�
 
 ## 9. 版本号递增规则
 
-- 当前版本为 `0.1.134`，累计95项功能实现 + 39项bug修复。2026-10-22 的 41 项历史基线保留于[开发日志：功能/修复累计与版本基线](../docs/开发日志.md#version-baseline-20261022)；[验收与测试工具](../docs/开发日志.md#acceptance-automation-20261022)新增 3 项工具，末段为 42–44；[蓝图模块](../docs/开发日志.md#blueprints-20261023)新增四项，末段为 45–48；[合并单张产出](../docs/开发日志.md#blueprint-single-merge-20261023)规则调整为 F32 / 末段 49；[燃料桶配置](../docs/开发日志.md#fuel-barrel-config-20261023)新增容量配置与默认降容 F33 / 末段 50、放置连接策略配置 F34 / 末段 51；[配置本地化](../docs/开发日志.md#config-localization-20261023)修复配置名称与说明的本地化缺失，计 B18 / 末段 52；[蓝图许可调整](../docs/开发日志.md#blueprint-types-20261023)移除船型计 F35 / 末段 53、导弹武器名称调整计 F36 / 末段 54。[舰装核心](../docs/开发日志.md#rigging-core-20261024)新增 F37–F43，末段为 55–61；[核心悬浮显示](../docs/开发日志.md#rigging-tooltips-20261024)新增 F44–F45，末段为 62–63；[通用物品归属行](../docs/开发日志.md#mod-tooltip-footer-20261024)计 F46 / 末段 64；[原版归属行规则修正](../docs/开发日志.md#native-tooltip-order-20261024)计 B19 / 末段 65；[船坞](../docs/开发日志.md#shipyard-20261024)新增 F47–F52，末段为 66–71；[单工位调整](../docs/开发日志.md#shipyard-single-station-20261024)新增 F53–F54 和 B20–B21，末段为 72–75；[船坞筛选](../docs/开发日志.md#shipyard-filter-20261024)新增 F55–F57，末段为 76–78。[装备物品层](../docs/开发日志.md#equipment-20261024)新增F58–F62，末段79–83；[移除装备国籍](../docs/开发日志.md#equipment-no-nationality-20261024)新增F63，末段84；[开发工厂](../docs/开发日志.md#development-factory-20261024)新增F64–F69，末段85–90；[工厂GUI样式对齐](../docs/开发日志.md#factory-gui-style-20261024)计B22，末段91；[统一分类说明](../docs/开发日志.md#classification-text-20261024)新增F70–F71，末段92–93；[旧规则残留修正](../docs/开发日志.md#project-hygiene-20261024)计B23–B24，末段94–95；[统一GUI风格](../docs/开发日志.md#manufacturing-gui-style-20261025)新增F72，末段96；[边框精度修正](../docs/开发日志.md#gui-frame-precision-20261025)计B25，末段97；[外缘框线修正](../docs/开发日志.md#gui-frame-lines-20261025)计B26，末段98；[自动验收启动修复](../docs/开发日志.md#client-startup-20261025)计1项修复，末段99；[统一日志](../docs/开发日志.md#logging-20261025)新增1项功能，末段100；[无法采集拆除修复](../docs/开发日志.md#break-without-tool-20261025)计1项修复，末段101；[八弹种物品](../docs/开发日志.md#ammunition-items-20261026)新增1项功能，末段102；[弹药生产线](../docs/开发日志.md#ammunition-factory-20261026)新增1项功能，末段103；[弹药界面显示修正](../docs/开发日志.md#ammunition-gui-units-20261026)计1项修复，末段104；[弹药右栏提示与布局](../docs/开发日志.md#ammunition-auto-convert-20261026)计1项修复，末段105；[硝土采集与制造筛选](../docs/开发日志.md#mining-manufacturing-search-20261026)新增2项功能、修复1项问题，末段106–108；同节追加舰种单行缩写排布及船型／舰种双向联动，计1项显示修正与1项功能，末段109–110；[核心舰级说明](../docs/开发日志.md#rigging-class-lines-20261026)新增1项展示功能，末段111；[材料贴图](../docs/开发日志.md#material-item-textures-20261030)计1项美术功能，末段112；[矿物方块](../docs/开发日志.md#mineral-block-textures-20261030)首版及矾土块连续修订计末段113，硝土块连续修订计末段114；油品水面流动计末段115；柴油配色、原版水动画与桶图分别计末段116–118；原油透明度修正计末段119；燃料桶外观与动态液位分别计末段120–121；连接内衬接缝与固定比例UV裁剪分别计末段122–123；[蓝图贴图](../docs/开发日志.md#blueprint-art-20261031)首版及连续细调统一计末段124；[船坞模型与轮廓](../docs/开发日志.md#shipyard-model-runtime-20261031)计1项接入功能，末段125。[开发工厂模型与轮廓](../docs/开发日志.md#development-factory-model-runtime-20261101)计1项接入功能，末段126。[船坞横档样式统一](../docs/开发日志.md#shipyard-beam-style-20261101)计1项美术调整，末段127。[弹药生产线模型与设施配色](../docs/开发日志.md#manufacturing-family-20261101)计1项模型与美术接入功能，末段128。[装备与消耗品贴图重绘](../docs/开发日志.md#equipment-art-20261101)计1项美术替换，末段129；同节追加开发工厂高清预览功能，末段130；两类鱼雷、深弹及两类导弹五图实装和对应原图预览扩充作为一组美术接入，末段131；副炮与四种飞机五图实装和对应原图预览扩充作为下一组美术接入，末段132；[冗余清理与生产线滑条修复](../docs/开发日志.md#cleanup-20261113)中英文滑条点击范围计1项修复，末段133；同节燃料桶拆除后重连延迟计1项修复，末段134，其余结构清理不计项。旧0.1.112–0.1.144的完整对应见[美术版本合并说明](../docs/美术连续修订版本合并说明.md)。
+- 当前版本为 `0.1.134`，累计95项功能实现 + 39项bug修复。2026-10-22 的 41 项历史基线保留于[开发日志：功能/修复累计与版本基线](../docs/开发日志.md#version-baseline-20261022)；[验收与测试工具](../docs/开发日志.md#acceptance-automation-20261022)新增 3 项工具，末段为 42–44；[蓝图模块](../docs/开发日志.md#blueprints-20261023)新增四项，末段为 45–48；[合并单张产出](../docs/开发日志.md#blueprint-single-merge-20261023)规则调整为 F32 / 末段 49；[燃料桶配置](../docs/开发日志.md#fuel-barrel-config-20261023)新增容量配置与默认降容 F33 / 末段 50、放置连接策略配置 F34 / 末段 51；[配置本地化](../docs/开发日志.md#config-localization-20261023)修复配置名称与说明的本地化缺失，计 B18 / 末段 52；[蓝图许可调整](../docs/开发日志.md#blueprint-types-20261023)移除船型计 F35 / 末段 53、导弹武器名称调整计 F36 / 末段 54。[舰装核心](../docs/开发日志.md#rigging-core-20261024)新增 F37–F43，末段为 55–61；[核心悬浮显示](../docs/开发日志.md#rigging-tooltips-20261024)新增 F44–F45，末段为 62–63；[通用物品归属行](../docs/开发日志.md#mod-tooltip-footer-20261024)计 F46 / 末段 64；[原版归属行规则修正](../docs/开发日志.md#native-tooltip-order-20261024)计 B19 / 末段 65；[船坞](../docs/开发日志.md#shipyard-20261024)新增 F47–F52，末段为 66–71；[单工位调整](../docs/开发日志.md#shipyard-single-station-20261024)新增 F53–F54 和 B20–B21，末段为 72–75；[船坞筛选](../docs/开发日志.md#shipyard-filter-20261024)新增 F55–F57，末段为 76–78。[装备物品层](../docs/开发日志.md#equipment-20261024)新增F58–F62，末段79–83；[移除装备国籍](../docs/开发日志.md#equipment-no-nationality-20261024)新增F63，末段84；[开发工厂](../docs/开发日志.md#development-factory-20261024)新增F64–F69，末段85–90；[工厂GUI样式对齐](../docs/开发日志.md#factory-gui-style-20261024)计B22，末段91；[统一分类说明](../docs/开发日志.md#classification-text-20261024)新增F70–F71，末段92–93；[旧规则残留修正](../docs/开发日志.md#project-hygiene-20261024)计B23–B24，末段94–95；[统一GUI风格](../docs/开发日志.md#manufacturing-gui-style-20261025)新增F72，末段96；[边框精度修正](../docs/开发日志.md#gui-frame-precision-20261025)计B25，末段97；[外缘框线修正](../docs/开发日志.md#gui-frame-lines-20261025)计B26，末段98；[自动验收启动修复](../docs/开发日志.md#client-startup-20261025)计1项修复，末段99；[统一日志](../docs/开发日志.md#logging-20261025)新增1项功能，末段100；[无法采集拆除修复](../docs/开发日志.md#break-without-tool-20261025)计1项修复，末段101；[八弹种物品](../docs/开发日志.md#ammunition-items-20261026)新增1项功能，末段102；[弹药生产线](../docs/开发日志.md#ammunition-factory-20261026)新增1项功能，末段103；[弹药界面显示修正](../docs/开发日志.md#ammunition-gui-units-20261026)计1项修复，末段104；[弹药右栏提示与布局](../docs/开发日志.md#ammunition-auto-convert-20261026)计1项修复，末段105；[硝土采集与制造筛选](../docs/开发日志.md#mining-manufacturing-search-20261026)新增2项功能、修复1项问题，末段106–108；同节追加舰种单行缩写排布及船型／舰种双向联动，计1项显示修正与1项功能，末段109–110；[核心舰级说明](../docs/开发日志.md#rigging-class-lines-20261026)新增1项展示功能，末段111；[材料贴图](../docs/开发日志.md#material-item-textures-20261030)计1项美术功能，末段112；[矿物方块](../docs/开发日志.md#mineral-block-textures-20261030)首版及矾土块连续修订计末段113，硝土块连续修订计末段114；油品水面流动计末段115；柴油配色、原版水动画与桶图分别计末段116–118；原油透明度修正计末段119；燃料桶外观与动态液位分别计末段120–121；连接内衬接缝与固定比例UV裁剪分别计末段122–123；[蓝图贴图](../docs/开发日志.md#blueprint-art-20261031)首版及连续细调统一计末段124；[船坞模型与轮廓](../docs/开发日志.md#shipyard-model-runtime-20261031)计1项接入功能，末段125。[开发工厂模型与轮廓](../docs/开发日志.md#development-factory-model-runtime-20261101)计1项接入功能，末段126。[船坞横档样式统一](../docs/开发日志.md#shipyard-beam-style-20261101)计1项美术调整，末段127。[弹药生产线模型与设施配色](../docs/开发日志.md#manufacturing-family-20261101)计1项模型与美术接入功能，末段128。[装备与消耗品贴图重绘](../docs/开发日志.md#equipment-art-20261101)计1项美术替换，末段129；同节追加开发工厂高清预览功能，末段130；两类鱼雷、深弹及两类导弹五图实装和对应原图预览扩充作为一组美术接入，末段131；副炮与四种飞机五图实装和对应原图预览扩充作为下一组美术接入，末段132；[冗余清理与生产线滑条修复](../docs/开发日志.md#cleanup-20261113)中英文滑条点击范围计1项修复，末段133；同节燃料桶拆除后重连延迟计1项修复，末段134，其余结构清理不计项。旧0.1.112–0.1.144的完整对应见[美术版本合并说明](../docs/guides/美术连续修订版本合并说明.md)。
 - **每完成一项独立功能实现或独立 bug 修复，末段版本号加1；同一素材的连续美术修改适用下述合并规则。** 原图隔离与预览资源收口合入`0.1.134`基线。下一项独立交付为`0.1.135`。
 - **同一美术素材的相邻连续修改只升版一次。** 首次交付计一项，紧接着调整颜色、轮廓、位置、尺寸、明暗、透明度或像素细节，沿用该版本，不按对话轮次、重绘、保存、预览或构建次数重复递增，也不再分别计为bug修复。23项装备图及五种主炮32×32修订归`0.1.129`；开发工厂高清预览为独立功能`0.1.130`，首批五图的连续细调沿用该版本；随后五张鱼雷、深弹、导弹图实装及原图预览扩充统一计`0.1.131`；副炮与四种飞机五图实装及原图预览扩充统一计`0.1.132`。
 - 同批首版素材与其紧接、改动对象交叠的修订可合并；切换到没有共同改动对象的素材，或插入独立功能／代码修复后，结束该连续段。新增动画接入、动态液位及实际流动、连接几何、运行时UV算法修复继续独立计数，不能因共用贴图而合并。
-- **2026-10-31美术合并基线**：原`0.1.144`归并为`0.1.124`，取消20次重复美术递增；累计87项功能、37项修复。0.1.111及之前的计数保持原样。规则与全量对应见[合并说明](../docs/美术连续修订版本合并说明.md)和[机器清单](../docs/art-version-merge-20261031.json)。
+- **2026-10-31美术合并基线**：原`0.1.144`归并为`0.1.124`，取消20次重复美术递增；累计87项功能、37项修复。0.1.111及之前的计数保持原样。规则与全量对应见[合并说明](../docs/guides/美术连续修订版本合并说明.md)和[机器清单](../docs/art/art-version-merge-20261031.json)。
 - 历史构建、验收报告、JAR文件名、修订目录和素材引用保留当时的原版本标签，当前版本字段与交付计数采用新基线。历史美术脚本中的旧版本常量不得作为当前升版依据。
 - **首位和中段版本号不自动更新；只有用户明确要求时才修改。** 末段达到 9、99 等值时继续自然增加，不向前进位。
 - 文档、策划书、xlsx 说明、注释、纯格式调整、测试执行、仅新增回归用例、版本同步本身不单独计项；未完成或仅计划的功能不计。可运行开发工具的实际新能力属于功能实现。

@@ -1,0 +1,32 @@
+{
+  "order": 10,
+  "category": "main_gun",
+  "aliases": [
+    "神秘武器",
+    "Experimental Coilgun",
+    "电磁炮",
+    "神秘主炮"
+  ],
+  "max_damage": 250,
+  "gun_class": "small",
+  "combat": {
+    "barrels": 1,
+    "ammo_cost_per_shot": 1,
+    "reload_ticks": 24,
+    "converge_ticks": 20,
+    "base_damage": 9.0,
+    "secondary_damage": 9.0,
+    "muzzle_speed": 4.2,
+    "gravity": 0.0,
+    "effective_range": 24.0,
+    "spread_base_deg": 0.75,
+    "spread_free_deg": 1.5,
+    "he_splash_radius": 1.8,
+    "depth_charge_water_radius": 1.8,
+    "ap_armor_ignore": 0.25,
+    "aa_proximity_radius": 2.6,
+    "durability_cost": 1,
+    "guidance": "ballistic",
+    "requires_lock": false
+  }
+}

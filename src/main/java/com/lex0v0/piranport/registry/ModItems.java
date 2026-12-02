@@ -1,16 +1,16 @@
 package com.lex0v0.piranport.registry;
 
-import com.lex0v0.piranport.item.food.FoodValues;
+import com.lex0v0.piranport.content.item.FoodValues;
 
 import com.lex0v0.piranport.PiranPort;
-import com.lex0v0.piranport.item.EquipmentItem;
+import com.lex0v0.piranport.content.item.EquipmentItem;
 import com.lex0v0.piranport.domain.equipment.EquipmentCategory;
-import com.lex0v0.piranport.item.FuelBarrelItem;
-import com.lex0v0.piranport.item.BlueprintItem;
-import com.lex0v0.piranport.item.blueprint.BlueprintFamily;
-import com.lex0v0.piranport.item.RiggingCoreItem;
-import com.lex0v0.piranport.item.AmmunitionItem;
-import com.lex0v0.piranport.item.NavalTargetBuoyItem;
+import com.lex0v0.piranport.content.item.FuelBarrelItem;
+import com.lex0v0.piranport.content.item.BlueprintItem;
+import com.lex0v0.piranport.content.item.blueprint.BlueprintFamily;
+import com.lex0v0.piranport.content.item.RiggingCoreItem;
+import com.lex0v0.piranport.content.item.AmmunitionItem;
+import com.lex0v0.piranport.content.item.NavalTargetBuoyItem;
 import com.lex0v0.piranport.domain.ammunition.AmmunitionType;
 
 import net.minecraft.world.food.FoodProperties;

@@ -1,9 +1,9 @@
 package com.lex0v0.piranport.client.render.abyssal;
 
 import com.lex0v0.piranport.PiranPort;
-import com.lex0v0.piranport.entity.abyssal.AbstractNavalSurfaceEntity;
-import com.lex0v0.piranport.entity.abyssal.NavalTargetDummyEntity;
-import com.lex0v0.piranport.logging.ModLog;
+import com.lex0v0.piranport.content.entity.abyssal.AbstractNavalSurfaceEntity;
+import com.lex0v0.piranport.content.entity.abyssal.NavalTargetDummyEntity;
+import com.lex0v0.piranport.util.ModLog;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;

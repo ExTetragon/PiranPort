@@ -1,17 +1,17 @@
 package com.lex0v0.piranport.event;
 
 import com.lex0v0.piranport.PiranPort;
-import com.lex0v0.piranport.attachment.PlayerRiggingAircraftController;
-import com.lex0v0.piranport.attachment.PlayerRiggingData;
-import com.lex0v0.piranport.attachment.PlayerRiggingRules;
-import com.lex0v0.piranport.attachment.PlayerRiggingSurvivalController;
-import com.lex0v0.piranport.attachment.RiggingTransformPolicy;
-import com.lex0v0.piranport.attachment.RiggingTransformRules;
-import com.lex0v0.piranport.attachment.SensorContactTracker;
+import com.lex0v0.piranport.rigging.PlayerRiggingAircraftController;
+import com.lex0v0.piranport.rigging.PlayerRiggingData;
+import com.lex0v0.piranport.rigging.PlayerRiggingRules;
+import com.lex0v0.piranport.rigging.PlayerRiggingSurvivalController;
+import com.lex0v0.piranport.rigging.RiggingTransformPolicy;
+import com.lex0v0.piranport.rigging.RiggingTransformRules;
+import com.lex0v0.piranport.rigging.SensorContactTracker;
 import com.lex0v0.piranport.domain.combat.UnderwaterStealthPolicy;
 import com.lex0v0.piranport.domain.rigging.RiggingFitEvaluator;
-import com.lex0v0.piranport.entity.projectile.NavalCombatDamage;
-import com.lex0v0.piranport.logging.ModLog;
+import com.lex0v0.piranport.content.entity.combat.NavalCombatDamage;
+import com.lex0v0.piranport.util.ModLog;
 import com.lex0v0.piranport.network.PlayerRiggingNetworking;
 import com.lex0v0.piranport.registry.ModMobEffects;
 import net.minecraft.network.chat.Component;
@@ -187,10 +187,12 @@ public final class PlayerRiggingEvents {
                 var maxHealth = player.getAttribute(Attributes.MAX_HEALTH);
                 var armor = player.getAttribute(Attributes.ARMOR);
                 var toughness = player.getAttribute(Attributes.ARMOR_TOUGHNESS);
+                var stepHeight = player.getAttribute(Attributes.STEP_HEIGHT);
                 boolean hasOverweight = player.hasEffect(ModMobEffects.OVERWEIGHT);
                 if ((maxHealth != null && maxHealth.hasModifier(PlayerRiggingRules.HEALTH_MODIFIER_ID))
                         || (armor != null && armor.hasModifier(PlayerRiggingRules.ARMOR_MODIFIER_ID))
                         || (toughness != null && toughness.hasModifier(PlayerRiggingRules.ARMOR_TOUGHNESS_MODIFIER_ID))
+                        || (stepHeight != null && stepHeight.hasModifier(PlayerRiggingRules.SURFACE_STEP_HEIGHT_MODIFIER_ID))
                         || hasOverweight) {
                     PlayerRiggingRules.applyTransientModifiers(player, false, 0.0, 0.0, 0.0);
                     RiggingTransformPolicy.syncOverweightEffect(player, RiggingFitEvaluator.OverweightLevel.NONE);

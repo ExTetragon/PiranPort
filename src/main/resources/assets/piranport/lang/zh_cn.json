@@ -39,13 +39,11 @@
   "piranport.configuration.equipment.tooltip": "装备耐久归零保留策略及快修/损管背包消耗开关",
   "piranport.configuration.combat": "火炮与战斗",
   "piranport.configuration.combat.title": "火炮与战斗 配置",
-  "piranport.configuration.combat.tooltip": "高爆弹/深弹地形破坏、PVP 伤害倍率及常规变身副炮自动近防开关",
+  "piranport.configuration.combat.tooltip": "高爆弹/深弹地形破坏、PVP 伤害倍率及导弹相关全局战斗开关",
   "piranport.configuration.shellTerrainDestruction": "炮弹爆炸破坏地形",
   "piranport.configuration.shellTerrainDestruction.tooltip": "高爆弹与深水炸弹爆炸是否破坏方块；默认关闭防止拆家",
   "piranport.configuration.pvpDamageMultiplier": "对玩家（PVP）伤害倍率",
   "piranport.configuration.pvpDamageMultiplier.tooltip": "舰炮与深弹命中玩家目标时的伤害缩放倍率",
-  "piranport.configuration.allowSecondarySentryInNormalForm": "常规变身副炮自动近防（哨戒）",
-  "piranport.configuration.allowSecondarySentryInNormalForm.tooltip": "是否在未开启射控的常规变身态下也允许设备栏副炮自动拦截敌对生物；射控态下默认自动协防",
   "piranport.configuration.debugLogging": "调试日志",
   "piranport.configuration.debugLogging.tooltip": "是否输出本模组的额外调试日志；记录实际状态变化，高频操作约每5秒汇总，不影响其他模组日志级别",
   "piranport.configuration.fuelBarrelCapacity": "燃料桶容量（mB）",
@@ -756,8 +754,6 @@
   "piranport.configuration.antiShipMissileTerrainDestruction.tooltip": "反舰导弹命中目标时是否允许破坏地形方块（被 MK-10 拦截销毁的导弹始终禁止破块）；默认关闭",
   "piranport.configuration.enableMawsWarning": "启用 MAWS 来袭导弹告警",
   "piranport.configuration.enableMawsWarning.tooltip": "玩家处于变身态时，启用反舰导弹逼近告警音效与 HUD 提示",
-  "piranport.configuration.enableMk10AutoIntercept": "允许开启 MK-10 自动反导警戒",
-  "piranport.configuration.enableMk10AutoIntercept.tooltip": "服务器端是否允许玩家开启 MK-10 自动反导警戒（个人开关默认仍为关闭）",
   "piranport.configuration.mk10AutoGuardCooldownTicks": "MK-10 自动反导玩家级冷却（tick）",
   "piranport.configuration.mk10AutoGuardCooldownTicks.tooltip": "MK-10 自动反导触发后的玩家级共享冷却时长（20 tick = 1 秒）",
   "piranport.configuration.showMawsHudAlert": "显示 MAWS 来袭告警条",
@@ -842,5 +838,7 @@
   "gui.piranport.tactical_wheel.fc_secondary_off": "副炮近防：关",
   "hud.piranport.rigging.holding_transform": "长按变身...",
   "hud.piranport.rigging.holding_detransform": "长按解除变身...",
-  "message.piranport.rigging.hold_to_transform": "长按 [%s] 进入舰娘变身"
+  "message.piranport.rigging.hold_to_transform": "长按 [%s] 进入舰娘变身",
+  "message.piranport.fuel_barrel.refueled": "已为舰装核心补充 %s mB 燃油（%s / %s mB）",
+  "message.piranport.fuel_barrel.core_full": "当前舰装核心燃油已满"
 }

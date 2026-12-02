@@ -1,15 +1,19 @@
 package com.lex0v0.piranport.architecture;
 
 import com.lex0v0.piranport.client.ClientRiggingCache;
-import com.lex0v0.piranport.logging.ModLog;
+import com.lex0v0.piranport.util.ModLog;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.domain.JavaFieldAccess;
+import com.tngtech.archunit.core.domain.JavaMethod;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.event.IModBusEvent;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -74,27 +78,23 @@ class PiranPortArchitectureTest {
                 .check(mainClasses);
     }
 
-    // R4：domain 领域层不得依赖具体物品、方块、实体、界面、事件、网络、注册表、Level 或客户端实现。
+    // R4：domain 领域层不得依赖具体内容物、运行时系统、数据包加载器、界面、事件、网络、注册表、Level 或客户端实现。
     @Test
     void domainPackageShouldNotDependOnGameplayOrClientLayers() {
         noClasses()
                 .that().resideInAPackage(ROOT_PACKAGE + ".domain..")
                 .should().dependOnClassesThat(
                         resideInAnyPackage(
-                                "..item..",
-                                "..block..",
-                                "..blockentity..",
-                                "..entity..",
-                                "..menu..",
-                                "..client..",
-                                "..event..",
-                                "..network..",
-                                "..registry..",
-                                "..recipe..",
-                                "..attachment..",
+                                ROOT_PACKAGE + ".content..",
+                                ROOT_PACKAGE + ".rigging..",
+                                ROOT_PACKAGE + ".data..",
+                                ROOT_PACKAGE + ".client..",
+                                ROOT_PACKAGE + ".event..",
+                                ROOT_PACKAGE + ".network..",
+                                ROOT_PACKAGE + ".registry..",
                                 "net.minecraft.server.level..")
                                 .or(equivalentTo(net.minecraft.world.level.Level.class)))
-                .because("domain 跨系统领域模型不得反向依赖具体游戏对象、实体、Level、网络或界面层")
+                .because("domain 跨系统领域模型不得反向依赖内容物、舰装运行态、数据包加载器、Level、网络、事件或界面层")
                 .check(mainClasses);
     }
 
@@ -107,14 +107,14 @@ class PiranPortArchitectureTest {
                 .should().dependOnClassesThat().resideInAnyPackage("java.util.logging..")
                 .orShould().dependOnClassesThat().haveFullyQualifiedName("org.slf4j.LoggerFactory")
                 .orShould().dependOnClassesThat().haveFullyQualifiedName("com.mojang.logging.LogUtils")
-                .because("日志输出必须统一经由 logging.ModLog 管理")
+                .because("日志输出必须统一经由 util.ModLog 管理")
                 .check(mainClasses);
 
         classes()
                 .that().resideInAPackage(ROOT_PACKAGE + "..")
                 .and().doNotHaveFullyQualifiedName(ModLog.class.getName())
                 .should(noDirectStandardStreams())
-                .because("业务类不得直接向 System.out 或 System.err 输出，应统一使用 logging.ModLog")
+                .because("业务类不得直接向 System.out 或 System.err 输出，应统一使用 util.ModLog")
                 .check(mainClasses);
     }
 
@@ -139,6 +139,35 @@ class PiranPortArchitectureTest {
                 .should().dependOnClassesThat().resideInAPackage("software.bernie.geckolib..")
                 .because("GeckoLib 仅允许在 client.render 包中使用，避免污染通用与服务端路径")
                 .check(mainClasses);
+    }
+
+    // R8：禁止在 @EventBusSubscriber 类中订阅 IModBusEvent，确保兼容 NeoForge 21.1.0–21.1.259+ 全版本（旧版默认仅挂 Game 总线）。
+    @Test
+    void eventBusSubscribersShouldNotSubscribeToModBusEvents() {
+        classes()
+                .that().resideInAPackage(ROOT_PACKAGE + "..")
+                .and().areAnnotatedWith(EventBusSubscriber.class)
+                .should(notSubscribeToModBusEvents())
+                .because("Mod 总线事件（IModBusEvent）必须通过 PiranPort / PiranPortClient 构造器显式注册，不能依赖高版本 @EventBusSubscriber 自动分流")
+                .check(mainClasses);
+    }
+
+    private static ArchCondition<JavaClass> notSubscribeToModBusEvents() {
+        return new ArchCondition<>("not have @SubscribeEvent methods taking IModBusEvent") {
+            @Override
+            public void check(JavaClass clazz, ConditionEvents events) {
+                for (JavaMethod method : clazz.getMethods()) {
+                    if (!method.isAnnotatedWith(SubscribeEvent.class)) continue;
+                    if (method.getRawParameterTypes().isEmpty()) continue;
+                    JavaClass eventType = method.getRawParameterTypes().getFirst();
+                    if (eventType.isAssignableTo(IModBusEvent.class)) {
+                        events.add(SimpleConditionEvent.violated(
+                                clazz, clazz.getSimpleName() + "#" + method.getName()
+                                        + "(" + eventType.getSimpleName() + ") 在 @EventBusSubscriber 中监听了 IModBusEvent"));
+                    }
+                }
+            }
+        };
     }
 
     // 反例自测：确保自定义标准流检查规则真实生效，不会退化为永远通过的空规则。

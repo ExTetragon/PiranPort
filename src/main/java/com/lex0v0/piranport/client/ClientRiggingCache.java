@@ -1,6 +1,6 @@
 package com.lex0v0.piranport.client;
 
-import com.lex0v0.piranport.attachment.PlayerRiggingSummary;
+import com.lex0v0.piranport.rigging.PlayerRiggingSummary;
 import com.lex0v0.piranport.network.payload.RiggingFireEffectPayload;
 import com.lex0v0.piranport.network.payload.RiggingHitFeedbackPayload;
 import com.lex0v0.piranport.network.payload.RiggingSensorSnapshotPayload;

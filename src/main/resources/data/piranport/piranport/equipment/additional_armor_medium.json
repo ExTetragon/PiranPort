@@ -1,0 +1,15 @@
+{
+  "order": 160,
+  "category": "armor",
+  "aliases": [
+    "附加装甲（中型）",
+    "Additional Armor (Medium)",
+    "中型装甲",
+    "附加装甲(中型)"
+  ],
+  "max_damage": 1200,
+  "armor_class": "medium",
+  "modifiers": {
+    "armor": 4.0
+  }
+}

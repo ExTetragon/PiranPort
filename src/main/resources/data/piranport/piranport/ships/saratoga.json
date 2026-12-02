@@ -1,0 +1,12 @@
+{
+  "order": 20,
+  "ship_type": "aircraft_carrier",
+  "nationality": "u",
+  "aliases": [
+    "萨拉托加",
+    "Saratoga"
+  ],
+  "durability": 32,
+  "armor": 4,
+  "reference_speed": 33.2
+}

@@ -1,9 +1,9 @@
 package com.lex0v0.piranport.client.event;
 
 import com.lex0v0.piranport.PiranPort;
-import com.lex0v0.piranport.item.RiggingCoreItem;
-import com.lex0v0.piranport.item.rigging.RiggingCoreRules;
-import com.lex0v0.piranport.item.rigging.RiggingTooltips;
+import com.lex0v0.piranport.content.item.RiggingCoreItem;
+import com.lex0v0.piranport.content.item.rigging.RiggingCoreRules;
+import com.lex0v0.piranport.content.item.rigging.RiggingTooltips;
 import java.util.List;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;

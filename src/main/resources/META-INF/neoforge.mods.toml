@@ -4,7 +4,7 @@ license="GPL-3.0"
 
 [[mods]]
 modId="piranport"
-version="0.2.12"
+version="0.2.13"
 displayName="PiranPort"
 logoFile="piranport.png"
 authors="lex0v0"
@@ -23,8 +23,8 @@ description='''
 [[dependencies.piranport]]
     modId="neoforge"
     type="required"
-    # 下限保持 21.1.0，以兼容所有 1.21.1 的 NeoForge 21.1.x 版本。
-    versionRange="[21.1.0,)"
+    # NeoForge 21.1.148 修复了 ComponentItemHandler#extractItem 越界抽取复制缺陷；基线兼容 21.1.150–21.1.259+。
+    versionRange="[21.1.148,)"
     ordering="NONE"
     side="BOTH"
 

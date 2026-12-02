@@ -19,6 +19,29 @@ public record AbyssalShipSpec(
         float shellGravity,
         float shellSplashRadius) {
 
+    public AbyssalShipSpec {
+        if (id == null || id.isBlank()) {
+            throw new IllegalArgumentException("AbyssalShipSpec id must not be blank");
+        }
+        if (!Double.isFinite(maxHealth) || maxHealth < 1.0 || maxHealth > 100_000.0
+                || !Double.isFinite(armor) || armor < 0.0 || armor > 1_000.0
+                || !Double.isFinite(armorToughness) || armorToughness < 0.0 || armorToughness > 1_000.0
+                || !Double.isFinite(cruiseSpeed) || cruiseSpeed < 0.0 || cruiseSpeed > 4.0
+                || !Double.isFinite(sightRange) || sightRange < 0.0 || sightRange > 512.0
+                || !Double.isFinite(minEngageRange) || minEngageRange < 0.0 || minEngageRange > 512.0
+                || !Double.isFinite(maxEngageRange) || maxEngageRange < minEngageRange || maxEngageRange > 512.0
+                || fireIntervalTicks < 0 || fireIntervalTicks > 24_000
+                || telegraphTicks < 0 || telegraphTicks > 2_400
+                || volleySize < 0 || volleySize > 32
+                || volleyStaggerTicks < 0 || volleyStaggerTicks > 200
+                || !Float.isFinite(shellDamage) || shellDamage < 0.0F || shellDamage > 10_000.0F
+                || !Float.isFinite(shellSpeed) || shellSpeed < 0.0F || shellSpeed > 32.0F
+                || !Float.isFinite(shellGravity) || shellGravity < 0.0F || shellGravity > 2.0F
+                || !Float.isFinite(shellSplashRadius) || shellSplashRadius < 0.0F || shellSplashRadius > 32.0F) {
+            throw new IllegalArgumentException("Invalid AbyssalShipSpec numeric fields for " + id);
+        }
+    }
+
     public static final AbyssalShipSpec TARGET_DUMMY = new AbyssalShipSpec(
             "naval_target_dummy",
             1000.0, 0.0, 0.0, 0.20,

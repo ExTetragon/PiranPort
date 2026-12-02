@@ -1,6 +1,6 @@
 package com.lex0v0.piranport.client.render.abyssal;
 
-import com.lex0v0.piranport.entity.abyssal.AerialTargetDummyEntity;
+import com.lex0v0.piranport.content.entity.abyssal.AerialTargetDummyEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;

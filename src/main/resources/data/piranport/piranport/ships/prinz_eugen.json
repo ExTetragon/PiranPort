@@ -1,0 +1,12 @@
+{
+  "order": 60,
+  "ship_type": "heavy_cruiser",
+  "nationality": "g",
+  "aliases": [
+    "欧根亲王",
+    "Prinz Eugen"
+  ],
+  "durability": 28,
+  "armor": 5,
+  "reference_speed": 32.0
+}

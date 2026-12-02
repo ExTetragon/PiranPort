@@ -1,0 +1,12 @@
+{
+  "order": 10,
+  "ship_type": "aircraft_carrier",
+  "nationality": "u",
+  "aliases": [
+    "列克星敦（CV-2）",
+    "Lexington (CV-2)"
+  ],
+  "durability": 32,
+  "armor": 4,
+  "reference_speed": 33.2
+}

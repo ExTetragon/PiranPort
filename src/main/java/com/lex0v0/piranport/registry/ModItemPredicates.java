@@ -1,7 +1,7 @@
 package com.lex0v0.piranport.registry;
 
 import com.lex0v0.piranport.PiranPort;
-import com.lex0v0.piranport.advancement.predicate.BlueprintPermissionPredicate;
+import com.lex0v0.piranport.content.item.blueprint.BlueprintPermissionPredicate;
 import net.minecraft.advancements.critereon.ItemSubPredicate;
 import net.minecraft.core.registries.Registries;
 import net.neoforged.bus.api.IEventBus;

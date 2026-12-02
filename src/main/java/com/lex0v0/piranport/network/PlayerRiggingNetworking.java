@@ -1,10 +1,10 @@
 package com.lex0v0.piranport.network;
 
 import com.lex0v0.piranport.PiranPort;
-import com.lex0v0.piranport.attachment.PlayerRiggingCombatController;
-import com.lex0v0.piranport.attachment.PlayerRiggingRules;
-import com.lex0v0.piranport.attachment.RiggingTransformRules;
-import com.lex0v0.piranport.attachment.SensorContactTracker;
+import com.lex0v0.piranport.rigging.PlayerRiggingCombatController;
+import com.lex0v0.piranport.rigging.PlayerRiggingRules;
+import com.lex0v0.piranport.rigging.RiggingTransformRules;
+import com.lex0v0.piranport.rigging.SensorContactTracker;
 import com.lex0v0.piranport.client.ClientRiggingCache;
 import com.lex0v0.piranport.network.payload.RiggingAppearanceSyncPayload;
 import com.lex0v0.piranport.network.payload.RiggingCombatActionPayload;
@@ -39,7 +39,7 @@ public final class PlayerRiggingNetworking {
 
     private PlayerRiggingNetworking() {}
 
-    @SubscribeEvent
+    // 由 PiranPort 在 Mod 总线通过 modEventBus.addListener 显式注册，避免在旧版 NeoForge 21.1.x 中与本类 Game 总线事件冲突。
     public static void register(RegisterPayloadHandlersEvent event) {
         var registrar = event.registrar(PROTOCOL_VERSION);
         registrar.playToClient(RiggingSelfSyncPayload.TYPE, RiggingSelfSyncPayload.STREAM_CODEC, (payload, context) ->
@@ -144,9 +144,9 @@ public final class PlayerRiggingNetworking {
                         case RiggingCombatActionPayload.ACTION_TOGGLE_FC_SECONDARY -> PlayerRiggingCombatController.toggleFireControlSecondary(serverPlayer);
                         case RiggingCombatActionPayload.ACTION_TOGGLE_MISSILE_GUARD -> PlayerRiggingCombatController.toggleMissileAutoGuard(serverPlayer);
                         case RiggingCombatActionPayload.ACTION_RECALL_AIRCRAFT ->
-                                com.lex0v0.piranport.attachment.PlayerRiggingAircraftController.recallAircraft(serverPlayer, false, expectedSlot);
+                                com.lex0v0.piranport.rigging.PlayerRiggingAircraftController.recallAircraft(serverPlayer, false, expectedSlot);
                         case RiggingCombatActionPayload.ACTION_RECALL_ALL_AIRCRAFT ->
-                                com.lex0v0.piranport.attachment.PlayerRiggingAircraftController.recallAircraft(serverPlayer, true, -1);
+                                com.lex0v0.piranport.rigging.PlayerRiggingAircraftController.recallAircraft(serverPlayer, true, -1);
                         default -> {}
                     }
                 }));

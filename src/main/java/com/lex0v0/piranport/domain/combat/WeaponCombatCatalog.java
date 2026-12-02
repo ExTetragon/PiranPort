@@ -2,15 +2,17 @@ package com.lex0v0.piranport.domain.combat;
 
 import com.lex0v0.piranport.domain.equipment.EquipmentCategory;
 import com.lex0v0.piranport.domain.equipment.MissileSpec;
+import java.util.AbstractList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.function.Function;
-import java.util.stream.Collectors;
+import java.util.RandomAccess;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
 
-// 战斗武器参数目录：涵括主炮、副炮、深弹、鱼雷及 0.2.11 上游-1/MK-10 双导弹体系。
+// 战斗武器参数目录动态只读门面：内置 15 项武器供测试与登出兜底，运行期随装备数据包原子替换。
 public final class WeaponCombatCatalog {
     private WeaponCombatCatalog() {}
 
@@ -18,7 +20,7 @@ public final class WeaponCombatCatalog {
         return ResourceLocation.fromNamespaceAndPath("piranport", path);
     }
 
-    public static final List<WeaponCombatSpec> ALL = List.of(
+    public static final List<WeaponCombatSpec> BUILTINS = List.of(
             // 小型主炮：零重力高速直瞄、短装填、轻快清杂。
             new WeaponCombatSpec(id("experimental_coilgun"), EquipmentCategory.MAIN_GUN,
                     1, 1, 24, 20, 9.0F, 9.0F, 4.2F, 0.000F, 24.0,
@@ -105,14 +107,59 @@ public final class WeaponCombatCatalog {
                     1, GuidanceKind.GUIDED, false)
     );
 
-    private static final Map<ResourceLocation, WeaponCombatSpec> BY_ID = ALL.stream()
-            .collect(Collectors.toUnmodifiableMap(WeaponCombatSpec::equipmentId, Function.identity()));
+    private record Snapshot(List<WeaponCombatSpec> list, Map<ResourceLocation, WeaponCombatSpec> byId) {
+        static Snapshot of(Collection<WeaponCombatSpec> entries) {
+            LinkedHashMap<ResourceLocation, WeaponCombatSpec> map = new LinkedHashMap<>();
+            if (entries != null) {
+                for (WeaponCombatSpec spec : entries) {
+                    if (spec != null && spec.equipmentId() != null) {
+                        map.put(spec.equipmentId(), spec);
+                    }
+                }
+            }
+            return new Snapshot(List.copyOf(map.values()), Map.copyOf(map));
+        }
+    }
+
+    private static final Snapshot BUILTIN_SNAPSHOT = Snapshot.of(BUILTINS);
+    private static volatile Snapshot active = BUILTIN_SNAPSHOT;
+
+    public static final List<WeaponCombatSpec> ALL = new DynamicList();
+
+    private static final class DynamicList extends AbstractList<WeaponCombatSpec> implements RandomAccess {
+        @Override
+        public WeaponCombatSpec get(int index) {
+            return active.list().get(index);
+        }
+
+        @Override
+        public int size() {
+            return active.list().size();
+        }
+    }
+
+    public static List<WeaponCombatSpec> all() {
+        return active.list();
+    }
+
+    public static List<WeaponCombatSpec> builtins() {
+        return BUILTIN_SNAPSHOT.list();
+    }
 
     public static Optional<WeaponCombatSpec> find(@Nullable ResourceLocation equipmentId) {
-        return equipmentId == null ? Optional.empty() : Optional.ofNullable(BY_ID.get(equipmentId));
+        return equipmentId == null ? Optional.empty() : Optional.ofNullable(active.byId().get(equipmentId));
     }
 
     public static boolean isActiveManualWeapon(@Nullable ResourceLocation equipmentId) {
         return find(equipmentId).map(spec -> spec.combatChannel().isActiveManualChannel()).orElse(false);
+    }
+
+    public static void replaceAll(@Nullable Collection<WeaponCombatSpec> entries) {
+        Snapshot next = Snapshot.of(entries);
+        active = next.list().isEmpty() ? BUILTIN_SNAPSHOT : next;
+    }
+
+    public static void resetToBuiltins() {
+        active = BUILTIN_SNAPSHOT;
     }
 }

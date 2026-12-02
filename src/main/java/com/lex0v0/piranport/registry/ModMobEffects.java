@@ -1,11 +1,11 @@
 package com.lex0v0.piranport.registry;
 
 import com.lex0v0.piranport.PiranPort;
-import com.lex0v0.piranport.effect.DamageControlRegenMobEffect;
-import com.lex0v0.piranport.effect.FlammableMobEffect;
-import com.lex0v0.piranport.effect.FloodingMobEffect;
-import com.lex0v0.piranport.effect.OutOfFuelMobEffect;
-import com.lex0v0.piranport.effect.OverweightMobEffect;
+import com.lex0v0.piranport.content.effect.DamageControlRegenMobEffect;
+import com.lex0v0.piranport.content.effect.FlammableMobEffect;
+import com.lex0v0.piranport.content.effect.FloodingMobEffect;
+import com.lex0v0.piranport.content.effect.OutOfFuelMobEffect;
+import com.lex0v0.piranport.content.effect.OverweightMobEffect;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.effect.MobEffect;
 import net.neoforged.bus.api.IEventBus;

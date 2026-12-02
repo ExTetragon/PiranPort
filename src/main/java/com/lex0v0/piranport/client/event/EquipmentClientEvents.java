@@ -1,8 +1,8 @@
 package com.lex0v0.piranport.client.event;
 
 import com.lex0v0.piranport.PiranPort;
-import com.lex0v0.piranport.item.EquipmentItem;
-import com.lex0v0.piranport.item.equipment.EquipmentTooltips;
+import com.lex0v0.piranport.content.item.EquipmentItem;
+import com.lex0v0.piranport.content.item.equipment.EquipmentTooltips;
 import java.util.List;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;

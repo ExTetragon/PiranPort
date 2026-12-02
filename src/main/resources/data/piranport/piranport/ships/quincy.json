@@ -1,0 +1,12 @@
+{
+  "order": 50,
+  "ship_type": "heavy_cruiser",
+  "nationality": "u",
+  "aliases": [
+    "昆西",
+    "Quincy"
+  ],
+  "durability": 22,
+  "armor": 4,
+  "reference_speed": 32.7
+}

@@ -1,8 +1,8 @@
 package com.lex0v0.piranport.registry;
 
 import com.lex0v0.piranport.PiranPort;
-import com.lex0v0.piranport.blockentity.FuelBarrelBlockEntity;
-import com.lex0v0.piranport.blockentity.ShipyardBlockEntity;
+import com.lex0v0.piranport.content.blockentity.FuelBarrelBlockEntity;
+import com.lex0v0.piranport.content.blockentity.ShipyardBlockEntity;
 
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -22,15 +22,15 @@ public final class ModBlockEntities {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ShipyardBlockEntity>> SHIPYARD =
             BLOCK_ENTITIES.register("shipyard", () -> BlockEntityType.Builder.of(ShipyardBlockEntity::new, ModBlocks.SHIPYARD.get()).build(null));
 
-    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.lex0v0.piranport.blockentity.DevelopmentFactoryBlockEntity>> DEVELOPMENT_FACTORY =
-            BLOCK_ENTITIES.register("development_factory", () -> BlockEntityType.Builder.of(com.lex0v0.piranport.blockentity.DevelopmentFactoryBlockEntity::new, ModBlocks.DEVELOPMENT_FACTORY.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.lex0v0.piranport.content.blockentity.DevelopmentFactoryBlockEntity>> DEVELOPMENT_FACTORY =
+            BLOCK_ENTITIES.register("development_factory", () -> BlockEntityType.Builder.of(com.lex0v0.piranport.content.blockentity.DevelopmentFactoryBlockEntity::new, ModBlocks.DEVELOPMENT_FACTORY.get()).build(null));
 
     private ModBlockEntities() {
     }
-    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.lex0v0.piranport.blockentity.AmmunitionFactoryBlockEntity>> AMMUNITION_FACTORY =
-            BLOCK_ENTITIES.register("ammunition_factory", () -> BlockEntityType.Builder.of(com.lex0v0.piranport.blockentity.AmmunitionFactoryBlockEntity::new, ModBlocks.AMMUNITION_FACTORY.get()).build(null));
-    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.lex0v0.piranport.blockentity.TargetBeaconBlockEntity>> TARGET_BEACON =
-            BLOCK_ENTITIES.register("target_beacon", () -> BlockEntityType.Builder.of(com.lex0v0.piranport.blockentity.TargetBeaconBlockEntity::new, ModBlocks.TARGET_BEACON.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.lex0v0.piranport.content.blockentity.AmmunitionFactoryBlockEntity>> AMMUNITION_FACTORY =
+            BLOCK_ENTITIES.register("ammunition_factory", () -> BlockEntityType.Builder.of(com.lex0v0.piranport.content.blockentity.AmmunitionFactoryBlockEntity::new, ModBlocks.AMMUNITION_FACTORY.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.lex0v0.piranport.content.blockentity.TargetBeaconBlockEntity>> TARGET_BEACON =
+            BLOCK_ENTITIES.register("target_beacon", () -> BlockEntityType.Builder.of(com.lex0v0.piranport.content.blockentity.TargetBeaconBlockEntity::new, ModBlocks.TARGET_BEACON.get()).build(null));
 
     public static void register(IEventBus modEventBus) {
         BLOCK_ENTITIES.register(modEventBus);

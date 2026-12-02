@@ -1,0 +1,13 @@
+{
+  "order": 200,
+  "category": "sonar",
+  "aliases": [
+    "先进型声纳",
+    "Advanced Sonar",
+    "先进型声呐",
+    "声纳",
+    "声呐",
+    "Sonar"
+  ],
+  "max_damage": 1561
+}

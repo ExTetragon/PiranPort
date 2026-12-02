@@ -1,0 +1,82 @@
+package com.lex0v0.piranport.data.gen;
+
+import com.lex0v0.piranport.registry.ModBlocks;
+import com.lex0v0.piranport.registry.ModDataComponents;
+import com.lex0v0.piranport.registry.ModItems;
+import java.util.List;
+import java.util.Set;
+import net.minecraft.advancements.critereon.ItemPredicate;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.data.loot.BlockLootSubProvider;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.world.flag.FeatureFlags;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.storage.loot.LootPool;
+import net.minecraft.world.level.storage.loot.LootTable;
+import net.minecraft.world.level.storage.loot.entries.LootItem;
+import net.minecraft.world.level.storage.loot.functions.ApplyBonusCount;
+import net.minecraft.world.level.storage.loot.functions.CopyComponentsFunction;
+import net.minecraft.world.level.storage.loot.functions.SetItemCountFunction;
+import net.minecraft.world.level.storage.loot.predicates.MatchTool;
+import net.minecraft.world.level.storage.loot.providers.number.ConstantValue;
+import net.minecraft.world.level.storage.loot.providers.number.UniformGenerator;
+
+// 统一生成全部 10 个固体方块（矿物、燃料桶、演习信标与制造设施）的掉落表，消除手写与生成目录双轨分裂。
+public final class ModBlockLoot extends BlockLootSubProvider {
+    public ModBlockLoot(HolderLookup.Provider registries) {
+        super(Set.of(), FeatureFlags.REGISTRY.allFlags(), registries);
+    }
+
+    @Override
+    protected void generate() {
+        HolderLookup.RegistryLookup<Enchantment> enchantments = this.registries.lookupOrThrow(Registries.ENCHANTMENT);
+
+        add(ModBlocks.BAUXITE_ORE.get(), block -> createSilkTouchDispatchTable(block,
+                applyExplosionDecay(block, LootItem.lootTableItem(ModItems.BAUXITE.get())
+                        .apply(SetItemCountFunction.setCount(UniformGenerator.between(1.0F, 3.0F)))
+                        .apply(ApplyBonusCount.addOreBonusCount(enchantments.getOrThrow(Enchantments.FORTUNE))))));
+
+        add(ModBlocks.SALTPETER_BLOCK.get(), block -> createSilkTouchDispatchTable(block,
+                applyExplosionDecay(block, LootItem.lootTableItem(ModItems.SALTPETER.get())
+                        .apply(SetItemCountFunction.setCount(UniformGenerator.between(2.0F, 4.0F)))
+                        .apply(SetItemCountFunction.setCount(ConstantValue.exactly(4.0F))
+                                .when(MatchTool.toolMatches(ItemPredicate.Builder.item().of(ItemTags.SHOVELS)))))));
+
+        dropSelf(ModBlocks.BAUXITE_BLOCK.get());
+        dropSelf(ModBlocks.ALUMINUM_BLOCK.get());
+        dropSelf(ModBlocks.STEEL_BLOCK.get());
+        dropSelf(ModBlocks.TARGET_BEACON.get());
+        add(ModBlocks.FUEL_BARREL.get(), block -> createSingleItemTable(block).apply(
+                CopyComponentsFunction.copyComponents(CopyComponentsFunction.Source.BLOCK_ENTITY)
+                        .include(ModDataComponents.FLUID_CONTENT.get())));
+        machine(ModBlocks.SHIPYARD.get(), ModDataComponents.SHIPYARD_STORAGE.get());
+        machine(ModBlocks.DEVELOPMENT_FACTORY.get(), ModDataComponents.DEVELOPMENT_FACTORY_STORAGE.get());
+        machine(ModBlocks.AMMUNITION_FACTORY.get(), ModDataComponents.AMMUNITION_FACTORY_STORAGE.get());
+    }
+
+    // 制造设施按容器完整掉落并携带缓存组件，避免爆炸衰减吞掉已保存的缓存。
+    private void machine(Block machine, DataComponentType<?> storage) {
+        add(machine, block -> LootTable.lootTable().withPool(LootPool.lootPool()
+                .setRolls(ConstantValue.exactly(1)).add(LootItem.lootTableItem(block))).apply(
+                CopyComponentsFunction.copyComponents(CopyComponentsFunction.Source.BLOCK_ENTITY).include(storage)));
+    }
+
+    @Override
+    protected Iterable<Block> getKnownBlocks() {
+        return List.of(
+                ModBlocks.BAUXITE_ORE.get(),
+                ModBlocks.SALTPETER_BLOCK.get(),
+                ModBlocks.BAUXITE_BLOCK.get(),
+                ModBlocks.ALUMINUM_BLOCK.get(),
+                ModBlocks.STEEL_BLOCK.get(),
+                ModBlocks.TARGET_BEACON.get(),
+                ModBlocks.FUEL_BARREL.get(),
+                ModBlocks.SHIPYARD.get(),
+                ModBlocks.DEVELOPMENT_FACTORY.get(),
+                ModBlocks.AMMUNITION_FACTORY.get());
+    }
+}

@@ -2,18 +2,28 @@ package com.lex0v0.piranport.domain.equipment;
 
 import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.domain.ship.ShipStats;
+import java.util.AbstractList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.function.Function;
-import java.util.stream.Collectors;
+import java.util.RandomAccess;
+import java.util.concurrent.atomic.AtomicLong;
 import net.minecraft.resources.ResourceLocation;
+import org.jetbrains.annotations.Nullable;
 
-// 首批 21 型耐久装备目录：附加装甲与动力系统提供正式线性属性修正，导弹补齐纯领域用途与潜射能力描述，其余武器/传感器由对应子系统结算。
+// 耐久装备目录动态只读门面：内置 21 型装备供测试与登出兜底，运行期由统一装备数据包加载器与同步包原子替换。
 public final class EquipmentDefinitions {
+    private static final AtomicLong REVISION = new AtomicLong(1L);
+
     private EquipmentDefinitions() {}
-    private static ResourceLocation id(String path) { return ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, path); }
-    public static final List<EquipmentDefinition> ALL = List.of(
+
+    private static ResourceLocation id(String path) {
+        return ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, path);
+    }
+
+    public static final List<EquipmentDefinition> BUILTINS = List.of(
             new EquipmentDefinition(id("experimental_coilgun"), EquipmentCategory.MAIN_GUN,
                     List.of("神秘武器", "Experimental Coilgun", "电磁炮", "神秘主炮"), 250, ShipStats.ZERO, 0, Optional.of(GunClass.SMALL), Optional.empty(), Optional.empty(), Optional.empty()),
             new EquipmentDefinition(id("british_twin_mkn5_6in"), EquipmentCategory.MAIN_GUN,
@@ -56,7 +66,63 @@ public final class EquipmentDefinitions {
                     List.of("先进型声纳", "Advanced Sonar", "先进型声呐", "声纳", "声呐", "Sonar"), 1561, ShipStats.ZERO, 0, Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty()),
             new EquipmentDefinition(id("us_twin_3in_secondary"), EquipmentCategory.SECONDARY_GUN,
                     List.of("美国双联3英寸副炮", "US Twin 3-inch Secondary Guns", "美国双联3英寸防空炮", "双联3英寸", "3in AA"), 1561, ShipStats.ZERO, 0, Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty()));
-    private static final Map<ResourceLocation, EquipmentDefinition> BY_ID = ALL.stream()
-            .collect(Collectors.toUnmodifiableMap(EquipmentDefinition::id, Function.identity()));
-    public static Optional<EquipmentDefinition> find(ResourceLocation id) { return Optional.ofNullable(BY_ID.get(id)); }
+
+    private record Snapshot(List<EquipmentDefinition> list, Map<ResourceLocation, EquipmentDefinition> byId) {
+        static Snapshot of(Collection<EquipmentDefinition> entries) {
+            LinkedHashMap<ResourceLocation, EquipmentDefinition> map = new LinkedHashMap<>();
+            if (entries != null) {
+                for (EquipmentDefinition def : entries) {
+                    if (def != null && def.id() != null) {
+                        map.put(def.id(), def);
+                    }
+                }
+            }
+            return new Snapshot(List.copyOf(map.values()), Map.copyOf(map));
+        }
+    }
+
+    private static final Snapshot BUILTIN_SNAPSHOT = Snapshot.of(BUILTINS);
+    private static volatile Snapshot active = BUILTIN_SNAPSHOT;
+
+    // 动态只读列表视图：兼容历史 EquipmentDefinitions.ALL 调用并始终反映当前活跃数据包快照。
+    public static final List<EquipmentDefinition> ALL = new DynamicList();
+
+    private static final class DynamicList extends AbstractList<EquipmentDefinition> implements RandomAccess {
+        @Override
+        public EquipmentDefinition get(int index) {
+            return active.list().get(index);
+        }
+
+        @Override
+        public int size() {
+            return active.list().size();
+        }
+    }
+
+    public static List<EquipmentDefinition> all() {
+        return active.list();
+    }
+
+    public static List<EquipmentDefinition> builtins() {
+        return BUILTIN_SNAPSHOT.list();
+    }
+
+    public static long revision() {
+        return REVISION.get();
+    }
+
+    public static Optional<EquipmentDefinition> find(@Nullable ResourceLocation id) {
+        return id == null ? Optional.empty() : Optional.ofNullable(active.byId().get(id));
+    }
+
+    public static void replaceAll(@Nullable Collection<EquipmentDefinition> entries) {
+        Snapshot next = Snapshot.of(entries);
+        active = next.list().isEmpty() ? BUILTIN_SNAPSHOT : next;
+        REVISION.incrementAndGet();
+    }
+
+    public static void resetToBuiltins() {
+        active = BUILTIN_SNAPSHOT;
+        REVISION.incrementAndGet();
+    }
 }

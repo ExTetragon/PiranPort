@@ -1,13 +1,13 @@
 package com.lex0v0.piranport.client.render.rigging;
 
 import com.lex0v0.piranport.PiranPort;
-import com.lex0v0.piranport.attachment.CruiseGear;
-import com.lex0v0.piranport.attachment.PlayerRiggingSummary;
+import com.lex0v0.piranport.rigging.CruiseGear;
+import com.lex0v0.piranport.rigging.PlayerRiggingSummary;
 import com.lex0v0.piranport.domain.ship.ShipDefinition;
 import com.lex0v0.piranport.domain.ship.ShipDefinitions;
 import com.lex0v0.piranport.domain.ship.ShipSize;
 import com.lex0v0.piranport.domain.ship.ShipType;
-import com.lex0v0.piranport.item.rigging.RiggingCoreRules;
+import com.lex0v0.piranport.content.item.rigging.RiggingCoreRules;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
