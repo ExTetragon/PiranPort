@@ -49,6 +49,21 @@ public final class AbyssalShipEntityRenderer extends EntityRenderer<AbstractNava
     public static final ResourceLocation LIGHT_CARRIER_TEX = ResourceLocation.fromNamespaceAndPath(
             PiranPort.MODID, "textures/abyssal/abyssal_light_carrier.png");
 
+    public static final ResourceLocation SUPPLY_SHIP_GEO = ResourceLocation.fromNamespaceAndPath(
+            PiranPort.MODID, "geo/abyssal/abyssal_supply_ship.geo.json");
+    public static final ResourceLocation SUPPLY_SHIP_TEX = ResourceLocation.fromNamespaceAndPath(
+            PiranPort.MODID, "textures/abyssal/abyssal_supply_ship.png");
+
+    public static final ResourceLocation DESTROYER_GEO = ResourceLocation.fromNamespaceAndPath(
+            PiranPort.MODID, "geo/abyssal/abyssal_destroyer.geo.json");
+    public static final ResourceLocation DESTROYER_TEX = ResourceLocation.fromNamespaceAndPath(
+            PiranPort.MODID, "textures/abyssal/abyssal_destroyer.png");
+
+    public static final ResourceLocation LIGHT_CRUISER_GEO = ResourceLocation.fromNamespaceAndPath(
+            PiranPort.MODID, "geo/abyssal/abyssal_light_cruiser.geo.json");
+    public static final ResourceLocation LIGHT_CRUISER_TEX = ResourceLocation.fromNamespaceAndPath(
+            PiranPort.MODID, "textures/abyssal/abyssal_light_cruiser.png");
+
     private static final Map<Integer, AbyssalGeoAnimatable> ANIMATABLES = new HashMap<>();
     private static final Set<ResourceLocation> WARNED_MISSING_MODELS = new HashSet<>();
     private static Object bakedModels;
@@ -98,6 +113,21 @@ public final class AbyssalShipEntityRenderer extends EntityRenderer<AbstractNava
     public static AbyssalShipEntityRenderer abyssalLightCarrier(EntityRendererProvider.Context context) {
         return new AbyssalShipEntityRenderer(
                 context, LIGHT_CARRIER_GEO, LIGHT_CARRIER_TEX, HUMANOID_ANIM, true, false, 0xFF243044, 0.55F);
+    }
+
+    public static AbyssalShipEntityRenderer abyssalSupplyShip(EntityRendererProvider.Context context) {
+        return new AbyssalShipEntityRenderer(
+                context, SUPPLY_SHIP_GEO, SUPPLY_SHIP_TEX, HUMANOID_ANIM, true, false, 0xFFD9E6F2, 0.50F);
+    }
+
+    public static AbyssalShipEntityRenderer abyssalDestroyer(EntityRendererProvider.Context context) {
+        return new AbyssalShipEntityRenderer(
+                context, DESTROYER_GEO, DESTROYER_TEX, HUMANOID_ANIM, true, false, 0xFF262D3E, 0.48F);
+    }
+
+    public static AbyssalShipEntityRenderer abyssalLightCruiser(EntityRendererProvider.Context context) {
+        return new AbyssalShipEntityRenderer(
+                context, LIGHT_CRUISER_GEO, LIGHT_CRUISER_TEX, HUMANOID_ANIM, true, false, 0xFF243448, 0.52F);
     }
 
     public static void removeCached(int entityId) {

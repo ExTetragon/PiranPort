@@ -11,6 +11,8 @@ import com.lex0v0.piranport.content.item.blueprint.BlueprintFamily;
 import com.lex0v0.piranport.content.item.RiggingCoreItem;
 import com.lex0v0.piranport.content.item.AmmunitionItem;
 import com.lex0v0.piranport.content.item.NavalTargetBuoyItem;
+import com.lex0v0.piranport.content.item.NavalTrophyItem;
+import com.lex0v0.piranport.content.item.SeaChartLocatorItem;
 import com.lex0v0.piranport.domain.ammunition.AmmunitionType;
 
 import net.minecraft.world.food.FoodProperties;
@@ -318,6 +320,36 @@ public final class ModItems {
             () -> new DeferredSpawnEggItem(ModEntityTypes.ABYSSAL_CRUISER, 0x1F2430, 0xC82838, new Item.Properties()));
     public static final DeferredItem<DeferredSpawnEggItem> ABYSSAL_LIGHT_CARRIER_SPAWN_EGG = ITEMS.register("abyssal_light_carrier_spawn_egg",
             () -> new DeferredSpawnEggItem(ModEntityTypes.ABYSSAL_LIGHT_CARRIER, 0x262D3F, 0x4EA3D8, new Item.Properties()));
+
+    // 4.2.1 主世界传送门遗迹方块物品与残片（0.3.0）
+    public static final DeferredItem<BlockItem> ABYSSAL_PORTAL_FRAME_ITEM =
+            ITEMS.registerSimpleBlockItem(ModBlocks.ABYSSAL_PORTAL_FRAME);
+    public static final DeferredItem<BlockItem> CRACKED_ABYSSAL_PORTAL_FRAME_ITEM =
+            ITEMS.registerSimpleBlockItem(ModBlocks.CRACKED_ABYSSAL_PORTAL_FRAME);
+    public static final DeferredItem<BlockItem> ABYSSAL_STONE_BRICKS_ITEM =
+            ITEMS.registerSimpleBlockItem(ModBlocks.ABYSSAL_STONE_BRICKS);
+    public static final DeferredItem<BlockItem> ABYSSAL_STONE_BRICK_STAIRS_ITEM =
+            ITEMS.registerSimpleBlockItem(ModBlocks.ABYSSAL_STONE_BRICK_STAIRS);
+    public static final DeferredItem<BlockItem> ABYSSAL_STONE_BRICK_SLAB_ITEM =
+            ITEMS.registerSimpleBlockItem(ModBlocks.ABYSSAL_STONE_BRICK_SLAB);
+    public static final DeferredItem<BlockItem> ABYSSAL_STONE_BRICK_WALL_ITEM =
+            ITEMS.registerSimpleBlockItem(ModBlocks.ABYSSAL_STONE_BRICK_WALL);
+    public static final DeferredItem<BlockItem> ABYSSAL_GLOW_STONE_ITEM =
+            ITEMS.registerSimpleBlockItem(ModBlocks.ABYSSAL_GLOW_STONE);
+    public static final DeferredItem<Item> ABYSSAL_PORTAL_FRAGMENT =
+            ITEMS.registerSimpleItem("abyssal_portal_fragment");
+
+    // 4.2.2 主世界补给站物品与轻型深海刷怪蛋（0.3.1）
+    public static final DeferredItem<NavalTrophyItem> NAVAL_TROPHY = ITEMS.register("naval_trophy",
+            () -> new NavalTrophyItem(new Item.Properties().stacksTo(64)));
+    public static final DeferredItem<SeaChartLocatorItem> SEA_CHART_LOCATOR = ITEMS.register("sea_chart_locator",
+            () -> new SeaChartLocatorItem(new Item.Properties().stacksTo(1)));
+    public static final DeferredItem<DeferredSpawnEggItem> ABYSSAL_SUPPLY_SHIP_SPAWN_EGG = ITEMS.register("abyssal_supply_ship_spawn_egg",
+            () -> new DeferredSpawnEggItem(ModEntityTypes.ABYSSAL_SUPPLY_SHIP, 0xDCE8F5, 0x3D80C4, new Item.Properties()));
+    public static final DeferredItem<DeferredSpawnEggItem> ABYSSAL_DESTROYER_SPAWN_EGG = ITEMS.register("abyssal_destroyer_spawn_egg",
+            () -> new DeferredSpawnEggItem(ModEntityTypes.ABYSSAL_DESTROYER, 0x202736, 0xE05252, new Item.Properties()));
+    public static final DeferredItem<DeferredSpawnEggItem> ABYSSAL_LIGHT_CRUISER_SPAWN_EGG = ITEMS.register("abyssal_light_cruiser_spawn_egg",
+            () -> new DeferredSpawnEggItem(ModEntityTypes.ABYSSAL_LIGHT_CRUISER, 0x242F42, 0x46B8C9, new Item.Properties()));
 
     public static Item equipment(EquipmentCategory category) {
         return switch (category) {

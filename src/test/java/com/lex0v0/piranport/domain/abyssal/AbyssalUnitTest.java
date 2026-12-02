@@ -66,5 +66,22 @@ final class AbyssalUnitTest {
         AbyssalShipSpec dummy = AbyssalShipSpec.TARGET_DUMMY;
         assertEquals(1000.0, dummy.maxHealth());
         assertEquals(0, dummy.volleySize());
+
+        AbyssalShipSpec supply = AbyssalShipSpec.ABYSSAL_SUPPLY_SHIP;
+        assertEquals(80.0, supply.maxHealth());
+        assertEquals(4.0, supply.armor());
+        assertEquals(1, supply.volleySize());
+
+        AbyssalShipSpec dd = AbyssalShipSpec.ABYSSAL_DESTROYER;
+        assertEquals(70.0, dd.maxHealth());
+        assertEquals(6.0, dd.armor());
+        assertTrue(dd.cruiseSpeed() > cruiser.cruiseSpeed());
+
+        AbyssalShipSpec cl = AbyssalShipSpec.ABYSSAL_LIGHT_CRUISER;
+        assertEquals(140.0, cl.maxHealth());
+        assertEquals(12.0, cl.armor());
+        assertEquals(2, cl.volleySize());
+
+        assertEquals(6, AbyssalShipSpecCatalog.BUILTINS.size());
     }
 }

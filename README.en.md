@@ -6,7 +6,7 @@
 
 **PiranPort** — a comprehensive **Warship Girls R**-themed mod for **Minecraft 1.21.1 (NeoForge)**: play as a shipgirl, gather resources, cook food, and craft riggings and weapons in survival, fight Abyssal enemies across the Overworld, campaign maps, and the Abyssal World, and explore an independent story. Its content is organized into three systems: combat, logistics, and story.
 
-> **Status: early development, version 0.1.134.** 104 registered items include food, resources, blueprints, eight ammunition types, rigging cores, the shipyard, and 15 equipment categories with 21 durable models and 2 plain consumables. Equipment has durability, aircraft fuel storage, creative variants and 32×32 icons; the development factory provides 23 recipes, blueprint reservation, refunds, persistent storage, automation and category/text filters. Repair, automatic consumable effects and combat remain unimplemented.
+> **Status: in active development, version 0.3.1.** Implemented systems include foods, minerals and oil fluids, blueprints, eight ammunition types, rigging cores with full shipgirl transformation and GeckoLib rendering, three manufacturing stations (Shipyard, Development Factory with equipment repair, and Ammunition Production Line), integrated sea-air combat (guns, depth charges, torpedoes, submarine diving/stealth, missiles & shared airspace, four carrier aircraft types, radar/sonar perception, and tactical wheel), 8 data-driven catalogs, and Overworld Portal Ruins, Supply Stations, and five Abyssal ship classes (Supply Ship, Destroyer, Light Cruiser, Heavy Cruiser, and Light Carrier). Outposts, Abyssal Bases, NPCs, Sea Trial Arenas, and the Abyssal Will World remain under active development.
 
 The ammunition production line now provides eight recipes, finite production plans, per-cycle charging, pause/resume, graceful interruption, sided item access and copper nugget conversions. Its GUI shows single-cycle or total requirements and preserves the last closed browsing state on the machine.
 
@@ -73,7 +73,7 @@ PiranPort is organized into three systems: combat, logistics, and story.
 | Package | `com.lex0v0.piranport` |
 | Organization | lex0v0 |
 | Maven Group | `com.lex0v0.piranport` |
-| Artifact | `piranport-0.1.134.jar` |
+| Artifact | `piranport-0.3.1.jar` |
 
 ---
 

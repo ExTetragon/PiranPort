@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "F": {
+      "item": "piranport:abyssal_portal_fragment"
+    },
+    "O": {
+      "item": "minecraft:obsidian"
+    },
+    "S": {
+      "tag": "c:ingots/steel"
+    }
+  },
+  "pattern": [
+    "SFS",
+    "FOF",
+    "SFS"
+  ],
+  "result": {
+    "count": 1,
+    "id": "piranport:abyssal_portal_frame"
+  }
+}

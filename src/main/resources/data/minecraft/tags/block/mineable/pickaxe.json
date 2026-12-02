@@ -8,6 +8,13 @@
     "piranport:steel_block",
     "piranport:shipyard",
     "piranport:development_factory",
-    "piranport:ammunition_factory"
+    "piranport:ammunition_factory",
+    "piranport:abyssal_portal_frame",
+    "piranport:cracked_abyssal_portal_frame",
+    "piranport:abyssal_stone_bricks",
+    "piranport:abyssal_stone_brick_stairs",
+    "piranport:abyssal_stone_brick_slab",
+    "piranport:abyssal_stone_brick_wall",
+    "piranport:abyssal_glow_stone"
   ]
 }

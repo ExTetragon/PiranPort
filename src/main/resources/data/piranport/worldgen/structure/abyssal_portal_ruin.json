@@ -1,0 +1,7 @@
+{
+  "type": "piranport:abyssal_portal_ruin",
+  "biomes": "#piranport:has_structure/abyssal_portal_ruin",
+  "spawn_overrides": {},
+  "step": "surface_structures",
+  "terrain_adaptation": "none"
+}

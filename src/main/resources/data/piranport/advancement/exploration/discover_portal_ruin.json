@@ -1,0 +1,46 @@
+{
+  "display": {
+    "icon": {
+      "id": "piranport:abyssal_portal_frame"
+    },
+    "title": {
+      "translate": "advancements.piranport.discover_portal_ruin.title"
+    },
+    "description": {
+      "translate": "advancements.piranport.discover_portal_ruin.description"
+    },
+    "background": "minecraft:textures/block/deepslate_bricks.png",
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_portal_frame": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "piranport:abyssal_portal_frame"
+          }
+        ]
+      }
+    },
+    "has_portal_fragment": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "piranport:abyssal_portal_fragment"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_portal_frame",
+      "has_portal_fragment"
+    ]
+  ]
+}

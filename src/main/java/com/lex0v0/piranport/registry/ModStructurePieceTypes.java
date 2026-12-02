@@ -1,0 +1,30 @@
+package com.lex0v0.piranport.registry;
+
+import com.lex0v0.piranport.PiranPort;
+import com.lex0v0.piranport.content.worldgen.structure.AbyssalPortalRuinPiece;
+import com.lex0v0.piranport.content.worldgen.structure.AbyssalSupplyStationPiece;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredRegister;
+
+// 注册主世界海洋建筑模板片类型（0.3.0+）。
+public final class ModStructurePieceTypes {
+    public static final DeferredRegister<StructurePieceType> STRUCTURE_PIECES =
+            DeferredRegister.create(Registries.STRUCTURE_PIECE, PiranPort.MODID);
+
+    public static final DeferredHolder<StructurePieceType, StructurePieceType> ABYSSAL_PORTAL_RUIN =
+            STRUCTURE_PIECES.register("abyssal_portal_ruin",
+                    () -> (StructurePieceType.StructureTemplateType) AbyssalPortalRuinPiece::new);
+
+    public static final DeferredHolder<StructurePieceType, StructurePieceType> ABYSSAL_SUPPLY_STATION =
+            STRUCTURE_PIECES.register("abyssal_supply_station",
+                    () -> (StructurePieceType.StructureTemplateType) AbyssalSupplyStationPiece::new);
+
+    private ModStructurePieceTypes() {}
+
+    public static void register(IEventBus bus) {
+        STRUCTURE_PIECES.register(bus);
+    }
+}

@@ -7,6 +7,7 @@ import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpecCatalog;
 import com.lex0v0.piranport.domain.combat.BallisticFcsSolver;
 import com.lex0v0.piranport.domain.combat.UnderwaterStealthPolicy;
 import com.lex0v0.piranport.content.entity.combat.NavalShellEntity;
+import com.lex0v0.piranport.content.worldgen.structure.AbyssalSpawnGuard;
 import com.lex0v0.piranport.util.ModLog;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -123,6 +124,7 @@ public final class AbyssalCruiserEntity extends AbstractNavalSurfaceEntity imple
         if (level.getDifficulty() == Difficulty.PEACEFUL) return false;
         if (spawnType == MobSpawnType.NATURAL || spawnType == MobSpawnType.CHUNK_GENERATION) {
             if (!Config.ENABLE_ABYSSAL_NATURAL_SPAWN.get()) return false;
+            if (AbyssalSpawnGuard.isForbiddenNearSafeStructure(level, pos)) return false;
             return isOpenDeepWater(level, pos);
         }
         return true;

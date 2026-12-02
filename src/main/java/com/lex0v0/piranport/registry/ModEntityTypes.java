@@ -2,7 +2,10 @@ package com.lex0v0.piranport.registry;
 
 import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.content.entity.abyssal.AbyssalCruiserEntity;
+import com.lex0v0.piranport.content.entity.abyssal.AbyssalDestroyerEntity;
 import com.lex0v0.piranport.content.entity.abyssal.AbyssalLightCarrierEntity;
+import com.lex0v0.piranport.content.entity.abyssal.AbyssalLightCruiserEntity;
+import com.lex0v0.piranport.content.entity.abyssal.AbyssalSupplyShipEntity;
 import com.lex0v0.piranport.content.entity.abyssal.AerialTargetDummyEntity;
 import com.lex0v0.piranport.content.entity.abyssal.NavalTargetDummyEntity;
 import com.lex0v0.piranport.content.entity.combat.NavalAircraftEntity;
@@ -87,6 +90,34 @@ public final class ModEntityTypes {
                     .clientTrackingRange(12)
                     .updateInterval(2)
                     .build("piranport:abyssal_light_carrier"));
+
+    // 4.2.2 补给站轻型深海编制（0.3.1）
+    public static final DeferredHolder<EntityType<?>, EntityType<AbyssalSupplyShipEntity>> ABYSSAL_SUPPLY_SHIP = ENTITIES.register(
+            "abyssal_supply_ship",
+            () -> EntityType.Builder.of(AbyssalSupplyShipEntity::new, MobCategory.MONSTER)
+                    .sized(0.95F, 1.88F)
+                    .eyeHeight(1.56F)
+                    .clientTrackingRange(10)
+                    .updateInterval(2)
+                    .build("piranport:abyssal_supply_ship"));
+
+    public static final DeferredHolder<EntityType<?>, EntityType<AbyssalDestroyerEntity>> ABYSSAL_DESTROYER = ENTITIES.register(
+            "abyssal_destroyer",
+            () -> EntityType.Builder.of(AbyssalDestroyerEntity::new, MobCategory.MONSTER)
+                    .sized(0.9F, 1.85F)
+                    .eyeHeight(1.54F)
+                    .clientTrackingRange(10)
+                    .updateInterval(2)
+                    .build("piranport:abyssal_destroyer"));
+
+    public static final DeferredHolder<EntityType<?>, EntityType<AbyssalLightCruiserEntity>> ABYSSAL_LIGHT_CRUISER = ENTITIES.register(
+            "abyssal_light_cruiser",
+            () -> EntityType.Builder.of(AbyssalLightCruiserEntity::new, MobCategory.MONSTER)
+                    .sized(0.95F, 1.92F)
+                    .eyeHeight(1.60F)
+                    .clientTrackingRange(10)
+                    .updateInterval(2)
+                    .build("piranport:abyssal_light_cruiser"));
 
     public static final DeferredHolder<EntityType<?>, EntityType<NavalAircraftEntity>> NAVAL_AIRCRAFT = ENTITIES.register(
             "naval_aircraft",

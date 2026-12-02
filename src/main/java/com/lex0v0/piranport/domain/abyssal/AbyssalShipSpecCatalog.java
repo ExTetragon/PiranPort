@@ -14,6 +14,9 @@ public final class AbyssalShipSpecCatalog {
     public static final ResourceLocation TARGET_DUMMY_ID = id("naval_target_dummy");
     public static final ResourceLocation ABYSSAL_CRUISER_ID = id("abyssal_cruiser");
     public static final ResourceLocation ABYSSAL_LIGHT_CARRIER_ID = id("abyssal_light_carrier");
+    public static final ResourceLocation ABYSSAL_SUPPLY_SHIP_ID = id("abyssal_supply_ship");
+    public static final ResourceLocation ABYSSAL_DESTROYER_ID = id("abyssal_destroyer");
+    public static final ResourceLocation ABYSSAL_LIGHT_CRUISER_ID = id("abyssal_light_cruiser");
 
     private static ResourceLocation id(String path) {
         return ResourceLocation.fromNamespaceAndPath("piranport", path);
@@ -22,7 +25,10 @@ public final class AbyssalShipSpecCatalog {
     public static final Map<ResourceLocation, AbyssalShipSpec> BUILTINS = Map.of(
             TARGET_DUMMY_ID, AbyssalShipSpec.TARGET_DUMMY,
             ABYSSAL_CRUISER_ID, AbyssalShipSpec.ABYSSAL_CRUISER,
-            ABYSSAL_LIGHT_CARRIER_ID, AbyssalShipSpec.ABYSSAL_LIGHT_CARRIER
+            ABYSSAL_LIGHT_CARRIER_ID, AbyssalShipSpec.ABYSSAL_LIGHT_CARRIER,
+            ABYSSAL_SUPPLY_SHIP_ID, AbyssalShipSpec.ABYSSAL_SUPPLY_SHIP,
+            ABYSSAL_DESTROYER_ID, AbyssalShipSpec.ABYSSAL_DESTROYER,
+            ABYSSAL_LIGHT_CRUISER_ID, AbyssalShipSpec.ABYSSAL_LIGHT_CRUISER
     );
 
     private record Snapshot(List<AbyssalShipSpec> list, Map<ResourceLocation, AbyssalShipSpec> byId) {

@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "piranport:block/abyssal_stone_brick_slab"
+    },
+    "type=double": {
+      "model": "piranport:block/abyssal_stone_bricks"
+    },
+    "type=top": {
+      "model": "piranport:block/abyssal_stone_brick_slab_top"
+    }
+  }
+}

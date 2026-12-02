@@ -1,0 +1,18 @@
+{
+  "id": "abyssal_destroyer",
+  "max_health": 70.0,
+  "armor": 6.0,
+  "armor_toughness": 0.0,
+  "cruise_speed": 0.17,
+  "sight_range": 38.0,
+  "min_engage_range": 12.0,
+  "max_engage_range": 24.0,
+  "fire_interval_ticks": 44,
+  "telegraph_ticks": 10,
+  "volley_size": 2,
+  "volley_stagger_ticks": 3,
+  "shell_damage": 6.0,
+  "shell_speed": 1.65,
+  "shell_gravity": 0.028,
+  "shell_splash_radius": 1.5
+}

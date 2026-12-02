@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/stairs",
+  "textures": {
+    "bottom": "piranport:block/abyssal_stone_bricks",
+    "side": "piranport:block/abyssal_stone_bricks",
+    "top": "piranport:block/abyssal_stone_bricks"
+  }
+}

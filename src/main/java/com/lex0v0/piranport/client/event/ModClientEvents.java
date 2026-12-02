@@ -122,6 +122,9 @@ public final class ModClientEvents {
         event.registerEntityRenderer(ModEntityTypes.AERIAL_TARGET_DUMMY.get(), AerialTargetDummyRenderer::new);
         event.registerEntityRenderer(ModEntityTypes.ABYSSAL_CRUISER.get(), AbyssalShipEntityRenderer::abyssalCruiser);
         event.registerEntityRenderer(ModEntityTypes.ABYSSAL_LIGHT_CARRIER.get(), AbyssalShipEntityRenderer::abyssalLightCarrier);
+        event.registerEntityRenderer(ModEntityTypes.ABYSSAL_SUPPLY_SHIP.get(), AbyssalShipEntityRenderer::abyssalSupplyShip);
+        event.registerEntityRenderer(ModEntityTypes.ABYSSAL_DESTROYER.get(), AbyssalShipEntityRenderer::abyssalDestroyer);
+        event.registerEntityRenderer(ModEntityTypes.ABYSSAL_LIGHT_CRUISER.get(), AbyssalShipEntityRenderer::abyssalLightCruiser);
         event.registerEntityRenderer(ModEntityTypes.NAVAL_AIRCRAFT.get(),
                 com.lex0v0.piranport.client.render.combat.NavalAircraftRenderer::new);
     }

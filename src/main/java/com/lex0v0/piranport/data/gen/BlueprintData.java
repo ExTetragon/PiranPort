@@ -56,6 +56,26 @@ public final class BlueprintData implements DataProvider {
         return object("permissions", ids);
     }
 
+    // 分层构建单个子类的等权随机组合表，供全量表与 0.3.1 补给站限定表复用。
+    private static JsonObject subclassTable(BlueprintSubclass subclass) {
+        var family = subclass.family();
+        var types = subclass.types();
+        JsonArray sizes = new JsonArray();
+        for (int count = 1; count <= types.size(); count++) {
+            JsonArray subsets = new JsonArray();
+            for (int mask = 1; mask < (1 << types.size()); mask++) {
+                if (Integer.bitCount(mask) != count) continue;
+                List<BlueprintType> selected = new ArrayList<>();
+                for (int bit = 0; bit < types.size(); bit++) if ((mask & (1 << bit)) != 0) selected.add(types.get(bit));
+                subsets.add(object("type", "minecraft:item", "name", "piranport:" + family.path() + "_blueprint",
+                        "functions", array(object("function", "minecraft:set_components", "components",
+                                object("piranport:blueprint_content", content(selected))))));
+            }
+            sizes.add(inline(table(array(pool(subsets)))));
+        }
+        return table(array(pool(sizes)));
+    }
+
     // 分层选择家族、子类、数量与不重复组合，避免组合数影响分类权重。
     private static JsonObject contentTable() {
         JsonArray families = new JsonArray();
@@ -63,24 +83,30 @@ public final class BlueprintData implements DataProvider {
             JsonArray subclasses = new JsonArray();
             for (var subclass : BlueprintSubclass.values()) {
                 if (subclass.family() != family) continue;
-                var types = subclass.types();
-                JsonArray sizes = new JsonArray();
-                for (int count = 1; count <= types.size(); count++) {
-                    JsonArray subsets = new JsonArray();
-                    for (int mask = 1; mask < (1 << types.size()); mask++) {
-                        if (Integer.bitCount(mask) != count) continue;
-                        List<BlueprintType> selected = new ArrayList<>();
-                        for (int bit = 0; bit < types.size(); bit++) if ((mask & (1 << bit)) != 0) selected.add(types.get(bit));
-                        subsets.add(object("type", "minecraft:item", "name", "piranport:" + family.path() + "_blueprint",
-                                "functions", array(object("function", "minecraft:set_components", "components",
-                                        object("piranport:blueprint_content", content(selected))))));
-                    }
-                    sizes.add(inline(table(array(pool(subsets)))));
-                }
-                subclasses.add(inline(table(array(pool(sizes)))));
+                subclasses.add(inline(subclassTable(subclass)));
             }
             families.add(inline(table(array(pool(subclasses)))));
         }
+        return table(array(pool(families)));
+    }
+
+    // 0.3.1 补给站限定蓝图表：舰船蓝图仅含小型（权3）与中型（权1），装备蓝图仅含武器（权1）与设备（权1），排除大型船与飞机蓝图。
+    private static JsonObject supplyStationTable() {
+        JsonArray shipSubclasses = new JsonArray();
+        JsonObject smallShip = inline(subclassTable(BlueprintSubclass.SMALL));
+        smallShip.addProperty("weight", 3);
+        shipSubclasses.add(smallShip);
+        JsonObject mediumShip = inline(subclassTable(BlueprintSubclass.MEDIUM));
+        mediumShip.addProperty("weight", 1);
+        shipSubclasses.add(mediumShip);
+
+        JsonArray equipmentSubclasses = new JsonArray();
+        equipmentSubclasses.add(inline(subclassTable(BlueprintSubclass.WEAPON)));
+        equipmentSubclasses.add(inline(subclassTable(BlueprintSubclass.DEVICE)));
+
+        JsonArray families = new JsonArray();
+        families.add(inline(table(array(pool(shipSubclasses)))));
+        families.add(inline(table(array(pool(equipmentSubclasses)))));
         return table(array(pool(families)));
     }
 
@@ -130,6 +156,7 @@ public final class BlueprintData implements DataProvider {
             save(output, writes, "piranport/recipe/blueprint_merge", object("type", "piranport:blueprint_merge", "category", "misc"));
             save(output, writes, "piranport/recipe/blueprint_expand", object("type", "piranport:blueprint_expand", "category", "misc"));
             save(output, writes, "piranport/loot_table/blueprints/content", contentTable());
+            save(output, writes, "piranport/loot_table/blueprints/supply_station", supplyStationTable());
             save(output, writes, "piranport/loot_table/blueprints/shipwreck", reward(false));
             save(output, writes, "piranport/loot_table/blueprints/buried_treasure", reward(true));
             save(output, writes, "piranport/loot_modifiers/blueprints_shipwreck", modifier("minecraft:chests/shipwreck_treasure", "shipwreck"));

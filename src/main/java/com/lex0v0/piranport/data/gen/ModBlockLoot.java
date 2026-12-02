@@ -50,6 +50,15 @@ public final class ModBlockLoot extends BlockLootSubProvider {
         dropSelf(ModBlocks.ALUMINUM_BLOCK.get());
         dropSelf(ModBlocks.STEEL_BLOCK.get());
         dropSelf(ModBlocks.TARGET_BEACON.get());
+        dropSelf(ModBlocks.ABYSSAL_PORTAL_FRAME.get());
+        add(ModBlocks.CRACKED_ABYSSAL_PORTAL_FRAME.get(), block -> createSilkTouchDispatchTable(block,
+                applyExplosionDecay(block, LootItem.lootTableItem(ModItems.ABYSSAL_PORTAL_FRAGMENT.get())
+                        .apply(SetItemCountFunction.setCount(UniformGenerator.between(1.0F, 2.0F))))));
+        dropSelf(ModBlocks.ABYSSAL_STONE_BRICKS.get());
+        dropSelf(ModBlocks.ABYSSAL_STONE_BRICK_STAIRS.get());
+        add(ModBlocks.ABYSSAL_STONE_BRICK_SLAB.get(), this::createSlabItemTable);
+        dropSelf(ModBlocks.ABYSSAL_STONE_BRICK_WALL.get());
+        dropSelf(ModBlocks.ABYSSAL_GLOW_STONE.get());
         add(ModBlocks.FUEL_BARREL.get(), block -> createSingleItemTable(block).apply(
                 CopyComponentsFunction.copyComponents(CopyComponentsFunction.Source.BLOCK_ENTITY)
                         .include(ModDataComponents.FLUID_CONTENT.get())));
@@ -74,6 +83,13 @@ public final class ModBlockLoot extends BlockLootSubProvider {
                 ModBlocks.ALUMINUM_BLOCK.get(),
                 ModBlocks.STEEL_BLOCK.get(),
                 ModBlocks.TARGET_BEACON.get(),
+                ModBlocks.ABYSSAL_PORTAL_FRAME.get(),
+                ModBlocks.CRACKED_ABYSSAL_PORTAL_FRAME.get(),
+                ModBlocks.ABYSSAL_STONE_BRICKS.get(),
+                ModBlocks.ABYSSAL_STONE_BRICK_STAIRS.get(),
+                ModBlocks.ABYSSAL_STONE_BRICK_SLAB.get(),
+                ModBlocks.ABYSSAL_STONE_BRICK_WALL.get(),
+                ModBlocks.ABYSSAL_GLOW_STONE.get(),
                 ModBlocks.FUEL_BARREL.get(),
                 ModBlocks.SHIPYARD.get(),
                 ModBlocks.DEVELOPMENT_FACTORY.get(),

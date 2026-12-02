@@ -1,6 +1,7 @@
 package com.lex0v0.piranport.registry;
 
 import com.lex0v0.piranport.PiranPort;
+import com.lex0v0.piranport.content.block.AbyssalPortalFrameBlock;
 import com.lex0v0.piranport.content.block.FuelBarrelBlock;
 import com.lex0v0.piranport.content.block.ShipyardBlock;
 import com.lex0v0.piranport.content.block.TargetBeaconBlock;
@@ -8,7 +9,10 @@ import com.lex0v0.piranport.content.block.DevelopmentFactoryBlock;
 
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.LiquidBlock;
+import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.WallBlock;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
 import net.minecraft.world.level.material.MapColor;
@@ -86,6 +90,56 @@ public final class ModBlocks {
                     .strength(1.5F, 6.0F)
                     .lightLevel(state -> 12)
                     .pushReaction(PushReaction.DESTROY)));
+
+    // 4.2.1 主世界传送门遗迹与深海建筑基础石材（0.3.0）
+    public static final DeferredBlock<AbyssalPortalFrameBlock> ABYSSAL_PORTAL_FRAME = BLOCKS.register("abyssal_portal_frame",
+            () -> new AbyssalPortalFrameBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_BLACK)
+                    .instrument(NoteBlockInstrument.BASEDRUM)
+                    .requiresCorrectToolForDrops()
+                    .sound(SoundType.DEEPSLATE_BRICKS)
+                    .strength(12.0F, 1200.0F)
+                    .pushReaction(PushReaction.BLOCK), false));
+
+    public static final DeferredBlock<AbyssalPortalFrameBlock> CRACKED_ABYSSAL_PORTAL_FRAME = BLOCKS.register("cracked_abyssal_portal_frame",
+            () -> new AbyssalPortalFrameBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_BLACK)
+                    .instrument(NoteBlockInstrument.BASEDRUM)
+                    .requiresCorrectToolForDrops()
+                    .sound(SoundType.DEEPSLATE_BRICKS)
+                    .strength(8.0F, 600.0F)
+                    .lightLevel(state -> 4)
+                    .pushReaction(PushReaction.BLOCK), true));
+
+    private static BlockBehaviour.Properties abyssalStoneBrickProperties() {
+        return BlockBehaviour.Properties.of()
+                .mapColor(MapColor.COLOR_BLUE)
+                .instrument(NoteBlockInstrument.BASEDRUM)
+                .requiresCorrectToolForDrops()
+                .sound(SoundType.DEEPSLATE_BRICKS)
+                .strength(2.5F, 6.0F);
+    }
+
+    public static final DeferredBlock<Block> ABYSSAL_STONE_BRICKS = BLOCKS.register("abyssal_stone_bricks",
+            () -> new Block(abyssalStoneBrickProperties()));
+
+    public static final DeferredBlock<StairBlock> ABYSSAL_STONE_BRICK_STAIRS = BLOCKS.register("abyssal_stone_brick_stairs",
+            () -> new StairBlock(ABYSSAL_STONE_BRICKS.get().defaultBlockState(), abyssalStoneBrickProperties()));
+
+    public static final DeferredBlock<SlabBlock> ABYSSAL_STONE_BRICK_SLAB = BLOCKS.register("abyssal_stone_brick_slab",
+            () -> new SlabBlock(abyssalStoneBrickProperties()));
+
+    public static final DeferredBlock<WallBlock> ABYSSAL_STONE_BRICK_WALL = BLOCKS.register("abyssal_stone_brick_wall",
+            () -> new WallBlock(abyssalStoneBrickProperties()));
+
+    public static final DeferredBlock<Block> ABYSSAL_GLOW_STONE = BLOCKS.register("abyssal_glow_stone",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_CYAN)
+                    .instrument(NoteBlockInstrument.HAT)
+                    .requiresCorrectToolForDrops()
+                    .sound(SoundType.DEEPSLATE_TILES)
+                    .strength(1.8F, 6.0F)
+                    .lightLevel(state -> 11)));
 
     // 流体方块
     public static final DeferredBlock<LiquidBlock> CRUDE_OIL_BLOCK = BLOCKS.register("crude_oil",

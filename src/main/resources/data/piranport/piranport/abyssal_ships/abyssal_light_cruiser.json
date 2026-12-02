@@ -1,0 +1,18 @@
+{
+  "id": "abyssal_light_cruiser",
+  "max_health": 140.0,
+  "armor": 12.0,
+  "armor_toughness": 2.0,
+  "cruise_speed": 0.13,
+  "sight_range": 40.0,
+  "min_engage_range": 16.0,
+  "max_engage_range": 30.0,
+  "fire_interval_ticks": 58,
+  "telegraph_ticks": 12,
+  "volley_size": 2,
+  "volley_stagger_ticks": 4,
+  "shell_damage": 8.5,
+  "shell_speed": 1.58,
+  "shell_gravity": 0.03,
+  "shell_splash_radius": 1.8
+}

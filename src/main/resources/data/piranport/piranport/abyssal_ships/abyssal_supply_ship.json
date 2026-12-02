@@ -1,0 +1,18 @@
+{
+  "id": "abyssal_supply_ship",
+  "max_health": 80.0,
+  "armor": 4.0,
+  "armor_toughness": 0.0,
+  "cruise_speed": 0.11,
+  "sight_range": 36.0,
+  "min_engage_range": 24.0,
+  "max_engage_range": 42.0,
+  "fire_interval_ticks": 110,
+  "telegraph_ticks": 14,
+  "volley_size": 1,
+  "volley_stagger_ticks": 0,
+  "shell_damage": 4.0,
+  "shell_speed": 1.25,
+  "shell_gravity": 0.03,
+  "shell_splash_radius": 1.2
+}

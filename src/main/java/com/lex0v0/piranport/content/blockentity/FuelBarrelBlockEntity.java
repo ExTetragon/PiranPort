@@ -56,6 +56,16 @@ public class FuelBarrelBlockEntity extends BlockEntity {
         refreshConnection();
     }
 
+    // 世界生成阶段单格注油入口：直接写入储罐并允许区块加载后由低频复核自然同轴配对，避免 WorldGenRegion 竞态。
+    public void seedWorldgenFuel(FluidStack stack) {
+        if (stack == null || stack.isEmpty()) return;
+        int capped = Math.min(stack.getAmount(), Config.FUEL_BARREL_CAPACITY.get());
+        tank.setFluid(stack.copyWithAmount(capped));
+        axialConnectionAllowed = true;
+        partnerPos = null;
+        setChanged();
+    }
+
     public FluidStack getStoredFluid() {
         return handler.getFluidInTank(0);
     }

@@ -2,6 +2,9 @@
   "replace": false,
   "values": [
     "piranport:abyssal_cruiser",
-    "piranport:abyssal_light_carrier"
+    "piranport:abyssal_light_carrier",
+    "piranport:abyssal_supply_ship",
+    "piranport:abyssal_destroyer",
+    "piranport:abyssal_light_cruiser"
   ]
 }
