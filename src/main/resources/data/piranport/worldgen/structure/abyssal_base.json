@@ -1,0 +1,7 @@
+{
+  "type": "piranport:abyssal_base",
+  "biomes": "#piranport:has_structure/abyssal_base",
+  "step": "surface_structures",
+  "spawn_overrides": {},
+  "terrain_adaptation": "none"
+}

@@ -364,6 +364,25 @@ public final class ModItems {
     public static final DeferredItem<DeferredSpawnEggItem> ABYSSAL_BATTLECRUISER_SPAWN_EGG = ITEMS.register("abyssal_battlecruiser_spawn_egg",
             () -> new DeferredSpawnEggItem(ModEntityTypes.ABYSSAL_BATTLECRUISER, 0x1A1E2B, 0xD92B4B, new Item.Properties()));
 
+    // 4.2.4 深海基地高阶产物、调谐密钥与主力编制/要塞炮台刷怪蛋（0.3.3）
+    public static final DeferredItem<com.lex0v0.piranport.content.item.ChaoticWillShardItem> CHAOTIC_WILL_SHARD =
+            ITEMS.register("chaotic_will_shard",
+                    () -> new com.lex0v0.piranport.content.item.ChaoticWillShardItem(new Item.Properties().stacksTo(16)));
+    public static final DeferredItem<com.lex0v0.piranport.content.item.AbyssalTuningKeyItem> ABYSSAL_TUNING_KEY =
+            ITEMS.register("abyssal_tuning_key",
+                    () -> new com.lex0v0.piranport.content.item.AbyssalTuningKeyItem(new Item.Properties().stacksTo(1)));
+    public static final DeferredItem<com.lex0v0.piranport.content.item.AbyssalCombatArchiveItem> ABYSSAL_COMBAT_ARCHIVE =
+            ITEMS.register("abyssal_combat_archive",
+                    () -> new com.lex0v0.piranport.content.item.AbyssalCombatArchiveItem(new Item.Properties().stacksTo(16)));
+    public static final DeferredItem<DeferredSpawnEggItem> ABYSSAL_SUBMARINE_SPAWN_EGG = ITEMS.register("abyssal_submarine_spawn_egg",
+            () -> new DeferredSpawnEggItem(ModEntityTypes.ABYSSAL_SUBMARINE, 0x142A36, 0x3CE0E6, new Item.Properties()));
+    public static final DeferredItem<DeferredSpawnEggItem> ABYSSAL_BATTLESHIP_SPAWN_EGG = ITEMS.register("abyssal_battleship_spawn_egg",
+            () -> new DeferredSpawnEggItem(ModEntityTypes.ABYSSAL_BATTLESHIP, 0x191524, 0xF02848, new Item.Properties()));
+    public static final DeferredItem<DeferredSpawnEggItem> ABYSSAL_CARRIER_SPAWN_EGG = ITEMS.register("abyssal_carrier_spawn_egg",
+            () -> new DeferredSpawnEggItem(ModEntityTypes.ABYSSAL_CARRIER, 0x1C1B36, 0x9858F8, new Item.Properties()));
+    public static final DeferredItem<DeferredSpawnEggItem> ABYSSAL_FORTRESS_TURRET_SPAWN_EGG = ITEMS.register("abyssal_fortress_turret_spawn_egg",
+            () -> new DeferredSpawnEggItem(ModEntityTypes.ABYSSAL_FORTRESS_TURRET, 0x262D3B, 0xE63E4A, new Item.Properties()));
+
     public static Item equipment(EquipmentCategory category) {
         return switch (category) {
             case MAIN_GUN -> MAIN_GUN.get();

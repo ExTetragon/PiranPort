@@ -1,0 +1,11 @@
+{
+  "required": true,
+  "package": "com.lex0v0.piranport.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "MultiNoiseBiomeSourceMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

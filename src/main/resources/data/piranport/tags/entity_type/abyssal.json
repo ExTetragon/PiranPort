@@ -6,6 +6,10 @@
     "piranport:abyssal_supply_ship",
     "piranport:abyssal_destroyer",
     "piranport:abyssal_light_cruiser",
-    "piranport:abyssal_battlecruiser"
+    "piranport:abyssal_battlecruiser",
+    "piranport:abyssal_submarine",
+    "piranport:abyssal_battleship",
+    "piranport:abyssal_carrier",
+    "piranport:abyssal_fortress_turret"
   ]
 }

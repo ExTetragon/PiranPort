@@ -4,7 +4,7 @@ license="GPL-3.0"
 
 [[mods]]
 modId="piranport"
-version="0.3.2"
+version="0.3.3"
 displayName="PiranPort"
 logoFile="piranport.png"
 authors="lex0v0"
@@ -12,9 +12,9 @@ description='''
 皮兰港 PiranPort —— Minecraft 战舰少女R mod（开发中）。
 '''
 
-# Mixin 配置示例
-#[[mixins]]
-#config="piranport.mixins.json"
+# 零外部前置注册主世界深渊海域群系（仅单点拦截 MultiNoiseBiomeSource）
+[[mixins]]
+config="piranport.mixins.json"
 
 # 访问转换器示例（文件放在 src/main/resources/META-INF/ 下）
 #[[accessTransformers]]

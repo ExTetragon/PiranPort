@@ -90,4 +90,32 @@ public record AbyssalShipSpec(
             60.0, 28.0, 56.0,
             85, 15, 3, 4,
             15.0F, 1.75F, 0.028F, 2.4F);
+
+    public static final AbyssalShipSpec ABYSSAL_SUBMARINE = new AbyssalShipSpec(
+            "abyssal_submarine",
+            110.0, 6.0, 0.0, 0.12,
+            44.0, 14.0, 34.0,
+            130, 14, 1, 0,
+            14.0F, 0.78F, 0.020F, 2.0F);
+
+    public static final AbyssalShipSpec ABYSSAL_BATTLESHIP = new AbyssalShipSpec(
+            "abyssal_battleship",
+            560.0, 26.0, 8.0, 0.08,
+            64.0, 28.0, 60.0,
+            105, 20, 4, 4,
+            20.0F, 1.85F, 0.028F, 2.8F);
+
+    public static final AbyssalShipSpec ABYSSAL_CARRIER = new AbyssalShipSpec(
+            "abyssal_carrier",
+            420.0, 18.0, 4.0, 0.08,
+            96.0, 52.0, 84.0,
+            180, 18, 2, 0,
+            10.0F, 1.50F, 0.028F, 1.8F);
+
+    public static final AbyssalShipSpec ABYSSAL_FORTRESS_TURRET = new AbyssalShipSpec(
+            "abyssal_fortress_turret",
+            220.0, 18.0, 4.0, 0.0,
+            48.0, 0.0, 48.0,
+            64, 12, 2, 4,
+            11.0F, 1.72F, 0.026F, 2.0F);
 }

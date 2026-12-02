@@ -91,6 +91,30 @@ final class AbyssalUnitTest {
         assertTrue(bc.cruiseSpeed() > cruiser.cruiseSpeed());
         assertTrue(bc.sightRange() >= 60.0);
 
-        assertEquals(7, AbyssalShipSpecCatalog.BUILTINS.size());
+        AbyssalShipSpec ss = AbyssalShipSpec.ABYSSAL_SUBMARINE;
+        assertEquals(110.0, ss.maxHealth());
+        assertEquals(6.0, ss.armor());
+        assertEquals(1, ss.volleySize());
+
+        AbyssalShipSpec bb = AbyssalShipSpec.ABYSSAL_BATTLESHIP;
+        assertEquals(560.0, bb.maxHealth());
+        assertEquals(26.0, bb.armor());
+        assertEquals(8.0, bb.armorToughness());
+        assertEquals(4, bb.volleySize());
+        assertEquals(20.0F, bb.shellDamage());
+
+        AbyssalShipSpec cv = AbyssalShipSpec.ABYSSAL_CARRIER;
+        assertEquals(420.0, cv.maxHealth());
+        assertEquals(18.0, cv.armor());
+        assertEquals(2, cv.volleySize());
+        assertEquals(96.0, cv.sightRange());
+
+        AbyssalShipSpec turret = AbyssalShipSpec.ABYSSAL_FORTRESS_TURRET;
+        assertEquals(220.0, turret.maxHealth());
+        assertEquals(18.0, turret.armor());
+        assertEquals(0.0, turret.cruiseSpeed());
+        assertEquals(48.0, turret.sightRange());
+
+        assertEquals(11, AbyssalShipSpecCatalog.BUILTINS.size());
     }
 }

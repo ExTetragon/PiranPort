@@ -187,7 +187,8 @@ public final class NavalAircraftEntity extends Entity {
     }
 
     public static NavalAircraftEntity createAbyssalMissionAircraft(
-            ServerLevel level, AbyssalLightCarrierEntity carrier, boolean escortRole, @Nullable Entity target) {
+            ServerLevel level, com.lex0v0.piranport.content.entity.abyssal.AbstractNavalSurfaceEntity carrier,
+            boolean escortRole, @Nullable Entity target) {
         NavalAircraftEntity plane = new NavalAircraftEntity(ModEntityTypes.NAVAL_AIRCRAFT.get(), level);
         plane.ownerUuid = carrier.getUUID();
         plane.sourceSlot = -1;
@@ -475,7 +476,7 @@ public final class NavalAircraftEntity extends Entity {
         terminated = true;
         if (level() instanceof ServerLevel sl) {
             if (isHostile()) {
-                if (ownerUuid != null && sl.getEntity(ownerUuid) instanceof AbyssalLightCarrierEntity carrier) {
+                if (ownerUuid != null && sl.getEntity(ownerUuid) instanceof com.lex0v0.piranport.content.entity.abyssal.AbyssalCarrierHost carrier) {
                     carrier.onMissionAircraftEnded(getUUID(), cause);
                 }
             } else if (ownerUuid != null && sl.getEntity(ownerUuid) instanceof ServerPlayer ownerSp) {
@@ -1036,7 +1037,9 @@ public final class NavalAircraftEntity extends Entity {
             return;
         }
         Entity carrierEnt = sl.getEntity(ownerUuid);
-        if (!(carrierEnt instanceof AbyssalLightCarrierEntity carrier) || !carrier.isAlive() || carrier.isNoAi()) {
+        if (!(carrierEnt instanceof com.lex0v0.piranport.content.entity.abyssal.AbstractNavalSurfaceEntity carrier)
+                || !(carrier instanceof com.lex0v0.piranport.content.entity.abyssal.AbyssalCarrierHost)
+                || !carrier.isAlive() || carrier.isNoAi()) {
             terminateOnce(TerminationCause.OWNER_INVALID);
             return;
         }
@@ -1271,7 +1274,7 @@ public final class NavalAircraftEntity extends Entity {
         return best;
     }
 
-    private @Nullable Entity findAbyssalEscortTarget(ServerLevel sl, AbyssalLightCarrierEntity carrier, double radius) {
+    private @Nullable Entity findAbyssalEscortTarget(ServerLevel sl, com.lex0v0.piranport.content.entity.abyssal.AbstractNavalSurfaceEntity carrier, double radius) {
         AABB box = getBoundingBox().inflate(radius);
         List<NavalAircraftEntity> candidates = sl.getEntitiesOfClass(NavalAircraftEntity.class, box,
                 plane -> !plane.isTerminated() && !plane.isHostile());

@@ -1,0 +1,17 @@
+{
+  "max_health": 220.0,
+  "armor": 18.0,
+  "armor_toughness": 4.0,
+  "cruise_speed": 0.0,
+  "sight_range": 48.0,
+  "min_engage_range": 0.0,
+  "max_engage_range": 48.0,
+  "fire_interval_ticks": 64,
+  "telegraph_ticks": 12,
+  "volley_size": 2,
+  "volley_stagger_ticks": 4,
+  "shell_damage": 11.0,
+  "shell_speed": 1.72,
+  "shell_gravity": 0.026,
+  "shell_splash_radius": 2.0
+}

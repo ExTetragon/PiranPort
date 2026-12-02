@@ -34,7 +34,15 @@ final class OverworldStructuresUnitTest {
             "data/piranport/structure/abyssal_outpost/wing_berth_a.nbt",
             "data/piranport/structure/abyssal_outpost/wing_berth_b.nbt",
             "data/piranport/structure/abyssal_outpost/wing_landgate_a.nbt",
-            "data/piranport/structure/abyssal_outpost/wing_landgate_b.nbt"
+            "data/piranport/structure/abyssal_outpost/wing_landgate_b.nbt",
+            "data/piranport/structure/abyssal_base/core_citadel.nbt",
+            "data/piranport/structure/abyssal_base/wing_runway_b.nbt",
+            "data/piranport/structure/abyssal_base/wing_heavy_hangar.nbt",
+            "data/piranport/structure/abyssal_base/wing_sub_pen_a.nbt",
+            "data/piranport/structure/abyssal_base/wing_sub_pen_b.nbt",
+            "data/piranport/structure/abyssal_base/wing_berth_heavy.nbt",
+            "data/piranport/structure/abyssal_base/wing_baffle_a.nbt",
+            "data/piranport/structure/abyssal_base/wing_baffle_b.nbt"
     );
 
     @Test
@@ -79,6 +87,37 @@ final class OverworldStructuresUnitTest {
         assertEquals("piranport:abyssal_outpost",
                 coastalPlacement.getAsJsonObject("exclusion_zone").get("other_set").getAsString());
         assertEquals(6, coastalPlacement.getAsJsonObject("exclusion_zone").get("chunk_count").getAsInt());
+
+        JsonObject baseSet = readJson("data/piranport/worldgen/structure_set/abyssal_base.json");
+        JsonObject basePlacement = baseSet.getAsJsonObject("placement");
+        assertEquals(56, basePlacement.get("spacing").getAsInt());
+        assertEquals(24, basePlacement.get("separation").getAsInt());
+        assertEquals("piranport:abyssal_outpost",
+                basePlacement.getAsJsonObject("exclusion_zone").get("other_set").getAsString());
+        assertEquals(4, basePlacement.getAsJsonObject("exclusion_zone").get("chunk_count").getAsInt());
+    }
+
+    @Test
+    void abyssalWatersBiomeNoiseHasCoherentDeepOceanCoverage() {
+        int hits = 0;
+        int total = 0;
+        long seed = 918273645L;
+        for (int qx = -400; qx < 400; qx += 8) {
+            for (int qz = -400; qz < 400; qz += 8) {
+                float v = com.lex0v0.piranport.content.worldgen.biome.AbyssalBiomeInjection.sampleRegionNoise(qx, qz, seed);
+                assertTrue(v >= 0.0F && v <= 1.0F);
+                if (com.lex0v0.piranport.content.worldgen.biome.AbyssalBiomeInjection.isAbyssalRegion(qx, qz, seed)) {
+                    hits++;
+                }
+                total++;
+            }
+        }
+        double ratio = (double) hits / total;
+        // 零前置深渊海域斑块应占据约 8%–24% 的深海面积，且完全可复现。
+        assertTrue(ratio >= 0.08 && ratio <= 0.24, "Expected abyssal_waters coverage in 8%-24%, got " + ratio);
+        assertEquals(
+                com.lex0v0.piranport.content.worldgen.biome.AbyssalBiomeInjection.sampleRegionNoise(42, -88, seed),
+                com.lex0v0.piranport.content.worldgen.biome.AbyssalBiomeInjection.sampleRegionNoise(42, -88, seed));
     }
 
     @Test

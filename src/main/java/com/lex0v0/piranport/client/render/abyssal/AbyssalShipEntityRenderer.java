@@ -69,6 +69,26 @@ public final class AbyssalShipEntityRenderer extends EntityRenderer<AbstractNava
     public static final ResourceLocation BATTLECRUISER_TEX = ResourceLocation.fromNamespaceAndPath(
             PiranPort.MODID, "textures/abyssal/abyssal_battlecruiser.png");
 
+    public static final ResourceLocation SUBMARINE_GEO = ResourceLocation.fromNamespaceAndPath(
+            PiranPort.MODID, "geo/abyssal/abyssal_submarine.geo.json");
+    public static final ResourceLocation SUBMARINE_TEX = ResourceLocation.fromNamespaceAndPath(
+            PiranPort.MODID, "textures/abyssal/abyssal_submarine.png");
+
+    public static final ResourceLocation BATTLESHIP_GEO = ResourceLocation.fromNamespaceAndPath(
+            PiranPort.MODID, "geo/abyssal/abyssal_battleship.geo.json");
+    public static final ResourceLocation BATTLESHIP_TEX = ResourceLocation.fromNamespaceAndPath(
+            PiranPort.MODID, "textures/abyssal/abyssal_battleship.png");
+
+    public static final ResourceLocation CARRIER_GEO = ResourceLocation.fromNamespaceAndPath(
+            PiranPort.MODID, "geo/abyssal/abyssal_carrier.geo.json");
+    public static final ResourceLocation CARRIER_TEX = ResourceLocation.fromNamespaceAndPath(
+            PiranPort.MODID, "textures/abyssal/abyssal_carrier.png");
+
+    public static final ResourceLocation FORTRESS_TURRET_GEO = ResourceLocation.fromNamespaceAndPath(
+            PiranPort.MODID, "geo/abyssal/abyssal_fortress_turret.geo.json");
+    public static final ResourceLocation FORTRESS_TURRET_TEX = ResourceLocation.fromNamespaceAndPath(
+            PiranPort.MODID, "textures/abyssal/abyssal_fortress_turret.png");
+
     private static final Map<Integer, AbyssalGeoAnimatable> ANIMATABLES = new HashMap<>();
     private static final Set<ResourceLocation> WARNED_MISSING_MODELS = new HashSet<>();
     private static Object bakedModels;
@@ -138,6 +158,26 @@ public final class AbyssalShipEntityRenderer extends EntityRenderer<AbstractNava
     public static AbyssalShipEntityRenderer abyssalBattlecruiser(EntityRendererProvider.Context context) {
         return new AbyssalShipEntityRenderer(
                 context, BATTLECRUISER_GEO, BATTLECRUISER_TEX, HUMANOID_ANIM, true, false, 0xFF221E2E, 0.60F);
+    }
+
+    public static AbyssalShipEntityRenderer abyssalSubmarine(EntityRendererProvider.Context context) {
+        return new AbyssalShipEntityRenderer(
+                context, SUBMARINE_GEO, SUBMARINE_TEX, HUMANOID_ANIM, true, false, 0xFF163242, 0.45F);
+    }
+
+    public static AbyssalShipEntityRenderer abyssalBattleship(EntityRendererProvider.Context context) {
+        return new AbyssalShipEntityRenderer(
+                context, BATTLESHIP_GEO, BATTLESHIP_TEX, HUMANOID_ANIM, true, false, 0xFF211626, 0.68F);
+    }
+
+    public static AbyssalShipEntityRenderer abyssalCarrier(EntityRendererProvider.Context context) {
+        return new AbyssalShipEntityRenderer(
+                context, CARRIER_GEO, CARRIER_TEX, HUMANOID_ANIM, true, false, 0xFF201D3A, 0.66F);
+    }
+
+    public static AbyssalShipEntityRenderer abyssalFortressTurret(EntityRendererProvider.Context context) {
+        return new AbyssalShipEntityRenderer(
+                context, FORTRESS_TURRET_GEO, FORTRESS_TURRET_TEX, SURFACE_SHIP_ANIM, false, false, 0xFF2C3444, 0.90F);
     }
 
     public static void removeCached(int entityId) {

@@ -64,6 +64,7 @@ public final class NavalTorpedoEntity extends Projectile {
     private @Nullable UUID authorizedDummyUuid;
     private boolean lockedWasExplicit;
     private boolean detonated;
+    private boolean hostile;
 
     public NavalTorpedoEntity(EntityType<? extends NavalTorpedoEntity> type, Level level) {
         super(type, level);
@@ -144,6 +145,48 @@ public final class NavalTorpedoEntity extends Projectile {
         return torpedo;
     }
 
+    // 0.3.3 深海潜艇与驱逐舰专用敌方鱼雷工厂：硬编码永不破块，隔离深海友军，命中玩家造成 50% 穿甲与进水。
+    public static NavalTorpedoEntity createHostile(Level level, LivingEntity shooter, Vec3 muzzlePos, Vec3 launchDir,
+                                                   float damage, float waterSpeed, boolean launchedUnderwater,
+                                                   boolean guided, @Nullable UUID targetUuid) {
+        NavalTorpedoEntity torpedo = new NavalTorpedoEntity(ModEntityTypes.NAVAL_TORPEDO.get(), level);
+        torpedo.setOwner(shooter);
+        torpedo.setPos(muzzlePos.x, muzzlePos.y, muzzlePos.z);
+        torpedo.hostile = true;
+        torpedo.torpedoType = guided ? TorpedoType.GUIDED : TorpedoType.STRAIGHT;
+        torpedo.baseDamage = Math.max(1.0F, damage);
+        torpedo.waterSpeed = Math.clamp(waterSpeed, 0.45F, 1.15F);
+        torpedo.airGravity = 0.040F;
+        torpedo.remainingWaterTicks = 95;
+        torpedo.launchedUnderwater = launchedUnderwater;
+        torpedo.allowUnlockedAcquire = guided;
+        torpedo.authorizedDummyUuid = null;
+        torpedo.lockedTargetUuid = guided ? targetUuid : null;
+        torpedo.lockedWasExplicit = false;
+        torpedo.entityData.set(DATA_GUIDED, guided);
+
+        Vec3 norm = launchDir.lengthSqr() > 1.0E-9 ? launchDir.normalize() : new Vec3(0.0, 0.0, 1.0);
+        boolean startsInWater = launchedUnderwater || NavalCombatDamage.isWaterAt(level, muzzlePos);
+        torpedo.enteredWater = startsInWater;
+        torpedo.levelSurfaceCruise = !launchedUnderwater;
+        torpedo.entityData.set(DATA_IN_WATER_CRUISE, startsInWater);
+        if (startsInWater) {
+            if (!launchedUnderwater && !guided) {
+                Vec3 flat = new Vec3(norm.x, 0.0, norm.z);
+                norm = flat.lengthSqr() > 1.0E-7 ? flat.normalize() : norm;
+            }
+            torpedo.setDeltaMovement(norm.scale(torpedo.waterSpeed));
+        } else {
+            torpedo.setDeltaMovement(norm.scale(Math.max(0.85F, torpedo.waterSpeed * 1.15F)));
+        }
+        torpedo.updateRotation();
+        return torpedo;
+    }
+
+    public boolean isHostile() {
+        return hostile;
+    }
+
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         builder.define(DATA_GUIDED, false);
@@ -161,7 +204,7 @@ public final class NavalTorpedoEntity extends Projectile {
     @Override
     protected boolean canHitEntity(Entity target) {
         if (!super.canHitEntity(target)) return false;
-        return NavalCombatDamage.isEligibleTorpedoTarget(target, getOwner(), authorizedDummyUuid, authorizedDummyUuid != null);
+        return NavalCombatDamage.isEligibleTorpedoTarget(target, getOwner(), authorizedDummyUuid, authorizedDummyUuid != null, hostile);
     }
 
     @Override
@@ -542,7 +585,7 @@ public final class NavalTorpedoEntity extends Projectile {
         Entity e = serverLevel.getEntity(lockedTargetUuid);
         if (!(e instanceof LivingEntity living) || !living.isAlive() || living.level() != serverLevel
                 || !isTargetInOrOnWater(serverLevel, living)
-                || !NavalCombatDamage.isEligibleTorpedoTarget(living, getOwner(), authorizedDummyUuid, authorizedDummyUuid != null)) {
+                || !NavalCombatDamage.isEligibleTorpedoTarget(living, getOwner(), authorizedDummyUuid, authorizedDummyUuid != null, hostile)) {
             lockedTargetUuid = null;
             homingDisabled = true;
             return null;
@@ -588,7 +631,7 @@ public final class NavalTorpedoEntity extends Projectile {
     }
 
     private boolean isEligibleAutoHomingTarget(ServerLevel serverLevel, LivingEntity entity) {
-        if (!NavalCombatDamage.isEligibleTorpedoTarget(entity, getOwner(), null, false)) return false;
+        if (!NavalCombatDamage.isEligibleTorpedoTarget(entity, getOwner(), null, false, hostile)) return false;
         return isTargetInOrOnWater(serverLevel, entity);
     }
 
@@ -613,7 +656,7 @@ public final class NavalTorpedoEntity extends Projectile {
     }
 
     private boolean isEligibleProximityTarget(ServerLevel serverLevel, LivingEntity entity) {
-        if (!NavalCombatDamage.isEligibleTorpedoTarget(entity, getOwner(), authorizedDummyUuid, authorizedDummyUuid != null)) {
+        if (!NavalCombatDamage.isEligibleTorpedoTarget(entity, getOwner(), authorizedDummyUuid, authorizedDummyUuid != null, hostile)) {
             return false;
         }
         return isTargetInOrOnWater(serverLevel, entity);
@@ -635,13 +678,14 @@ public final class NavalTorpedoEntity extends Projectile {
         detonated = true;
         Entity owner = getOwner();
         if (directTarget != null) {
-            NavalCombatDamage.hurtWithTorpedoDirect(serverLevel, this, owner, directTarget, baseDamage);
+            NavalCombatDamage.hurtWithTorpedoDirect(serverLevel, this, owner, directTarget, baseDamage, hostile);
         }
         NavalCombatDamage.applyTorpedoSplash(serverLevel, this, owner, center,
                 TorpedoBallisticsMath.WATER_SPLASH_RADIUS, baseDamage, directTarget,
-                e -> NavalCombatDamage.isEligibleTorpedoTarget(e, owner, authorizedDummyUuid, authorizedDummyUuid != null));
-        if (directTarget == null) {
-            // 水下撞击海底/水下山丘时按炮弹同一破块配置执行水下地形破坏（默认关闭）。
+                e -> NavalCombatDamage.isEligibleTorpedoTarget(e, owner, authorizedDummyUuid, authorizedDummyUuid != null, hostile),
+                hostile);
+        if (directTarget == null && !hostile) {
+            // 水下撞击海底/水下山丘时按炮弹同一破块配置执行水下地形破坏（默认关闭，深海敌雷硬编码永不破块）。
             NavalCombatDamage.triggerOptionalUnderwaterTerrainExplosion(serverLevel, this, owner, center,
                     TorpedoBallisticsMath.WATER_SPLASH_RADIUS);
         }
@@ -711,6 +755,7 @@ public final class NavalTorpedoEntity extends Projectile {
         }
         tag.putBoolean("LockedWasExplicit", lockedWasExplicit);
         tag.putBoolean("Detonated", detonated);
+        tag.putBoolean("Hostile", hostile);
     }
 
     @Override
@@ -736,6 +781,7 @@ public final class NavalTorpedoEntity extends Projectile {
         authorizedDummyUuid = tag.hasUUID("AuthorizedDummyUuid") ? tag.getUUID("AuthorizedDummyUuid") : null;
         lockedWasExplicit = tag.getBoolean("LockedWasExplicit");
         detonated = tag.getBoolean("Detonated");
+        hostile = tag.getBoolean("Hostile");
         entityData.set(DATA_GUIDED, torpedoType.isGuided());
         entityData.set(DATA_IN_WATER_CRUISE, enteredWater);
     }

@@ -42,7 +42,7 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 // 轻量原型深海轻母：240 HP / 14 护甲 / 2 韧性，单母舰最多 1 组任务机在空、16t 甲板前兆、消散后 220t 冷却、<16 格贴脸自卫副炮。
-public final class AbyssalLightCarrierEntity extends AbstractNavalSurfaceEntity implements Enemy {
+public final class AbyssalLightCarrierEntity extends AbstractNavalSurfaceEntity implements Enemy, AbyssalCarrierHost {
     private static final int SCAN_INTERVAL_TICKS = 25;
     private static final int CLOSE_DEFENSE_COOLDOWN_TICKS = 40;
     private static final double CLOSE_DEFENSE_RANGE = 16.0;

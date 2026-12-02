@@ -64,6 +64,12 @@ public final class ModDataComponents {
                     .networkSynchronized(BlueprintContent.STREAM_CODEC)
                     .build());
 
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<com.lex0v0.piranport.content.item.chart.SeaChartSettings>> SEA_CHART_SETTINGS =
+            DATA_COMPONENTS.register("sea_chart_settings", () -> DataComponentType.<com.lex0v0.piranport.content.item.chart.SeaChartSettings>builder()
+                    .persistent(com.lex0v0.piranport.content.item.chart.SeaChartSettings.CODEC)
+                    .networkSynchronized(com.lex0v0.piranport.content.item.chart.SeaChartSettings.STREAM_CODEC)
+                    .build());
+
     public static void register(IEventBus modEventBus) {
         DATA_COMPONENTS.register(modEventBus);
     }

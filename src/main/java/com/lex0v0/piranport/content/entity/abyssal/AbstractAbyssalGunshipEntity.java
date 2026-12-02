@@ -221,6 +221,11 @@ public abstract class AbstractAbyssalGunshipEntity extends AbstractNavalSurfaceE
             driveBroadsideManeuver(target, spec);
         }
         tickFireSequence(target, spec);
+        onCombatTick(target, spec);
+    }
+
+    protected void onCombatTick(Player target, AbyssalShipSpec spec) {
+        // 子类可选附加武器周期（如驱逐舰近距敌方直航鱼雷）。
     }
 
     private void driveIdleHomePatrol(AbyssalShipSpec spec) {

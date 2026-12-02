@@ -2,10 +2,14 @@ package com.lex0v0.piranport.event;
 
 import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.content.entity.abyssal.AbyssalBattlecruiserEntity;
+import com.lex0v0.piranport.content.entity.abyssal.AbyssalBattleshipEntity;
+import com.lex0v0.piranport.content.entity.abyssal.AbyssalCarrierEntity;
 import com.lex0v0.piranport.content.entity.abyssal.AbyssalCruiserEntity;
 import com.lex0v0.piranport.content.entity.abyssal.AbyssalDestroyerEntity;
+import com.lex0v0.piranport.content.entity.abyssal.AbyssalFortressTurretEntity;
 import com.lex0v0.piranport.content.entity.abyssal.AbyssalLightCarrierEntity;
 import com.lex0v0.piranport.content.entity.abyssal.AbyssalLightCruiserEntity;
+import com.lex0v0.piranport.content.entity.abyssal.AbyssalSubmarineEntity;
 import com.lex0v0.piranport.content.entity.abyssal.AbyssalSupplyShipEntity;
 import com.lex0v0.piranport.content.entity.abyssal.AerialTargetDummyEntity;
 import com.lex0v0.piranport.content.entity.abyssal.NavalTargetDummyEntity;
@@ -31,6 +35,10 @@ public final class AbyssalEvents {
         event.put(ModEntityTypes.ABYSSAL_DESTROYER.get(), AbyssalDestroyerEntity.createAttributes().build());
         event.put(ModEntityTypes.ABYSSAL_LIGHT_CRUISER.get(), AbyssalLightCruiserEntity.createAttributes().build());
         event.put(ModEntityTypes.ABYSSAL_BATTLECRUISER.get(), AbyssalBattlecruiserEntity.createAttributes().build());
+        event.put(ModEntityTypes.ABYSSAL_SUBMARINE.get(), AbyssalSubmarineEntity.createAttributes().build());
+        event.put(ModEntityTypes.ABYSSAL_BATTLESHIP.get(), AbyssalBattleshipEntity.createAttributes().build());
+        event.put(ModEntityTypes.ABYSSAL_CARRIER.get(), AbyssalCarrierEntity.createAttributes().build());
+        event.put(ModEntityTypes.ABYSSAL_FORTRESS_TURRET.get(), AbyssalFortressTurretEntity.createAttributes().build());
     }
 
     @SubscribeEvent
@@ -70,6 +78,24 @@ public final class AbyssalEvents {
                 SpawnPlacementTypes.IN_WATER,
                 Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                 AbyssalBattlecruiserEntity::checkNaturalSpawnRules,
+                RegisterSpawnPlacementsEvent.Operation.REPLACE);
+        event.register(
+                ModEntityTypes.ABYSSAL_SUBMARINE.get(),
+                SpawnPlacementTypes.IN_WATER,
+                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                AbyssalSubmarineEntity::checkNaturalSpawnRules,
+                RegisterSpawnPlacementsEvent.Operation.REPLACE);
+        event.register(
+                ModEntityTypes.ABYSSAL_BATTLESHIP.get(),
+                SpawnPlacementTypes.IN_WATER,
+                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                AbyssalBattleshipEntity::checkNaturalSpawnRules,
+                RegisterSpawnPlacementsEvent.Operation.REPLACE);
+        event.register(
+                ModEntityTypes.ABYSSAL_CARRIER.get(),
+                SpawnPlacementTypes.IN_WATER,
+                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                AbyssalCarrierEntity::checkNaturalSpawnRules,
                 RegisterSpawnPlacementsEvent.Operation.REPLACE);
     }
 }

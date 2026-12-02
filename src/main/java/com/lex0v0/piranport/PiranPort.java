@@ -7,6 +7,7 @@ import com.lex0v0.piranport.network.DataCatalogNetworking;
 import com.lex0v0.piranport.network.ManufacturingNetworking;
 import com.lex0v0.piranport.network.PlayerRiggingNetworking;
 import com.lex0v0.piranport.network.RiggingMenuNetworking;
+import com.lex0v0.piranport.network.SeaChartNetworking;
 import com.lex0v0.piranport.registry.ModAttachments;
 import com.lex0v0.piranport.registry.ModBlockEntities;
 import com.lex0v0.piranport.registry.ModBlocks;
@@ -73,6 +74,7 @@ public class PiranPort {
         modEventBus.register(DataCatalogNetworking.class);
         modEventBus.register(ManufacturingNetworking.class);
         modEventBus.register(RiggingMenuNetworking.class);
+        modEventBus.register(SeaChartNetworking.class);
         modEventBus.addListener(PlayerRiggingNetworking::register);
 
         ModLog.register(modEventBus, modContainer);

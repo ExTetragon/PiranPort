@@ -1,0 +1,772 @@
+{
+  "format_version": "1.12.0",
+  "minecraft:geometry": [
+    {
+      "description": {
+        "identifier": "geometry.piranport.abyssal_carrier",
+        "texture_width": 128,
+        "texture_height": 128,
+        "visible_bounds_width": 4.2,
+        "visible_bounds_height": 2.8,
+        "visible_bounds_offset": [
+          0,
+          1.1,
+          0
+        ]
+      },
+      "bones": [
+        {
+          "name": "root",
+          "pivot": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "name": "waist",
+          "parent": "root",
+          "pivot": [
+            0,
+            12,
+            0
+          ]
+        },
+        {
+          "name": "body",
+          "parent": "waist",
+          "pivot": [
+            0,
+            12,
+            0
+          ],
+          "cubes": [
+            {
+              "origin": [
+                -4,
+                12,
+                -2
+              ],
+              "size": [
+                8,
+                12,
+                4
+              ],
+              "uv": [
+                16,
+                16
+              ]
+            },
+            {
+              "origin": [
+                -4,
+                12,
+                -2
+              ],
+              "size": [
+                8,
+                12,
+                4
+              ],
+              "inflate": 0.25,
+              "uv": [
+                16,
+                32
+              ]
+            }
+          ]
+        },
+        {
+          "name": "head",
+          "parent": "body",
+          "pivot": [
+            0,
+            24,
+            0
+          ],
+          "cubes": [
+            {
+              "origin": [
+                -4,
+                24,
+                -4
+              ],
+              "size": [
+                8,
+                8,
+                8
+              ],
+              "uv": [
+                0,
+                0
+              ]
+            },
+            {
+              "origin": [
+                -4,
+                24,
+                -4
+              ],
+              "size": [
+                8,
+                8,
+                8
+              ],
+              "inflate": 0.45,
+              "uv": [
+                32,
+                0
+              ]
+            }
+          ]
+        },
+        {
+          "name": "hair_back",
+          "parent": "head",
+          "pivot": [
+            0,
+            25.5,
+            4.6
+          ],
+          "cubes": [
+            {
+              "origin": [
+                -4,
+                13,
+                4.6
+              ],
+              "size": [
+                8,
+                13,
+                2
+              ],
+              "uv": [
+                64,
+                0
+              ]
+            }
+          ]
+        },
+        {
+          "name": "headpiece",
+          "parent": "head",
+          "pivot": [
+            0,
+            31.5,
+            0
+          ],
+          "cubes": [
+            {
+              "origin": [
+                -4.5,
+                31.6,
+                -2
+              ],
+              "size": [
+                9,
+                1.5,
+                2
+              ],
+              "uv": [
+                64,
+                18
+              ]
+            },
+            {
+              "origin": [
+                -5.8,
+                31.8,
+                -1.6
+              ],
+              "size": [
+                1.5,
+                4,
+                1.5
+              ],
+              "pivot": [
+                -5.0,
+                32.0,
+                -0.8
+              ],
+              "rotation": [
+                12,
+                0,
+                -20
+              ],
+              "uv": [
+                90,
+                0
+              ]
+            },
+            {
+              "origin": [
+                4.3,
+                31.8,
+                -1.6
+              ],
+              "size": [
+                1.5,
+                4,
+                1.5
+              ],
+              "pivot": [
+                5.0,
+                32.0,
+                -0.8
+              ],
+              "rotation": [
+                12,
+                0,
+                20
+              ],
+              "uv": [
+                98,
+                0
+              ]
+            }
+          ]
+        },
+        {
+          "name": "left_arm",
+          "parent": "body",
+          "pivot": [
+            -5.5,
+            22,
+            0
+          ],
+          "cubes": [
+            {
+              "origin": [
+                -7,
+                12,
+                -2
+              ],
+              "size": [
+                3,
+                12,
+                4
+              ],
+              "uv": [
+                32,
+                48
+              ]
+            },
+            {
+              "origin": [
+                -7,
+                12,
+                -2
+              ],
+              "size": [
+                3,
+                12,
+                4
+              ],
+              "inflate": 0.25,
+              "uv": [
+                48,
+                48
+              ]
+            }
+          ]
+        },
+        {
+          "name": "right_arm",
+          "parent": "body",
+          "pivot": [
+            5.5,
+            22,
+            0
+          ],
+          "cubes": [
+            {
+              "origin": [
+                4,
+                12,
+                -2
+              ],
+              "size": [
+                3,
+                12,
+                4
+              ],
+              "uv": [
+                40,
+                16
+              ]
+            },
+            {
+              "origin": [
+                4,
+                12,
+                -2
+              ],
+              "size": [
+                3,
+                12,
+                4
+              ],
+              "inflate": 0.25,
+              "uv": [
+                40,
+                32
+              ]
+            }
+          ]
+        },
+        {
+          "name": "rigging_anchor",
+          "parent": "body",
+          "pivot": [
+            0,
+            18,
+            2.2
+          ]
+        },
+        {
+          "name": "rigging_root",
+          "parent": "rigging_anchor",
+          "pivot": [
+            0,
+            18,
+            2.6
+          ],
+          "cubes": [
+            {
+              "origin": [
+                -3.5,
+                14.5,
+                2.5
+              ],
+              "size": [
+                7,
+                7,
+                3
+              ],
+              "uv": [
+                0,
+                64
+              ]
+            }
+          ]
+        },
+        {
+          "name": "wing_left",
+          "parent": "rigging_root",
+          "pivot": [
+            -4.5,
+            18,
+            4.5
+          ],
+          "cubes": [
+            {
+              "origin": [
+                -12.0,
+                16.0,
+                3.8
+              ],
+              "size": [
+                8,
+                4,
+                3
+              ],
+              "uv": [
+                24,
+                64
+              ]
+            },
+            {
+              "origin": [
+                -15.2,
+                13.5,
+                2.2
+              ],
+              "size": [
+                4,
+                11,
+                6
+              ],
+              "uv": [
+                0,
+                78
+              ]
+            },
+            {
+              "origin": [
+                -22,
+                16,
+                -2
+              ],
+              "size": [
+                10,
+                2,
+                16
+              ],
+              "uv": [
+                64,
+                80
+              ]
+            }
+          ]
+        },
+        {
+          "name": "turret_left",
+          "parent": "wing_left",
+          "pivot": [
+            -11.5,
+            21.5,
+            4.0
+          ],
+          "cubes": [
+            {
+              "origin": [
+                -14.25,
+                20.1,
+                1.0
+              ],
+              "size": [
+                5.5,
+                3.5,
+                6
+              ],
+              "uv": [
+                24,
+                78
+              ]
+            }
+          ]
+        },
+        {
+          "name": "barrel_left",
+          "parent": "turret_left",
+          "pivot": [
+            -11.5,
+            22.0,
+            1.0
+          ],
+          "cubes": [
+            {
+              "origin": [
+                -13.2,
+                21.4,
+                -9.0
+              ],
+              "size": [
+                1.2,
+                1.2,
+                10
+              ],
+              "uv": [
+                52,
+                78
+              ]
+            },
+            {
+              "origin": [
+                -11.0,
+                21.4,
+                -9.0
+              ],
+              "size": [
+                1.2,
+                1.2,
+                10
+              ],
+              "uv": [
+                52,
+                78
+              ]
+            }
+          ]
+        },
+        {
+          "name": "wing_right",
+          "parent": "rigging_root",
+          "pivot": [
+            4.5,
+            18,
+            4.5
+          ],
+          "cubes": [
+            {
+              "origin": [
+                4.0,
+                16.0,
+                3.8
+              ],
+              "size": [
+                8,
+                4,
+                3
+              ],
+              "uv": [
+                24,
+                64
+              ]
+            },
+            {
+              "origin": [
+                11.2,
+                13.5,
+                2.2
+              ],
+              "size": [
+                4,
+                11,
+                6
+              ],
+              "uv": [
+                0,
+                78
+              ]
+            },
+            {
+              "origin": [
+                12,
+                16,
+                -2
+              ],
+              "size": [
+                10,
+                2,
+                16
+              ],
+              "uv": [
+                64,
+                80
+              ]
+            }
+          ]
+        },
+        {
+          "name": "turret_right",
+          "parent": "wing_right",
+          "pivot": [
+            11.5,
+            21.5,
+            4.0
+          ],
+          "cubes": [
+            {
+              "origin": [
+                8.75,
+                20.1,
+                1.0
+              ],
+              "size": [
+                5.5,
+                3.5,
+                6
+              ],
+              "uv": [
+                24,
+                78
+              ]
+            }
+          ]
+        },
+        {
+          "name": "barrel_right",
+          "parent": "turret_right",
+          "pivot": [
+            11.5,
+            22.0,
+            1.0
+          ],
+          "cubes": [
+            {
+              "origin": [
+                9.8,
+                21.4,
+                -9.0
+              ],
+              "size": [
+                1.2,
+                1.2,
+                10
+              ],
+              "uv": [
+                52,
+                78
+              ]
+            },
+            {
+              "origin": [
+                12.0,
+                21.4,
+                -9.0
+              ],
+              "size": [
+                1.2,
+                1.2,
+                10
+              ],
+              "uv": [
+                52,
+                78
+              ]
+            }
+          ]
+        },
+        {
+          "name": "skirt",
+          "parent": "waist",
+          "pivot": [
+            0,
+            12.2,
+            0
+          ],
+          "cubes": [
+            {
+              "origin": [
+                -4.5,
+                7.0,
+                -2.5
+              ],
+              "size": [
+                9,
+                5.4,
+                5
+              ],
+              "uv": [
+                64,
+                26
+              ]
+            }
+          ]
+        },
+        {
+          "name": "left_leg",
+          "parent": "waist",
+          "pivot": [
+            -2,
+            12,
+            0
+          ],
+          "cubes": [
+            {
+              "origin": [
+                -4,
+                0,
+                -2
+              ],
+              "size": [
+                4,
+                12,
+                4
+              ],
+              "uv": [
+                16,
+                48
+              ]
+            },
+            {
+              "origin": [
+                -4,
+                0,
+                -2
+              ],
+              "size": [
+                4,
+                12,
+                4
+              ],
+              "inflate": 0.25,
+              "uv": [
+                0,
+                48
+              ]
+            }
+          ]
+        },
+        {
+          "name": "right_leg",
+          "parent": "waist",
+          "pivot": [
+            2,
+            12,
+            0
+          ],
+          "cubes": [
+            {
+              "origin": [
+                0,
+                0,
+                -2
+              ],
+              "size": [
+                4,
+                12,
+                4
+              ],
+              "uv": [
+                0,
+                16
+              ]
+            },
+            {
+              "origin": [
+                0,
+                0,
+                -2
+              ],
+              "size": [
+                4,
+                12,
+                4
+              ],
+              "inflate": 0.25,
+              "uv": [
+                0,
+                32
+              ]
+            }
+          ]
+        },
+        {
+          "name": "carrier_flight_deck",
+          "parent": "rigging_root",
+          "pivot": [
+            -9,
+            16,
+            2
+          ],
+          "cubes": [
+            {
+              "origin": [
+                -14,
+                15,
+                -7
+              ],
+              "size": [
+                6,
+                1.5,
+                16
+              ],
+              "uv": [
+                64,
+                0
+              ]
+            },
+            {
+              "origin": [
+                -13,
+                16.5,
+                -5
+              ],
+              "size": [
+                1.5,
+                2.5,
+                4
+              ],
+              "uv": [
+                64,
+                20
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 package com.lex0v0.piranport.registry;
 
 import com.lex0v0.piranport.PiranPort;
+import com.lex0v0.piranport.content.worldgen.structure.AbyssalBaseStructure;
 import com.lex0v0.piranport.content.worldgen.structure.AbyssalCoastalOutpostStructure;
 import com.lex0v0.piranport.content.worldgen.structure.AbyssalOutpostStructure;
 import com.lex0v0.piranport.content.worldgen.structure.AbyssalPortalRuinStructure;
@@ -27,6 +28,9 @@ public final class ModStructureTypes {
 
     public static final DeferredHolder<StructureType<?>, StructureType<AbyssalCoastalOutpostStructure>> ABYSSAL_COASTAL_OUTPOST =
             STRUCTURE_TYPES.register("abyssal_coastal_outpost", () -> () -> AbyssalCoastalOutpostStructure.CODEC);
+
+    public static final DeferredHolder<StructureType<?>, StructureType<AbyssalBaseStructure>> ABYSSAL_BASE =
+            STRUCTURE_TYPES.register("abyssal_base", () -> () -> AbyssalBaseStructure.CODEC);
 
     private ModStructureTypes() {}
 

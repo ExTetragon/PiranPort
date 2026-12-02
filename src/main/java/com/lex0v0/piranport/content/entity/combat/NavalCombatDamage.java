@@ -395,10 +395,25 @@ public final class NavalCombatDamage {
 
     public static boolean isEligibleTorpedoTarget(Entity target, @Nullable Entity owner,
                                                   @Nullable UUID explicitLockUuid, boolean lockedWasExplicit) {
+        return isEligibleTorpedoTarget(target, owner, explicitLockUuid, lockedWasExplicit, false);
+    }
+
+    public static boolean isEligibleTorpedoTarget(Entity target, @Nullable Entity owner,
+                                                  @Nullable UUID explicitLockUuid, boolean lockedWasExplicit,
+                                                  boolean hostile) {
         if (target == null || !target.isAlive() || target.isSpectator()) return false;
         if (target instanceof NavalTorpedoEntity || target instanceof NavalMissileEntity
                 || target instanceof AerialTargetDummyEntity) return false;
         if (owner != null && target.getUUID().equals(owner.getUUID())) return false;
+        if (hostile) {
+            if (target instanceof NavalTargetDummyEntity) return false;
+            if (isFriendlyOrImmune(target, owner, true)) return false;
+            if (target instanceof Player targetPlayer) {
+                return !targetPlayer.isCreative() && !targetPlayer.isSpectator();
+            }
+            return target instanceof LivingEntity
+                    && !(target instanceof Animal || target instanceof WaterAnimal || target instanceof AmbientCreature);
+        }
         if (target instanceof AbstractVillager || target instanceof IronGolem) return false;
         if (target instanceof OwnableEntity ownable && ownable.getOwnerUUID() != null) return false;
         if (target instanceof NavalTargetDummyEntity) {
@@ -643,8 +658,13 @@ public final class NavalCombatDamage {
     // 结算鱼雷直击/水下近炸命中：现实水下爆破模型（50% 原版护甲穿透 + 50% 抗冲击层穿透），仅在实际扣血 > 0 且本击未触发损管免死时施加 1 级进水。
     public static boolean hurtWithTorpedoDirect(Level level, Entity direct, @Nullable Entity shooter,
                                                 Entity target, float damage) {
-        if (isFriendlyOrImmune(target, shooter)) return false;
-        float finalDmg = applyCombatMultiplier(shooter, target, damage, false);
+        return hurtWithTorpedoDirect(level, direct, shooter, target, damage, false);
+    }
+
+    public static boolean hurtWithTorpedoDirect(Level level, Entity direct, @Nullable Entity shooter,
+                                                Entity target, float damage, boolean hostile) {
+        if (isFriendlyOrImmune(target, shooter, hostile)) return false;
+        float finalDmg = applyCombatMultiplier(shooter, target, damage, hostile);
         if (finalDmg <= 0.0F) return false;
         DamageSource source = ModDamageTypes.source(level, ModDamageTypes.NAVAL_TORPEDO, direct, shooter);
 
@@ -665,7 +685,7 @@ public final class NavalCombatDamage {
         } else {
             hit = target.hurt(source, finalDmg);
         }
-        if (hit && shooter instanceof ServerPlayer serverShooter) {
+        if (!hostile && hit && shooter instanceof ServerPlayer serverShooter) {
             boolean killed = target instanceof LivingEntity living && living.isDeadOrDying();
             byte kind = killed ? RiggingHitFeedbackPayload.HIT_KILL : RiggingHitFeedbackPayload.HIT_AP_PENETRATION;
             PlayerRiggingNetworking.sendHitFeedback(serverShooter, kind, finalDmg);
@@ -688,6 +708,13 @@ public final class NavalCombatDamage {
     public static int applyTorpedoSplash(Level level, Entity direct, @Nullable Entity shooter,
                                          Vec3 center, float radius, float baseDamage,
                                          @Nullable Entity excludeDirectTarget, Predicate<Entity> canAffect) {
+        return applyTorpedoSplash(level, direct, shooter, center, radius, baseDamage, excludeDirectTarget, canAffect, false);
+    }
+
+    public static int applyTorpedoSplash(Level level, Entity direct, @Nullable Entity shooter,
+                                         Vec3 center, float radius, float baseDamage,
+                                         @Nullable Entity excludeDirectTarget, Predicate<Entity> canAffect,
+                                         boolean hostile) {
         if (radius <= 0.05F || baseDamage <= 0.0F) return 0;
         AABB search = new AABB(
                 center.x - radius, center.y - radius, center.z - radius,
@@ -712,7 +739,7 @@ public final class NavalCombatDamage {
             if (dist > 0.25 && !hasClearBlastLine(level, direct, center, target)) {
                 ratio *= 0.25F;
             }
-            float finalDmg = applyCombatMultiplier(shooter, target, baseDamage * ratio, false);
+            float finalDmg = applyCombatMultiplier(shooter, target, baseDamage * ratio, hostile);
             if (finalDmg <= 0.0F) continue;
             boolean hit;
             if (target instanceof LivingEntity living) {
@@ -736,7 +763,7 @@ public final class NavalCombatDamage {
                 }
             }
         }
-        if (hitCount > 0 && shooter instanceof ServerPlayer serverShooter) {
+        if (!hostile && hitCount > 0 && shooter instanceof ServerPlayer serverShooter) {
             byte kind = killedAny ? RiggingHitFeedbackPayload.HIT_KILL : RiggingHitFeedbackPayload.HIT_NORMAL;
             PlayerRiggingNetworking.sendHitFeedback(serverShooter, kind, maxApplied);
         }

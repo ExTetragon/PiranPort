@@ -1,6 +1,7 @@
 package com.lex0v0.piranport.registry;
 
 import com.lex0v0.piranport.PiranPort;
+import com.lex0v0.piranport.content.worldgen.structure.AbyssalBasePiece;
 import com.lex0v0.piranport.content.worldgen.structure.AbyssalOutpostPiece;
 import com.lex0v0.piranport.content.worldgen.structure.AbyssalPortalRuinPiece;
 import com.lex0v0.piranport.content.worldgen.structure.AbyssalSupplyStationPiece;
@@ -26,6 +27,10 @@ public final class ModStructurePieceTypes {
     public static final DeferredHolder<StructurePieceType, StructurePieceType> ABYSSAL_OUTPOST =
             STRUCTURE_PIECES.register("abyssal_outpost",
                     () -> (StructurePieceType.StructureTemplateType) AbyssalOutpostPiece::new);
+
+    public static final DeferredHolder<StructurePieceType, StructurePieceType> ABYSSAL_BASE =
+            STRUCTURE_PIECES.register("abyssal_base",
+                    () -> (StructurePieceType.StructureTemplateType) AbyssalBasePiece::new);
 
     private ModStructurePieceTypes() {}
 
