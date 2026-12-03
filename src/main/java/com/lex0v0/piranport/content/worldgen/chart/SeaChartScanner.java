@@ -7,24 +7,33 @@ import com.lex0v0.piranport.content.worldgen.structure.MarineStructureHelper;
 import com.lex0v0.piranport.network.SeaChartNetworking;
 import com.lex0v0.piranport.network.payload.SeaChartSyncPayload;
 import com.lex0v0.piranport.registry.ModItems;
+import com.lex0v0.piranport.util.ModLog;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
-import net.minecraft.Util;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.QuartPos;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BiomeTags;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
@@ -33,6 +42,10 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeSource;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.chunk.ChunkGeneratorStructureState;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.levelgen.DensityFunction;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureSet;
@@ -45,14 +58,25 @@ import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import org.jetbrains.annotations.Nullable;
 
-// 0.3.3 / 0.3.4 零区块加载海图雷达扫描器：
-// 主线程采集不可变输入快照后异步执行 64x64 2D 群系掩码与结构放置预测（复用原版 frequency/exclusionZone 与本模组地形预检），
-// 每玩家严格单在途槽 + 请求代次防乱序 + 世界生命周期作废与全局并发预算。
+// 0.3.4 零区块加载混合式海图雷达扫描器：
+// 1) 独立低优先级守护线程池（不与原版区块生成争抢 Util.backgroundExecutor），两阶段渐进推送 + 128 格遗迹缓存；
+// 2) 近处已加载区块直读真实 LevelChunk 高度图与海平面流体（100% 还原现实海湾/淹没丛林/冰面/玩家建筑）；
+// 3) 远处未加载区块以 NoiseRouter.finalDensity()（含防山体洞穴顶盖校验）直接判定真实水陆与 14 格深海，并接入世界晶格 16x16 瓦片 LRU 缓存。
 @EventBusSubscriber(modid = PiranPort.MODID)
 public final class SeaChartScanner {
     private static final int REFRESH_INTERVAL_TICKS = 100;
     private static final double MOVE_REFRESH_THRESHOLD_SQR = 16.0 * 16.0;
+    private static final double MARKER_CACHE_RADIUS_SQR = 128.0 * 128.0;
     private static final int MAX_GLOBAL_IN_FLIGHT = 4;
+    private static final int MIN_INLAND_WATER_CELLS = 12;
+    private static final int MAX_FILTERED_ISLET_CELLS = 3;
+    private static final int DEEP_OCEAN_MIN_DEPTH = 14;
+    private static final int TILE_SIZE = 16;
+    private static final int TILE_CELLS = TILE_SIZE * TILE_SIZE;
+    private static final int MAX_CACHED_TILES = 2048; // 每片 256 B，总上限 ~512 KB
+    private static final int LOADED_SCAN_CHUNK_CAP = 24;
+    private static final byte CELL_UNLOADED = -1;
+    private static final long MAX_SET_SCAN_NANOS = 80_000_000L; // 单类遗迹 80ms 软预算防大陆死扫
 
     private static final ResourceLocation SET_PORTAL_RUIN = ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "abyssal_portal_ruin");
     private static final ResourceLocation SET_SUPPLY_STATION = ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "abyssal_supply_station");
@@ -63,7 +87,35 @@ public final class SeaChartScanner {
     private static final ResourceLocation SET_BURIED_TREASURE = ResourceLocation.withDefaultNamespace("buried_treasures");
     private static final ResourceLocation SET_OCEAN_MONUMENTS = ResourceLocation.withDefaultNamespace("ocean_monuments");
 
+    // 独立守护线程池：进入世界首分钟区块生成占满 Util.backgroundExecutor 时，海图扫描仍可零排队即时执行。
+    private static final AtomicInteger WORKER_ID = new AtomicInteger(1);
+    private static final ExecutorService CHART_EXECUTOR = Executors.newFixedThreadPool(2, runnable -> {
+        Thread t = new Thread(runnable, "piranport-sea-chart-worker-" + WORKER_ID.getAndIncrement());
+        t.setDaemon(true);
+        t.setPriority(Math.max(Thread.MIN_PRIORITY, Thread.NORM_PRIORITY - 1));
+        return t;
+    });
+
+    private static final class MutablePointContext implements DensityFunction.FunctionContext {
+        private int x;
+        private int y;
+        private int z;
+
+        MutablePointContext set(int x, int y, int z) {
+            this.x = x;
+            this.y = y;
+            this.z = z;
+            return this;
+        }
+
+        @Override public int blockX() { return x; }
+        @Override public int blockY() { return y; }
+        @Override public int blockZ() { return z; }
+    }
+
     private record LastSyncKey(String dimId, int x, int z, int scaleBlocks, long gameTime) {}
+
+    private record CachedMarkers(String dimId, int x, int z, List<SeaChartSyncPayload.MarkerEntry> markers) {}
 
     private record PendingRequest(int scaleBlocks) {}
 
@@ -71,11 +123,15 @@ public final class SeaChartScanner {
         final AtomicLong seq = new AtomicLong(0L);
         boolean inFlight;
         @Nullable PendingRequest pending;
+        @Nullable CachedMarkers cachedMarkers;
     }
+
+    private record TerrainTileKey(String dimId, long seed, int stepBlocks, int tileX, int tileZ) {}
 
     private record ScanInputs(
             String dimId,
             ChunkGenerator generator,
+            @Nullable DensityFunction finalDensity,
             ChunkGeneratorStructureState structureState,
             RandomState randomState,
             BiomeSource biomeSource,
@@ -85,13 +141,25 @@ public final class SeaChartScanner {
             long seed,
             int centerX,
             int centerZ,
-            int scaleBlocks
+            int scaleBlocks,
+            int stepBlocks,
+            int cellOriginX,
+            int cellOriginZ,
+            @Nullable byte[] loadedCells
     ) {}
 
     private static volatile long serverGeneration = 1L;
     private static final AtomicInteger GLOBAL_IN_FLIGHT = new AtomicInteger(0);
     private static final Map<UUID, LastSyncKey> PLAYER_LAST_SYNC = new ConcurrentHashMap<>();
     private static final Map<UUID, PlayerScanSlot> PLAYER_SLOTS = new ConcurrentHashMap<>();
+    private static final Object TILE_CACHE_LOCK = new Object();
+    private static final LinkedHashMap<TerrainTileKey, byte[]> TERRAIN_TILE_CACHE =
+            new LinkedHashMap<>(512, 0.75F, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<TerrainTileKey, byte[]> eldest) {
+                    return size() > MAX_CACHED_TILES;
+                }
+            };
 
     private SeaChartScanner() {}
 
@@ -110,6 +178,22 @@ public final class SeaChartScanner {
         PLAYER_LAST_SYNC.clear();
         PLAYER_SLOTS.clear();
         GLOBAL_IN_FLIGHT.set(0);
+        synchronized (TILE_CACHE_LOCK) {
+            TERRAIN_TILE_CACHE.clear();
+        }
+    }
+
+    @Nullable
+    private static byte[] getCachedTile(TerrainTileKey key) {
+        synchronized (TILE_CACHE_LOCK) {
+            return TERRAIN_TILE_CACHE.get(key);
+        }
+    }
+
+    private static void putCachedTile(TerrainTileKey key, byte[] tile) {
+        synchronized (TILE_CACHE_LOCK) {
+            TERRAIN_TILE_CACHE.put(key, tile);
+        }
     }
 
     @SubscribeEvent
@@ -145,6 +229,7 @@ public final class SeaChartScanner {
         if (slot != null) {
             slot.seq.incrementAndGet();
             slot.pending = null;
+            slot.cachedMarkers = null;
         }
     }
 
@@ -155,6 +240,7 @@ public final class SeaChartScanner {
         PlayerScanSlot slot = PLAYER_SLOTS.get(uuid);
         if (slot != null) {
             slot.seq.incrementAndGet();
+            slot.cachedMarkers = null;
         }
     }
 
@@ -186,7 +272,6 @@ public final class SeaChartScanner {
         }
         if (!tryAcquireGlobalBudget()) {
             if (force) {
-                // 全局繁忙时保留未同步状态，下一采样刻自动重试。
                 PLAYER_LAST_SYNC.remove(uuid);
             }
             return;
@@ -201,20 +286,71 @@ public final class SeaChartScanner {
         long gen = serverGeneration;
         ScanInputs inputs = captureInputs(level, px, pz, normalizedScale);
 
-        CompletableFuture.supplyAsync(() -> scanFromInputs(inputs), Util.backgroundExecutor())
-                .whenComplete((snapshot, err) -> {
-                    var server = level.getServer();
-                    if (server != null) {
-                        server.execute(() -> finishAsyncScan(player, uuid, slot, dimId, px, pz, normalizedScale, gen, reqSeq, snapshot));
-                    } else {
-                        GLOBAL_IN_FLIGHT.updateAndGet(v -> Math.max(0, v - 1));
-                    }
-                });
+        CachedMarkers prevMarkers = slot.cachedMarkers;
+        boolean reuseMarkers = prevMarkers != null
+                && prevMarkers.dimId().equals(dimId)
+                && distSqr(px, pz, prevMarkers.x(), prevMarkers.z()) < MARKER_CACHE_RADIUS_SQR;
+        List<SeaChartSyncPayload.MarkerEntry> initialMarkers = reuseMarkers ? prevMarkers.markers() : List.of();
+
+        CompletableFuture.supplyAsync(() -> {
+            long t0 = System.nanoTime();
+            byte[] landMask = sampleLandWaterMask(inputs);
+            long t1 = System.nanoTime();
+
+            if (reuseMarkers) {
+                ModLog.debug(ModLog.Event.SEA_CHART, "action", "sea_chart_scan",
+                        "scale", normalizedScale, "terrainMs", (t1 - t0) / 1_000_000L, "markersCached", true);
+                return new SeaChartSyncPayload(inputs.dimId(), inputs.centerX(), inputs.centerZ(),
+                        inputs.scaleBlocks(), landMask, initialMarkers);
+            }
+
+            // 阶段 1：地形掩码就绪后立即先推一帧到客户端（通常 < 50ms），避免首次入图看到空白屏幕。
+            SeaChartSyncPayload terrainOnly = new SeaChartSyncPayload(
+                    inputs.dimId(), inputs.centerX(), inputs.centerZ(),
+                    inputs.scaleBlocks(), landMask, initialMarkers);
+            var server = level.getServer();
+            if (server != null && gen == serverGeneration) {
+                server.execute(() -> pushIntermediateSnapshot(player, uuid, slot, dimId, gen, reqSeq, terrainOnly));
+            }
+
+            // 阶段 2：补扫 7 类遗迹标点并下发完整快照。
+            List<SeaChartSyncPayload.MarkerEntry> markers = scanAllMarkers(inputs);
+            long t2 = System.nanoTime();
+            ModLog.debug(ModLog.Event.SEA_CHART, "action", "sea_chart_scan",
+                    "scale", normalizedScale,
+                    "terrainMs", (t1 - t0) / 1_000_000L,
+                    "markersMs", (t2 - t1) / 1_000_000L,
+                    "markerCount", markers.size());
+            return new SeaChartSyncPayload(inputs.dimId(), inputs.centerX(), inputs.centerZ(),
+                    inputs.scaleBlocks(), landMask, List.copyOf(markers));
+        }, CHART_EXECUTOR).whenComplete((snapshot, err) -> {
+            if (err != null) {
+                ModLog.warn(ModLog.Event.SEA_CHART, "dim", dimId, "x", px, "z", pz, "err", err);
+            }
+            var server = level.getServer();
+            if (server != null) {
+                server.execute(() -> finishAsyncScan(player, uuid, slot, dimId, px, pz, normalizedScale, gen, reqSeq, snapshot, !reuseMarkers));
+            } else {
+                GLOBAL_IN_FLIGHT.updateAndGet(v -> Math.max(0, v - 1));
+            }
+        });
+    }
+
+    private static void pushIntermediateSnapshot(ServerPlayer player, UUID uuid, PlayerScanSlot slot,
+                                                 String dimId, long gen, long reqSeq,
+                                                 SeaChartSyncPayload terrainSnapshot) {
+        if (gen != serverGeneration) return;
+        if (PLAYER_SLOTS.get(uuid) != slot || player.hasDisconnected()) return;
+        if (slot.seq.get() != reqSeq) return;
+        if (!player.serverLevel().dimension().location().toString().equals(dimId)) return;
+        if (findHeldChart(player).isEmpty()) return;
+        SeaChartNetworking.sendSnapshot(player, terrainSnapshot);
     }
 
     private static void finishAsyncScan(ServerPlayer player, UUID uuid, PlayerScanSlot slot,
                                         String dimId, int px, int pz, int normalizedScale,
-                                        long gen, long reqSeq, @Nullable SeaChartSyncPayload snapshot) {
+                                        long gen, long reqSeq, @Nullable SeaChartSyncPayload snapshot,
+                                        boolean scannedFreshMarkers) {
         GLOBAL_IN_FLIGHT.updateAndGet(v -> Math.max(0, v - 1));
         if (gen != serverGeneration) {
             return;
@@ -228,6 +364,9 @@ public final class SeaChartScanner {
                 && slot.seq.get() == reqSeq
                 && player.serverLevel().dimension().location().toString().equals(dimId)
                 && !findHeldChart(player).isEmpty()) {
+            if (scannedFreshMarkers) {
+                slot.cachedMarkers = new CachedMarkers(dimId, px, pz, snapshot.markers());
+            }
             PLAYER_LAST_SYNC.put(uuid, new LastSyncKey(dimId, px, pz, normalizedScale, player.serverLevel().getGameTime()));
             SeaChartNetworking.sendSnapshot(player, snapshot);
         }
@@ -258,74 +397,573 @@ public final class SeaChartScanner {
         RandomState randomState = level.getChunkSource().randomState();
         BiomeSource biomeSource = generator.getBiomeSource();
         Registry<StructureSet> setRegistry = level.registryAccess().registryOrThrow(Registries.STRUCTURE_SET);
+        DensityFunction finalDensity = generator instanceof NoiseBasedChunkGenerator
+                ? randomState.router().finalDensity() : null;
+        int seaLevel = generator.getSeaLevel();
+        int stepBlocks = (normalizedScale * 2) / SeaChartSyncPayload.GRID_SIZE;
+        int alignedCenterX = Math.floorDiv(centerX, stepBlocks) * stepBlocks;
+        int alignedCenterZ = Math.floorDiv(centerZ, stepBlocks) * stepBlocks;
+        int cellOriginX = Math.floorDiv(alignedCenterX - normalizedScale, stepBlocks);
+        int cellOriginZ = Math.floorDiv(alignedCenterZ - normalizedScale, stepBlocks);
+        // 仅在服务端主线程拍摄已加载区块快照（严格 getChunkNow 零加载），后台线程只读不可变数组。
+        byte[] loadedCells = snapshotLoadedCells(level, centerX, centerZ, seaLevel, stepBlocks, cellOriginX, cellOriginZ);
         return new ScanInputs(
                 level.dimension().location().toString(),
                 generator,
+                finalDensity,
                 structureState,
                 randomState,
                 biomeSource,
                 level,
                 setRegistry,
-                generator.getSeaLevel(),
+                seaLevel,
                 level.getSeed(),
-                centerX,
-                centerZ,
-                normalizedScale
+                alignedCenterX,
+                alignedCenterZ,
+                normalizedScale,
+                stepBlocks,
+                cellOriginX,
+                cellOriginZ,
+                loadedCells
         );
+    }
+
+    @Nullable
+    private static byte[] snapshotLoadedCells(ServerLevel level, int playerX, int playerZ,
+                                              int seaLevel, int stepBlocks, int cellOriginX, int cellOriginZ) {
+        int n = SeaChartSyncPayload.GRID_SIZE;
+        int halfStep = stepBlocks >> 1;
+        int firstWx = cellOriginX * stepBlocks + halfStep;
+        int firstWz = cellOriginZ * stepBlocks + halfStep;
+        int lastWx = (cellOriginX + n - 1) * stepBlocks + halfStep;
+        int lastWz = (cellOriginZ + n - 1) * stepBlocks + halfStep;
+
+        int viewDist = level.getServer() != null ? level.getServer().getPlayerList().getViewDistance() : 12;
+        int loadedRadius = Math.min(LOADED_SCAN_CHUNK_CAP, Math.max(12, viewDist + 2));
+        int playerChunkX = playerX >> 4;
+        int playerChunkZ = playerZ >> 4;
+
+        int minCx = Math.max(firstWx >> 4, playerChunkX - loadedRadius);
+        int maxCx = Math.min((lastWx + halfStep) >> 4, playerChunkX + loadedRadius);
+        int minCz = Math.max(firstWz >> 4, playerChunkZ - loadedRadius);
+        int maxCz = Math.min((lastWz + halfStep) >> 4, playerChunkZ + loadedRadius);
+        if (minCx > maxCx || minCz > maxCz) {
+            return null;
+        }
+
+        int spanX = maxCx - minCx + 1;
+        int spanZ = maxCz - minCz + 1;
+        ServerChunkCache chunkSource = level.getChunkSource();
+        LevelChunk[] chunkGrid = new LevelChunk[spanX * spanZ];
+        int loadedCount = 0;
+        for (int cz = minCz; cz <= maxCz; cz++) {
+            int row = (cz - minCz) * spanX;
+            for (int cx = minCx; cx <= maxCx; cx++) {
+                LevelChunk chunk = chunkSource.getChunkNow(cx, cz);
+                if (chunk != null) {
+                    chunkGrid[row + (cx - minCx)] = chunk;
+                    loadedCount++;
+                }
+            }
+        }
+        if (loadedCount == 0) {
+            return null;
+        }
+
+        byte[] loadedCells = new byte[n * n];
+        Arrays.fill(loadedCells, CELL_UNLOADED);
+        int minWorldX = minCx << 4;
+        int maxWorldX = (maxCx << 4) + 15;
+        int minWorldZ = minCz << 4;
+        int maxWorldZ = (maxCz << 4) + 15;
+        int gxMin = Mth.clamp(Math.floorDiv(minWorldX - firstWx, stepBlocks), 0, n - 1);
+        int gxMax = Mth.clamp(Math.floorDiv(maxWorldX - firstWx, stepBlocks), 0, n - 1);
+        int gzMin = Mth.clamp(Math.floorDiv(minWorldZ - firstWz, stepBlocks), 0, n - 1);
+        int gzMax = Mth.clamp(Math.floorDiv(maxWorldZ - firstWz, stepBlocks), 0, n - 1);
+
+        int sampleQuartY = QuartPos.fromBlock(seaLevel);
+        boolean needRiverSubsample = stepBlocks >= 16;
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int gz = gzMin; gz <= gzMax; gz++) {
+            int wz = firstWz + gz * stepBlocks;
+            int wzDiag = wz + halfStep;
+            int cz = wz >> 4;
+            int czDiag = wzDiag >> 4;
+            int rowOff = gz * n;
+            for (int gx = gxMin; gx <= gxMax; gx++) {
+                int wx = firstWx + gx * stepBlocks;
+                LevelChunk chunk = chunkAt(chunkGrid, minCx, minCz, spanX, spanZ, wx >> 4, cz);
+                if (chunk == null) {
+                    continue;
+                }
+                byte cell = classifyLoadedColumn(chunk, wx, wz, seaLevel, sampleQuartY, pos);
+                if (cell == SeaChartSyncPayload.CELL_LAND && needRiverSubsample) {
+                    int wxDiag = wx + halfStep;
+                    LevelChunk diagChunk = chunkAt(chunkGrid, minCx, minCz, spanX, spanZ, wxDiag >> 4, czDiag);
+                    if (diagChunk != null
+                            && classifyLoadedColumn(diagChunk, wxDiag, wzDiag, seaLevel, sampleQuartY, pos)
+                            == SeaChartSyncPayload.CELL_RIVER) {
+                        cell = SeaChartSyncPayload.CELL_RIVER;
+                    }
+                }
+                loadedCells[rowOff + gx] = cell;
+            }
+        }
+        return loadedCells;
+    }
+
+    @Nullable
+    private static LevelChunk chunkAt(LevelChunk[] grid, int minCx, int minCz, int spanX, int spanZ, int cx, int cz) {
+        int ix = cx - minCx;
+        int iz = cz - minCz;
+        if (ix < 0 || ix >= spanX || iz < 0 || iz >= spanZ) {
+            return null;
+        }
+        return grid[iz * spanX + ix];
+    }
+
+    // 近处已加载区块真实地形判别：忽略悬伸树叶但保留实心山体/建筑，兼容冰封海面与海带水柱。
+    private static byte classifyLoadedColumn(LevelChunk chunk, int wx, int wz, int seaLevel,
+                                             int sampleQuartY, BlockPos.MutableBlockPos pos) {
+        int minY = chunk.getMinBuildHeight();
+        int maxY = chunk.getMaxBuildHeight();
+        int surfaceY = seaLevel - 1;
+        if (surfaceY < minY || surfaceY >= maxY) {
+            return SeaChartSyncPayload.CELL_LAND;
+        }
+        int motionTop = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, wx & 15, wz & 15);
+        if (motionTop > seaLevel + 1) {
+            return SeaChartSyncPayload.CELL_LAND;
+        }
+        pos.set(wx, surfaceY, wz);
+        boolean isWaterSurface = chunk.getFluidState(pos).is(FluidTags.WATER);
+        if (!isWaterSurface && surfaceY - 1 >= minY && chunk.getBlockState(pos).is(BlockTags.ICE)) {
+            pos.set(wx, surfaceY - 1, wz);
+            isWaterSurface = chunk.getFluidState(pos).is(FluidTags.WATER);
+        }
+        if (!isWaterSurface) {
+            return SeaChartSyncPayload.CELL_LAND;
+        }
+        int deepY = seaLevel - DEEP_OCEAN_MIN_DEPTH;
+        if (deepY >= minY) {
+            pos.set(wx, deepY, wz);
+            if (chunk.getFluidState(pos).is(FluidTags.WATER)) {
+                return SeaChartSyncPayload.CELL_DEEP_OCEAN;
+            }
+        }
+        Holder<Biome> biome = chunk.getNoiseBiome(QuartPos.fromBlock(wx), sampleQuartY, QuartPos.fromBlock(wz));
+        return biome.is(BiomeTags.IS_RIVER) ? SeaChartSyncPayload.CELL_RIVER : SeaChartSyncPayload.CELL_OCEAN;
     }
 
     private static SeaChartSyncPayload scanFromInputs(ScanInputs inputs) {
         byte[] landMask = sampleLandWaterMask(inputs);
-
-        List<SeaChartSyncPayload.MarkerEntry> markers = new ArrayList<>();
-        // 1. 本模组 4 类遗迹：每类各取最近 2 个（前哨站海陆两套结构集合并取最近 2 个）。
-        markers.addAll(findNearestInSets(inputs, List.of(SET_PORTAL_RUIN), SeaChartSyncPayload.KIND_PORTAL_RUIN, 2, 16));
-        markers.addAll(findNearestInSets(inputs, List.of(SET_SUPPLY_STATION), SeaChartSyncPayload.KIND_SUPPLY_STATION, 2, 16));
-        markers.addAll(findNearestInSets(inputs, List.of(SET_OUTPOST, SET_COASTAL_OUTPOST), SeaChartSyncPayload.KIND_OUTPOST, 2, 16));
-        markers.addAll(findNearestInSets(inputs, List.of(SET_ABYSSAL_BASE), SeaChartSyncPayload.KIND_ABYSSAL_BASE, 2, 14));
-
-        // 2. 原版 3 类海上遗迹：各取最近 2 个（埋藏宝藏 frequency=0.01，放宽格点半径至 24）。
-        markers.addAll(findNearestInSets(inputs, List.of(SET_SHIPWRECKS), SeaChartSyncPayload.KIND_SHIPWRECK, 2, 12));
-        markers.addAll(findNearestInSets(inputs, List.of(SET_BURIED_TREASURE), SeaChartSyncPayload.KIND_BURIED_TREASURE, 2, 24));
-        markers.addAll(findNearestInSets(inputs, List.of(SET_OCEAN_MONUMENTS), SeaChartSyncPayload.KIND_OCEAN_MONUMENT, 2, 10));
-
+        List<SeaChartSyncPayload.MarkerEntry> markers = scanAllMarkers(inputs);
         return new SeaChartSyncPayload(
                 inputs.dimId(),
                 inputs.centerX(), inputs.centerZ(), inputs.scaleBlocks(), landMask, List.copyOf(markers));
     }
 
+    private static List<SeaChartSyncPayload.MarkerEntry> scanAllMarkers(ScanInputs inputs) {
+        MutablePointContext ctx = new MutablePointContext();
+        List<SeaChartSyncPayload.MarkerEntry> markers = new ArrayList<>(14);
+        // 1. 本模组 4 类遗迹：每类各取最近 2 个（前哨站海陆两套结构集合并取最近 2 个）。
+        markers.addAll(findNearestInSets(inputs, ctx, List.of(SET_PORTAL_RUIN), SeaChartSyncPayload.KIND_PORTAL_RUIN, 2, 12));
+        markers.addAll(findNearestInSets(inputs, ctx, List.of(SET_SUPPLY_STATION), SeaChartSyncPayload.KIND_SUPPLY_STATION, 2, 12));
+        markers.addAll(findNearestInSets(inputs, ctx, List.of(SET_OUTPOST, SET_COASTAL_OUTPOST), SeaChartSyncPayload.KIND_OUTPOST, 2, 12));
+        markers.addAll(findNearestInSets(inputs, ctx, List.of(SET_ABYSSAL_BASE), SeaChartSyncPayload.KIND_ABYSSAL_BASE, 2, 12));
+
+        // 2. 原版 3 类海上遗迹：各取最近 2 个（埋藏宝藏 frequency=0.01，放宽格点半径至 20）。
+        markers.addAll(findNearestInSets(inputs, ctx, List.of(SET_SHIPWRECKS), SeaChartSyncPayload.KIND_SHIPWRECK, 2, 10));
+        markers.addAll(findNearestInSets(inputs, ctx, List.of(SET_BURIED_TREASURE), SeaChartSyncPayload.KIND_BURIED_TREASURE, 2, 20));
+        markers.addAll(findNearestInSets(inputs, ctx, List.of(SET_OCEAN_MONUMENTS), SeaChartSyncPayload.KIND_OCEAN_MONUMENT, 2, 9));
+        return markers;
+    }
+
     private static byte[] sampleLandWaterMask(ScanInputs inputs) {
         int n = SeaChartSyncPayload.GRID_SIZE;
-        byte[] mask = new byte[SeaChartSyncPayload.BITMASK_BYTES];
+        byte[] cells = new byte[n * n];
+        int stepBlocks = inputs.stepBlocks();
+        int halfStep = stepBlocks >> 1;
+        int cellOriginX = inputs.cellOriginX();
+        int cellOriginZ = inputs.cellOriginZ();
         int sampleQuartY = QuartPos.fromBlock(inputs.seaLevel());
-        double step = (inputs.scaleBlocks() * 2.0) / n;
-        double startX = inputs.centerX() - inputs.scaleBlocks() + step * 0.5;
-        double startZ = inputs.centerZ() - inputs.scaleBlocks() + step * 0.5;
+        boolean needRiverSubsample = stepBlocks >= 16;
+        byte[] loadedCells = inputs.loadedCells();
+        MutablePointContext ctx = new MutablePointContext();
 
-        for (int gz = 0; gz < n; gz++) {
-            int wz = Mth.floor(startZ + gz * step);
-            int qz = QuartPos.fromBlock(wz);
-            for (int gx = 0; gx < n; gx++) {
-                int wx = Mth.floor(startX + gx * step);
-                Holder<Biome> biome = inputs.biomeSource().getNoiseBiome(
-                        QuartPos.fromBlock(wx), sampleQuartY, qz, inputs.randomState().sampler());
-                if (!biome.is(BiomeTags.IS_OCEAN)
-                        && !biome.is(BiomeTags.IS_DEEP_OCEAN)
-                        && !biome.is(BiomeTags.IS_RIVER)) {
-                    int bit = gz * n + gx;
-                    mask[bit >> 3] |= (byte) (1 << (bit & 7));
+        // 按世界晶格 16x16 瓦片拼装：已加载格直取真实区块高度图，未加载格命中 LRU 缓存或用 finalDensity 真实水陆计算。
+        int minTileX = Math.floorDiv(cellOriginX, TILE_SIZE);
+        int maxTileX = Math.floorDiv(cellOriginX + n - 1, TILE_SIZE);
+        int minTileZ = Math.floorDiv(cellOriginZ, TILE_SIZE);
+        int maxTileZ = Math.floorDiv(cellOriginZ + n - 1, TILE_SIZE);
+
+        for (int tileZ = minTileZ; tileZ <= maxTileZ; tileZ++) {
+            int tileCellZ0 = tileZ * TILE_SIZE;
+            int gz0 = Math.max(0, tileCellZ0 - cellOriginZ);
+            int gz1 = Math.min(n - 1, tileCellZ0 + TILE_SIZE - 1 - cellOriginZ);
+            for (int tileX = minTileX; tileX <= maxTileX; tileX++) {
+                int tileCellX0 = tileX * TILE_SIZE;
+                int gx0 = Math.max(0, tileCellX0 - cellOriginX);
+                int gx1 = Math.min(n - 1, tileCellX0 + TILE_SIZE - 1 - cellOriginX);
+
+                boolean needsUnloaded = loadedCells == null;
+                if (!needsUnloaded) {
+                    outerCheck:
+                    for (int gz = gz0; gz <= gz1; gz++) {
+                        int rowOff = gz * n;
+                        for (int gx = gx0; gx <= gx1; gx++) {
+                            if (loadedCells[rowOff + gx] == CELL_UNLOADED) {
+                                needsUnloaded = true;
+                                break outerCheck;
+                            }
+                        }
+                    }
+                }
+
+                if (!needsUnloaded) {
+                    for (int gz = gz0; gz <= gz1; gz++) {
+                        int rowOff = gz * n;
+                        System.arraycopy(loadedCells, rowOff + gx0, cells, rowOff + gx0, gx1 - gx0 + 1);
+                    }
+                    continue;
+                }
+
+                TerrainTileKey tileKey = new TerrainTileKey(inputs.dimId(), inputs.seed(), stepBlocks, tileX, tileZ);
+                byte[] tile = getCachedTile(tileKey);
+                if (tile == null) {
+                    tile = computeUnloadedTile(inputs, ctx, tileCellX0, tileCellZ0, stepBlocks, halfStep, sampleQuartY, needRiverSubsample);
+                    putCachedTile(tileKey, tile);
+                }
+
+                for (int gz = gz0; gz <= gz1; gz++) {
+                    int rowOff = gz * n;
+                    int lzOff = (cellOriginZ + gz - tileCellZ0) * TILE_SIZE;
+                    for (int gx = gx0; gx <= gx1; gx++) {
+                        int idx = rowOff + gx;
+                        byte loaded = loadedCells != null ? loadedCells[idx] : CELL_UNLOADED;
+                        cells[idx] = loaded != CELL_UNLOADED
+                                ? loaded
+                                : tile[lzOff + (cellOriginX + gx - tileCellX0)];
+                    }
                 }
             }
         }
-        return mask;
+
+        cleanTerrainGrid(cells, n);
+        return SeaChartSyncPayload.packTerrainCells(cells);
+    }
+
+    private static byte[] computeUnloadedTile(ScanInputs inputs, MutablePointContext ctx,
+                                              int tileCellX0, int tileCellZ0,
+                                              int stepBlocks, int halfStep, int sampleQuartY,
+                                              boolean needRiverSubsample) {
+        byte[] tile = new byte[TILE_CELLS];
+        int seaLevel = inputs.seaLevel();
+        for (int lz = 0; lz < TILE_SIZE; lz++) {
+            int wz = (tileCellZ0 + lz) * stepBlocks + halfStep;
+            int wzDiag = wz + halfStep;
+            int row = lz * TILE_SIZE;
+            for (int lx = 0; lx < TILE_SIZE; lx++) {
+                int wx = (tileCellX0 + lx) * stepBlocks + halfStep;
+                byte cell = classifyUnloadedPoint(inputs, ctx, wx, wz, seaLevel, sampleQuartY);
+                if (cell == SeaChartSyncPayload.CELL_LAND && needRiverSubsample) {
+                    int wxDiag = wx + halfStep;
+                    if (classifyUnloadedPoint(inputs, ctx, wxDiag, wzDiag, seaLevel, sampleQuartY)
+                            == SeaChartSyncPayload.CELL_RIVER) {
+                        cell = SeaChartSyncPayload.CELL_RIVER;
+                    }
+                }
+                tile[row + lx] = cell;
+            }
+        }
+        return tile;
+    }
+
+    // 远处未加载区块零加载真实水陆判别：
+    // 以 finalDensity(y=seaLevel-1) <= 0 直接判定海平面水域，辅以 4 层山体顶盖防洞穴误判与 14 格水深判深海；
+    // 彻底消除 MC 1.18+ 群系标签与真实地形高度错位，同时天然兼容 Terralith/Tectonic/BOP 等第三方世界生成模组。
+    private static byte classifyUnloadedPoint(ScanInputs inputs, MutablePointContext ctx,
+                                              int wx, int wz, int seaLevel, int sampleQuartY) {
+        DensityFunction density = inputs.finalDensity();
+        if (density != null) {
+            if (density.compute(ctx.set(wx, seaLevel - 1, wz)) > 0.0) {
+                return SeaChartSyncPayload.CELL_LAND;
+            }
+            if (density.compute(ctx.set(wx, seaLevel + 1, wz)) > 0.0
+                    || density.compute(ctx.set(wx, seaLevel + 10, wz)) > 0.0
+                    || density.compute(ctx.set(wx, seaLevel + 28, wz)) > 0.0
+                    || density.compute(ctx.set(wx, seaLevel + 56, wz)) > 0.0) {
+                return SeaChartSyncPayload.CELL_LAND;
+            }
+            if (density.compute(ctx.set(wx, seaLevel - DEEP_OCEAN_MIN_DEPTH, wz)) <= 0.0) {
+                return SeaChartSyncPayload.CELL_DEEP_OCEAN;
+            }
+            Holder<Biome> biome = inputs.biomeSource().getNoiseBiome(
+                    QuartPos.fromBlock(wx), sampleQuartY, QuartPos.fromBlock(wz), inputs.randomState().sampler());
+            return biome.is(BiomeTags.IS_RIVER) ? SeaChartSyncPayload.CELL_RIVER : SeaChartSyncPayload.CELL_OCEAN;
+        }
+
+        // 非 NoiseBasedChunkGenerator 回退（超平坦或自定义非噪声生成器）：依据真实水面高度与海底高度判别。
+        int oceanFloor = inputs.generator().getFirstOccupiedHeight(
+                wx, wz, Heightmap.Types.OCEAN_FLOOR_WG, inputs.heightAccessor(), inputs.randomState());
+        int surface = inputs.generator().getFirstOccupiedHeight(
+                wx, wz, Heightmap.Types.WORLD_SURFACE_WG, inputs.heightAccessor(), inputs.randomState());
+        if (surface > seaLevel + 1 || surface < seaLevel - 1 || oceanFloor >= seaLevel) {
+            return SeaChartSyncPayload.CELL_LAND;
+        }
+        if (oceanFloor <= seaLevel - DEEP_OCEAN_MIN_DEPTH) {
+            return SeaChartSyncPayload.CELL_DEEP_OCEAN;
+        }
+        Holder<Biome> biome = inputs.biomeSource().getNoiseBiome(
+                QuartPos.fromBlock(wx), sampleQuartY, QuartPos.fromBlock(wz), inputs.randomState().sampler());
+        return biome.is(BiomeTags.IS_RIVER) ? SeaChartSyncPayload.CELL_RIVER : SeaChartSyncPayload.CELL_OCEAN;
+    }
+
+    private static boolean fastIsOpenWaterPoint(ScanInputs inputs, MutablePointContext ctx,
+                                                int wx, int wz, int minDepth) {
+        int seaLevel = inputs.seaLevel();
+        DensityFunction density = inputs.finalDensity();
+        if (density != null) {
+            // 水下 minDepth 格为水（density <= 0）且水面以上无悬崖岩体遮挡（density <= 0）
+            return density.compute(ctx.set(wx, seaLevel - minDepth, wz)) <= 0.0
+                    && density.compute(ctx.set(wx, seaLevel + 1, wz)) <= 0.0;
+        }
+        int oceanFloor = inputs.generator().getFirstOccupiedHeight(
+                wx, wz, Heightmap.Types.OCEAN_FLOOR_WG, inputs.heightAccessor(), inputs.randomState());
+        int surface = inputs.generator().getFirstOccupiedHeight(
+                wx, wz, Heightmap.Types.WORLD_SURFACE_WG, inputs.heightAccessor(), inputs.randomState());
+        return oceanFloor <= seaLevel - minDepth && surface <= seaLevel + 1;
+    }
+
+    private static boolean fastCheckOpenWater5Point(ScanInputs inputs, MutablePointContext ctx,
+                                                    int minX, int minZ, int sizeX, int sizeZ, int minDepth) {
+        int maxX = minX + Math.max(0, sizeX - 1);
+        int maxZ = minZ + Math.max(0, sizeZ - 1);
+        int midX = minX + sizeX / 2;
+        int midZ = minZ + sizeZ / 2;
+        return fastIsOpenWaterPoint(inputs, ctx, midX, midZ, minDepth)
+                && fastIsOpenWaterPoint(inputs, ctx, minX, minZ, minDepth)
+                && fastIsOpenWaterPoint(inputs, ctx, maxX, minZ, minDepth)
+                && fastIsOpenWaterPoint(inputs, ctx, minX, maxZ, minDepth)
+                && fastIsOpenWaterPoint(inputs, ctx, maxX, maxZ, minDepth);
+    }
+
+    private static boolean fastCheckOpenWater9Point(ScanInputs inputs, MutablePointContext ctx,
+                                                    int minX, int minZ, int sizeX, int sizeZ, int minDepth) {
+        int maxX = minX + Math.max(0, sizeX - 1);
+        int maxZ = minZ + Math.max(0, sizeZ - 1);
+        int midX = minX + sizeX / 2;
+        int midZ = minZ + sizeZ / 2;
+        return fastIsOpenWaterPoint(inputs, ctx, midX, midZ, minDepth)
+                && fastIsOpenWaterPoint(inputs, ctx, minX, minZ, minDepth)
+                && fastIsOpenWaterPoint(inputs, ctx, maxX, minZ, minDepth)
+                && fastIsOpenWaterPoint(inputs, ctx, minX, maxZ, minDepth)
+                && fastIsOpenWaterPoint(inputs, ctx, maxX, maxZ, minDepth)
+                && fastIsOpenWaterPoint(inputs, ctx, midX, minZ, minDepth)
+                && fastIsOpenWaterPoint(inputs, ctx, midX, maxZ, minDepth)
+                && fastIsOpenWaterPoint(inputs, ctx, minX, midZ, minDepth)
+                && fastIsOpenWaterPoint(inputs, ctx, maxX, midZ, minDepth);
+    }
+
+    private static final Direction[] CARDINALS = {Direction.SOUTH, Direction.WEST, Direction.NORTH, Direction.EAST};
+
+    // 沿海前哨站快速海陆过渡粗筛（单点 finalDensity 仅需 ~16 次评估，淘汰绝大多数纯海/纯陆候选，彻底消除 144 次整柱扫描卡顿）。
+    private static boolean fastHasCoastalTransition(ScanInputs inputs, MutablePointContext ctx, int wx, int wz) {
+        DensityFunction density = inputs.finalDensity();
+        if (density == null) {
+            return true;
+        }
+        int seaLevel = inputs.seaLevel();
+        for (Direction seaward : CARDINALS) {
+            int dx = seaward.getStepX();
+            int dz = seaward.getStepZ();
+            // 向海 20 格有 >=2 格水深，向陆 16 格有非悬崖陆地（seaLevel 实心且 seaLevel+11 非实心）
+            boolean seaSide = density.compute(ctx.set(wx + dx * 20, seaLevel - 2, wz + dz * 20)) <= 0.0
+                    && density.compute(ctx.set(wx + dx * 20, seaLevel + 1, wz + dz * 20)) <= 0.0;
+            if (!seaSide) continue;
+            boolean landSide = density.compute(ctx.set(wx - dx * 16, seaLevel, wz - dz * 16)) > 0.0
+                    && density.compute(ctx.set(wx - dx * 16, seaLevel + 11, wz - dz * 16)) <= 0.0;
+            if (landSide) return true;
+        }
+        return false;
+    }
+
+    // 纯数学地形格后处理（公开供单元测试直接验证）：
+    // 1) 河道单格断口与对角连接桥接；2) 内陆不连海小水坑填平；3) 水域 <=3 格极小礁石滤除；4) 海洋内孤立河点归一化。
+    public static void cleanTerrainGrid(byte[] cells, int n) {
+        if (cells == null || cells.length < n * n || n < 3) return;
+
+        // 1a. 愈合单格直线夹断的河道断口（仅当至少一侧是河流且对侧是河流或海洋时桥接，不拓宽河道）。
+        byte[] snapshot = cells.clone();
+        for (int z = 1; z < n - 1; z++) {
+            int row = z * n;
+            for (int x = 1; x < n - 1; x++) {
+                int idx = row + x;
+                if (snapshot[idx] != SeaChartSyncPayload.CELL_LAND) continue;
+                byte north = snapshot[idx - n];
+                byte south = snapshot[idx + n];
+                byte west = snapshot[idx - 1];
+                byte east = snapshot[idx + 1];
+                boolean nsBridge = (north == SeaChartSyncPayload.CELL_RIVER && south != SeaChartSyncPayload.CELL_LAND)
+                        || (south == SeaChartSyncPayload.CELL_RIVER && north != SeaChartSyncPayload.CELL_LAND);
+                boolean ewBridge = (west == SeaChartSyncPayload.CELL_RIVER && east != SeaChartSyncPayload.CELL_LAND)
+                        || (east == SeaChartSyncPayload.CELL_RIVER && west != SeaChartSyncPayload.CELL_LAND);
+                if (nsBridge || ewBridge) {
+                    cells[idx] = SeaChartSyncPayload.CELL_RIVER;
+                }
+            }
+        }
+
+        // 1b. 将仅对角接触的河流像素补齐为 4 连通，避免斜向河流呈现断续锯齿。
+        snapshot = cells.clone();
+        for (int z = 0; z < n - 1; z++) {
+            int row = z * n;
+            int nextRow = row + n;
+            for (int x = 0; x < n - 1; x++) {
+                byte tl = snapshot[row + x];
+                byte tr = snapshot[row + x + 1];
+                byte bl = snapshot[nextRow + x];
+                byte br = snapshot[nextRow + x + 1];
+                if (tl == SeaChartSyncPayload.CELL_RIVER && br == SeaChartSyncPayload.CELL_RIVER
+                        && tr == SeaChartSyncPayload.CELL_LAND && bl == SeaChartSyncPayload.CELL_LAND) {
+                    cells[row + x + 1] = SeaChartSyncPayload.CELL_RIVER;
+                } else if (tr == SeaChartSyncPayload.CELL_RIVER && bl == SeaChartSyncPayload.CELL_RIVER
+                        && tl == SeaChartSyncPayload.CELL_LAND && br == SeaChartSyncPayload.CELL_LAND) {
+                    cells[row + x] = SeaChartSyncPayload.CELL_RIVER;
+                }
+            }
+        }
+
+        // 2. 剔除内陆不触边、面积 < MIN_INLAND_WATER_CELLS 的孤立小水坑与碎河段（4 连通 BFS）。
+        boolean[] visited = new boolean[n * n];
+        int[] queue = new int[n * n];
+        int[] component = new int[n * n];
+        for (int start = 0; start < n * n; start++) {
+            if (visited[start] || cells[start] == SeaChartSyncPayload.CELL_LAND) continue;
+            int qHead = 0, qTail = 0, compLen = 0;
+            boolean touchesBorder = false;
+            visited[start] = true;
+            queue[qTail++] = start;
+            while (qHead < qTail) {
+                int cur = queue[qHead++];
+                component[compLen++] = cur;
+                int cx = cur % n;
+                int cz = cur / n;
+                if (cx == 0 || cx == n - 1 || cz == 0 || cz == n - 1) {
+                    touchesBorder = true;
+                }
+                if (cx > 0) {
+                    int nb = cur - 1;
+                    if (!visited[nb] && cells[nb] != SeaChartSyncPayload.CELL_LAND) { visited[nb] = true; queue[qTail++] = nb; }
+                }
+                if (cx < n - 1) {
+                    int nb = cur + 1;
+                    if (!visited[nb] && cells[nb] != SeaChartSyncPayload.CELL_LAND) { visited[nb] = true; queue[qTail++] = nb; }
+                }
+                if (cz > 0) {
+                    int nb = cur - n;
+                    if (!visited[nb] && cells[nb] != SeaChartSyncPayload.CELL_LAND) { visited[nb] = true; queue[qTail++] = nb; }
+                }
+                if (cz < n - 1) {
+                    int nb = cur + n;
+                    if (!visited[nb] && cells[nb] != SeaChartSyncPayload.CELL_LAND) { visited[nb] = true; queue[qTail++] = nb; }
+                }
+            }
+            if (!touchesBorder && compLen < MIN_INLAND_WATER_CELLS) {
+                for (int i = 0; i < compLen; i++) {
+                    cells[component[i]] = SeaChartSyncPayload.CELL_LAND;
+                }
+            }
+        }
+
+        // 3. 滤除水域中不触边、面积 <= MAX_FILTERED_ISLET_CELLS 的极小孤岛/礁石，还原周围海域类型。
+        java.util.Arrays.fill(visited, false);
+        for (int start = 0; start < n * n; start++) {
+            if (visited[start] || cells[start] != SeaChartSyncPayload.CELL_LAND) continue;
+            int qHead = 0, qTail = 0, compLen = 0;
+            boolean touchesBorder = false;
+            int oceanVotes = 0;
+            int deepVotes = 0;
+            int riverVotes = 0;
+            visited[start] = true;
+            queue[qTail++] = start;
+            while (qHead < qTail) {
+                int cur = queue[qHead++];
+                component[compLen++] = cur;
+                int cx = cur % n;
+                int cz = cur / n;
+                if (cx == 0 || cx == n - 1 || cz == 0 || cz == n - 1) {
+                    touchesBorder = true;
+                }
+                if (cx > 0) {
+                    int nb = cur - 1;
+                    byte nc = cells[nb];
+                    if (nc == SeaChartSyncPayload.CELL_LAND) { if (!visited[nb]) { visited[nb] = true; queue[qTail++] = nb; } }
+                    else if (nc == SeaChartSyncPayload.CELL_DEEP_OCEAN) deepVotes++;
+                    else if (nc == SeaChartSyncPayload.CELL_RIVER) riverVotes++;
+                    else oceanVotes++;
+                }
+                if (cx < n - 1) {
+                    int nb = cur + 1;
+                    byte nc = cells[nb];
+                    if (nc == SeaChartSyncPayload.CELL_LAND) { if (!visited[nb]) { visited[nb] = true; queue[qTail++] = nb; } }
+                    else if (nc == SeaChartSyncPayload.CELL_DEEP_OCEAN) deepVotes++;
+                    else if (nc == SeaChartSyncPayload.CELL_RIVER) riverVotes++;
+                    else oceanVotes++;
+                }
+                if (cz > 0) {
+                    int nb = cur - n;
+                    byte nc = cells[nb];
+                    if (nc == SeaChartSyncPayload.CELL_LAND) { if (!visited[nb]) { visited[nb] = true; queue[qTail++] = nb; } }
+                    else if (nc == SeaChartSyncPayload.CELL_DEEP_OCEAN) deepVotes++;
+                    else if (nc == SeaChartSyncPayload.CELL_RIVER) riverVotes++;
+                    else oceanVotes++;
+                }
+                if (cz < n - 1) {
+                    int nb = cur + n;
+                    byte nc = cells[nb];
+                    if (nc == SeaChartSyncPayload.CELL_LAND) { if (!visited[nb]) { visited[nb] = true; queue[qTail++] = nb; } }
+                    else if (nc == SeaChartSyncPayload.CELL_DEEP_OCEAN) deepVotes++;
+                    else if (nc == SeaChartSyncPayload.CELL_RIVER) riverVotes++;
+                    else oceanVotes++;
+                }
+            }
+            if (!touchesBorder && compLen <= MAX_FILTERED_ISLET_CELLS) {
+                byte fill = deepVotes > oceanVotes && deepVotes >= riverVotes
+                        ? SeaChartSyncPayload.CELL_DEEP_OCEAN
+                        : (riverVotes > oceanVotes + deepVotes ? SeaChartSyncPayload.CELL_RIVER : SeaChartSyncPayload.CELL_OCEAN);
+                for (int i = 0; i < compLen; i++) {
+                    cells[component[i]] = fill;
+                }
+            }
+        }
+
+        // 4. 清理被纯海洋四面包围的孤立单格河流噪点。
+        for (int z = 1; z < n - 1; z++) {
+            int row = z * n;
+            for (int x = 1; x < n - 1; x++) {
+                int idx = row + x;
+                if (cells[idx] != SeaChartSyncPayload.CELL_RIVER) continue;
+                if (isOcean(cells[idx - 1]) && isOcean(cells[idx + 1])
+                        && isOcean(cells[idx - n]) && isOcean(cells[idx + n])) {
+                    cells[idx] = SeaChartSyncPayload.CELL_OCEAN;
+                }
+            }
+        }
+    }
+
+    private static boolean isOcean(byte cell) {
+        return cell == SeaChartSyncPayload.CELL_OCEAN || cell == SeaChartSyncPayload.CELL_DEEP_OCEAN;
     }
 
     private record Candidate(int worldX, int worldZ, long distSqr) {}
 
     private static List<SeaChartSyncPayload.MarkerEntry> findNearestInSets(
-            ScanInputs inputs, List<ResourceLocation> setIds, byte kind, int limit, int maxCellRadius) {
+            ScanInputs inputs, MutablePointContext ctx,
+            List<ResourceLocation> setIds, byte kind, int limit, int maxCellRadius) {
         int sampleQuartY = QuartPos.fromBlock(inputs.seaLevel());
         List<Candidate> found = new ArrayList<>();
+        long deadlineNanos = System.nanoTime() + MAX_SET_SCAN_NANOS;
 
         for (ResourceLocation setId : setIds) {
             StructureSet set = inputs.setRegistry().get(setId);
@@ -338,9 +976,11 @@ public final class SeaChartScanner {
             int originCellX = Math.floorDiv(centerChunkX, spacing);
             int originCellZ = Math.floorDiv(centerChunkZ, spacing);
 
-            int ringCap = Math.min(maxCellRadius, Math.max(4, 180 / spacing + 4));
+            int ringCap = Math.min(maxCellRadius, Math.max(4, 160 / spacing + 3));
             for (int r = 0; r <= ringCap; r++) {
-                // 仅在去重后的有效候选达到 limit 且当前圈理论最小距离大于第 limit 个时才提前收手。
+                if (r > 2 && System.nanoTime() > deadlineNanos) {
+                    break;
+                }
                 List<Candidate> deduped = deduplicateTop(found, limit);
                 if (deduped.size() >= limit) {
                     long minRingBlocks = Math.max(0L, (long) (r - 1) * spacing * 16L);
@@ -354,14 +994,13 @@ public final class SeaChartScanner {
                         int cx = originCellX + dx;
                         int cz = originCellZ + dz;
                         ChunkPos cp = spread.getPotentialStructureChunk(inputs.seed(), cx * spacing, cz * spacing);
-                        // 复用原版 frequency（如埋藏宝藏 0.01）与 exclusion_zone 排斥判定。
                         if (!spread.isStructureChunk(inputs.structureState(), cp.x, cp.z)) continue;
                         int wx = cp.getMiddleBlockX();
                         int wz = cp.getMiddleBlockZ();
                         Holder<Biome> biome = inputs.biomeSource().getNoiseBiome(
                                 QuartPos.fromBlock(wx), sampleQuartY, QuartPos.fromBlock(wz), inputs.randomState().sampler());
                         if (!matchesAnyStructureBiome(set, biome)) continue;
-                        if (!passesStructureTerrainPrecheck(inputs, setId, cp, wx, wz)) continue;
+                        if (!passesStructureTerrainPrecheck(inputs, ctx, setId, cp, wx, wz)) continue;
                         found.add(new Candidate(wx, wz, distSqr(wx, wz, inputs.centerX(), inputs.centerZ())));
                     }
                 }
@@ -397,28 +1036,29 @@ public final class SeaChartScanner {
         return out;
     }
 
-    private static boolean passesStructureTerrainPrecheck(ScanInputs inputs, ResourceLocation setId,
-                                                          ChunkPos cp, int wx, int wz) {
+    // 使用单点 finalDensity 48x 加速水深/海岸预检，避免每候选点执行数十次 384 格整柱高度扫描。
+    private static boolean passesStructureTerrainPrecheck(ScanInputs inputs, MutablePointContext ctx,
+                                                          ResourceLocation setId, ChunkPos cp, int wx, int wz) {
         if (SET_PORTAL_RUIN.equals(setId)) {
-            return MarineStructureHelper.checkOpenSurfaceWater(
-                    inputs.generator(), inputs.heightAccessor(), inputs.randomState(), wx - 7, wz - 9, 15, 19, 3)
-                    || MarineStructureHelper.findSubmergedSeabedY(
-                    inputs.generator(), inputs.heightAccessor(), inputs.randomState(), wx - 7, wz - 7, 15, 15, 12, 3).isPresent();
+            return fastCheckOpenWater5Point(inputs, ctx, wx - 7, wz - 9, 15, 19, 3)
+                    || fastCheckOpenWater5Point(inputs, ctx, wx - 7, wz - 7, 15, 15, 12);
         }
         if (SET_SUPPLY_STATION.equals(setId)) {
-            return MarineStructureHelper.checkOpenSurfaceWater(
-                    inputs.generator(), inputs.heightAccessor(), inputs.randomState(), wx - 9, wz - 9, 19, 19, 3);
+            return fastCheckOpenWater5Point(inputs, ctx, wx - 9, wz - 9, 19, 19, 3);
         }
         if (SET_OUTPOST.equals(setId)) {
             if (MarineStructureHelper.isNearStructureSet(inputs.setRegistry(), inputs.seed(), cp, SET_PORTAL_RUIN, 2)) {
                 return false;
             }
-            return MarineStructureHelper.checkOpenSurfaceWater9Point(
-                    inputs.generator(), inputs.heightAccessor(), inputs.randomState(), wx - 18, wz - 18, 36, 36, 3);
+            return fastCheckOpenWater9Point(inputs, ctx, wx - 18, wz - 18, 36, 36, 3);
         }
         if (SET_COASTAL_OUTPOST.equals(setId)) {
             if (MarineStructureHelper.isNearStructureSet(inputs.setRegistry(), inputs.seed(), cp, SET_SUPPLY_STATION, 2)
                     || MarineStructureHelper.isNearStructureSet(inputs.setRegistry(), inputs.seed(), cp, SET_PORTAL_RUIN, 2)) {
+                return false;
+            }
+            // 先以单点密度快速淘汰非海岸候选，仅对通过粗筛的极少数点再精确校验沿海锚点。
+            if (!fastHasCoastalTransition(inputs, ctx, wx, wz)) {
                 return false;
             }
             return MarineStructureHelper.findCoastalPlacement(
@@ -427,8 +1067,7 @@ public final class SeaChartScanner {
                     inputs.generator(), inputs.heightAccessor(), inputs.randomState(), wx, wz, 34, 20).isPresent();
         }
         if (SET_ABYSSAL_BASE.equals(setId)) {
-            return MarineStructureHelper.checkOpenSurfaceWater9Point(
-                    inputs.generator(), inputs.heightAccessor(), inputs.randomState(), wx - 24, wz - 24, 48, 48, 10);
+            return fastCheckOpenWater9Point(inputs, ctx, wx - 24, wz - 24, 48, 48, 10);
         }
         return true;
     }

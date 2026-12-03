@@ -50,6 +50,7 @@ public final class ModLog {
         RIGGING_SURVIVAL("舰装生存与设备损耗"), FACTORY_REPAIR("开发工厂装备维修"),
         BLUEPRINT_CRAFT("图纸合成"), BLUEPRINT_LOGIN("图纸登录补判"),
         DATA_CATALOG("数据包目录加载与同步"),
+        SEA_CHART("雷达海图扫描"),
         OIL_LAKE("油湖生成汇总"), SALTPETER("硝土生成汇总");
         private final String text;
         Event(String text) { this.text = text; }

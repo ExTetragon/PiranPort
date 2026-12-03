@@ -17,8 +17,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
 
-// 0.3.3 纯手持雷达海图定位仪（零全屏 GUI）：
-// 手持主/副手直接以原版藏宝图形态呈现深海战术海图；右键切缩放半径（512/1024/2048），Shift+右键切北向上/航向向上。
+// 0.3.4 纯手持雷达海图定位仪（零全屏 GUI）：
+// 手持主/副手直接以原版藏宝图形态呈现深海战术海图；右键切缩放半径（256/512/1024/2048，默认 512），Shift+右键切北向上/航向向上。
 public class SeaChartLocatorItem extends Item {
     public SeaChartLocatorItem(Properties properties) {
         super(properties);

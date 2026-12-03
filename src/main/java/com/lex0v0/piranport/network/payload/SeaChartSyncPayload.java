@@ -11,7 +11,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 
-// 0.3.3 服务端 -> 客户端海图雷达快照载荷：携带 64x64 零加载海陆位掩码（512 字节）及 7 类海上遗迹世界坐标。
+// 0.3.4 服务端 -> 客户端海图雷达快照载荷：携带 128x128 零加载 2-bit 地形格（4096 字节：海洋/陆地/真实河流/深海）及 7 类海上遗迹世界坐标。
 public record SeaChartSyncPayload(
         String dimensionId,
         int centerX,
@@ -20,8 +20,14 @@ public record SeaChartSyncPayload(
         byte[] landBitmask,
         List<MarkerEntry> markers
 ) implements CustomPacketPayload {
-    public static final int GRID_SIZE = 64;
-    public static final int BITMASK_BYTES = (GRID_SIZE * GRID_SIZE) / 8; // 512 bytes
+    public static final int GRID_SIZE = 128;
+    public static final int CELL_BITS = 2;
+    public static final int BITMASK_BYTES = (GRID_SIZE * GRID_SIZE * CELL_BITS) / 8; // 4096 bytes
+
+    public static final byte CELL_OCEAN = 0;
+    public static final byte CELL_LAND = 1;
+    public static final byte CELL_RIVER = 2;
+    public static final byte CELL_DEEP_OCEAN = 3;
 
     public static final byte KIND_PORTAL_RUIN = 0;
     public static final byte KIND_SUPPLY_STATION = 1;
@@ -53,7 +59,8 @@ public record SeaChartSyncPayload(
             int cx = ByteBufCodecs.VAR_INT.decode(buf);
             int cz = ByteBufCodecs.VAR_INT.decode(buf);
             int scale = ByteBufCodecs.VAR_INT.decode(buf);
-            if (scale != SeaChartSettings.SCALE_512
+            if (scale != SeaChartSettings.SCALE_256
+                    && scale != SeaChartSettings.SCALE_512
                     && scale != SeaChartSettings.SCALE_1024
                     && scale != SeaChartSettings.SCALE_2048) {
                 throw new DecoderException("Invalid sea chart scale: " + scale);
@@ -99,16 +106,41 @@ public record SeaChartSyncPayload(
         }
     };
 
+    public static byte[] packTerrainCells(byte[] cells) {
+        byte[] packed = new byte[BITMASK_BYTES];
+        int total = Math.min(cells.length, GRID_SIZE * GRID_SIZE);
+        for (int idx = 0; idx < total; idx++) {
+            int val = cells[idx] & 3;
+            if (val != 0) {
+                packed[idx >> 2] |= (byte) (val << ((idx & 3) << 1));
+            }
+        }
+        return packed;
+    }
+
     public boolean isCellInBounds(int gx, int gz) {
         return gx >= 0 && gx < GRID_SIZE && gz >= 0 && gz < GRID_SIZE && landBitmask.length >= BITMASK_BYTES;
     }
 
-    public boolean isLandAtCell(int gx, int gz) {
+    public byte cellAt(int gx, int gz) {
         if (!isCellInBounds(gx, gz)) {
-            return false;
+            return CELL_OCEAN;
         }
-        int bit = gz * GRID_SIZE + gx;
-        return ((landBitmask[bit >> 3] >> (bit & 7)) & 1) != 0;
+        int idx = gz * GRID_SIZE + gx;
+        return (byte) ((landBitmask[idx >> 2] >> ((idx & 3) << 1)) & 3);
+    }
+
+    public boolean isLandAtCell(int gx, int gz) {
+        return cellAt(gx, gz) == CELL_LAND;
+    }
+
+    public boolean isRiverAtCell(int gx, int gz) {
+        return cellAt(gx, gz) == CELL_RIVER;
+    }
+
+    public boolean isOceanAtCell(int gx, int gz) {
+        byte cell = cellAt(gx, gz);
+        return cell == CELL_OCEAN || cell == CELL_DEEP_OCEAN;
     }
 
     @Override

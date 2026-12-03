@@ -11,6 +11,7 @@ import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -29,8 +30,9 @@ import net.neoforged.neoforge.client.event.RenderHandEvent;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 
-// 0.3.3 纯手持雷达海图第一人称渲染器（零 Mixin、零 GUI 弹窗）：
-// 仿原版藏宝图手持姿态，绘制 128x128 深海暗底 + 亮青海陆边界线 + 居中多层雷达玩家标点 + 7 色遗迹像素图标与边缘圆点。
+// 0.3.4 纯手持雷达海图第一人称渲染器（零 Mixin、零 GUI 弹窗）：
+// 底图使用 128x128 2-bit 海陆/河流/深海地形纹理 + 低对比 alpha 混合雷达测距圈；
+// 玩家方向指针、指北标与 7 类遗迹图标全部脱离底图，仿原版 MapRenderer 使用独立 16x16 高清图集悬浮渲染。
 @EventBusSubscriber(modid = PiranPort.MODID, value = Dist.CLIENT)
 public final class SeaChartHandRenderer {
     private static final int TEX_SIZE = 128;
@@ -39,31 +41,35 @@ public final class SeaChartHandRenderer {
     private static final int MAP_SPAN = MAP_MAX - MAP_MIN + 1; // 116 px
     private static final int MAP_CENTER = 64;
 
+    private static final ResourceLocation ICON_ATLAS =
+            ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "textures/gui/sea_chart_icons.png");
+    private static final float ATLAS_COLS = 8.0F;
+    private static final float ATLAS_ROWS = 4.0F;
+
+    private static final float SIZE_PLAYER_ARROW = 0.063F;
+    private static final float SIZE_NORTH_BADGE = 0.056F;
+    private static final float SIZE_RELIC_ICON = 0.065F;
+    private static final float SIZE_OFFMAP_PIP = 0.051F;
+
     // NativeImage.setPixelRGBA 使用 ABGR 小端序（0xAABBGGRR）。
     private static int abgr(int a, int r, int g, int b) {
         return ((a & 0xFF) << 24) | ((b & 0xFF) << 16) | ((g & 0xFF) << 8) | (r & 0xFF);
     }
 
-    private static final int COL_FRAME_OUTER = abgr(255, 22, 30, 44);
+    private static final int COL_FRAME_OUTER = abgr(255, 20, 28, 42);
     private static final int COL_FRAME_BEVEL = abgr(255, 58, 78, 102);
     private static final int COL_FRAME_RIVET = abgr(255, 118, 152, 186);
-    private static final int COL_SEA = abgr(255, 11, 26, 43);          // #0B1A2B
-    private static final int COL_LAND = abgr(255, 31, 53, 75);         // #1F354B
-    private static final int COL_COAST = abgr(255, 124, 199, 232);     // #7CC7E8
-    private static final int COL_RING = abgr(255, 34, 88, 116);
-    private static final int COL_AXIS = abgr(255, 24, 58, 80);
-    private static final int COL_PLAYER_RING = abgr(255, 90, 235, 248);
-    private static final int COL_PLAYER_CORE = abgr(255, 242, 252, 255);
-    private static final int COL_SHADOW = abgr(255, 8, 14, 24);
+    private static final int COL_DEEP_SEA = abgr(255, 7, 16, 28);       // #07101C 深海（最暗深海军蓝）
+    private static final int COL_SEA = abgr(255, 12, 28, 46);           // #0C1C2E 浅海/海湾
+    private static final int COL_RIVER = abgr(255, 17, 40, 62);         // #11283E 河道（深水域蓝，与陆地拉开明度差）
+    private static final int COL_LAND = abgr(255, 56, 78, 98);          // #384E62 陆地（冷灰钢蓝，清晰高于所有水域）
+    private static final int COL_COAST = abgr(255, 134, 212, 245);      // #86D4F5 海洋/海湾海岸线
+    private static final int COL_RIVER_BANK = abgr(255, 106, 184, 220); // #6AB8DC 河岸封口边线（与海岸线无缝衔接）
 
-    // 7 类海上遗迹辨识色
-    private static final int COL_PORTAL = abgr(255, 56, 232, 245);     // 青色菱形
-    private static final int COL_SUPPLY = abgr(255, 244, 218, 76);     // 明黄箱标
-    private static final int COL_OUTPOST = abgr(255, 246, 138, 46);    // 橙色十字跑道
-    private static final int COL_BASE = abgr(255, 236, 52, 118);       // 红紫要塞
-    private static final int COL_SHIPWRECK = abgr(255, 214, 194, 156); // 浅米沉船
-    private static final int COL_TREASURE = abgr(255, 242, 184, 48);   // 金色 X
-    private static final int COL_MONUMENT = abgr(255, 57, 196, 155);   // 海绿神殿
+    // 雷达测距圈与十字轴线改用柔和 alpha 叠加色（RGB），不与玩家指针或海岸线争抢视线。
+    private static final int RING_R = 78, RING_G = 124, RING_B = 156;
+    private static final float RING_ALPHA = 0.24F;
+    private static final float AXIS_ALPHA = 0.14F;
 
     private record RedrawKey(long snapRevision, String dimId, int scaleBlocks, boolean headingUp,
                              int quantX, int quantZ, int quantYaw) {}
@@ -76,6 +82,7 @@ public final class SeaChartHandRenderer {
 
     private static final HandTextureSlot MAIN_HAND_SLOT = new HandTextureSlot();
     private static final HandTextureSlot OFF_HAND_SLOT = new HandTextureSlot();
+    // -1 = 越界未知, 0 = 海洋, 1 = 陆地, 2 = 河流, 3 = 深海
     private static final byte[] CELL_STATE_BUF = new byte[MAP_SPAN * MAP_SPAN];
 
     private SeaChartHandRenderer() {}
@@ -98,12 +105,14 @@ public final class SeaChartHandRenderer {
         ItemStack stack = event.getItemStack();
         if (!stack.is(ModItems.SEA_CHART_LOCATOR.get())) return;
 
-        // 取消原版平面物品绘制，改为第一人称手持战术海图平面（仿原版藏宝图姿态）。
+        // 取消原版平面物品绘制，改为第一人称手持战术海图平面（仿原版藏宝图姿态与分层悬浮图标）。
         event.setCanceled(true);
         SeaChartSettings settings = SeaChartLocatorItem.getSettings(stack);
         boolean isMainHand = event.getHand() == InteractionHand.MAIN_HAND;
         HandTextureSlot slot = isMainHand ? MAIN_HAND_SLOT : OFF_HAND_SLOT;
-        updateChartTextureIfNeeded(mc, player, settings, slot, isMainHand ? "main" : "off");
+        String dimId = player.level().dimension().location().toString();
+        SeaChartSyncPayload snap = SeaChartClientState.latestForDimension(dimId);
+        updateChartTextureIfNeeded(mc, player, dimId, settings, snap, slot, isMainHand ? "main" : "off");
         if (slot.textureId == null) return;
 
         HumanoidArm arm = isMainHand ? player.getMainArm() : player.getMainArm().getOpposite();
@@ -112,6 +121,7 @@ public final class SeaChartHandRenderer {
         PoseStack poseStack = event.getPoseStack();
         MultiBufferSource buffer = event.getMultiBufferSource();
         int packedLight = event.getPackedLight();
+        int chartLight = Math.max(packedLight, 0x00E000E0);
 
         poseStack.pushPose();
         try {
@@ -139,28 +149,115 @@ public final class SeaChartHandRenderer {
                 poseStack.translate(-0.5F, -0.5F, 0.0F);
             }
 
-            RenderType renderType = RenderType.text(slot.textureId);
-            VertexConsumer vc = buffer.getBuffer(renderType);
+            // 1. 底层 128x128 地形底图与低对比测距圈（z = 0）
+            VertexConsumer baseVc = buffer.getBuffer(RenderType.text(slot.textureId));
             Matrix4f mat = poseStack.last().pose();
-            // 全亮战术屏幕（逆时针 CCW 朝向镜头 +Z 渲染，防止背面剔除隐形）。
-            int chartLight = Math.max(packedLight, 0x00D000D0);
-            vc.addVertex(mat, 0.0F, 0.0F, 0.0F).setColor(255, 255, 255, 255).setUv(0.0F, 1.0F).setLight(chartLight);
-            vc.addVertex(mat, 1.0F, 0.0F, 0.0F).setColor(255, 255, 255, 255).setUv(1.0F, 1.0F).setLight(chartLight);
-            vc.addVertex(mat, 1.0F, 1.0F, 0.0F).setColor(255, 255, 255, 255).setUv(1.0F, 0.0F).setLight(chartLight);
-            vc.addVertex(mat, 0.0F, 1.0F, 0.0F).setColor(255, 255, 255, 255).setUv(0.0F, 0.0F).setLight(chartLight);
+            baseVc.addVertex(mat, 0.0F, 0.0F, 0.0F).setColor(255, 255, 255, 255).setUv(0.0F, 1.0F).setLight(chartLight);
+            baseVc.addVertex(mat, 1.0F, 0.0F, 0.0F).setColor(255, 255, 255, 255).setUv(1.0F, 1.0F).setLight(chartLight);
+            baseVc.addVertex(mat, 1.0F, 1.0F, 0.0F).setColor(255, 255, 255, 255).setUv(1.0F, 0.0F).setLight(chartLight);
+            baseVc.addVertex(mat, 0.0F, 1.0F, 0.0F).setColor(255, 255, 255, 255).setUv(0.0F, 0.0F).setLight(chartLight);
+
+            // 2. 独立高清悬浮图标层（z > 0，仿原版 MapRenderer 分层渲染，亚像素精确坐标与平滑旋转）
+            renderFloatingIcons(poseStack, buffer, player, settings, snap, chartLight);
         } finally {
             poseStack.popPose();
         }
     }
 
-    private static void updateChartTextureIfNeeded(Minecraft mc, AbstractClientPlayer player,
-                                                   SeaChartSettings settings, HandTextureSlot slot, String suffix) {
-        String dimId = player.level().dimension().location().toString();
-        SeaChartSyncPayload snap = SeaChartClientState.latestForDimension(dimId);
+    private static void renderFloatingIcons(PoseStack poseStack, MultiBufferSource buffer,
+                                            AbstractClientPlayer player, SeaChartSettings settings,
+                                            @Nullable SeaChartSyncPayload snap, int chartLight) {
+        VertexConsumer iconVc = buffer.getBuffer(RenderType.text(ICON_ATLAS));
+
+        double playerX = player.getX();
+        double playerZ = player.getZ();
+        float yawDeg = player.getYRot();
+        double yawRad = Math.toRadians(yawDeg);
+        boolean headingUp = settings.headingUp();
+        double rotAngle = headingUp ? (Math.PI - yawRad) : 0.0;
+        double cosA = Math.cos(rotAngle);
+        double sinA = Math.sin(rotAngle);
+        double blocksPerPx = (settings.scaleBlocks() * 2.0) / MAP_SPAN;
+
+        // 2a. 指北标 'N'（悬浮在外圈正北方向，不随图旋转倒置）
+        double nxPx = Mth.clamp(MAP_CENTER + 53.5 * sinA, MAP_MIN + 3.5, MAP_MAX - 3.5);
+        double nyPx = Mth.clamp(MAP_CENTER - 53.5 * cosA, MAP_MIN + 3.5, MAP_MAX - 3.5);
+        drawFloatingSprite(poseStack, iconVc, nxPx, nyPx, 0.0020F, SIZE_NORTH_BADGE, 0.0F, 1, 0, chartLight);
+
+        // 2b. 7 类海上遗迹高清图标与图外边缘指示点（先画图外圆点，再画原版遗迹，最后画本模组遗迹，避免高价值遗迹被遮挡）
+        if (snap != null) {
+            List<SeaChartSyncPayload.MarkerEntry> markers = snap.markers();
+            float offMapZ = 0.0030F;
+            float inMapVanillaZ = 0.0055F;
+            float inMapModZ = 0.0085F;
+
+            for (SeaChartSyncPayload.MarkerEntry m : markers) {
+                double dx = m.worldX() - playerX;
+                double dz = m.worldZ() - playerZ;
+                double rx = dx * cosA - dz * sinA;
+                double rz = dx * sinA + dz * cosA;
+                double pxF = MAP_CENTER + rx / blocksPerPx;
+                double pyF = MAP_CENTER + rz / blocksPerPx;
+
+                int colIdx = Mth.clamp(m.kind(), 0, 6);
+                boolean inside = pxF >= MAP_MIN + 3.0 && pxF <= MAP_MAX - 3.0
+                        && pyF >= MAP_MIN + 3.0 && pyF <= MAP_MAX - 3.0;
+                if (inside) {
+                    boolean isModRelic = m.kind() <= SeaChartSyncPayload.KIND_ABYSSAL_BASE;
+                    float z = isModRelic ? inMapModZ : inMapVanillaZ;
+                    if (isModRelic) inMapModZ += 0.00035F;
+                    else inMapVanillaZ += 0.00035F;
+                    drawFloatingSprite(poseStack, iconVc, pxF, pyF, z, SIZE_RELIC_ICON, 0.0F, colIdx, 1, chartLight);
+                } else {
+                    double vx = pxF - MAP_CENTER;
+                    double vy = pyF - MAP_CENTER;
+                    double maxComp = Math.max(Math.abs(vx), Math.abs(vy));
+                    double halfLimit = (MAP_SPAN * 0.5) - 2.2;
+                    double ex = MAP_CENTER + (vx / Math.max(1.0E-4, maxComp)) * halfLimit;
+                    double ey = MAP_CENTER + (vy / Math.max(1.0E-4, maxComp)) * halfLimit;
+                    drawFloatingSprite(poseStack, iconVc, ex, ey, offMapZ, SIZE_OFFMAP_PIP, 0.0F, colIdx, 2, chartLight);
+                    offMapZ += 0.00025F;
+                }
+            }
+        }
+
+        // 2c. 最顶层玩家高清方向指针（白底深边，360° 浮点平滑旋转，无碍眼蓝环）
+        float arrowRotDeg = headingUp ? 0.0F : (180.0F - yawDeg);
+        drawFloatingSprite(poseStack, iconVc, MAP_CENTER, MAP_CENTER, 0.0140F, SIZE_PLAYER_ARROW, arrowRotDeg, 0, 0, chartLight);
+    }
+
+    private static void drawFloatingSprite(PoseStack poseStack, VertexConsumer vc,
+                                           double pxF, double pyF, float z, float size, float rotDeg,
+                                           int col, int row, int light) {
+        float qx = (float) (pxF / TEX_SIZE);
+        float qy = (float) (1.0 - (pyF / TEX_SIZE));
+        float half = size * 0.5F;
+        float u0 = col / ATLAS_COLS;
+        float u1 = (col + 1) / ATLAS_COLS;
+        float v0 = row / ATLAS_ROWS;
+        float v1 = (row + 1) / ATLAS_ROWS;
+
+        poseStack.pushPose();
+        poseStack.translate(qx, qy, z);
+        if (rotDeg != 0.0F) {
+            poseStack.mulPose(Axis.ZP.rotationDegrees(rotDeg));
+        }
+        Matrix4f m = poseStack.last().pose();
+        vc.addVertex(m, -half, -half, 0.0F).setColor(255, 255, 255, 255).setUv(u0, v1).setLight(light);
+        vc.addVertex(m, half, -half, 0.0F).setColor(255, 255, 255, 255).setUv(u1, v1).setLight(light);
+        vc.addVertex(m, half, half, 0.0F).setColor(255, 255, 255, 255).setUv(u1, v0).setLight(light);
+        vc.addVertex(m, -half, half, 0.0F).setColor(255, 255, 255, 255).setUv(u0, v0).setLight(light);
+        poseStack.popPose();
+    }
+
+    private static void updateChartTextureIfNeeded(Minecraft mc, AbstractClientPlayer player, String dimId,
+                                                   SeaChartSettings settings, @Nullable SeaChartSyncPayload snap,
+                                                   HandTextureSlot slot, String suffix) {
         int quantPos = Math.max(1, settings.scaleBlocks() / 128);
         int qX = Mth.floor(player.getX() / quantPos);
         int qZ = Mth.floor(player.getZ() / quantPos);
-        int qYaw = Math.floorMod(Math.round(player.getYRot() / 2.0F), 180);
+        // 北向上模式下底图不随视角旋转，原地转头无需重绘底图或上传纹理，仅由悬浮玩家箭头每帧平滑旋转。
+        int qYaw = settings.headingUp() ? Math.floorMod(Math.round(player.getYRot() / 2.0F), 180) : 0;
         RedrawKey key = new RedrawKey(SeaChartClientState.revision(), dimId, settings.scaleBlocks(), settings.headingUp(), qX, qZ, qYaw);
 
         if (slot.texture != null && key.equals(slot.lastKey)) {
@@ -175,12 +272,12 @@ public final class SeaChartHandRenderer {
         NativeImage img = slot.texture.getPixels();
         if (img == null) return;
 
-        renderRadarBitmap(img, player, settings, snap);
+        renderTerrainBaseBitmap(img, player, settings, snap);
         slot.texture.upload();
     }
 
-    private static void renderRadarBitmap(NativeImage img, AbstractClientPlayer player,
-                                          SeaChartSettings settings, @Nullable SeaChartSyncPayload snap) {
+    private static void renderTerrainBaseBitmap(NativeImage img, AbstractClientPlayer player,
+                                                SeaChartSettings settings, @Nullable SeaChartSyncPayload snap) {
         // 1. 外框与深海暗底
         for (int y = 0; y < TEX_SIZE; y++) {
             for (int x = 0; x < TEX_SIZE; x++) {
@@ -206,19 +303,15 @@ public final class SeaChartHandRenderer {
 
         double playerX = player.getX();
         double playerZ = player.getZ();
-        // MC 中 yRot=0 朝南(+Z), 90 朝西(-X), 180 朝北(-Z), -90 朝东(+X)
         double yawRad = Math.toRadians(player.getYRot());
-        boolean headingUp = settings.headingUp();
-        // 将世界偏移 (dx, dz) 映射到屏幕 (sx, sy)，屏幕 +X 为右，+Y 为下（北向上时 +X=+W_X, +Y=+W_Z）。
-        double rotAngle = headingUp ? (Math.PI - yawRad) : 0.0;
+        double rotAngle = settings.headingUp() ? (Math.PI - yawRad) : 0.0;
         double cosA = Math.cos(rotAngle);
         double sinA = Math.sin(rotAngle);
-        double scaleBlocks = settings.scaleBlocks();
-        double blocksPerPx = (scaleBlocks * 2.0) / MAP_SPAN;
+        double blocksPerPx = (settings.scaleBlocks() * 2.0) / MAP_SPAN;
 
-        // 2. 绘制陆地与 1px 浅青海陆边界线（复用静态 1D 缓冲区分越界未知区 -1 与已知海域 0，避免航向旋转角部出现假海岸）
+        // 2. 绘制 128x128 2-bit 海陆/深海/河流底图，并仅对「陆地邻接海洋/深海」绘制 1px 亮青海岸线（河流不加高亮描边）
         if (snap != null) {
-            byte[] cellState = CELL_STATE_BUF; // -1 = 越界未知, 0 = 海域, 1 = 陆地
+            byte[] cellState = CELL_STATE_BUF;
             double snapStep = (snap.scaleBlocks() * 2.0) / SeaChartSyncPayload.GRID_SIZE;
             double snapOriginX = snap.centerX() - snap.scaleBlocks();
             double snapOriginZ = snap.centerZ() - snap.scaleBlocks();
@@ -228,235 +321,75 @@ public final class SeaChartHandRenderer {
                 int rowOff = py * MAP_SPAN;
                 for (int px = 0; px < MAP_SPAN; px++) {
                     double sx = (px + MAP_MIN - MAP_CENTER) * blocksPerPx;
-                    // 逆旋转回世界偏移
                     double wx = playerX + sx * cosA + sy * sinA;
                     double wz = playerZ - sx * sinA + sy * cosA;
                     int gx = Mth.floor((wx - snapOriginX) / snapStep);
                     int gz = Mth.floor((wz - snapOriginZ) / snapStep);
                     if (!snap.isCellInBounds(gx, gz)) {
                         cellState[rowOff + px] = -1;
-                    } else if (snap.isLandAtCell(gx, gz)) {
-                        cellState[rowOff + px] = 1;
-                        img.setPixelRGBA(px + MAP_MIN, py + MAP_MIN, COL_LAND);
                     } else {
-                        cellState[rowOff + px] = 0;
+                        byte c = snap.cellAt(gx, gz);
+                        cellState[rowOff + px] = c;
+                        int col = switch (c) {
+                            case SeaChartSyncPayload.CELL_LAND -> COL_LAND;
+                            case SeaChartSyncPayload.CELL_RIVER -> COL_RIVER;
+                            case SeaChartSyncPayload.CELL_DEEP_OCEAN -> COL_DEEP_SEA;
+                            default -> COL_SEA;
+                        };
+                        img.setPixelRGBA(px + MAP_MIN, py + MAP_MIN, col);
                     }
                 }
             }
-            // 海岸轮廓描边：仅当陆地像素(1)四邻存在已知海域像素(0)时描浅青边界线 (#7CC7E8)，越界区(-1)绝不误画假海岸。
+            // 在所有「陆地(1) 邻接 已知水域(海洋0/深海3/河流2)」处完整封口描 1px 边线（越界 -1 不描边）：
+            // 邻海用亮青海岸线，邻河用柔和青蓝河岸线，确保海湾与河口无缝衔接且绝不断口。
             for (int py = 0; py < MAP_SPAN; py++) {
                 int rowOff = py * MAP_SPAN;
                 for (int px = 0; px < MAP_SPAN; px++) {
-                    if (cellState[rowOff + px] != 1) continue;
-                    boolean edge = (px > 0 && cellState[rowOff + px - 1] == 0)
-                            || (px < MAP_SPAN - 1 && cellState[rowOff + px + 1] == 0)
-                            || (py > 0 && cellState[rowOff - MAP_SPAN + px] == 0)
-                            || (py < MAP_SPAN - 1 && cellState[rowOff + MAP_SPAN + px] == 0);
-                    if (edge) {
+                    if (cellState[rowOff + px] != SeaChartSyncPayload.CELL_LAND) continue;
+                    byte left = px > 0 ? cellState[rowOff + px - 1] : -1;
+                    byte right = px < MAP_SPAN - 1 ? cellState[rowOff + px + 1] : -1;
+                    byte up = py > 0 ? cellState[rowOff - MAP_SPAN + px] : -1;
+                    byte down = py < MAP_SPAN - 1 ? cellState[rowOff + MAP_SPAN + px] : -1;
+                    boolean touchesOcean = isOceanState(left) || isOceanState(right) || isOceanState(up) || isOceanState(down);
+                    if (touchesOcean) {
                         img.setPixelRGBA(px + MAP_MIN, py + MAP_MIN, COL_COAST);
+                    } else if (left == SeaChartSyncPayload.CELL_RIVER || right == SeaChartSyncPayload.CELL_RIVER
+                            || up == SeaChartSyncPayload.CELL_RIVER || down == SeaChartSyncPayload.CELL_RIVER) {
+                        img.setPixelRGBA(px + MAP_MIN, py + MAP_MIN, COL_RIVER_BANK);
                     }
                 }
             }
         }
 
-        // 3. 极细同心雷达测距圈（3 圈）与淡色十字线
+        // 3. 克制的低对比 alpha 混合雷达测距圈（3 圈）与淡色虚线十字轴（无中心干扰蓝环）
         for (int i = MAP_MIN; i <= MAP_MAX; i++) {
             if ((i & 1) == 0) {
-                blendSoft(img, i, MAP_CENTER, COL_AXIS);
-                blendSoft(img, MAP_CENTER, i, COL_AXIS);
+                blendAlpha(img, i, MAP_CENTER, RING_R, RING_G, RING_B, AXIS_ALPHA);
+                blendAlpha(img, MAP_CENTER, i, RING_R, RING_G, RING_B, AXIS_ALPHA);
             }
         }
-        drawCircle(img, MAP_CENTER, MAP_CENTER, 18, COL_RING);
-        drawCircle(img, MAP_CENTER, MAP_CENTER, 36, COL_RING);
-        drawCircle(img, MAP_CENTER, MAP_CENTER, 54, COL_RING);
-
-        // 4. 7 类海上遗迹彩色图标 + 超出图框时边缘吸附圆点
-        if (snap != null) {
-            for (SeaChartSyncPayload.MarkerEntry m : snap.markers()) {
-                double dx = m.worldX() - playerX;
-                double dz = m.worldZ() - playerZ;
-                double rx = dx * cosA - dz * sinA;
-                double rz = dx * sinA + dz * cosA;
-                double pxF = MAP_CENTER + rx / blocksPerPx;
-                double pyF = MAP_CENTER + rz / blocksPerPx;
-
-                int color = markerColor(m.kind());
-                boolean inside = pxF >= MAP_MIN + 4 && pxF <= MAP_MAX - 4
-                        && pyF >= MAP_MIN + 4 && pyF <= MAP_MAX - 4;
-                if (inside) {
-                    drawInMapIcon(img, Mth.floor(pxF), Mth.floor(pyF), m.kind(), color);
-                } else {
-                    // 类似原版藏宝图：图外遗迹沿方向钳位到边框内沿并绘制亮色圆点。
-                    double vx = pxF - MAP_CENTER;
-                    double vy = pyF - MAP_CENTER;
-                    double maxComp = Math.max(Math.abs(vx), Math.abs(vy));
-                    double halfLimit = (MAP_SPAN * 0.5) - 3.5;
-                    int ex = MAP_CENTER + (int) Math.round((vx / Math.max(1.0E-4, maxComp)) * halfLimit);
-                    int ey = MAP_CENTER + (int) Math.round((vy / Math.max(1.0E-4, maxComp)) * halfLimit);
-                    drawOffMapDot(img, ex, ey, color);
-                }
-            }
-        }
-
-        // 5. 始终居中的多层雷达玩家标点 + 朝向指示尖头
-        drawCircle(img, MAP_CENTER, MAP_CENTER, 7, COL_PLAYER_RING);
-        drawCircle(img, MAP_CENTER, MAP_CENTER, 4, COL_PLAYER_RING);
-        // 箭头朝向（北向上时指向玩家实时航向；航向向上时恒朝正上方）
-        double arrowAngle = headingUp ? -Math.PI * 0.5 : (yawRad + Math.PI * 0.5);
-        double ax = Math.cos(arrowAngle);
-        double ay = Math.sin(arrowAngle);
-        for (int step = 0; step <= 6; step++) {
-            int ix = MAP_CENTER + (int) Math.round(ax * step);
-            int iy = MAP_CENTER + (int) Math.round(ay * step);
-            setSafe(img, ix, iy, COL_PLAYER_CORE);
-        }
-        // 箭头两翼
-        double lx = Math.cos(arrowAngle + 2.45);
-        double ly = Math.sin(arrowAngle + 2.45);
-        double rx2 = Math.cos(arrowAngle - 2.45);
-        double ry2 = Math.sin(arrowAngle - 2.45);
-        for (int step = 1; step <= 3; step++) {
-            setSafe(img, MAP_CENTER + (int) Math.round(ax * 5 + lx * step), MAP_CENTER + (int) Math.round(ay * 5 + ly * step), COL_PLAYER_CORE);
-            setSafe(img, MAP_CENTER + (int) Math.round(ax * 5 + rx2 * step), MAP_CENTER + (int) Math.round(ay * 5 + ry2 * step), COL_PLAYER_CORE);
-        }
-        // 玩家中心亮核
-        for (int oy = -1; oy <= 1; oy++) {
-            for (int ox = -1; ox <= 1; ox++) {
-                setSafe(img, MAP_CENTER + ox, MAP_CENTER + oy, COL_PLAYER_CORE);
-            }
-        }
-
-        // 6. 顶部指北标（北向上画在顶部中央；航向向上沿北方向画在外圈边缘）
-        double northScreenAngle = headingUp ? (-Math.PI * 0.5 + (Math.PI - yawRad)) : (-Math.PI * 0.5);
-        int nx = MAP_CENTER + (int) Math.round(Math.cos(northScreenAngle) * 51.0);
-        int ny = MAP_CENTER + (int) Math.round(Math.sin(northScreenAngle) * 51.0);
-        drawTinyN(img, Mth.clamp(nx, MAP_MIN + 3, MAP_MAX - 3), Mth.clamp(ny, MAP_MIN + 3, MAP_MAX - 3));
+        drawCircle(img, MAP_CENTER, MAP_CENTER, 19, RING_ALPHA);
+        drawCircle(img, MAP_CENTER, MAP_CENTER, 38, RING_ALPHA);
+        drawCircle(img, MAP_CENTER, MAP_CENTER, 56, RING_ALPHA);
     }
 
-    private static int markerColor(byte kind) {
-        return switch (kind) {
-            case SeaChartSyncPayload.KIND_PORTAL_RUIN -> COL_PORTAL;
-            case SeaChartSyncPayload.KIND_SUPPLY_STATION -> COL_SUPPLY;
-            case SeaChartSyncPayload.KIND_OUTPOST -> COL_OUTPOST;
-            case SeaChartSyncPayload.KIND_ABYSSAL_BASE -> COL_BASE;
-            case SeaChartSyncPayload.KIND_SHIPWRECK -> COL_SHIPWRECK;
-            case SeaChartSyncPayload.KIND_BURIED_TREASURE -> COL_TREASURE;
-            default -> COL_MONUMENT;
-        };
+    private static boolean isOceanState(byte state) {
+        return state == SeaChartSyncPayload.CELL_OCEAN || state == SeaChartSyncPayload.CELL_DEEP_OCEAN;
     }
 
-    private static void drawOffMapDot(NativeImage img, int cx, int cy, int col) {
-        for (int dy = -2; dy <= 2; dy++) {
-            for (int dx = -2; dx <= 2; dx++) {
-                int d2 = dx * dx + dy * dy;
-                if (d2 <= 2) {
-                    setSafe(img, cx + dx, cy + dy, col);
-                } else if (d2 <= 5) {
-                    setSafe(img, cx + dx, cy + dy, COL_SHADOW);
-                }
-            }
-        }
-    }
-
-    private static void drawInMapIcon(NativeImage img, int cx, int cy, byte kind, int col) {
-        // 先画 1px 暗影底垫增强对比度
-        for (int dy = -3; dy <= 3; dy++) {
-            for (int dx = -3; dx <= 3; dx++) {
-                if (Math.abs(dx) + Math.abs(dy) <= 4) {
-                    setSafe(img, cx + dx, cy + dy, COL_SHADOW);
-                }
-            }
-        }
-        switch (kind) {
-            case SeaChartSyncPayload.KIND_PORTAL_RUIN -> {
-                // 青色菱形传送门徽记
-                for (int dy = -3; dy <= 3; dy++) {
-                    for (int dx = -3; dx <= 3; dx++) {
-                        int m = Math.abs(dx) + Math.abs(dy);
-                        if (m == 2 || m == 3) setSafe(img, cx + dx, cy + dy, col);
-                        else if (m == 0) setSafe(img, cx + dx, cy + dy, COL_PLAYER_CORE);
-                    }
-                }
-            }
-            case SeaChartSyncPayload.KIND_SUPPLY_STATION -> {
-                // 明黄色补给箱方块
-                for (int dy = -2; dy <= 2; dy++) {
-                    for (int dx = -2; dx <= 2; dx++) {
-                        boolean border = Math.abs(dx) == 2 || Math.abs(dy) == 2 || dx == 0;
-                        setSafe(img, cx + dx, cy + dy, border ? col : COL_SHADOW);
-                    }
-                }
-            }
-            case SeaChartSyncPayload.KIND_OUTPOST -> {
-                // 橙色双跑道十字星
-                for (int i = -3; i <= 3; i++) {
-                    setSafe(img, cx + i, cy, col);
-                    setSafe(img, cx, cy + i, col);
-                }
-                setSafe(img, cx - 1, cy - 1, col);
-                setSafe(img, cx + 1, cy + 1, col);
-            }
-            case SeaChartSyncPayload.KIND_ABYSSAL_BASE -> {
-                // 红紫色重型要塞堡垒（3x3 主体 + 四角堡垒尖端）
-                for (int dy = -2; dy <= 2; dy++) {
-                    for (int dx = -2; dx <= 2; dx++) {
-                        setSafe(img, cx + dx, cy + dy, col);
-                    }
-                }
-                setSafe(img, cx - 3, cy - 3, col);
-                setSafe(img, cx + 3, cy - 3, col);
-                setSafe(img, cx - 3, cy + 3, col);
-                setSafe(img, cx + 3, cy + 3, col);
-                setSafe(img, cx, cy, COL_PLAYER_CORE);
-            }
-            case SeaChartSyncPayload.KIND_BURIED_TREASURE -> {
-                // 原版藏宝图同款金色 X
-                for (int i = -2; i <= 2; i++) {
-                    setSafe(img, cx + i, cy + i, col);
-                    setSafe(img, cx + i, cy - i, col);
-                }
-            }
-            case SeaChartSyncPayload.KIND_SHIPWRECK -> {
-                // 浅米色沉船船体 + 桅杆
-                for (int dx = -2; dx <= 2; dx++) setSafe(img, cx + dx, cy + 1, col);
-                for (int dx = -1; dx <= 1; dx++) setSafe(img, cx + dx, cy + 2, col);
-                for (int dy = -2; dy <= 0; dy++) setSafe(img, cx, cy + dy, col);
-                setSafe(img, cx + 1, cy - 1, col);
-            }
-            default -> {
-                // 海绿色海底神殿三角尖顶
-                for (int dx = -2; dx <= 2; dx++) setSafe(img, cx + dx, cy + 1, col);
-                for (int dx = -1; dx <= 1; dx++) setSafe(img, cx + dx, cy, col);
-                setSafe(img, cx, cy - 2, col);
-                setSafe(img, cx, cy - 1, col);
-            }
-        }
-    }
-
-    private static void drawTinyN(NativeImage img, int cx, int cy) {
-        // 3x5 迷你像素字母 N
-        int c = COL_COAST;
-        for (int dy = -2; dy <= 2; dy++) {
-            setSafe(img, cx - 1, cy + dy, c);
-            setSafe(img, cx + 1, cy + dy, c);
-        }
-        setSafe(img, cx, cy - 1, c);
-        setSafe(img, cx, cy, c);
-    }
-
-    private static void drawCircle(NativeImage img, int cx, int cy, int r, int col) {
+    private static void drawCircle(NativeImage img, int cx, int cy, int r, float alpha) {
         int x = r;
         int y = 0;
         int err = 1 - x;
         while (x >= y) {
-            blendSoft(img, cx + x, cy + y, col);
-            blendSoft(img, cx + y, cy + x, col);
-            blendSoft(img, cx - y, cy + x, col);
-            blendSoft(img, cx - x, cy + y, col);
-            blendSoft(img, cx - x, cy - y, col);
-            blendSoft(img, cx - y, cy - x, col);
-            blendSoft(img, cx + y, cy - x, col);
-            blendSoft(img, cx + x, cy - y, col);
+            blendAlpha(img, cx + x, cy + y, RING_R, RING_G, RING_B, alpha);
+            blendAlpha(img, cx + y, cy + x, RING_R, RING_G, RING_B, alpha);
+            blendAlpha(img, cx - y, cy + x, RING_R, RING_G, RING_B, alpha);
+            blendAlpha(img, cx - x, cy + y, RING_R, RING_G, RING_B, alpha);
+            blendAlpha(img, cx - x, cy - y, RING_R, RING_G, RING_B, alpha);
+            blendAlpha(img, cx - y, cy - x, RING_R, RING_G, RING_B, alpha);
+            blendAlpha(img, cx + y, cy - x, RING_R, RING_G, RING_B, alpha);
+            blendAlpha(img, cx + x, cy - y, RING_R, RING_G, RING_B, alpha);
             y++;
             if (err < 0) {
                 err += 2 * y + 1;
@@ -467,17 +400,18 @@ public final class SeaChartHandRenderer {
         }
     }
 
-    private static void blendSoft(NativeImage img, int x, int y, int col) {
+    private static void blendAlpha(NativeImage img, int x, int y, int sr, int sg, int sb, float alpha) {
         if (x < MAP_MIN || x > MAP_MAX || y < MAP_MIN || y > MAP_MAX) return;
         int bg = img.getPixelRGBA(x, y);
-        // 仅在海域与陆地上柔和叠加雷达线，避免盖掉海岸高光线。
-        if (bg == COL_COAST) return;
-        img.setPixelRGBA(x, y, col);
-    }
-
-    private static void setSafe(NativeImage img, int x, int y, int col) {
-        if (x >= MAP_MIN && x <= MAP_MAX && y >= MAP_MIN && y <= MAP_MAX) {
-            img.setPixelRGBA(x, y, col);
-        }
+        // 避免测距圈盖暗海岸线与河岸封口线。
+        if (bg == COL_COAST || bg == COL_RIVER_BANK) return;
+        int br = bg & 0xFF;
+        int bgG = (bg >> 8) & 0xFF;
+        int bb = (bg >> 16) & 0xFF;
+        float inv = 1.0F - alpha;
+        int r = Math.min(255, Math.round(br * inv + sr * alpha));
+        int g = Math.min(255, Math.round(bgG * inv + sg * alpha));
+        int b = Math.min(255, Math.round(bb * inv + sb * alpha));
+        img.setPixelRGBA(x, y, abgr(255, r, g, b));
     }
 }
