@@ -88,11 +88,13 @@ public final class DynamicIdentityItemModel extends BakedModelWrapper<BakedModel
 
         Map<ResourceLocation, BakedModel> coreLookup = Map.copyOf(coreSubModels);
         Map<ResourceLocation, BakedModel> equipLookup = Map.copyOf(equipmentSubModels);
+        Map<ResourceLocation, BakedModel> coreDirectCache = new HashMap<>();
+        Map<ResourceLocation, BakedModel> equipDirectCache = new HashMap<>();
 
         ModelResourceLocation coreRootKey = ModelResourceLocation.inventory(ModItems.RIGGING_CORE.getId());
         BakedModel coreRoot = models.get(coreRootKey);
         if (coreRoot != null && coreRoot != missing) {
-            models.put(coreRootKey, new DynamicIdentityItemModel(coreRoot, stack -> resolveRiggingCore(stack, coreLookup)));
+            models.put(coreRootKey, new DynamicIdentityItemModel(coreRoot, stack -> resolveRiggingCore(stack, coreLookup, coreDirectCache, missing)));
         }
 
         for (EquipmentCategory category : EquipmentCategory.values()) {
@@ -103,34 +105,48 @@ public final class DynamicIdentityItemModel extends BakedModelWrapper<BakedModel
                     ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, category.path()));
             BakedModel root = models.get(rootKey);
             if (root != null && root != missing) {
-                models.put(rootKey, new DynamicIdentityItemModel(root, stack -> resolveEquipment(stack, equipLookup)));
+                models.put(rootKey, new DynamicIdentityItemModel(root, stack -> resolveEquipment(stack, equipLookup, equipDirectCache, missing)));
             }
         }
     }
 
-    private static @Nullable BakedModel resolveRiggingCore(ItemStack stack, Map<ResourceLocation, BakedModel> lookup) {
+    private static @Nullable BakedModel resolveRiggingCore(ItemStack stack, Map<ResourceLocation, BakedModel> lookup,
+                                                           Map<ResourceLocation, BakedModel> cache, BakedModel missSentinel) {
         ShipDefinition ship = RiggingCoreRules.definition(stack).orElse(null);
         if (ship == null) {
             return null;
         }
-        return lookup.get(riggingCoreModelId(ship.id()));
+        ResourceLocation id = ship.id();
+        BakedModel cached = cache.get(id);
+        if (cached != null) {
+            return cached == missSentinel ? null : cached;
+        }
+        BakedModel resolved = lookup.get(riggingCoreModelId(id));
+        cache.put(id, resolved != null ? resolved : missSentinel);
+        return resolved;
     }
 
-    private static @Nullable BakedModel resolveEquipment(ItemStack stack, Map<ResourceLocation, BakedModel> lookup) {
+    private static @Nullable BakedModel resolveEquipment(ItemStack stack, Map<ResourceLocation, BakedModel> lookup,
+                                                         Map<ResourceLocation, BakedModel> cache, BakedModel missSentinel) {
         EquipmentDefinition def = EquipmentRules.definition(stack).orElse(null);
         if (def == null) {
             return null;
         }
-        BakedModel byCategory = lookup.get(equipmentCategoryModelId(def.id(), def.category()));
-        if (byCategory != null) {
-            return byCategory;
+        ResourceLocation id = def.id();
+        BakedModel cached = cache.get(id);
+        if (cached != null) {
+            return cached == missSentinel ? null : cached;
         }
-        BakedModel flat = lookup.get(ResourceLocation.fromNamespaceAndPath(
-                def.id().getNamespace(), EQUIPMENT_PREFIX + def.id().getPath()));
-        if (flat != null) {
-            return flat;
+        BakedModel resolved = lookup.get(equipmentCategoryModelId(id, def.category()));
+        if (resolved == null) {
+            resolved = lookup.get(ResourceLocation.fromNamespaceAndPath(
+                    id.getNamespace(), EQUIPMENT_PREFIX + id.getPath()));
         }
-        return lookup.get(def.texture());
+        if (resolved == null) {
+            resolved = lookup.get(def.texture());
+        }
+        cache.put(id, resolved != null ? resolved : missSentinel);
+        return resolved;
     }
 
     private static ResourceLocation riggingCoreModelId(ResourceLocation shipId) {

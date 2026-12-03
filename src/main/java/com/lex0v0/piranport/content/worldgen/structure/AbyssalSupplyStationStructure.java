@@ -6,24 +6,25 @@ import com.mojang.serialization.MapCodec;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Vec3i;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureType;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 
 // 0.3.1 深海补给站结构：3 套海面轻型后勤据点模板（水上浮台泊位 / 搁浅补给驳船 / 燃油转运站），均支持 4 向旋转。
 public final class AbyssalSupplyStationStructure extends Structure {
     public static final MapCodec<AbyssalSupplyStationStructure> CODEC = simpleCodec(AbyssalSupplyStationStructure::new);
 
-    public record Variant(ResourceLocation templateId, int weight, boolean fuelDepot) {}
+    public record Variant(ResourceLocation templateId, int weight, boolean fuelDepot, boolean sunkenBarge) {}
 
     public static final List<Variant> VARIANTS = List.of(
-            new Variant(id("abyssal_supply_station/floating_berth"), 40, false),
-            new Variant(id("abyssal_supply_station/sunken_barge"), 35, false),
-            new Variant(id("abyssal_supply_station/fuel_depot"), 25, true)
+            new Variant(id("abyssal_supply_station/floating_berth"), 40, false, false),
+            new Variant(id("abyssal_supply_station/sunken_barge"), 35, false, true),
+            new Variant(id("abyssal_supply_station/fuel_depot"), 25, true, false)
     );
     private static final int TOTAL_WEIGHT = VARIANTS.stream().mapToInt(Variant::weight).sum();
 
@@ -55,17 +56,22 @@ public final class AbyssalSupplyStationStructure extends Structure {
         if (templateOpt.isEmpty()) {
             return Optional.empty();
         }
-        Vec3i size = templateOpt.get().getSize(rotation);
-        int baseX = context.chunkPos().getMiddleBlockX() - size.getX() / 2;
-        int baseZ = context.chunkPos().getMiddleBlockZ() - size.getZ() / 2;
+        StructurePlaceSettings previewSettings = new StructurePlaceSettings().setRotation(rotation);
+        BoundingBox relBox = templateOpt.get().getBoundingBox(previewSettings, BlockPos.ZERO);
+        int midX = context.chunkPos().getMiddleBlockX();
+        int midZ = context.chunkPos().getMiddleBlockZ();
+        int baseX = midX - relBox.getXSpan() / 2;
+        int baseZ = midZ - relBox.getZSpan() / 2;
         int seaLevel = context.chunkGenerator().getSeaLevel();
 
-        if (!MarineStructureHelper.checkOpenSurfaceWater(context, baseX, baseZ, size.getX(), size.getZ(), 3)) {
+        if (!MarineStructureHelper.checkOpenSurfaceWater(context, baseX, baseZ, relBox.getXSpan(), relBox.getZSpan(), 3)) {
             return Optional.empty();
         }
-        // 水面模板 y=0 位于 seaLevel - 1（水面顶层），保证靠泊登岸踏板与海面无缝齐平。
-        BlockPos origin = new BlockPos(baseX, seaLevel - 1, baseZ);
-        return Optional.of(new GenerationStub(origin, builder -> builder.addPiece(
+        // 搁浅驳船下沉 2 格至 seaLevel - 3，使局部 y=1 考古沙砾稳居水线下方（seaLevel - 2）且船体水上高度保持不变；其余两套 y=0 位于 seaLevel - 1。
+        int placeY = variant.sunkenBarge() ? (seaLevel - 3) : (seaLevel - 1);
+        BlockPos origin = new BlockPos(baseX - relBox.minX(), placeY, baseZ - relBox.minZ());
+        BlockPos stubPos = new BlockPos(midX, placeY, midZ);
+        return Optional.of(new GenerationStub(stubPos, builder -> builder.addPiece(
                 new AbyssalSupplyStationPiece(
                         context.structureTemplateManager(),
                         variant.templateId(),

@@ -20,7 +20,7 @@ public final class AbyssalSpawnGuard {
             ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "abyssal_spawn_forbidden"));
 
     public static final int SAFE_RADIUS_BLOCKS = 32;
-    private static final int CHUNK_SCAN_RADIUS = 2;
+    private static final int CHUNK_SCAN_RADIUS = 4;
 
     private AbyssalSpawnGuard() {}
 
@@ -40,12 +40,22 @@ public final class AbyssalSpawnGuard {
                     continue;
                 }
                 ChunkAccess chunk = serverLevel.getChunk(cx, cz);
-                for (var entry : chunk.getAllStarts().entrySet()) {
+                var starts = chunk.getAllStarts();
+                if (starts.isEmpty()) continue;
+                int px = pos.getX();
+                int py = pos.getY();
+                int pz = pos.getZ();
+                for (var entry : starts.entrySet()) {
                     StructureStart start = entry.getValue();
                     if (start == null || !start.isValid()) continue;
+                    var bb = start.getBoundingBox();
+                    if (px < bb.minX() - SAFE_RADIUS_BLOCKS || px > bb.maxX() + SAFE_RADIUS_BLOCKS
+                            || py < bb.minY() - SAFE_RADIUS_BLOCKS || py > bb.maxY() + SAFE_RADIUS_BLOCKS
+                            || pz < bb.minZ() - SAFE_RADIUS_BLOCKS || pz > bb.maxZ() + SAFE_RADIUS_BLOCKS) {
+                        continue;
+                    }
                     Holder<Structure> holder = structureRegistry.wrapAsHolder(entry.getKey());
-                    if (!holder.is(ABYSSAL_SPAWN_FORBIDDEN)) continue;
-                    if (start.getBoundingBox().inflatedBy(SAFE_RADIUS_BLOCKS).isInside(pos)) {
+                    if (holder.is(ABYSSAL_SPAWN_FORBIDDEN)) {
                         return true;
                     }
                 }

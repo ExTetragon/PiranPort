@@ -1,6 +1,10 @@
 {
   "replace": false,
   "values": [
-    "piranport:abyssal_stone_brick_slab"
+    "piranport:abyssal_stone_brick_slab",
+    "piranport:polished_abyssal_stone_slab",
+    "piranport:abyssal_stone_tiles_slab",
+    "piranport:abyssal_concrete_slab",
+    "piranport:abyssal_steel_deck_slab"
   ]
 }

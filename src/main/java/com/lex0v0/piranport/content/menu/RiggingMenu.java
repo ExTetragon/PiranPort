@@ -928,7 +928,11 @@ public final class RiggingMenu extends AbstractContainerMenu {
             }
             super.broadcastChanges();
             RiggingMenuStatePayload currentState = buildStatePayload();
-            if (!Objects.equals(this.lastSentState, currentState)) {
+            boolean changed = this.lastSentState == null
+                    || !this.lastSentState.sameStateIgnoringClock(currentState);
+            boolean timerHeartbeat = !changed && currentState.hasActiveMenuTimers()
+                    && (currentState.summary().serverOverworldTick() - this.lastSentState.summary().serverOverworldTick()) >= 5L;
+            if (changed || timerHeartbeat) {
                 this.lastSentState = currentState;
                 RiggingMenuNetworking.sendMenuState(serverPlayer, currentState);
             }

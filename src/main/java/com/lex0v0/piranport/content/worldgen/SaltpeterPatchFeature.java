@@ -12,6 +12,8 @@ import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
 
 // 在遮蔽、无流体且紧贴固体面的洞穴空气中生成一簇硝土。
 public class SaltpeterPatchFeature extends Feature<SaltpeterPatchConfiguration> {
+    private static final Direction[] DIRECTIONS = Direction.values();
+
     public SaltpeterPatchFeature(Codec<SaltpeterPatchConfiguration> codec) {
         super(codec);
     }
@@ -62,7 +64,7 @@ public class SaltpeterPatchFeature extends Feature<SaltpeterPatchConfiguration> 
                 || !level.isEmptyBlock(pos) || !level.getFluidState(pos).isEmpty()) {
             return false;
         }
-        for (Direction direction : Direction.values()) {
+        for (Direction direction : DIRECTIONS) {
             BlockPos neighbor = pos.relative(direction);
             if (level.getBlockState(neighbor).isFaceSturdy(level, neighbor, direction.getOpposite())) {
                 return true;

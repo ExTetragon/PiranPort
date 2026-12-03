@@ -5,11 +5,7 @@ import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpec;
 import com.lex0v0.piranport.domain.abyssal.TargetBeaconConfig;
 import com.lex0v0.piranport.domain.abyssal.TargetDummyPreset;
 import com.lex0v0.piranport.registry.ModDamageTypes;
-import java.util.ArrayDeque;
-import java.util.Deque;
-import java.util.HashMap;
 import java.util.Locale;
-import java.util.Map;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -37,8 +33,8 @@ import org.jetbrains.annotations.Nullable;
 
 // 海上/水下演习标靶（非 Enemy）：和平模式保留、不进副炮自动近防池、零经验零掉落；由演习靶场信标托管时不落盘、零玩家绑定，支持发光轮廓开关。
 public final class NavalTargetDummyEntity extends AbstractNavalSurfaceEntity {
-    public static final int BURST_SILENCE_TICKS = 60;
-    public static final int ROLLING_WINDOW_TICKS = 600;
+    public static final int BURST_SILENCE_TICKS = TargetDummyDamageTracker.BURST_SILENCE_TICKS;
+    public static final int ROLLING_WINDOW_TICKS = TargetDummyDamageTracker.ROLLING_WINDOW_TICKS;
     private static final double ORBIT_RADIUS = 12.0;
 
     private static final EntityDataAccessor<Byte> DATA_PRESET =
@@ -50,11 +46,7 @@ public final class NavalTargetDummyEntity extends AbstractNavalSurfaceEntity {
     private boolean hasAnchor;
     private boolean orbitClockwise = true;
 
-    private final Map<UUID, ShooterStats> statsByShooter = new HashMap<>();
-
-    private enum DamageBucket { HE_EXPLOSION, AP_SHELL, TORPEDO, MISSILE, OTHER }
-
-    private record HitRecord(long tick, float damage, DamageBucket bucket) {}
+    private final TargetDummyDamageTracker tracker = new TargetDummyDamageTracker(true);
 
     public record StatsSummary(int burstHits, float burstDamage, int windowHits, float windowDamage,
                                float windowDps, float heDamage, float apDamage, float torpedoDamage,
@@ -67,62 +59,6 @@ public final class NavalTargetDummyEntity extends AbstractNavalSurfaceEntity {
         public StatsSummary(int burstHits, float burstDamage, int windowHits, float windowDamage,
                             float windowDps, float heDamage, float apDamage, float otherDamage) {
             this(burstHits, burstDamage, windowHits, windowDamage, windowDps, heDamage, apDamage, 0.0F, 0.0F, otherDamage);
-        }
-    }
-
-    private static final class ShooterStats {
-        long burstLastHitTick = Long.MIN_VALUE;
-        int burstHits;
-        float burstDamage;
-        final Deque<HitRecord> window = new ArrayDeque<>();
-
-        void record(long now, float damage, DamageBucket bucket) {
-            if (burstLastHitTick == Long.MIN_VALUE || now - burstLastHitTick > BURST_SILENCE_TICKS) {
-                burstHits = 0;
-                burstDamage = 0.0F;
-            }
-            burstLastHitTick = now;
-            burstHits++;
-            burstDamage += damage;
-            window.addLast(new HitRecord(now, damage, bucket));
-            prune(now);
-        }
-
-        void prune(long now) {
-            while (!window.isEmpty() && now - window.peekFirst().tick() > ROLLING_WINDOW_TICKS) {
-                window.removeFirst();
-            }
-        }
-
-        StatsSummary summarize(long now) {
-            prune(now);
-            float total = 0.0F;
-            float he = 0.0F;
-            float ap = 0.0F;
-            float torpedo = 0.0F;
-            float missile = 0.0F;
-            float other = 0.0F;
-            for (HitRecord rec : window) {
-                total += rec.damage();
-                switch (rec.bucket()) {
-                    case HE_EXPLOSION -> he += rec.damage();
-                    case AP_SHELL -> ap += rec.damage();
-                    case TORPEDO -> torpedo += rec.damage();
-                    case MISSILE -> missile += rec.damage();
-                    case OTHER -> other += rec.damage();
-                }
-            }
-            float spanSec = 1.0F;
-            if (window.size() >= 2) {
-                long ticks = Math.max(20L, window.peekLast().tick() - window.peekFirst().tick());
-                spanSec = ticks / 20.0F;
-            } else if (!window.isEmpty()) {
-                spanSec = 1.0F;
-            }
-            float dps = window.isEmpty() ? 0.0F : total / spanSec;
-            int activeBurstHits = (burstLastHitTick != Long.MIN_VALUE && now - burstLastHitTick <= BURST_SILENCE_TICKS) ? burstHits : 0;
-            float activeBurstDmg = activeBurstHits > 0 ? burstDamage : 0.0F;
-            return new StatsSummary(activeBurstHits, activeBurstDmg, window.size(), total, dps, he, ap, torpedo, missile, other);
         }
     }
 
@@ -179,7 +115,7 @@ public final class NavalTargetDummyEntity extends AbstractNavalSurfaceEntity {
         entityData.set(DATA_PRESET, (byte) next.ordinal());
         applyArmorAttributes(next.armor(), next.armorToughness());
         setSavedSubmergedTargetY(Double.NaN);
-        statsByShooter.clear();
+        tracker.clear();
         if (!hasAnchor) {
             setAnchor(getX(), getZ());
         }
@@ -194,7 +130,7 @@ public final class NavalTargetDummyEntity extends AbstractNavalSurfaceEntity {
         entityData.set(DATA_PRESET, (byte) mapped.ordinal());
         applyArmorAttributes(tier.armor(), tier.toughness());
         setSavedSubmergedTargetY(Double.NaN);
-        statsByShooter.clear();
+        tracker.clear();
         setAnchor(sourceBeacon.getX() + 0.5, sourceBeacon.getZ() + 0.5);
     }
 
@@ -203,7 +139,7 @@ public final class NavalTargetDummyEntity extends AbstractNavalSurfaceEntity {
     }
 
     public void clearStats() {
-        statsByShooter.clear();
+        tracker.clear();
     }
 
     public void setAnchor(double x, double z) {
@@ -311,54 +247,36 @@ public final class NavalTargetDummyEntity extends AbstractNavalSurfaceEntity {
         setHealth(getMaxHealth());
 
         long now = level().getGameTime();
-        DamageBucket bucket = classifyBucket(source);
+        TargetDummyDamageTracker.Bucket bucket = classifyBucket(source);
         Entity attacker = source.getEntity();
         UUID shooterId = attacker != null ? attacker.getUUID() : new UUID(0L, 0L);
-        ShooterStats stats = statsByShooter.computeIfAbsent(shooterId, ignored -> new ShooterStats());
-        stats.record(now, finalDmg, bucket);
+        TargetDummyDamageTracker.Snapshot snap = tracker.record(shooterId, now, finalDmg, bucket);
 
         if (attacker instanceof ServerPlayer sp) {
             sp.displayClientMessage(Component.translatable(
                     "message.piranport.target_dummy.hit",
-                    stats.burstHits,
-                    format1(stats.burstDamage),
+                    snap.burstHits(),
+                    format1(snap.burstDamage()),
                     format1(finalDmg)), true);
         }
     }
 
     public StatsSummary statsFor(UUID shooterUuid) {
-        ShooterStats stats = statsByShooter.get(shooterUuid);
-        if (stats == null) {
-            return new StatsSummary(0, 0.0F, 0, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F);
-        }
-        return stats.summarize(level().getGameTime());
+        TargetDummyDamageTracker.Snapshot s = tracker.snapshotFor(shooterUuid, level().getGameTime());
+        return new StatsSummary(s.burstHits(), s.burstDamage(), s.windowHits(), s.windowDamage(),
+                s.windowDps(), s.heDamage(), s.apDamage(), s.torpedoDamage(), s.missileDamage(), s.otherDamage());
     }
 
     public int aggregateWindowHits() {
-        long now = level().getGameTime();
-        int total = 0;
-        for (ShooterStats stats : statsByShooter.values()) {
-            total += stats.summarize(now).windowHits();
-        }
-        return total;
+        return tracker.aggregateWindowHits(level().getGameTime());
     }
 
     public float aggregateWindowDamage() {
-        long now = level().getGameTime();
-        float total = 0.0F;
-        for (ShooterStats stats : statsByShooter.values()) {
-            total += stats.summarize(now).windowDamage();
-        }
-        return total;
+        return tracker.aggregateWindowDamage(level().getGameTime());
     }
 
     public float aggregateWindowDps() {
-        long now = level().getGameTime();
-        float total = 0.0F;
-        for (ShooterStats stats : statsByShooter.values()) {
-            total += stats.summarize(now).windowDps();
-        }
-        return total;
+        return tracker.aggregateWindowDps(level().getGameTime());
     }
 
     @Override
@@ -390,12 +308,12 @@ public final class NavalTargetDummyEntity extends AbstractNavalSurfaceEntity {
         return InteractionResult.SUCCESS;
     }
 
-    private static DamageBucket classifyBucket(DamageSource source) {
-        if (source.is(ModDamageTypes.NAVAL_EXPLOSION)) return DamageBucket.HE_EXPLOSION;
-        if (source.is(ModDamageTypes.NAVAL_SHELL)) return DamageBucket.AP_SHELL;
-        if (source.is(ModDamageTypes.NAVAL_TORPEDO)) return DamageBucket.TORPEDO;
-        if (source.is(ModDamageTypes.NAVAL_MISSILE)) return DamageBucket.MISSILE;
-        return DamageBucket.OTHER;
+    private static TargetDummyDamageTracker.Bucket classifyBucket(DamageSource source) {
+        if (source.is(ModDamageTypes.NAVAL_EXPLOSION)) return TargetDummyDamageTracker.Bucket.HE_EXPLOSION;
+        if (source.is(ModDamageTypes.NAVAL_SHELL)) return TargetDummyDamageTracker.Bucket.AP_SHELL;
+        if (source.is(ModDamageTypes.NAVAL_TORPEDO)) return TargetDummyDamageTracker.Bucket.TORPEDO;
+        if (source.is(ModDamageTypes.NAVAL_MISSILE)) return TargetDummyDamageTracker.Bucket.MISSILE;
+        return TargetDummyDamageTracker.Bucket.OTHER;
     }
 
     private static String format1(float value) {

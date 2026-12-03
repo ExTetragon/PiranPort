@@ -15,7 +15,6 @@ import com.lex0v0.piranport.content.item.RiggingCoreItem;
 import com.lex0v0.piranport.content.item.equipment.EquipmentRules;
 import com.lex0v0.piranport.content.item.rigging.RiggingRegion;
 import com.lex0v0.piranport.content.menu.DevelopmentFactoryMenu;
-import com.lex0v0.piranport.content.menu.ShipCargoMenuBridge;
 import com.lex0v0.piranport.content.recipe.DevelopmentFactoryRecipe;
 import com.lex0v0.piranport.content.recipe.FactoryCatalog;
 import com.lex0v0.piranport.content.recipe.FactoryEntry;
@@ -40,14 +39,11 @@ import net.minecraft.world.item.ItemStack;
 public final class DevelopmentFactoryScreen extends ManufacturingScreen<DevelopmentFactoryMenu, FactoryEntry, FactoryFilter, FactoryFilterDialog> {
     private static final Layout LAYOUT = new Layout(36, List.of("tab_build", "tab_repair"), 48, 114, 112);
     private static final int CYAN = 0xff78d8ff, GOLD = 0xfff5c445, RED = 0xffec6868, SUBTLE = 0xff7290a6;
-    private static final CargoBottomPanelHelper.Geometry CARGO_GEO =
-            new CargoBottomPanelHelper.Geometry(168, 164, 168, 151, 258, 149, 334, 172);
 
     private final boolean[] selectedMirror = new boolean[DevelopmentFactoryMenu.MIRROR_TOTAL];
     private final boolean[] knownDamaged = new boolean[DevelopmentFactoryMenu.MIRROR_TOTAL];
     private long trackedCoreGeneration = Long.MIN_VALUE;
     private int lastTrackedTab = -1;
-    private final CargoBottomPanelHelper cargoPanel = new CargoBottomPanelHelper(CARGO_GEO);
     private RepairActionButton selectAllButton;
     private RepairActionButton repairButton;
 
@@ -74,7 +70,6 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
 
     @Override protected boolean isTabUnlocked(int tabIndex) { return tabIndex == DevelopmentFactoryMenu.TAB_BUILD || tabIndex == DevelopmentFactoryMenu.TAB_REPAIR; }
     @Override protected int activeTabIndex() { return menu.activeTab(); }
-    @Override protected boolean isCustomBottomRightActive() { return menu.cargoBridge().cargoViewActive(); }
 
     @Override
     protected Component activeHeaderTitle() {
@@ -89,88 +84,6 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
         data.putByte("Tab", (byte) tabIndex);
         action(DevelopmentFactoryMenu.ACTION_SET_TAB, data);
         playClickSound();
-    }
-
-    private int currentLayoutKey() {
-        ShipCargoMenuBridge bridge = menu.cargoBridge();
-        return java.util.Objects.hash(menu.activeTab(), bridge.cargoViewActive(), bridge.rowOffset(),
-                bridge.layoutRevision(), menu.mirrorCoreGeneration());
-    }
-
-    // 布局/页签/舰仓行变更立即作废在途客户端拖拽手势，并吞掉对应松手事件，防止释放时整组发包写入新行。
-    private void cancelClientDragGesture(boolean swallowReleaseIfActive) {
-        boolean wasBar = this.cargoPanel.cancelScrollbar();
-        if (swallowReleaseIfActive && wasBar) {
-            this.cargoPanel.setSwallowNextRelease();
-        }
-        cancelItemSlotDrag(swallowReleaseIfActive);
-    }
-
-    private void cancelItemSlotDrag(boolean swallowReleaseIfActive) {
-        boolean active = this.cargoPanel.isDragGestureActive() || this.isQuickCrafting || !this.quickCraftSlots.isEmpty();
-        this.isQuickCrafting = false;
-        this.quickCraftSlots.clear();
-        clearDraggingState();
-        this.cargoPanel.clearDragGestureTracking();
-        if (swallowReleaseIfActive && active) {
-            this.cargoPanel.setSwallowNextRelease();
-        }
-    }
-
-    @Override
-    protected void containerTick() {
-        super.containerTick();
-        this.cargoPanel.cancelScrollbarIfInvalid(menu);
-        if (this.cargoPanel.isDragGestureActive() && currentLayoutKey() != this.cargoPanel.dragGestureLayoutKey()) {
-            cancelItemSlotDrag(true);
-        }
-    }
-
-    @Override
-    public boolean mouseClicked(double x, double y, int button) {
-        if (this.cargoPanel.blockButtonWhileDragging(button)) {
-            return true;
-        }
-        this.cargoPanel.clearSwallowNextRelease();
-        boolean handled = super.mouseClicked(x, y, button);
-        if (this.isQuickCrafting || !this.quickCraftSlots.isEmpty()) {
-            this.cargoPanel.markDragGesture(currentLayoutKey());
-        }
-        return handled;
-    }
-
-    @Override
-    public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
-        if (this.cargoPanel.handleMouseDragged(y / screenScale(), button, topPos, menu, () -> cancelItemSlotDrag(true), this::action)) {
-            return true;
-        }
-        if (this.cargoPanel.isButtonBlocked(button)) return true;
-        if (this.cargoPanel.isSwallowNextRelease()) return true;
-        if (this.cargoPanel.isDragGestureActive() && currentLayoutKey() != this.cargoPanel.dragGestureLayoutKey()) {
-            cancelItemSlotDrag(true);
-            return true;
-        }
-        boolean handled = super.mouseDragged(x, y, button, dx, dy);
-        if (this.isQuickCrafting && !this.cargoPanel.isDragGestureActive()) {
-            this.cargoPanel.markDragGesture(currentLayoutKey());
-        }
-        return handled;
-    }
-
-    @Override
-    public boolean mouseReleased(double x, double y, int button) {
-        if (this.cargoPanel.handleMouseReleased(y / screenScale(), button, topPos, menu, () -> cancelItemSlotDrag(true), this::action)) {
-            return true;
-        }
-        if (this.cargoPanel.isSwallowNextRelease()
-                || (this.cargoPanel.isDragGestureActive() && currentLayoutKey() != this.cargoPanel.dragGestureLayoutKey())) {
-            cancelItemSlotDrag(false);
-            this.cargoPanel.clearSwallowNextRelease();
-            return true;
-        }
-        boolean handled = super.mouseReleased(x, y, button);
-        this.cargoPanel.clearDragGestureTracking();
-        return handled;
     }
 
     @Override
@@ -532,18 +445,8 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
         }
     }
 
-    // 底部共享区叠加：复用 CargoBottomPanelHelper 渲染「物品栏｜舰仓」分段钮、舰仓 4×9 槽位与大船 5px 滚动条。
-    @Override
-    protected void renderCustomBottom(GuiGraphics g, int mouseX, int mouseY) {
-        cargoPanel.render(g, font, leftPos, topPos, mouseX, mouseY, menu, playerInventoryTitle, false);
-    }
-
     @Override
     protected boolean handleCustomMouseClicked(double x, double y, int button) {
-        if (cargoPanel.handleMouseClicked(x, y, button, leftPos, topPos, menu,
-                null, () -> cancelItemSlotDrag(true), () -> cancelClientDragGesture(true), this::action)) {
-            return true;
-        }
         if (button != 0) return false;
         // 维修页左栏配装镜像格点击勾选/取消。
         if (menu.activeTab() == DevelopmentFactoryMenu.TAB_REPAIR) {
@@ -561,23 +464,13 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
     }
 
     @Override
-    protected boolean handleCustomMouseScrolled(double x, double y, double vertical) {
-        return cargoPanel.handleMouseScrolled(x, y, vertical, leftPos, topPos, menu, () -> cancelItemSlotDrag(true), this::action);
-    }
-
-    @Override
     protected boolean hasCustomHoverTooltip(int mx, int my) {
-        if (cargoPanel.hasDisabledCargoTooltip(mx, my, leftPos, topPos, menu)) return true;
         if (menu.activeTab() == DevelopmentFactoryMenu.TAB_REPAIR && inside(mx, my, 240, 114, 136, 24)) return true;
         return menu.activeTab() == DevelopmentFactoryMenu.TAB_REPAIR && hoveredMirrorSlot(mx, my) >= 0;
     }
 
     @Override
     protected void drawCustomTooltips(GuiGraphics g, int mx, int my, int screenX, int screenY) {
-        if (cargoPanel.hasDisabledCargoTooltip(mx, my, leftPos, topPos, menu)) {
-            cargoPanel.renderDisabledCargoTooltip(g, font, screenX, screenY);
-            return;
-        }
         if (menu.activeTab() != DevelopmentFactoryMenu.TAB_REPAIR) return;
         if (inside(mx, my, 240, 114, 136, 24)) {
             g.renderComponentTooltip(font, List.of(

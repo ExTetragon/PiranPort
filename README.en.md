@@ -6,7 +6,7 @@
 
 **PiranPort** — a comprehensive **Warship Girls R**-themed mod for **Minecraft 1.21.1 (NeoForge)**: play as a shipgirl, gather resources, cook food, and craft riggings and weapons in survival, fight Abyssal enemies across the Overworld, campaign maps, and the Abyssal World, and explore an independent story. Its content is organized into three systems: combat, logistics, and story.
 
-> **Status: in active development, version 0.3.3.** Implemented systems include foods, minerals and oil fluids, blueprints, eight ammunition types, rigging cores with full shipgirl transformation and GeckoLib rendering, three manufacturing stations (Shipyard, Development Factory with equipment repair, and Ammunition Production Line), integrated sea-air combat (guns, depth charges, torpedoes, submarine diving/stealth, missiles & shared airspace, four carrier aircraft types, radar/sonar perception, and tactical wheel), 8 data-driven catalogs, and the complete Overworld exploration arc: zero-dependency Abyssal Waters biome, Portal Ruins, Supply Stations, Ocean/Coastal Outposts, Abyssal Bases with underwater submarine pens and sealed dry core vaults, all nine Abyssal ship classes plus fixed dual-purpose fortress turrets, the Abyssal Tuning Key, and the pure-handheld Radar Sea Chart. NPCs, Sea Trial Arenas, and the Abyssal Will World remain under active development.
+> **Status: in active development, version 0.3.4.** Implemented systems include foods, minerals and oil fluids, blueprints, eight ammunition types, rigging cores with full shipgirl transformation and GeckoLib rendering, three manufacturing stations (Shipyard, Development Factory with equipment repair, and Ammunition Production Line), integrated sea-air combat (guns, depth charges, torpedoes, submarine diving/stealth, missiles & shared airspace, four carrier aircraft types, radar/sonar perception, and tactical wheel), 8 data-driven catalogs, and the aesthetically overhauled Overworld exploration arc: zero-dependency Abyssal Waters biome, Portal Ruins with 4-state auto-connecting portal frames and underwater archaeology, Supply Stations, Ocean/Coastal Outposts, Abyssal Bases with underwater submarine pens and sealed dry core vaults (23 new building blocks and 25 rebuilt structure templates), all nine Abyssal ship classes plus fixed dual-purpose fortress turrets, the Abyssal Tuning Key, and the pure-handheld Radar Sea Chart, along with full-project performance and architecture optimizations. NPCs, Sea Trial Arenas, and the Abyssal Will World remain under active development.
 
 The ammunition production line now provides eight recipes, finite production plans, per-cycle charging, pause/resume, graceful interruption, sided item access and copper nugget conversions. Its GUI shows single-cycle or total requirements and preserves the last closed browsing state on the machine.
 
@@ -73,7 +73,7 @@ PiranPort is organized into three systems: combat, logistics, and story.
 | Package | `com.lex0v0.piranport` |
 | Organization | lex0v0 |
 | Maven Group | `com.lex0v0.piranport` |
-| Artifact | `piranport-0.3.2.jar` |
+| Artifact | `piranport-0.3.4.jar` |
 
 ---
 
@@ -81,7 +81,7 @@ PiranPort is organized into three systems: combat, logistics, and story.
 
 Use JDK 21 and run `./gradlew.bat build` from the project directory. The default build uses only release sources and resources inside this repository.
 
-Local documents live in `../docs/`, reference mods in `../../mc-refs/`, and tests/tools in `../dev/1.21.1-neoforge/`. These directories are kept outside this repository. To run local GameTests, use `./gradlew.bat -PwithLocalTests=true runGameTestServer` or `python ../dev/1.21.1-neoforge/tools/run_acceptance.py`.
+Local documents live in `../docs/`, reference mods in `../../mc-refs/`, and unit tests, GameTests, and tools in `../dev/1.21.1-neoforge/`. These directories are kept outside this repository. To run local unit tests or GameTests, use `./gradlew.bat -PwithLocalTests=true test`, `./gradlew.bat -PwithLocalTests=true runGameTestServer`, or `python ../dev/1.21.1-neoforge/tools/run_acceptance.py`.
 
 ---
 

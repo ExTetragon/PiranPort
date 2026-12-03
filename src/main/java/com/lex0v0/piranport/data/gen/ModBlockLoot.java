@@ -25,7 +25,7 @@ import net.minecraft.world.level.storage.loot.predicates.MatchTool;
 import net.minecraft.world.level.storage.loot.providers.number.ConstantValue;
 import net.minecraft.world.level.storage.loot.providers.number.UniformGenerator;
 
-// 统一生成全部 10 个固体方块（矿物、燃料桶、演习信标与制造设施）的掉落表，消除手写与生成目录双轨分裂。
+// 统一生成全部 43 个固体方块（矿物、燃料桶、演习信标、制造设施与 0.3.0～0.3.4 遗迹建材）的掉落表，消除手写与生成目录双轨分裂。
 public final class ModBlockLoot extends BlockLootSubProvider {
     public ModBlockLoot(HolderLookup.Provider registries) {
         super(Set.of(), FeatureFlags.REGISTRY.allFlags(), registries);
@@ -62,6 +62,29 @@ public final class ModBlockLoot extends BlockLootSubProvider {
         dropSelf(ModBlocks.ABYSSAL_STEEL_DECK.get());
         dropSelf(ModBlocks.RUNWAY_MARKING_DECK.get());
         dropSelf(ModBlocks.ABYSSAL_WARNING_LAMP.get());
+        dropSelf(ModBlocks.POLISHED_ABYSSAL_STONE.get());
+        dropSelf(ModBlocks.POLISHED_ABYSSAL_STONE_STAIRS.get());
+        add(ModBlocks.POLISHED_ABYSSAL_STONE_SLAB.get(), this::createSlabItemTable);
+        dropSelf(ModBlocks.ABYSSAL_STONE_TILES.get());
+        dropSelf(ModBlocks.ABYSSAL_STONE_TILES_STAIRS.get());
+        add(ModBlocks.ABYSSAL_STONE_TILES_SLAB.get(), this::createSlabItemTable);
+        dropSelf(ModBlocks.CHISELED_ABYSSAL_STONE.get());
+        dropSelf(ModBlocks.ABYSSAL_STONE_PILLAR.get());
+        dropSelf(ModBlocks.CRACKED_ABYSSAL_STONE_BRICKS.get());
+        dropSelf(ModBlocks.BARNACLED_ABYSSAL_STONE_BRICKS.get());
+        dropSelf(ModBlocks.RED_ABYSSAL_DECK_LIGHT.get());
+        dropSelf(ModBlocks.AMBER_ABYSSAL_DECK_LIGHT.get());
+        dropSelf(ModBlocks.GREEN_ABYSSAL_DECK_LIGHT.get());
+        dropSelf(ModBlocks.ABYSSAL_CONCRETE.get());
+        dropSelf(ModBlocks.ABYSSAL_CONCRETE_STAIRS.get());
+        add(ModBlocks.ABYSSAL_CONCRETE_SLAB.get(), this::createSlabItemTable);
+        dropSelf(ModBlocks.ABYSSAL_STEEL_GRATE.get());
+        dropSelf(ModBlocks.ABYSSAL_HULL_PLATE.get());
+        dropSelf(ModBlocks.RUNWAY_THRESHOLD_DECK.get());
+        dropSelf(ModBlocks.ABYSSAL_STEEL_DECK_STAIRS.get());
+        add(ModBlocks.ABYSSAL_STEEL_DECK_SLAB.get(), this::createSlabItemTable);
+        dropSelf(ModBlocks.HAZARD_STRIPE_BLOCK.get());
+        dropSelf(ModBlocks.RUSTED_ABYSSAL_STEEL_DECK.get());
         add(ModBlocks.FUEL_BARREL.get(), block -> createSingleItemTable(block).apply(
                 CopyComponentsFunction.copyComponents(CopyComponentsFunction.Source.BLOCK_ENTITY)
                         .include(ModDataComponents.FLUID_CONTENT.get())));
@@ -96,6 +119,29 @@ public final class ModBlockLoot extends BlockLootSubProvider {
                 ModBlocks.ABYSSAL_STEEL_DECK.get(),
                 ModBlocks.RUNWAY_MARKING_DECK.get(),
                 ModBlocks.ABYSSAL_WARNING_LAMP.get(),
+                ModBlocks.POLISHED_ABYSSAL_STONE.get(),
+                ModBlocks.POLISHED_ABYSSAL_STONE_STAIRS.get(),
+                ModBlocks.POLISHED_ABYSSAL_STONE_SLAB.get(),
+                ModBlocks.ABYSSAL_STONE_TILES.get(),
+                ModBlocks.ABYSSAL_STONE_TILES_STAIRS.get(),
+                ModBlocks.ABYSSAL_STONE_TILES_SLAB.get(),
+                ModBlocks.CHISELED_ABYSSAL_STONE.get(),
+                ModBlocks.ABYSSAL_STONE_PILLAR.get(),
+                ModBlocks.CRACKED_ABYSSAL_STONE_BRICKS.get(),
+                ModBlocks.BARNACLED_ABYSSAL_STONE_BRICKS.get(),
+                ModBlocks.RED_ABYSSAL_DECK_LIGHT.get(),
+                ModBlocks.AMBER_ABYSSAL_DECK_LIGHT.get(),
+                ModBlocks.GREEN_ABYSSAL_DECK_LIGHT.get(),
+                ModBlocks.ABYSSAL_CONCRETE.get(),
+                ModBlocks.ABYSSAL_CONCRETE_STAIRS.get(),
+                ModBlocks.ABYSSAL_CONCRETE_SLAB.get(),
+                ModBlocks.ABYSSAL_STEEL_GRATE.get(),
+                ModBlocks.ABYSSAL_HULL_PLATE.get(),
+                ModBlocks.RUNWAY_THRESHOLD_DECK.get(),
+                ModBlocks.ABYSSAL_STEEL_DECK_STAIRS.get(),
+                ModBlocks.ABYSSAL_STEEL_DECK_SLAB.get(),
+                ModBlocks.HAZARD_STRIPE_BLOCK.get(),
+                ModBlocks.RUSTED_ABYSSAL_STEEL_DECK.get(),
                 ModBlocks.FUEL_BARREL.get(),
                 ModBlocks.SHIPYARD.get(),
                 ModBlocks.DEVELOPMENT_FACTORY.get(),

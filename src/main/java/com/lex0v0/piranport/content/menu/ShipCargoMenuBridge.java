@@ -64,11 +64,21 @@ public final class ShipCargoMenuBridge {
         return cargoCapacity() > VIEWPORT_SLOTS ? 1 : 0;
     }
 
+    private long cachedCapacityGeneration = Long.MIN_VALUE;
+    private int cachedServerCargoCapacity = 0;
+
     private int computeServerCargoCapacity() {
         if (viewer.level().isClientSide || !(viewer instanceof ServerPlayer)) return 0;
+        long liveGen = PlayerRiggingRules.coreGeneration(viewer);
+        if (liveGen == cachedCapacityGeneration) {
+            return cachedServerCargoCapacity;
+        }
         ItemStack core = PlayerRiggingRules.coreCopy(viewer);
-        if (core.isEmpty() || RiggingCoreRules.status(core) != RiggingCoreRules.IdentityStatus.VALID) return 0;
-        return RiggingCoreRules.capacity(core, RiggingRegion.CARGO);
+        int cap = (core.isEmpty() || RiggingCoreRules.status(core) != RiggingCoreRules.IdentityStatus.VALID)
+                ? 0 : RiggingCoreRules.capacity(core, RiggingRegion.CARGO);
+        cachedCapacityGeneration = liveGen;
+        cachedServerCargoCapacity = cap;
+        return cap;
     }
 
     // 服务端每刻/同步前校验核心世代与有效性：外部换核或核心失效立即强退回「物品栏」，绝不触碰玩家鼠标光标。

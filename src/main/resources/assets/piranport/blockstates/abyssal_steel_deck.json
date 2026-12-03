@@ -1,7 +1,22 @@
 {
   "variants": {
-    "": {
-      "model": "piranport:block/abyssal_steel_deck"
-    }
+    "": [
+      {
+        "model": "piranport:block/abyssal_steel_deck",
+        "weight": 4
+      },
+      {
+        "model": "piranport:block/abyssal_steel_deck_1",
+        "weight": 3
+      },
+      {
+        "model": "piranport:block/abyssal_steel_deck_2",
+        "weight": 2
+      },
+      {
+        "model": "piranport:block/abyssal_steel_deck_3",
+        "weight": 2
+      }
+    ]
   }
 }

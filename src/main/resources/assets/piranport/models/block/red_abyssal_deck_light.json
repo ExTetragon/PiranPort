@@ -1,0 +1,6 @@
+{
+  "parent": "piranport:block/abyssal_deck_light_base",
+  "textures": {
+    "light": "piranport:block/red_abyssal_deck_light"
+  }
+}

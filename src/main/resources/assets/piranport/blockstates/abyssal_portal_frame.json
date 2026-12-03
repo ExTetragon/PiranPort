@@ -1,7 +1,16 @@
 {
   "variants": {
-    "": {
+    "shape=isolated": {
       "model": "piranport:block/abyssal_portal_frame"
+    },
+    "shape=vertical": {
+      "model": "piranport:block/abyssal_portal_frame_vertical"
+    },
+    "shape=horizontal": {
+      "model": "piranport:block/abyssal_portal_frame_horizontal"
+    },
+    "shape=corner": {
+      "model": "piranport:block/abyssal_portal_frame_corner"
     }
   }
 }

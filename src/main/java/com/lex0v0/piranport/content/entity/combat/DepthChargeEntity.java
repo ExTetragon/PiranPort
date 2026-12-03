@@ -126,7 +126,7 @@ public final class DepthChargeEntity extends Projectile {
         Vec3 start = position();
         Vec3 vel = getDeltaMovement();
         Vec3 next = start.add(vel);
-        if (!NavalTorpedoEntity.areSegmentMarginChunksLoaded(serverLevel, start, next, 0.25)) {
+        if (!NavalCombatDamage.areSegmentMarginChunksLoaded(serverLevel, start, next, 0.25)) {
             discard();
             return;
         }
@@ -185,7 +185,7 @@ public final class DepthChargeEntity extends Projectile {
         Vec3 start = position();
         Vec3 vel = new Vec3(getDeltaMovement().x * 0.65, -UNDERWATER_SINK_SPEED, getDeltaMovement().z * 0.65);
         Vec3 next = start.add(vel);
-        if (!NavalTorpedoEntity.areSegmentMarginChunksLoaded(serverLevel, start, next, 0.25)) {
+        if (!NavalCombatDamage.areSegmentMarginChunksLoaded(serverLevel, start, next, 0.25)) {
             discard();
             return;
         }
@@ -233,7 +233,7 @@ public final class DepthChargeEntity extends Projectile {
             Vec3 closest = closestPointOnSegment(start, end, center);
             double distSqr = closest.distanceToSqr(center);
             if (distSqr > maxDistSqr && !cand.getBoundingBox().contains(closest)) continue;
-            if (!NavalTorpedoEntity.areSegmentMarginChunksLoaded(level, closest, center, 0.25)) continue;
+            if (!NavalCombatDamage.areSegmentMarginChunksLoaded(level, closest, center, 0.25)) continue;
             HitResult wall = level.clip(new ClipContext(closest, center,
                     ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this));
             if (wall.getType() == HitResult.Type.MISS) {

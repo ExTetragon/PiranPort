@@ -310,29 +310,38 @@ public final class PlayerRiggingSummary {
         }
 
         public static CombatSnapshot from(PlayerRiggingData data, ItemStack core, long now, boolean creative) {
+            return from(data, core, now, creative, data != null ? data.effectiveSnapshot(now) : RiggingStatsSnapshot.EMPTY);
+        }
+
+        private static CombatSnapshot from(PlayerRiggingData data, ItemStack core, long now, boolean creative,
+                                           RiggingStatsSnapshot statsSnapshot) {
             if (data == null || !data.transformed() || core.isEmpty()) return EMPTY;
             boolean sentry = data.sentryAutoDefense();
             var weaponInv = RiggingCoreRules.inventory(core, RiggingRegion.WEAPONS);
             int slots = Math.min(MAX_VISIBLE_WEAPONS, weaponInv.getSlots());
+            WeaponCombatSpec[] slotSpecs = new WeaponCombatSpec[slots];
+            for (int i = 0; i < slots; i++) {
+                slotSpecs[i] = slotSpec(weaponInv, i, slots);
+            }
             int selected = data.selectedWeaponSlot();
-            WeaponCombatSpec selectedSpec = slotSpec(weaponInv, selected);
+            WeaponCombatSpec selectedSpec = (selected >= 0 && selected < slots) ? slotSpecs[selected] : null;
             if (selectedSpec == null) {
                 for (int i = 0; i < slots; i++) {
-                    WeaponCombatSpec cand = slotSpec(weaponInv, i);
-                    if (cand != null) {
+                    if (slotSpecs[i] != null) {
                         selected = i;
-                        selectedSpec = cand;
+                        selectedSpec = slotSpecs[i];
                         break;
                     }
                 }
             }
+            int[] ammoCounts = countAllAmmo(core);
             CombatWeaponChannel activeChannel = selectedSpec != null
                     ? selectedSpec.combatChannel()
                     : CombatWeaponChannel.MAIN_GUN;
             AmmunitionType activeAmmo = selectedSpec != null
                     ? selectedSpec.requiredAmmo(data.selectedShellType(), data.selectedTorpedoType())
                     : data.selectedShellType().ammunitionType();
-            int ammoCount = countAmmo(core, activeAmmo);
+            int ammoCount = ammoCounts[activeAmmo.ordinal()];
 
             int totalChannel = 0;
             int readyCount = 0;
@@ -345,11 +354,11 @@ public final class PlayerRiggingSummary {
             List<Long> reloads = new ArrayList<>(MAX_VISIBLE_WEAPONS);
             List<Integer> reloadDurations = new ArrayList<>(MAX_VISIBLE_WEAPONS);
             for (int i = 0; i < MAX_VISIBLE_WEAPONS; i++) {
-                WeaponCombatSpec slotSp = i < slots ? slotSpec(weaponInv, i) : null;
+                WeaponCombatSpec slotSp = i < slots ? slotSpecs[i] : null;
                 boolean slotNoAmmo = false;
                 if (!creative && slotSp != null) {
                     AmmunitionType slotAmmo = slotSp.requiredAmmo(data.selectedShellType(), data.selectedTorpedoType());
-                    slotNoAmmo = countAmmo(core, slotAmmo) < slotSp.ammoCostPerShot();
+                    slotNoAmmo = ammoCounts[slotAmmo.ordinal()] < slotSp.ammoCostPerShot();
                     if (slotNoAmmo) {
                         noAmmoMask |= (byte) (1 << i);
                     }
@@ -381,8 +390,8 @@ public final class PlayerRiggingSummary {
                 }
             }
             FireControlLockState lock = data.lockState();
-            float convergeMult = data.effectiveSnapshot(now).sensorProfile().convergeSpeedMultiplier();
-            boolean hasSecondary = hasInstalledSecondaryGun(core);
+            float convergeMult = statsSnapshot.sensorProfile().convergeSpeedMultiplier();
+            boolean hasSecondary = statsSnapshot.hasInstalledSecondaryGun();
             return new CombatSnapshot(selected, data.selectedShellType(), data.selectedTorpedoType(), data.fireMode(), sentry,
                     data.fireControlSecondaryPaused(), data.slotBlockedMask(), noAmmoMask,
                     ammoCount, readyCount, totalChannel, reloads, reloadDurations,
@@ -394,21 +403,9 @@ public final class PlayerRiggingSummary {
                     hasSecondary);
         }
 
-        private static boolean hasInstalledSecondaryGun(ItemStack core) {
-            var equipInv = RiggingCoreRules.inventory(core, RiggingRegion.EQUIPMENT);
-            for (int i = 0; i < equipInv.getSlots(); i++) {
-                ItemStack stack = equipInv.getStackInSlot(i);
-                if (stack.isEmpty()) continue;
-                boolean isSec = EquipmentRules.definition(stack)
-                        .map(def -> def.category() == com.lex0v0.piranport.domain.equipment.EquipmentCategory.SECONDARY_GUN)
-                        .orElse(false);
-                if (isSec) return true;
-            }
-            return false;
-        }
-
-        private static WeaponCombatSpec slotSpec(com.lex0v0.piranport.content.item.rigging.RiggingItemHandler inv, int slot) {
-            if (slot < 0 || slot >= inv.getSlots()) return null;
+        private static WeaponCombatSpec slotSpec(com.lex0v0.piranport.content.item.rigging.RiggingItemHandler inv,
+                                                 int slot, int slots) {
+            if (slot < 0 || slot >= slots) return null;
             ItemStack stack = inv.getStackInSlot(slot);
             if (!inv.isItemValid(slot, stack) || !EquipmentRules.operational(stack)) return null;
             return EquipmentRules.definition(stack)
@@ -417,16 +414,17 @@ public final class PlayerRiggingSummary {
                     .orElse(null);
         }
 
-        private static int countAmmo(ItemStack core, AmmunitionType type) {
+        private static int[] countAllAmmo(ItemStack core) {
+            int[] totals = new int[AmmunitionType.values().length];
             var ammoInv = RiggingCoreRules.inventory(core, RiggingRegion.AMMUNITION);
-            int total = 0;
-            for (int i = 0; i < ammoInv.getSlots(); i++) {
+            int ammoSlots = ammoInv.getSlots();
+            for (int i = 0; i < ammoSlots; i++) {
                 ItemStack stack = ammoInv.getStackInSlot(i);
-                if (!stack.isEmpty() && stack.getItem() instanceof AmmunitionItem item && item.type() == type) {
-                    total += stack.getCount();
+                if (!stack.isEmpty() && stack.getItem() instanceof AmmunitionItem item) {
+                    totals[item.type().ordinal()] += stack.getCount();
                 }
             }
-            return total;
+            return totals;
         }
     }
 
@@ -653,19 +651,55 @@ public final class PlayerRiggingSummary {
             return from(data, null, 0L);
         }
 
+        public boolean sameStateIgnoringClock(SelfSummary other) {
+            if (this == other) return true;
+            if (other == null) return false;
+            return hasCore == other.hasCore
+                    && identityStatus == other.identityStatus
+                    && shipId.equals(other.shipId)
+                    && shipSize.equals(other.shipSize)
+                    && shipType.equals(other.shipType)
+                    && proficiency == other.proficiency
+                    && fuelAmount == other.fuelAmount
+                    && fuelCapacity == other.fuelCapacity
+                    && transformed == other.transformed
+                    && fireControlActive == other.fireControlActive
+                    && cooldownEndTick == other.cooldownEndTick
+                    && weaponOccupied == other.weaponOccupied
+                    && equipmentOccupied == other.equipmentOccupied
+                    && ammunitionOccupied == other.ammunitionOccupied
+                    && cargoOccupied == other.cargoOccupied
+                    && totalStats.equals(other.totalStats)
+                    && cruiseGear == other.cruiseGear
+                    && combat.equals(other.combat)
+                    && overweightLevel == other.overweightLevel
+                    && unfitSlotMask == other.unfitSlotMask
+                    && quickRepairCount == other.quickRepairCount
+                    && damageControlCount == other.damageControlCount
+                    && damageControlCooldownEndTick == other.damageControlCooldownEndTick
+                    && quickRepairCooldownEndTick == other.quickRepairCooldownEndTick
+                    && quickRepairCooldownTicks == other.quickRepairCooldownTicks
+                    && secondaryReloadEndTicks.equals(other.secondaryReloadEndTicks)
+                    && secondaryReloadDurations.equals(other.secondaryReloadDurations)
+                    && diveTicksRemaining == other.diveTicksRemaining
+                    && maxDiveTicks == other.maxDiveTicks
+                    && stealthBrokenEndTick == other.stealthBrokenEndTick
+                    && java.util.Objects.equals(mawsThreat, other.mawsThreat);
+        }
+
         public static SelfSummary from(PlayerRiggingData data, long now) {
             return from(data, null, now);
         }
 
         public static SelfSummary from(PlayerRiggingData data, @Nullable Inventory playerInventory, long now) {
             if (data == null || data.isDefaultEmpty()) return EMPTY;
-            ItemStack core = data.coreCopy();
-            int quickRepairs = PlayerRiggingSurvivalController.countAvailableConsumable(
-                    core, playerInventory, ModItems.QUICK_REPAIR.get(),
-                    Config.ALLOW_AUTO_QUICK_REPAIR_FROM_INVENTORY_AND_CARGO.get());
-            int damageControls = PlayerRiggingSurvivalController.countAvailableConsumable(
-                    core, playerInventory, ModItems.DAMAGE_CONTROL.get(),
-                    Config.ALLOW_DAMAGE_CONTROL_FROM_PLAYER_INVENTORY.get());
+            ItemStack core = data.internalCore();
+            long packedConsumables = PlayerRiggingSurvivalController.countAvailableConsumablesPacked(
+                    core, playerInventory,
+                    ModItems.QUICK_REPAIR.get(), Config.ALLOW_AUTO_QUICK_REPAIR_FROM_INVENTORY_AND_CARGO.get(),
+                    ModItems.DAMAGE_CONTROL.get(), Config.ALLOW_DAMAGE_CONTROL_FROM_PLAYER_INVENTORY.get());
+            int quickRepairs = (int) (packedConsumables >>> 32);
+            int damageControls = (int) packedConsumables;
             int qrCooldownTicks = Math.max(10, Config.QUICK_REPAIR_COOLDOWN_TICKS.get());
             long qrEnd = data.quickRepairCooldownEndTick() > now ? data.quickRepairCooldownEndTick() : 0L;
             List<Long> secReloads = new ArrayList<>(PlayerRiggingData.EQUIPMENT_WARMUP_SLOTS);
@@ -713,7 +747,7 @@ public final class PlayerRiggingSummary {
                     ? snapshot.effectiveStats()
                     : RiggingStatsCalculator.calculate(core).orElse(ShipStats.ZERO);
             boolean creative = playerInventory != null && playerInventory.player.getAbilities().instabuild;
-            CombatSnapshot combat = CombatSnapshot.from(data, core, now, creative);
+            CombatSnapshot combat = CombatSnapshot.from(data, core, now, creative, snapshot);
             return new SelfSummary(true, status, shipId, shipSize, shipType, proficiency, fuelAmount, fuelCapacity,
                     data.transformed(), data.fireControlActive(), data.cooldownEndTick(),
                     weapons, equipment, ammo, cargo, stats, data.cruiseGear(), combat, now,
@@ -753,14 +787,15 @@ public final class PlayerRiggingSummary {
 
         public static AppearanceSnapshot from(PlayerRiggingData data) {
             if (data == null || !data.hasCore()) return EMPTY;
-            ItemStack core = data.coreCopy();
+            ItemStack core = data.internalCore();
             var ship = RiggingCoreRules.definition(core);
             if (ship.isEmpty()) return EMPTY;
             var weapons = RiggingCoreRules.inventory(core, RiggingRegion.WEAPONS);
+            int weaponSlots = weapons.getSlots();
             int visible = Math.min(MAX_VISIBLE_WEAPONS, ship.get().size().weapons());
             List<Optional<ResourceLocation>> models = new ArrayList<>(visible);
             for (int slot = 0; slot < visible; slot++) {
-                ItemStack stack = slot < weapons.getSlots() ? weapons.getStackInSlot(slot) : ItemStack.EMPTY;
+                ItemStack stack = slot < weaponSlots ? weapons.getStackInSlot(slot) : ItemStack.EMPTY;
                 models.add(EquipmentRules.definition(stack).map(EquipmentDefinition::id));
             }
             return new AppearanceSnapshot(data.transformed(), Optional.of(ship.get().id()), models,

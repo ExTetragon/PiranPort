@@ -13,7 +13,7 @@
 - `../docs/tables/后勤-矿物.xlsx` 为矿物参数及实现说明，包含物品、方块、流体三表；`../docs/tables/舰R食物.xlsx` 同时保留食物设计与实现状态。实现状态不能代替或覆盖未实现的设计效果。修改表格时保留样式、筛选、冻结窗格及无关单元格。
 - 快修／损管普通消耗品规则已于 `0.2.8` 完整接入：无耐久、型号组件及属性修正，保留独立注册ID和设备标签；物品与设备栏堆叠分别64／16，开发一次1张图纸产8个快修或1个损管；`[equipment]` 配置提供 `allowAutoQuickRepairFromInventoryAndCargo`（默认 `true`）、`allowManualQuickRepair`（默认 `false`）、`quickRepairCooldownTicks`（默认 `40`）、`allowDamageControlFromPlayerInventory`（`0.2.13` 起默认 `true`）与 `allowDamageControlWhenUntransformed`（默认 `false`），详细规则见[装备生存闭环方案](../docs/designs/2.3-装备生存闭环-实现方案.md)。
 - 参考模组源码、素材与拆解分析统一保存在仓库外的 `../../mc-refs/` 目录，不纳入模组构建；通用美术参考保存在同级 `art-refs`，文档美术目录内的 `references/README.md` 与 `sources.json` 只记录来源索引。格雷科技花纹参考统一使用 `GregTechCEu/GregTech-Modern`，不另建或混用其他格雷科技版本目录。
-- **目录与 Git 边界**：项目文档统一放在上层 `../docs/`；参考模组按项目归入 `../../mc-refs/`。GameTest、工具及验收 Gradle 脚本统一放在 `../dev/1.21.1-neoforge/`，三者不在当前 Git 跟踪树内。默认 `build` 不加载本地测试；显式加 `-PwithLocalTests=true` 才加载外置测试源集和验收任务，`-PlocalTestRoot=...` 可指定路径。不要把外置内容复制回项目上传。
+- **目录与 Git 边界**：项目文档统一放在上层 `../docs/`；参考模组按项目归入 `../../mc-refs/`。JUnit 5 / ArchUnit 单元测试（`test/`）、GameTest（`gameTest/`）、工具及验收 Gradle 脚本统一外置在 `../dev/1.21.1-neoforge/`，三者不在当前 Git 跟踪树内。默认 `build` 不加载本地测试与测试依赖；显式加 `-PwithLocalTests=true` 才加载外置 `test`/`gameTest` 源集和验收任务，`-PlocalTestRoot=...` 可指定路径。不要把外置内容复制回项目上传。
 - 项目已有大量暂存的功能变更和额外工作区修改。先检查 `git status` 与差异，保留已有工作；不要通过 reset/checkout/clean 批量消除修改，不自动提交或发布。
 - 不因文档整理或静态检查启动玩家存档、停止用户的 IDE/游戏，或改写无关环境配置。
 - **内部测试存档政策**：当前不维护旧版本存档、旧字段或旧结构迁移，不为功能更改增加向后兼容分支或专用迁移测试。测试使用新存档；不自行删除未明确范围的玩家存档。配置降容守恒、数据包／标签变化、异常数据拒绝、网络校验和跨模组接口属于当前有效行为，继续维护。
@@ -25,7 +25,7 @@
 |---|---|
 | 名称 / Mod ID | 皮兰港 PiranPort / `piranport` |
 | 包 / Maven Group | `com.lex0v0.piranport` |
-| 当前版本 / jar | `0.3.3` / `piranport-0.3.3.jar` |
+| 当前版本 / jar | `0.3.4` / `piranport-0.3.4.jar` |
 | Minecraft / Java | `1.21.1` / JDK 21 |
 | NeoForge / GeckoLib | NeoForge `21.1.259`；GeckoLib 4 开发基线 `4.9.3`（客户端必需前置 `[4.9.0,5.0)`，不内嵌） |
 | Gradle / 插件 | Wrapper `9.2.1` / ModDevGradle `2.0.148` |
@@ -34,15 +34,15 @@
 
 `neoforge.mods.toml` 依赖下限为 `[21.1.148,)`（规避 `<= 21.1.147` 上游 `ComponentItemHandler#extractItem` 越界抽取复制缺陷，基线兼容 `21.1.150–21.1.259+`）。版本配置集中在 `gradle.properties`，构建逻辑在 `build.gradle`。
 
-这是**单个 Gradle 模组**。IDE 中的 `PiranPort`、`PiranPort.main`、`PiranPort.test`、`PiranPort.gameTest` 是项目/源集视图，不是四个可独立发布的模组。普通 `test` 源集承载零游戏启动的 JUnit 5 + ArchUnit 静态架构守护测试（不进入发行包）；`gameTest` 的外置现状见第 7 节。
+这是**单个 Gradle 模组**。IDE 中的 `PiranPort`、`PiranPort.main`、`PiranPort.test`、`PiranPort.gameTest` 是项目/源集视图，不是四个可独立发布的模组。`test`（零游戏启动 JUnit 5 + ArchUnit 静态架构守护）与 `gameTest` 均外置在 `../dev/1.21.1-neoforge/`（均不进入发行包），外置边界见第 7 节。
 
 ## 3. 已实现内容与边界
 
-- 共133个注册物品：60 个食物/相关物品、14 个 3.1 矿物资源物品、2 个蓝图物品、1 个舰装核心物品、8 个弹药物品、1 个船坞物品、1 个开发工厂物品、1个弹药生产线物品、1个铜粒、15个装备类别物品（21耐久型号及2消耗品）、1个演习靶场信标方块物品、10个深海遗迹与前哨站建筑方块物品、7个探索/掉落物品（门框残片、战利品、纯手持雷达海图、深海共鸣核心、混沌意志碎片、深海调谐密钥、深海战报档案）及11枚深海/标靶刷怪蛋（含重巡、轻母、补给舰、驱逐舰、轻巡洋舰、战列巡洋舰、潜艇、战列舰、正规航母与要塞固定炮台）；测试夹具不属于发行注册项。
+- 共156个注册物品：60 个食物/相关物品、14 个 3.1 矿物资源物品、2 个蓝图物品、1 个舰装核心物品、8 个弹药物品、1 个船坞物品、1 个开发工厂物品、1个弹药生产线物品、1个铜粒、15个装备类别物品（21耐久型号及2消耗品）、1个演习靶场信标方块物品、33个深海遗迹与前哨站建筑方块物品、7个探索/掉落物品（门框残片、战利品、纯手持雷达海图、深海共鸣核心、混沌意志碎片、深海调谐密钥、深海战报档案）及11枚深海/标靶刷怪蛋（含重巡、轻母、补给舰、驱逐舰、轻巡洋舰、战列巡洋舰、潜艇、战列舰、正规航母与要塞固定炮台）；测试夹具不属于发行注册项。
 - 60 个食物/相关物品中 59 个可食用，列入 `piranport:feast`；`royal_naval_salted_beef` 不可食用，不在 feast 中。
 - 已有基础食物值、部分容器/堆叠行为、创造栏及中英文语言资源。食物表与 `FoodValues` 中的特殊效果设计尚未全部实现，不以注释或表格当作运行功能。
-- 矿物含矾土、铝、硝土、钢、原油/燃油及燃料桶；连同船坞、工厂、演习靶场信标、深海遗迹7方块与前哨站3军工方块共 20 个固体方块、2 个流体方块，2 个 FluidType、4 个静止/流动 Fluid。
-- 手写与生成资源合计 534 个 JSON（零重复路径）与 25 份海洋/沿海/深海基地结构 `.nbt` 模板；59 份 DataGen 生成资源（`src/generated/resources`）统一覆盖全部 20 个固体方块掉落、`c:` 矿物与模组核心/装备/弹药物品标签、图纸配方、纸标签、奖励表（含补给站与前哨站进阶蓝图表）、追加配置与两个进度；另含零外部前置 `MultiNoiseBiomeSource` Mixin 注入的主世界特殊深海群系 `piranport:abyssal_waters`。
+- 矿物含矾土、铝、硝土、钢、原油/燃油及燃料桶；连同船坞、工厂、演习靶场信标、深海遗迹与前哨站 33 方块共 43 个固体方块、2 个流体方块，2 个 FluidType、4 个静止/流动 Fluid。
+- 手写与生成资源合计 682 个 JSON（零重复路径）与 25 份海洋/沿海/深海基地结构 `.nbt` 模板；81 份 DataGen 生成资源（`src/generated/resources`）统一覆盖全部 43 个固体方块掉落、`c:` 矿物与模组核心/装备/弹药物品标签、图纸配方、纸标签、奖励表（含补给站与前哨站进阶蓝图表）、追加配置与两个进度；另含零外部前置 `MultiNoiseBiomeSource` Mixin 注入的主世界特殊深海群系 `piranport:abyssal_waters`。
 - 物品贴图共112个，其中2张16×16蓝图图标、 60 个食物相关占位图、9 个矿物材料/油桶图（含铜粒）、10 个逐舰核心占位图、8 个弹药图标（保留1张16×16占位图、新增7张32×32代码绘制图）、23张装备32×32改绘图。9张材料及油桶物品图已替换为16×16首版像素图，材料规则与来源见[材料贴图记录](../docs/art/materials-20261030/README.md)，两种油桶已改为原版水桶样式；油品配色、动画及源文件见[油品外观记录](../docs/art/oil-appearance-20261031/README.md)，视觉效果待确认；23张装备与消耗品图已在0.1.129重新绘制并替换为32×32原生像素图，来源、源文件与对照见[装备重绘记录](../docs/art/equipment-native32-20261101/README.md)；其余占位及美术任务见[美术资源清单](../docs/guides/美术资源-贴图与建模待办清单.md)。
 - 蓝图包含舰船/装备两个物品、24项许可、六个有效创造栏示例、动态名称/悬浮说明、2–4 格合并、有序扩展、两类宝箱奖励、纯许可查询和两个累计收集进度。模型采用两张16×16独立蓝图图标，以原版纸张轮廓和纸面中央的舰R舵轮／炮弹图案区分两类，两种图案同为7像素高，按纸面视觉中心放置；纸边采用连续浅灰渐变，淡色网格与纸边方向一致，来源与首版见[蓝图贴图记录](../docs/art/blueprints-20261031/README.md)。
 - 舰装核心提供十个身份示例、共用舰种/船型、四区存储与恢复读取、燃油能力、属性汇总、熟练度 0–200 的基础接口、Shift 详情、逐舰图标及身份无关的掉落保护。普通 `/give` 无身份核心保持未初始化；创造栏图标为列克星敦。
@@ -63,7 +63,9 @@
   - **传送门遗迹（`0.3.0`）**：新增 7 方块（`abyssal_portal_frame`、`cracked_abyssal_portal_frame`、`abyssal_stone_bricks` 及楼梯/台阶/墙、`abyssal_glow_stone`）与 `abyssal_portal_fragment`，铁镐采集、裂损门框精准采自身/普通采 1–2 残片无时运、门框惰性右键提示与重铸配方；新增共享 `MarineStructureHelper`（开阔水域预检、自适应海床支柱、冰洋破冰、受保护边缘战损与漂浮残骸）与 `AbyssalMarineWeatheringProcessor` 水线肌理风化；4 套 `.nbt` 模板（75% 高/低干舷水面含齐水登岸台阶 + 25% 海底沉没无空气泡）、无蓝图遗迹宝箱与 32 格 `#piranport:abyssal_spawn_forbidden` 自然刷新安全区。规则见[传送门遗迹方案](../docs/designs/4.2.1-传送门遗迹-实现方案.md)。
   - **补给站与轻型深海舰（`0.3.1`）**：新增 3 套海面泊位 `.nbt` 模板（浮台泊位 / 搁浅驳船 / 燃油转运站，无机场跑道、配齐水登岸台阶与 1–3 个预灌 `4000–8000 mB` 燃油单格 `fuel_barrel`），与传送门遗迹设 `chunk_count: 1` 防叠互斥；新增数据化 `abyssal_supply_ship`（补给酱，受击或 18 格近身绕锚 `<=48` 格切向规避，必掉 `piranport:naval_trophy` 战利品且带 100t 熔炉可燃彩蛋）、`abyssal_destroyer`、`abyssal_light_cruiser` 及 3 套独立 GeckoLib 模型贴图，按世界难度一次性刷出持久化初始驻军；补给站宝箱接入限定小中型舰与武器/设备蓝图（`piranport:blueprints/supply_station`）、`50%–100%` 随机耐久中小常规装备与预留 `piranport:sea_chart_locator`（海图定位仪）。规则见[补给站方案](../docs/designs/4.2.2-补给站-实现方案.md)与[整体规划](../docs/designs/4.2-主世界遗迹与深海探索-整体规划.md)。
   - **前哨站、沿海自动朝海定向、深海战巡与非均匀风化升级（`0.3.2`）**：新增 3 种复用军工方块（`abyssal_steel_deck`、`runway_marking_deck`、`abyssal_warning_lamp`）与中阶传送门激活组件 `abyssal_resonance_core`；新增海上（`abyssal_outpost`，`48/20`，9 点开阔深水预检）与沿海（`abyssal_coastal_outpost`，`26/10`，近岸 `#is_ocean`+沙滩扩大候选带与零强载 `±16` 格贴岸吸附及自动朝海定向，与海上版互斥 `chunk_count: 6`）双态轻量化多片拼装结构（2 套 `4×32` 跑道主片 × 塔台/机库/泊位/陆侧岗亭 8 份侧翼 `.nbt`，共 10 份模块）；升级共享 `AbyssalMarineWeatheringProcessor` 为 3D 低频斑块噪声（尺度 `4.5` 格，按建筑分级 `1.0 / 0.75 / 0.45±0.15`）及 `MarineStructureHelper` 红线保护分级动态几何缺损（边缘啃蚀、屋顶破口落屑、偶发甲板塌洞、弹着焦痕热点与成簇漂浮残骸）；新增数据化 `abyssal_battlecruiser`（`360 HP / 16 甲 / 0.13 速 / 60 格视野 / 15 伤×3 连发`）并为重巡/轻母补齐持久化 `homeAnchor`，实现按难度分级向海扇区五舰种驻军；塔台核心箱必出 `abyssal_resonance_core` 并接入全舰型/飞机蓝图（`piranport:blueprints/outpost`）、`piranport:set_aircraft_fuel` 预装 `25%–60%` 随机余油四型舰载机及低概率潜艇鱼雷/导弹（剔除 `experimental_coilgun`）。规则见[前哨站方案](../docs/designs/4.2.3-前哨站-实现方案.md)。
-- 熟练度增长、其他军工制造设施、完整烹饪设施、树木作物、NPC、深海基地、海域试炼场及深海意志世界仍是路线规划，不能描述成已完成。
+  - **遗迹美学重制与工程契约对齐（`0.3.4`）**：新增 23 种建材（磨制深海石/台砖及其楼梯台阶、雕纹与深海石柱、仅遗迹自掉不可合成的裂纹/藤壶/锈蚀变体、零碰撞三色甲板边灯、深海混凝土及其楼梯台阶、含水钢格栅、船壳钢板、跑道入口标线、钢甲板楼梯台阶及警示条纹块），同步降饱和提亮重绘 `abyssal_stone_bricks`（`L≈73`）与四联随机钢甲板、4 帧呼吸警示航标灯及发光石脉络，并将 `AbyssalPortalFrameBlock` 升级为 4 态自动连接（`ISOLATED/VERTICAL/HORIZONTAL/CORNER`）；全部 25 份 `.nbt` 按四级材质分工与 `<=60%` 单材上限重构，`core_citadel` 改用 `turret_mount_0..3` 原地刷炮台；风化引擎移除苔石砖并接入 `dryInteriorBox` 干室护罩、`relY<=-2` 深度递增暗海晶石、切制铜/木系分族保护；结构底座补齐四向 `anchoredOrigin` 对称、沿海 `terrain_adaptation="none"` + 动态净空 + 局部护坡、连接边保护及无状态跨区块一致战损，沉没变体接入 `archaeology/abyssal_ruin`（含可疑沙砾垫底与仅残片掉落），新增 `RA01–RA04` 验收测试。规则见[遗迹美学重制方案](../docs/designs/4.2.5-遗迹美学重制-设计方案.md)。
+  - **0.3.4 实机校对修复与全项目工程体检优化**：完成深渊海域雾效、雷达海图第一人称显示与原版持握缩放、补给站/前哨站/深海基地建筑布局与定位、传送门遗迹多形态缺损及宝箱门框掉落等实机与专项校对修复；同步完成全项目性能优化（舰装菜单空闲停发、热点核心零拷贝与快照缓存、雷达声呐/世界群系/风化噪声/制造设施/客户端 HUD 与渲染批处理缓存）、架构去重（抽取 `AbstractAbyssalShipEntity`、`AbstractAbyssalCarrierEntity`、`TargetDummyDamageTracker`，上提 `ManufacturingMenu`/`ManufacturingScreen` 共享舰仓桥与拖拽守卫）及全仓零引用死代码/只写字段清理，维持版本 `0.3.4`。
+- 熟练度增长、其他军工制造设施、完整烹饪设施、树木作物、NPC、海域试炼场及深海意志世界仍是路线规划，不能描述成已完成。
 
 数量为上述日期的快照，增加或移除注册项后重新核实，不为维持文档数字而限制正常开发。
 
@@ -83,9 +85,9 @@
 | `registry/` | 全部延迟注册器（方块、流体、方块实体、组件、实体、状态、菜单、配方、Feature、创造栏、`ModDataMaps`、`ModCapabilities`、`ModAttachments`、`ModDamageTypes`） |
 | `rigging/` | 玩家舰装运行态与总控：`PlayerRiggingData`（含持久化 `ActiveSortieRecord` 与截断血量存返）、`RiggingTransformRules`、战斗/生存/舰载机/感知追踪总控、`FireControlLockState`、`MuzzleResolver`、`PlayerRiggingSummary` |
 | `util/` | `util/ModLog.java`（唯一日志与 5s 聚合出口，`R5` 守卫）与 `util/text/`（分类、数值格式与搜索文本工具，无客户端依赖） |
-| `src/main/resources/`、`src/generated/resources/` | 手写与 DataGen 统一生成的 402 份 JSON 资源（含 `src/generated/resources` 46 份掉落/标签/图纸数据，零同路径重复） |
-| `src/test/java/` | 75 项零游戏启动 JUnit 5 单测与 ArchUnit `R1–R8` 架构守护（不进入发行 jar） |
-| `../dev/1.21.1-neoforge/gameTest/` | 按域分包（`client`/`combat`/`data`/`manufacturing`/`rigging`/`world`）的 342 项 GameTest 与 11 项客户端冒烟检查；测试夹具不进入发行包 |
+| `src/main/resources/`、`src/generated/resources/` | 手写与 DataGen 统一生成的 682 份 JSON 资源（含 `src/generated/resources` 81 份掉落/标签/图纸数据，零同路径重复） |
+| `../dev/1.21.1-neoforge/test/` | 84 项零游戏启动 JUnit 5 单测与 ArchUnit `R1–R8` 架构守护（外置，需 `-PwithLocalTests=true` 加载，不进入发行 jar） |
+| `../dev/1.21.1-neoforge/gameTest/` | 按域分包（`client`/`combat`/`data`/`manufacturing`/`rigging`/`world`）的 365 项 GameTest 与 11 项客户端冒烟检查；测试夹具不进入发行包 |
 | `../dev/1.21.1-neoforge/tools/` | `run_acceptance.py`、`verify_resources.py`、`acceptance_coverage.json`、`setup_acceptance_helpers.py`、`generate_food_placeholders.py` |
 | `../docs/` | 根目录保留 `策划书.pdf`、`开发日志.md`、`体验优化与机制简化待办清单.md`；其余按 `designs/`、`tables/`、`guides/`、`art/`、`gui/` 归档 |
 | `run/`、`build/`、`.gradle/` | 本地运行/构建/缓存目录，不纳入发行资源或 Git |
@@ -239,9 +241,9 @@ python ../dev/1.21.1-neoforge/tools/verify_resources.py
 
 **人工验收进度（2026-10-22）：** A–D 组按原定范围通过：A1、A2 启动由日志复核，A3–A6 及 B1–B6、C1–C10、D1–D7 已手工验收通过。A2 控制台 stop 正常保存退出仍待补验。逐项证据与范围保留在测试清单 P、Q 节。
 
-**当前构建边界（2026-12-03，0.3.2）：** 普通 `build`、`test` 默认运行仓内 `src/test/java` 的 78 项零游戏启动 JUnit 5 单测与 ArchUnit `R1–R8` 架构守护（测试类与依赖不进入发行 jar）；`runClient`、`runServer`、`runData` 仅使用发行源集，GameTest 与验收夹具保持外置。本地 GameTest 验收需要 `-PwithLocalTests=true`，统一 Python 脚本自动添加此参数。目录和命令见 [本地验证说明](../dev/1.21.1-neoforge/README.md)。
+**当前构建边界（2026-12-03，0.3.4）：** 默认 `build`、`runClient`、`runServer`、`runData` 仅使用发行源集 `src/main` 与 `src/generated`，不含任何仓内测试源码或测试依赖；84 项零游戏启动 JUnit 5 + ArchUnit `R1–R8` 单测（`../dev/1.21.1-neoforge/test/`）与 365 项 GameTest 及客户端冒烟夹具（`../dev/1.21.1-neoforge/gameTest/`）统一外置，显式传入 `-PwithLocalTests=true`（如 `.\gradlew.bat -PwithLocalTests=true test`）或运行统一 Python 脚本时自动加载。目录和命令见 [本地验证说明](../dev/1.21.1-neoforge/README.md)。
 
-**当前 0.3.2 基线验证（2026-12-03）：** Windows / JDK 21 / NeoForge `21.1.259` 下，`.\gradlew.bat test build`（78/78 单测含 ArchUnit `R1–R8` 与 3D 斑块噪声聚类校验）及 `python ../dev/1.21.1-neoforge/tools/run_acceptance.py --client-smoke`（506 个 JSON 静态校验、356/356 required GameTest、11/11 客户端冒烟检查与发行包排除）全量通过，产物 `build/libs/piranport-0.3.2.jar`，证据 `build/acceptance/reports/acceptance/summary.json`。自然海洋/沿海结构实机漫游、非均匀斑块与动态缺损观感及深海战巡模型渲染待人工实机验收。
+**当前 0.3.4 基线验证（2026-12-03）：** Windows / JDK 21 / NeoForge `21.1.259` 下，默认纯净构建 `.\gradlew.bat build --offline`、外置单测 `.\gradlew.bat -PwithLocalTests=true cleanTest test --offline`（84/84 单测含 ArchUnit `R1–R8`）及 `python ../dev/1.21.1-neoforge/tools/run_acceptance.py --offline --client-smoke`（682 份 JSON 静态校验、84/84 外置单测、365/365 required GameTest、11/11 客户端冒烟检查与发行包排除）全量通过，产物 `build/acceptance/libs/piranport-0.3.4.jar`（SHA-256 `15711ba329a6c27e66102f5b640e6153b262a71ae902e5830e2b15fb2461c8b8`），证据 `build/acceptance/reports/acceptance/summary.json`（`executionId: 20261203T114004119486Z`）。
 
 **上一轮自动验收（2026-10-22，0.1.44）：** 已恢复历史 17 项，并补充 34 项，51 个 required GameTest 全部通过。当时取消测试目录忽略并保留源码和场景模板；当时的 `check` 只编译，实际执行使用 `runGameTestServer` 或统一脚本。普通 `test` 无 JUnit 用例；Python 报告防误判测试有 4 项，通过标准库 unittest 运行。
 

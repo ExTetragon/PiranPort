@@ -104,7 +104,6 @@ public final class ClientRiggingEvents {
     public static void onRenderFramePre(RenderFrameEvent.Pre event) {
         Minecraft mc = Minecraft.getInstance();
         TacticalWheelOverlay.onRenderFramePre(mc);
-        RiggingZoomController.ensureRegistered();
         if (!TacticalWheelOverlay.isActive()) {
             RiggingZoomController.onRenderFramePre(mc);
         }

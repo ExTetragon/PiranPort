@@ -159,47 +159,57 @@ public final class SensorContactTracker {
         state.lastRadarCount = radars;
         state.lastSonarCount = sonars;
 
-        Set<UUID> prevVerifiedUuids = new HashSet<>(state.verified.keySet());
-        Set<UUID> affectedPlayerTargets = new HashSet<>(prevVerifiedUuids);
-        if (state.lastLockedTargetUuid != null) {
-            affectedPlayerTargets.add(state.lastLockedTargetUuid);
-        }
+        boolean hadVerified = !state.verified.isEmpty();
+        Set<UUID> prevVerifiedUuids = hadVerified ? new HashSet<>(state.verified.keySet()) : Set.of();
+        UUID prevLockedTargetUuid = state.lastLockedTargetUuid;
 
-        boolean hasReconRelay = !findActiveReconPlanes(player).isEmpty();
+        List<NavalAircraftEntity> reconPlanes = findActiveReconPlanes(player);
+        boolean hasReconRelay = !reconPlanes.isEmpty();
         boolean contactsPayloadChanged = false;
+        boolean dueScan = false;
         if (radars <= 0 && sonars <= 0 && !hasReconRelay) {
-            if (!state.verified.isEmpty() || !state.cachedContacts.isEmpty()) {
+            if (hadVerified || !state.cachedContacts.isEmpty()) {
                 state.verified.clear();
                 state.cachedContacts = List.of();
                 contactsPayloadChanged = true;
             }
         } else {
-            boolean dueScan = state.lastScanTick == Long.MIN_VALUE
+            dueScan = state.lastScanTick == Long.MIN_VALUE
                     || now - state.lastScanTick >= SCAN_INTERVAL_TICKS
                     || sensorChanged
                     || (hasReconRelay && state.verified.isEmpty());
             if (dueScan) {
                 state.lastScanTick = now;
-                contactsPayloadChanged = performPassiveScan(player, data, state, sensor, radars, sonars, now);
+                contactsPayloadChanged = performPassiveScan(player, data, state, sensor, radars, sonars, reconPlanes, now);
             } else {
-                contactsPayloadChanged = pruneVerifiedContacts(player, state, sensor, radars, sonars, now);
+                contactsPayloadChanged = pruneVerifiedContacts(player, state, sensor, radars, sonars, reconPlanes, now);
             }
         }
-        boolean verifiedMembershipChanged = !prevVerifiedUuids.equals(state.verified.keySet());
+        boolean verifiedMembershipChanged = hadVerified
+                ? !prevVerifiedUuids.equals(state.verified.keySet())
+                : !state.verified.isEmpty();
 
         // BVR 锁定快照：仅结构变更（换锁/状态变化/清零）即时下发，同目标坐标移动严格遵守 5 tick 限频。
         BvrLockSnapshot prevBvr = state.lastBvrLock;
-        BvrLockSnapshot nextBvr = buildBvrLockSnapshot(player, data, level);
-        boolean bvrStructuralChange = isBvrStructuralChange(prevBvr, nextBvr);
         UUID currentLockUuid = data.fireControlActive() && data.lockState().hasLock()
                 ? data.lockState().targetUuid() : null;
         LockStatus currentLockStatus = data.fireControlActive() && data.lockState().hasLock()
                 ? data.lockState().status() : null;
-        boolean lockAlertChanged = !Objects.equals(currentLockUuid, state.lastLockedTargetUuid)
+        boolean lockAlertChanged = !Objects.equals(currentLockUuid, prevLockedTargetUuid)
                 || currentLockStatus != state.lastLockStatus;
-        if (currentLockUuid != null) {
-            affectedPlayerTargets.add(currentLockUuid);
+        boolean bvrCandidateActive = currentLockUuid != null && currentLockStatus != LockStatus.OCCLUDED;
+        boolean bvrHeartbeatIntervalDue = state.lastBvrSyncTick == Long.MIN_VALUE
+                || now - state.lastBvrSyncTick >= BVR_SYNC_INTERVAL_TICKS;
+        BvrLockSnapshot nextBvr;
+        if (!bvrCandidateActive) {
+            nextBvr = null;
+        } else if (lockAlertChanged || prevBvr == null || bvrHeartbeatIntervalDue) {
+            nextBvr = buildBvrLockSnapshot(player, data, level);
+        } else {
+            Entity lockedEntity = level.getEntity(currentLockUuid);
+            nextBvr = (lockedEntity instanceof LivingEntity living && living.isAlive()) ? prevBvr : null;
         }
+        boolean bvrStructuralChange = isBvrStructuralChange(prevBvr, nextBvr);
         state.lastLockedTargetUuid = currentLockUuid;
         state.lastLockStatus = currentLockStatus;
         state.lastBvrLock = nextBvr;
@@ -220,14 +230,13 @@ public final class SensorContactTracker {
             PlayerRiggingSurvivalController.tickSensorWearDeduplicated(player, data, radarLockActive, sonarWorking, now);
         }
 
-        affectedPlayerTargets.addAll(state.verified.keySet());
-
-        DetectionAlertState selfAlert = computeAlertStateFor(playerId);
         DetectionAlertState prevSelfAlert = LAST_SENT_ALERTS.getOrDefault(playerId, DetectionAlertState.NONE);
+        DetectionAlertState selfAlert = (dueScan || sensorChanged || state.lastSyncTick == Long.MIN_VALUE)
+                ? computeAlertStateFor(playerId)
+                : prevSelfAlert;
         boolean selfAlertChanged = selfAlert != prevSelfAlert;
 
-        boolean bvrHeartbeatDue = nextBvr != null
-                && (state.lastBvrSyncTick == Long.MIN_VALUE || now - state.lastBvrSyncTick >= BVR_SYNC_INTERVAL_TICKS);
+        boolean bvrHeartbeatDue = nextBvr != null && bvrHeartbeatIntervalDue;
         if (bvrStructuralChange || bvrHeartbeatDue) {
             state.publishedBvrLock = nextBvr;
             state.publishedBvrTick = nextBvr != null ? now : 0L;
@@ -247,6 +256,19 @@ public final class SensorContactTracker {
         // 以完整 verified 成员变化 + 锁定变化驱动告警重算（不受 12 项截断影响）。
         MinecraftServer server = level.getServer();
         if (server != null && (verifiedMembershipChanged || lockAlertChanged)) {
+            Set<UUID> affectedPlayerTargets = new HashSet<>();
+            if (!prevVerifiedUuids.isEmpty()) {
+                affectedPlayerTargets.addAll(prevVerifiedUuids);
+            }
+            if (!state.verified.isEmpty()) {
+                affectedPlayerTargets.addAll(state.verified.keySet());
+            }
+            if (prevLockedTargetUuid != null) {
+                affectedPlayerTargets.add(prevLockedTargetUuid);
+            }
+            if (currentLockUuid != null) {
+                affectedPlayerTargets.add(currentLockUuid);
+            }
             for (UUID targetUuid : affectedPlayerTargets) {
                 if (targetUuid.equals(playerId)) continue;
                 ServerPlayer targetPlayer = server.getPlayerList().getPlayer(targetUuid);
@@ -473,15 +495,13 @@ public final class SensorContactTracker {
 
     // 彩云中继双段独立校验：母舰↔彩云<=128格（无线链），彩云高空眼位↔合法非水下目标<=128格且 COLLIDER 无遮挡；排除完全水下实体（isUnderWater）与第 5/6 档潜靶（不误杀浮在水面的舰船）。
     public static boolean isReconRelayTargetVisible(ServerPlayer player, LivingEntity target) {
-        if (target == null || !target.isAlive() || target.isSpectator()
-                || target.level().dimension() != player.level().dimension()) {
-            return false;
-        }
-        if (target.isUnderWater()) return false;
-        if (target instanceof NavalTargetDummyEntity dummy && dummy.preset().submerged()) return false;
-        if (!isEligiblePassiveTarget(player, target)) return false;
-        List<NavalAircraftEntity> planes = findActiveReconPlanes(player);
-        if (planes.isEmpty()) return false;
+        return isReconRelayTargetVisible(player, target, findActiveReconPlanes(player));
+    }
+
+    private static boolean isReconRelayTargetVisible(ServerPlayer player, LivingEntity target,
+                                                     List<NavalAircraftEntity> planes) {
+        if (planes == null || planes.isEmpty()) return false;
+        if (!isReconRelayTargetEligible(player, target)) return false;
         ServerLevel level = player.serverLevel();
         Vec3 targetCenter = target.getBoundingBox().getCenter();
         double maxRelaySqr = AircraftBallisticsMath.RECON_RELAY_MAX_RANGE * AircraftBallisticsMath.RECON_RELAY_MAX_RANGE;
@@ -498,6 +518,30 @@ public final class SensorContactTracker {
         return false;
     }
 
+    private static boolean isReconRelayTargetEligible(ServerPlayer player, LivingEntity target) {
+        if (target == null || !target.isAlive() || target.isSpectator()
+                || target.level().dimension() != player.level().dimension()) {
+            return false;
+        }
+        if (target.isUnderWater()) return false;
+        if (target instanceof NavalTargetDummyEntity dummy && dummy.preset().submerged()) return false;
+        return isEligiblePassiveTarget(player, target);
+    }
+
+    private static boolean isReconRelayWithinRange(ServerPlayer player, LivingEntity target,
+                                                   List<NavalAircraftEntity> planes) {
+        if (planes == null || planes.isEmpty() || !isReconRelayTargetEligible(player, target)) return false;
+        Vec3 targetCenter = target.getBoundingBox().getCenter();
+        double maxRelaySqr = AircraftBallisticsMath.RECON_RELAY_MAX_RANGE * AircraftBallisticsMath.RECON_RELAY_MAX_RANGE;
+        for (NavalAircraftEntity plane : planes) {
+            Vec3 reconEye = plane.position().add(0.0, 0.5, 0.0);
+            if (reconEye.distanceToSqr(targetCenter) <= maxRelaySqr) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static boolean hasActiveReconRelayFor(ServerPlayer player, UUID targetUuid) {
         if (targetUuid == null) return false;
         Entity ent = player.serverLevel().getEntity(targetUuid);
@@ -505,8 +549,8 @@ public final class SensorContactTracker {
     }
 
     private static boolean performPassiveScan(ServerPlayer player, PlayerRiggingData data, DetectorState state,
-                                              LockSensorProfile sensor, int radars, int sonars, long now) {
-        List<NavalAircraftEntity> reconPlanes = findActiveReconPlanes(player);
+                                              LockSensorProfile sensor, int radars, int sonars,
+                                              List<NavalAircraftEntity> reconPlanes, long now) {
         double maxScanRange = Math.max(
                 radars > 0 ? sensor.maxLockRange() : 0.0,
                 sonars > 0 ? sensor.maxUnderwaterLockRange() : 0.0);
@@ -530,11 +574,8 @@ public final class SensorContactTracker {
                     && !e.isUnderWater()
                     && !(e instanceof NavalTargetDummyEntity dummy && dummy.preset().submerged())
                     && distSqr <= AircraftBallisticsMath.RECON_RELAY_MAX_RANGE * AircraftBallisticsMath.RECON_RELAY_MAX_RANGE;
-            if (underwater) {
-                return (sonars > 0 && UnderwaterStealthPolicy.canDetectUnderwaterTarget(sensor, distSqr, sensor.maxUnderwaterLockRange()))
-                        || relayEligible;
-            }
-            boolean selfEligible = radars > 0 && sensor.maxLockRange() > 0.0 && distSqr <= sensor.maxLockRange() * sensor.maxLockRange();
+            boolean selfEligible = FireControlLockState.isTargetWithinSelfSensorRange(
+                    e, underwater, sensor, distSqr, true, radars, sonars);
             return selfEligible || relayEligible;
         });
 
@@ -588,16 +629,15 @@ public final class SensorContactTracker {
         Vec3 center = cand.getBoundingBox().getCenter();
         boolean underwater = isUnderwaterTarget(cand);
         double distSqr = eye.distanceToSqr(center);
-        boolean allowSelf = underwater
-                ? (sonars > 0 && UnderwaterStealthPolicy.canDetectUnderwaterTarget(sensor, distSqr, sensor.maxUnderwaterLockRange()))
-                : (radars > 0 && distSqr <= sensor.maxLockRange() * sensor.maxLockRange());
+        boolean allowSelf = FireControlLockState.isTargetWithinSelfSensorRange(
+                cand, underwater, sensor, distSqr, true, radars, sonars);
         if (allowSelf && hasPassiveLineOfSight(player, eye, center)) {
             int dist = (int) Math.round(eye.distanceTo(center));
-            SensorMedium medium = underwater ? SensorMedium.SONAR_UNDERWATER : SensorMedium.RADAR_SURFACE;
+            SensorMedium medium = (underwater && sonars > 0) ? SensorMedium.SONAR_UNDERWATER : SensorMedium.RADAR_SURFACE;
             state.verified.put(cand.getUUID(), new VerifiedEntry(cand.getUUID(), cand.getId(), medium, ObservationSource.SELF, center, dist, now));
             return;
         }
-        if (!underwater && !reconPlanes.isEmpty() && isReconRelayTargetVisible(player, cand)) {
+        if (!underwater && !reconPlanes.isEmpty() && isReconRelayTargetVisible(player, cand, reconPlanes)) {
             int dist = (int) Math.round(eye.distanceTo(center));
             state.verified.put(cand.getUUID(), new VerifiedEntry(cand.getUUID(), cand.getId(), SensorMedium.RADAR_SURFACE, ObservationSource.RECON_RELAY, center, dist, now));
             return;
@@ -606,37 +646,40 @@ public final class SensorContactTracker {
     }
 
     private static boolean pruneVerifiedContacts(ServerPlayer player, DetectorState state,
-                                                 LockSensorProfile sensor, int radars, int sonars, long now) {
+                                                 LockSensorProfile sensor, int radars, int sonars,
+                                                 List<NavalAircraftEntity> reconPlanes, long now) {
         if (state.verified.isEmpty()) return false;
         ServerLevel level = player.serverLevel();
         Vec3 eye = player.getEyePosition();
         boolean removedAny = false;
-        for (UUID uuid : List.copyOf(state.verified.keySet())) {
-            VerifiedEntry entry = state.verified.get(uuid);
+        var it = state.verified.entrySet().iterator();
+        while (it.hasNext()) {
+            var mapEntry = it.next();
+            UUID uuid = mapEntry.getKey();
+            VerifiedEntry entry = mapEntry.getValue();
             if (entry == null || now - entry.verifiedTick > CONTACT_TTL_TICKS) {
-                state.verified.remove(uuid);
+                it.remove();
                 removedAny = true;
                 continue;
             }
             Entity entity = level.getEntity(uuid);
             if (!(entity instanceof LivingEntity living) || !isEligiblePassiveTarget(player, living)) {
-                state.verified.remove(uuid);
+                it.remove();
                 removedAny = true;
                 continue;
             }
             boolean underwater = entry.medium == SensorMedium.SONAR_UNDERWATER;
             if (entry.source == ObservationSource.RECON_RELAY) {
-                if (underwater || !isReconRelayTargetVisible(player, living)) {
-                    state.verified.remove(uuid);
+                if (underwater || !isReconRelayWithinRange(player, living, reconPlanes)) {
+                    it.remove();
                     removedAny = true;
                 }
                 continue;
             }
-            double limit = underwater ? (sonars > 0 ? sensor.maxUnderwaterLockRange() : 0.0)
-                    : (radars > 0 ? sensor.maxLockRange() : 0.0);
-            // 服务端超距剔除使用实体当前真实距离，确保目标移出传感器量程立刻清除告警；但对外仍只下发 lastVerifiedCenter 绝不泄漏新坐标。
-            if (limit <= 0.0 || eye.distanceToSqr(living.getBoundingBox().getCenter()) > limit * limit) {
-                state.verified.remove(uuid);
+            // 服务端超距与破隐失效剔除使用实体当前真实距离与隐匿状态，绝不泄漏新坐标。
+            double distSqr = eye.distanceToSqr(living.getBoundingBox().getCenter());
+            if (!FireControlLockState.isTargetWithinSelfSensorRange(living, underwater, sensor, distSqr, true, radars, sonars)) {
+                it.remove();
                 removedAny = true;
             }
         }
@@ -684,7 +727,8 @@ public final class SensorContactTracker {
     }
 
     private static DetectionAlertState computeAlertStateFor(UUID targetPlayerId) {
-        if (targetPlayerId == null) return DetectionAlertState.NONE;
+        if (targetPlayerId == null || DETECTORS.isEmpty()) return DetectionAlertState.NONE;
+        if (DETECTORS.size() == 1 && DETECTORS.containsKey(targetPlayerId)) return DetectionAlertState.NONE;
         DetectionAlertState best = DetectionAlertState.NONE;
         for (var entry : DETECTORS.entrySet()) {
             UUID detectorId = entry.getKey();

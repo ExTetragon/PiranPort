@@ -17,7 +17,9 @@ public final class RiggingTooltips {
     private static Component line(String field, Object... values) {
         return Component.translatable("tooltip.piranport.rigging." + field, values).withStyle(ChatFormatting.GRAY);
     }
-    private static String number(double value) { return new DecimalFormat("0.######", DecimalFormatSymbols.getInstance(Locale.ROOT)).format(value); }
+    private static final ThreadLocal<DecimalFormat> NUMBER_FORMAT =
+            ThreadLocal.withInitial(() -> new DecimalFormat("0.######", DecimalFormatSymbols.getInstance(Locale.ROOT)));
+    private static String number(double value) { return NUMBER_FORMAT.get().format(value); }
     public static List<Component> details(ItemStack core) {
         var lines = new ArrayList<Component>();
         var definition = RiggingCoreRules.definition(core);

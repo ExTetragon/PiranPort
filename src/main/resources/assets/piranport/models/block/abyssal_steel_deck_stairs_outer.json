@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/outer_stairs",
+  "textures": {
+    "bottom": "piranport:block/abyssal_steel_deck",
+    "side": "piranport:block/abyssal_steel_deck",
+    "top": "piranport:block/abyssal_steel_deck"
+  }
+}

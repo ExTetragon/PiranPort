@@ -6,93 +6,63 @@ import com.lex0v0.piranport.content.entity.combat.NavalTorpedoEntity;
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpec;
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpecCatalog;
 import com.lex0v0.piranport.domain.combat.UnderwaterStealthPolicy;
-import com.lex0v0.piranport.rigging.RiggingTransformRules;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.Difficulty;
-import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.PathfinderMob;
-import net.minecraft.world.entity.SpawnGroupData;
-import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
-import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.ServerLevelAccessor;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 // 0.3.3 深海潜艇：默认于水面下 3.5 格潜航巡逻，水下发射敌方声导/直航进水鱼雷，对深水炸弹具备 1.6x 弱点倍率。
-public final class AbyssalSubmarineEntity extends AbstractNavalSurfaceEntity implements Enemy {
+public final class AbyssalSubmarineEntity extends AbstractAbyssalShipEntity {
     private static final double HOME_PATROL_RADIUS = 36.0;
     private static final float DEPTH_CHARGE_WEAKNESS_MULT = 1.6F;
 
-    private ResourceLocation specId = AbyssalShipSpecCatalog.ABYSSAL_SUBMARINE_ID;
     private int torpedoCooldownTicks = 50;
+    private int idleScanCooldown;
     private int telegraphRemaining;
     private int revealTicks;
     private boolean strafeRight = true;
     private int strafeFlipCooldown;
     private @Nullable Player combatTarget;
-    private long syncedCatalogRevision = -1L;
-    private @Nullable BlockPos homeAnchor;
 
     public AbyssalSubmarineEntity(EntityType<? extends PathfinderMob> type, Level level) {
-        super(type, level);
-        this.xpReward = 18;
-        syncAttributesFromSpec(true);
-    }
-
-    public ResourceLocation specId() {
-        return specId;
-    }
-
-    public AbyssalShipSpec activeSpec() {
-        return AbyssalShipSpecCatalog.orDefault(specId, AbyssalShipSpec.ABYSSAL_SUBMARINE);
-    }
-
-    public void setHomeAnchor(@Nullable BlockPos anchor) {
-        this.homeAnchor = anchor == null ? null : anchor.immutable();
-    }
-
-    public @Nullable BlockPos homeAnchor() {
-        return homeAnchor;
+        super(type, level, AbyssalShipSpecCatalog.ABYSSAL_SUBMARINE_ID, AbyssalShipSpec.ABYSSAL_SUBMARINE, 18);
     }
 
     public boolean isSubmergedStealthed() {
         return isInWater() && revealTicks <= 0;
     }
 
+    public int revealTicks() {
+        return revealTicks;
+    }
+
+    public void triggerFireReveal() {
+        this.revealTicks = (int) UnderwaterStealthPolicy.FIRE_REVEAL_DURATION_TICKS;
+    }
+
     public static AttributeSupplier.Builder createAttributes() {
-        AbyssalShipSpec spec = AbyssalShipSpec.ABYSSAL_SUBMARINE;
-        return PathfinderMob.createMobAttributes()
-                .add(Attributes.MAX_HEALTH, spec.maxHealth())
-                .add(Attributes.ARMOR, spec.armor())
-                .add(Attributes.ARMOR_TOUGHNESS, spec.armorToughness())
-                .add(Attributes.KNOCKBACK_RESISTANCE, 0.50)
-                .add(Attributes.FOLLOW_RANGE, spec.sightRange())
-                .add(Attributes.MOVEMENT_SPEED, spec.cruiseSpeed());
+        return createShipAttributes(AbyssalShipSpec.ABYSSAL_SUBMARINE, 0.50);
     }
 
     public static boolean checkNaturalSpawnRules(EntityType<AbyssalSubmarineEntity> type, ServerLevelAccessor level,
                                                  MobSpawnType spawnType, BlockPos pos, RandomSource random) {
-        return AbstractAbyssalGunshipEntity.checkAbyssalSurfaceNaturalSpawn(level, spawnType, pos);
+        return checkAbyssalSurfaceNaturalSpawn(level, spawnType, pos);
     }
 
     @Override
@@ -120,47 +90,6 @@ public final class AbyssalSubmarineEntity extends AbstractNavalSurfaceEntity imp
         return super.hurt(source, effective);
     }
 
-    private void syncAttributesFromSpec(boolean healToFull) {
-        this.syncedCatalogRevision = AbyssalShipSpecCatalog.revision();
-        AbyssalShipSpec spec = activeSpec();
-        setAttrBase(Attributes.MAX_HEALTH, spec.maxHealth());
-        setAttrBase(Attributes.ARMOR, spec.armor());
-        setAttrBase(Attributes.ARMOR_TOUGHNESS, spec.armorToughness());
-        setAttrBase(Attributes.FOLLOW_RANGE, spec.sightRange());
-        setAttrBase(Attributes.MOVEMENT_SPEED, spec.cruiseSpeed());
-        if (healToFull) {
-            setHealth(getMaxHealth());
-        } else if (getHealth() > getMaxHealth()) {
-            setHealth(getMaxHealth());
-        }
-    }
-
-    private void setAttrBase(net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> attr, double value) {
-        AttributeInstance inst = getAttribute(attr);
-        if (inst != null) {
-            inst.setBaseValue(value);
-        }
-    }
-
-    @Override
-    public @Nullable SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty,
-                                                  MobSpawnType spawnType, @Nullable SpawnGroupData spawnGroupData) {
-        SpawnGroupData data = super.finalizeSpawn(level, difficulty, spawnType, spawnGroupData);
-        syncAttributesFromSpec(true);
-        return data;
-    }
-
-    @Override
-    public boolean checkSpawnObstruction(LevelReader level) {
-        return level.getFluidState(blockPosition()).is(FluidTags.WATER)
-                ? level.noCollision(this) && level.isUnobstructed(this) : super.checkSpawnObstruction(level);
-    }
-
-    @Override
-    protected boolean shouldDespawnInPeaceful() {
-        return true;
-    }
-
     @Override
     public void aiStep() {
         super.aiStep();
@@ -173,7 +102,8 @@ public final class AbyssalSubmarineEntity extends AbstractNavalSurfaceEntity imp
             }
             return;
         }
-        if (!isAlive() || isNoAi() || level().getDifficulty() == Difficulty.PEACEFUL) {
+        if (!(level() instanceof ServerLevel sl)) return;
+        if (!isAlive() || isNoAi() || sl.getDifficulty() == Difficulty.PEACEFUL) {
             telegraphRemaining = 0;
             setChargingSalvo(false);
             clearSurfaceDrive();
@@ -182,14 +112,24 @@ public final class AbyssalSubmarineEntity extends AbstractNavalSurfaceEntity imp
         if (revealTicks > 0) {
             revealTicks--;
         }
-        if (syncedCatalogRevision != AbyssalShipSpecCatalog.revision()) {
-            syncAttributesFromSpec(false);
-        }
+        syncSpecIfCatalogChanged();
 
         AbyssalShipSpec spec = activeSpec();
         LivingEntity previous = getTarget();
         boolean keepPrev = previous instanceof Player p && isValidSubTarget(p, spec.sightRange());
-        Player candidate = keepPrev ? (Player) previous : findNearestSubTarget(spec.sightRange());
+        Player candidate;
+        if (keepPrev) {
+            candidate = (Player) previous;
+            idleScanCooldown = 0;
+        } else if (idleScanCooldown > 0) {
+            idleScanCooldown--;
+            candidate = null;
+        } else {
+            candidate = findNearestPlayerTarget(sl, spec.sightRange(), false, false, null, true, true);
+            if (candidate == null) {
+                idleScanCooldown = 8 + (getId() & 3);
+            }
+        }
         if (candidate != previous) {
             setTarget(candidate);
         }
@@ -299,7 +239,7 @@ public final class AbyssalSubmarineEntity extends AbstractNavalSurfaceEntity imp
                 sl, this, muzzle, toTarget.normalize(),
                 spec.shellDamage(), spec.shellSpeed(), true, true, target.getUUID());
         if (sl.addFreshEntity(torpedo)) {
-            revealTicks = 80;
+            triggerFireReveal();
             sl.sendParticles(ParticleTypes.BUBBLE_POP, muzzle.x, muzzle.y, muzzle.z, 12, 0.4, 0.4, 0.4, 0.08);
             sl.playSound(null, muzzle.x, muzzle.y, muzzle.z, SoundEvents.BUBBLE_COLUMN_WHIRLPOOL_AMBIENT, SoundSource.HOSTILE, 0.9F, 0.85F);
         }
@@ -313,34 +253,10 @@ public final class AbyssalSubmarineEntity extends AbstractNavalSurfaceEntity imp
         return inOrOnWater && isLoadedSegment(getEyePosition(), player.getEyePosition());
     }
 
-    private @Nullable Player findNearestSubTarget(double sightRange) {
-        AABB box = getBoundingBox().inflate(sightRange);
-        Player best = null;
-        double bestDistSqr = sightRange * sightRange;
-        for (Player cand : level().getEntitiesOfClass(Player.class, box, p -> isValidSubTarget(p, sightRange))) {
-            double d = distanceToSqr(cand);
-            if (cand instanceof ServerPlayer sp && RiggingTransformRules.isSubmarineStealthed(sp)) {
-                double maxDetect = UnderwaterStealthPolicy.effectiveDetectionRange(sightRange, true, true);
-                if (d > maxDetect * maxDetect) continue;
-            }
-            if (d < bestDistSqr) {
-                bestDistSqr = d;
-                best = cand;
-            }
-        }
-        return best;
-    }
-
     @Override
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
-        tag.putString("SpecId", specId.toString());
         tag.putInt("TorpedoCooldown", torpedoCooldownTicks);
-        if (homeAnchor != null) {
-            tag.putInt("HomeX", homeAnchor.getX());
-            tag.putInt("HomeY", homeAnchor.getY());
-            tag.putInt("HomeZ", homeAnchor.getZ());
-        }
         if (Double.isFinite(savedSubmergedTargetY)) {
             tag.putDouble("SavedSubY", savedSubmergedTargetY);
         }
@@ -349,15 +265,7 @@ public final class AbyssalSubmarineEntity extends AbstractNavalSurfaceEntity imp
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
-        if (tag.contains("SpecId")) {
-            ResourceLocation parsed = ResourceLocation.tryParse(tag.getString("SpecId"));
-            if (parsed != null) specId = parsed;
-        }
-        syncAttributesFromSpec(false);
         if (tag.contains("TorpedoCooldown")) torpedoCooldownTicks = Math.max(0, tag.getInt("TorpedoCooldown"));
-        if (tag.contains("HomeX") && tag.contains("HomeY") && tag.contains("HomeZ")) {
-            homeAnchor = new BlockPos(tag.getInt("HomeX"), tag.getInt("HomeY"), tag.getInt("HomeZ"));
-        }
         if (tag.contains("SavedSubY")) {
             savedSubmergedTargetY = tag.getDouble("SavedSubY");
         }

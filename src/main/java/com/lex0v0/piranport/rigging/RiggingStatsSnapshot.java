@@ -1,6 +1,8 @@
 package com.lex0v0.piranport.rigging;
 
+import com.lex0v0.piranport.domain.combat.CombatWeaponChannel;
 import com.lex0v0.piranport.domain.combat.LockSensorProfile;
+import com.lex0v0.piranport.domain.combat.WeaponCombatCatalog;
 import com.lex0v0.piranport.domain.equipment.EquipmentCategory;
 import com.lex0v0.piranport.domain.equipment.EquipmentDefinition;
 import com.lex0v0.piranport.domain.equipment.EquipmentSurvivalMath;
@@ -15,7 +17,7 @@ import java.util.List;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
-// 变身态生效属性与生存快照：一次遍历汇总面板属性、韧性、抗冲击点数、雷达/声呐传感器档案及舰种适配/超重结果。
+// 变身态生效属性与生存快照：一次遍历汇总面板属性、韧性、抗冲击点数、雷达/声呐/动力/副炮/MK-10 标志及舰种适配/超重结果。
 public record RiggingStatsSnapshot(
         ShipStats effectiveStats,
         double armorToughnessBonus,
@@ -24,11 +26,28 @@ public record RiggingStatsSnapshot(
         int activeSonarCount,
         LockSensorProfile sensorProfile,
         RiggingFitEvaluator.FitReport fitReport,
-        long nextWarmupExpiryTick) {
+        long nextWarmupExpiryTick,
+        int activePropulsionCount,
+        boolean hasInstalledMk10,
+        boolean hasInstalledSecondaryGun) {
 
     public static final RiggingStatsSnapshot EMPTY = new RiggingStatsSnapshot(
             ShipStats.ZERO, 0.0, 0.0, 0, 0,
-            LockSensorProfile.OPTICAL_DEFAULT, RiggingFitEvaluator.FitReport.CLEAN, 0L);
+            LockSensorProfile.OPTICAL_DEFAULT, RiggingFitEvaluator.FitReport.CLEAN, 0L,
+            0, false, false);
+
+    public RiggingStatsSnapshot(
+            ShipStats effectiveStats,
+            double armorToughnessBonus,
+            double navalArmorPoints,
+            int activeRadarCount,
+            int activeSonarCount,
+            LockSensorProfile sensorProfile,
+            RiggingFitEvaluator.FitReport fitReport,
+            long nextWarmupExpiryTick) {
+        this(effectiveStats, armorToughnessBonus, navalArmorPoints, activeRadarCount, activeSonarCount,
+                sensorProfile, fitReport, nextWarmupExpiryTick, 0, false, false);
+    }
 
     public boolean needsRefreshAt(long now) {
         return nextWarmupExpiryTick > 0L && now >= nextWarmupExpiryTick;
@@ -47,6 +66,9 @@ public record RiggingStatsSnapshot(
         double armorPoints = EquipmentSurvivalMath.DEFAULT_CLASS_DEFENSE_HOOK.bonusArmorPoints(ship.type());
         int radars = 0;
         int sonars = 0;
+        int propulsions = 0;
+        boolean hasMk10 = false;
+        boolean hasSecondary = false;
         long earliestExpiry = 0L;
         List<RiggingFitEvaluator.SlotEntry> fitWeapons = new ArrayList<>();
         List<RiggingFitEvaluator.SlotEntry> activeEquipment = new ArrayList<>();
@@ -61,6 +83,14 @@ public record RiggingStatsSnapshot(
                 if (region == RiggingRegion.WEAPONS && defOpt.isPresent()) {
                     // 武器槽适配与超限名额严格按容量内有效型号固定槽序统计，不因维修预热或损坏归零漂移顺位。
                     fitWeapons.add(new RiggingFitEvaluator.SlotEntry(slot, defOpt.get()));
+                    if (!hasMk10 && EquipmentRules.operational(stack)) {
+                        hasMk10 = WeaponCombatCatalog.find(defOpt.get().id())
+                                .map(spec -> spec.combatChannel() == CombatWeaponChannel.ANTI_AIR_MISSILE)
+                                .orElse(false);
+                    }
+                } else if (region == RiggingRegion.EQUIPMENT && defOpt.isPresent()
+                        && defOpt.get().category() == EquipmentCategory.SECONDARY_GUN) {
+                    hasSecondary = true;
                 }
                 long endTick = data != null ? data.warmupEndTick(region, slot) : 0L;
                 if (endTick > now) {
@@ -81,6 +111,8 @@ public record RiggingStatsSnapshot(
                         radars++;
                     } else if (def.category() == EquipmentCategory.SONAR) {
                         sonars++;
+                    } else if (def.category() == EquipmentCategory.PROPULSION_SYSTEM) {
+                        propulsions++;
                     }
                 }
             }
@@ -88,6 +120,7 @@ public record RiggingStatsSnapshot(
 
         LockSensorProfile sensor = EquipmentSurvivalMath.sensorProfile(radars, sonars);
         RiggingFitEvaluator.FitReport fit = RiggingFitEvaluator.evaluate(ship, fitWeapons, activeEquipment);
-        return new RiggingStatsSnapshot(stats, toughness, armorPoints, radars, sonars, sensor, fit, earliestExpiry);
+        return new RiggingStatsSnapshot(stats, toughness, armorPoints, radars, sonars, sensor, fit, earliestExpiry,
+                propulsions, hasMk10, hasSecondary);
     }
 }

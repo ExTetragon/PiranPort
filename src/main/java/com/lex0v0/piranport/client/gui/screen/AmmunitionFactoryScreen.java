@@ -9,8 +9,11 @@ import com.lex0v0.piranport.network.payload.AmmunitionFactoryActionPayload;
 import com.lex0v0.piranport.content.recipe.AmmunitionFactoryRecipe;
 import com.lex0v0.piranport.registry.ModItems;
 import java.util.Arrays;
+import java.util.EnumMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.ArrayList;
+import java.util.Map;
 import java.util.Objects;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
@@ -19,8 +22,9 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.lwjgl.glfw.GLFW;
@@ -31,8 +35,11 @@ public final class AmmunitionFactoryScreen extends AbstractContainerScreen<Ammun
     private static final int DEMAND_SWITCH_X=220,DEMAND_SWITCH_WIDTH=18,DEMAND_SWITCH_THUMB=7;
     private static final CargoBottomPanelHelper.Geometry CARGO_GEO =
             new CargoBottomPanelHelper.Geometry(93, 170, 93, 157, 183, 155, 259, 172);
+    private static final Map<AmmunitionCategory, List<AmmunitionType>> ENTRIES_BY_CATEGORY = buildEntriesByCategory();
+    private static final Map<Item, ResourceLocation> ITEM_TEXTURE_CACHE = new IdentityHashMap<>();
     private final CargoBottomPanelHelper cargoPanel = new CargoBottomPanelHelper(CARGO_GEO);
     private final List<LineButton> categories=new ArrayList<>(),types=new ArrayList<>();
+    private Item[] materialIcons;
     private LineButton run;
     private EditBox quantity;
     private float scale=1;
@@ -42,10 +49,23 @@ public final class AmmunitionFactoryScreen extends AbstractContainerScreen<Ammun
     private int pendingCommitSeq;
     private int quantityCommitErrorTicks;
     public AmmunitionFactoryScreen(AmmunitionFactoryMenu menu,Inventory inventory,Component title){super(menu,inventory,title);imageWidth=348;imageHeight=252;}
+    private static Map<AmmunitionCategory, List<AmmunitionType>> buildEntriesByCategory() {
+        EnumMap<AmmunitionCategory, List<AmmunitionType>> map = new EnumMap<>(AmmunitionCategory.class);
+        for (AmmunitionCategory category : AmmunitionCategory.values()) {
+            map.put(category, Arrays.stream(AmmunitionType.values()).filter(t -> t.category() == category).toList());
+        }
+        return map;
+    }
+    private static ResourceLocation itemTexture(Item item) {
+        return ITEM_TEXTURE_CACHE.computeIfAbsent(item, key -> {
+            var id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(key);
+            return ResourceLocation.fromNamespaceAndPath(id.getNamespace(), "textures/item/" + id.getPath() + ".png");
+        });
+    }
     private static Component tr(String key,Object...args){return Component.translatable("gui.piranport.ammunition_factory."+key,args);}
     private AmmunitionFactoryRecipe recipe(){return menu.factory.recipe(menu.browse.selected.id());}
     private AmmunitionJob job(){return menu.factory.job();}
-    private List<AmmunitionType> entries(){return Arrays.stream(AmmunitionType.values()).filter(t->t.category()==menu.browse.category()).toList();}
+    private List<AmmunitionType> entries(){return ENTRIES_BY_CATEGORY.getOrDefault(menu.browse.category(), List.of());}
     private void action(int kind,CompoundTag data){PacketDistributor.sendToServer(new AmmunitionFactoryActionPayload(menu.containerId,kind,data));}
     private void browseChanged(boolean commit){browseChangedWithQuantity(commit,menu.browse.quantity,0);}
     private void browseChangedWithQuantity(boolean commit,int quantityToSend,int commitSeq){
@@ -150,10 +170,8 @@ public final class AmmunitionFactoryScreen extends AbstractContainerScreen<Ammun
     @Override protected void renderLabels(GuiGraphics g,int x,int y){}
     private String shortened(String value,int maximum){return font.width(value)<=maximum?value:font.plainSubstrByWidth(value,Math.max(0,maximum-font.width("…")))+"…";}
     private void center(GuiGraphics g,Component value,int x,int y,int color,int maximum){String s=shortened(value.getString(),maximum);g.drawString(font,s,leftPos+x-font.width(s)/2,topPos+y,color,false);}
-    private void item(GuiGraphics g,ItemStack stack,int x,int y,float size){
-        var id=net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem());
-        var texture=net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(id.getNamespace(),"textures/item/"+id.getPath()+".png");int length=(int)size;
-        g.flush();com.mojang.blaze3d.systems.RenderSystem.disableDepthTest();g.blit(texture,x,y,0,0,length,length,length,length);com.mojang.blaze3d.systems.RenderSystem.enableDepthTest();
+    private void drawIcon(GuiGraphics g,Item item,int x,int y,int length){
+        g.blit(itemTexture(item),x,y,0,0,length,length,length,length);
     }
     private String metal(long value){
         return com.lex0v0.piranport.util.ManufacturingText.metalParts(value,tr("unit_ingot").getString(),tr("unit_nugget").getString());
@@ -213,11 +231,21 @@ public final class AmmunitionFactoryScreen extends AbstractContainerScreen<Ammun
     }
     private long demandRunsForInput(AmmunitionFactoryRecipe r){return(Math.max(0,Math.min(Integer.MAX_VALUE,input()))+r.count()-1)/r.count();}
     private void drawIcons(GuiGraphics g){
-        for(var b:categories)item(g,new ItemStack(ModItems.ammunition(b.iconType)),b.getX()+7,b.getY()+2,12);
-        for(var b:types)if(b.visible)item(g,new ItemStack(ModItems.ammunition(b.iconType)),b.getX()+2,b.getY()+1,14);
-        var r=recipe();if(r==null)return;
-        var icons=List.of(new ItemStack(Items.COPPER_INGOT),new ItemStack(ModItems.STEEL_INGOT.get()),new ItemStack(ModItems.ALUMINUM_INGOT.get()),new ItemStack(Items.GUNPOWDER));int row=0;
-        for(int i=0;i<4;i++)if(r.cost(AmmunitionMaterials.MATERIALS.get(i))*demandRuns()>0)item(g,icons.get(i),leftPos+134,topPos+42+row++*10,8);
+        g.flush();
+        com.mojang.blaze3d.systems.RenderSystem.disableDepthTest();
+        try {
+            for(var b:categories)drawIcon(g,ModItems.ammunition(b.iconType),b.getX()+7,b.getY()+2,12);
+            for(var b:types)if(b.visible)drawIcon(g,ModItems.ammunition(b.iconType),b.getX()+2,b.getY()+1,14);
+            var r=recipe();if(r==null)return;
+            if(materialIcons==null){
+                materialIcons=new Item[]{Items.COPPER_INGOT,ModItems.STEEL_INGOT.get(),ModItems.ALUMINUM_INGOT.get(),Items.GUNPOWDER};
+            }
+            long runs=demandRuns();
+            int row=0;
+            for(int i=0;i<4;i++)if(r.cost(AmmunitionMaterials.MATERIALS.get(i))*runs>0)drawIcon(g,materialIcons[i],leftPos+134,topPos+42+row++*10,8);
+        } finally {
+            com.mojang.blaze3d.systems.RenderSystem.enableDepthTest();
+        }
     }
     private void drawArrow(GuiGraphics g){
         int fill=job()==null||!job().inFlight?0:(int)(20L*job().elapsed/job().recipe.ticks());

@@ -140,23 +140,6 @@ public final class PlayerRiggingRules {
         return hasData(player) ? player.getData(ModAttachments.PLAYER_RIGGING).damageControlCooldownEndTick() : 0L;
     }
 
-    // 计算除 DAMAGE 以外的完整组件签名（覆盖 Lore、自定义数据、附魔、命名、飞机燃油等全部组件），防旧报价修到替换件。
-    public static int nonDamageComponentSignature(ItemStack stack) {
-        if (stack == null || stack.isEmpty()) return 0;
-        ItemStack normalized = stack.copyWithCount(1);
-        normalized.set(net.minecraft.core.component.DataComponents.DAMAGE, 0);
-        return ItemStack.hashItemAndComponents(normalized);
-    }
-
-    public static boolean sameItemExceptDamage(ItemStack a, ItemStack b) {
-        if (a == null || b == null || a.isEmpty() || b.isEmpty()) return false;
-        ItemStack na = a.copyWithCount(1);
-        ItemStack nb = b.copyWithCount(1);
-        na.set(net.minecraft.core.component.DataComponents.DAMAGE, 0);
-        nb.set(net.minecraft.core.component.DataComponents.DAMAGE, 0);
-        return ItemStack.isSameItemSameComponents(na, nb);
-    }
-
     // 服务端受控原地直修身上核心装备：预检与写入严格执行同一套准入校验（含 isItemValid/槽位上限），全部暂存通过后再提交，不覆盖同刻耗弹耗油且不触发 4s 预热。
     public static boolean repairEquippedCoreSlots(ServerPlayer player, long expectedCoreGeneration,
                                                   java.util.List<EquippedRepairTarget> targets, boolean simulate) {

@@ -1,10 +1,11 @@
 package com.lex0v0.piranport.content.worldgen.structure;
 
 import com.lex0v0.piranport.PiranPort;
+import com.lex0v0.piranport.content.block.AbyssalPortalFrameBlock;
 import com.lex0v0.piranport.registry.ModBlocks;
 import com.lex0v0.piranport.registry.ModStructurePieceTypes;
-import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
@@ -28,16 +29,21 @@ import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSeriali
 import net.minecraft.world.level.levelgen.structure.templatesystem.BlockIgnoreProcessor;
 import net.minecraft.world.level.levelgen.structure.templatesystem.LiquidSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
 import net.minecraft.world.level.storage.loot.LootTable;
 
-// 0.3.0 传送门遗迹模板片：负责水线肌理风化、海床支撑柱延伸、冰洋破冰、水下无空气泡与宝箱战利品绑定。
+// 0.3.0 / 0.3.4 传送门遗迹模板片：统一 9 步流水线、古代石材桩基与裙边、片级确定性战损及门框裂化（严守 3–6 块上限）、沉没变体考古绑定与群系适配。
 public final class AbyssalPortalRuinPiece extends TemplateStructurePiece {
     public static final ResourceKey<LootTable> PORTAL_RUIN_LOOT = ResourceKey.create(
             Registries.LOOT_TABLE,
             ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "chests/abyssal_portal_ruin"));
+    public static final ResourceKey<LootTable> ARCHAEOLOGY_LOOT = ResourceKey.create(
+            Registries.LOOT_TABLE,
+            ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "archaeology/abyssal_ruin"));
 
     private static final String TAG_ROTATION = "Rot";
+    private static final String TAG_MIRROR = "Mir";
     private static final String TAG_SUBMERGED = "Submerged";
     private static final String TAG_MIN_INTACT = "MinIntact";
 
@@ -46,27 +52,34 @@ public final class AbyssalPortalRuinPiece extends TemplateStructurePiece {
 
     public AbyssalPortalRuinPiece(StructureTemplateManager manager, ResourceLocation templateId,
                                   BlockPos pos, Rotation rotation, boolean submerged, int minIntactFrames) {
+        this(manager, templateId, pos, rotation, Mirror.NONE, submerged, minIntactFrames);
+    }
+
+    public AbyssalPortalRuinPiece(StructureTemplateManager manager, ResourceLocation templateId,
+                                  BlockPos pos, Rotation rotation, Mirror mirror, boolean submerged, int minIntactFrames) {
         super(ModStructurePieceTypes.ABYSSAL_PORTAL_RUIN.get(), 0, manager, templateId, templateId.toString(),
-                makeSettings(rotation, submerged), pos);
+                makeSettings(rotation, mirror, submerged), pos);
         this.submerged = submerged;
         this.minIntactFrames = minIntactFrames;
     }
 
     public AbyssalPortalRuinPiece(StructureTemplateManager manager, CompoundTag tag) {
         super(ModStructurePieceTypes.ABYSSAL_PORTAL_RUIN.get(), tag, manager,
-                id -> makeSettings(Rotation.valueOf(tag.getString(TAG_ROTATION)), tag.getBoolean(TAG_SUBMERGED)));
+                id -> makeSettings(
+                        Rotation.valueOf(tag.getString(TAG_ROTATION)),
+                        tag.contains(TAG_MIRROR) ? Mirror.valueOf(tag.getString(TAG_MIRROR)) : Mirror.NONE,
+                        tag.getBoolean(TAG_SUBMERGED)));
         this.submerged = tag.getBoolean(TAG_SUBMERGED);
         this.minIntactFrames = tag.contains(TAG_MIN_INTACT) ? tag.getInt(TAG_MIN_INTACT) : 3;
     }
 
-    private static StructurePlaceSettings makeSettings(Rotation rotation, boolean submerged) {
-        StructurePlaceSettings settings = new StructurePlaceSettings()
+    private static StructurePlaceSettings makeSettings(Rotation rotation, Mirror mirror, boolean submerged) {
+        return new StructurePlaceSettings()
                 .setRotation(rotation)
-                .setMirror(Mirror.NONE)
+                .setMirror(mirror)
                 .setLiquidSettings(submerged ? LiquidSettings.APPLY_WATERLOGGING : LiquidSettings.IGNORE_WATERLOGGING)
                 .addProcessor(submerged ? BlockIgnoreProcessor.STRUCTURE_AND_AIR : BlockIgnoreProcessor.STRUCTURE_BLOCK)
                 .addProcessor(AbyssalMarineWeatheringProcessor.DEFAULT);
-        return settings;
     }
 
     public boolean isSubmerged() {
@@ -77,6 +90,7 @@ public final class AbyssalPortalRuinPiece extends TemplateStructurePiece {
     protected void addAdditionalSaveData(StructurePieceSerializationContext context, CompoundTag tag) {
         super.addAdditionalSaveData(context, tag);
         tag.putString(TAG_ROTATION, this.placeSettings.getRotation().name());
+        tag.putString(TAG_MIRROR, this.placeSettings.getMirror().name());
         tag.putBoolean(TAG_SUBMERGED, this.submerged);
         tag.putInt(TAG_MIN_INTACT, this.minIntactFrames);
     }
@@ -93,42 +107,59 @@ public final class AbyssalPortalRuinPiece extends TemplateStructurePiece {
     @Override
     public void postProcess(WorldGenLevel level, StructureManager structureManager, ChunkGenerator generator,
                             RandomSource random, BoundingBox chunkBox, ChunkPos chunkPos, BlockPos pivot) {
+        // 1 & 2. 落模板与 0.3.4 同色系斑块风化
         super.postProcess(level, structureManager, generator, random, chunkBox, chunkPos, pivot);
 
         int seaLevel = generator.getSeaLevel();
         BoundingBox structBox = this.boundingBox;
+        long worldSeed = level.getSeed();
 
+        // 3–5. 时代匹配桩基延伸 / 冰洋破冰 / 片级确定性战损与 16 格落屑
         if (submerged) {
-            MarineStructureHelper.fillSubmergedFoundation(level, chunkBox, structBox, structBox.minY(), 4, random);
+            MarineStructureHelper.fillSubmergedFoundation(level, chunkBox, structBox, structBox.minY(), 4,
+                    MarineStructureHelper.pieceRandom(worldSeed, structBox, 0xA1L), MarineStructureHelper.PillarEra.ANCIENT_STONE);
         } else {
-            MarineStructureHelper.extendSupportPillarsToSeabed(
-                    level, chunkBox, structBox, structBox.minY(), MarineStructureHelper.MAX_PILLAR_EXTEND, random);
+            MarineStructureHelper.extendSupportPillarsToSeabed(level, chunkBox, structBox, structBox.minY(),
+                    MarineStructureHelper.MAX_PILLAR_EXTEND, MarineStructureHelper.pieceRandom(worldSeed, structBox, 0xA2L),
+                    MarineStructureHelper.PillarEra.ANCIENT_STONE);
             MarineStructureHelper.clearOverheadIce(level, chunkBox, structBox, seaLevel);
-            MarineStructureHelper.applyTieredStructuralDecay(level, chunkBox, structBox, seaLevel, random,
-                    MarineStructureHelper.DecayProfile.ANCIENT_RUIN);
-            MarineStructureHelper.scatterFloatingDebris(level, chunkBox, structBox, seaLevel, random,
-                    MarineStructureHelper.DecayProfile.ANCIENT_RUIN.debrisClusterAttempts);
+            MarineStructureHelper.applyTieredStructuralDecay(level, chunkBox, structBox, seaLevel,
+                    worldSeed, MarineStructureHelper.DecayProfile.ANCIENT_RUIN, Set.of());
         }
 
-        // 绑定所有战利品箱并随机轻微裂化 0–1 块多余门框（严守保底完好数量，增加单座门框断口多样性）。
-        List<BlockPos> intactFrames = new ArrayList<>();
-        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
-        for (int x = Math.max(structBox.minX(), chunkBox.minX()); x <= Math.min(structBox.maxX(), chunkBox.maxX()); x++) {
-            for (int y = Math.max(structBox.minY(), chunkBox.minY()); y <= Math.min(structBox.maxY(), chunkBox.maxY()); y++) {
-                for (int z = Math.max(structBox.minZ(), chunkBox.minZ()); z <= Math.min(structBox.maxZ(), chunkBox.maxZ()); z++) {
-                    cursor.set(x, y, z);
-                    BlockState state = level.getBlockState(cursor);
-                    if (state.is(Blocks.CHEST)) {
-                        RandomizableContainer.setBlockEntityLootTable(level, random, cursor, PORTAL_RUIN_LOOT);
-                    } else if (state.is(ModBlocks.ABYSSAL_PORTAL_FRAME.get())) {
-                        intactFrames.add(cursor.immutable());
+        // 6. 群系变体（温暖海域砂岩基座与可疑沙子 / 冰冻薄雪浮冰）
+        MarineStructureHelper.applyBiomeAdaptation(level, chunkBox, structBox, seaLevel, worldSeed,
+                MarineStructureHelper.BiomeThemeKind.PORTAL_RUIN, Set.of());
+
+        // 7. 避让外围漂浮残骸
+        if (!submerged) {
+            MarineStructureHelper.scatterFloatingDebris(level, chunkBox, structBox, structBox, seaLevel,
+                    worldSeed, MarineStructureHelper.DecayProfile.ANCIENT_RUIN.debrisClusterAttempts, Set.of());
+        }
+
+        // 片级确定性随机轻微裂化多余门框（全片最多 1 块，严格保证 3–6 块产出节奏）
+        RandomSource crackRng = MarineStructureHelper.pieceRandom(worldSeed, structBox, 0x99A1L);
+        if (crackRng.nextFloat() < 0.45F) {
+            StructurePlaceSettings fullSettings = new StructurePlaceSettings()
+                    .setRotation(this.placeSettings.getRotation())
+                    .setMirror(this.placeSettings.getMirror());
+            List<StructureTemplate.StructureBlockInfo> allFrames = this.template.filterBlocks(
+                    this.templatePosition, fullSettings, ModBlocks.ABYSSAL_PORTAL_FRAME.get());
+            if (allFrames.size() > minIntactFrames) {
+                BlockPos pick = allFrames.get(crackRng.nextInt(allFrames.size())).pos();
+                if (chunkBox.isInside(pick)) {
+                    BlockState pickState = level.getBlockState(pick);
+                    if (pickState.is(ModBlocks.ABYSSAL_PORTAL_FRAME.get())) {
+                        AbyssalPortalFrameBlock.FrameShape shape = pickState.getValue(AbyssalPortalFrameBlock.SHAPE);
+                        level.setBlock(pick, ModBlocks.CRACKED_ABYSSAL_PORTAL_FRAME.get().defaultBlockState()
+                                .setValue(AbyssalPortalFrameBlock.SHAPE, shape), Block.UPDATE_CLIENTS);
                     }
                 }
             }
         }
-        if (intactFrames.size() > minIntactFrames && random.nextFloat() < 0.45F) {
-            BlockPos pick = intactFrames.get(random.nextInt(intactFrames.size()));
-            level.setBlock(pick, ModBlocks.CRACKED_ABYSSAL_PORTAL_FRAME.get().defaultBlockState(), Block.UPDATE_CLIENTS);
-        }
+
+        // 8. 战利品箱与沉没变体考古方块绑定（并保证可疑沙砾/沙子底部垫实防坠落）
+        MarineStructureHelper.bindStructureContainers(
+                level, chunkBox, structBox, random, worldSeed, PORTAL_RUIN_LOOT, 0, 0, ARCHAEOLOGY_LOOT);
     }
 }

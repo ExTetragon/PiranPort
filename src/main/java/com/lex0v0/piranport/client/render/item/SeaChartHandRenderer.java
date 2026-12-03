@@ -65,15 +65,26 @@ public final class SeaChartHandRenderer {
     private static final int COL_TREASURE = abgr(255, 242, 184, 48);   // 金色 X
     private static final int COL_MONUMENT = abgr(255, 57, 196, 155);   // 海绿神殿
 
-    private static @Nullable DynamicTexture dynamicTexture;
-    private static @Nullable ResourceLocation dynamicTextureId;
-    private static long lastRedrawMs = 0L;
+    private record RedrawKey(long snapRevision, String dimId, int scaleBlocks, boolean headingUp,
+                             int quantX, int quantZ, int quantYaw) {}
+
+    private static final class HandTextureSlot {
+        @Nullable DynamicTexture texture;
+        @Nullable ResourceLocation textureId;
+        @Nullable RedrawKey lastKey;
+    }
+
+    private static final HandTextureSlot MAIN_HAND_SLOT = new HandTextureSlot();
+    private static final HandTextureSlot OFF_HAND_SLOT = new HandTextureSlot();
+    private static final byte[] CELL_STATE_BUF = new byte[MAP_SPAN * MAP_SPAN];
 
     private SeaChartHandRenderer() {}
 
     @SubscribeEvent
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         SeaChartClientState.clear();
+        MAIN_HAND_SLOT.lastKey = null;
+        OFF_HAND_SLOT.lastKey = null;
     }
 
     @SubscribeEvent
@@ -90,10 +101,11 @@ public final class SeaChartHandRenderer {
         // 取消原版平面物品绘制，改为第一人称手持战术海图平面（仿原版藏宝图姿态）。
         event.setCanceled(true);
         SeaChartSettings settings = SeaChartLocatorItem.getSettings(stack);
-        updateChartTextureIfNeeded(mc, player, settings);
-        if (dynamicTextureId == null) return;
-
         boolean isMainHand = event.getHand() == InteractionHand.MAIN_HAND;
+        HandTextureSlot slot = isMainHand ? MAIN_HAND_SLOT : OFF_HAND_SLOT;
+        updateChartTextureIfNeeded(mc, player, settings, slot, isMainHand ? "main" : "off");
+        if (slot.textureId == null) return;
+
         HumanoidArm arm = isMainHand ? player.getMainArm() : player.getMainArm().getOpposite();
         boolean twoHanded = isMainHand && player.getOffhandItem().isEmpty();
 
@@ -108,56 +120,63 @@ public final class SeaChartHandRenderer {
             float pitch = event.getInterpolatedPitch();
 
             if (twoHanded) {
-                // 双手居中端图姿态（低头时平滑拉近便于细看雷达细节）。
-                float pitchFactor = Mth.clamp(1.0F - (pitch / 45.0F + 0.1F), 0.0F, 1.0F);
-                pitchFactor = -Mth.cos(pitchFactor * Mth.PI) * 0.5F + 0.5F;
-                poseStack.translate(0.0F, 0.04F - equip * 0.65F - pitchFactor * 0.22F, -0.72F);
-                poseStack.mulPose(Axis.XP.rotationDegrees(pitchFactor * 18.0F));
+                // 双手居中端图姿态（对齐原版 ItemInHandRenderer 两手 2:1 缩放占比与俯视倾角）。
+                float tilt = Mth.clamp(1.0F - (pitch / 45.0F) + 0.1F, 0.0F, 1.0F);
+                tilt = -Mth.cos(tilt * Mth.PI) * 0.5F + 0.5F;
+                poseStack.translate(0.0F, 0.04F - equip * 1.2F - tilt * 0.42F, -0.72F);
+                poseStack.mulPose(Axis.XP.rotationDegrees(tilt * -64.0F));
+                poseStack.scale(0.76F, 0.76F, 0.76F);
                 poseStack.translate(-0.5F, -0.5F, 0.0F);
-                poseStack.scale(1.0F, 1.0F, 1.0F);
             } else {
-                // 单手（主手副手同时持物或副手持图）贴边端图姿态。
+                // 单手（主手副手同时持物或副手持图）贴边端图姿态（严格按原版 0.38 缩放 = 双手的 1/2）。
                 float side = arm == HumanoidArm.RIGHT ? 1.0F : -1.0F;
-                poseStack.translate(side * 0.36F, -0.34F - equip * 0.55F, -0.72F);
-                poseStack.mulPose(Axis.YP.rotationDegrees(side * -14.0F));
-                poseStack.mulPose(Axis.XP.rotationDegrees(6.0F));
+                poseStack.translate(side * 0.48F, -0.20F - equip * 1.2F, -0.75F);
+                poseStack.mulPose(Axis.YP.rotationDegrees(side * -12.0F));
                 if (swing > 0.0F) {
                     poseStack.mulPose(Axis.ZP.rotationDegrees(side * -Mth.sin(swing * Mth.PI) * 18.0F));
                 }
-                poseStack.scale(0.68F, 0.68F, 0.68F);
+                poseStack.scale(0.38F, 0.38F, 0.38F);
                 poseStack.translate(-0.5F, -0.5F, 0.0F);
             }
 
-            RenderType renderType = RenderType.text(dynamicTextureId);
+            RenderType renderType = RenderType.text(slot.textureId);
             VertexConsumer vc = buffer.getBuffer(renderType);
             Matrix4f mat = poseStack.last().pose();
-            // 全亮战术屏幕（略压一点环境光保持深海夜视清晰，不刺眼）。
+            // 全亮战术屏幕（逆时针 CCW 朝向镜头 +Z 渲染，防止背面剔除隐形）。
             int chartLight = Math.max(packedLight, 0x00D000D0);
-            vc.addVertex(mat, 0.0F, 1.0F, 0.0F).setColor(255, 255, 255, 255).setUv(0.0F, 0.0F).setLight(chartLight);
-            vc.addVertex(mat, 1.0F, 1.0F, 0.0F).setColor(255, 255, 255, 255).setUv(1.0F, 0.0F).setLight(chartLight);
-            vc.addVertex(mat, 1.0F, 0.0F, 0.0F).setColor(255, 255, 255, 255).setUv(1.0F, 1.0F).setLight(chartLight);
             vc.addVertex(mat, 0.0F, 0.0F, 0.0F).setColor(255, 255, 255, 255).setUv(0.0F, 1.0F).setLight(chartLight);
+            vc.addVertex(mat, 1.0F, 0.0F, 0.0F).setColor(255, 255, 255, 255).setUv(1.0F, 1.0F).setLight(chartLight);
+            vc.addVertex(mat, 1.0F, 1.0F, 0.0F).setColor(255, 255, 255, 255).setUv(1.0F, 0.0F).setLight(chartLight);
+            vc.addVertex(mat, 0.0F, 1.0F, 0.0F).setColor(255, 255, 255, 255).setUv(0.0F, 0.0F).setLight(chartLight);
         } finally {
             poseStack.popPose();
         }
     }
 
-    private static void updateChartTextureIfNeeded(Minecraft mc, AbstractClientPlayer player, SeaChartSettings settings) {
-        long nowMs = System.currentTimeMillis();
-        if (dynamicTexture != null && nowMs - lastRedrawMs < 65L) {
+    private static void updateChartTextureIfNeeded(Minecraft mc, AbstractClientPlayer player,
+                                                   SeaChartSettings settings, HandTextureSlot slot, String suffix) {
+        String dimId = player.level().dimension().location().toString();
+        SeaChartSyncPayload snap = SeaChartClientState.latestForDimension(dimId);
+        int quantPos = Math.max(1, settings.scaleBlocks() / 128);
+        int qX = Mth.floor(player.getX() / quantPos);
+        int qZ = Mth.floor(player.getZ() / quantPos);
+        int qYaw = Math.floorMod(Math.round(player.getYRot() / 2.0F), 180);
+        RedrawKey key = new RedrawKey(SeaChartClientState.revision(), dimId, settings.scaleBlocks(), settings.headingUp(), qX, qZ, qYaw);
+
+        if (slot.texture != null && key.equals(slot.lastKey)) {
             return;
         }
-        lastRedrawMs = nowMs;
+        slot.lastKey = key;
 
-        if (dynamicTexture == null) {
-            dynamicTexture = new DynamicTexture(TEX_SIZE, TEX_SIZE, true);
-            dynamicTextureId = mc.getTextureManager().register(PiranPort.MODID + "_sea_chart_hand", dynamicTexture);
+        if (slot.texture == null) {
+            slot.texture = new DynamicTexture(TEX_SIZE, TEX_SIZE, true);
+            slot.textureId = mc.getTextureManager().register(PiranPort.MODID + "_sea_chart_hand_" + suffix, slot.texture);
         }
-        NativeImage img = dynamicTexture.getPixels();
+        NativeImage img = slot.texture.getPixels();
         if (img == null) return;
 
-        renderRadarBitmap(img, player, settings, SeaChartClientState.latest());
-        dynamicTexture.upload();
+        renderRadarBitmap(img, player, settings, snap);
+        slot.texture.upload();
     }
 
     private static void renderRadarBitmap(NativeImage img, AbstractClientPlayer player,
@@ -197,16 +216,16 @@ public final class SeaChartHandRenderer {
         double scaleBlocks = settings.scaleBlocks();
         double blocksPerPx = (scaleBlocks * 2.0) / MAP_SPAN;
 
-        // 2. 绘制陆地与 1px 浅青海陆边界线（严格随玩家坐标平滑滚动）
-        boolean sameDim = snap != null && snap.dimensionId().equals(player.level().dimension().location().toString());
-        if (sameDim) {
-            boolean[][] landBuf = new boolean[MAP_SPAN][MAP_SPAN];
+        // 2. 绘制陆地与 1px 浅青海陆边界线（复用静态 1D 缓冲区分越界未知区 -1 与已知海域 0，避免航向旋转角部出现假海岸）
+        if (snap != null) {
+            byte[] cellState = CELL_STATE_BUF; // -1 = 越界未知, 0 = 海域, 1 = 陆地
             double snapStep = (snap.scaleBlocks() * 2.0) / SeaChartSyncPayload.GRID_SIZE;
             double snapOriginX = snap.centerX() - snap.scaleBlocks();
             double snapOriginZ = snap.centerZ() - snap.scaleBlocks();
 
             for (int py = 0; py < MAP_SPAN; py++) {
                 double sy = (py + MAP_MIN - MAP_CENTER) * blocksPerPx;
+                int rowOff = py * MAP_SPAN;
                 for (int px = 0; px < MAP_SPAN; px++) {
                     double sx = (px + MAP_MIN - MAP_CENTER) * blocksPerPx;
                     // 逆旋转回世界偏移
@@ -214,21 +233,25 @@ public final class SeaChartHandRenderer {
                     double wz = playerZ - sx * sinA + sy * cosA;
                     int gx = Mth.floor((wx - snapOriginX) / snapStep);
                     int gz = Mth.floor((wz - snapOriginZ) / snapStep);
-                    boolean isLand = snap.isLandAtCell(gx, gz);
-                    landBuf[py][px] = isLand;
-                    if (isLand) {
+                    if (!snap.isCellInBounds(gx, gz)) {
+                        cellState[rowOff + px] = -1;
+                    } else if (snap.isLandAtCell(gx, gz)) {
+                        cellState[rowOff + px] = 1;
                         img.setPixelRGBA(px + MAP_MIN, py + MAP_MIN, COL_LAND);
+                    } else {
+                        cellState[rowOff + px] = 0;
                     }
                 }
             }
-            // 海岸轮廓描边：凡陆地像素四邻有海域像素，描浅青边界线 (#7CC7E8)。
+            // 海岸轮廓描边：仅当陆地像素(1)四邻存在已知海域像素(0)时描浅青边界线 (#7CC7E8)，越界区(-1)绝不误画假海岸。
             for (int py = 0; py < MAP_SPAN; py++) {
+                int rowOff = py * MAP_SPAN;
                 for (int px = 0; px < MAP_SPAN; px++) {
-                    if (!landBuf[py][px]) continue;
-                    boolean edge = (px > 0 && !landBuf[py][px - 1])
-                            || (px < MAP_SPAN - 1 && !landBuf[py][px + 1])
-                            || (py > 0 && !landBuf[py - 1][px])
-                            || (py < MAP_SPAN - 1 && !landBuf[py + 1][px]);
+                    if (cellState[rowOff + px] != 1) continue;
+                    boolean edge = (px > 0 && cellState[rowOff + px - 1] == 0)
+                            || (px < MAP_SPAN - 1 && cellState[rowOff + px + 1] == 0)
+                            || (py > 0 && cellState[rowOff - MAP_SPAN + px] == 0)
+                            || (py < MAP_SPAN - 1 && cellState[rowOff + MAP_SPAN + px] == 0);
                     if (edge) {
                         img.setPixelRGBA(px + MAP_MIN, py + MAP_MIN, COL_COAST);
                     }
@@ -248,7 +271,7 @@ public final class SeaChartHandRenderer {
         drawCircle(img, MAP_CENTER, MAP_CENTER, 54, COL_RING);
 
         // 4. 7 类海上遗迹彩色图标 + 超出图框时边缘吸附圆点
-        if (sameDim) {
+        if (snap != null) {
             for (SeaChartSyncPayload.MarkerEntry m : snap.markers()) {
                 double dx = m.worldX() - playerX;
                 double dz = m.worldZ() - playerZ;

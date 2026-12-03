@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "D": {
+      "item": "piranport:abyssal_steel_deck"
+    },
+    "Y": {
+      "tag": "c:dyes/yellow"
+    },
+    "B": {
+      "tag": "c:dyes/black"
+    }
+  },
+  "pattern": [
+    "DY",
+    "BD"
+  ],
+  "result": {
+    "count": 4,
+    "id": "piranport:hazard_stripe_block"
+  }
+}

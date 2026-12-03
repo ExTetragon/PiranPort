@@ -20,6 +20,7 @@ import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
 // 整体预检油湖范围与围壳，通过后统一写入天然地形。
 public class OilLakeFeature extends Feature<OilLakeConfiguration> {
     private static final int FLOOR_SEARCH_DISTANCE = 24;
+    private static final Direction[] SHELL_SIDES = {Direction.DOWN, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST};
     private static final TagKey<Block> REPLACEABLE = TagKey.create(Registries.BLOCK,
             ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "oil_lake_replaceable"));
 
@@ -62,8 +63,7 @@ public class OilLakeFeature extends Feature<OilLakeConfiguration> {
             }
         }
         for (BlockPos pos : fluid) {
-            for (Direction side : Direction.values()) {
-                if (side == Direction.UP) continue;
+            for (Direction side : SHELL_SIDES) {
                 BlockPos edge = pos.relative(side);
                 if (!fluid.contains(edge)) shell.add(edge);
             }

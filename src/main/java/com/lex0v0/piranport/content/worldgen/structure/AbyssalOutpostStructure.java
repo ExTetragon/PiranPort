@@ -3,19 +3,22 @@ package com.lex0v0.piranport.content.worldgen.structure;
 import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.registry.ModStructureTypes;
 import com.mojang.serialization.MapCodec;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureType;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePiecesBuilder;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
 
-// 0.3.2 海上前哨站结构：轻量化多片拼装（2 套 4x32 跑道核心主片 × 塔台/机库/泊位双变体侧翼），9 点开阔深水预检。
+// 0.3.2 / 0.3.4 海上前哨站结构：轻量化多片拼装（2 套跑道核心 × 塔台/机库/泊位双变体侧翼），四向居中锚点与显式连接边掩码。
 public final class AbyssalOutpostStructure extends Structure {
     public static final MapCodec<AbyssalOutpostStructure> CODEC = simpleCodec(AbyssalOutpostStructure::new);
 
@@ -44,24 +47,30 @@ public final class AbyssalOutpostStructure extends Structure {
         boolean pierLayout = random.nextBoolean();
         Rotation rotation = Rotation.getRandom(random);
         int checkSpan = 36;
-        int minX = context.chunkPos().getMiddleBlockX() - checkSpan / 2;
-        int minZ = context.chunkPos().getMiddleBlockZ() - checkSpan / 2;
+        int midX = context.chunkPos().getMiddleBlockX();
+        int midZ = context.chunkPos().getMiddleBlockZ();
+        int minX = midX - checkSpan / 2;
+        int minZ = midZ - checkSpan / 2;
+        if (MarineStructureHelper.isNearStructureSet(context, id("abyssal_portal_ruin"), 2)) {
+            return Optional.empty();
+        }
         if (!MarineStructureHelper.checkOpenSurfaceWater9Point(context, minX, minZ, checkSpan, checkSpan, 3)) {
             return Optional.empty();
         }
 
         int seaLevel = context.chunkGenerator().getSeaLevel();
-        BlockPos coreOrigin = new BlockPos(context.chunkPos().getMiddleBlockX(), seaLevel - 1, context.chunkPos().getMiddleBlockZ());
+        BlockPos stubPos = new BlockPos(midX, seaLevel - 1, midZ);
+        BlockPos localCenter = pierLayout ? new BlockPos(5, 0, 17) : new BlockPos(17, 0, 5);
+        BlockPos coreOrigin = MarineStructureHelper.anchoredOrigin(stubPos, localCenter, rotation);
         Direction seaward = rotation.rotate(Direction.SOUTH);
-        // 单座前哨站随机新旧度（0.45 ± 0.15 -> 0.30..0.60），打破千篇一律的统一磨损感。
         float ageStrength = 0.30F + random.nextFloat() * 0.30F;
 
-        return Optional.of(new GenerationStub(coreOrigin, builder ->
+        return Optional.of(new GenerationStub(stubPos, builder ->
                 assembleModularOutpost(builder, context.structureTemplateManager(), coreOrigin, rotation,
                         pierLayout, false, seaward, ageStrength, random)));
     }
 
-    // 海上版与沿海版共享的多片拼装核心：所有侧翼均用 BlockPos#rotate(rotation) 严格对齐主片拼缝。
+    // 海上版与沿海版共享的多片拼装核心：所有侧翼精确贴缝并写入显式连接边掩码及全结构总外包盒 totalBox。
     public static void assembleModularOutpost(StructurePiecesBuilder builder,
                                               StructureTemplateManager manager,
                                               BlockPos coreOrigin,
@@ -73,49 +82,67 @@ public final class AbyssalOutpostStructure extends Structure {
                                               RandomSource random) {
         ResourceLocation coreId = pierLayout ? CORE_PIER : CORE_QUAY;
         ResourceLocation towerId = TOWER_WINGS.get(random.nextInt(TOWER_WINGS.size()));
-        ResourceLocation hangarId = HANGAR_WINGS.get(random.nextInt(HANGAR_WINGS.size()));
+        ResourceLocation hangarId = HANGAR_WINGS.get(pierLayout ? 0 : 1);
         ResourceLocation berthId = BERTH_WINGS.get(random.nextInt(BERTH_WINGS.size()));
 
-        builder.addPiece(new AbyssalOutpostPiece(
-                manager, coreId, coreOrigin, rotation,
-                AbyssalOutpostPiece.PieceRole.CORE_RUNWAY, coastal, seaward, ageStrength));
+        List<AbyssalOutpostPiece> pieces = new ArrayList<>(5);
 
         if (pierLayout) {
-            // 突堤直伸型（core: 10x8x34）：西接塔台、东接机库、东海侧接登岸泊位、沿海北背侧接陆路大门。
-            addWing(builder, manager, towerId, coreOrigin, new BlockPos(-9, 0, 1), rotation,
-                    AbyssalOutpostPiece.PieceRole.COMMAND_TOWER, coastal, seaward, ageStrength);
-            addWing(builder, manager, hangarId, coreOrigin, new BlockPos(10, 0, 1), rotation,
-                    AbyssalOutpostPiece.PieceRole.HANGAR, coastal, seaward, ageStrength);
-            addWing(builder, manager, berthId, coreOrigin, new BlockPos(10, 0, 15), rotation,
-                    AbyssalOutpostPiece.PieceRole.BERTH, coastal, seaward, ageStrength);
+            Set<Direction> coreConn = coastal
+                    ? MarineStructureHelper.rotatedHorizontalSides(rotation, Direction.WEST, Direction.EAST, Direction.NORTH)
+                    : MarineStructureHelper.rotatedHorizontalSides(rotation, Direction.WEST, Direction.EAST);
+            pieces.add(new AbyssalOutpostPiece(
+                    manager, coreId, coreOrigin, rotation,
+                    AbyssalOutpostPiece.PieceRole.CORE_RUNWAY, coastal, seaward, ageStrength, coreConn));
+            pieces.add(makeWing(manager, towerId, coreOrigin, new BlockPos(-9, 0, 1), rotation,
+                    AbyssalOutpostPiece.PieceRole.COMMAND_TOWER, coastal, seaward, ageStrength, Direction.EAST));
+            pieces.add(makeWing(manager, hangarId, coreOrigin, new BlockPos(10, 0, 1), rotation,
+                    AbyssalOutpostPiece.PieceRole.HANGAR, coastal, seaward, ageStrength, Direction.WEST));
+            pieces.add(makeWing(manager, berthId, coreOrigin, new BlockPos(10, 0, 15), rotation,
+                    AbyssalOutpostPiece.PieceRole.BERTH, coastal, seaward, ageStrength, Direction.WEST));
             if (coastal) {
                 ResourceLocation gateId = LANDGATE_WINGS.get(random.nextInt(LANDGATE_WINGS.size()));
-                addWing(builder, manager, gateId, coreOrigin, new BlockPos(-1, 0, -6), rotation,
-                        AbyssalOutpostPiece.PieceRole.LAND_GATE, true, seaward, ageStrength);
+                pieces.add(makeWing(manager, gateId, coreOrigin, new BlockPos(-1, 0, -6), rotation,
+                        AbyssalOutpostPiece.PieceRole.LAND_GATE, true, seaward, ageStrength, Direction.SOUTH));
             }
         } else {
-            // 平行海堤型（core: 34x8x10）：北接塔台与机库、南海侧接登岸泊位、沿海东北侧接陆路大门。
-            addWing(builder, manager, towerId, coreOrigin, new BlockPos(3, 0, -9), rotation,
-                    AbyssalOutpostPiece.PieceRole.COMMAND_TOWER, coastal, seaward, ageStrength);
-            addWing(builder, manager, hangarId, coreOrigin, new BlockPos(14, 0, -11), rotation,
-                    AbyssalOutpostPiece.PieceRole.HANGAR, coastal, seaward, ageStrength);
-            addWing(builder, manager, berthId, coreOrigin, new BlockPos(12, 0, 10), rotation,
-                    AbyssalOutpostPiece.PieceRole.BERTH, coastal, seaward, ageStrength);
+            Set<Direction> coreConn = MarineStructureHelper.rotatedHorizontalSides(rotation, Direction.NORTH, Direction.SOUTH);
+            pieces.add(new AbyssalOutpostPiece(
+                    manager, coreId, coreOrigin, rotation,
+                    AbyssalOutpostPiece.PieceRole.CORE_RUNWAY, coastal, seaward, ageStrength, coreConn));
+            pieces.add(makeWing(manager, towerId, coreOrigin, new BlockPos(3, 0, -9), rotation,
+                    AbyssalOutpostPiece.PieceRole.COMMAND_TOWER, coastal, seaward, ageStrength, Direction.SOUTH));
+            if (coastal) {
+                pieces.add(makeWing(manager, hangarId, coreOrigin, new BlockPos(14, 0, -11), rotation,
+                        AbyssalOutpostPiece.PieceRole.HANGAR, true, seaward, ageStrength, Direction.SOUTH, Direction.EAST));
+            } else {
+                pieces.add(makeWing(manager, hangarId, coreOrigin, new BlockPos(14, 0, -11), rotation,
+                        AbyssalOutpostPiece.PieceRole.HANGAR, false, seaward, ageStrength, Direction.SOUTH));
+            }
+            pieces.add(makeWing(manager, berthId, coreOrigin, new BlockPos(12, 0, 10), rotation,
+                    AbyssalOutpostPiece.PieceRole.BERTH, coastal, seaward, ageStrength, Direction.NORTH));
             if (coastal) {
                 ResourceLocation gateId = LANDGATE_WINGS.get(random.nextInt(LANDGATE_WINGS.size()));
-                addWing(builder, manager, gateId, coreOrigin, new BlockPos(25, 0, -6), rotation,
-                        AbyssalOutpostPiece.PieceRole.LAND_GATE, true, seaward, ageStrength);
+                pieces.add(makeWing(manager, gateId, coreOrigin, new BlockPos(25, 0, -6), rotation,
+                        AbyssalOutpostPiece.PieceRole.LAND_GATE, true, seaward, ageStrength, Direction.SOUTH, Direction.WEST));
             }
+        }
+
+        BoundingBox totalBox = BoundingBox.encapsulatingBoxes(pieces.stream().map(AbyssalOutpostPiece::getBoundingBox).toList())
+                .orElse(pieces.getFirst().getBoundingBox());
+        for (AbyssalOutpostPiece piece : pieces) {
+            piece.setTotalBox(totalBox);
+            builder.addPiece(piece);
         }
     }
 
-    private static void addWing(StructurePiecesBuilder builder, StructureTemplateManager manager,
-                                ResourceLocation templateId, BlockPos coreOrigin, BlockPos localOffset,
-                                Rotation rotation, AbyssalOutpostPiece.PieceRole role,
-                                boolean coastal, Direction seaward, float ageStrength) {
+    private static AbyssalOutpostPiece makeWing(StructureTemplateManager manager, ResourceLocation templateId,
+                                              BlockPos coreOrigin, BlockPos localOffset, Rotation rotation,
+                                              AbyssalOutpostPiece.PieceRole role, boolean coastal, Direction seaward,
+                                              float ageStrength, Direction... localConnectedSides) {
         BlockPos wingOrigin = coreOrigin.offset(localOffset.rotate(rotation));
-        builder.addPiece(new AbyssalOutpostPiece(
-                manager, templateId, wingOrigin, rotation, role, coastal, seaward, ageStrength));
+        Set<Direction> conn = MarineStructureHelper.rotatedHorizontalSides(rotation, localConnectedSides);
+        return new AbyssalOutpostPiece(manager, templateId, wingOrigin, rotation, role, coastal, seaward, ageStrength, conn);
     }
 
     @Override

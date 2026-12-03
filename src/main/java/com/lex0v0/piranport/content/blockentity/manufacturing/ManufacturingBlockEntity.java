@@ -267,7 +267,9 @@ public abstract class ManufacturingBlockEntity<R extends Recipe<SingleRecipeInpu
             ModLog.machine(ModLog.Event.JOB_STATE, this, "job", current.id, "target", current.recipe.target(), "state", status, "elapsed", current.elapsed());
         loggedJobState = ModLog.debugEnabled() ? status : null;
         if (status.equals("unknown_target") || status.equals("blueprint_mismatch")) return;
-        current.tick(); changed();
+        int prevElapsed = current.elapsed();
+        current.tick();
+        if (current.elapsed() != prevElapsed) changed();
         if (current.finished() && inventory.getStackInSlot(OUTPUT_SLOT).isEmpty()) {
             ItemStack output = current.recipe.result();
             if (output.isEmpty()) return;

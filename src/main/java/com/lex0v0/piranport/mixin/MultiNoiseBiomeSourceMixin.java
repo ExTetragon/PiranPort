@@ -47,7 +47,7 @@ public abstract class MultiNoiseBiomeSourceMixin {
             return;
         }
         Holder<Biome> abyssal = AbyssalBiomeInjection.activeHolder();
-        if (abyssal != null && AbyssalBiomeInjection.shouldInjectAtQuart(x, z)) {
+        if (abyssal != null && AbyssalBiomeInjection.shouldInjectAtQuartUnchecked(x, z)) {
             cir.setReturnValue(abyssal);
         }
     }

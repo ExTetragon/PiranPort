@@ -1,6 +1,10 @@
 {
   "replace": false,
   "values": [
-    "piranport:abyssal_stone_brick_stairs"
+    "piranport:abyssal_stone_brick_stairs",
+    "piranport:polished_abyssal_stone_stairs",
+    "piranport:abyssal_stone_tiles_stairs",
+    "piranport:abyssal_concrete_stairs",
+    "piranport:abyssal_steel_deck_stairs"
   ]
 }

@@ -257,17 +257,19 @@ public abstract class AbstractNavalSurfaceEntity extends PathfinderMob implement
     }
 
     // 潜航档连续水柱向上采样：仅在连续水柱直达开阔非水顶面时返回确认的 surfaceY；遇水下实心顶板或超过 14 格未见开阔水面返回 NaN，交由 travelSubmerged 沿用已保存目标深度。
+    private static final int[] SUBMERGED_PROBE_OFFSETS = {0, 1, -1};
+
     protected double sampleSubmergedWaterSurfaceY(double x, double baseY, double z) {
         int bx = Mth.floor(x);
         int bz = Mth.floor(z);
         int startY = Mth.floor(baseY);
-        BlockPos probe = new BlockPos(bx, startY, bz);
-        if (!level().isLoaded(probe)) return Double.NaN;
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos(bx, startY, bz);
+        if (!level().isLoaded(cursor)) return Double.NaN;
 
         int waterY = Integer.MIN_VALUE;
-        for (int offset : new int[]{0, 1, -1}) {
-            BlockPos cand = new BlockPos(bx, startY + offset, bz);
-            if (level().getFluidState(cand).is(FluidTags.WATER)) {
+        for (int offset : SUBMERGED_PROBE_OFFSETS) {
+            cursor.set(bx, startY + offset, bz);
+            if (level().getFluidState(cursor).is(FluidTags.WATER)) {
                 waterY = startY + offset;
                 break;
             }
@@ -276,15 +278,14 @@ public abstract class AbstractNavalSurfaceEntity extends PathfinderMob implement
 
         int topWaterY = waterY;
         for (int step = 1; step <= 14; step++) {
-            BlockPos above = new BlockPos(bx, waterY + step, bz);
-            if (level().getBlockState(above).blocksMotion()) {
-                // 上方遇到水下实心顶板/悬崖：本水柱无确认开阔水面，返回 NaN 让调用方沿用持久化的 savedSubmergedTargetY。
+            cursor.set(bx, waterY + step, bz);
+            if (level().getBlockState(cursor).blocksMotion()) {
                 return Double.NaN;
             }
-            if (!level().getFluidState(above).is(FluidTags.WATER)) {
-                BlockPos topPos = new BlockPos(bx, topWaterY, bz);
-                FluidState topFluid = level().getFluidState(topPos);
-                return topPos.getY() + topFluid.getHeight(level(), topPos);
+            if (!level().getFluidState(cursor).is(FluidTags.WATER)) {
+                cursor.set(bx, topWaterY, bz);
+                FluidState topFluid = level().getFluidState(cursor);
+                return topWaterY + topFluid.getHeight(level(), cursor);
             }
             topWaterY = waterY + step;
         }
@@ -295,11 +296,12 @@ public abstract class AbstractNavalSurfaceEntity extends PathfinderMob implement
         int bx = Mth.floor(x);
         int bz = Mth.floor(z);
         int startY = Mth.floor(surfaceY - 0.05);
-        if (!level().isLoaded(new BlockPos(bx, startY, bz))) return Double.NaN;
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos(bx, startY, bz);
+        if (!level().isLoaded(cursor)) return Double.NaN;
         for (int dy = 0; dy <= 16; dy++) {
-            BlockPos check = new BlockPos(bx, startY - dy, bz);
-            if (level().getBlockState(check).blocksMotion() || !level().getFluidState(check).is(FluidTags.WATER)) {
-                return check.getY() + 1.0;
+            cursor.set(bx, startY - dy, bz);
+            if (level().getBlockState(cursor).blocksMotion() || !level().getFluidState(cursor).is(FluidTags.WATER)) {
+                return (startY - dy) + 1.0;
             }
         }
         return Double.NaN;
@@ -312,12 +314,16 @@ public abstract class AbstractNavalSurfaceEntity extends PathfinderMob implement
         double nx = dirX / len;
         double nz = dirZ / len;
         int steps = Math.max(1, Mth.ceil(distance / 0.9));
+        BlockPos.MutableBlockPos centerPos = new BlockPos.MutableBlockPos();
         for (int i = 1; i <= steps; i++) {
             double step = distance * i / steps;
             AABB hull = getBoundingBox().move(nx * step, 0.0, nz * step);
             if (!hasLoadedFootprint(hull) || level().getBlockCollisions(this, hull).iterator().hasNext()) return false;
-            Vec3 center = hull.getCenter();
-            if (!level().getFluidState(BlockPos.containing(center)).is(FluidTags.WATER)) return false;
+            centerPos.set(
+                    Mth.floor((hull.minX + hull.maxX) * 0.5),
+                    Mth.floor((hull.minY + hull.maxY) * 0.5),
+                    Mth.floor((hull.minZ + hull.maxZ) * 0.5));
+            if (!level().getFluidState(centerPos).is(FluidTags.WATER)) return false;
         }
         return true;
     }
@@ -343,17 +349,19 @@ public abstract class AbstractNavalSurfaceEntity extends PathfinderMob implement
         int bx = Mth.floor(x);
         int bz = Mth.floor(z);
         int startY = Mth.floor(baseY);
-        BlockPos probe = new BlockPos(bx, startY, bz);
-        if (!level().isLoaded(probe)) return Double.NaN;
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos(bx, startY, bz);
+        if (!level().isLoaded(cursor)) return Double.NaN;
 
         // 从上方 2 格向下搜索首个水格，兼容船体轻微沉入水下后的重载上浮恢复。
         for (int dy = 2; dy >= -1; dy--) {
-            BlockPos check = new BlockPos(bx, startY + dy, bz);
-            FluidState fluid = level().getFluidState(check);
+            int checkY = startY + dy;
+            cursor.set(bx, checkY, bz);
+            FluidState fluid = level().getFluidState(cursor);
             if (fluid.is(FluidTags.WATER)) {
-                BlockPos above = check.above();
-                if (!level().getFluidState(above).is(FluidTags.WATER)) {
-                    return check.getY() + fluid.getHeight(level(), check);
+                cursor.set(bx, checkY + 1, bz);
+                if (!level().getFluidState(cursor).is(FluidTags.WATER)) {
+                    cursor.set(bx, checkY, bz);
+                    return checkY + fluid.getHeight(level(), cursor);
                 }
             }
         }
@@ -367,6 +375,7 @@ public abstract class AbstractNavalSurfaceEntity extends PathfinderMob implement
         double nx = dirX / len;
         double nz = dirZ / len;
         int steps = Math.max(1, Mth.ceil(distance / 0.9));
+        BlockPos.MutableBlockPos waterPos = new BlockPos.MutableBlockPos();
         for (int i = 1; i <= steps; i++) {
             double step = distance * i / steps;
             AABB hull = getBoundingBox().move(nx * step, 0.0, nz * step);
@@ -375,10 +384,13 @@ public abstract class AbstractNavalSurfaceEntity extends PathfinderMob implement
                 for (int z = Mth.floor(hull.minZ); z <= Mth.floor(Math.nextDown(hull.maxZ)); z++) {
                     double surface = sampleWaterSurfaceAt(x + 0.5, getY(), z + 0.5);
                     if (Double.isNaN(surface)) return false;
-                    BlockPos topWater = new BlockPos(x, Mth.ceil(surface) - 1, z);
+                    int topY = Mth.ceil(surface) - 1;
+                    waterPos.set(x, topY, z);
                     // 一个源水格算一格深；薄层流动水必须另有下层水支撑。
-                    if (!level().getFluidState(topWater).isSource()
-                            && !level().getFluidState(topWater.below()).is(FluidTags.WATER)) return false;
+                    if (!level().getFluidState(waterPos).isSource()) {
+                        waterPos.set(x, topY - 1, z);
+                        if (!level().getFluidState(waterPos).is(FluidTags.WATER)) return false;
+                    }
                 }
             }
         }

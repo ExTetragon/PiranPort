@@ -10,11 +10,13 @@ import com.lex0v0.piranport.content.blockentity.manufacturing.ManufacturingJob;
 import com.lex0v0.piranport.content.blockentity.manufacturing.ManufacturingMaterials;
 import com.lex0v0.piranport.content.item.AmmunitionItem;
 import com.lex0v0.piranport.content.menu.ManufacturingMenu;
+import com.lex0v0.piranport.content.menu.ShipCargoMenuBridge;
 import com.lex0v0.piranport.network.payload.ManufacturingActionPayload;
 import com.lex0v0.piranport.content.recipe.ManufacturingRecipe;
 import com.lex0v0.piranport.util.ManufacturingText;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
@@ -40,6 +42,7 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
     protected record Layout(int offset, List<String> tabs, int previewHeight, int countsSpan, int modelHoverHeight) {}
     private final Layout layout;
     private final String prefix;
+    protected final CargoBottomPanelHelper cargoPanel;
     private final List<MachineButton> tabs = new ArrayList<>();
     private MachineButton filter, search, build, confirm, back;
     private D filterDialog;
@@ -53,6 +56,9 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
     protected ManufacturingScreen(M menu, Inventory inventory, Component title, Layout layout) {
         super(menu, inventory, title); imageWidth = 348 + layout.offset(); imageHeight = 252;
         this.layout = layout; this.prefix = menu.translationPrefix();
+        int half = layout.offset() / 2;
+        this.cargoPanel = new CargoBottomPanelHelper(new CargoBottomPanelHelper.Geometry(
+                150 + half, 164, 150 + half, 151, 240 + half, 149, 316 + half, 172));
     }
 
     protected abstract ManufacturingBlockEntity<? extends ManufacturingRecipe, ?> machine();
@@ -88,17 +94,41 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
     protected void onTabSelected(int tabIndex) {}
     protected void drawCustomTab(GuiGraphics g, int tabIndex, int x, int y) {}
     protected boolean isBuildPageActive() { return activeTabIndex() == 0; }
-    protected boolean isCustomBottomRightActive() { return false; }
+    protected boolean isCustomBottomRightActive() { return menu.cargoBridge().cargoViewActive(); }
     protected Component activeHeaderTitle() { return title; }
     protected void initCustomWidgets() {}
     protected void refreshCustomWidgets(boolean modal) {}
     protected void renderCustomUpper(GuiGraphics g, float partialTick, int mouseX, int mouseY) {}
-    protected void renderCustomBottom(GuiGraphics g, int mouseX, int mouseY) {}
+    protected void renderCustomBottom(GuiGraphics g, int mouseX, int mouseY) {
+        cargoPanel.render(g, font, leftPos, topPos, mouseX, mouseY, menu, playerInventoryTitle, false);
+    }
     protected void renderCustomForeground(GuiGraphics g, int mouseX, int mouseY) {}
     protected boolean handleCustomMouseClicked(double x, double y, int button) { return false; }
     protected boolean handleCustomMouseScrolled(double x, double y, double vertical) { return false; }
     protected void drawCustomTooltips(GuiGraphics g, int mx, int my, int screenX, int screenY) {}
     protected boolean hasCustomHoverTooltip(int mx, int my) { return false; }
+
+    protected int currentLayoutKey() {
+        ShipCargoMenuBridge bridge = menu.cargoBridge();
+        return Objects.hash(activeTabIndex(), bridge.cargoViewActive(), bridge.rowOffset(),
+                bridge.layoutRevision(), menu.observedCoreGeneration());
+    }
+
+    // 布局/页签/舰仓行变更立即作废在途客户端拖拽手势，并吞掉对应松手事件，防止释放时整组发包写入新行。
+    protected final void cancelClientDragGesture(boolean swallowReleaseIfActive) {
+        boolean wasBar = cargoPanel.cancelScrollbar();
+        if (swallowReleaseIfActive && wasBar) cargoPanel.setSwallowNextRelease();
+        cancelItemSlotDrag(swallowReleaseIfActive);
+    }
+
+    protected final void cancelItemSlotDrag(boolean swallowReleaseIfActive) {
+        boolean active = cargoPanel.isDragGestureActive() || this.isQuickCrafting || !this.quickCraftSlots.isEmpty();
+        this.isQuickCrafting = false;
+        this.quickCraftSlots.clear();
+        clearDraggingState();
+        cargoPanel.clearDragGestureTracking();
+        if (swallowReleaseIfActive && active) cargoPanel.setSwallowNextRelease();
+    }
 
     @Override protected List<Component> getTooltipFromContainerItem(ItemStack stack) {
         var lines = super.getTooltipFromContainerItem(stack);
@@ -184,6 +214,10 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
         }
         refreshButtons();
         if (focusReturnOnNextTick && confirmation != null) { setFocused(back); focusReturnOnNextTick = false; }
+        cargoPanel.cancelScrollbarIfInvalid(menu);
+        if (cargoPanel.isDragGestureActive() && currentLayoutKey() != cargoPanel.dragGestureLayoutKey()) {
+            cancelItemSlotDrag(true);
+        }
     }
 
     @Override protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
@@ -324,6 +358,8 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
                 var lines = new ArrayList<>(Screen.getTooltipFromItem(minecraft, stack));
                 lines.add(tr("reserved")); lines.add(tr("refill"));
                 g.renderTooltip(font, lines, stack.getTooltipImage(), stack, mouseX, mouseY);
+            } else if (cargoPanel.hasDisabledCargoTooltip(mx, my, leftPos, topPos, menu)) {
+                cargoPanel.renderDisabledCargoTooltip(g, font, mouseX, mouseY);
             } else if (hasCustomHoverTooltip(mx, my)) {
                 drawCustomTooltips(g, mx, my, mouseX, mouseY);
             } else { renderTooltip(g, mouseX, mouseY); drawTooltips(g, mx, my, mouseX, mouseY); }
@@ -418,6 +454,8 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
     }
 
     @Override public boolean mouseClicked(double x, double y, int button) {
+        if (cargoPanel.blockButtonWhileDragging(button)) return true;
+        cargoPanel.clearSwallowNextRelease();
         x /= screenScale; y /= screenScale;
         if (filterDialog != null) {
             for (AbstractWidget widget : filterDialog.widgets()) if (widget.mouseClicked(x, y, button)) {
@@ -429,6 +467,10 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
         if (confirmation != null) { if (!confirm.mouseClicked(x, y, button)) back.mouseClicked(x, y, button); return true; }
         if ((button == 0 || button == 1) && inside(x, y, 29 + layout.offset() / 2, 164, 14, 54) && !menu.getCarried().isEmpty()) {
             CompoundTag data = new CompoundTag(); data.putBoolean("Inject", button == 0); action(3, data); return true;
+        }
+        if (cargoPanel.handleMouseClicked(x, y, button, leftPos, topPos, menu,
+                null, () -> cancelItemSlotDrag(true), () -> cancelClientDragGesture(true), this::action)) {
+            return true;
         }
         if (handleCustomMouseClicked(x, y, button)) return true;
         if (isBuildPageActive()) {
@@ -449,20 +491,50 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
         boolean handled = super.mouseClicked(x, y, button);
         // 点击搜索按钮打开弹窗后，默认处理会把焦点设回按钮，需要交还输入框。
         if (filterDialog != null) setFocused(filterDialog.input);
+        if (this.isQuickCrafting || !this.quickCraftSlots.isEmpty()) {
+            cargoPanel.markDragGesture(currentLayoutKey());
+        }
         return handled;
     }
 
     private void scrollTo(double y) { int max = Math.max(0, visible(currentFilter()).size() - 4); menu.browse.scroll = Math.clamp((int) Math.round((y - topPos - 38) / 96 * max), 0, max); browseChanged(); }
     @Override public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
+        if (cargoPanel.handleMouseDragged(y / screenScale, button, topPos, menu, () -> cancelItemSlotDrag(true), this::action)) {
+            return true;
+        }
+        if (cargoPanel.isButtonBlocked(button) || cargoPanel.isSwallowNextRelease()) return true;
+        if (cargoPanel.isDragGestureActive() && currentLayoutKey() != cargoPanel.dragGestureLayoutKey()) {
+            cancelItemSlotDrag(true);
+            return true;
+        }
         if (filterDialog != null) { filterDialog.input.mouseDragged(x / screenScale, y / screenScale, button, dx / screenScale, dy / screenScale); return true; }
         if (confirmation != null) return true;
         if (draggingScrollbar) { scrollTo(y / screenScale); return true; }
-        return super.mouseDragged(x / screenScale, y / screenScale, button, dx / screenScale, dy / screenScale);
+        boolean handled = super.mouseDragged(x / screenScale, y / screenScale, button, dx / screenScale, dy / screenScale);
+        if (this.isQuickCrafting && !cargoPanel.isDragGestureActive()) {
+            cargoPanel.markDragGesture(currentLayoutKey());
+        }
+        return handled;
     }
-    @Override public boolean mouseReleased(double x, double y, int button) { draggingScrollbar = false; return filterDialog != null || confirmation != null || super.mouseReleased(x / screenScale, y / screenScale, button); }
+    @Override public boolean mouseReleased(double x, double y, int button) {
+        draggingScrollbar = false;
+        if (cargoPanel.handleMouseReleased(y / screenScale, button, topPos, menu, () -> cancelItemSlotDrag(true), this::action)) {
+            return true;
+        }
+        if (cargoPanel.isSwallowNextRelease()
+                || (cargoPanel.isDragGestureActive() && currentLayoutKey() != cargoPanel.dragGestureLayoutKey())) {
+            cancelItemSlotDrag(false);
+            cargoPanel.clearSwallowNextRelease();
+            return true;
+        }
+        boolean handled = filterDialog != null || confirmation != null || super.mouseReleased(x / screenScale, y / screenScale, button);
+        cargoPanel.clearDragGestureTracking();
+        return handled;
+    }
     @Override public boolean mouseScrolled(double x, double y, double horizontal, double vertical) {
         if (filterDialog != null || confirmation != null) return true;
         double lx = x / screenScale, ly = y / screenScale;
+        if (cargoPanel.handleMouseScrolled(lx, ly, vertical, leftPos, topPos, menu, () -> cancelItemSlotDrag(true), this::action)) return true;
         if (handleCustomMouseScrolled(lx, ly, vertical)) return true;
         if (isBuildPageActive() && inside(lx, ly, dx(76), 24, 128, 112)) { int max = Math.max(0, visible(currentFilter()).size() - 4); menu.browse.scroll = Math.clamp(menu.browse.scroll - (int) Math.signum(vertical), 0, max); browseChanged(); return true; }
         return super.mouseScrolled(x / screenScale, y / screenScale, horizontal, vertical);

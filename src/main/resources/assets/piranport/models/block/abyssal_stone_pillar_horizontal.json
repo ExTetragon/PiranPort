@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column_horizontal",
+  "textures": {
+    "end": "piranport:block/abyssal_stone_pillar_top",
+    "side": "piranport:block/abyssal_stone_pillar"
+  }
+}

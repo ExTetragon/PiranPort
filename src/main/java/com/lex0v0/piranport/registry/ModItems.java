@@ -383,6 +383,54 @@ public final class ModItems {
     public static final DeferredItem<DeferredSpawnEggItem> ABYSSAL_FORTRESS_TURRET_SPAWN_EGG = ITEMS.register("abyssal_fortress_turret_spawn_egg",
             () -> new DeferredSpawnEggItem(ModEntityTypes.ABYSSAL_FORTRESS_TURRET, 0x262D3B, 0xE63E4A, new Item.Properties()));
 
+    // 4.2.5 遗迹美学重制新增建材方块物品（0.3.4，共 23 项）
+    public static final DeferredItem<BlockItem> POLISHED_ABYSSAL_STONE_ITEM =
+            ITEMS.registerSimpleBlockItem(ModBlocks.POLISHED_ABYSSAL_STONE);
+    public static final DeferredItem<BlockItem> POLISHED_ABYSSAL_STONE_STAIRS_ITEM =
+            ITEMS.registerSimpleBlockItem(ModBlocks.POLISHED_ABYSSAL_STONE_STAIRS);
+    public static final DeferredItem<BlockItem> POLISHED_ABYSSAL_STONE_SLAB_ITEM =
+            ITEMS.registerSimpleBlockItem(ModBlocks.POLISHED_ABYSSAL_STONE_SLAB);
+    public static final DeferredItem<BlockItem> ABYSSAL_STONE_TILES_ITEM =
+            ITEMS.registerSimpleBlockItem(ModBlocks.ABYSSAL_STONE_TILES);
+    public static final DeferredItem<BlockItem> ABYSSAL_STONE_TILES_STAIRS_ITEM =
+            ITEMS.registerSimpleBlockItem(ModBlocks.ABYSSAL_STONE_TILES_STAIRS);
+    public static final DeferredItem<BlockItem> ABYSSAL_STONE_TILES_SLAB_ITEM =
+            ITEMS.registerSimpleBlockItem(ModBlocks.ABYSSAL_STONE_TILES_SLAB);
+    public static final DeferredItem<BlockItem> CHISELED_ABYSSAL_STONE_ITEM =
+            ITEMS.registerSimpleBlockItem(ModBlocks.CHISELED_ABYSSAL_STONE);
+    public static final DeferredItem<BlockItem> ABYSSAL_STONE_PILLAR_ITEM =
+            ITEMS.registerSimpleBlockItem(ModBlocks.ABYSSAL_STONE_PILLAR);
+    public static final DeferredItem<BlockItem> CRACKED_ABYSSAL_STONE_BRICKS_ITEM =
+            ITEMS.registerSimpleBlockItem(ModBlocks.CRACKED_ABYSSAL_STONE_BRICKS);
+    public static final DeferredItem<BlockItem> BARNACLED_ABYSSAL_STONE_BRICKS_ITEM =
+            ITEMS.registerSimpleBlockItem(ModBlocks.BARNACLED_ABYSSAL_STONE_BRICKS);
+    public static final DeferredItem<BlockItem> RED_ABYSSAL_DECK_LIGHT_ITEM =
+            ITEMS.registerSimpleBlockItem(ModBlocks.RED_ABYSSAL_DECK_LIGHT);
+    public static final DeferredItem<BlockItem> AMBER_ABYSSAL_DECK_LIGHT_ITEM =
+            ITEMS.registerSimpleBlockItem(ModBlocks.AMBER_ABYSSAL_DECK_LIGHT);
+    public static final DeferredItem<BlockItem> GREEN_ABYSSAL_DECK_LIGHT_ITEM =
+            ITEMS.registerSimpleBlockItem(ModBlocks.GREEN_ABYSSAL_DECK_LIGHT);
+    public static final DeferredItem<BlockItem> ABYSSAL_CONCRETE_ITEM =
+            ITEMS.registerSimpleBlockItem(ModBlocks.ABYSSAL_CONCRETE);
+    public static final DeferredItem<BlockItem> ABYSSAL_CONCRETE_STAIRS_ITEM =
+            ITEMS.registerSimpleBlockItem(ModBlocks.ABYSSAL_CONCRETE_STAIRS);
+    public static final DeferredItem<BlockItem> ABYSSAL_CONCRETE_SLAB_ITEM =
+            ITEMS.registerSimpleBlockItem(ModBlocks.ABYSSAL_CONCRETE_SLAB);
+    public static final DeferredItem<BlockItem> ABYSSAL_STEEL_GRATE_ITEM =
+            ITEMS.registerSimpleBlockItem(ModBlocks.ABYSSAL_STEEL_GRATE);
+    public static final DeferredItem<BlockItem> ABYSSAL_HULL_PLATE_ITEM =
+            ITEMS.registerSimpleBlockItem(ModBlocks.ABYSSAL_HULL_PLATE);
+    public static final DeferredItem<BlockItem> RUNWAY_THRESHOLD_DECK_ITEM =
+            ITEMS.registerSimpleBlockItem(ModBlocks.RUNWAY_THRESHOLD_DECK);
+    public static final DeferredItem<BlockItem> ABYSSAL_STEEL_DECK_STAIRS_ITEM =
+            ITEMS.registerSimpleBlockItem(ModBlocks.ABYSSAL_STEEL_DECK_STAIRS);
+    public static final DeferredItem<BlockItem> ABYSSAL_STEEL_DECK_SLAB_ITEM =
+            ITEMS.registerSimpleBlockItem(ModBlocks.ABYSSAL_STEEL_DECK_SLAB);
+    public static final DeferredItem<BlockItem> HAZARD_STRIPE_BLOCK_ITEM =
+            ITEMS.registerSimpleBlockItem(ModBlocks.HAZARD_STRIPE_BLOCK);
+    public static final DeferredItem<BlockItem> RUSTED_ABYSSAL_STEEL_DECK_ITEM =
+            ITEMS.registerSimpleBlockItem(ModBlocks.RUSTED_ABYSSAL_STEEL_DECK);
+
     public static Item equipment(EquipmentCategory category) {
         return switch (category) {
             case MAIN_GUN -> MAIN_GUN.get();

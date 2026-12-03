@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": {
+    "item": "piranport:abyssal_steel_deck"
+  },
+  "result": {
+    "count": 1,
+    "id": "piranport:abyssal_hull_plate"
+  }
+}

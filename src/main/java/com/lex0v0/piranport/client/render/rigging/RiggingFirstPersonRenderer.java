@@ -32,6 +32,11 @@ public final class RiggingFirstPersonRenderer {
     private static final double WING_FORWARD_TIP = 0.55;
     private static final double WALL_PROBE_DOWN = 0.35;
 
+    private static long lastWallProbeTick = Long.MIN_VALUE;
+    private static int lastWallProbePlayerId = -1;
+    private static boolean cachedLeftBlocked;
+    private static boolean cachedRightBlocked;
+
     private static final class Compatibility {
         private static final boolean FIRST_PERSON_MODEL_LOADED =
                 ModList.get().isLoaded("firstperson") || ModList.get().isLoaded("firstpersonmod");
@@ -80,12 +85,19 @@ public final class RiggingFirstPersonRenderer {
         Vec3 camPos = camera.getPosition();
         float bodyYaw = Mth.rotLerp(partialTick, player.yBodyRotO, player.yBodyRot);
         float entityScale = player.getScale();
-        Vec3 leftDir = leftProbeDirection(bodyYaw, visual.yawOffset());
-        Vec3 bodyForward = forwardProbeDirection(bodyYaw, 0.0F);
-        Vec3 wingForward = forwardProbeDirection(bodyYaw, visual.yawOffset());
-        // 按翼臂外展与前伸武器真实包络探测墙体，覆盖身侧与斜前方墙角避免穿入方块。
-        boolean leftBlocked = isWingBlockedByWall(player, camPos, leftDir, bodyForward, wingForward, fp, entityScale);
-        boolean rightBlocked = isWingBlockedByWall(player, camPos, leftDir.scale(-1.0), bodyForward, wingForward, fp, entityScale);
+        long gameTick = player.level().getGameTime();
+        if (gameTick != lastWallProbeTick || player.getId() != lastWallProbePlayerId) {
+            Vec3 leftDir = leftProbeDirection(bodyYaw, visual.yawOffset());
+            Vec3 bodyForward = forwardProbeDirection(bodyYaw, 0.0F);
+            Vec3 wingForward = forwardProbeDirection(bodyYaw, visual.yawOffset());
+            // 按翼臂外展与前伸武器真实包络探测墙体，按客户端 tick 缓存避免高刷屏每帧 8 次 clip。
+            cachedLeftBlocked = isWingBlockedByWall(player, camPos, leftDir, bodyForward, wingForward, fp, entityScale);
+            cachedRightBlocked = isWingBlockedByWall(player, camPos, leftDir.scale(-1.0), bodyForward, wingForward, fp, entityScale);
+            lastWallProbeTick = gameTick;
+            lastWallProbePlayerId = player.getId();
+        }
+        boolean leftBlocked = cachedLeftBlocked;
+        boolean rightBlocked = cachedRightBlocked;
         if (leftBlocked && rightBlocked) return;
         Set<String> hiddenSubtrees = leftBlocked ? Set.of("arm_left") : rightBlocked ? Set.of("arm_right") : Set.of();
         RenderPassOptions options = RenderPassOptions.firstPerson(alpha, fp.hiddenBones(), fp.hiddenSlots(), hiddenSubtrees);

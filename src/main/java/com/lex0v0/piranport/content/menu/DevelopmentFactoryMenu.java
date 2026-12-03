@@ -37,8 +37,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
 // 开发工厂菜单：双页签（装备开发 + 纯瞬态装备维修），挂载 3×4 手动维修槽与共享底部「物品栏｜舰仓」桥接。
-public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentFactoryBlockEntity, FactoryBrowseState, FactoryEntry>
-        implements CargoBridgeHost {
+public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentFactoryBlockEntity, FactoryBrowseState, FactoryEntry> {
     public static final int TAB_BUILD = 0;
     public static final int TAB_REPAIR = 1;
     public static final int ACTION_SET_TAB = 10;
@@ -47,10 +46,6 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
     public static final int ACTION_EXECUTE_REPAIR = 13;
     public static final int ACTION_ACK_LAYOUT = CargoBridgeHost.ACTION_ACK_LAYOUT;
 
-    public static final int PLAYER_SLOTS_START = MACHINE_SLOTS;
-    public static final int PLAYER_SLOTS_END = PLAYER_SLOTS_START + 36;
-    public static final int CARGO_SLOTS_START = PLAYER_SLOTS_END;
-    public static final int CARGO_SLOTS_END = CARGO_SLOTS_START + ShipCargoMenuBridge.VIEWPORT_SLOTS;
     public static final int MANUAL_REPAIR_COUNT = 12;
     public static final int MANUAL_SLOTS_START = CARGO_SLOTS_END;
     public static final int MANUAL_SLOTS_END = MANUAL_SLOTS_START + MANUAL_REPAIR_COUNT;
@@ -65,31 +60,25 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
     private record RepairQuoteSnapshot(long coreGen, ItemStack[] equipped, ItemStack[] manual) {}
 
     public final DevelopmentFactoryBlockEntity factory;
-    private ShipCargoMenuBridge cargoBridge;
     private SimpleContainer manualRepairContainer;
     private int activeTab = TAB_BUILD;
-    private int lastSyncedViewHash = Integer.MIN_VALUE;
 
     // 服务端报价令牌快照池（跨 JVM 无哈希依赖）：记录最近下发的在装与手动槽完整 ItemStack 快照，按 QuoteId 精确验签。
     private final ItemStack[] lastSentMirrorStacks = new ItemStack[MIRROR_TOTAL];
     private final ItemStack[] lastSentManualStacks = new ItemStack[MANUAL_REPAIR_COUNT];
     private long lastSentMirrorGen = Long.MIN_VALUE;
+    private @Nullable ItemStack[] cachedLiveMirrorThisTick;
     private long quoteSeq = 0L;
     private long lastIssuedQuoteId = 0L;
     private final LinkedHashMap<Long, RepairQuoteSnapshot> issuedQuotes = new LinkedHashMap<>();
 
-    // 服务端拖拽与高延迟点击门禁（与船坞、弹药生产线共享同一实现）。
-    private final ShipCargoClickGuard clickGuard = new ShipCargoClickGuard();
-
     // 客户端镜像缓存（只读展示身上 6 武器 + 4 设备，绝不直接写入核心）、报价令牌与待回执布局版本。
     private final ItemStack[] mirrorStacks = new ItemStack[MIRROR_TOTAL];
-    private long clientCoreGeneration;
     private long clientRepairQuoteId;
     private @Nullable ResourceLocation clientShipId;
     private int clientWeaponCapacity;
     private int clientEquipCapacity;
     private byte clientLockedAircraftMask;
-    private int pendingLayoutAckRev = -1;
 
     public DevelopmentFactoryMenu(int id, Inventory inventory, RegistryFriendlyByteBuf buffer) {
         this(id, inventory, clientEntity(inventory, buffer, DevelopmentFactoryBlockEntity.class));
@@ -112,10 +101,8 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
 
     @Override
     protected void addPlayerInventorySlots(Inventory inventory, int offsetX) {
-        this.cargoBridge = new ShipCargoMenuBridge(viewer);
+        super.addPlayerInventorySlots(inventory, offsetX);
         this.manualRepairContainer = new SimpleContainer(MANUAL_REPAIR_COUNT);
-        int lower = offsetX / 2;
-        this.cargoBridge.addPlayerAndCargoSlots(this::addSlot, inventory, 151 + lower, 165, 223);
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 4; col++) {
                 int idx = row * 4 + col;
@@ -125,10 +112,8 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
     }
 
     public int activeTab() { return activeTab; }
-    @Override public ShipCargoMenuBridge cargoBridge() { return cargoBridge; }
     public SimpleContainer manualRepairContainer() { return manualRepairContainer; }
-    public long mirrorCoreGeneration() { return viewer.level().isClientSide ? clientCoreGeneration : PlayerRiggingRules.coreGeneration(viewer); }
-    @Override public long observedCoreGeneration() { return mirrorCoreGeneration(); }
+    public long mirrorCoreGeneration() { return observedCoreGeneration(); }
     public long clientRepairQuoteId() { return viewer.level().isClientSide ? clientRepairQuoteId : lastIssuedQuoteId; }
     public @Nullable ResourceLocation mirrorShipId() { return clientShipId; }
     public int mirrorWeaponCapacity() { return clientWeaponCapacity; }
@@ -137,13 +122,6 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
     public ItemStack mirrorStack(int mirrorIndex) {
         if (mirrorIndex < 0 || mirrorIndex >= MIRROR_TOTAL) return ItemStack.EMPTY;
         return mirrorStacks[mirrorIndex];
-    }
-
-    @Override
-    public int pollPendingLayoutAckRevision() {
-        int rev = pendingLayoutAckRev;
-        pendingLayoutAckRev = -1;
-        return rev;
     }
 
     public List<FactoryEntry> visibleEntries() { return visibleEntries(browse.filter); }
@@ -180,11 +158,15 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
         var shipOpt = RiggingCoreRules.definition(core);
         if (shipOpt.isEmpty()) return live;
         var ship = shipOpt.get();
-        for (int i = 0; i < ship.size().weapons() && i < MIRROR_WEAPON_COUNT; i++) {
-            live[i] = PlayerRiggingRules.readRegionItem(serverPlayer, RiggingRegion.WEAPONS, i);
+        var weaponInv = RiggingCoreRules.inventory(core, RiggingRegion.WEAPONS);
+        int wSlots = Math.min(Math.min(ship.size().weapons(), MIRROR_WEAPON_COUNT), weaponInv.getSlots());
+        for (int i = 0; i < wSlots; i++) {
+            live[i] = weaponInv.getStackInSlot(i).copy();
         }
-        for (int i = 0; i < ship.size().equipment() && i < MIRROR_EQUIP_COUNT; i++) {
-            live[MIRROR_WEAPON_COUNT + i] = PlayerRiggingRules.readRegionItem(serverPlayer, RiggingRegion.EQUIPMENT, i);
+        var equipInv = RiggingCoreRules.inventory(core, RiggingRegion.EQUIPMENT);
+        int eSlots = Math.min(Math.min(ship.size().equipment(), MIRROR_EQUIP_COUNT), equipInv.getSlots());
+        for (int i = 0; i < eSlots; i++) {
+            live[MIRROR_WEAPON_COUNT + i] = equipInv.getStackInSlot(i).copy();
         }
         return live;
     }
@@ -200,12 +182,7 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
     private CompoundTag buildViewSyncTag(ServerPlayer serverPlayer, ItemStack[] liveMirror, long quoteId) {
         CompoundTag tag = new CompoundTag();
         tag.putByte("Tab", (byte) activeTab);
-        tag.putBoolean("CargoView", cargoBridge.cargoViewActive());
-        tag.putByte("CargoRow", (byte) cargoBridge.rowOffset());
-        tag.putInt("CargoCap", cargoBridge.cargoCapacity());
-        tag.putInt("LayoutRev", cargoBridge.layoutRevision());
-        tag.putBoolean("AwaitingAck", cargoBridge.isAwaitingLayoutAck());
-        tag.putLong("CoreGen", PlayerRiggingRules.coreGeneration(serverPlayer));
+        writeBaseCargoViewFields(tag, serverPlayer);
         if (activeTab == TAB_REPAIR && quoteId > 0L) {
             tag.putLong("QuoteId", quoteId);
         }
@@ -242,7 +219,8 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
         return tag;
     }
 
-    private int computeViewHash(ServerPlayer serverPlayer) {
+    @Override
+    protected int computeViewHash(ServerPlayer serverPlayer) {
         byte lockedMask = 0;
         for (int i = 0; i < MIRROR_WEAPON_COUNT; i++) {
             if (com.lex0v0.piranport.rigging.RiggingTransformRules.isSlotLockedByDeployedAircraft(
@@ -250,15 +228,16 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
                 lockedMask |= (byte) (1 << i);
             }
         }
-        return Objects.hash(activeTab, cargoBridge.cargoViewActive(), cargoBridge.rowOffset(),
-                cargoBridge.cargoCapacity(), cargoBridge.layoutRevision(), cargoBridge.isAwaitingLayoutAck(),
-                PlayerRiggingRules.coreGeneration(serverPlayer), lockedMask);
+        return Objects.hash(activeTab, super.computeViewHash(serverPlayer), lockedMask);
     }
 
-    private boolean repairTargetsDifferFromLastSent(ServerPlayer serverPlayer) {
+    @Override
+    protected boolean hasExtraDirtyState(ServerPlayer serverPlayer) {
+        cachedLiveMirrorThisTick = null;
         if (activeTab != TAB_REPAIR) return false;
         if (PlayerRiggingRules.coreGeneration(serverPlayer) != lastSentMirrorGen) return true;
         ItemStack[] live = readLiveMirrorStacks(serverPlayer);
+        cachedLiveMirrorThisTick = live;
         for (int i = 0; i < MIRROR_TOTAL; i++) {
             if (!ItemStack.matches(live[i], lastSentMirrorStacks[i])) return true;
         }
@@ -269,21 +248,12 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
     }
 
     @Override
-    protected boolean shouldForceSync(ServerPlayer server) {
-        boolean cargoReconciled = cargoBridge.reconcileServerCore();
-        if (cargoReconciled) {
-            resetQuickCraft();
-        }
-        int viewHash = computeViewHash(server);
-        return cargoReconciled || viewHash != lastSyncedViewHash || repairTargetsDifferFromLastSent(server);
-    }
-
-    @Override
     protected CompoundTag buildSyncTag(ServerPlayer server) {
-        if (cargoBridge.reconcileServerCore()) {
-            resetQuickCraft();
+        ItemStack[] liveMirror = null;
+        if (activeTab == TAB_REPAIR) {
+            liveMirror = cachedLiveMirrorThisTick != null ? cachedLiveMirrorThisTick : readLiveMirrorStacks(server);
         }
-        ItemStack[] liveMirror = activeTab == TAB_REPAIR ? readLiveMirrorStacks(server) : null;
+        cachedLiveMirrorThisTick = null;
         long issuedId = 0L;
         if (liveMirror != null) {
             long liveGen = PlayerRiggingRules.coreGeneration(server);
@@ -311,7 +281,6 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
             Arrays.fill(lastSentMirrorStacks, ItemStack.EMPTY);
             Arrays.fill(lastSentManualStacks, ItemStack.EMPTY);
         }
-        lastSyncedViewHash = computeViewHash(server);
         CompoundTag data = super.buildSyncTag(server);
         data.put(REPAIR_VIEW_TAG, buildViewSyncTag(server, liveMirror == null ? new ItemStack[MIRROR_TOTAL] : liveMirror, issuedId));
         return data;
@@ -323,14 +292,7 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
         if (!data.contains(REPAIR_VIEW_TAG, Tag.TAG_COMPOUND)) return;
         CompoundTag view = data.getCompound(REPAIR_VIEW_TAG);
         this.activeTab = view.getByte("Tab") == TAB_REPAIR ? TAB_REPAIR : TAB_BUILD;
-        long coreGen = view.getLong("CoreGen");
-        int cargoCap = view.getInt("CargoCap");
-        int layoutRev = view.getInt("LayoutRev");
-        this.cargoBridge.applyClientState(view.getBoolean("CargoView"), view.getByte("CargoRow"), cargoCap, coreGen, layoutRev);
-        if (view.getBoolean("AwaitingAck")) {
-            this.pendingLayoutAckRev = layoutRev;
-        }
-        this.clientCoreGeneration = coreGen;
+        applyBaseCargoViewFields(view);
         this.clientRepairQuoteId = view.contains("QuoteId", Tag.TAG_LONG) ? view.getLong("QuoteId") : 0L;
         this.clientShipId = view.contains("ShipId", Tag.TAG_STRING)
                 ? ResourceLocation.tryParse(view.getString("ShipId")) : null;
@@ -351,12 +313,6 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
     }
 
     @Override
-    protected void resetQuickCraft() {
-        super.resetQuickCraft();
-        clickGuard.resetDrag();
-    }
-
-    @Override
     public void handleAction(int action, CompoundTag data) {
         if (!stillValid(viewer) || viewer.level().isClientSide) return;
         if (action == ACTION_SET_TAB) {
@@ -369,29 +325,6 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
             activeTab = nextTab;
             lastSyncedViewHash = Integer.MIN_VALUE;
             broadcastChanges();
-            return;
-        }
-        if (action == ACTION_SET_CARGO_VIEW) {
-            boolean changed = cargoBridge.setCargoViewActive(data.getBoolean("CargoView"));
-            if (changed) resetQuickCraft();
-            lastSyncedViewHash = Integer.MIN_VALUE;
-            broadcastChanges();
-            if (changed) sendAllDataToRemote();
-            return;
-        }
-        if (action == ACTION_SET_CARGO_ROW) {
-            boolean changed = cargoBridge.setRowOffset(data.getByte("Row"));
-            if (changed) resetQuickCraft();
-            lastSyncedViewHash = Integer.MIN_VALUE;
-            broadcastChanges();
-            if (changed) sendAllDataToRemote();
-            return;
-        }
-        if (action == ACTION_ACK_LAYOUT) {
-            if (cargoBridge.acknowledgeLayout(data.getInt("LayoutRev"))) {
-                lastSyncedViewHash = Integer.MIN_VALUE;
-                broadcastChanges();
-            }
             return;
         }
         if (action == ACTION_EXECUTE_REPAIR) {
@@ -451,33 +384,6 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
     }
 
     @Override
-    public void clicked(int index, int button, ClickType type, Player player) {
-        if (clickGuard.interceptClicked(
-                this, cargoBridge, PLAYER_SLOTS_START, CARGO_SLOTS_START, CARGO_SLOTS_END,
-                index, button, type, player,
-                this::resetQuickCraft,
-                () -> {
-                    lastSyncedViewHash = Integer.MIN_VALUE;
-                    broadcastChanges();
-                },
-                super::clicked,
-                this::clicked)) {
-            return;
-        }
-        super.clicked(index, button, type, player);
-    }
-
-    @Override
-    public boolean canTakeItemForPickAll(ItemStack stack, Slot slot) {
-        return ShipCargoClickGuard.canTakeItemForPickAll(cargoBridge, slot) && super.canTakeItemForPickAll(stack, slot);
-    }
-
-    @Override
-    public boolean canDragTo(Slot slot) {
-        return ShipCargoClickGuard.canDragTo(cargoBridge, slot) && super.canDragTo(slot);
-    }
-
-    @Override
     public void removed(Player player) {
         if (!player.level().isClientSide) {
             clearContainer(player, manualRepairContainer);
@@ -498,21 +404,7 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
         if (index < MACHINE_SLOTS || (index >= MANUAL_SLOTS_START && index < MANUAL_SLOTS_END)) {
             int count = index < MACHINE_SLOTS ? Math.min(original.getCount(), machine.extractable(index)) : original.getCount();
             if (count == 0) return ItemStack.EMPTY;
-            ItemStack moving = original.copyWithCount(count);
-            if (cargoBridge.cargoViewActive()) {
-                if (!(player instanceof ServerPlayer serverPlayer)) return ItemStack.EMPTY;
-                ItemStack remaining = cargoBridge.insertIntoFullCargo(serverPlayer, moving);
-                int moved = count - remaining.getCount();
-                if (moved <= 0) return ItemStack.EMPTY;
-                source.remove(moved);
-                source.setChanged();
-            } else {
-                if (!moveItemStackTo(moving, PLAYER_SLOTS_START, PLAYER_SLOTS_END, true)) return ItemStack.EMPTY;
-                source.remove(count - moving.getCount());
-                source.setChanged();
-            }
-            source.onTake(player, original);
-            return original;
+            return moveToVisibleBottomPanel(player, source, original, count) ? original : ItemStack.EMPTY;
         }
 
         // 2. 从当前可见的玩家背包（14..49）或舰仓视口（50..85）Shift-点击进入设施目标槽。

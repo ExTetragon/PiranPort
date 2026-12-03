@@ -229,8 +229,7 @@ public final class NavalMissileEntity extends Projectile {
     private void tickAntiShip(ServerLevel sl) {
         Vec3 start = position();
         Vec3 vel = getDeltaMovement();
-        Vec3 rawNext = start.add(vel);
-        if (!NavalCombatDamage.areSegmentMarginChunksLoaded(sl, start, rawNext, 0.5)) {
+        if (sl.getChunkSource().getChunkNow(Mth.floor(start.x) >> 4, Mth.floor(start.z) >> 4) == null) {
             terminateOnce(TerminationCause.UNLOADED);
             return;
         }
@@ -244,6 +243,11 @@ public final class NavalMissileEntity extends Projectile {
 
         // 1. 阶段前置检查：仅处理出水切换与已进入巡航期的俯冲接管（STAGE_CLIMB 完整走满 12 tick 后在 tick 末切换）
         if (stage == STAGE_UNDERWATER_ASCENT) {
+            Vec3 rawNext = start.add(vel);
+            if (!NavalCombatDamage.areSegmentMarginChunksLoaded(sl, start, rawNext, 0.5)) {
+                terminateOnce(TerminationCause.UNLOADED);
+                return;
+            }
             if (!NavalCombatDamage.isWaterAt(sl, rawNext)) {
                 entityData.set(DATA_STAGE, STAGE_CLIMB);
                 stage = STAGE_CLIMB;

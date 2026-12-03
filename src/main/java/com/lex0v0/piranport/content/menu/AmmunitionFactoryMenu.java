@@ -239,17 +239,19 @@ public final class AmmunitionFactoryMenu extends AbstractContainerMenu implement
             view.putLong("CoreGen", PlayerRiggingRules.coreGeneration(p));
             view.putLong("ServerRevision", factory.revision());
             view.putBoolean("ServerHasJob", factory.job() != null);
+            boolean clearedCommit = false;
             if (pendingCommitOutcome != 0) {
                 view.putInt("CommitSeq", pendingCommitSeq);
                 view.putByte("CommitOutcome", pendingCommitOutcome);
                 pendingCommitOutcome = 0;
+                clearedCommit = true;
             }
             stateTag.put(CARGO_VIEW_TAG, view);
             if (p.connection != null && p.connection.hasChannel(AmmunitionFactorySyncPayload.TYPE)) {
                 PacketDistributor.sendToPlayer(p, new AmmunitionFactorySyncPayload(containerId, stateTag, browse.save()));
             }
             sentRevision = factory.revision();
-            lastSyncedViewHash = computeViewHash(p);
+            lastSyncedViewHash = clearedCommit ? computeViewHash(p) : viewHash;
         }
     }
 

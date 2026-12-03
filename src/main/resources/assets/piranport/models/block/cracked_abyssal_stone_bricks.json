@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "piranport:block/cracked_abyssal_stone_bricks"
+  }
+}

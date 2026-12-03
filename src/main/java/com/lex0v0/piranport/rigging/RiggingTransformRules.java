@@ -309,26 +309,34 @@ public final class RiggingTransformRules {
         player.addEffect(new MobEffectInstance(ModMobEffects.FLAMMABLE, duration, 0, false, true, true));
     }
 
-    // 核心完整性巡检：兜底外部修改 Attachment、清空核心、换船或数据包删舰定义。
+    // 核心完整性巡检：兜底外部修改 Attachment、清空核心、换船或数据包删舰定义，返回已解析的 ShipDefinition 消除调用方二次查询。
     public static boolean verifyCoreIntegrity(ServerPlayer player) {
         if (!PlayerRiggingRules.hasData(player)) return true;
         PlayerRiggingData data = player.getData(ModAttachments.PLAYER_RIGGING);
         if (!data.transformed()) return true;
-        var defOpt = data.hasCore() ? RiggingCoreRules.definition(data.internalCore()) : java.util.Optional.<com.lex0v0.piranport.domain.ship.ShipDefinition>empty();
+        return verifyAndResolveActiveShip(player, data) != null;
+    }
+
+    private static @org.jetbrains.annotations.Nullable com.lex0v0.piranport.domain.ship.ShipDefinition verifyAndResolveActiveShip(
+            ServerPlayer player, PlayerRiggingData data) {
+        var defOpt = data.hasCore()
+                ? RiggingCoreRules.definition(data.internalCore())
+                : java.util.Optional.<com.lex0v0.piranport.domain.ship.ShipDefinition>empty();
         if (defOpt.isEmpty()) {
             exitTransformed(player, ExitReason.CORE_INVALIDATED);
-            return false;
+            return null;
         }
-        ResourceLocation currentShip = defOpt.get().id();
+        var ship = defOpt.get();
+        ResourceLocation currentShip = ship.id();
         ResourceLocation expectedShip = data.activeCoreShipId();
         if (expectedShip != null && !Objects.equals(expectedShip, currentShip)) {
             exitTransformed(player, ExitReason.CORE_INVALIDATED);
-            return false;
+            return null;
         }
         if (expectedShip == null) {
             data.setActiveCoreShipId(currentShip);
         }
-        return true;
+        return ship;
     }
 
     // 服务端每 tick 运行循环：核心兜底 → 预热到期刷新 → 档位判定 → 三档余数耗油 → 20 tick 飞机批补油 → 血量快照。
@@ -345,15 +353,10 @@ public final class RiggingTransformRules {
         if (player.getVehicle() instanceof Boat) {
             player.stopRiding();
         }
-        if (!verifyCoreIntegrity(player)) return;
+        var ship = verifyAndResolveActiveShip(player, data);
+        if (ship == null) return;
 
         long now = PlayerRiggingRules.overworldGameTime(player);
-        var shipOpt = RiggingCoreRules.definition(data.internalCore());
-        if (shipOpt.isEmpty()) {
-            exitTransformed(player, ExitReason.CORE_INVALIDATED);
-            return;
-        }
-        var ship = shipOpt.get();
 
         // 对比当前生效属性、韧性与超重档位，避免菜单提前读取摘要吞掉预热到期或损坏更新信号。
         RiggingStatsSnapshot snapshot = data.effectiveSnapshot(now);

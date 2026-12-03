@@ -130,7 +130,6 @@ public final class PlayerRiggingData {
     private boolean fireControlActive;
     private boolean surfaceSprinting;
     private byte submarineInputMask;
-    private boolean submarinePoseLocked;
     private long stealthBrokenEndTick;
     private long floodingAppliedTick;
     private long coreGeneration;
@@ -152,7 +151,6 @@ public final class PlayerRiggingData {
     private float damageControlRegenBudget;
     private float damageControlRegenPerPulse;
     private int damageControlRegenPulsesRemaining;
-    private int damageControlRegenTickCounter;
     private long lastCombatHurtTick;
     private float transformRegenBudget;
     private float transformRegenPerPulse;
@@ -189,7 +187,6 @@ public final class PlayerRiggingData {
     private final int[] weaponSlotRevisions = new int[WEAPON_WARMUP_SLOTS];
     private final long[] secondaryReloadEndTicks = new long[EQUIPMENT_WARMUP_SLOTS];
     private final int[] secondaryReloadDurationTicks = new int[EQUIPMENT_WARMUP_SLOTS];
-    private int rippleNextSlot;
     private int secondaryScanCounter;
     private long nextSalvoId = 1L;
     private final Deque<QueuedSalvoShot> pendingSalvoShots = new ArrayDeque<>();
@@ -450,8 +447,6 @@ public final class PlayerRiggingData {
     void setSubmarineInputMask(byte mask) {
         this.submarineInputMask = this.transformed ? mask : 0;
     }
-    boolean isSubmarinePoseLocked() { return submarinePoseLocked; }
-    void setSubmarinePoseLocked(boolean locked) { this.submarinePoseLocked = locked; }
     long allocateSalvoId() { return nextSalvoId++; }
     void enqueueSalvoShot(QueuedSalvoShot shot) {
         if (shot == null) return;
@@ -646,8 +641,6 @@ public final class PlayerRiggingData {
     void setSlotBlockedMask(byte mask) {
         this.slotBlockedMask = mask;
     }
-    int rippleNextSlot() { return rippleNextSlot; }
-    void setRippleNextSlot(int slot) { this.rippleNextSlot = Math.floorMod(slot, WEAPON_WARMUP_SLOTS); }
     int weaponSlotRevision(int slot) {
         return slot >= 0 && slot < WEAPON_WARMUP_SLOTS ? weaponSlotRevisions[slot] : 0;
     }
@@ -688,7 +681,6 @@ public final class PlayerRiggingData {
         Arrays.fill(secondaryReloadDurationTicks, 0);
         pendingSalvoShots.clear();
         lockState.clear();
-        rippleNextSlot = 0;
         secondaryScanCounter = 0;
         fireControlSecondaryPaused = false;
         mk10ThreatEntityId = -1;
@@ -743,21 +735,17 @@ public final class PlayerRiggingData {
     float damageControlRegenBudget() { return damageControlRegenBudget; }
     float damageControlRegenPerPulse() { return damageControlRegenPerPulse; }
     int damageControlRegenPulsesRemaining() { return damageControlRegenPulsesRemaining; }
-    int damageControlRegenTickCounter() { return damageControlRegenTickCounter; }
     void startDamageControlRegen(float budget, float perPulse, int totalPulses) {
         this.damageControlRegenBudget = Math.max(0.0F, budget);
         this.damageControlRegenPerPulse = Math.max(0.0F, perPulse);
         this.damageControlRegenPulsesRemaining = Math.max(0, totalPulses);
-        this.damageControlRegenTickCounter = 0;
     }
     void setDamageControlRegenBudget(float budget) { this.damageControlRegenBudget = Math.max(0.0F, budget); }
     void setDamageControlRegenPulsesRemaining(int pulses) { this.damageControlRegenPulsesRemaining = Math.max(0, pulses); }
-    void setDamageControlRegenTickCounter(int counter) { this.damageControlRegenTickCounter = Math.max(0, counter); }
     void clearDamageControlRegen() {
         this.damageControlRegenBudget = 0.0F;
         this.damageControlRegenPerPulse = 0.0F;
         this.damageControlRegenPulsesRemaining = 0;
-        this.damageControlRegenTickCounter = 0;
     }
     void copyDamageControlRegenFrom(PlayerRiggingData source) {
         if (source == null || source.damageControlRegenPulsesRemaining <= 0 || source.damageControlRegenBudget <= 1.0E-4F) {
@@ -767,7 +755,6 @@ public final class PlayerRiggingData {
         this.damageControlRegenBudget = source.damageControlRegenBudget;
         this.damageControlRegenPerPulse = source.damageControlRegenPerPulse;
         this.damageControlRegenPulsesRemaining = source.damageControlRegenPulsesRemaining;
-        this.damageControlRegenTickCounter = source.damageControlRegenTickCounter;
     }
     public float savedTruncatedHealthBonus() { return savedTruncatedHealthBonus; }
     void setSavedTruncatedHealthBonus(float bonus) {

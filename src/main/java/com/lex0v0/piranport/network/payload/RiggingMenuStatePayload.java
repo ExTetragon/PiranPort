@@ -50,8 +50,54 @@ public record RiggingMenuStatePayload(
         return List.copyOf(list);
     }
 
+    public boolean sameStateIgnoringClock(RiggingMenuStatePayload other) {
+        if (this == other) return true;
+        if (other == null) return false;
+        if (containerId != other.containerId
+                || coreRevision != other.coreRevision
+                || awaitingCoreAck != other.awaitingCoreAck
+                || activeTab != other.activeTab
+                || canReplaceOrExtractCore != other.canReplaceOrExtractCore
+                || regionWritableMask != other.regionWritableMask
+                || canDrainFuel != other.canDrainFuel
+                || minTransformFuelMb != other.minTransformFuelMb
+                || hotSwapWarmupTicks != other.hotSwapWarmupTicks
+                || aircraftRefuelReserveMb != other.aircraftRefuelReserveMb
+                || !slotWarmupEndTicks.equals(other.slotWarmupEndTicks)) {
+            return false;
+        }
+        return summary.sameStateIgnoringClock(other.summary);
+    }
+
+    public boolean hasActiveMenuTimers() {
+        long now = summary.serverOverworldTick();
+        if (summary.cooldownEndTick() > now
+                || summary.quickRepairCooldownEndTick() > now
+                || summary.damageControlCooldownEndTick() > now) {
+            return true;
+        }
+        for (Long end : slotWarmupEndTicks) {
+            if (end != null && end > now) return true;
+        }
+        for (Long end : summary.secondaryReloadEndTicks()) {
+            if (end != null && end > now) return true;
+        }
+        return false;
+    }
+
     private static List<Long> normalizeWarmups(List<Long> input) {
-        if (input == null || input.isEmpty()) return ZERO_WARMUPS;
+        if (input == null || input.isEmpty() || input == ZERO_WARMUPS) return ZERO_WARMUPS;
+        if (input.size() == PlayerRiggingData.TOTAL_WARMUP_SLOTS) {
+            boolean allClean = true;
+            for (int i = 0; i < PlayerRiggingData.TOTAL_WARMUP_SLOTS; i++) {
+                Long v = input.get(i);
+                if (v == null || v < 0L) {
+                    allClean = false;
+                    break;
+                }
+            }
+            if (allClean) return List.copyOf(input);
+        }
         List<Long> list = new ArrayList<>(PlayerRiggingData.TOTAL_WARMUP_SLOTS);
         for (int i = 0; i < PlayerRiggingData.TOTAL_WARMUP_SLOTS; i++) {
             Long v = i < input.size() ? input.get(i) : 0L;

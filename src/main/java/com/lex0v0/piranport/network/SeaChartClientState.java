@@ -21,6 +21,16 @@ public final class SeaChartClientState {
         REVISION.incrementAndGet();
     }
 
+    public static @Nullable SeaChartSyncPayload latestForDimension(String dimId) {
+        SeaChartSyncPayload cur = latest;
+        if (cur == null) return null;
+        if (!cur.dimensionId().equals(dimId)) {
+            clear();
+            return null;
+        }
+        return cur;
+    }
+
     public static @Nullable SeaChartSyncPayload latest() {
         return latest;
     }

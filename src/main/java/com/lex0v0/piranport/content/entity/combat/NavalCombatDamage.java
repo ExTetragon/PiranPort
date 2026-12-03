@@ -497,10 +497,6 @@ public final class NavalCombatDamage {
         return rawDamage;
     }
 
-    public static float applyPvpMultiplier(@Nullable Entity shooter, Entity target, float rawDamage) {
-        return applyCombatMultiplier(shooter, target, rawDamage, false);
-    }
-
     // 计算点到目标碰撞箱的最短欧氏距离，确保命中高大实体表面时距离为 0 并吃满伤害。
     public static double distanceToHitbox(Entity target, Vec3 center) {
         AABB box = target.getBoundingBox();
@@ -729,7 +725,7 @@ public final class NavalCombatDamage {
         float maxApplied = 0.0F;
         for (Entity target : targets) {
             Vec3 tCenter = target.getBoundingBox().getCenter();
-            if (level instanceof ServerLevel sl && !NavalTorpedoEntity.areSegmentMarginChunksLoaded(sl, center, tCenter, 0.25)) {
+            if (level instanceof ServerLevel sl && !areSegmentMarginChunksLoaded(sl, center, tCenter, 0.25)) {
                 continue;
             }
             if (!target.isInWater() && !isWaterAt(level, target.position().add(0.0, 0.2, 0.0))) continue;

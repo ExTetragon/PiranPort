@@ -182,8 +182,8 @@ public final class PlayerRiggingEvents {
             PlayerRiggingSurvivalController.syncSubmarinePoseLock(player);
             if (PlayerRiggingRules.isTransformed(player)) {
                 RiggingTransformRules.serverTickPlayer(player);
-            } else {
-                // 兜底外部直接移除整个 Attachment 后残留的瞬态属性修饰符与超重效果。
+            } else if ((player.tickCount % 20) == 0) {
+                // 低频兜底外部直接移除整个 Attachment 后残留的瞬态属性修饰符与超重效果（登录/重生/切维已立即对齐）。
                 var maxHealth = player.getAttribute(Attributes.MAX_HEALTH);
                 var armor = player.getAttribute(Attributes.ARMOR);
                 var toughness = player.getAttribute(Attributes.ARMOR_TOUGHNESS);

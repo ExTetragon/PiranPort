@@ -75,11 +75,6 @@ public final class PlayerRiggingCombatController {
     private static final int MAWS_ALERT_SOUND_COOLDOWN_TICKS = 40;
     private static final Random DISPERSION_RANDOM = new Random();
 
-    // 0.2.11 起鱼雷与导弹超限全部采用软惩罚（装填 1.35× / 散布 1.50×），不再硬阻断武器击发。
-    static boolean isWeaponSlotBlockedByLimit(@Nullable RiggingFitEvaluator.FitReport fitReport, int slot) {
-        return false;
-    }
-
     private enum ShotOutcome {
         FIRED_FREE_AIM(0),
         FIRED_FCS_SURFACE(0),
@@ -143,7 +138,6 @@ public final class PlayerRiggingCombatController {
         if (operationalManualSpec(weaponInv, slot) == null) return false;
         if (data.selectedWeaponSlot() == slot) return false;
         data.setSelectedWeaponSlot(slot);
-        data.setRippleNextSlot(slot);
         player.setData(ModAttachments.PLAYER_RIGGING, data);
         PlayerRiggingNetworking.syncSelfImmediate(player);
         return true;
@@ -166,7 +160,6 @@ public final class PlayerRiggingCombatController {
         int nextSlot = activeSlots.get(nextIdx);
         if (nextSlot == current) return false;
         data.setSelectedWeaponSlot(nextSlot);
-        data.setRippleNextSlot(nextSlot);
         player.setData(ModAttachments.PLAYER_RIGGING, data);
         PlayerRiggingNetworking.syncSelfImmediate(player);
         return true;
@@ -737,7 +730,6 @@ public final class PlayerRiggingCombatController {
                 }
                 int nextSlot = pickNextRippleSlot(data, channelSlots, idx, now);
                 data.setSelectedWeaponSlot(nextSlot);
-                data.setRippleNextSlot(nextSlot);
                 player.setData(ModAttachments.PLAYER_RIGGING, data);
                 PlayerRiggingNetworking.syncSelfImmediate(player);
                 return true;
@@ -797,10 +789,20 @@ public final class PlayerRiggingCombatController {
         boolean firedFromQueue = false;
         boolean lockImmediateSync = false;
 
-        var weaponInvTick = RiggingCoreRules.inventory(data.internalCore(), RiggingRegion.WEAPONS);
-        if (reconcileAwaitingAmmoReloads(player, data, weaponInvTick, now)) {
-            dirty = true;
-            lockImmediateSync = true;
+        RiggingItemHandler weaponInvTick = null;
+        boolean anyAwaitingAmmo = false;
+        for (int i = 0; i < PlayerRiggingData.WEAPON_WARMUP_SLOTS; i++) {
+            if (data.isWeaponAwaitingAmmoReload(i)) {
+                anyAwaitingAmmo = true;
+                break;
+            }
+        }
+        if (anyAwaitingAmmo) {
+            weaponInvTick = RiggingCoreRules.inventory(data.internalCore(), RiggingRegion.WEAPONS);
+            if (reconcileAwaitingAmmoReloads(player, data, weaponInvTick, now)) {
+                dirty = true;
+                lockImmediateSync = true;
+            }
         }
 
         if (data.fireControlActive()) {
@@ -816,7 +818,10 @@ public final class PlayerRiggingCombatController {
                 }
             }
             if ((now & 1L) == 0L) {
-                byte nextMask = computeSlotBlockedMask(player, data, ship);
+                if (weaponInvTick == null) {
+                    weaponInvTick = RiggingCoreRules.inventory(data.internalCore(), RiggingRegion.WEAPONS);
+                }
+                byte nextMask = computeSlotBlockedMask(player, data, ship, weaponInvTick);
                 if (nextMask != data.slotBlockedMask()) {
                     data.setSlotBlockedMask(nextMask);
                     dirty = true;
@@ -847,6 +852,9 @@ public final class PlayerRiggingCombatController {
             if (!data.fireControlActive() || player.containerMenu != player.inventoryMenu) {
                 queue.clear();
                 break;
+            }
+            if (weaponInvTick == null) {
+                weaponInvTick = RiggingCoreRules.inventory(data.internalCore(), RiggingRegion.WEAPONS);
             }
             if (!isSalvoSnapshotValid(data, weaponInvTick, shot)) {
                 continue;
@@ -1285,10 +1293,6 @@ public final class PlayerRiggingCombatController {
         MuzzleResolver.MissileLaunchPose pose = MuzzleResolver.resolveMissileLaunchPose(player, ship, slot, targetCenter, 1.0F);
         Vec3 origin = pose.launchOrigin();
         Vec3 dir = pose.launchDirection();
-        Vec3 clearanceEnd = origin.add(dir.scale(MissileBallisticsMath.LAUNCH_CLEARANCE_LENGTH));
-        if (!NavalCombatDamage.areSegmentMarginChunksLoaded(level, origin, clearanceEnd, MissileBallisticsMath.LAUNCH_CLEARANCE_RADIUS)) {
-            return requiredTargetUuid != null ? ShotOutcome.SKIPPED : ShotOutcome.MISSILE_CLEARANCE_BLOCKED;
-        }
         boolean wet = isMissileMuzzleWet(level, pose);
         if (wet && !spec.isSubmarineCapableMissile()) {
             return requiredTargetUuid != null ? ShotOutcome.SKIPPED : ShotOutcome.WET_MUZZLE;
@@ -1335,10 +1339,6 @@ public final class PlayerRiggingCombatController {
         MuzzleResolver.MissileLaunchPose pose = MuzzleResolver.resolveMissileLaunchPose(player, ship, slot, targetCenter, 1.0F);
         Vec3 origin = pose.launchOrigin();
         Vec3 dir = pose.launchDirection();
-        Vec3 clearanceEnd = origin.add(dir.scale(MissileBallisticsMath.LAUNCH_CLEARANCE_LENGTH));
-        if (!NavalCombatDamage.areSegmentMarginChunksLoaded(level, origin, clearanceEnd, MissileBallisticsMath.LAUNCH_CLEARANCE_RADIUS)) {
-            return ShotOutcome.MISSILE_CLEARANCE_BLOCKED;
-        }
         if (isMissileMuzzleWet(level, pose) && !spec.isSubmarineCapableMissile()) {
             return ShotOutcome.WET_MUZZLE;
         }
@@ -1465,37 +1465,41 @@ public final class PlayerRiggingCombatController {
             }
         }
 
-        List<NavalMissileEntity> hostileMissiles = level.getEntitiesOfClass(
-                NavalMissileEntity.class,
-                player.getBoundingBox().inflate(MissileBallisticsMath.MAWS_DETECT_RANGE),
-                m -> m.isAntiShip() && m.canBeAutoInterceptedBy(player));
+        boolean mawsEnabled = Config.ENABLE_MAWS_WARNING.get();
+        boolean autoGuardEnabled = data.isMissileAutoGuardEnabled();
 
         NavalMissileEntity bestMawsMissile = null;
         double bestMawsScore = Double.MAX_VALUE;
         record AutoInterceptCandidate(NavalMissileEntity missile, double predictedImpactTicks) {}
         List<AutoInterceptCandidate> autoCandidates = null;
 
-        AABB hitbox = player.getBoundingBox();
-        Vec3 playerVel = player.getDeltaMovement();
-        for (NavalMissileEntity missile : hostileMissiles) {
-            boolean targetedAtSelf = player.getUUID().equals(missile.targetUuid());
-            var assessment = MissileBallisticsMath.assessThreat(
-                    missile.position(), missile.getDeltaMovement(), missile.remainingTicks(),
-                    targetedAtSelf, hitbox, playerVel, MissileBallisticsMath.MK10_MAX_ENGAGE_RANGE);
-            if (assessment.mawsAlert()) {
-                double mawsScore = missile.position().distanceToSqr(hitbox.getCenter());
-                if (mawsScore < bestMawsScore) {
-                    bestMawsScore = mawsScore;
-                    bestMawsMissile = missile;
+        if (mawsEnabled || autoGuardEnabled) {
+            List<NavalMissileEntity> hostileMissiles = level.getEntitiesOfClass(
+                    NavalMissileEntity.class,
+                    player.getBoundingBox().inflate(MissileBallisticsMath.MAWS_DETECT_RANGE),
+                    m -> m.isAntiShip() && m.canBeAutoInterceptedBy(player));
+
+            AABB hitbox = player.getBoundingBox();
+            Vec3 playerVel = player.getDeltaMovement();
+            for (NavalMissileEntity missile : hostileMissiles) {
+                boolean targetedAtSelf = player.getUUID().equals(missile.targetUuid());
+                var assessment = MissileBallisticsMath.assessThreat(
+                        missile.position(), missile.getDeltaMovement(), missile.remainingTicks(),
+                        targetedAtSelf, hitbox, playerVel, MissileBallisticsMath.MK10_MAX_ENGAGE_RANGE);
+                if (mawsEnabled && assessment.mawsAlert()) {
+                    double mawsScore = missile.position().distanceToSqr(hitbox.getCenter());
+                    if (mawsScore < bestMawsScore) {
+                        bestMawsScore = mawsScore;
+                        bestMawsMissile = missile;
+                    }
                 }
-            }
-            if (assessment.autoInterceptQualified() && hasAirTargetLineOfSight(player, missile)) {
-                if (autoCandidates == null) autoCandidates = new ArrayList<>(4);
-                autoCandidates.add(new AutoInterceptCandidate(missile, assessment.predictedImpactTicks()));
+                if (autoGuardEnabled && assessment.autoInterceptQualified() && hasAirTargetLineOfSight(player, missile)) {
+                    if (autoCandidates == null) autoCandidates = new ArrayList<>(4);
+                    autoCandidates.add(new AutoInterceptCandidate(missile, assessment.predictedImpactTicks()));
+                }
             }
         }
 
-        boolean mawsEnabled = Config.ENABLE_MAWS_WARNING.get();
         PlayerRiggingData.MawsThreatSnapshot prevMaws = data.mawsThreat();
         if (mawsEnabled && bestMawsMissile != null) {
             Vec3 mPos = bestMawsMissile.position();
@@ -1515,12 +1519,16 @@ public final class PlayerRiggingCombatController {
             immediateSync = true;
         }
 
-        int nextThreatEntityId = -1;
-        if (hasInstalledMk10(data.internalCore())) {
+        // 仅在射控激活且核心装有 MK-10 并选中防空导弹槽时按 4 tick 节流扫描高威胁空域圈选提示，非射控/其他槽位零扫描开销。
+        int nextThreatEntityId = data.mk10ThreatEntityId();
+        boolean trackMk10Preview = data.fireControlActive()
+                && data.effectiveSnapshot(now).hasInstalledMk10()
+                && isSelectedSlotAntiAirMissile(data);
+        if (!trackMk10Preview) {
+            nextThreatEntityId = -1;
+        } else if ((now & 3L) == 0L || nextThreatEntityId < 0) {
             Entity threat = resolveMk10Target(player, data, MissileBallisticsMath.MK10_MAX_ENGAGE_RANGE, true);
-            if (threat != null) {
-                nextThreatEntityId = threat.getId();
-            }
+            nextThreatEntityId = threat != null ? threat.getId() : -1;
         }
         if (nextThreatEntityId != data.mk10ThreatEntityId()) {
             data.setMk10ThreatEntityId(nextThreatEntityId);
@@ -1578,11 +1586,6 @@ public final class PlayerRiggingCombatController {
                 MuzzleResolver.MissileLaunchPose pose = MuzzleResolver.resolveMissileLaunchPose(player, ship, slot, targetCenter, 1.0F);
                 Vec3 origin = pose.launchOrigin();
                 Vec3 dir = pose.launchDirection();
-                if (!NavalCombatDamage.areSegmentMarginChunksLoaded(level, origin,
-                        origin.add(dir.scale(MissileBallisticsMath.LAUNCH_CLEARANCE_LENGTH)),
-                        MissileBallisticsMath.LAUNCH_CLEARANCE_RADIUS)) {
-                    continue;
-                }
                 if (isMissileMuzzleWet(level, pose) && !spec.isSubmarineCapableMissile()) continue;
                 if (isMissileClearanceBlocked(player, origin, dir)) continue;
                 if (!NavalCombatDamage.hasClearBlockLine(level, player, origin, targetCenter)) continue;
@@ -1624,11 +1627,17 @@ public final class PlayerRiggingCombatController {
         return true;
     }
 
+    private static boolean isSelectedSlotAntiAirMissile(PlayerRiggingData data) {
+        var inv = RiggingCoreRules.inventory(data.internalCore(), RiggingRegion.WEAPONS);
+        WeaponCombatSpec spec = operationalManualSpec(inv, data.selectedWeaponSlot());
+        return spec != null && spec.isAntiAirMissile();
+    }
+
     // 预判锁定态下各主炮/鱼雷槽是否因数量超限、射界超限或低伸遮挡无法击发，用于 HUD 提前标灰提示。
-    private static byte computeSlotBlockedMask(ServerPlayer player, PlayerRiggingData data, ShipDefinition ship) {
+    private static byte computeSlotBlockedMask(ServerPlayer player, PlayerRiggingData data, ShipDefinition ship,
+                                               RiggingItemHandler weaponInv) {
         long now = PlayerRiggingRules.overworldGameTime(player);
         var snapshot = data.effectiveSnapshot(now);
-        var weaponInv = RiggingCoreRules.inventory(data.internalCore(), RiggingRegion.WEAPONS);
         int slots = Math.min(PlayerRiggingData.WEAPON_WARMUP_SLOTS, weaponInv.getSlots());
         boolean hasValidLock = data.lockState().hasLock() && data.lockState().lineOfSightValid();
         LivingEntity lockedLiving = null;
@@ -1844,13 +1853,12 @@ public final class PlayerRiggingCombatController {
 
             ObservationSource candidateSource = null;
             if (underwater) {
-                if (UnderwaterStealthPolicy.canDetectUnderwaterTarget(sensor, distSqr, sensor.maxUnderwaterLockRange())
+                if (FireControlLockState.isTargetWithinSelfSensorRange(entity, true, sensor, distSqr, false, 0, 0)
                         && FireControlLockState.hasClearLineOfSight(player, eye, center, entity)) {
                     candidateSource = ObservationSource.SELF;
                 }
             } else {
-                double selfRange = sensor.effectiveRange(false);
-                if (selfRange > 0.0 && distSqr <= selfRange * selfRange
+                if (FireControlLockState.isTargetWithinSelfSensorRange(entity, false, sensor, distSqr, false, 0, 0)
                         && FireControlLockState.hasClearLineOfSight(player, eye, center, entity)) {
                     candidateSource = ObservationSource.SELF;
                 } else if (hasRecon

@@ -1,6 +1,7 @@
 package com.lex0v0.piranport.registry;
 
 import com.lex0v0.piranport.PiranPort;
+import com.lex0v0.piranport.content.block.AbyssalDeckLightBlock;
 import com.lex0v0.piranport.content.block.AbyssalPortalFrameBlock;
 import com.lex0v0.piranport.content.block.RunwayMarkingDeckBlock;
 import com.lex0v0.piranport.content.block.FuelBarrelBlock;
@@ -9,11 +10,14 @@ import com.lex0v0.piranport.content.block.TargetBeaconBlock;
 import com.lex0v0.piranport.content.block.DevelopmentFactoryBlock;
 
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LiquidBlock;
+import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.WallBlock;
+import net.minecraft.world.level.block.WaterloggedTransparentBlock;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
 import net.minecraft.world.level.material.MapColor;
@@ -143,21 +147,20 @@ public final class ModBlocks {
                     .lightLevel(state -> 11)));
 
     // 4.2.3 前哨站与深海基地共用军工建材（0.3.2）
+    private static BlockBehaviour.Properties abyssalSteelDeckProperties() {
+        return BlockBehaviour.Properties.of()
+                .mapColor(MapColor.METAL)
+                .instrument(NoteBlockInstrument.IRON_XYLOPHONE)
+                .requiresCorrectToolForDrops()
+                .sound(SoundType.NETHERITE_BLOCK)
+                .strength(3.5F, 8.0F);
+    }
+
     public static final DeferredBlock<Block> ABYSSAL_STEEL_DECK = BLOCKS.register("abyssal_steel_deck",
-            () -> new Block(BlockBehaviour.Properties.of()
-                    .mapColor(MapColor.METAL)
-                    .instrument(NoteBlockInstrument.IRON_XYLOPHONE)
-                    .requiresCorrectToolForDrops()
-                    .sound(SoundType.NETHERITE_BLOCK)
-                    .strength(3.5F, 8.0F)));
+            () -> new Block(abyssalSteelDeckProperties()));
 
     public static final DeferredBlock<RunwayMarkingDeckBlock> RUNWAY_MARKING_DECK = BLOCKS.register("runway_marking_deck",
-            () -> new RunwayMarkingDeckBlock(BlockBehaviour.Properties.of()
-                    .mapColor(MapColor.METAL)
-                    .instrument(NoteBlockInstrument.IRON_XYLOPHONE)
-                    .requiresCorrectToolForDrops()
-                    .sound(SoundType.NETHERITE_BLOCK)
-                    .strength(3.5F, 8.0F)));
+            () -> new RunwayMarkingDeckBlock(abyssalSteelDeckProperties()));
 
     public static final DeferredBlock<Block> ABYSSAL_WARNING_LAMP = BLOCKS.register("abyssal_warning_lamp",
             () -> new Block(BlockBehaviour.Properties.of()
@@ -167,6 +170,93 @@ public final class ModBlocks {
                     .sound(SoundType.LANTERN)
                     .strength(2.0F, 6.0F)
                     .lightLevel(state -> 12)));
+
+    // 4.2.5 遗迹美学重制新增建材家族：深海石衍生与风化、三色甲板边灯、深海混凝土及军工钢材（0.3.4，共 23 项）
+    public static final DeferredBlock<Block> POLISHED_ABYSSAL_STONE = BLOCKS.register("polished_abyssal_stone",
+            () -> new Block(abyssalStoneBrickProperties()));
+    public static final DeferredBlock<StairBlock> POLISHED_ABYSSAL_STONE_STAIRS = BLOCKS.register("polished_abyssal_stone_stairs",
+            () -> new StairBlock(POLISHED_ABYSSAL_STONE.get().defaultBlockState(), abyssalStoneBrickProperties()));
+    public static final DeferredBlock<SlabBlock> POLISHED_ABYSSAL_STONE_SLAB = BLOCKS.register("polished_abyssal_stone_slab",
+            () -> new SlabBlock(abyssalStoneBrickProperties()));
+
+    public static final DeferredBlock<Block> ABYSSAL_STONE_TILES = BLOCKS.register("abyssal_stone_tiles",
+            () -> new Block(abyssalStoneBrickProperties()));
+    public static final DeferredBlock<StairBlock> ABYSSAL_STONE_TILES_STAIRS = BLOCKS.register("abyssal_stone_tiles_stairs",
+            () -> new StairBlock(ABYSSAL_STONE_TILES.get().defaultBlockState(), abyssalStoneBrickProperties()));
+    public static final DeferredBlock<SlabBlock> ABYSSAL_STONE_TILES_SLAB = BLOCKS.register("abyssal_stone_tiles_slab",
+            () -> new SlabBlock(abyssalStoneBrickProperties()));
+
+    public static final DeferredBlock<Block> CHISELED_ABYSSAL_STONE = BLOCKS.register("chiseled_abyssal_stone",
+            () -> new Block(abyssalStoneBrickProperties()));
+    public static final DeferredBlock<RotatedPillarBlock> ABYSSAL_STONE_PILLAR = BLOCKS.register("abyssal_stone_pillar",
+            () -> new RotatedPillarBlock(abyssalStoneBrickProperties()));
+    public static final DeferredBlock<Block> CRACKED_ABYSSAL_STONE_BRICKS = BLOCKS.register("cracked_abyssal_stone_bricks",
+            () -> new Block(abyssalStoneBrickProperties()));
+    public static final DeferredBlock<Block> BARNACLED_ABYSSAL_STONE_BRICKS = BLOCKS.register("barnacled_abyssal_stone_bricks",
+            () -> new Block(abyssalStoneBrickProperties()));
+
+    private static BlockBehaviour.Properties abyssalDeckLightProperties(MapColor color) {
+        return BlockBehaviour.Properties.of()
+                .mapColor(color)
+                .noOcclusion()
+                .requiresCorrectToolForDrops()
+                .sound(SoundType.METAL)
+                .strength(1.0F, 6.0F)
+                .lightLevel(state -> 11);
+    }
+
+    public static final DeferredBlock<AbyssalDeckLightBlock> RED_ABYSSAL_DECK_LIGHT = BLOCKS.register("red_abyssal_deck_light",
+            () -> new AbyssalDeckLightBlock(abyssalDeckLightProperties(MapColor.COLOR_RED)));
+    public static final DeferredBlock<AbyssalDeckLightBlock> AMBER_ABYSSAL_DECK_LIGHT = BLOCKS.register("amber_abyssal_deck_light",
+            () -> new AbyssalDeckLightBlock(abyssalDeckLightProperties(MapColor.COLOR_ORANGE)));
+    public static final DeferredBlock<AbyssalDeckLightBlock> GREEN_ABYSSAL_DECK_LIGHT = BLOCKS.register("green_abyssal_deck_light",
+            () -> new AbyssalDeckLightBlock(abyssalDeckLightProperties(MapColor.COLOR_LIGHT_GREEN)));
+
+    private static BlockBehaviour.Properties abyssalConcreteProperties() {
+        return BlockBehaviour.Properties.of()
+                .mapColor(MapColor.DEEPSLATE)
+                .instrument(NoteBlockInstrument.BASEDRUM)
+                .requiresCorrectToolForDrops()
+                .sound(SoundType.DEEPSLATE)
+                .strength(3.0F, 9.0F);
+    }
+
+    public static final DeferredBlock<Block> ABYSSAL_CONCRETE = BLOCKS.register("abyssal_concrete",
+            () -> new Block(abyssalConcreteProperties()));
+    public static final DeferredBlock<StairBlock> ABYSSAL_CONCRETE_STAIRS = BLOCKS.register("abyssal_concrete_stairs",
+            () -> new StairBlock(ABYSSAL_CONCRETE.get().defaultBlockState(), abyssalConcreteProperties()));
+    public static final DeferredBlock<SlabBlock> ABYSSAL_CONCRETE_SLAB = BLOCKS.register("abyssal_concrete_slab",
+            () -> new SlabBlock(abyssalConcreteProperties()));
+
+    public static final DeferredBlock<WaterloggedTransparentBlock> ABYSSAL_STEEL_GRATE = BLOCKS.register("abyssal_steel_grate",
+            () -> new WaterloggedTransparentBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.METAL)
+                    .requiresCorrectToolForDrops()
+                    .sound(SoundType.COPPER_GRATE)
+                    .strength(3.5F, 8.0F)
+                    .noOcclusion()
+                    .isValidSpawn(Blocks::never)
+                    .isRedstoneConductor((state, level, pos) -> false)
+                    .isSuffocating((state, level, pos) -> false)
+                    .isViewBlocking((state, level, pos) -> false)));
+
+    public static final DeferredBlock<Block> ABYSSAL_HULL_PLATE = BLOCKS.register("abyssal_hull_plate",
+            () -> new Block(abyssalSteelDeckProperties()));
+
+    public static final DeferredBlock<RunwayMarkingDeckBlock> RUNWAY_THRESHOLD_DECK = BLOCKS.register("runway_threshold_deck",
+            () -> new RunwayMarkingDeckBlock(abyssalSteelDeckProperties()));
+
+    public static final DeferredBlock<StairBlock> ABYSSAL_STEEL_DECK_STAIRS = BLOCKS.register("abyssal_steel_deck_stairs",
+            () -> new StairBlock(ABYSSAL_STEEL_DECK.get().defaultBlockState(), abyssalSteelDeckProperties()));
+
+    public static final DeferredBlock<SlabBlock> ABYSSAL_STEEL_DECK_SLAB = BLOCKS.register("abyssal_steel_deck_slab",
+            () -> new SlabBlock(abyssalSteelDeckProperties()));
+
+    public static final DeferredBlock<Block> HAZARD_STRIPE_BLOCK = BLOCKS.register("hazard_stripe_block",
+            () -> new Block(abyssalSteelDeckProperties()));
+
+    public static final DeferredBlock<Block> RUSTED_ABYSSAL_STEEL_DECK = BLOCKS.register("rusted_abyssal_steel_deck",
+            () -> new Block(abyssalSteelDeckProperties()));
 
     // 流体方块
     public static final DeferredBlock<LiquidBlock> CRUDE_OIL_BLOCK = BLOCKS.register("crude_oil",

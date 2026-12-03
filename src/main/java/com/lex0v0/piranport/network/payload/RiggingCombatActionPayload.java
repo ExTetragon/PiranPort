@@ -48,19 +48,13 @@ public record RiggingCombatActionPayload(byte action, int expectedSlot) implemen
         }
     };
 
-    public static RiggingCombatActionPayload fire() { return new RiggingCombatActionPayload(ACTION_FIRE); }
     public static RiggingCombatActionPayload fire(int expectedSlot) { return new RiggingCombatActionPayload(ACTION_FIRE, expectedSlot); }
-    public static RiggingCombatActionPayload fireHold() { return new RiggingCombatActionPayload(ACTION_FIRE_HOLD); }
     public static RiggingCombatActionPayload fireHold(int expectedSlot) { return new RiggingCombatActionPayload(ACTION_FIRE_HOLD, expectedSlot); }
-    public static RiggingCombatActionPayload fireFree() { return new RiggingCombatActionPayload(ACTION_FIRE_FREE); }
     public static RiggingCombatActionPayload fireFree(int expectedSlot) { return new RiggingCombatActionPayload(ACTION_FIRE_FREE, expectedSlot); }
-    public static RiggingCombatActionPayload fireFreeHold() { return new RiggingCombatActionPayload(ACTION_FIRE_FREE_HOLD); }
     public static RiggingCombatActionPayload fireFreeHold(int expectedSlot) { return new RiggingCombatActionPayload(ACTION_FIRE_FREE_HOLD, expectedSlot); }
     public static RiggingCombatActionPayload stepSlotNext() { return new RiggingCombatActionPayload(ACTION_STEP_SLOT_NEXT); }
     public static RiggingCombatActionPayload stepSlotPrev() { return new RiggingCombatActionPayload(ACTION_STEP_SLOT_PREV); }
-    public static RiggingCombatActionPayload cycleShell() { return new RiggingCombatActionPayload(ACTION_CYCLE_SHELL); }
     public static RiggingCombatActionPayload cycleShell(int expectedSlot) { return new RiggingCombatActionPayload(ACTION_CYCLE_SHELL, expectedSlot); }
-    public static RiggingCombatActionPayload toggleFireMode() { return new RiggingCombatActionPayload(ACTION_TOGGLE_FIRE_MODE); }
     public static RiggingCombatActionPayload toggleFireMode(int expectedSlot) { return new RiggingCombatActionPayload(ACTION_TOGGLE_FIRE_MODE, expectedSlot); }
     public static RiggingCombatActionPayload toggleLock() { return new RiggingCombatActionPayload(ACTION_TOGGLE_LOCK); }
     public static RiggingCombatActionPayload toggleSentry() { return new RiggingCombatActionPayload(ACTION_TOGGLE_SENTRY); }

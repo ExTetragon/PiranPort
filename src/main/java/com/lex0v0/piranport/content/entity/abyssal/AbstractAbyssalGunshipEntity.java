@@ -1,15 +1,12 @@
 package com.lex0v0.piranport.content.entity.abyssal;
 
-import com.lex0v0.piranport.Config;
 import com.lex0v0.piranport.content.entity.combat.NavalShellEntity;
-import com.lex0v0.piranport.content.worldgen.structure.AbyssalSpawnGuard;
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpec;
-import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpecCatalog;
 import com.lex0v0.piranport.domain.combat.BallisticFcsSolver;
 import com.lex0v0.piranport.domain.combat.UnderwaterStealthPolicy;
 import com.lex0v0.piranport.rigging.RiggingTransformRules;
 import com.lex0v0.piranport.util.ModLog;
-import net.minecraft.core.BlockPos;
+import java.util.concurrent.ThreadLocalRandom;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
@@ -17,37 +14,21 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
-import net.minecraft.util.RandomSource;
-import net.minecraft.world.Difficulty;
-import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.PathfinderMob;
-import net.minecraft.world.entity.SpawnGroupData;
-import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
-import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.LevelReader;
-import net.minecraft.world.level.ServerLevelAccessor;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
-// 0.3.1 轻型深海炮舰共用基类（驱逐 / 轻巡）：支持数据化热重载规格、据点巡逻锚点、潜艇隐匿宽限与永不破块红光敌弹。
-public abstract class AbstractAbyssalGunshipEntity extends AbstractNavalSurfaceEntity implements Enemy {
-    private static final double LEAD_FACTOR = 0.42;
-    private static final int RE_STEALTH_DROP_GRACE_TICKS = 80;
+// 深海炮舰共用基类（驱逐 / 轻巡 / 重巡 / 战巡 / 战列）：统一侧舷机动、蓄力前兆、齐射散布、据点巡逻、潜艇隐匿宽限与零分配玩家索敌。
+public abstract class AbstractAbyssalGunshipEntity extends AbstractAbyssalShipEntity {
     private static final double HOME_PATROL_MAX_RADIUS = 38.0;
 
-    private ResourceLocation specId;
-    private final AbyssalShipSpec fallbackSpec;
-    private int fireCooldownTicks = 25;
+    private int fireCooldownTicks;
     private int telegraphRemaining;
     private int volleyShotsRemaining;
     private int volleyStaggerTimer;
@@ -58,98 +39,47 @@ public abstract class AbstractAbyssalGunshipEntity extends AbstractNavalSurfaceE
     private int stealthDropGraceTicks;
     private @Nullable Vec3 lastTargetPos;
     private Vec3 targetVelocity = Vec3.ZERO;
-    private long syncedCatalogRevision = -1L;
-    private @Nullable BlockPos homeAnchor;
 
     protected AbstractAbyssalGunshipEntity(EntityType<? extends PathfinderMob> type, Level level,
                                            ResourceLocation defaultSpecId, AbyssalShipSpec fallbackSpec, int xpReward) {
-        super(type, level);
-        this.specId = defaultSpecId;
-        this.fallbackSpec = fallbackSpec;
-        this.xpReward = xpReward;
-        syncAttributesFromSpec(true);
-    }
-
-    public ResourceLocation specId() {
-        return specId;
-    }
-
-    public AbyssalShipSpec activeSpec() {
-        return AbyssalShipSpecCatalog.orDefault(specId, fallbackSpec);
-    }
-
-    public void setHomeAnchor(@Nullable BlockPos anchor) {
-        this.homeAnchor = anchor == null ? null : anchor.immutable();
-    }
-
-    public @Nullable BlockPos homeAnchor() {
-        return homeAnchor;
+        super(type, level, defaultSpecId, fallbackSpec, xpReward);
+        this.fireCooldownTicks = initialFireCooldown();
     }
 
     protected static AttributeSupplier.Builder createGunshipAttributes(AbyssalShipSpec spec, double knockbackRes) {
-        return PathfinderMob.createMobAttributes()
-                .add(Attributes.MAX_HEALTH, spec.maxHealth())
-                .add(Attributes.ARMOR, spec.armor())
-                .add(Attributes.ARMOR_TOUGHNESS, spec.armorToughness())
-                .add(Attributes.KNOCKBACK_RESISTANCE, knockbackRes)
-                .add(Attributes.FOLLOW_RANGE, spec.sightRange())
-                .add(Attributes.MOVEMENT_SPEED, spec.cruiseSpeed());
+        return createShipAttributes(spec, knockbackRes);
     }
 
-    public static boolean checkAbyssalSurfaceNaturalSpawn(ServerLevelAccessor level, MobSpawnType spawnType, BlockPos pos) {
-        if (level.getDifficulty() == Difficulty.PEACEFUL) return false;
-        if (spawnType == MobSpawnType.NATURAL || spawnType == MobSpawnType.CHUNK_GENERATION) {
-            if (!Config.ENABLE_ABYSSAL_NATURAL_SPAWN.get()) return false;
-            if (AbyssalSpawnGuard.isForbiddenNearSafeStructure(level, pos)) return false;
-            return AbyssalCruiserEntity.isOpenDeepWater(level, pos);
-        }
-        return true;
+    protected int initialFireCooldown() {
+        return 25;
     }
 
-    private void syncAttributesFromSpec(boolean healToFull) {
-        this.syncedCatalogRevision = AbyssalShipSpecCatalog.revision();
-        AbyssalShipSpec spec = activeSpec();
-        setAttrBase(Attributes.MAX_HEALTH, spec.maxHealth());
-        setAttrBase(Attributes.ARMOR, spec.armor());
-        setAttrBase(Attributes.ARMOR_TOUGHNESS, spec.armorToughness());
-        setAttrBase(Attributes.FOLLOW_RANGE, spec.sightRange());
-        setAttrBase(Attributes.MOVEMENT_SPEED, spec.cruiseSpeed());
-        if (healToFull) {
-            setHealth(getMaxHealth());
-        } else if (getHealth() > getMaxHealth()) {
-            setHealth(getMaxHealth());
-        }
+    protected double leadFactor() {
+        return 0.42;
     }
 
-    private void setAttrBase(net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> attr, double value) {
-        AttributeInstance inst = getAttribute(attr);
-        if (inst != null) {
-            inst.setBaseValue(value);
-        }
+    protected float dispersionDeg() {
+        return 2.0F;
     }
 
-    @Override
-    public @Nullable SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty,
-                                                  MobSpawnType spawnType, @Nullable SpawnGroupData spawnGroupData) {
-        SpawnGroupData data = super.finalizeSpawn(level, difficulty, spawnType, spawnGroupData);
-        syncAttributesFromSpec(true);
-        return data;
+    protected float turretTurnStep() {
+        return 16.0F;
     }
 
-    @Override
-    public boolean checkSpawnObstruction(LevelReader level) {
-        return level.getFluidState(blockPosition()).is(FluidTags.WATER)
-                ? level.noCollision(this) && level.isUnobstructed(this) : super.checkSpawnObstruction(level);
+    protected float headTurnStep() {
+        return 20.0F;
     }
 
-    @Override
-    protected double draftDepth() {
-        return 0.02;
+    protected float pitchTurnStep() {
+        return 14.0F;
     }
 
-    @Override
-    protected boolean shouldDespawnInPeaceful() {
-        return true;
+    protected int strafeFlipDuration() {
+        return 24;
+    }
+
+    protected String fireLogAction() {
+        return "light_gunship_fire";
     }
 
     @Override
@@ -167,14 +97,13 @@ public abstract class AbstractAbyssalGunshipEntity extends AbstractNavalSurfaceE
             }
             return;
         }
+        if (!(level() instanceof ServerLevel sl)) return;
         if (!isAlive() || isNoAi()) {
             resetCombatCycle();
             clearSurfaceDrive();
             return;
         }
-        if (syncedCatalogRevision != AbyssalShipSpecCatalog.revision()) {
-            syncAttributesFromSpec(false);
-        }
+        syncSpecIfCatalogChanged();
 
         AbyssalShipSpec spec = activeSpec();
         LivingEntity previous = getTarget();
@@ -196,7 +125,9 @@ public abstract class AbstractAbyssalGunshipEntity extends AbstractNavalSurfaceE
             stealthDropGraceTicks = 0;
         }
 
-        Player candidate = keepPrevious ? (Player) previous : findNearestTarget(spec.sightRange());
+        Player candidate = keepPrevious
+                ? (Player) previous
+                : findNearestPlayerTarget(sl, spec.sightRange(), true, false, null, false, canDetectSubmergedStealth());
         if (candidate != previous) {
             setTarget(candidate);
         }
@@ -204,7 +135,7 @@ public abstract class AbstractAbyssalGunshipEntity extends AbstractNavalSurfaceE
         if (!(accepted instanceof Player target) || (accepted != candidate && !isValidTarget(target, spec.sightRange()))) {
             resetCombatCycle();
             if (isSurfaceFloating() && homeAnchor != null) {
-                driveIdleHomePatrol(spec);
+                driveIdleHomeBehavior(spec);
             } else {
                 clearSurfaceDrive();
             }
@@ -228,7 +159,7 @@ public abstract class AbstractAbyssalGunshipEntity extends AbstractNavalSurfaceE
         // 子类可选附加武器周期（如驱逐舰近距敌方直航鱼雷）。
     }
 
-    private void driveIdleHomePatrol(AbyssalShipSpec spec) {
+    protected void driveIdleHomeBehavior(AbyssalShipSpec spec) {
         if (homeAnchor == null) {
             clearSurfaceDrive();
             return;
@@ -262,27 +193,6 @@ public abstract class AbstractAbyssalGunshipEntity extends AbstractNavalSurfaceE
         setSurfaceDrive(nx * spec.cruiseSpeed() * 0.45, nz * spec.cruiseSpeed() * 0.45);
     }
 
-    private @Nullable Player findNearestTarget(double sightRange) {
-        AABB box = getBoundingBox().inflate(sightRange);
-        Player nearest = null;
-        double bestDistSqr = sightRange * sightRange;
-        boolean hasSonar = canDetectSubmergedStealth();
-        for (Player cand : level().getEntitiesOfClass(Player.class, box, p -> isValidTarget(p, sightRange))) {
-            double d = distanceToSqr(cand);
-            if (cand instanceof ServerPlayer sp && RiggingTransformRules.isSubmarineStealthed(sp)) {
-                double maxStealthDetect = UnderwaterStealthPolicy.effectiveDetectionRange(sightRange, true, hasSonar);
-                if (d > maxStealthDetect * maxStealthDetect) {
-                    continue;
-                }
-            }
-            if (d < bestDistSqr) {
-                bestDistSqr = d;
-                nearest = cand;
-            }
-        }
-        return nearest;
-    }
-
     private boolean isValidTarget(Player player, double sightRange) {
         if (player == null || !player.isAlive() || player.isCreative() || player.isSpectator()) return false;
         if (distanceToSqr(player) > sightRange * sightRange) return false;
@@ -309,9 +219,9 @@ public abstract class AbstractAbyssalGunshipEntity extends AbstractNavalSurfaceE
         double horiz = Math.sqrt(dx * dx + dz * dz);
         float targetYaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
         float targetPitch = (float) Math.toDegrees(-Math.atan2(dy, Math.max(0.1, horiz)));
-        setTurretYawDeg(Mth.approachDegrees(turretYawDeg(), targetYaw, 16.0F));
-        setYHeadRot(Mth.approachDegrees(getYHeadRot(), targetYaw, 20.0F));
-        setXRot(Mth.clamp(Mth.approachDegrees(getXRot(), targetPitch, 14.0F), -35.0F, 35.0F));
+        setTurretYawDeg(Mth.approachDegrees(turretYawDeg(), targetYaw, turretTurnStep()));
+        setYHeadRot(Mth.approachDegrees(getYHeadRot(), targetYaw, headTurnStep()));
+        setXRot(Mth.clamp(Mth.approachDegrees(getXRot(), targetPitch, pitchTurnStep()), -35.0F, 35.0F));
     }
 
     private void driveBroadsideManeuver(Player target, AbyssalShipSpec spec) {
@@ -334,7 +244,7 @@ public abstract class AbstractAbyssalGunshipEntity extends AbstractNavalSurfaceE
         if (!hasClearSurfaceAhead(nx, nz, 2.2)) {
             if (strafeFlipCooldown <= 0) {
                 strafeRight = !strafeRight;
-                strafeFlipCooldown = 24;
+                strafeFlipCooldown = strafeFlipDuration();
             }
             if (hasClearSurfaceAhead(-nx, -nz, 2.2)) {
                 setSurfaceDrive(-nx * spec.cruiseSpeed(), -nz * spec.cruiseSpeed());
@@ -376,21 +286,21 @@ public abstract class AbstractAbyssalGunshipEntity extends AbstractNavalSurfaceE
 
         Vec3 muzzle = computeMuzzlePosition(true);
         Vec3 targetCenter = target.getBoundingBox().getCenter();
-        double approxTicks = Math.clamp(muzzle.distanceTo(targetCenter) / Math.max(0.5, spec.shellSpeed()), 2.0, 40.0);
-        lockedAimPoint = targetCenter.add(targetVelocity.scale(approxTicks * LEAD_FACTOR));
+        double approxTicks = Math.clamp(muzzle.distanceTo(targetCenter) / Math.max(0.5, spec.shellSpeed()), 2.0, 45.0);
+        lockedAimPoint = targetCenter.add(targetVelocity.scale(approxTicks * leadFactor()));
         fireCooldownTicks = spec.fireIntervalTicks();
         if (spec.telegraphTicks() <= 0) {
             setChargingSalvo(false);
             volleyShotsRemaining = spec.volleySize();
             volleyStaggerTimer = 0;
-            fireHostileShell(spec, true);
+            fireHostileShell(spec, (volleyShotsRemaining & 1) == 1);
             volleyShotsRemaining--;
             volleyStaggerTimer = spec.volleyStaggerTicks();
             if (volleyShotsRemaining == 0) lockedAimPoint = null;
         } else {
             telegraphRemaining = spec.telegraphTicks();
             setChargingSalvo(true);
-            level().playSound(null, muzzle.x, muzzle.y, muzzle.z, SoundEvents.BLAZE_SHOOT, SoundSource.HOSTILE, 0.9F, 0.85F);
+            level().playSound(null, muzzle.x, muzzle.y, muzzle.z, SoundEvents.BLAZE_SHOOT, SoundSource.HOSTILE, 0.95F, 0.78F);
         }
     }
 
@@ -400,15 +310,15 @@ public abstract class AbstractAbyssalGunshipEntity extends AbstractNavalSurfaceE
         BallisticFcsSolver.SolveResult solved = BallisticFcsSolver.solveLowArcStatic(
                 muzzle, lockedAimPoint, spec.shellSpeed(), spec.shellGravity());
         Vec3 launchDir = solved.solvable() ? solved.launchDirection() : lockedAimPoint.subtract(muzzle).normalize();
-        Vec3 dispersed = BallisticFcsSolver.applyAngularDispersion(launchDir, 2.0F, java.util.concurrent.ThreadLocalRandom.current());
+        Vec3 dispersed = BallisticFcsSolver.applyAngularDispersion(launchDir, dispersionDeg(), ThreadLocalRandom.current());
         NavalShellEntity shell = NavalShellEntity.createHostile(
                 sl, this, muzzle, dispersed,
                 spec.shellSpeed(), spec.shellGravity(), spec.shellDamage(), spec.shellSplashRadius());
         if (sl.addFreshEntity(shell)) {
-            sl.sendParticles(ParticleTypes.FLAME, muzzle.x, muzzle.y, muzzle.z, 5, 0.16, 0.16, 0.16, 0.04);
-            sl.sendParticles(ParticleTypes.SMOKE, muzzle.x, muzzle.y, muzzle.z, 4, 0.16, 0.16, 0.16, 0.02);
-            sl.playSound(null, muzzle.x, muzzle.y, muzzle.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 0.9F, 1.05F);
-            ModLog.debug(ModLog.Event.ABYSSAL_COMBAT, "action", "light_gunship_fire", "spec", spec.id(), "id", getId());
+            sl.sendParticles(ParticleTypes.FLAME, muzzle.x, muzzle.y, muzzle.z, 6, 0.18, 0.18, 0.18, 0.05);
+            sl.sendParticles(ParticleTypes.SMOKE, muzzle.x, muzzle.y, muzzle.z, 5, 0.18, 0.18, 0.18, 0.025);
+            sl.playSound(null, muzzle.x, muzzle.y, muzzle.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 1.0F, 0.95F);
+            ModLog.debug(ModLog.Event.ABYSSAL_COMBAT, "action", fireLogAction(), "spec", spec.id(), "id", getId());
         }
     }
 
@@ -439,29 +349,13 @@ public abstract class AbstractAbyssalGunshipEntity extends AbstractNavalSurfaceE
     @Override
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
-        tag.putString("SpecId", specId.toString());
         tag.putInt("FireCooldown", fireCooldownTicks);
-        if (homeAnchor != null) {
-            tag.putInt("HomeX", homeAnchor.getX());
-            tag.putInt("HomeY", homeAnchor.getY());
-            tag.putInt("HomeZ", homeAnchor.getZ());
-        }
     }
 
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
-        if (tag.contains("SpecId")) {
-            ResourceLocation parsed = ResourceLocation.tryParse(tag.getString("SpecId"));
-            if (parsed != null) specId = parsed;
-        }
-        syncAttributesFromSpec(false);
         fireCooldownTicks = Math.max(0, tag.getInt("FireCooldown"));
-        if (tag.contains("HomeX") && tag.contains("HomeY") && tag.contains("HomeZ")) {
-            homeAnchor = new BlockPos(tag.getInt("HomeX"), tag.getInt("HomeY"), tag.getInt("HomeZ"));
-        } else {
-            homeAnchor = null;
-        }
         resetCombatCycle();
     }
 }

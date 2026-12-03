@@ -7,8 +7,8 @@
   ],
   "placement": {
     "type": "minecraft:random_spread",
-    "spacing": 56,
-    "separation": 24,
+    "spacing": 36,
+    "separation": 16,
     "salt": 1739246109,
     "exclusion_zone": {
       "other_set": "piranport:abyssal_outpost",

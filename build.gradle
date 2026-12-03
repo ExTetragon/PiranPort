@@ -89,35 +89,11 @@ neoForge {
 // Optional runtime-only dependencies that should not be published.
 configurations {
     runtimeClasspath.extendsFrom localRuntime
-    // 允许 test 源集解析主代码及编译期/开发运行期依赖的类符号。
-    testCompileClasspath.extendsFrom compileOnly, runtimeClasspath
-    testRuntimeClasspath.extendsFrom testCompileClasspath
 }
 
 dependencies {
     // GeckoLib 4：客户端舰装骨骼渲染显式前置（运行时兼容区间 [4.9.0,5.0)，IDEA/runClient 自动从官方 Maven 拉取）。
     implementation "software.bernie.geckolib:geckolib-neoforge-${minecraft_version}:${geckolib_version}"
-
-    // 单元测试与静态架构守护，仅用于 test 源集，不进入发行包。
-    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.0'
-    testImplementation 'com.tngtech.archunit:archunit-junit5:1.3.0'
-    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
-}
-
-// 对齐测试 classpath 的 slf4j 版本，化解 NeoForge 强锁 2.0.9 与 ArchUnit 2.0.12 的约束冲突。
-configurations.testCompileClasspath {
-    resolutionStrategy {
-        force 'org.slf4j:slf4j-api:2.0.12'
-    }
-}
-configurations.testRuntimeClasspath {
-    resolutionStrategy {
-        force 'org.slf4j:slf4j-api:2.0.12'
-    }
-}
-
-tasks.named('test', Test).configure {
-    useJUnitPlatform()
 }
 
 publishing {

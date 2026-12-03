@@ -107,6 +107,7 @@ public final class RiggingScreen extends AbstractContainerScreen<RiggingMenu> {
     private void switchTab(RiggingMenu.Tab tab) {
         if (menu.activeTab() == tab) return;
         menu.setClientTabOptimistic(tab);
+        if (mk10GuardButton != null) mk10GuardButton.syncState();
         ClientRiggingCache.setLastMenuTab((byte) tab.ordinal());
         PacketDistributor.sendToServer(RiggingMenuActionPayload.setTab(menu.containerId, (byte) tab.ordinal()));
         if (minecraft != null) {
@@ -123,8 +124,11 @@ public final class RiggingScreen extends AbstractContainerScreen<RiggingMenu> {
         return font.plainSubstrByWidth(value, Math.max(0, maxWidth - font.width("…"))) + "…";
     }
 
+    private static final ThreadLocal<DecimalFormat> NUMBER_FORMAT =
+            ThreadLocal.withInitial(() -> new DecimalFormat("0.######", DecimalFormatSymbols.getInstance(Locale.ROOT)));
+
     private static String formatNumber(double value) {
-        return new DecimalFormat("0.######", DecimalFormatSymbols.getInstance(Locale.ROOT)).format(value);
+        return NUMBER_FORMAT.get().format(value);
     }
 
     private ItemStack corePreviewIcon(PlayerRiggingSummary.SelfSummary summary) {
@@ -148,7 +152,6 @@ public final class RiggingScreen extends AbstractContainerScreen<RiggingMenu> {
 
     @Override
     protected void renderBg(GuiGraphics g, float partialTick, int mouseX, int mouseY) {
-        if (mk10GuardButton != null) mk10GuardButton.syncState();
         var summary = menu.summary();
         Component header = tr(menu.activeTab() == RiggingMenu.Tab.ARMAMENT ? "title.armament" : "title.cargo");
         int titleSpan = Math.max(90, font.width(header));
@@ -765,7 +768,6 @@ public final class RiggingScreen extends AbstractContainerScreen<RiggingMenu> {
 
         @Override
         public void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-            syncState();
             if (!this.visible) return;
             boolean enabled = menu.summary().combat().missileAutoGuardEnabled();
             String text = shorten(tr(enabled ? "mk10_guard_on" : "mk10_guard_off").getString(), width - 6);

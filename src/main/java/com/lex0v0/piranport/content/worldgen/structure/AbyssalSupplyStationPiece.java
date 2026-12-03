@@ -1,20 +1,17 @@
 package com.lex0v0.piranport.content.worldgen.structure;
 
 import com.lex0v0.piranport.PiranPort;
-import com.lex0v0.piranport.content.blockentity.FuelBarrelBlockEntity;
-import com.lex0v0.piranport.content.entity.abyssal.AbstractAbyssalGunshipEntity;
-import com.lex0v0.piranport.content.entity.abyssal.AbyssalSupplyShipEntity;
+import com.lex0v0.piranport.content.entity.abyssal.AbstractAbyssalShipEntity;
 import com.lex0v0.piranport.registry.ModEntityTypes;
-import com.lex0v0.piranport.registry.ModFluids;
 import com.lex0v0.piranport.registry.ModStructurePieceTypes;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.tags.FluidTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.RandomizableContainer;
@@ -29,7 +26,6 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.TemplateStructurePiece;
@@ -39,10 +35,9 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.LiquidSetting
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
 import net.minecraft.world.level.storage.loot.LootTable;
-import net.neoforged.neoforge.fluids.FluidStack;
 import org.jetbrains.annotations.Nullable;
 
-// 0.3.1 深海补给站模板片：负责水线风化、支撑柱延伸、冰洋破冰、战利品箱绑定、单格燃料桶注油与按难度分级持久化初始驻军刷出。
+// 0.3.1 / 0.3.4 深海补给站模板片：统一 9 步流水线、打捞风桩基、片级确定性战损、搁浅驳船考古绑定、群系适配与持久化驻军。
 public final class AbyssalSupplyStationPiece extends TemplateStructurePiece {
     public static final ResourceKey<LootTable> SUPPLY_STATION_LOOT = ResourceKey.create(
             Registries.LOOT_TABLE,
@@ -51,23 +46,28 @@ public final class AbyssalSupplyStationPiece extends TemplateStructurePiece {
     private static final String TAG_ROTATION = "Rot";
     private static final String TAG_FUEL_DEPOT = "FuelDepot";
     private static final String TAG_GARRISON_SPAWNED = "GarrisonSpawned";
+    private static final String TAG_GARRISON_MASK = "GarrisonMask";
 
     private final boolean fuelDepot;
-    private boolean garrisonSpawned;
+    private int garrisonSpawnedMask;
 
     public AbyssalSupplyStationPiece(StructureTemplateManager manager, ResourceLocation templateId,
                                      BlockPos pos, Rotation rotation, boolean fuelDepot) {
         super(ModStructurePieceTypes.ABYSSAL_SUPPLY_STATION.get(), 0, manager, templateId, templateId.toString(),
                 makeSettings(rotation), pos);
         this.fuelDepot = fuelDepot;
-        this.garrisonSpawned = false;
+        this.garrisonSpawnedMask = 0;
     }
 
     public AbyssalSupplyStationPiece(StructureTemplateManager manager, CompoundTag tag) {
         super(ModStructurePieceTypes.ABYSSAL_SUPPLY_STATION.get(), tag, manager,
                 id -> makeSettings(Rotation.valueOf(tag.getString(TAG_ROTATION))));
         this.fuelDepot = tag.getBoolean(TAG_FUEL_DEPOT);
-        this.garrisonSpawned = tag.getBoolean(TAG_GARRISON_SPAWNED);
+        if (tag.contains(TAG_GARRISON_MASK)) {
+            this.garrisonSpawnedMask = tag.getInt(TAG_GARRISON_MASK);
+        } else {
+            this.garrisonSpawnedMask = tag.getBoolean(TAG_GARRISON_SPAWNED) ? ~0 : 0;
+        }
     }
 
     private static StructurePlaceSettings makeSettings(Rotation rotation) {
@@ -88,7 +88,8 @@ public final class AbyssalSupplyStationPiece extends TemplateStructurePiece {
         super.addAdditionalSaveData(context, tag);
         tag.putString(TAG_ROTATION, this.placeSettings.getRotation().name());
         tag.putBoolean(TAG_FUEL_DEPOT, this.fuelDepot);
-        tag.putBoolean(TAG_GARRISON_SPAWNED, this.garrisonSpawned);
+        tag.putInt(TAG_GARRISON_MASK, this.garrisonSpawnedMask);
+        tag.putBoolean(TAG_GARRISON_SPAWNED, this.garrisonSpawnedMask != 0);
     }
 
     @Override
@@ -103,49 +104,40 @@ public final class AbyssalSupplyStationPiece extends TemplateStructurePiece {
     @Override
     public void postProcess(WorldGenLevel level, StructureManager structureManager, ChunkGenerator generator,
                             RandomSource random, BoundingBox chunkBox, ChunkPos chunkPos, BlockPos pivot) {
+        // 1 & 2. 落模板与分族斑块风化
         super.postProcess(level, structureManager, generator, random, chunkBox, chunkPos, pivot);
 
         int seaLevel = generator.getSeaLevel();
         BoundingBox structBox = this.boundingBox;
+        long worldSeed = level.getSeed();
 
+        // 3. 打捞拼凑时代桩基
         MarineStructureHelper.extendSupportPillarsToSeabed(
-                level, chunkBox, structBox, structBox.minY(), MarineStructureHelper.MAX_PILLAR_EXTEND, random);
+                level, chunkBox, structBox, structBox.minY(), MarineStructureHelper.MAX_PILLAR_EXTEND,
+                MarineStructureHelper.pieceRandom(worldSeed, structBox, 0xB1L), MarineStructureHelper.PillarEra.SALVAGED_SUPPLY);
+        // 4. 破冰
         MarineStructureHelper.clearOverheadIce(level, chunkBox, structBox, seaLevel);
-        MarineStructureHelper.applyTieredStructuralDecay(level, chunkBox, structBox, seaLevel, random,
-                MarineStructureHelper.DecayProfile.WAR_TORN_SUPPLY);
-        MarineStructureHelper.scatterFloatingDebris(level, chunkBox, structBox, seaLevel, random,
-                MarineStructureHelper.DecayProfile.WAR_TORN_SUPPLY.debrisClusterAttempts);
+        // 5. 片级确定性战损
+        MarineStructureHelper.applyTieredStructuralDecay(level, chunkBox, structBox, seaLevel,
+                worldSeed, MarineStructureHelper.DecayProfile.WAR_TORN_SUPPLY, Set.of());
+        // 6. 群系变体（温暖砂岩与可疑沙子 / 冰冻浮冰薄雪）
+        MarineStructureHelper.applyBiomeAdaptation(level, chunkBox, structBox, seaLevel, worldSeed,
+                MarineStructureHelper.BiomeThemeKind.SUPPLY_STATION, Set.of());
+        // 7. 漂浮残骸
+        MarineStructureHelper.scatterFloatingDebris(level, chunkBox, structBox, structBox, seaLevel,
+                worldSeed, MarineStructureHelper.DecayProfile.WAR_TORN_SUPPLY.debrisClusterAttempts, Set.of());
 
-        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
-        for (int x = Math.max(structBox.minX(), chunkBox.minX()); x <= Math.min(structBox.maxX(), chunkBox.maxX()); x++) {
-            for (int y = Math.max(structBox.minY(), chunkBox.minY()); y <= Math.min(structBox.maxY(), chunkBox.maxY()); y++) {
-                for (int z = Math.max(structBox.minZ(), chunkBox.minZ()); z <= Math.min(structBox.maxZ(), chunkBox.maxZ()); z++) {
-                    cursor.set(x, y, z);
-                    BlockState state = level.getBlockState(cursor);
-                    if (state.is(Blocks.CHEST)) {
-                        RandomizableContainer.setBlockEntityLootTable(level, random, cursor, SUPPLY_STATION_LOOT);
-                    } else if (level.getBlockEntity(cursor) instanceof FuelBarrelBlockEntity barrel) {
-                        int minMb = fuelDepot ? 6000 : 4000;
-                        int span = 2001;
-                        int amount = minMb + random.nextInt(span);
-                        barrel.seedWorldgenFuel(new FluidStack(ModFluids.FUEL_OIL.get(), amount));
-                    }
-                }
-            }
-        }
+        // 8. 宝箱、燃料桶注油与搁浅驳船考古方块绑定
+        MarineStructureHelper.bindStructureContainers(
+                level, chunkBox, structBox, random, worldSeed,
+                SUPPLY_STATION_LOOT, fuelDepot ? 6000 : 4000, 2001, AbyssalPortalRuinPiece.ARCHAEOLOGY_LOOT);
 
-        // 仅在包含结构中心水平坐标的区块执行一次初始驻军刷新，防止跨区块重复刷怪。
-        int centerX = structBox.getCenter().getX();
-        int centerZ = structBox.getCenter().getZ();
-        if (!garrisonSpawned
-                && centerX >= chunkBox.minX() && centerX <= chunkBox.maxX()
-                && centerZ >= chunkBox.minZ() && centerZ <= chunkBox.maxZ()) {
-            garrisonSpawned = true;
-            spawnGarrison(level, structBox, seaLevel, random, chunkPos);
-        }
+        // 9. 跨覆盖区块按槽位掩码刷出初始驻军（全船宽 + 2 格水深校验）
+        RandomSource rosterRng = MarineStructureHelper.pieceRandom(worldSeed, structBox, 0xD001L);
+        this.garrisonSpawnedMask = spawnRemainingGarrison(
+                level, structBox, seaLevel, rosterRng, random, chunkPos, this.garrisonSpawnedMask, null);
     }
 
-    // 按当前世界难度计算初始驻军编队，便于世界生成与自动化验收共源调用。
     public static List<EntityType<? extends Mob>> planGarrison(Difficulty difficulty, RandomSource random) {
         if (difficulty == Difficulty.PEACEFUL) {
             return List.of();
@@ -168,7 +160,6 @@ public final class AbyssalSupplyStationPiece extends TemplateStructurePiece {
                 roster.add(ModEntityTypes.ABYSSAL_LIGHT_CRUISER.get());
             }
         } else {
-            // HARD
             roster.add(ModEntityTypes.ABYSSAL_DESTROYER.get());
             roster.add(ModEntityTypes.ABYSSAL_DESTROYER.get());
             roster.add(ModEntityTypes.ABYSSAL_LIGHT_CRUISER.get());
@@ -179,17 +170,33 @@ public final class AbyssalSupplyStationPiece extends TemplateStructurePiece {
 
     public static List<Mob> spawnGarrison(ServerLevelAccessor level, BoundingBox structBox, int seaLevel,
                                           RandomSource random, @Nullable ChunkPos writeCenterChunk) {
-        List<EntityType<? extends Mob>> roster = planGarrison(level.getDifficulty(), random);
+        List<Mob> spawned = new ArrayList<>();
+        spawnRemainingGarrison(level, structBox, seaLevel, random, random, writeCenterChunk, 0, spawned);
+        return spawned;
+    }
+
+    private static int spawnRemainingGarrison(ServerLevelAccessor level, BoundingBox structBox, int seaLevel,
+                                              RandomSource rosterRng, RandomSource spotRng,
+                                              @Nullable ChunkPos writeCenterChunk, int spawnedMask,
+                                              @Nullable List<Mob> outSpawned) {
+        List<EntityType<? extends Mob>> roster = planGarrison(level.getDifficulty(), rosterRng);
         if (roster.isEmpty()) {
-            return List.of();
+            return spawnedMask;
+        }
+        int allMask = roster.size() >= 31 ? ~0 : ((1 << roster.size()) - 1);
+        if ((spawnedMask & allMask) == allMask) {
+            return spawnedMask;
         }
         BlockPos anchor = new BlockPos(structBox.getCenter().getX(), seaLevel, structBox.getCenter().getZ());
-        List<Mob> spawned = new ArrayList<>();
+        List<BlockPos> occupied = new ArrayList<>();
         int total = roster.size();
+        int updatedMask = spawnedMask;
         for (int idx = 0; idx < total; idx++) {
+            int bit = 1 << idx;
+            if ((updatedMask & bit) != 0) continue;
             EntityType<? extends Mob> type = roster.get(idx);
-            double baseAngle = (Math.PI * 2.0 * idx) / total + random.nextDouble() * 0.6;
-            BlockPos waterPos = findGarrisonWaterSpot(level, structBox, anchor, seaLevel, baseAngle, random, writeCenterChunk);
+            double baseAngle = (Math.PI * 2.0 * idx) / total + spotRng.nextDouble() * 0.6;
+            BlockPos waterPos = findGarrisonWaterSpot(level, structBox, anchor, seaLevel, baseAngle, spotRng, writeCenterChunk, occupied);
             if (waterPos == null) {
                 continue;
             }
@@ -197,37 +204,35 @@ public final class AbyssalSupplyStationPiece extends TemplateStructurePiece {
             if (mob == null) {
                 continue;
             }
-            mob.moveTo(waterPos.getX() + 0.5, seaLevel - 0.02, waterPos.getZ() + 0.5, random.nextFloat() * 360.0F, 0.0F);
+            mob.moveTo(waterPos.getX() + 0.5, seaLevel - 0.02, waterPos.getZ() + 0.5, spotRng.nextFloat() * 360.0F, 0.0F);
             mob.finalizeSpawn(level, level.getCurrentDifficultyAt(waterPos), MobSpawnType.STRUCTURE, null);
             mob.setPersistenceRequired();
-            if (mob instanceof AbyssalSupplyShipEntity supply) {
-                supply.setHomeAnchor(anchor);
-            } else if (mob instanceof AbstractAbyssalGunshipEntity gunship) {
-                gunship.setHomeAnchor(anchor);
-            } else if (mob instanceof com.lex0v0.piranport.content.entity.abyssal.AbyssalCruiserEntity cruiser) {
-                cruiser.setHomeAnchor(anchor);
+            if (mob instanceof AbstractAbyssalShipEntity ship) {
+                ship.setHomeAnchor(anchor);
             }
             if (level.addFreshEntity(mob)) {
-                spawned.add(mob);
+                updatedMask |= bit;
+                occupied.add(waterPos);
+                if (outSpawned != null) {
+                    outSpawned.add(mob);
+                }
             }
         }
-        return spawned;
+        return updatedMask;
     }
 
     private static @Nullable BlockPos findGarrisonWaterSpot(ServerLevelAccessor level, BoundingBox structBox,
                                                           BlockPos anchor, int seaLevel, double baseAngle,
-                                                          RandomSource random, @Nullable ChunkPos writeCenterChunk) {
-        double minRadius = Math.max(10.0, Math.hypot(structBox.getXSpan(), structBox.getZSpan()) * 0.5 + 2.5);
-        double maxRadius = writeCenterChunk != null ? 18.0 : 24.0;
+                                                          RandomSource random, @Nullable ChunkPos writeCenterChunk,
+                                                          List<BlockPos> occupied) {
+        double minRadius = Math.max(11.0, Math.hypot(structBox.getXSpan(), structBox.getZSpan()) * 0.5 + 2.5);
+        double maxRadius = writeCenterChunk != null ? 24.0 : 26.0;
         if (maxRadius < minRadius + 1.0) {
-            maxRadius = minRadius + 3.0;
+            maxRadius = minRadius + 4.0;
         }
-        BlockPos.MutableBlockPos waterCheck = new BlockPos.MutableBlockPos();
-        BlockPos.MutableBlockPos airCheck1 = new BlockPos.MutableBlockPos();
-        BlockPos.MutableBlockPos airCheck2 = new BlockPos.MutableBlockPos();
 
-        for (int attempt = 0; attempt < 20; attempt++) {
-            double angle = baseAngle + (attempt * 0.45) + (random.nextDouble() - 0.5) * 0.3;
+        for (int attempt = 0; attempt < 32; attempt++) {
+            double angle = baseAngle + (attempt * 0.40) + (random.nextDouble() - 0.5) * 0.3;
             double radius = minRadius + random.nextDouble() * (maxRadius - minRadius);
             int x = anchor.getX() + (int) Math.round(Math.cos(angle) * radius);
             int z = anchor.getZ() + (int) Math.round(Math.sin(angle) * radius);
@@ -236,20 +241,24 @@ public final class AbyssalSupplyStationPiece extends TemplateStructurePiece {
                     continue;
                 }
             }
-            if (x >= structBox.minX() - 1 && x <= structBox.maxX() + 1
-                    && z >= structBox.minZ() - 1 && z <= structBox.maxZ() + 1) {
+            if (x >= structBox.minX() - 2 && x <= structBox.maxX() + 2
+                    && z >= structBox.minZ() - 2 && z <= structBox.maxZ() + 2) {
                 continue;
             }
-            waterCheck.set(x, seaLevel - 1, z);
-            airCheck1.set(x, seaLevel, z);
-            airCheck2.set(x, seaLevel + 1, z);
-            if (!level.getFluidState(waterCheck).is(FluidTags.WATER)) {
+            boolean tooClose = false;
+            for (BlockPos p : occupied) {
+                int dx = p.getX() - x;
+                int dz = p.getZ() - z;
+                if (dx * dx + dz * dz < 9) {
+                    tooClose = true;
+                    break;
+                }
+            }
+            if (tooClose) continue;
+            if (!MarineStructureHelper.isGarrisonWaterClear(level, x, z, seaLevel, false)) {
                 continue;
             }
-            if (!level.getBlockState(airCheck1).isAir() || !level.getBlockState(airCheck2).isAir()) {
-                continue;
-            }
-            return waterCheck.above().immutable();
+            return new BlockPos(x, seaLevel, z);
         }
         return null;
     }

@@ -40,10 +40,8 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.client.renderer.ItemBlockRenderTypes;
 import net.minecraft.client.renderer.RenderType;
-import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
-import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.ModelEvent;
 import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
@@ -54,7 +52,6 @@ import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsE
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.client.settings.KeyConflictContext;
-import net.neoforged.neoforge.client.settings.KeyModifier;
 import com.lex0v0.piranport.registry.ModMenus;
 import org.lwjgl.glfw.GLFW;
 
@@ -108,6 +105,7 @@ public final class ModClientEvents {
 
     private ModClientEvents() {
     }
+
     @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerBlockEntityRenderer(com.lex0v0.piranport.registry.ModBlockEntities.FUEL_BARREL.get(),
@@ -166,7 +164,9 @@ public final class ModClientEvents {
     public static void onModifyBakingResult(ModelEvent.ModifyBakingResult event) {
         DynamicIdentityItemModel.wrapBakedModels(event.getModels());
     }
-    @SubscribeEvent public static void registerScreens(RegisterMenuScreensEvent event) {
+
+    @SubscribeEvent
+    public static void registerScreens(RegisterMenuScreensEvent event) {
         event.register(ModMenus.SHIPYARD.get(), ShipyardScreen::new);
         event.register(ModMenus.DEVELOPMENT_FACTORY.get(), DevelopmentFactoryScreen::new);
         event.register(ModMenus.AMMUNITION_FACTORY.get(), com.lex0v0.piranport.client.gui.screen.AmmunitionFactoryScreen::new);
@@ -174,7 +174,8 @@ public final class ModClientEvents {
         event.register(ModMenus.TARGET_BEACON.get(), TargetBeaconScreen::new);
     }
 
-    @SubscribeEvent public static void registerKeyMappings(RegisterKeyMappingsEvent event) {
+    @SubscribeEvent
+    public static void registerKeyMappings(RegisterKeyMappingsEvent event) {
         event.register(OPEN_RIGGING_KEY);
         event.register(TOGGLE_FIRE_CONTROL_KEY);
         event.register(TACTICAL_WHEEL_KEY);
@@ -182,7 +183,8 @@ public final class ModClientEvents {
         event.register(SUB_DIVE_KEY);
     }
 
-    @SubscribeEvent public static void registerGuiLayers(RegisterGuiLayersEvent event) {
+    @SubscribeEvent
+    public static void registerGuiLayers(RegisterGuiLayersEvent event) {
         event.registerAbove(VanillaGuiLayers.HOTBAR,
                 ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "rigging_hud"),
                 RiggingHudOverlay::render);
@@ -202,6 +204,7 @@ public final class ModClientEvents {
             ClientRiggingCache.setFireEffectHandler(ModClientEvents::handleClientFireEffect);
             ClientRiggingCache.setHitFeedbackHandler(ModClientEvents::handleClientHitFeedback);
             TargetBeaconConfig.setClientGlowingSupplier(() -> ClientConfig.SHOW_TARGET_BEACON_VISUALS.get());
+            RiggingZoomController.ensureRegistered();
         });
     }
 

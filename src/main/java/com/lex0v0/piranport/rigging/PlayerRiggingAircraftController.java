@@ -148,65 +148,6 @@ public final class PlayerRiggingAircraftController {
         return true;
     }
 
-    private static boolean handleInFlightReassign(ServerPlayer player, PlayerRiggingData data, int slot,
-                                                  AircraftCombatSpec spec, boolean freeAim) {
-        UUID entityUuid = data.activeSortieEntityUuid(slot);
-        ServerLevel level = player.serverLevel();
-        Entity ent = entityUuid != null ? level.getEntity(entityUuid) : null;
-        if (!(ent instanceof NavalAircraftEntity plane) || plane.isTerminated()) {
-            // 实体失联时立刻执行统一安全清算解锁。
-            settleSortie(player, data, slot, PlayerRiggingRules.overworldGameTime(player), false, true);
-            return false;
-        }
-        if (plane.isReturningToBase()) {
-            player.displayClientMessage(Component.translatable("message.piranport.aircraft.already_rtb"), true);
-            return false;
-        }
-
-        if (spec.role() == AircraftRole.FIGHTER) {
-            AircraftTacticalMode mode = data.aircraftTacticalMode(slot);
-            if (mode == AircraftTacticalMode.STRAFE) {
-                Entity target = resolveValidStrafeTarget(player, data);
-                if (target == null) return false;
-                plane.reassignFighterOrder(AircraftTacticalMode.STRAFE, target);
-            } else {
-                plane.reassignFighterOrder(mode, null);
-            }
-            syncAircraftProgress(player, plane);
-            player.displayClientMessage(Component.translatable("message.piranport.aircraft.reassigned",
-                    Component.translatable(mode.translationKey())), true);
-            return true;
-        }
-
-        if (spec.role().isAttackWave()) {
-            if (plane.isAttackDropExecuted()) {
-                player.displayClientMessage(Component.translatable("message.piranport.aircraft.already_rtb"), true);
-                return false;
-            }
-            Entity target = resolveValidAttackTarget(player, data);
-            if (target == null) return false;
-            if (plane.reassignAttackTarget(target)) {
-                syncAircraftProgress(player, plane);
-                player.displayClientMessage(Component.translatable("message.piranport.aircraft.target_reassigned"), true);
-                return true;
-            }
-            return false;
-        }
-
-        if (spec.role() == AircraftRole.RECONNAISSANCE) {
-            if (freeAim) {
-                plane.reassignReconStation(null, computeReconSkyStation(player));
-            } else {
-                Entity target = resolveValidOptionalReconTarget(player, data);
-                plane.reassignReconStation(target, target == null ? null : target.position());
-            }
-            syncAircraftProgress(player, plane);
-            player.displayClientMessage(Component.translatable("message.piranport.aircraft.recon_reassigned"), true);
-            return true;
-        }
-        return false;
-    }
-
     public static boolean cycleFighterTacticalMode(ServerPlayer player, PlayerRiggingData data, int slot) {
         AircraftTacticalMode next = data.aircraftTacticalMode(slot).next();
         return setFighterTacticalMode(player, data, slot, next);

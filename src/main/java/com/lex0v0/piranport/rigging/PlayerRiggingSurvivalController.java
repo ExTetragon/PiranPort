@@ -35,6 +35,7 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import org.jetbrains.annotations.Nullable;
 
 // 装备生存闭环服务端总控：负责抗冲击减伤与 AP 穿透联动、快修双轨、损管免死与抢修带及被动设备损耗。
 public final class PlayerRiggingSurvivalController {
@@ -393,7 +394,6 @@ public final class PlayerRiggingSurvivalController {
             // 非潜艇变身态：仅眼部露水时自然按 4x 回充（水中绝不白嫖刷满）。
             next = eyeInWater ? current : Math.min(maxDiveTicks, current + UnderwaterStealthPolicy.SURFACE_RECHARGE_PER_TICK);
         }
-        applyServerSubmarinePoseLock(player, data, isSubTransformed ? ShipType.SUBMARINE : null, isSubTransformed ? next : 0);
 
         boolean changed = next != raw || (next < maxDiveTicks && data.diveLastUpdateTick() != now);
         if (changed) {
@@ -432,11 +432,14 @@ public final class PlayerRiggingSurvivalController {
             return;
         }
         PlayerRiggingData data = player.getData(ModAttachments.PLAYER_RIGGING);
+        if (!data.transformed() && !OWNED_SERVER_POSE_LOCKS.contains(player.getUUID())) {
+            return;
+        }
         boolean isSub = data.transformed() && data.hasCore()
                 && RiggingCoreRules.definition(data.internalCore()).map(d -> d.type() == ShipType.SUBMARINE).orElse(false);
         int maxDive = Math.max(20, Config.SUBMARINE_MAX_DIVE_SECONDS.get() * 20);
         int diveRem = isSub ? data.resolvedDiveTicksRemaining(maxDive) : 0;
-        applyServerSubmarinePoseLock(player, data, isSub ? ShipType.SUBMARINE : null, diveRem);
+        applyServerSubmarinePoseLock(player, isSub ? ShipType.SUBMARINE : null, diveRem);
     }
 
     public static void releaseSubmarinePoseLock(ServerPlayer player) {
@@ -444,9 +447,6 @@ public final class PlayerRiggingSurvivalController {
         boolean owned = OWNED_SERVER_POSE_LOCKS.remove(player.getUUID());
         if (owned && player.getForcedPose() == Pose.STANDING) {
             player.setForcedPose(null);
-        }
-        if (PlayerRiggingRules.hasData(player)) {
-            player.getData(ModAttachments.PLAYER_RIGGING).setSubmarinePoseLocked(false);
         }
     }
 
@@ -456,7 +456,7 @@ public final class PlayerRiggingSurvivalController {
         }
     }
 
-    private static void applyServerSubmarinePoseLock(ServerPlayer player, PlayerRiggingData data,
+    private static void applyServerSubmarinePoseLock(ServerPlayer player,
                                                      @org.jetbrains.annotations.Nullable ShipType shipType,
                                                      int diveTicksRemaining) {
         boolean owned = OWNED_SERVER_POSE_LOCKS.contains(player.getUUID());
@@ -466,7 +466,6 @@ public final class PlayerRiggingSurvivalController {
         } else {
             OWNED_SERVER_POSE_LOCKS.remove(player.getUUID());
         }
-        data.setSubmarinePoseLocked(nextOwned);
     }
 
     // 通用姿态锁辅助：仅在原 forcedPose == null 时由本模组写入并认领所有权；若其他模组已设置任意强制姿态（含 STANDING）则不认领也不覆盖。
@@ -505,7 +504,7 @@ public final class PlayerRiggingSurvivalController {
     // 先进型动力系统水上位移损耗：巡航每 150 格扣 1、冲刺每 75 格扣 1，兼容未来旱地行舟钩子。
     public static void tickPropulsionWear(ServerPlayer player, PlayerRiggingData data, CruiseGear gear, double dispSqr, long now) {
         if (player.isCreative() || gear == CruiseGear.IDLE || dispSqr <= 1.0E-6) return;
-        if (!hasOperationalEquipmentOfCategory(data, EquipmentCategory.PROPULSION_SYSTEM, now)) return;
+        if (data.effectiveSnapshot(now).activePropulsionCount() <= 0) return;
         double dist = Math.sqrt(dispSqr);
         // 过滤瞬移或异常拉回单 tick 跳变。
         if (!Double.isFinite(dist) || dist <= 0.0 || dist > 4.0) return;
@@ -520,16 +519,12 @@ public final class PlayerRiggingSurvivalController {
         }
     }
 
-    // 雷达/声呐索敌时长损耗：每累计 400 tick（20 秒）有效工作消耗 1 点耐久。
-    public static void tickSensorTrackingWear(ServerPlayer player, PlayerRiggingData data, boolean targetUnderwater, long now) {
-        tickSensorWearDeduplicated(player, data, true, targetUnderwater, now);
-    }
-
     // 统一去重传感器耐久累进：雷达仅火控有效锁定时累进；声呐在有效水下被动接触或水下锁定时每 tick 至多 +1（空扫零耗）。
     public static void tickSensorWearDeduplicated(ServerPlayer player, PlayerRiggingData data,
                                                   boolean radarWorking, boolean sonarWorking, long now) {
-        if (player.isCreative()) return;
-        if (radarWorking && hasOperationalEquipmentOfCategory(data, EquipmentCategory.RADAR, now)) {
+        if (player.isCreative() || (!radarWorking && !sonarWorking)) return;
+        RiggingStatsSnapshot snap = data.effectiveSnapshot(now);
+        if (radarWorking && snap.activeRadarCount() > 0) {
             int count = data.radarTrackingWearCounter() + 1;
             if (count >= EquipmentSurvivalMath.SENSOR_TRACKING_TICKS_PER_WEAR) {
                 data.setRadarTrackingWearCounter(0);
@@ -538,7 +533,7 @@ public final class PlayerRiggingSurvivalController {
                 data.setRadarTrackingWearCounter(count);
             }
         }
-        if (sonarWorking && hasOperationalEquipmentOfCategory(data, EquipmentCategory.SONAR, now)) {
+        if (sonarWorking && snap.activeSonarCount() > 0) {
             int count = data.sonarTrackingWearCounter() + 1;
             if (count >= EquipmentSurvivalMath.SENSOR_TRACKING_TICKS_PER_WEAR) {
                 data.setSonarTrackingWearCounter(0);
@@ -559,29 +554,45 @@ public final class PlayerRiggingSurvivalController {
     }
 
     public static int countAvailableConsumable(ItemStack core, Inventory inventory, Item item, boolean includeCargoAndInv) {
-        int total = 0;
+        return (int) (countAvailableConsumablesPacked(core, inventory, item, includeCargoAndInv, null, false) >>> 32);
+    }
+
+    // 单次遍历同时统计快修与损管可用数量（高 32 位为 itemA，低 32 位为 itemB，零堆分配）。
+    public static long countAvailableConsumablesPacked(ItemStack core, @Nullable Inventory inventory,
+                                                       Item itemA, boolean includeA,
+                                                       @Nullable Item itemB, boolean includeB) {
+        int countA = 0;
+        int countB = 0;
         if (core != null && !core.isEmpty() && RiggingCoreRules.status(core) == RiggingCoreRules.IdentityStatus.VALID) {
             var eq = RiggingCoreRules.inventory(core, RiggingRegion.EQUIPMENT);
-            for (int i = 0; i < eq.getSlots(); i++) {
+            int eqSlots = eq.getSlots();
+            for (int i = 0; i < eqSlots; i++) {
                 ItemStack s = eq.getStackInSlot(i);
-                if (s.is(item)) total += s.getCount();
+                if (s.isEmpty()) continue;
+                if (s.is(itemA)) countA += s.getCount();
+                else if (itemB != null && s.is(itemB)) countB += s.getCount();
             }
-            if (includeCargoAndInv) {
+            if (includeA || includeB) {
                 var cargo = RiggingCoreRules.inventory(core, RiggingRegion.CARGO);
-                for (int i = 0; i < cargo.getSlots(); i++) {
+                int cargoSlots = cargo.getSlots();
+                for (int i = 0; i < cargoSlots; i++) {
                     ItemStack s = cargo.getStackInSlot(i);
-                    if (s.is(item)) total += s.getCount();
+                    if (s.isEmpty()) continue;
+                    if (includeA && s.is(itemA)) countA += s.getCount();
+                    else if (includeB && itemB != null && s.is(itemB)) countB += s.getCount();
                 }
             }
         }
-        if (includeCargoAndInv && inventory != null) {
+        if ((includeA || includeB) && inventory != null) {
             int limit = Math.min(MAIN_INVENTORY_SIZE, inventory.items.size());
             for (int i = 0; i < limit; i++) {
                 ItemStack s = inventory.items.get(i);
-                if (s.is(item)) total += s.getCount();
+                if (s.isEmpty()) continue;
+                if (includeA && s.is(itemA)) countA += s.getCount();
+                else if (includeB && itemB != null && s.is(itemB)) countB += s.getCount();
             }
         }
-        return total;
+        return (((long) countA) << 32) | (countB & 0xFFFFFFFFL);
     }
 
     private static String consumeConsumable(ServerPlayer player, PlayerRiggingData data, Item target,
@@ -623,21 +634,6 @@ public final class PlayerRiggingSurvivalController {
             if (!stack.isEmpty() && stack.is(target)) {
                 stack.shrink(1);
                 inv.setChanged();
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static boolean hasOperationalEquipmentOfCategory(PlayerRiggingData data, EquipmentCategory category, long now) {
-        ItemStack core = data.internalCore();
-        if (core.isEmpty() || RiggingCoreRules.status(core) != RiggingCoreRules.IdentityStatus.VALID) return false;
-        var eq = RiggingCoreRules.inventory(core, RiggingRegion.EQUIPMENT);
-        for (int i = 0; i < eq.getSlots(); i++) {
-            if (data.warmupEndTick(RiggingRegion.EQUIPMENT, i) > now) continue;
-            ItemStack stack = eq.getStackInSlot(i);
-            if (eq.isItemValid(i, stack) && EquipmentRules.operational(stack)
-                    && EquipmentRules.definition(stack).map(def -> def.category() == category).orElse(false)) {
                 return true;
             }
         }

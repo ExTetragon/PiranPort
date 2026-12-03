@@ -6,6 +6,7 @@ import com.lex0v0.piranport.domain.combat.LockSensorProfile;
 import com.lex0v0.piranport.domain.combat.LockStatus;
 import com.lex0v0.piranport.domain.combat.SensorContactVisibilityPolicy.ObservationSource;
 import com.lex0v0.piranport.domain.combat.UnderwaterStealthPolicy;
+import com.lex0v0.piranport.content.entity.abyssal.AbyssalSubmarineEntity;
 import com.lex0v0.piranport.content.entity.combat.NavalCombatDamage;
 import java.util.List;
 import java.util.UUID;
@@ -96,7 +97,8 @@ public final class FireControlLockState {
         }
 
         boolean underwater = living.isUnderWater();
-        if (underwater && !sensor.canDetectSubmergedStealth()) {
+        boolean subRevealed = living instanceof AbyssalSubmarineEntity sub && !sub.isSubmergedStealthed();
+        if (underwater && !subRevealed && !sensor.canDetectSubmergedStealth()) {
             return applySuspendedTick(LockStatus.OCCLUDED);
         }
         Vec3 shooterEye = shooter.getEyePosition();
@@ -105,14 +107,13 @@ public final class FireControlLockState {
         boolean selfVisible = false;
         boolean relayVisible = false;
         if (underwater) {
-            if (!UnderwaterStealthPolicy.canDetectUnderwaterTarget(sensor, distSqr, sensor.maxUnderwaterLockRange())) {
+            if (!isTargetWithinSelfSensorRange(living, true, sensor, distSqr, false, 0, 0)) {
                 clear();
                 return true;
             }
             selfVisible = hasClearLineOfSight(shooter, shooterEye, targetCenter, living);
         } else {
-            double selfRange = sensor.effectiveRange(false);
-            boolean withinSelfRange = selfRange > 0.0 && distSqr <= selfRange * selfRange;
+            boolean withinSelfRange = isTargetWithinSelfSensorRange(living, false, sensor, distSqr, false, 0, 0);
             if (withinSelfRange && hasClearLineOfSight(shooter, shooterEye, targetCenter, living)) {
                 selfVisible = true;
             } else if (distSqr <= AircraftBallisticsMath.RECON_RELAY_MAX_RANGE * AircraftBallisticsMath.RECON_RELAY_MAX_RANGE) {
@@ -233,5 +234,35 @@ public final class FireControlLockState {
             }
         }
         return true;
+    }
+
+    // 统一敌方潜艇水下隐匿/发雷破隐（80t）与普通水下目标的自身传感器量程判定。
+    public static boolean isTargetWithinSelfSensorRange(LivingEntity target, boolean treatAsUnderwater,
+                                                        LockSensorProfile sensor, double distSqr,
+                                                        boolean requirePassiveCounts, int radars, int sonars) {
+        boolean hasSonar = sensor.canDetectSubmergedStealth() && (!requirePassiveCounts || sonars > 0);
+        boolean hasSurface = !requirePassiveCounts || radars > 0;
+        double surfaceRange = requirePassiveCounts ? sensor.maxLockRange() : sensor.effectiveRange(false);
+        if (target instanceof AbyssalSubmarineEntity sub) {
+            if (sub.isSubmergedStealthed()) {
+                if (hasSonar) {
+                    return UnderwaterStealthPolicy.canDetectUnderwaterTarget(sensor, distSqr, sensor.maxUnderwaterLockRange());
+                }
+                if (sub.isUnderWater() || !hasSurface || surfaceRange <= 0.0) {
+                    return false;
+                }
+                double stealthRange = UnderwaterStealthPolicy.effectiveDetectionRange(surfaceRange, true, false);
+                return distSqr <= stealthRange * stealthRange;
+            }
+            double revealedRange = hasSurface ? surfaceRange : 0.0;
+            if (hasSonar) {
+                revealedRange = Math.max(revealedRange, sensor.maxUnderwaterLockRange());
+            }
+            return revealedRange > 0.0 && distSqr <= revealedRange * revealedRange;
+        }
+        if (treatAsUnderwater) {
+            return hasSonar && UnderwaterStealthPolicy.canDetectUnderwaterTarget(sensor, distSqr, sensor.maxUnderwaterLockRange());
+        }
+        return hasSurface && surfaceRange > 0.0 && distSqr <= surfaceRange * surfaceRange;
     }
 }

@@ -53,6 +53,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 
 // 轻量舰娘状态与战斗 HUD：左上角显示油量/姿态/射控模式与实时快捷键提示、装填条与火控锁定读数，避开原版血条与快捷栏。
@@ -84,6 +85,12 @@ public final class RiggingHudOverlay {
     private static final ResourceLocation HOTBAR_OFFHAND_LEFT_SPRITE = ResourceLocation.withDefaultNamespace("hud/hotbar_offhand_left");
     private static final ResourceLocation HOTBAR_OFFHAND_RIGHT_SPRITE = ResourceLocation.withDefaultNamespace("hud/hotbar_offhand_right");
     private static final Map<ResourceLocation, ItemStack> WEAPON_ICON_CACHE = new HashMap<>();
+    private static long cachedDepthChargeTick = Long.MIN_VALUE;
+    private static int cachedDepthChargeSlot = -1;
+    private static @Nullable Vec3 cachedDepthChargeImpact;
+    private static boolean cachedDepthChargeWater;
+    private static long cachedOpticalRangeTick = Long.MIN_VALUE;
+    private static int cachedOpticalRangeMeters = -1;
 
     private RiggingHudOverlay() {}
 
@@ -612,10 +619,10 @@ public final class RiggingHudOverlay {
         g.fill(cx + r - len + 1, cy + r, cx + r + 1, cy + r + 1, c);
         g.fill(cx + r, cy + r - len + 1, cx + r + 1, cy + r + 1, c);
 
-        // 射控右键放大中：在准星下方独立显示实时倍率与客户端本地光学测距（绝不泄漏服务端 BVR 距离）。
+        // 射控右键放大中：在准星下方独立显示实时倍率与客户端本地光学测距（按客户端 tick 缓存，绝不泄漏服务端 BVR 距离）。
         if (RiggingZoomController.isZooming()) {
             String zoomStr = String.format(Locale.ROOT, "%.1fx", RiggingZoomController.currentMultiplier());
-            int optDist = computeClientOpticalRangeMeters(mc, partialTick);
+            int optDist = cachedClientOpticalRangeMeters(mc, partialTick);
             String optStr = optDist >= 0
                     ? Component.translatable("hud.piranport.combat.optical_range", optDist).getString()
                     : Component.translatable("hud.piranport.combat.optical_range_none").getString();
@@ -714,38 +721,45 @@ public final class RiggingHudOverlay {
             }
         }
 
-        // 2. 深水炸弹落水/触地预测环（与服务端投射倾角与步进重力完全同源）。
+        // 2. 深水炸弹落水/触地预测环（与服务端投射倾角与步进重力完全同源，按客户端 tick 缓存射线避免高刷屏每帧 60 次 clip）。
         if (selectedSpec != null && selectedSpec.isDepthCharge()) {
-            ShipDefinition ship = self.shipId().map(ShipDefinitions::byId).orElse(null);
-            MuzzleResolver.MuzzlePose pose = MuzzleResolver.resolve(mc.player, ship, combat.selectedSlot(), partialTick);
-            Vec3 look = mc.player.getViewVector(partialTick);
-            Vec3 dir = new Vec3(look.x, Math.clamp(look.y + 0.18, -0.5, 0.85), look.z).normalize();
-            Vec3 simPos = pose.worldPos();
-            Vec3 simVel = dir.scale(selectedSpec.muzzleSpeed());
-            Vec3 impactPos = null;
-            boolean waterImpact = false;
-            for (int step = 0; step < DEPTH_CHARGE_PREDICT_STEPS; step++) {
-                Vec3 nextPos = simPos.add(simVel);
-                var hit = mc.level.clip(new ClipContext(simPos, nextPos,
-                        ClipContext.Block.COLLIDER, ClipContext.Fluid.WATER, mc.player));
-                if (hit.getType() != HitResult.Type.MISS) {
-                    impactPos = hit.getLocation();
-                    waterImpact = mc.level.getFluidState(hit.getBlockPos()).is(FluidTags.WATER);
-                    break;
+            long worldTick = mc.level != null ? mc.level.getGameTime() : Long.MIN_VALUE;
+            if (worldTick != cachedDepthChargeTick || combat.selectedSlot() != cachedDepthChargeSlot) {
+                ShipDefinition ship = self.shipId().map(ShipDefinitions::byId).orElse(null);
+                MuzzleResolver.MuzzlePose pose = MuzzleResolver.resolve(mc.player, ship, combat.selectedSlot(), partialTick);
+                Vec3 look = mc.player.getViewVector(partialTick);
+                Vec3 dir = new Vec3(look.x, Math.clamp(look.y + 0.18, -0.5, 0.85), look.z).normalize();
+                Vec3 simPos = pose.worldPos();
+                Vec3 simVel = dir.scale(selectedSpec.muzzleSpeed());
+                Vec3 impactPos = null;
+                boolean waterImpact = false;
+                for (int step = 0; step < DEPTH_CHARGE_PREDICT_STEPS; step++) {
+                    Vec3 nextPos = simPos.add(simVel);
+                    var hit = mc.level.clip(new ClipContext(simPos, nextPos,
+                            ClipContext.Block.COLLIDER, ClipContext.Fluid.WATER, mc.player));
+                    if (hit.getType() != HitResult.Type.MISS) {
+                        impactPos = hit.getLocation();
+                        waterImpact = mc.level.getFluidState(hit.getBlockPos()).is(FluidTags.WATER);
+                        break;
+                    }
+                    simPos = nextPos;
+                    simVel = new Vec3(simVel.x, simVel.y - selectedSpec.gravity(), simVel.z);
                 }
-                simPos = nextPos;
-                simVel = new Vec3(simVel.x, simVel.y - selectedSpec.gravity(), simVel.z);
+                cachedDepthChargeTick = worldTick;
+                cachedDepthChargeSlot = combat.selectedSlot();
+                cachedDepthChargeImpact = impactPos;
+                cachedDepthChargeWater = waterImpact;
             }
-            if (impactPos != null) {
-                CombatHudProjection.ScreenPos screen = CombatHudProjection.project(impactPos, guiW, guiH);
+            if (cachedDepthChargeImpact != null) {
+                CombatHudProjection.ScreenPos screen = CombatHudProjection.project(cachedDepthChargeImpact, guiW, guiH);
                 if (screen != null) {
                     int sx = Math.round(screen.x());
                     int sy = Math.round(screen.y());
-                    int ringColor = waterImpact ? 0xee49c6e4 : 0xddf0a030;
+                    int ringColor = cachedDepthChargeWater ? 0xee49c6e4 : 0xddf0a030;
                     drawOctagonRing(g, sx, sy, 7, ringColor);
                     g.fill(sx - 1, sy, sx + 2, sy + 1, ringColor);
                     g.fill(sx, sy - 1, sx + 1, sy + 2, ringColor);
-                    String rangeStr = Math.round(mc.player.position().distanceTo(impactPos)) + "m";
+                    String rangeStr = Math.round(mc.player.position().distanceTo(cachedDepthChargeImpact)) + "m";
                     g.drawString(font, rangeStr, sx - font.width(rangeStr) / 2, sy + 10, ringColor, true);
                 }
             }
@@ -846,6 +860,16 @@ public final class RiggingHudOverlay {
         if (bvr == null || bvr.status() == LockStatus.OCCLUDED) return null;
         if (bvr.entityId() != combat.lockedEntityId()) return null;
         return bvr;
+    }
+
+    private static int cachedClientOpticalRangeMeters(Minecraft mc, float partialTick) {
+        if (mc.player == null || mc.level == null) return -1;
+        long worldTick = mc.level.getGameTime();
+        if (worldTick != cachedOpticalRangeTick) {
+            cachedOpticalRangeTick = worldTick;
+            cachedOpticalRangeMeters = computeClientOpticalRangeMeters(mc, partialTick);
+        }
+        return cachedOpticalRangeMeters;
     }
 
     // 客户端本地光学测距：在客户端首个未加载区块边界截断射线，实体取真实包围盒交点（非实体原点），绝不泄漏服务端超视距信息。

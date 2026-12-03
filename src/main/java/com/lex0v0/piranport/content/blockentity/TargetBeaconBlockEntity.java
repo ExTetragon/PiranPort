@@ -173,27 +173,6 @@ public final class TargetBeaconBlockEntity extends BlockEntity implements MenuPr
         return true;
     }
 
-    public void setConfiguration(TargetBeaconConfig.Domain newDomain, boolean newCruising,
-                                 TargetBeaconConfig.ArmorTier newArmor, boolean newActive) {
-        boolean domainChanged = this.domain != newDomain;
-        this.domain = newDomain == null ? TargetBeaconConfig.Domain.SURFACE : newDomain;
-        this.cruising = newCruising;
-        this.armorTier = newArmor == null ? TargetBeaconConfig.ArmorTier.NONE : newArmor;
-        this.active = newActive;
-        setChanged();
-        if (level instanceof ServerLevel sl) {
-            if (!active) {
-                despawnManagedTarget();
-            } else if (domainChanged || !hasAliveManagedTarget()) {
-                despawnManagedTarget();
-                spawnManagedTarget(sl);
-            } else {
-                applyConfigToExistingTarget(sl);
-            }
-            sl.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
-        }
-    }
-
     public void despawnManagedTarget() {
         if (managedTargetUuid != null && level instanceof ServerLevel sl) {
             Entity existing = sl.getEntity(managedTargetUuid);

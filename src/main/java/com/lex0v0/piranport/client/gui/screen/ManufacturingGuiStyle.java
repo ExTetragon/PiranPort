@@ -18,10 +18,6 @@ public final class ManufacturingGuiStyle {
 
     private ManufacturingGuiStyle() {}
 
-    public static void background(GuiGraphics g, int x, int y, int width, int titleWidth, int previewHeight) {
-        background(g, x, y, width, titleWidth, previewHeight, false);
-    }
-
     public static void background(GuiGraphics g, int x, int y, int width, int titleWidth, int previewHeight, boolean skipRightInventorySlots) {
         backdrop(g, x, y, width);
         title(g, x, y, width, titleWidth);
@@ -165,15 +161,13 @@ public final class ManufacturingGuiStyle {
         }
     }
 
-    // 船型未解锁或无核心槽位：深灰底、斜纹与居中灰锁标。
+    // 船型未解锁或无核心槽位：深灰底、低耗条纹与居中灰锁标（由 60 次单像素 fill 降为 4 条批处理横纹）。
     public static void unavailableSlot(GuiGraphics g, int x, int y) {
         g.fill(x + 1, y + 1, x + 17, y + 17, 0xff0d1b27);
-        for (int d = -12; d <= 16; d += 5) {
-            for (int i = 0; i < 16; i++) {
-                int px = x + 1 + i, py = y + 1 + i - d;
-                if (py >= y + 1 && py < y + 17) g.fill(px, py, px + 1, py + 1, 0xff1f3649);
-            }
-        }
+        g.fill(x + 1, y + 3, x + 17, y + 4, 0xff193042);
+        g.fill(x + 1, y + 7, x + 17, y + 8, 0xff193042);
+        g.fill(x + 1, y + 11, x + 17, y + 12, 0xff193042);
+        g.fill(x + 1, y + 15, x + 17, y + 16, 0xff193042);
         g.fill(x, y, x + 18, y + 1, 0xff07121c);
         g.fill(x, y + 1, x + 1, y + 18, 0xff07121c);
         g.fill(x + 1, y + 17, x + 18, y + 18, 0xff2a4559);

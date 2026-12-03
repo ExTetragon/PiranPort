@@ -41,6 +41,7 @@ public final class AmmunitionFactoryBlockEntity extends BlockEntity implements M
     private AmmunitionJob job;
     private AmmunitionBrowseState remembered=new AmmunitionBrowseState();
     private long revision;
+    private long lastPausedRetryRevision = Long.MIN_VALUE;
     private boolean harvestDrop, removalSettled, invalidJob;
     private String loggedState;
     private final ItemStackHandler inventory=new ItemStackHandler(TOTAL_SLOTS){
@@ -137,10 +138,24 @@ public final class AmmunitionFactoryBlockEntity extends BlockEntity implements M
     public static void tick(Level level,BlockPos pos,BlockState state,AmmunitionFactoryBlockEntity factory){
         if(!factory.usable()||factory.job==null)return;
         var job=factory.job;
+        if(!job.inFlight){
+            if(factory.lastPausedRetryRevision==factory.revision)return;
+            if(factory.beginBatch()){
+                factory.lastPausedRetryRevision=Long.MIN_VALUE;
+                factory.loggedState="running";
+                ModLog.machine(ModLog.Event.JOB_STATE,factory,"job",job.id,"state","running");
+                return;
+            }
+            factory.lastPausedRetryRevision=factory.revision;
+            String status=factory.status();
+            if(!status.equals(factory.loggedState))ModLog.machine(ModLog.Event.JOB_STATE,factory,"job",job.id,"state",status);
+            factory.loggedState=status;
+            return;
+        }
+        factory.lastPausedRetryRevision=Long.MIN_VALUE;
         String status=factory.status();
         if(!status.equals(factory.loggedState))ModLog.machine(ModLog.Event.JOB_STATE,factory,"job",job.id,"state",status);
         factory.loggedState=status;
-        if(!job.inFlight){factory.beginBatch();return;}
         if(job.elapsed<job.recipe.ticks()){job.elapsed++;factory.changed();}
         if(!job.finishedBatch())return;
         var output=factory.outputPlan(job.recipe.result());if(output==null)return;

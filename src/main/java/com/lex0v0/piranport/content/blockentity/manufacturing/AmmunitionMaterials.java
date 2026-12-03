@@ -10,12 +10,14 @@ import net.minecraft.world.item.Items;
 // 生产线专用四原料规划，不扩展船坞和开发工厂的准入。
 public final class AmmunitionMaterials {
     public static final List<String> MATERIALS=List.of("copper","steel","aluminum","gunpowder");
+    private static final String[] METAL_MATERIALS={"copper","steel","aluminum"};
+    private static final int[] UNITS={1,9,81};
     private AmmunitionMaterials(){}
     public static String material(ItemStack stack){
         if(stack.isEmpty())return null;
         if(stack.is(Items.GUNPOWDER))return "gunpowder";
         String found=null;
-        for(String name:MATERIALS.subList(0,3))if(ManufacturingMaterials.value(stack,name)>0){if(found!=null)return null;found=name;}
+        for(String name:METAL_MATERIALS)if(ManufacturingMaterials.value(stack,name)>0){if(found!=null)return null;found=name;}
         return found;
     }
     public static int value(ItemStack stack,String material){return material.equals(material(stack))?(material.equals("gunpowder")?1:ManufacturingMaterials.value(stack,material)):0;}
@@ -37,7 +39,7 @@ public final class AmmunitionMaterials {
         List<ItemStack> change=new ArrayList<>();
         for(String name:MATERIALS){
             long needed=recipe.cost(name);
-            for(int unit:new int[]{1,9,81})for(ItemStack stack:remaining){
+            for(int unit:UNITS)for(ItemStack stack:remaining){
                 if(needed<=0)break;
                 if(value(stack,name)!=unit)continue;
                 int taken=(int)Math.min(stack.getCount(),(needed+unit-1)/unit);stack.shrink(taken);needed-=(long)taken*unit;

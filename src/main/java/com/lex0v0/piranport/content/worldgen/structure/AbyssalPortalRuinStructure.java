@@ -7,12 +7,14 @@ import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Vec3i;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureType;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 
 // 0.3.0 主世界传送门遗迹结构：75% 水面半沉残骸（3 套高低干舷模板）+ 25% 海底沉没残骸（1 套模板），均支持 4 向旋转。
@@ -52,40 +54,45 @@ public final class AbyssalPortalRuinStructure extends Structure {
         RandomSource random = context.random();
         Variant variant = pickVariant(random);
         Rotation rotation = Rotation.getRandom(random);
+        Mirror mirror = random.nextBoolean() ? Mirror.NONE : Mirror.LEFT_RIGHT;
 
         Optional<StructureTemplate> templateOpt = context.structureTemplateManager().get(variant.templateId());
         if (templateOpt.isEmpty()) {
             return Optional.empty();
         }
-        Vec3i size = templateOpt.get().getSize(rotation);
-        int baseX = context.chunkPos().getMiddleBlockX() - size.getX() / 2;
-        int baseZ = context.chunkPos().getMiddleBlockZ() - size.getZ() / 2;
+        StructurePlaceSettings previewSettings = new StructurePlaceSettings().setRotation(rotation).setMirror(mirror);
+        BoundingBox relBox = templateOpt.get().getBoundingBox(previewSettings, BlockPos.ZERO);
+        int baseX = context.chunkPos().getMiddleBlockX() - relBox.getXSpan() / 2;
+        int baseZ = context.chunkPos().getMiddleBlockZ() - relBox.getZSpan() / 2;
         int seaLevel = context.chunkGenerator().getSeaLevel();
 
         int placeY;
         if (variant.submerged()) {
+            // submerged_ruin.nbt 实块最高局部 y=10，要求海床 <= seaLevel - 12，确保残门顶部完整沉没于水下 >= 2 格。
             OptionalInt seabed = MarineStructureHelper.findSubmergedSeabedY(
-                    context, baseX, baseZ, size.getX(), size.getZ(), 6, 3);
+                    context, baseX, baseZ, relBox.getXSpan(), relBox.getZSpan(), 12, 3);
             if (seabed.isEmpty()) {
                 return Optional.empty();
             }
             placeY = seabed.getAsInt();
         } else {
             if (!MarineStructureHelper.checkOpenSurfaceWater(
-                    context, baseX, baseZ, size.getX(), size.getZ(), 3)) {
+                    context, baseX, baseZ, relBox.getXSpan(), relBox.getZSpan(), 3)) {
                 return Optional.empty();
             }
             // 水面模板 y=0 位于 seaLevel - 1（水面顶层），使齐水登岸踏板与海面无缝齐平。
             placeY = seaLevel - 1;
         }
 
-        BlockPos origin = new BlockPos(baseX, placeY, baseZ);
-        return Optional.of(new GenerationStub(origin, builder -> builder.addPiece(
+        BlockPos origin = new BlockPos(baseX - relBox.minX(), placeY, baseZ - relBox.minZ());
+        BlockPos stubPos = new BlockPos(context.chunkPos().getMiddleBlockX(), placeY, context.chunkPos().getMiddleBlockZ());
+        return Optional.of(new GenerationStub(stubPos, builder -> builder.addPiece(
                 new AbyssalPortalRuinPiece(
                         context.structureTemplateManager(),
                         variant.templateId(),
                         origin,
                         rotation,
+                        mirror,
                         variant.submerged(),
                         variant.minIntactFrames()))));
     }

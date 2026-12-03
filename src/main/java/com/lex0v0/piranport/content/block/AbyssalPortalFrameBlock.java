@@ -2,28 +2,57 @@ package com.lex0v0.piranport.content.block;
 
 import com.lex0v0.piranport.registry.ModItems;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.BlockHitResult;
 
-// 0.3.0 / 0.3.3 惰性深海传送门框架（完好与裂损共用）：空手提示缺少激活凭证；手持深海调谐密钥右键完好门框给出“密钥已就绪、深海维度待开放”专属反馈。
+// 0.3.0 / 0.3.3 / 0.3.4 惰性深海传送门框架（完好与裂损共用）：
+// 依据上下与水平相邻门框自动连接切换孤立/竖直/水平/转角形态；空手提示缺少激活凭证；手持深海调谐密钥右键完好门框给出专属共振反馈。
 public class AbyssalPortalFrameBlock extends Block {
+    public enum FrameShape implements StringRepresentable {
+        ISOLATED("isolated"),
+        VERTICAL("vertical"),
+        HORIZONTAL("horizontal"),
+        CORNER("corner");
+
+        private final String serializedName;
+
+        FrameShape(String serializedName) {
+            this.serializedName = serializedName;
+        }
+
+        @Override
+        public String getSerializedName() {
+            return serializedName;
+        }
+    }
+
+    public static final EnumProperty<FrameShape> SHAPE = EnumProperty.create("shape", FrameShape.class);
+
     private final boolean cracked;
 
     public AbyssalPortalFrameBlock(Properties properties, boolean cracked) {
         super(properties);
         this.cracked = cracked;
+        registerDefaultState(stateDefinition.any().setValue(SHAPE, FrameShape.ISOLATED));
     }
 
     public boolean isCracked() {
@@ -31,9 +60,56 @@ public class AbyssalPortalFrameBlock extends Block {
     }
 
     @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(SHAPE);
+    }
+
+    @Override
+    public BlockState getStateForPlacement(BlockPlaceContext context) {
+        return defaultBlockState().setValue(SHAPE, computeShape(context.getLevel(), context.getClickedPos()));
+    }
+
+    @Override
+    protected BlockState updateShape(BlockState state, Direction direction, BlockState neighborState,
+                                     LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
+        return state.setValue(SHAPE, computeShape(level, pos));
+    }
+
+    public static FrameShape computeShape(LevelReader level, BlockPos pos) {
+        boolean vert = isFrame(level.getBlockState(pos.above())) || isFrame(level.getBlockState(pos.below()));
+        boolean horiz = isFrame(level.getBlockState(pos.north()))
+                || isFrame(level.getBlockState(pos.south()))
+                || isFrame(level.getBlockState(pos.east()))
+                || isFrame(level.getBlockState(pos.west()));
+        if (vert && horiz) {
+            return FrameShape.CORNER;
+        }
+        if (vert) {
+            return FrameShape.VERTICAL;
+        }
+        if (horiz) {
+            return FrameShape.HORIZONTAL;
+        }
+        return FrameShape.ISOLATED;
+    }
+
+    private static boolean isFrame(BlockState state) {
+        return state.getBlock() instanceof AbyssalPortalFrameBlock;
+    }
+
+    @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
                                               Player player, InteractionHand hand, BlockHitResult hitResult) {
-        if (player.isSecondaryUseActive() || !stack.is(ModItems.ABYSSAL_TUNING_KEY.get())) {
+        if (player.isSecondaryUseActive()) {
+            return ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
+        }
+        if (!stack.is(ModItems.ABYSSAL_TUNING_KEY.get())) {
+            if (!stack.isEmpty()) {
+                return ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
+            }
+            if (hand == InteractionHand.MAIN_HAND && player.getOffhandItem().is(ModItems.ABYSSAL_TUNING_KEY.get())) {
+                return ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
+            }
             return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
         if (!level.isClientSide) {

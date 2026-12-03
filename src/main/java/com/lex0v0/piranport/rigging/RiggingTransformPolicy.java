@@ -34,7 +34,7 @@ public final class RiggingTransformPolicy implements RiggingAccessPolicy {
     @Override
     public boolean canRestoreTransformed(Player player, PlayerRiggingData data) {
         if (player.isSpectator()) return false;
-        var core = data.coreCopy();
+        var core = data.internalCore();
         if (RiggingCoreRules.status(core) != RiggingCoreRules.IdentityStatus.VALID) return false;
         return player.isCreative() || RiggingCoreRules.fuel(core).getFluid().getAmount() > 0;
     }

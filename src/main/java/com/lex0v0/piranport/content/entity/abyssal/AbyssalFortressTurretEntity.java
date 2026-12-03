@@ -6,61 +6,49 @@ import com.lex0v0.piranport.content.entity.combat.NavalShellEntity;
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpec;
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpecCatalog;
 import com.lex0v0.piranport.domain.combat.BallisticFcsSolver;
-import com.lex0v0.piranport.domain.combat.UnderwaterStealthPolicy;
-import com.lex0v0.piranport.rigging.RiggingTransformRules;
 import java.util.List;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.Difficulty;
-import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.PathfinderMob;
-import net.minecraft.world.entity.SpawnGroupData;
-import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 // 0.3.3 深海基地高平两用固定炮台：220 HP / 18 护甲 / 4 韧性，完全固定不可移动且摧毁不重生；优先防空拦截 48 格内玩家舰载机，否则炮击水面玩家（永不破块）。
-public final class AbyssalFortressTurretEntity extends AbstractNavalSurfaceEntity implements Enemy {
+public final class AbyssalFortressTurretEntity extends AbstractAbyssalShipEntity {
     private static final int AA_COOLDOWN_TICKS = 24;
     private static final float AA_BURST_DAMAGE = 9.0F;
 
-    private ResourceLocation specId = AbyssalShipSpecCatalog.ABYSSAL_FORTRESS_TURRET_ID;
     private int aaCooldownTicks = 15;
     private int surfaceCooldownTicks = 30;
+    private int aaScanCooldown;
+    private int surfaceScanCooldown;
+    private @Nullable NavalAircraftEntity cachedAirTarget;
+    private @Nullable Player cachedSurfaceTarget;
     private int telegraphRemaining;
     private int volleyRemaining;
     private int volleyStaggerTimer;
     private @Nullable Vec3 lockedAimPoint;
-    private long syncedCatalogRevision = -1L;
 
     public AbyssalFortressTurretEntity(EntityType<? extends PathfinderMob> type, Level level) {
-        super(type, level);
-        this.xpReward = 25;
-        syncAttributesFromSpec(true);
+        super(type, level, AbyssalShipSpecCatalog.ABYSSAL_FORTRESS_TURRET_ID, AbyssalShipSpec.ABYSSAL_FORTRESS_TURRET, 25);
     }
 
-    public ResourceLocation specId() {
-        return specId;
-    }
-
-    public AbyssalShipSpec activeSpec() {
-        return AbyssalShipSpecCatalog.orDefault(specId, AbyssalShipSpec.ABYSSAL_FORTRESS_TURRET);
+    @Override
+    protected boolean syncMoveSpeedFromSpec() {
+        return false;
     }
 
     public static AttributeSupplier.Builder createAttributes() {
@@ -72,35 +60,6 @@ public final class AbyssalFortressTurretEntity extends AbstractNavalSurfaceEntit
                 .add(Attributes.KNOCKBACK_RESISTANCE, 1.0)
                 .add(Attributes.FOLLOW_RANGE, spec.sightRange())
                 .add(Attributes.MOVEMENT_SPEED, 0.0);
-    }
-
-    private void syncAttributesFromSpec(boolean healToFull) {
-        this.syncedCatalogRevision = AbyssalShipSpecCatalog.revision();
-        AbyssalShipSpec spec = activeSpec();
-        setAttrBase(Attributes.MAX_HEALTH, spec.maxHealth());
-        setAttrBase(Attributes.ARMOR, spec.armor());
-        setAttrBase(Attributes.ARMOR_TOUGHNESS, spec.armorToughness());
-        setAttrBase(Attributes.FOLLOW_RANGE, spec.sightRange());
-        if (healToFull) {
-            setHealth(getMaxHealth());
-        } else if (getHealth() > getMaxHealth()) {
-            setHealth(getMaxHealth());
-        }
-    }
-
-    private void setAttrBase(net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> attr, double value) {
-        AttributeInstance inst = getAttribute(attr);
-        if (inst != null) {
-            inst.setBaseValue(value);
-        }
-    }
-
-    @Override
-    public @Nullable SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty,
-                                                  MobSpawnType spawnType, @Nullable SpawnGroupData spawnGroupData) {
-        SpawnGroupData data = super.finalizeSpawn(level, difficulty, spawnType, spawnGroupData);
-        syncAttributesFromSpec(true);
-        return data;
     }
 
     @Override
@@ -125,13 +84,8 @@ public final class AbyssalFortressTurretEntity extends AbstractNavalSurfaceEntit
         double vy = onGround() ? Math.min(0.0, vel.y) : Math.max(-0.4, vel.y - 0.08);
         setDeltaMovement(0.0, vy, 0.0);
         if (Math.abs(vy) > 1.0E-4) {
-            move(net.minecraft.world.entity.MoverType.SELF, getDeltaMovement());
+            move(MoverType.SELF, getDeltaMovement());
         }
-    }
-
-    @Override
-    protected boolean shouldDespawnInPeaceful() {
-        return true;
     }
 
     @Override
@@ -147,19 +101,19 @@ public final class AbyssalFortressTurretEntity extends AbstractNavalSurfaceEntit
         if (!isAlive() || isNoAi() || sl.getDifficulty() == Difficulty.PEACEFUL) {
             telegraphRemaining = 0;
             volleyRemaining = 0;
+            cachedAirTarget = null;
+            cachedSurfaceTarget = null;
             setChargingSalvo(false);
             return;
         }
-        if (syncedCatalogRevision != AbyssalShipSpecCatalog.revision()) {
-            syncAttributesFromSpec(false);
-        }
+        syncSpecIfCatalogChanged();
 
         AbyssalShipSpec spec = activeSpec();
         double range = spec.sightRange();
 
-        // 优先级 1：防空模式 —— 优先拦截 48 格内的玩家舰载机。
+        // 优先级 1：防空模式 —— 优先拦截 48 格内的玩家舰载机（4t 错峰扫描，活跃目标实时校验）。
         if (aaCooldownTicks > 0) aaCooldownTicks--;
-        NavalAircraftEntity airTarget = findNearestPlayerAircraft(sl, range);
+        NavalAircraftEntity airTarget = resolveAirTarget(sl, range);
         if (airTarget != null) {
             aimTurretAt(airTarget.getBoundingBox().getCenter());
             if (aaCooldownTicks <= 0) {
@@ -172,8 +126,8 @@ public final class AbyssalFortressTurretEntity extends AbstractNavalSurfaceEntit
             return;
         }
 
-        // 优先级 2：对海炮击 —— 48 格内视野清晰的水面玩家。
-        Player surfaceTarget = findNearestSurfacePlayer(sl, range);
+        // 优先级 2：对海炮击 —— 48 格内视野清晰的水面玩家（O(players) + 空闲错峰扫描）。
+        Player surfaceTarget = resolveSurfaceTarget(sl, range);
         if (surfaceTarget == null) {
             telegraphRemaining = 0;
             volleyRemaining = 0;
@@ -183,6 +137,46 @@ public final class AbyssalFortressTurretEntity extends AbstractNavalSurfaceEntit
         }
         aimTurretAt(lockedAimPoint != null ? lockedAimPoint : surfaceTarget.getBoundingBox().getCenter());
         tickSurfaceVolley(sl, surfaceTarget, spec);
+    }
+
+    private @Nullable NavalAircraftEntity resolveAirTarget(ServerLevel sl, double range) {
+        if (cachedAirTarget != null) {
+            boolean valid = !cachedAirTarget.isTerminated()
+                    && cachedAirTarget.isAlive()
+                    && cachedAirTarget.level().dimension() == sl.dimension()
+                    && distanceToSqr(cachedAirTarget) <= range * range;
+            if (!valid) {
+                cachedAirTarget = null;
+            }
+        }
+        if (aaScanCooldown > 0) {
+            aaScanCooldown--;
+            return cachedAirTarget;
+        }
+        cachedAirTarget = findNearestPlayerAircraft(sl, range);
+        aaScanCooldown = 4 + (getId() & 1);
+        return cachedAirTarget;
+    }
+
+    private @Nullable Player resolveSurfaceTarget(ServerLevel sl, double range) {
+        if (cachedSurfaceTarget != null) {
+            boolean valid = cachedSurfaceTarget.isAlive()
+                    && !cachedSurfaceTarget.isCreative()
+                    && !cachedSurfaceTarget.isSpectator()
+                    && cachedSurfaceTarget.level().dimension() == sl.dimension()
+                    && distanceToSqr(cachedSurfaceTarget) <= range * range;
+            if (!valid) {
+                cachedSurfaceTarget = null;
+            }
+        }
+        if (surfaceScanCooldown > 0) {
+            surfaceScanCooldown--;
+            return cachedSurfaceTarget;
+        }
+        Vec3 origin = position().add(0.0, 1.45, 0.0);
+        cachedSurfaceTarget = findNearestPlayerTarget(sl, range, false, true, origin, false, false);
+        surfaceScanCooldown = cachedSurfaceTarget != null ? 5 : (8 + (getId() & 3));
+        return cachedSurfaceTarget;
     }
 
     private void aimTurretAt(Vec3 targetPos) {
@@ -216,7 +210,6 @@ public final class AbyssalFortressTurretEntity extends AbstractNavalSurfaceEntit
     private void fireFlakAtAircraft(ServerLevel sl, NavalAircraftEntity target) {
         Vec3 muzzle = position().add(0.0, 1.45, 0.0);
         Vec3 dst = target.getBoundingBox().getCenter();
-        // 高射炮防空曳光粒子连线 + 近炸黑烟爆破（零地形破坏）。
         for (int i = 1; i <= 6; i++) {
             double t = i / 6.0;
             sl.sendParticles(ParticleTypes.SMOKE,
@@ -229,27 +222,6 @@ public final class AbyssalFortressTurretEntity extends AbstractNavalSurfaceEntit
         sl.sendParticles(ParticleTypes.FLAME, muzzle.x, muzzle.y, muzzle.z, 5, 0.15, 0.15, 0.15, 0.04);
         sl.playSound(null, muzzle.x, muzzle.y, muzzle.z, SoundEvents.FIREWORK_ROCKET_BLAST, SoundSource.HOSTILE, 0.95F, 0.85F);
         target.hurtAircraft(this, AA_BURST_DAMAGE, true);
-    }
-
-    private @Nullable Player findNearestSurfacePlayer(ServerLevel sl, double range) {
-        AABB box = getBoundingBox().inflate(range);
-        Player best = null;
-        double bestDistSqr = range * range;
-        Vec3 origin = position().add(0.0, 1.45, 0.0);
-        for (Player cand : sl.getEntitiesOfClass(Player.class, box)) {
-            if (!cand.isAlive() || cand.isCreative() || cand.isSpectator()) continue;
-            double d2 = distanceToSqr(cand);
-            if (d2 > bestDistSqr) continue;
-            if (cand instanceof ServerPlayer sp && RiggingTransformRules.isSubmarineStealthed(sp)) {
-                double stealthMax = UnderwaterStealthPolicy.effectiveDetectionRange(range, true, false);
-                if (d2 > stealthMax * stealthMax) continue;
-            }
-            if (NavalCombatDamage.hasClearBlockLine(sl, this, origin, cand.getEyePosition())) {
-                bestDistSqr = d2;
-                best = cand;
-            }
-        }
-        return best;
     }
 
     private void tickSurfaceVolley(ServerLevel sl, Player target, AbyssalShipSpec spec) {
@@ -307,18 +279,12 @@ public final class AbyssalFortressTurretEntity extends AbstractNavalSurfaceEntit
     @Override
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
-        tag.putString("SpecId", specId.toString());
         tag.putInt("SurfaceCooldown", surfaceCooldownTicks);
     }
 
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
-        if (tag.contains("SpecId")) {
-            ResourceLocation parsed = ResourceLocation.tryParse(tag.getString("SpecId"));
-            if (parsed != null) specId = parsed;
-        }
-        syncAttributesFromSpec(false);
         if (tag.contains("SurfaceCooldown")) surfaceCooldownTicks = Math.max(0, tag.getInt("SurfaceCooldown"));
     }
 }

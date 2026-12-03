@@ -119,6 +119,8 @@ public final class NavalAircraftEntity extends Entity {
     private double breakawayTargetY;
     private @Nullable Vec3 setupEntryPoint;
     private boolean setupEntryCompleted;
+    private int airScanCooldown;
+    private @Nullable UUID cachedAirTargetUuid;
 
     // 客户端 3-tick 位置/姿态平滑插值（杜绝服务端同步包覆盖导致的橡皮筋抖动与闪烁）。
     private int lerpSteps;
@@ -1258,23 +1260,57 @@ public final class NavalAircraftEntity extends Entity {
     }
 
     private @Nullable Entity findCapAirTarget(ServerLevel sl, ServerPlayer owner, double radius) {
+        if (cachedAirTargetUuid != null) {
+            Entity cached = sl.getEntity(cachedAirTargetUuid);
+            if (cached != null
+                    && distanceToSqr(cached) <= radius * radius
+                    && NavalCombatDamage.isValidCombatAirTarget(cached, owner, null, NavalCombatDamage.AirTargetContext.CAP_INTERCEPT)) {
+                if (airScanCooldown > 0) {
+                    airScanCooldown--;
+                    return cached;
+                }
+            } else {
+                cachedAirTargetUuid = null;
+            }
+        }
+        if (airScanCooldown > 0) {
+            airScanCooldown--;
+            return null;
+        }
         AABB box = getBoundingBox().inflate(radius);
         List<Entity> candidates = sl.getEntities(this, box, e ->
                 NavalCombatDamage.isValidCombatAirTarget(e, owner, null, NavalCombatDamage.AirTargetContext.CAP_INTERCEPT));
         Entity best = null;
         double bestDistSqr = Double.MAX_VALUE;
         for (Entity cand : candidates) {
-            if (cand instanceof AerialTargetDummyEntity) continue;
             double d2 = distanceToSqr(cand);
             if (d2 < bestDistSqr && NavalCombatDamage.hasClearBlockLine(sl, this, position(), cand.getBoundingBox().getCenter())) {
                 bestDistSqr = d2;
                 best = cand;
             }
         }
+        cachedAirTargetUuid = best != null ? best.getUUID() : null;
+        airScanCooldown = 3;
         return best;
     }
 
     private @Nullable Entity findAbyssalEscortTarget(ServerLevel sl, com.lex0v0.piranport.content.entity.abyssal.AbstractNavalSurfaceEntity carrier, double radius) {
+        if (cachedAirTargetUuid != null) {
+            Entity cached = sl.getEntity(cachedAirTargetUuid);
+            if (cached instanceof NavalAircraftEntity plane && !plane.isTerminated() && !plane.isHostile()
+                    && distanceToSqr(plane) <= radius * radius) {
+                if (airScanCooldown > 0) {
+                    airScanCooldown--;
+                    return plane;
+                }
+            } else {
+                cachedAirTargetUuid = null;
+            }
+        }
+        if (airScanCooldown > 0) {
+            airScanCooldown--;
+            return null;
+        }
         AABB box = getBoundingBox().inflate(radius);
         List<NavalAircraftEntity> candidates = sl.getEntitiesOfClass(NavalAircraftEntity.class, box,
                 plane -> !plane.isTerminated() && !plane.isHostile());
@@ -1287,6 +1323,8 @@ public final class NavalAircraftEntity extends Entity {
                 best = cand;
             }
         }
+        cachedAirTargetUuid = best != null ? best.getUUID() : null;
+        airScanCooldown = 3;
         return best;
     }
 
@@ -1297,12 +1335,16 @@ public final class NavalAircraftEntity extends Entity {
             return fallbackY + offsetAboveWater;
         }
         double base = fallbackY;
-        BlockPos probe = BlockPos.containing(x, fallbackY, z);
+        int curY = Mth.floor(fallbackY);
+        BlockPos.MutableBlockPos probe = new BlockPos.MutableBlockPos(bx, curY, bz);
         if (sl.getFluidState(probe).is(FluidTags.WATER)) {
-            while (sl.getFluidState(probe.above()).is(FluidTags.WATER) && probe.getY() < sl.getMaxBuildHeight() - 4) {
-                probe = probe.above();
+            int maxY = sl.getMaxBuildHeight() - 4;
+            while (curY < maxY) {
+                probe.set(bx, curY + 1, bz);
+                if (!sl.getFluidState(probe).is(FluidTags.WATER)) break;
+                curY++;
             }
-            base = probe.getY() + 1.0;
+            base = curY + 1.0;
         }
         return Math.min(sl.getMaxBuildHeight() - 6.0, base + offsetAboveWater);
     }

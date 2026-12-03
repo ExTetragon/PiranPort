@@ -14,6 +14,26 @@
     "piranport:abyssal_stone_brick_wall",
     "piranport:abyssal_steel_deck",
     "piranport:runway_marking_deck",
-    "piranport:abyssal_warning_lamp"
+    "piranport:abyssal_warning_lamp",
+    "piranport:polished_abyssal_stone",
+    "piranport:polished_abyssal_stone_stairs",
+    "piranport:polished_abyssal_stone_slab",
+    "piranport:abyssal_stone_tiles",
+    "piranport:abyssal_stone_tiles_stairs",
+    "piranport:abyssal_stone_tiles_slab",
+    "piranport:chiseled_abyssal_stone",
+    "piranport:abyssal_stone_pillar",
+    "piranport:cracked_abyssal_stone_bricks",
+    "piranport:barnacled_abyssal_stone_bricks",
+    "piranport:abyssal_concrete",
+    "piranport:abyssal_concrete_stairs",
+    "piranport:abyssal_concrete_slab",
+    "piranport:abyssal_steel_grate",
+    "piranport:abyssal_hull_plate",
+    "piranport:runway_threshold_deck",
+    "piranport:abyssal_steel_deck_stairs",
+    "piranport:abyssal_steel_deck_slab",
+    "piranport:hazard_stripe_block",
+    "piranport:rusted_abyssal_steel_deck"
   ]
 }

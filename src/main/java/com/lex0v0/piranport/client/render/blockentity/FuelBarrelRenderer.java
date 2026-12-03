@@ -43,36 +43,45 @@ public final class FuelBarrelRenderer implements BlockEntityRenderer<FuelBarrelB
         int color = extensions.getTintColor(fluid);
         var consumer = buffers.getBuffer(RenderType.entityTranslucentCull(TextureAtlas.LOCATION_BLOCKS));
         float a = INSET, b = 1 - INSET;
-        // 真实动画图集和流体色调同时用于自有油品及其他模组流体。
-        quad(consumer, poses.last(), sprite, color, light, Direction.NORTH, new float[][]{{b,height,a},{b,a,a},{a,a,a},{a,height,a}});
-        quad(consumer, poses.last(), sprite, color, light, Direction.SOUTH, new float[][]{{a,height,b},{a,a,b},{b,a,b},{b,height,b}});
-        quad(consumer, poses.last(), sprite, color, light, Direction.WEST, new float[][]{{a,height,a},{a,a,a},{a,a,b},{a,height,b}});
-        quad(consumer, poses.last(), sprite, color, light, Direction.EAST, new float[][]{{b,height,b},{b,a,b},{b,a,a},{b,height,a}});
-        quad(consumer, poses.last(), sprite, color, light, Direction.UP, new float[][]{{a,height,b},{b,height,b},{b,height,a},{a,height,a}});
-        quad(consumer, poses.last(), sprite, color, light, Direction.DOWN, new float[][]{{a,a,a},{b,a,a},{b,a,b},{a,a,b}});
+        PoseStack.Pose pose = poses.last();
+        // 真实动画图集和流体色调同时用于自有油品及其他模组流体（零数组分配标量写入）。
+        quad(consumer, pose, sprite, color, light, Direction.NORTH, b, height, a, b, a, a, a, a, a, a, height, a);
+        quad(consumer, pose, sprite, color, light, Direction.SOUTH, a, height, b, a, a, b, b, a, b, b, height, b);
+        quad(consumer, pose, sprite, color, light, Direction.WEST, a, height, a, a, a, a, a, a, b, a, height, b);
+        quad(consumer, pose, sprite, color, light, Direction.EAST, b, height, b, b, a, b, b, a, a, b, height, a);
+        quad(consumer, pose, sprite, color, light, Direction.UP, a, height, b, b, height, b, b, height, a, a, height, a);
+        quad(consumer, pose, sprite, color, light, Direction.DOWN, a, a, a, b, a, a, b, a, b, a, a, b);
     }
 
     private static void quad(VertexConsumer out, PoseStack.Pose pose, TextureAtlasSprite sprite,
-                             int color, int light, Direction normal, float[][] vertices) {
-        for (int i = 0; i < 4; i++) {
-            float[] v = vertices[i];
-            // 每格固定一个纹理周期，按顶点位置裁剪，液位变化不缩放已显示的纹理。
-            float localU = switch (normal) {
-                case NORTH -> 1 - v[0];
-                case EAST -> 1 - v[2];
-                case WEST -> v[2];
-                default -> v[0];
-            };
-            float localV = switch (normal) {
-                case UP -> v[2];
-                case DOWN -> 1 - v[2];
-                default -> 1 - v[1];
-            };
-            float u = sprite.getU(localU);
-            float w = sprite.getV(localV);
-            out.addVertex(pose, v[0], v[1], v[2]).setColor(color).setUv(u, w)
-                    .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light)
-                    .setNormal(pose, normal.getStepX(), normal.getStepY(), normal.getStepZ());
-        }
+                             int color, int light, Direction normal,
+                             float x0, float y0, float z0,
+                             float x1, float y1, float z1,
+                             float x2, float y2, float z2,
+                             float x3, float y3, float z3) {
+        emitVertex(out, pose, sprite, color, light, normal, x0, y0, z0);
+        emitVertex(out, pose, sprite, color, light, normal, x1, y1, z1);
+        emitVertex(out, pose, sprite, color, light, normal, x2, y2, z2);
+        emitVertex(out, pose, sprite, color, light, normal, x3, y3, z3);
+    }
+
+    private static void emitVertex(VertexConsumer out, PoseStack.Pose pose, TextureAtlasSprite sprite,
+                                   int color, int light, Direction normal, float vx, float vy, float vz) {
+        // 每格固定一个纹理周期，按顶点位置裁剪，液位变化不缩放已显示的纹理。
+        float localU = switch (normal) {
+            case NORTH -> 1 - vx;
+            case EAST -> 1 - vz;
+            case WEST -> vz;
+            default -> vx;
+        };
+        float localV = switch (normal) {
+            case UP -> vz;
+            case DOWN -> 1 - vz;
+            default -> 1 - vy;
+        };
+        out.addVertex(pose, vx, vy, vz).setColor(color)
+                .setUv(sprite.getU(localU), sprite.getV(localV))
+                .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light)
+                .setNormal(pose, normal.getStepX(), normal.getStepY(), normal.getStepZ());
     }
 }

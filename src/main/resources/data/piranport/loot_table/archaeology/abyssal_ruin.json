@@ -1,0 +1,62 @@
+{
+  "type": "minecraft:archaeology",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "piranport:abyssal_portal_fragment",
+          "weight": 5
+        },
+        {
+          "type": "minecraft:item",
+          "name": "piranport:steel_nugget",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:item",
+          "name": "piranport:aluminum_nugget",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:item",
+          "name": "piranport:copper_nugget",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:prismarine_shard",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:prismarine_crystals",
+          "weight": 1
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:angler_pottery_sherd",
+          "weight": 1
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:explorer_pottery_sherd",
+          "weight": 1
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:emerald",
+          "weight": 1
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:coal",
+          "weight": 1
+        }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "piranport:archaeology/abyssal_ruin"
+}

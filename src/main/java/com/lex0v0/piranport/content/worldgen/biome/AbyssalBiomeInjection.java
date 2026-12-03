@@ -43,12 +43,22 @@ public final class AbyssalBiomeInjection {
         activeSeedSalt = 0x5EED_AB75_A10BL;
     }
 
+    public record PossibleBiomesCache(
+            java.util.Set<Holder<Biome>> orig,
+            Holder<Biome> abyssal,
+            java.util.Set<Holder<Biome>> augmented) {}
+
     public static @Nullable Holder<Biome> activeHolder() {
         return activeHolder;
     }
 
     public static boolean shouldInjectAtQuart(int quartX, int quartZ) {
-        return activeHolder != null && sampleRegionNoise(quartX, quartZ, activeSeedSalt) >= REGION_THRESHOLD;
+        return activeHolder != null && shouldInjectAtQuartUnchecked(quartX, quartZ);
+    }
+
+    // 调用方已持有非空 activeHolder 时直接采样，避免热路径二次读取 volatile。
+    public static boolean shouldInjectAtQuartUnchecked(int quartX, int quartZ) {
+        return sampleRegionNoise(quartX, quartZ, activeSeedSalt) >= REGION_THRESHOLD;
     }
 
     // 纯数学 2D 双线性平滑斑块噪声，可零启动单测验证其面积占比与连续性。

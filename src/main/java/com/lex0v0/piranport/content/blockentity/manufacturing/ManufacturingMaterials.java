@@ -15,14 +15,45 @@ import net.minecraft.world.item.ItemStack;
 // 在库存副本中规划扣料，找零与退款只按净费用结算。
 public final class ManufacturingMaterials {
     public static final int SLOTS = 12;
+    private static final int[] UNITS = {1, 9, 81};
+
+    private static final TagKey<Item> STEEL_NUGGETS = commonTag("nuggets/steel");
+    private static final TagKey<Item> STEEL_INGOTS = commonTag("ingots/steel");
+    private static final TagKey<Item> STEEL_BLOCKS = commonTag("storage_blocks/steel");
+    private static final TagKey<Item> ALUMINUM_NUGGETS = commonTag("nuggets/aluminum");
+    private static final TagKey<Item> ALUMINUM_INGOTS = commonTag("ingots/aluminum");
+    private static final TagKey<Item> ALUMINUM_BLOCKS = commonTag("storage_blocks/aluminum");
+    private static final TagKey<Item> COPPER_NUGGETS = commonTag("nuggets/copper");
+    private static final TagKey<Item> COPPER_INGOTS = commonTag("ingots/copper");
+    private static final TagKey<Item> COPPER_BLOCKS = commonTag("storage_blocks/copper");
+
     private ManufacturingMaterials() {}
 
+    private static TagKey<Item> commonTag(String path) {
+        return TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath("c", path));
+    }
+
     public static int value(ItemStack stack, String material) {
-        for (int i = 0; i < 3; i++) {
-            String category = switch (i) { case 0 -> "nuggets"; case 1 -> "ingots"; default -> "storage_blocks"; };
-            if (stack.is(TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath("c", category + "/" + material))))
-                return switch (i) { case 0 -> 1; case 1 -> 9; default -> 81; };
-        }
+        if (stack.isEmpty()) return 0;
+        return switch (material) {
+            case "steel" -> valueByTags(stack, STEEL_NUGGETS, STEEL_INGOTS, STEEL_BLOCKS);
+            case "aluminum" -> valueByTags(stack, ALUMINUM_NUGGETS, ALUMINUM_INGOTS, ALUMINUM_BLOCKS);
+            case "copper" -> valueByTags(stack, COPPER_NUGGETS, COPPER_INGOTS, COPPER_BLOCKS);
+            default -> valueDynamic(stack, material);
+        };
+    }
+
+    private static int valueByTags(ItemStack stack, TagKey<Item> nuggets, TagKey<Item> ingots, TagKey<Item> blocks) {
+        if (stack.is(nuggets)) return 1;
+        if (stack.is(ingots)) return 9;
+        if (stack.is(blocks)) return 81;
+        return 0;
+    }
+
+    private static int valueDynamic(ItemStack stack, String material) {
+        if (stack.is(commonTag("nuggets/" + material))) return 1;
+        if (stack.is(commonTag("ingots/" + material))) return 9;
+        if (stack.is(commonTag("storage_blocks/" + material))) return 81;
         return 0;
     }
 
@@ -75,7 +106,7 @@ public final class ManufacturingMaterials {
 
     private static boolean spend(List<ItemStack> stacks, String material, int required, List<ItemStack> change) {
         int remaining = required;
-        for (int unit : new int[]{1, 9, 81}) {
+        for (int unit : UNITS) {
             for (ItemStack stack : stacks) {
                 if (remaining <= 0) break;
                 if (value(stack, material) != unit) continue;

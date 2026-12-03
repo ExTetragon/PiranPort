@@ -239,11 +239,6 @@ public final class NavalTorpedoEntity extends Projectile {
         updateRotation();
     }
 
-    // 复用 NavalCombatDamage 共享区块包络检查，防同步强载。
-    static boolean areSegmentMarginChunksLoaded(ServerLevel level, Vec3 a, Vec3 b, double margin) {
-        return NavalCombatDamage.areSegmentMarginChunksLoaded(level, a, b, margin);
-    }
-
     // 空抛阶段：实心面与水体按真实扫掠交点距离裁定（含水实心块优先判实心哑弹）；未入水撞实心方块直接碎裂哑弹（零伤、零爆、零破块）。
     private void tickAirDrop(ServerLevel serverLevel) {
         airTicks++;
@@ -254,7 +249,7 @@ public final class NavalTorpedoEntity extends Projectile {
         Vec3 start = position();
         Vec3 vel = getDeltaMovement();
         Vec3 next = start.add(vel);
-        if (!areSegmentMarginChunksLoaded(serverLevel, start, next, 0.25)) {
+        if (!NavalCombatDamage.areSegmentMarginChunksLoaded(serverLevel, start, next, 0.25)) {
             discard();
             return;
         }
@@ -362,7 +357,7 @@ public final class NavalTorpedoEntity extends Projectile {
         }
 
         Vec3 start = position();
-        if (!areSegmentMarginChunksLoaded(serverLevel, start, start, 0.25)) {
+        if (!NavalCombatDamage.areSegmentMarginChunksLoaded(serverLevel, start, start, 0.25)) {
             discard();
             return;
         }
@@ -432,7 +427,7 @@ public final class NavalTorpedoEntity extends Projectile {
         setDeltaMovement(vel);
 
         Vec3 next = start.add(stepMove);
-        if (!areSegmentMarginChunksLoaded(serverLevel, start, next, 0.25)) {
+        if (!NavalCombatDamage.areSegmentMarginChunksLoaded(serverLevel, start, next, 0.25)) {
             discard();
             return;
         }
@@ -591,7 +586,7 @@ public final class NavalTorpedoEntity extends Projectile {
             return null;
         }
         Vec3 center = living.getBoundingBox().getCenter();
-        if (!areSegmentMarginChunksLoaded(serverLevel, pos, center, 0.25)
+        if (!NavalCombatDamage.areSegmentMarginChunksLoaded(serverLevel, pos, center, 0.25)
                 || !hasClearSolidLine(serverLevel, pos, center)) {
             lostTargetLosTicks++;
             if (lostTargetLosTicks > LOST_LOS_GRACE_TICKS) {
@@ -622,7 +617,7 @@ public final class NavalTorpedoEntity extends Projectile {
                     TorpedoBallisticsMath.GUIDED_SEARCH_HALF_ANGLE_DEG)) {
                 continue;
             }
-            if (!areSegmentMarginChunksLoaded(serverLevel, pos, center, 0.25)) continue;
+            if (!NavalCombatDamage.areSegmentMarginChunksLoaded(serverLevel, pos, center, 0.25)) continue;
             if (!hasClearSolidLine(serverLevel, pos, center)) continue;
             best = cand;
             bestDistSqr = d2;
@@ -647,7 +642,7 @@ public final class NavalTorpedoEntity extends Projectile {
             double dist = NavalCombatDamage.distanceToHitbox(cand, pos);
             if (dist > bestDist) continue;
             Vec3 center = cand.getBoundingBox().getCenter();
-            if (!areSegmentMarginChunksLoaded(serverLevel, pos, center, 0.25)) continue;
+            if (!NavalCombatDamage.areSegmentMarginChunksLoaded(serverLevel, pos, center, 0.25)) continue;
             if (!hasClearSolidLine(serverLevel, pos, center)) continue;
             best = cand;
             bestDist = dist;
@@ -705,26 +700,28 @@ public final class NavalTorpedoEntity extends Projectile {
         int by = Mth.floor(pos.y);
         int bz = Mth.floor(pos.z);
         if (level.getChunkSource().getChunkNow(bx >> 4, bz >> 4) == null) return Double.NaN;
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         for (int dy = 0; dy <= 16; dy++) {
-            BlockPos check = new BlockPos(bx, by + dy, bz);
-            FluidState fluid = level.getFluidState(check);
+            int y = by + dy;
+            cursor.set(bx, y, bz);
+            FluidState fluid = level.getFluidState(cursor);
             if (!fluid.is(FluidTags.WATER)) {
                 if (dy == 0) {
-                    // 略高于水面 1 格内兜底向下查 1 格。
-                    BlockPos below = check.below();
-                    FluidState belowFluid = level.getFluidState(below);
+                    cursor.set(bx, y - 1, bz);
+                    FluidState belowFluid = level.getFluidState(cursor);
                     if (belowFluid.is(FluidTags.WATER)) {
-                        return below.getY() + belowFluid.getHeight(level, below);
+                        return (y - 1) + belowFluid.getHeight(level, cursor);
                     }
                     return Double.NaN;
                 }
-                BlockPos topWater = check.below();
-                FluidState topFluid = level.getFluidState(topWater);
-                return topWater.getY() + topFluid.getHeight(level, topWater);
+                cursor.set(bx, y - 1, bz);
+                FluidState topFluid = level.getFluidState(cursor);
+                return (y - 1) + topFluid.getHeight(level, cursor);
             }
-            FluidState above = level.getFluidState(check.above());
-            if (!above.is(FluidTags.WATER)) {
-                return check.getY() + fluid.getHeight(level, check);
+            cursor.set(bx, y + 1, bz);
+            if (!level.getFluidState(cursor).is(FluidTags.WATER)) {
+                cursor.set(bx, y, bz);
+                return y + fluid.getHeight(level, cursor);
             }
         }
         return Double.NaN;

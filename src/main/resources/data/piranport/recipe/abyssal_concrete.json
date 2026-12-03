@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "D": {
+      "item": "minecraft:cobbled_deepslate"
+    },
+    "G": {
+      "item": "minecraft:gravel"
+    },
+    "N": {
+      "tag": "c:nuggets/steel"
+    }
+  },
+  "pattern": [
+    "DGD",
+    "GNG",
+    "DGD"
+  ],
+  "result": {
+    "count": 8,
+    "id": "piranport:abyssal_concrete"
+  }
+}

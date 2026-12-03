@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/slab_top",
+  "textures": {
+    "bottom": "piranport:block/abyssal_concrete",
+    "side": "piranport:block/abyssal_concrete",
+    "top": "piranport:block/abyssal_concrete"
+  }
+}

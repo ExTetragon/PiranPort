@@ -3,6 +3,7 @@
   "package": "com.lex0v0.piranport.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "BiomeSourceMixin",
     "MultiNoiseBiomeSourceMixin"
   ],
   "injectors": {

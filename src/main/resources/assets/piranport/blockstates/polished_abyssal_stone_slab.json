@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "piranport:block/polished_abyssal_stone_slab"
+    },
+    "type=double": {
+      "model": "piranport:block/polished_abyssal_stone"
+    },
+    "type=top": {
+      "model": "piranport:block/polished_abyssal_stone_slab_top"
+    }
+  }
+}

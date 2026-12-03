@@ -4,11 +4,7 @@ import com.lex0v0.piranport.content.blockentity.TargetBeaconBlockEntity;
 import com.lex0v0.piranport.domain.abyssal.TargetBeaconConfig;
 import com.lex0v0.piranport.content.entity.combat.NavalCombatDamage;
 import com.lex0v0.piranport.registry.ModDamageTypes;
-import java.util.ArrayDeque;
-import java.util.Deque;
-import java.util.HashMap;
 import java.util.Locale;
-import java.util.Map;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -49,61 +45,10 @@ public final class AerialTargetDummyEntity extends PathfinderMob {
     private double anchorZ;
     private boolean hasAnchor;
 
-    private final Map<UUID, ShooterStats> statsByShooter = new HashMap<>();
+    private final TargetDummyDamageTracker tracker = new TargetDummyDamageTracker(false);
 
     public record StatsSummary(int burstHits, float burstDamage, int windowHits, float windowDamage,
                                float windowDps, float missileDamage, float otherDamage, int interceptCount) {}
-
-    private record HitRecord(long tick, float damage, boolean missile) {}
-
-    private static final class ShooterStats {
-        long burstLastHitTick = Long.MIN_VALUE;
-        int burstHits;
-        float burstDamage;
-        int interceptCount;
-        final Deque<HitRecord> window = new ArrayDeque<>();
-
-        void record(long now, float damage, boolean missile) {
-            if (burstLastHitTick == Long.MIN_VALUE || now - burstLastHitTick > BURST_SILENCE_TICKS) {
-                burstHits = 0;
-                burstDamage = 0.0F;
-            }
-            burstLastHitTick = now;
-            burstHits++;
-            burstDamage += damage;
-            window.addLast(new HitRecord(now, damage, missile));
-            prune(now);
-        }
-
-        void recordIntercept() {
-            interceptCount++;
-        }
-
-        void prune(long now) {
-            while (!window.isEmpty() && now - window.peekFirst().tick() > ROLLING_WINDOW_TICKS) {
-                window.removeFirst();
-            }
-        }
-
-        StatsSummary summarize(long now) {
-            prune(now);
-            float total = 0.0F;
-            float missileDmg = 0.0F;
-            float otherDmg = 0.0F;
-            for (HitRecord rec : window) {
-                total += rec.damage();
-                if (rec.missile()) missileDmg += rec.damage();
-                else otherDmg += rec.damage();
-            }
-            float spanSec = 1.0F;
-            if (window.size() >= 2) {
-                long ticks = Math.max(20L, window.peekLast().tick() - window.peekFirst().tick());
-                spanSec = ticks / 20.0F;
-            }
-            float dps = window.isEmpty() ? 0.0F : total / spanSec;
-            return new StatsSummary(burstHits, burstDamage, window.size(), total, dps, missileDmg, otherDmg, interceptCount);
-        }
-    }
 
     public AerialTargetDummyEntity(EntityType<? extends AerialTargetDummyEntity> type, Level level) {
         super(type, level);
@@ -143,14 +88,14 @@ public final class AerialTargetDummyEntity extends PathfinderMob {
 
     public void setOrbiting(boolean orbiting) {
         entityData.set(DATA_ORBITING, orbiting);
-        statsByShooter.clear();
+        tracker.clear();
     }
 
     public void configureFromBeacon(BlockPos sourceBeacon, boolean orbiting, TargetBeaconConfig.ArmorTier tier) {
         this.beaconPos = sourceBeacon.immutable();
         entityData.set(DATA_ORBITING, orbiting);
         applyArmorAttributes(tier.armor(), tier.toughness());
-        statsByShooter.clear();
+        tracker.clear();
     }
 
     public @Nullable BlockPos beaconPos() {
@@ -158,7 +103,7 @@ public final class AerialTargetDummyEntity extends PathfinderMob {
     }
 
     public void clearStats() {
-        statsByShooter.clear();
+        tracker.clear();
     }
 
     public void applyArmorAttributes(double armorValue, double toughnessValue) {
@@ -176,41 +121,26 @@ public final class AerialTargetDummyEntity extends PathfinderMob {
     }
 
     public StatsSummary statsFor(UUID shooterUuid) {
-        ShooterStats stats = statsByShooter.get(shooterUuid);
-        return stats != null ? stats.summarize(level().getGameTime())
-                : new StatsSummary(0, 0.0F, 0, 0.0F, 0.0F, 0.0F, 0.0F, 0);
+        TargetDummyDamageTracker.Snapshot s = tracker.snapshotFor(shooterUuid, level().getGameTime());
+        return new StatsSummary(s.burstHits(), s.burstDamage(), s.windowHits(), s.windowDamage(),
+                s.windowDps(), s.missileDamage(), s.otherDamage(), s.interceptCount());
     }
 
     public int aggregateWindowHits() {
-        long now = level().getGameTime();
-        int total = 0;
-        for (ShooterStats stats : statsByShooter.values()) {
-            total += stats.summarize(now).windowHits();
-        }
-        return total;
+        return tracker.aggregateWindowHits(level().getGameTime());
     }
 
     public float aggregateWindowDamage() {
-        long now = level().getGameTime();
-        float total = 0.0F;
-        for (ShooterStats stats : statsByShooter.values()) {
-            total += stats.summarize(now).windowDamage();
-        }
-        return total;
+        return tracker.aggregateWindowDamage(level().getGameTime());
     }
 
     public float aggregateWindowDps() {
-        long now = level().getGameTime();
-        float total = 0.0F;
-        for (ShooterStats stats : statsByShooter.values()) {
-            total += stats.summarize(now).windowDps();
-        }
-        return total;
+        return tracker.aggregateWindowDps(level().getGameTime());
     }
 
     public void recordInterceptEvent(@Nullable Entity shooter) {
         if (shooter != null) {
-            statsByShooter.computeIfAbsent(shooter.getUUID(), ignored -> new ShooterStats()).recordIntercept();
+            tracker.recordIntercept(shooter.getUUID());
         }
     }
 
@@ -302,12 +232,12 @@ public final class AerialTargetDummyEntity extends PathfinderMob {
         setHealth(getMaxHealth());
         if (actual <= 0.0F) return true;
 
-        boolean isMissile = source.is(ModDamageTypes.NAVAL_MISSILE);
-        ShooterStats stats = statsByShooter.computeIfAbsent(attacker.getUUID(), ignored -> new ShooterStats());
-        stats.record(level().getGameTime(), actual, isMissile);
+        TargetDummyDamageTracker.Bucket bucket = source.is(ModDamageTypes.NAVAL_MISSILE)
+                ? TargetDummyDamageTracker.Bucket.MISSILE
+                : TargetDummyDamageTracker.Bucket.OTHER;
+        TargetDummyDamageTracker.Snapshot summary = tracker.record(attacker.getUUID(), level().getGameTime(), actual, bucket);
 
         if (attacker instanceof ServerPlayer player) {
-            StatsSummary summary = stats.summarize(level().getGameTime());
             player.displayClientMessage(Component.translatable(
                     "message.piranport.aerial_dummy.stats",
                     format1(actual),

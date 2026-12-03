@@ -364,11 +364,7 @@ public final class NavalShellEntity extends Projectile {
     }
 
     private boolean hasClearBlastLine(Vec3 origin, Entity target) {
-        Vec3 center = target.getBoundingBox().getCenter();
-        if (origin.distanceToSqr(center) < 0.04) return true;
-        HitResult clip = level().clip(new ClipContext(
-                origin, center, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this));
-        return clip.getType() != HitResult.Type.BLOCK;
+        return NavalCombatDamage.hasClearBlastLine(level(), this, origin, target);
     }
 
     private void spawnWaterSplash(Vec3 pos) {

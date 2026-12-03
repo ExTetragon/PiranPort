@@ -32,6 +32,7 @@ public interface RiggingWeaponRenderer {
         private static final Direction[] DIRECTIONS_WITH_NULL = {
                 Direction.DOWN, Direction.UP, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST, null
         };
+        private static final RandomSource QUAD_RANDOM = RandomSource.create(42L);
 
         private BakedModelWeaponRenderer() {}
 
@@ -54,15 +55,14 @@ public interface RiggingWeaponRenderer {
                     ? RenderType.entityTranslucent(InventoryMenu.BLOCK_ATLAS)
                     : RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS);
             VertexConsumer consumer = bufferSource.getBuffer(weaponType);
-            RandomSource random = RandomSource.create();
             // 原生 3D 武器 JSON 约定底座枢轴位于 (8, 0, 8)、炮管朝 -Z。
             weaponPose.pushPose();
             try {
                 weaponPose.translate(-0.5F, 0.0F, -0.5F);
                 PoseStack.Pose pose = weaponPose.last();
                 for (Direction dir : DIRECTIONS_WITH_NULL) {
-                    random.setSeed(42L);
-                    List<BakedQuad> quads = baked.getQuads(null, dir, random, ModelData.EMPTY, null);
+                    QUAD_RANDOM.setSeed(42L);
+                    List<BakedQuad> quads = baked.getQuads(null, dir, QUAD_RANDOM, ModelData.EMPTY, null);
                     for (BakedQuad quad : quads) {
                         consumer.putBulkData(pose, quad, 1.0F, 1.0F, 1.0F, alpha, packedLight, packedOverlay, true);
                     }

@@ -52,6 +52,10 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
     private static final Map<Integer, String> DEFAULT_BONE_MAP = Map.of(
             0, "weapon_0", 1, "weapon_1", 2, "weapon_2",
             3, "weapon_3", 4, "weapon_4", 5, "weapon_5");
+    private static final Map<String, Integer> DEFAULT_REVERSE_BONE_MAP = Map.of(
+            "weapon_0", 0, "weapon_1", 1, "weapon_2", 2,
+            "weapon_3", 3, "weapon_4", 4, "weapon_5", 5);
+    private static final Map<Map<Integer, String>, Map<String, Integer>> REVERSE_BONE_CACHE = new ConcurrentHashMap<>();
 
     private static final ResourceLocation WEAPON_MAIN_GUN = weaponId("main_gun_default");
     private static final ResourceLocation WEAPON_ITALIAN_381 = weaponId("italian_triple_381mm");
@@ -82,10 +86,6 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
     private final Set<ResourceLocation> warnedMissingAssets = ConcurrentHashMap.newKeySet();
 
     private RiggingAssetRegistry() {}
-
-    public static List<ResourceLocation> defaultWeaponModels() {
-        return BUILTIN_WEAPON_MODELS;
-    }
 
     // 收集内置与当前资源包内 visuals.json 及 models/rigging/weapon/ 下声明的全部独立 3D 武器模型供烘焙注册。
     public Set<ResourceLocation> collectWeaponModelsForBaking(@Nullable ResourceManager resourceManager) {
@@ -227,62 +227,20 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
     }
 
     public VisualCatalog loadCatalog(ResourceManager resourceManager) {
-        VisualCatalog defaults = VisualCatalog.builtinDefaults();
         List<Resource> resources = resourceManager.getResourceStack(VISUALS_FILE);
         if (resources.isEmpty()) {
-            return defaults;
+            return VisualCatalog.builtinDefaults();
         }
-        Map<ResourceLocation, HullVisualDef> ships = new HashMap<>(defaults.ships());
-        Map<ShipType, HullVisualDef> shipTypes = new EnumMap<>(ShipType.class);
-        shipTypes.putAll(defaults.shipTypes());
-        Map<ShipSize, HullVisualDef> shipSizes = new EnumMap<>(ShipSize.class);
-        shipSizes.putAll(defaults.shipSizes());
-        Map<ResourceLocation, ResourceLocation> weaponModels = new HashMap<>(defaults.weaponModels());
-        Map<EquipmentCategory, ResourceLocation> weaponCategories = new EnumMap<>(EquipmentCategory.class);
-        weaponCategories.putAll(defaults.weaponCategories());
-        Map<ResourceLocation, CharacterVisualDef> characters = new HashMap<>(defaults.characters());
-        Map<ResourceLocation, AircraftVisualDef> aircraftModels = new HashMap<>(defaults.aircraftModels());
-        Map<AircraftRole, AircraftVisualDef> aircraftRoles = new EnumMap<>(AircraftRole.class);
-        aircraftRoles.putAll(defaults.aircraftRoles());
-        Map<ResourceLocation, AircraftVisualDef> hostileAircraftModels = new HashMap<>(defaults.hostileAircraftModels());
-        Map<AircraftRole, AircraftVisualDef> hostileAircraftRoles = new EnumMap<>(AircraftRole.class);
-        hostileAircraftRoles.putAll(defaults.hostileAircraftRoles());
-
-        List<JsonObject> hullLayers = new ArrayList<>();
+        List<JsonObject> roots = new ArrayList<>(resources.size());
         for (Resource resource : resources) {
             try (BufferedReader reader = resource.openAsReader()) {
                 JsonObject root = GsonHelper.fromJson(GSON, reader, JsonObject.class);
-                if (root == null) continue;
-                JsonObject hulls = GsonHelper.getAsJsonObject(root, "hulls", null);
-                if (hulls != null) hullLayers.add(hulls);
-                parseWeapons(root, weaponModels, weaponCategories);
-                parseCharacters(root, characters);
-                parseAircraft(root, aircraftModels, aircraftRoles, hostileAircraftModels, hostileAircraftRoles);
+                if (root != null) roots.add(root);
             } catch (Exception ex) {
                 ModLog.warn(ModLog.Event.RIGGING_RENDER, "Failed to parse {}: {}", VISUALS_FILE, ex.getMessage());
             }
         }
-        // 先合成下层默认值，再叠加舰种、舰名；同层始终按资源包优先级覆盖。
-        for (JsonObject hulls : hullLayers) mergeHullSection(hulls, "sizes", shipSizes,
-                id -> parseEnum(ShipSize.class, id), HullVisualDef::defaultForSize);
-        for (JsonObject hulls : hullLayers) mergeHullSection(hulls, "types", shipTypes,
-                id -> parseEnum(ShipType.class, id), type -> shipSizes.get(type.size()));
-        for (JsonObject hulls : hullLayers) mergeHullSection(hulls, "ships", ships,
-                ResourceLocation::tryParse, id -> {
-                    var ship = ShipDefinitions.byId(id);
-                    return ship == null ? null : shipTypes.getOrDefault(ship.type(), shipSizes.get(ship.type().size()));
-                });
-        return new VisualCatalog(
-                Map.copyOf(ships),
-                Collections.unmodifiableMap(shipTypes),
-                Collections.unmodifiableMap(shipSizes),
-                Map.copyOf(weaponModels),
-                Collections.unmodifiableMap(weaponCategories),
-                Map.copyOf(characters),
-                Map.copyOf(aircraftModels),
-                Collections.unmodifiableMap(aircraftRoles),
-                Map.copyOf(hostileAircraftModels),
-                Collections.unmodifiableMap(hostileAircraftRoles));
+        return parseCatalogLayers(roots);
     }
 
     // 供零启动单元测试直接从 JSON 层解析 VisualCatalog（与资源包叠加语义完全一致）。
@@ -631,11 +589,16 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
             FirstPersonVisualDef firstPerson) {
 
         public Map<String, Integer> reverseBoneMap() {
-            Map<String, Integer> reverse = new HashMap<>(boneMap.size());
-            for (var e : boneMap.entrySet()) {
-                reverse.put(e.getValue(), e.getKey());
+            if (boneMap == DEFAULT_BONE_MAP) {
+                return DEFAULT_REVERSE_BONE_MAP;
             }
-            return reverse;
+            return REVERSE_BONE_CACHE.computeIfAbsent(boneMap, map -> {
+                Map<String, Integer> reverse = new HashMap<>(map.size());
+                for (var e : map.entrySet()) {
+                    reverse.put(e.getValue(), e.getKey());
+                }
+                return Map.copyOf(reverse);
+            });
         }
 
         public static HullVisualDef defaultForSize(ShipSize size) {
