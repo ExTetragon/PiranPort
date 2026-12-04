@@ -1,0 +1,14 @@
+{
+  "id": "piranport:flank_echelon_raiders",
+  "formation": "ECHELON",
+  "allow_flagship_handover": false,
+  "friendly_fire_override": "INHERIT",
+  "members": [
+    { "role": "FLAGSHIP",  "spec": "piranport:bc_lambda_ii", "required": true,  "min_difficulty": "EASY" },
+    { "role": "VANGUARD",  "spec": "piranport:dd_tau_iii",   "required": true,  "min_difficulty": "EASY" },
+    { "role": "VANGUARD",  "spec": "piranport:dd_alpha_i",   "required": true,  "min_difficulty": "EASY" },
+    { "role": "MAIN_LINE", "spec": "piranport:ca_iota_ii",   "required": true,  "min_difficulty": "EASY" },
+    { "role": "SCREEN",    "spec": "piranport:cl_eta_ii",    "required": false, "min_difficulty": "NORMAL" },
+    { "role": "SUB_FLANK", "spec": "piranport:ss_phi_ii",    "required": false, "min_difficulty": "NORMAL" }
+  ]
+}

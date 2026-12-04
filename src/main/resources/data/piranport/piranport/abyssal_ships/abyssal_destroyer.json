@@ -1,7 +1,7 @@
 {
   "id": "abyssal_destroyer",
-  "max_health": 70.0,
-  "armor": 6.0,
+  "max_health": 40.0,
+  "armor": 2.0,
   "armor_toughness": 0.0,
   "cruise_speed": 0.17,
   "sight_range": 38.0,

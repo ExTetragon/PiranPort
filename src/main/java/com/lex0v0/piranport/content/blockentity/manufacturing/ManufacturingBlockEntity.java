@@ -21,6 +21,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Player;
@@ -291,8 +292,25 @@ public abstract class ManufacturingBlockEntity<R extends Recipe<SingleRecipeInpu
     }
 
     public FluidActionResult transferContainer(ItemStack source, boolean inject, Player actor) {
+        return transferContainer(source, inject, actor, false);
+    }
+
+    public FluidActionResult transferContainer(ItemStack source, boolean inject, Player actor, boolean fillAll) {
         if (!usable() || source.isEmpty() || EquipmentRules.isAircraft(source)) return FluidActionResult.FAILURE;
         int before = tank.getFluidAmount();
+        if (inject && actor != null && actor.hasInfiniteMaterials()) {
+            FluidStack contained = FluidUtil.getFluidContained(source.copyWithCount(1)).orElse(FluidStack.EMPTY);
+            if (contained.isEmpty() || !tank.isFluidValid(contained)) return FluidActionResult.FAILURE;
+            int missing = Math.max(0, tank.getCapacity() - before);
+            int toFill = fillAll ? missing : Math.min(missing, contained.getAmount());
+            int filled = toFill > 0 ? tank.fill(new FluidStack(contained.getFluid(), toFill), IFluidHandler.FluidAction.EXECUTE) : 0;
+            if (filled <= 0) return FluidActionResult.FAILURE;
+            if (level != null) {
+                level.playSound(null, worldPosition, SoundEvents.BUCKET_EMPTY, SoundSource.PLAYERS, 0.7F, 1.0F);
+            }
+            ModLog.machine(ModLog.Event.TRANSFER, this, "inject", true, "creative", true, "fillAll", fillAll, "amount", filled);
+            return new FluidActionResult(source);
+        }
         FluidActionResult result = inject ? FluidUtil.tryEmptyContainer(source, fluidHandler, Integer.MAX_VALUE, actor, true)
                 : FluidUtil.tryFillContainer(source, fluidHandler, Integer.MAX_VALUE, actor, true);
         if (result.isSuccess()) ModLog.machine(ModLog.Event.TRANSFER, this, "inject", inject, "amount", Math.abs(tank.getFluidAmount() - before));

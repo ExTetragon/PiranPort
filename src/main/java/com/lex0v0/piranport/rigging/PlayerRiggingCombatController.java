@@ -69,6 +69,7 @@ public final class PlayerRiggingCombatController {
     public static final double LOCK_ACQUIRE_CONE_DEG = 10.0;
     public static final int SECONDARY_SCAN_INTERVAL_TICKS = 15;
     public static final double SECONDARY_RANGE = 20.0;
+    private static final double SECONDARY_MAX_UNDERWATER_DEPTH = 4.0;
     private static final int SALVO_STAGGER_TICKS = 1;
     private static final int TORPEDO_SALVO_STAGGER_TICKS = 2;
     private static final int MISSILE_SALVO_STAGGER_TICKS = 2;
@@ -1827,12 +1828,13 @@ public final class PlayerRiggingCombatController {
         if (readySecondaries.isEmpty()) return false;
 
         double secondaryRange = sensorProfile(player).secondaryRange();
-        Entity target = findSecondaryTarget(player, secondaryRange);
-        if (target == null) return false;
+        SecondaryTargetHit targetHit = findSecondaryTarget(player, secondaryRange);
+        if (targetHit == null) return false;
+        Entity target = targetHit.target();
 
         boolean creative = player.isCreative();
         ServerLevel level = player.serverLevel();
-        Vec3 targetCenter = target.getBoundingBox().getCenter();
+        Vec3 targetCenter = targetHit.aimPoint();
         Vec3 targetVel = target.getDeltaMovement();
         float bodyRad = player.yBodyRot * Mth.DEG_TO_RAD;
         double rightX = -Mth.cos(bodyRad);
@@ -1877,7 +1879,9 @@ public final class PlayerRiggingCombatController {
         return firedAny;
     }
 
-    private static @Nullable Entity findSecondaryTarget(ServerPlayer player, double secondaryRange) {
+    private record SecondaryTargetHit(Entity target, Vec3 aimPoint) {}
+
+    private static @Nullable SecondaryTargetHit findSecondaryTarget(ServerPlayer player, double secondaryRange) {
         double range = Math.max(SECONDARY_RANGE, secondaryRange);
         Vec3 eye = player.getEyePosition();
         AABB box = player.getBoundingBox().inflate(range);
@@ -1888,29 +1892,78 @@ public final class PlayerRiggingCombatController {
             return entity instanceof LivingEntity living && isValidSecondaryHostile(player, living);
         });
         Entity best = null;
+        Vec3 bestAim = null;
         double bestScore = Double.MAX_VALUE;
         for (Entity cand : candidates) {
             Vec3 center = cand.getBoundingBox().getCenter();
             double distSqr = eye.distanceToSqr(center);
             if (distSqr > range * range) continue;
-            if (!FireControlLockState.hasClearLineOfSight(player, eye, center, cand)) continue;
+            Vec3 aimPoint = findSecondaryAimPoint(player, eye, cand);
+            if (aimPoint == null) continue;
             boolean aerial = cand instanceof NavalAircraftEntity || cand.getType().is(ModDamageTypes.AERIAL_TARGETS);
             // 空中目标与低空敌机获得明显优先级加成。
             double score = aerial ? distSqr * 0.25 : distSqr;
             if (score < bestScore) {
                 bestScore = score;
                 best = cand;
+                bestAim = aimPoint;
             }
         }
-        return best;
+        return best != null ? new SecondaryTargetHit(best, bestAim) : null;
+    }
+
+    // 副炮自动近防三点纯方块视线采样（质心/眼部/上身）：不因腰部半砖围栏或途中游鱼/其他生物阻挡而漏打敌怪。
+    private static @Nullable Vec3 findSecondaryAimPoint(ServerPlayer player, Vec3 eye, Entity cand) {
+        AABB box = cand.getBoundingBox();
+        Vec3 center = box.getCenter();
+        ServerLevel level = player.serverLevel();
+        if (!SensorContactTracker.isSegmentChunksLoaded(level, eye, center)) {
+            return null;
+        }
+        if (NavalCombatDamage.hasClearBlockLine(level, player, eye, center)) {
+            return center;
+        }
+        Vec3 head = cand.getEyePosition();
+        if (NavalCombatDamage.hasClearBlockLine(level, player, eye, head)) {
+            return head;
+        }
+        Vec3 upper = new Vec3(center.x, box.minY + (box.maxY - box.minY) * 0.72, center.z);
+        if (NavalCombatDamage.hasClearBlockLine(level, player, eye, upper)) {
+            return upper;
+        }
+        return null;
     }
 
     private static boolean isValidSecondaryHostile(ServerPlayer player, LivingEntity entity) {
         if (entity == null || !entity.isAlive() || entity.isSpectator()) return false;
-        // 副炮自动近防严格不锁水下目标（防止破坏潜艇隐匿或隔水乱射），并统一走 NavalFactionPolicy 防第三方误伤反水。
-        if (entity.isEyeInFluid(FluidTags.WATER)) return false;
+        // 严格尊重水下潜艇隐匿规则；浅水（<=4 格水深）或主动锁敌玩家的溺尸/守卫者等敌对水生怪允许副炮近防还击。
+        if (entity instanceof com.lex0v0.piranport.content.entity.abyssal.AbyssalSubmarineEntity sub
+                && sub.isSubmergedStealthed()) {
+            return false;
+        }
+        if (entity.isEyeInFluid(FluidTags.WATER)) {
+            boolean activelyTargeting = entity instanceof Mob mob && NavalCombatDamage.isMobTargeting(mob, player);
+            if (!activelyTargeting && !isWithinShallowWater(entity, SECONDARY_MAX_UNDERWATER_DEPTH)) {
+                return false;
+            }
+        }
         if (NavalCombatDamage.isFriendlyOrImmune(entity, player)) return false;
         return com.lex0v0.piranport.content.entity.combat.NavalFactionPolicy.canAutoTarget(entity, player);
+    }
+
+    private static boolean isWithinShallowWater(LivingEntity entity, double maxDepth) {
+        int bx = Mth.floor(entity.getX());
+        int bz = Mth.floor(entity.getZ());
+        int startY = Mth.floor(entity.getEyeY());
+        int maxSteps = Math.max(1, (int) Math.ceil(maxDepth));
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        for (int dy = 1; dy <= maxSteps; dy++) {
+            cursor.set(bx, startY + dy, bz);
+            if (!entity.level().getFluidState(cursor).is(FluidTags.WATER)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private record LockCandidate(LivingEntity entity, ObservationSource source) {}

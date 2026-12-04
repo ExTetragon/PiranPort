@@ -227,18 +227,20 @@ public final class RiggingHudOverlay {
             g.drawString(font, gearStr, HUD_X + 5, HUD_Y + 26, gearColor, false);
             int nextX = HUD_X + 5 + font.width(gearStr) + 4;
             int maxTagRight = HUD_X + HUD_W - 8 - fuelW;
-            if (self.fireControlActive()) {
-                boolean paused = self.combat().fireControlSecondaryPaused();
-                String secStr = Component.translatable(paused
-                        ? "hud.piranport.combat.secondary_off"
-                        : "hud.piranport.combat.secondary_on").getString();
-                if (nextX + font.width(secStr) <= maxTagRight) {
-                    g.drawString(font, secStr, nextX, HUD_Y + 26, paused ? TEXT_AMBER : TEXT_GREEN, false);
-                }
-            } else if (self.combat().sentryEnabled()) {
-                String sentryStr = Component.translatable("hud.piranport.combat.sentry_badge").getString();
-                if (nextX + font.width(sentryStr) <= maxTagRight) {
-                    g.drawString(font, sentryStr, nextX, HUD_Y + 26, TEXT_GREEN, false);
+            if (self.combat().hasSecondaryGun()) {
+                if (self.fireControlActive()) {
+                    boolean paused = self.combat().fireControlSecondaryPaused();
+                    String secStr = Component.translatable(paused
+                            ? "hud.piranport.combat.secondary_off"
+                            : "hud.piranport.combat.secondary_on").getString();
+                    if (nextX + font.width(secStr) <= maxTagRight) {
+                        g.drawString(font, secStr, nextX, HUD_Y + 26, paused ? TEXT_AMBER : TEXT_GREEN, false);
+                    }
+                } else if (self.combat().sentryEnabled()) {
+                    String sentryStr = Component.translatable("hud.piranport.combat.sentry_badge").getString();
+                    if (nextX + font.width(sentryStr) <= maxTagRight) {
+                        g.drawString(font, sentryStr, nextX, HUD_Y + 26, TEXT_GREEN, false);
+                    }
                 }
             }
         } else if (remainingCd > 0L) {

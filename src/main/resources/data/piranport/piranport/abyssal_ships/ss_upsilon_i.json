@@ -18,8 +18,8 @@
     "charging_tint": "#8CEBFF"
   },
   "hull": {
-    "max_health": 110.0,
-    "armor": 6.0,
+    "max_health": 45.0,
+    "armor": 2.0,
     "armor_toughness": 0.0,
     "knockback_resistance": 0.5,
     "cruise_speed": 0.12,

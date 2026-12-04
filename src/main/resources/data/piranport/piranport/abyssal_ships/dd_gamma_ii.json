@@ -21,9 +21,9 @@
     "texture": "piranport:textures/abyssal/dd_tier2.png"
   },
   "hull": {
-    "max_health": 110.0,
-    "armor": 9.0,
-    "armor_toughness": 1.0,
+    "max_health": 55.0,
+    "armor": 4.0,
+    "armor_toughness": 0.0,
     "knockback_resistance": 0.42,
     "cruise_speed": 0.18,
     "sight_range": 42.0

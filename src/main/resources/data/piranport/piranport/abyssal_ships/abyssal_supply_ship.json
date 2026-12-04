@@ -1,7 +1,7 @@
 {
   "id": "abyssal_supply_ship",
-  "max_health": 80.0,
-  "armor": 4.0,
+  "max_health": 35.0,
+  "armor": 2.0,
   "armor_toughness": 0.0,
   "cruise_speed": 0.11,
   "sight_range": 36.0,

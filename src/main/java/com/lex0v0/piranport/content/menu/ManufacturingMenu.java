@@ -141,7 +141,7 @@ public abstract class ManufacturingMenu<M extends ManufacturingBlockEntity<?, B>
             boolean cancelled = machine.cancel(data.getUUID("Job"), viewer);
             ModLog.machine(ModLog.Event.ACTION, machine, "action", "cancel", "job", data.getUUID("Job"), "accepted", cancelled);
         } else if (action == 3) {
-            var result = machine.transferContainer(getCarried(), data.getBoolean("Inject"), viewer);
+            var result = machine.transferContainer(getCarried(), data.getBoolean("Inject"), viewer, data.getBoolean("FillAll"));
             if (result.isSuccess()) setCarried(result.getResult());
             ModLog.machine(ModLog.Event.ACTION, machine, "action", "fluid_container", "accepted", result.isSuccess());
         }

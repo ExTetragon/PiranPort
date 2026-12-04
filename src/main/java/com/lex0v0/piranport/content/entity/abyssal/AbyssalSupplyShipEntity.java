@@ -2,6 +2,7 @@ package com.lex0v0.piranport.content.entity.abyssal;
 
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpec;
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpecCatalog;
+import com.lex0v0.piranport.domain.abyssal.AbyssalSquadState;
 import com.lex0v0.piranport.domain.combat.UnderwaterStealthPolicy;
 import com.lex0v0.piranport.rigging.RiggingTransformRules;
 import net.minecraft.core.BlockPos;
@@ -32,10 +33,14 @@ public final class AbyssalSupplyShipEntity extends AbstractAbyssalShipEntity {
     private static final double IDLE_MAX_RADIUS = 28.0;
     private static final double SELF_DEFENSE_RANGE = 24.0;
     private static final int HURT_EVADE_TICKS = 200;
+    public static final int LOGISTICS_PULSE_INTERVAL_TICKS = 40;
+    public static final double LOGISTICS_PULSE_RADIUS = 24.0;
+    public static final float LOGISTICS_COOLDOWN_TRIM_RATIO = 0.10F;
 
     private final AbyssalWeaponRuntime weaponRuntime = new AbyssalWeaponRuntime(60, 0);
     private int evadeTicksRemaining;
     private int threatScanCooldown;
+    private int logisticsPulseCooldown = LOGISTICS_PULSE_INTERVAL_TICKS;
     private @Nullable LivingEntity cachedThreat;
     private @Nullable Vec3 lastHurtSourcePos;
     private boolean orbitClockwise = true;
@@ -56,6 +61,11 @@ public final class AbyssalSupplyShipEntity extends AbstractAbyssalShipEntity {
 
     public boolean isEvading() {
         return evadeTicksRemaining > 0;
+    }
+
+    @Override
+    protected void onSquadShaken() {
+        weaponRuntime.onSquadShaken(this);
     }
 
     @Override
@@ -114,19 +124,38 @@ public final class AbyssalSupplyShipEntity extends AbstractAbyssalShipEntity {
         if (evadeTicksRemaining > 0) evadeTicksRemaining--;
 
         AbyssalShipSpec spec = activeSpec();
+        AbyssalFleetSquad squad = activeSquad(sl);
         // Ψ-II 等高阶补给舰具备独立轻型防空副炮警戒。
         weaponRuntime.tickAntiAirSecondary(sl, this, spec.weapons().secondaryAa(), position().add(0.0, 1.50, 0.0));
 
+        // 编队轻度后勤维护：每 40t 为半径 24 格内同队友舰主炮/鱼雷冷却 -10%（附淡青微粒，绝不回血）。
+        if (squad != null && squad.state() == AbyssalSquadState.ACTIVE) {
+            if (--logisticsPulseCooldown <= 0) {
+                logisticsPulseCooldown = LOGISTICS_PULSE_INTERVAL_TICKS;
+                runSquadLogisticsPulse(sl, squad);
+            }
+        }
+
         LivingEntity threat = resolveThreat(sl, spec.sightRange());
         setTarget(threat);
-        if (threat != null && distanceToSqr(threat) <= EVASION_TRIGGER_RANGE * EVASION_TRIGGER_RANGE) {
-            evadeTicksRemaining = Math.max(evadeTicksRemaining, 60);
+        if (threat != null) {
+            reportDirectContactToSquad(sl, threat);
+            if (distanceToSqr(threat) <= EVASION_TRIGGER_RANGE * EVASION_TRIGGER_RANGE) {
+                evadeTicksRemaining = Math.max(evadeTicksRemaining, 60);
+            }
         }
 
         if (isSurfaceFloating()) {
             if (evadeTicksRemaining > 0 && (threat != null || lastHurtSourcePos != null)) {
                 Vec3 avoidPos = threat != null ? threat.position() : lastHurtSourcePos;
                 driveTangentialEvasion(avoidPos, spec);
+            } else if (squad != null && squad.state() == AbyssalSquadState.ACTIVE && !getUUID().equals(squad.activeFlagshipUuid())) {
+                AbyssalDoctrineSteering.SteeringResult idle = AbyssalDoctrineSteering.computeIdleSquadDrive(sl, this, squad, spec, false);
+                if (Math.abs(idle.vx()) > 1.0E-5 || Math.abs(idle.vz()) > 1.0E-5) {
+                    setSurfaceDrive(idle.vx(), idle.vz());
+                } else {
+                    clearSurfaceDrive();
+                }
             } else {
                 driveIdleOrbit(spec);
             }
@@ -143,6 +172,24 @@ public final class AbyssalSupplyShipEntity extends AbstractAbyssalShipEntity {
                     right -> new Vec3(getX(), getY() + 1.32, getZ()), "supply_ship_self_defense");
         } else {
             weaponRuntime.resetCombatCycles(this);
+        }
+    }
+
+    private void runSquadLogisticsPulse(ServerLevel sl, AbyssalFleetSquad squad) {
+        double maxDistSq = LOGISTICS_PULSE_RADIUS * LOGISTICS_PULSE_RADIUS;
+        boolean anyBoosted = false;
+        for (AbstractAbyssalShipEntity mate : squad.collectLoadedAliveMembers(sl)) {
+            if (mate == this) continue;
+            if (distanceToSqr(mate) > maxDistSq) continue;
+            if (mate.receiveSquadLogisticsBoost(LOGISTICS_COOLDOWN_TRIM_RATIO)) {
+                anyBoosted = true;
+                sl.sendParticles(ParticleTypes.GLOW,
+                        mate.getX(), mate.getY() + mate.getBbHeight() + 0.15, mate.getZ(),
+                        4, 0.35, 0.20, 0.35, 0.02);
+            }
+        }
+        if (anyBoosted) {
+            sl.sendParticles(ParticleTypes.GLOW, getX(), getY() + 1.65, getZ(), 6, 0.45, 0.25, 0.45, 0.03);
         }
     }
 

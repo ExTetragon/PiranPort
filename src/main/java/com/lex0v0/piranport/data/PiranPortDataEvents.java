@@ -21,6 +21,7 @@ public final class PiranPortDataEvents {
         event.addListener(new EquipmentDataLoader());
         event.addListener(new RiggingMountDataLoader());
         event.addListener(new AbyssalShipDataLoader());
+        event.addListener(new AbyssalFleetDataLoader());
         event.addListener(new RiggingFitExceptionDataLoader());
         event.addListener(new NpcProfileDataLoader());
         event.addListener(new EngineeringNodeDataLoader());

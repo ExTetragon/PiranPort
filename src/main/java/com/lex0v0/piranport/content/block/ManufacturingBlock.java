@@ -47,7 +47,7 @@ public abstract class ManufacturingBlock extends FacingMachineBlock {
         if (!FluidUtil.getFluidHandler(stack).isPresent()) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof ManufacturingBlockEntity<?, ?> machine) {
             boolean inject = machine.fuel().getAmount() < machine.fuelCapacity();
-            var result = machine.transferContainer(stack, inject, player);
+            var result = machine.transferContainer(stack, inject, player, inject && player.isShiftKeyDown());
             if (result.isSuccess()) player.setItemInHand(hand, result.getResult());
             else open(level, pos, player);
         }

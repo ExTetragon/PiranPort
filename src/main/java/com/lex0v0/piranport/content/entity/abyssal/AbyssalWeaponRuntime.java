@@ -8,7 +8,10 @@ import com.lex0v0.piranport.content.entity.combat.NavalShellEntity;
 import com.lex0v0.piranport.content.entity.combat.NavalTorpedoEntity;
 import com.lex0v0.piranport.domain.abyssal.AbyssalAaMode;
 import com.lex0v0.piranport.domain.abyssal.AbyssalAmmoPolicy;
+import com.lex0v0.piranport.domain.abyssal.AbyssalFormationGeometry;
+import com.lex0v0.piranport.domain.abyssal.AbyssalFormationRole;
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpec;
+import com.lex0v0.piranport.domain.abyssal.AbyssalSquadState;
 import com.lex0v0.piranport.domain.abyssal.AbyssalWeaponLoadout;
 import com.lex0v0.piranport.domain.combat.BallisticFcsSolver;
 import com.lex0v0.piranport.domain.combat.ShellType;
@@ -38,6 +41,9 @@ public final class AbyssalWeaponRuntime {
     private int mainVolleyShotsRemaining;
     private int mainVolleyStaggerTimer;
     private ShellType pendingMainShellType = ShellType.HE;
+    private float pendingMainExtraDispersionDeg;
+    private long lastStaggeredPressureWaveTick = Long.MIN_VALUE;
+    private boolean mainStaggerUsedThisCycle;
     private @Nullable Vec3 lockedAimPoint;
 
     private int secondarySurfaceCooldownTicks = 20;
@@ -94,12 +100,49 @@ public final class AbyssalWeaponRuntime {
         mainTelegraphRemaining = 0;
         mainVolleyShotsRemaining = 0;
         mainVolleyStaggerTimer = 0;
+        pendingMainExtraDispersionDeg = 0.0F;
+        mainStaggerUsedThisCycle = false;
         lockedAimPoint = null;
         torpedoTelegraphRemaining = 0;
         antiShipMissileTelegraphRemaining = 0;
         cachedAirThreat = null;
         cachedSamThreat = null;
         owner.setChargingSalvo(false);
+    }
+
+    // 旗舰阵亡进入 SHAKEN 失调期：打断未完成的协同主炮蓄力并略延后装填，保留基础近防与自保能力。
+    public void onSquadShaken(AbstractAbyssalShipEntity owner) {
+        if (mainTelegraphRemaining > 0) {
+            mainTelegraphRemaining = 0;
+            lockedAimPoint = null;
+            mainCooldownTicks = Math.max(mainCooldownTicks, 20);
+        }
+        owner.setChargingSalvo(isAnyTelegraphActive());
+    }
+
+    // 补给舰轻度后勤维护：按比例缩减正在冷却的主炮/鱼雷装填时间（绝不回血）。
+    public boolean applyLogisticsCooldownTrim(float ratio) {
+        if (!Float.isFinite(ratio) || ratio <= 0.0F) return false;
+        boolean trimmed = false;
+        if (mainCooldownTicks > 4) {
+            int cut = Math.max(1, Math.round(mainCooldownTicks * ratio));
+            mainCooldownTicks = Math.max(1, mainCooldownTicks - cut);
+            trimmed = true;
+        }
+        if (torpedoCooldownTicks > 6) {
+            int cut = Math.max(1, Math.round(torpedoCooldownTicks * ratio));
+            torpedoCooldownTicks = Math.max(1, torpedoCooldownTicks - cut);
+            trimmed = true;
+        }
+        return trimmed;
+    }
+
+    public int mainCooldownTicks() {
+        return mainCooldownTicks;
+    }
+
+    public void setMainCooldownTicks(int ticks) {
+        this.mainCooldownTicks = Math.max(0, ticks);
     }
 
     public void tickPassiveCooldowns(ServerLevel sl) {
@@ -123,12 +166,22 @@ public final class AbyssalWeaponRuntime {
         }
     }
 
-    // 槽位 1：主炮（HE / AP / 自适应 HE-AP + 蓄力前兆 + 错峰齐射）。
+    // 槽位 1：主炮（HE / AP / 自适应 HE-AP + 蓄力前兆 + 错峰齐射；兼容旧 7 参入口）。
     public void tickMainBattery(
             ServerLevel sl, AbstractAbyssalShipEntity owner, LivingEntity target,
             Vec3 targetVelocity, AbyssalShipSpec spec,
             Function<Boolean, Vec3> muzzleProvider,
             @Nullable String logAction) {
+        tickMainBattery(sl, owner, target, targetVelocity, spec, muzzleProvider, logAction, 0.0F, null);
+    }
+
+    public void tickMainBattery(
+            ServerLevel sl, AbstractAbyssalShipEntity owner, LivingEntity target,
+            Vec3 targetVelocity, AbyssalShipSpec spec,
+            Function<Boolean, Vec3> muzzleProvider,
+            @Nullable String logAction,
+            float extraDispersionDeg,
+            @Nullable AbyssalFleetSquad squad) {
         AbyssalWeaponLoadout.MainBatterySpec main = spec.weapons().mainBattery();
         if (main == null) return;
 
@@ -163,13 +216,37 @@ public final class AbyssalWeaponRuntime {
 
         if (mainCooldownTicks > 0) return;
         double dist = owner.distanceTo(target);
-        if (dist < main.minRange() || dist > main.maxRange()) return;
+        double effectiveMaxRange = extraDispersionDeg > 0.0F
+                ? Math.max(main.maxRange(), spec.sightRange() * (squad != null ? squad.sharedContactRangeMultiplier() : 1.25))
+                : main.maxRange();
+        if (dist < main.minRange() || dist > effectiveMaxRange) return;
+
+        // 轻量波次错峰节拍：前锋放雷或航母投弹压制窗口内，后排主力每轮装填至多顺延一次（防连续波次饿死主炮）。
+        if (!mainStaggerUsedThisCycle && squad != null && squad.state() == AbyssalSquadState.ACTIVE
+                && (owner.formationRole() == AbyssalFormationRole.MAIN_LINE || owner.formationRole() == AbyssalFormationRole.FLAGSHIP)) {
+            long now = sl.getGameTime();
+            long waveTick = squad.lastPressureWaveTick();
+            if (squad.pressureWindowUntilTick() > now
+                    && waveTick != lastStaggeredPressureWaveTick
+                    && now - waveTick <= 18L) {
+                lastStaggeredPressureWaveTick = waveTick;
+                mainStaggerUsedThisCycle = true;
+                int syncDelay = AbyssalFormationGeometry.behaviorProfile(squad.formation()).mainSalvoSyncDelayTicks();
+                if (syncDelay > 0) {
+                    mainCooldownTicks = syncDelay;
+                    return;
+                }
+            }
+        }
+
+        mainStaggerUsedThisCycle = false;
 
         Vec3 muzzle = muzzleProvider.apply(true);
         Vec3 targetCenter = target.getBoundingBox().getCenter();
         double approxTicks = Math.clamp(muzzle.distanceTo(targetCenter) / Math.max(0.5, main.shellSpeed()), 2.0, 45.0);
         lockedAimPoint = targetCenter.add(targetVelocity.scale(approxTicks * main.leadFactor()));
         pendingMainShellType = selectMainShellType(main, target);
+        pendingMainExtraDispersionDeg = Math.max(0.0F, extraDispersionDeg);
         mainCooldownTicks = main.fireIntervalTicks();
 
         if (main.telegraphTicks() <= 0) {
@@ -199,22 +276,28 @@ public final class AbyssalWeaponRuntime {
             ServerLevel sl, AbstractAbyssalShipEntity owner, AbyssalShipSpec spec,
             AbyssalWeaponLoadout.MainBatterySpec main, Vec3 muzzle, @Nullable String logAction) {
         if (lockedAimPoint == null) return;
+        // 炮口净空防穿薄墙：若横向伸出的炮口越过薄栏杆/墙面或落入未就绪区块，回退至舰眼发射确保弹道严格受阻于掩体。
+        Vec3 eye = owner.getEyePosition();
+        Vec3 spawnOrigin = (NavalCombatDamage.isChunkLoaded(sl, muzzle.x, muzzle.z)
+                && NavalCombatDamage.hasClearBlockLine(sl, owner, eye, muzzle))
+                ? muzzle : eye;
         BallisticFcsSolver.SolveResult solved = BallisticFcsSolver.solveLowArcStatic(
-                muzzle, lockedAimPoint, main.shellSpeed(), main.shellGravity());
-        Vec3 launchDir = solved.solvable() ? solved.launchDirection() : lockedAimPoint.subtract(muzzle).normalize();
-        Vec3 dispersed = BallisticFcsSolver.applyAngularDispersion(launchDir, main.dispersionDeg(), ThreadLocalRandom.current());
+                spawnOrigin, lockedAimPoint, main.shellSpeed(), main.shellGravity());
+        Vec3 launchDir = solved.solvable() ? solved.launchDirection() : lockedAimPoint.subtract(spawnOrigin).normalize();
+        float totalDispersion = main.dispersionDeg() + pendingMainExtraDispersionDeg;
+        Vec3 dispersed = BallisticFcsSolver.applyAngularDispersion(launchDir, totalDispersion, ThreadLocalRandom.current());
         ShellType type = pendingMainShellType == null ? ShellType.HE : pendingMainShellType;
         float apIgnore = type == ShellType.AP ? main.apArmorIgnore() : 0.0F;
         NavalShellEntity shell = NavalShellEntity.createHostile(
-                sl, owner, muzzle, dispersed, type,
+                sl, owner, spawnOrigin, dispersed, type,
                 main.shellSpeed(), main.shellGravity(), main.damage(), main.splashRadius(),
                 apIgnore, 0.5F, main.visualScale(),
                 main.friendlyFire(), main.terrainDestruction().allowsConfigTerrainDestruction());
         if (sl.addFreshEntity(shell)) {
             var pType = type == ShellType.AP ? ParticleTypes.SOUL_FIRE_FLAME : ParticleTypes.FLAME;
-            sl.sendParticles(pType, muzzle.x, muzzle.y, muzzle.z, 6, 0.18, 0.18, 0.18, 0.05);
-            sl.sendParticles(ParticleTypes.SMOKE, muzzle.x, muzzle.y, muzzle.z, 5, 0.18, 0.18, 0.18, 0.025);
-            sl.playSound(null, muzzle.x, muzzle.y, muzzle.z, SoundEvents.GENERIC_EXPLODE.value(),
+            sl.sendParticles(pType, spawnOrigin.x, spawnOrigin.y, spawnOrigin.z, 6, 0.18, 0.18, 0.18, 0.05);
+            sl.sendParticles(ParticleTypes.SMOKE, spawnOrigin.x, spawnOrigin.y, spawnOrigin.z, 5, 0.18, 0.18, 0.18, 0.025);
+            sl.playSound(null, spawnOrigin.x, spawnOrigin.y, spawnOrigin.z, SoundEvents.GENERIC_EXPLODE.value(),
                     SoundSource.HOSTILE, 1.0F, type == ShellType.AP ? 0.80F : 0.95F);
             if (logAction != null) {
                 ModLog.debug(ModLog.Event.ABYSSAL_COMBAT, "action", logAction, "spec", spec.id(), "shell", type.name(), "id", owner.getId());
@@ -363,6 +446,10 @@ public final class AbyssalWeaponRuntime {
             }
         }
         if (anySpawned) {
+            AbyssalFleetSquad squad = owner.activeSquad(sl);
+            if (squad != null && squad.state() == AbyssalSquadState.ACTIVE) {
+                squad.reportPressureWave(sl.getGameTime());
+            }
             if (launchedUnderwater) {
                 sl.sendParticles(ParticleTypes.BUBBLE_POP, muzzle.x, muzzle.y, muzzle.z, 12, 0.4, 0.4, 0.4, 0.08);
                 sl.playSound(null, muzzle.x, muzzle.y, muzzle.z,

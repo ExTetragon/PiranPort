@@ -3,12 +3,15 @@ package com.lex0v0.piranport.content.entity.abyssal;
 import com.lex0v0.piranport.Config;
 import com.lex0v0.piranport.content.entity.combat.NavalCombatDamage;
 import com.lex0v0.piranport.content.worldgen.structure.AbyssalSpawnGuard;
+import com.lex0v0.piranport.domain.abyssal.AbyssalFormationRole;
+import com.lex0v0.piranport.domain.abyssal.AbyssalFormationType;
 import com.lex0v0.piranport.domain.abyssal.AbyssalFriendlyFireMode;
 import com.lex0v0.piranport.domain.abyssal.AbyssalFriendlyFireSpec;
 import com.lex0v0.piranport.domain.abyssal.AbyssalHullClass;
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipClientVisualSpec;
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpec;
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpecCatalog;
+import com.lex0v0.piranport.domain.abyssal.AbyssalSquadState;
 import com.lex0v0.piranport.domain.combat.UnderwaterStealthPolicy;
 import com.lex0v0.piranport.registry.ModDamageTypes;
 import com.lex0v0.piranport.rigging.RiggingTransformRules;
@@ -16,6 +19,7 @@ import com.lex0v0.piranport.util.ModLog;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.core.BlockPos;
@@ -78,6 +82,13 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
     private AbyssalFriendlyFireMode runtimeFriendlyFireMode = AbyssalFriendlyFireMode.INHERIT;
     private float runtimeFriendlyFireMultiplier = AbyssalFriendlyFireSpec.INHERIT_MULTIPLIER;
     private int taggedTargetScanCooldown;
+    private @Nullable UUID squadId;
+    private AbyssalFormationRole formationRole = AbyssalFormationRole.MAIN_LINE;
+    private int formationSlot;
+    private AbyssalFormationType squadFormation = AbyssalFormationType.DOUBLE_LINE;
+    private boolean squadAllowHandover;
+    private AbyssalFriendlyFireMode squadFriendlyFireMode = AbyssalFriendlyFireMode.INHERIT;
+    private float squadFriendlyFireMultiplier = AbyssalFriendlyFireSpec.INHERIT_MULTIPLIER;
 
     protected AbstractAbyssalShipEntity(EntityType<? extends PathfinderMob> type, Level level,
                                         ResourceLocation defaultSpecId, AbyssalShipSpec fallbackSpec, int xpReward) {
@@ -170,6 +181,100 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
         } else {
             this.runtimeFriendlyFireMultiplier = Math.min(2.0F, multiplier);
         }
+    }
+
+    public @Nullable UUID squadId() {
+        return squadId;
+    }
+
+    public AbyssalFormationRole formationRole() {
+        return formationRole;
+    }
+
+    public int formationSlot() {
+        return formationSlot;
+    }
+
+    public AbyssalFormationType squadFormation() {
+        return squadFormation;
+    }
+
+    public boolean squadAllowHandover() {
+        return squadAllowHandover;
+    }
+
+    public void setSquadAllowHandover(boolean allowHandover) {
+        this.squadAllowHandover = allowHandover;
+    }
+
+    public AbyssalFriendlyFireSpec squadFriendlyFireOverride() {
+        return new AbyssalFriendlyFireSpec(squadFriendlyFireMode, squadFriendlyFireMultiplier);
+    }
+
+    public void assignSquad(
+            UUID squadId,
+            AbyssalFormationType formation,
+            AbyssalFormationRole role,
+            int slot,
+            boolean allowHandover,
+            @Nullable AbyssalFriendlyFireSpec friendlyFireOverride) {
+        this.squadId = squadId;
+        this.squadFormation = formation == null ? AbyssalFormationType.DOUBLE_LINE : formation;
+        this.formationRole = role == null ? AbyssalFormationRole.MAIN_LINE : role;
+        this.formationSlot = Math.max(0, slot);
+        this.squadAllowHandover = allowHandover;
+        if (friendlyFireOverride != null) {
+            this.squadFriendlyFireMode = friendlyFireOverride.mode();
+            this.squadFriendlyFireMultiplier = friendlyFireOverride.damageMultiplier();
+        } else {
+            this.squadFriendlyFireMode = AbyssalFriendlyFireMode.INHERIT;
+            this.squadFriendlyFireMultiplier = AbyssalFriendlyFireSpec.INHERIT_MULTIPLIER;
+        }
+        if (this.formationRole == AbyssalFormationRole.FLAGSHIP) {
+            setFlagship(true);
+        }
+        if (level() instanceof ServerLevel sl && isAlive() && !isRemoved() && sl.getEntity(getUUID()) == this) {
+            AbyssalFleetSquad squad = AbyssalSquadManager.get(sl).getOrCreate(
+                    squadId, this.squadFormation, allowHandover, squadFriendlyFireOverride());
+            squad.registerMember(this);
+        }
+    }
+
+    public void clearSquadMembership() {
+        this.squadId = null;
+        this.formationRole = AbyssalFormationRole.MAIN_LINE;
+        this.formationSlot = 0;
+        this.squadAllowHandover = false;
+        this.squadFriendlyFireMode = AbyssalFriendlyFireMode.INHERIT;
+        this.squadFriendlyFireMultiplier = AbyssalFriendlyFireSpec.INHERIT_MULTIPLIER;
+        setFlagship(false);
+    }
+
+    public @Nullable AbyssalFleetSquad activeSquad(ServerLevel sl) {
+        if (squadId == null) return null;
+        AbyssalFleetSquad squad = AbyssalSquadManager.get(sl).registerOrRejoin(this);
+        if (squad != null && squad.state() == AbyssalSquadState.ACTIVE) {
+            squad.refreshIfNeeded(sl, sl.getGameTime());
+        }
+        return squad;
+    }
+
+    protected void reportDirectContactToSquad(ServerLevel sl, @Nullable LivingEntity target) {
+        if (target == null || !target.isAlive() || squadId == null) return;
+        AbyssalFleetSquad squad = AbyssalSquadManager.get(sl).find(squadId);
+        if (squad != null && squad.state() == AbyssalSquadState.ACTIVE) {
+            boolean submerged = target.isUnderWater()
+                    || (target instanceof ServerPlayer sp && RiggingTransformRules.isSubmarineStealthed(sp));
+            squad.reportContact(getUUID(), target, submerged, sl.getGameTime());
+        }
+    }
+
+    // 编队旗舰被击沉进入 SHAKEN 失调期时的单舰回调（子类可打断未完成协同齐射蓄力，保留基本避障自保）。
+    protected void onSquadShaken() {}
+
+    // 补给舰轻度后勤冷却维护钩子（子类覆写按比例缩减主炮/鱼雷冷却，绝不回血）。
+    public boolean receiveSquadLogisticsBoost(float cooldownTrimRatio) {
+        return false;
     }
 
     // 声呐反潜能力直接由当前具体型号的 weapons.asw_suite.has_sonar 驱动，无需子类硬编码。
@@ -334,6 +439,9 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
             return;
         }
         syncSpecIfCatalogChanged();
+        if (squadId != null && isAlive() && level() instanceof ServerLevel sl) {
+            AbyssalSquadManager.get(sl).registerOrRejoin(this);
+        }
         if (homeAnchor != null && homeDimension != null && !level().dimension().equals(homeDimension)) {
             homeAnchor = null;
             homeDimension = null;
@@ -345,6 +453,9 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
 
     @Override
     public void die(DamageSource source) {
+        if (!level().isClientSide && level() instanceof ServerLevel sl) {
+            AbyssalSquadManager.get(sl).onMemberKilled(sl, this);
+        }
         if (bossEvent != null) {
             bossEvent.removeAllPlayers();
             bossEvent = null;
@@ -354,6 +465,9 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
 
     @Override
     public void onRemovedFromLevel() {
+        if (!level().isClientSide && level() instanceof ServerLevel sl) {
+            AbyssalSquadManager.get(sl).onMemberUnloaded(this);
+        }
         if (bossEvent != null) {
             bossEvent.removeAllPlayers();
             bossEvent = null;
@@ -615,6 +729,21 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
         if (runtimeFriendlyFireMultiplier >= 0.0F) {
             tag.putFloat("FriendlyFireMult", runtimeFriendlyFireMultiplier);
         }
+        if (squadId != null) {
+            tag.putUUID("SquadId", squadId);
+            tag.putString("FormationRole", formationRole.name());
+            tag.putInt("FormationSlot", formationSlot);
+            tag.putString("SquadFormation", squadFormation.name());
+            if (squadAllowHandover) {
+                tag.putBoolean("SquadAllowHandover", true);
+            }
+            if (squadFriendlyFireMode.isConcrete()) {
+                tag.putString("SquadFriendlyFireMode", squadFriendlyFireMode.name());
+            }
+            if (squadFriendlyFireMultiplier >= 0.0F) {
+                tag.putFloat("SquadFriendlyFireMult", squadFriendlyFireMultiplier);
+            }
+        }
         if (homeAnchor != null) {
             tag.putInt("HomeX", homeAnchor.getX());
             tag.putInt("HomeY", homeAnchor.getY());
@@ -643,6 +772,28 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
         runtimeFriendlyFireMultiplier = tag.contains("FriendlyFireMult")
                 ? Math.clamp(tag.getFloat("FriendlyFireMult"), 0.0F, 2.0F)
                 : AbyssalFriendlyFireSpec.INHERIT_MULTIPLIER;
+        if (tag.hasUUID("SquadId")) {
+            squadId = tag.getUUID("SquadId");
+            AbyssalFormationRole parsedRole = AbyssalFormationRole.tryParse(tag.getString("FormationRole"));
+            formationRole = parsedRole != null ? parsedRole : AbyssalFormationRole.MAIN_LINE;
+            formationSlot = Math.max(0, tag.getInt("FormationSlot"));
+            AbyssalFormationType parsedForm = AbyssalFormationType.tryParse(tag.getString("SquadFormation"));
+            squadFormation = parsedForm != null ? parsedForm : AbyssalFormationType.DOUBLE_LINE;
+            squadAllowHandover = tag.getBoolean("SquadAllowHandover");
+            AbyssalFriendlyFireMode parsedSff = AbyssalFriendlyFireMode.tryParse(tag.getString("SquadFriendlyFireMode"));
+            squadFriendlyFireMode = parsedSff != null ? parsedSff : AbyssalFriendlyFireMode.INHERIT;
+            squadFriendlyFireMultiplier = tag.contains("SquadFriendlyFireMult")
+                    ? Math.clamp(tag.getFloat("SquadFriendlyFireMult"), 0.0F, 2.0F)
+                    : AbyssalFriendlyFireSpec.INHERIT_MULTIPLIER;
+        } else {
+            squadId = null;
+            formationRole = AbyssalFormationRole.MAIN_LINE;
+            formationSlot = 0;
+            squadFormation = AbyssalFormationType.DOUBLE_LINE;
+            squadAllowHandover = false;
+            squadFriendlyFireMode = AbyssalFriendlyFireMode.INHERIT;
+            squadFriendlyFireMultiplier = AbyssalFriendlyFireSpec.INHERIT_MULTIPLIER;
+        }
         applySpec(parsedSpec, false);
         if (tag.contains("HomeX") && tag.contains("HomeY") && tag.contains("HomeZ")) {
             homeAnchor = new BlockPos(tag.getInt("HomeX"), tag.getInt("HomeY"), tag.getInt("HomeZ"));

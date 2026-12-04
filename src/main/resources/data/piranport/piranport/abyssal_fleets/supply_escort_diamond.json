@@ -1,0 +1,13 @@
+{
+  "id": "piranport:supply_escort_diamond",
+  "formation": "DIAMOND",
+  "allow_flagship_handover": false,
+  "friendly_fire_override": "INHERIT",
+  "members": [
+    { "role": "SUPPORT",   "hull": "SUPPLY_SHIP",   "garrison_site": "SUPPLY_STATION", "required": true,  "min_difficulty": "EASY" },
+    { "role": "SCREEN",    "hull": "DESTROYER",     "garrison_site": "SUPPLY_STATION", "required": true,  "min_difficulty": "EASY" },
+    { "role": "SCREEN",    "hull": "DESTROYER",     "garrison_site": "SUPPLY_STATION", "required": false, "min_difficulty": "EASY" },
+    { "role": "FLAGSHIP",  "hull": "LIGHT_CRUISER", "garrison_site": "SUPPLY_STATION", "flagship_candidate": true, "required": false, "min_difficulty": "NORMAL" },
+    { "role": "MAIN_LINE", "hull": "HEAVY_CRUISER", "garrison_site": "SUPPLY_STATION", "required": false, "min_difficulty": "HARD" }
+  ]
+}

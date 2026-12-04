@@ -1,6 +1,6 @@
 # PiranPort 项目指引
 
-> 状态快照：2026-12-04。供后续开发者和编码代理读取；行为变更后应同步更新本文与 `../docs/开发日志.md`。
+> 状态快照：2026-12-05。供后续开发者和编码代理读取；行为变更后应同步更新本文与 `../docs/开发日志.md`。
 
 ## 1. 工作范围与文档约定
 
@@ -25,7 +25,7 @@
 |---|---|
 | 名称 / Mod ID | 皮兰港 PiranPort / `piranport` |
 | 包 / Maven Group | `com.lex0v0.piranport` |
-| 当前版本 / jar | `0.3.10` / `piranport-0.3.10.jar` |
+| 当前版本 / jar | `0.3.11` / `piranport-0.3.11.jar` |
 | Minecraft / Java | `1.21.1` / JDK 21 |
 | NeoForge / GeckoLib | NeoForge `21.1.259`；GeckoLib 4 开发基线 `4.9.3`（客户端必需前置 `[4.9.0,5.0)`，不内嵌） |
 | Gradle / 插件 | Wrapper `9.2.1` / ModDevGradle `2.0.148` |
@@ -42,7 +42,7 @@
 - 60 个食物/相关物品中 59 个可食用，列入 `piranport:feast`；`royal_naval_salted_beef` 不可食用，不在 feast 中。
 - 已有基础食物值、部分容器/堆叠行为、创造栏及中英文语言资源。食物表与 `FoodValues` 中的特殊效果设计尚未全部实现，不以注释或表格当作运行功能。
 - 矿物含矾土、铝、硝土、钢、原油/燃油及燃料桶；连同船坞、工厂、演习靶场信标、深海遗迹与前哨站 33 方块及提督府/港区商店/港区餐厅/夕张工程局/港区学院 5 方块共 48 个固体方块、2 个流体方块，2 个 FluidType、4 个静止/流动 Fluid。
-- 手写与生成资源合计 814 个 JSON（零重复路径）与 25 份海洋/沿海/深海基地结构 `.nbt` 模板；88 份 DataGen 生成资源（`src/generated/resources`）统一覆盖全部 48 个固体方块掉落、`c:` 矿物与模组核心/装备/弹药物品标签、图纸配方、纸标签、奖励表（含补给站、前哨站进阶蓝图表与末地城显式核心打捞 GLM）、追加配置与两个进度；另含零外部前置 `MultiNoiseBiomeSource` Mixin 注入的主世界特殊深海群系 `piranport:abyssal_waters`。
+- 手写与生成资源合计 820 个 JSON（零重复路径）与 25 份海洋/沿海/深海基地结构 `.nbt` 模板；88 份 DataGen 生成资源（`src/generated/resources`）统一覆盖全部 48 个固体方块掉落、`c:` 矿物与模组核心/装备/弹药物品标签、图纸配方、纸标签、奖励表（含补给站、前哨站进阶蓝图表与末地城显式核心打捞 GLM）、追加配置与两个进度；另含零外部前置 `MultiNoiseBiomeSource` Mixin 注入的主世界特殊深海群系 `piranport:abyssal_waters`。
 - 物品贴图共112个，其中2张16×16蓝图图标、 60 个食物相关占位图、9 个矿物材料/油桶图（含铜粒）、10 个逐舰核心占位图、8 个弹药图标（保留1张16×16占位图、新增7张32×32代码绘制图）、23张装备32×32改绘图。9张材料及油桶物品图已替换为16×16首版像素图，材料规则与来源见[材料贴图记录](../docs/art/materials-20261030/README.md)，两种油桶已改为原版水桶样式；油品配色、动画及源文件见[油品外观记录](../docs/art/oil-appearance-20261031/README.md)，视觉效果待确认；23张装备与消耗品图已在0.1.129重新绘制并替换为32×32原生像素图，来源、源文件与对照见[装备重绘记录](../docs/art/equipment-native32-20261101/README.md)；其余占位及美术任务见[美术资源清单](../docs/guides/美术资源-贴图与建模待办清单.md)。
 - 蓝图包含舰船/装备两个物品、24项许可、六个有效创造栏示例、动态名称/悬浮说明、2–4 格合并、有序扩展、两类宝箱奖励、纯许可查询和两个累计收集进度。模型采用两张16×16独立蓝图图标，以原版纸张轮廓和纸面中央的舰R舵轮／炮弹图案区分两类，两种图案同为7像素高，按纸面视觉中心放置；纸边采用连续浅灰渐变，淡色网格与纸边方向一致，来源与首版见[蓝图贴图记录](../docs/art/blueprints-20261031/README.md)。
 - 舰装核心提供十个身份示例、共用舰种/船型、四区存储与恢复读取、燃油能力、属性汇总、熟练度 0–200 的基础接口、Shift 详情、逐舰图标及身份无关的掉落保护。普通 `/give` 无身份核心保持未初始化；创造栏图标为列克星敦。
@@ -72,6 +72,7 @@
   - **港区学院、教官胜利号、单核 0–200 熟练度与 10 门核心战术（`0.3.8`）**：实装「港区学院」（`piranport:harbor_academy`）与不落盘「教官 · 胜利号」（`piranport:port_victory`），激活 `HarborFacilityType.ACADEMY` 接入提督府 `25×25×25` 领域与提督终端零强载远程访问；新增单核持久化组件 `ModDataComponents.RIGGING_TACTICS`（`RiggingTacticsData`）、`0–200` 熟练度成长闭环（`0/100/200` 分别解锁 `1/2/3` 槽与 `-5%/-10%` 装填耗油、守 `0.60×` 节油地板，`100–199` 实战 `0.65×` 衰减，支持实战击杀/有效航行/固定 XP+油弹实弹演习且严禁标靶友方刷取）与 10 门全数据化舰R风格机制错位核心战术（`data/piranport/piranport/core_tactics/*.json`，含「旱地行舟」与 `Tab` 战术轮盘双排自适应胶囊开关、固定原版 XP 点数辅导/一键结业、热重载安全休眠保档）；参照舰R v5.5.1 拆包核验索引精绘胜利号 `64×64` Slim 皮肤（全港区共 14 套独立皮肤）、学院方块贴图与全部 9 型深海敌舰 `128×128` 双区皮肤，同步修复潜艇裙甲与航母后发/甲板模型 UV 碰撞（三线协议演进为 `DataCatalogNetworking` `"5"`、`NpcNetworking` `"4"`、`PlayerRiggingNetworking` `"13"`，覆盖 `AC01–AC18`）。规则见[4.1.4实现方案](../docs/designs/4.1.4-港区学院胜利号与核心战术-实现方案.md)。
   - **深海具体型号 `SpecId` 全链路数据化与首批 24 份 `Α`–`Ψ` 梯队（`0.3.9`，Phase 1）**：在不新增舰种 `EntityType` 骨架的前提下，将 `AbyssalShipSpec` 扩展为结构化 v2 型号规范（`AbyssalHullClass` / `AbyssalTier` / `AbyssalKillRewardTier` / `AbyssalShipIdentity` / `AbyssalShipVisual` / 客户端瘦身同步视图 `AbyssalShipClientVisualSpec`），严格隔离服务端完整目录与客户端轻量视觉目录（并在停服事件彻底复位防串档）；`AbstractAbyssalShipEntity` 补齐 `DATA_SPEC_ID`/`DATA_FLAGSHIP` 同步、骨架兼容三级回退、`homeDimension` 跨维度锚点清理（同步修复补给舰直写锚点）、`getTypeName()` 型号译名（玩家命名牌永远优先）、`getDefaultLootTable()` 型号覆写掉落与 `BOSS` 阶位独占 `ServerBossEvent`（按 `trackingPlayers` 精确绑定并随 `onRemovedFromLevel` 与热重载清零）；`AbyssalShipEntityRenderer` 按实体 `SpecId` 动态路由模型/贴图/动画/缩放与蓄力染色，雷达与 BVR 锁定 HUD 接入阶位边色、金色旗舰 `★` 星标及具体型号译名（`DataCatalogNetworking` 协议 `"6"`、`PlayerRiggingNetworking` 协议 `"14"`）；打通按型号阶位递进的熟练度/研修奖励、`KILL_ABYSSAL_TIER`/`KILL_ABYSSAL_SPEC` 委托计数与领奖门禁、`AbyssalShipSpawner` 统一工厂、`/piranport abyssal spawn|list` 指令及三大遗迹按难度与局部区域难度加权抽舰（含深海基地战列旗舰 `bb_xi_elite`）；随包实装 24 份覆盖全 10 舰种的 `Α`–`Ψ` 具体型号（总 35 份深海规格）、13 份高阶实体掉落表、18 张阶位涂装衍生皮肤及中英文译名。规则见[2.2.6深海舰队体系与机制扩展架构方案](../docs/designs/2.2.6-深海舰队体系与机制扩展-架构方案.md)。
   - **深海模块化武器、四级可插拔友伤、沙盒目标泛化与舰种 AI 分化（`0.3.10`，Phase 2）**：在纯领域层（`domain/abyssal/`）新增 6 槽可选武器负载（`MainBatterySpec` / `SecondaryAaSpec` / `TorpedoTubeSpec` / `AswSuiteSpec` / `MissilePodSpec` / `AirWingSpec`）、8 种舰种战术倾向（`AbyssalDoctrineArchetype` / `AbyssalShipDoctrine`）、四级友伤策略与统一地形破坏模式；`Config` `[abyssal]` 新增 `abyssalFriendlyFireMode`（默认 `SPLASH_ONLY`）与 `abyssalFriendlyFireDamageMultiplier`（默认 `0.25`），以 `AbyssalFriendlyFirePolicy`（含 `EnvironmentProvider` 扩展钩子）与 `AbyssalProjectileContext` 发射态快照治理全敌方弹种（直击穿模免伤且不触发深海内斗仇恨，默认低倍率溅射鼓励拉怪），同步解除敌弹 `!hostile` 硬编码地形锁改与 `Config` + `EventHooks.canEntityGrief` 双向一致（导弹破块含跨区块已加载守卫）；向深海全面开放 HE/AP（CA `0.30` / BC `0.38` / BB `0.45` / 旗舰 `0.50`，深紫 `#B85CFF` + 灵魂火曳光）/AA（含拦截来袭反舰导弹）、弹道解算深弹、多雷扇面、反舰/防空导弹试点（`bb_xi_elite` 反舰导弹与 `turret_dual_ii` 防空导弹）及多机种敌机联队（战斗/轰炸/空投敌雷鱼雷机/侦察机）；`AbstractAbyssalShipEntity` 索敌泛化为 `LivingEntity`（优先玩家 + 近距/贴脸攻击者反击 + `#piranport:abyssal_hostile_targets` 数据包标签，保护未参战村民与港区 NPC），`AbyssalWeaponRuntime` 与 `AbyssalDoctrineSteering` 接入全 6 类舰船实体（含潜艇 `SUB_AMBUSH_DIVE` 3.5m 伏击→6.5m 射后深潜撤离状态机与补给舰自卫/受击切向规避），24 份 `Α`–`Ψ` 型号 JSON 全部注入差异化武装与战术倾向。规则见[2.2.6深海舰队体系与机制扩展架构方案](../docs/designs/2.2.6-深海舰队体系与机制扩展-架构方案.md)。
+  - **深海轻量向量编队与五大阵型（`0.3.11`，Phase 3）、核心皮肤绑定、深海耐久节奏重构与实机 6 项问题修复**：在纯领域层新增五阵型枚举/几何与行为参数（`AbyssalFormationType` / `AbyssalFormationRole` / `AbyssalSquadState` / `AbyssalFormationGeometry` / `AbyssalFleetCatalog`）及 `AbyssalFleetDataLoader` 加载 6 套内置编队数据包（`data/piranport/piranport/abyssal_fleets/*.json`）；新增维度级 `AbyssalSquadManager` 与 `AbyssalFleetSquad`（8t 节流刷新、共享态势板 `100t` TTL 与侦察阵亡衰减、轮型/复纵护卫卡位、波次错峰与斩首破阵 `ACTIVE→SHAKEN(50t)→BROKEN` 及 Boss 一次性副旗舰交接、零强载矢量避障防堆叠、补给舰 24 格内 `-10%` 冷却维护不回血），接入三大遗迹分块持久化 `SquadId` 编队驻军与 `/piranport abyssal fleet list|spawn|inspect` 指令；全量重平衡 34 份深海型号血量/护甲（DD `40–75` / CL `70–125` / CA `125–200` / BB `260–330` / `bb_xi_elite` `420`）；实装核心绑定舰娘皮肤与全界面预览（`ShipgirlSkinResolver`、`AbstractClientPlayerSkinMixin`、`ConditionalArmorLayer`/`ConditionalCapeLayer`、船坞/初始舰礼包/港区学院头像与 3D 预览）及创造模式燃料桶不耗桶/`Shift+左键` 瞬满油；同步修复 6 项实机反馈：海上遗迹水下底座精简为确定性角柱/分跨边柱高脚柱基（`MarineStructureHelper#extendOffshorePillarsToSeabed`）并移除四类遗迹漂浮深色橡木台阶、击杀深海实体自动授予原版「怪物猎人」（`minecraft:adventure/kill_a_mob`，排除演习标靶）、深渊海域改为 `104 quart` 蜂窝盆地 + 域扭曲场并按 `#minecraft:is_ocean` 注入彻底消除碎斑与内部蓝水矩形缝隙、副炮近防放行浅水（`<=4` 格）与主动锁敌水下敌怪（仍守潜艇隐匿）并改用三点纯方块视线 + AA 弹水下起爆 + HUD `hasSecondaryGun()` 守卫、甲板边灯升级为六面贴合（`FLOOR`/`CEILING`/`WALL` 12 变体块状态）并修正 2 份 `.nbt` 模板倒挂灯。规则见[2.2.6深海舰队体系与机制扩展架构方案](../docs/designs/2.2.6-深海舰队体系与机制扩展-架构方案.md)。
 - 其他军工制造设施、完整烹饪设施、树木作物、海域试炼场及深海意志世界仍是路线规划，不能描述成已完成。
 
 数量为上述日期的快照，增加或移除注册项后重新核实，不为维持文档数字而限制正常开发。
@@ -92,9 +93,9 @@
 | `registry/` | 全部延迟注册器（方块、流体、方块实体、组件、实体、状态、菜单、配方、Feature、创造栏、`ModVillagers` 双职业与 POI、`ModDataMaps`、`ModCapabilities`、`ModAttachments`、`ModDamageTypes`） |
 | `rigging/` | 玩家舰装与 NPC 权益运行态总控：`PlayerRiggingData`（含持久化 `ActiveSortieRecord`、截断血量存返与 `weaponsFreeMode`）、`rigging/npc/PlayerNpcLedgerData`（死亡保留）、`RiggingTransformRules`、战斗/生存/舰载机/双池 IFF 感知追踪总控、`FireControlLockState`、`MuzzleResolver`、`PlayerRiggingSummary` |
 | `util/` | `util/ModLog.java`（唯一日志与 5s 聚合出口，`R5` 守卫）与 `util/text/`（分类、数值格式与搜索文本工具，无客户端依赖） |
-| `src/main/resources/`、`src/generated/resources/` | 手写与 DataGen 统一生成的 754 份 JSON 资源（含 `src/generated/resources` 87 份掉落/标签/图纸/末地城 GLM 数据，零同路径重复） |
-| `../dev/1.21.1-neoforge/test/` | 91 项零游戏启动 JUnit 5 单测与 ArchUnit `R1–R9` 架构守护（外置，需 `-PwithLocalTests=true` 加载，不进入发行 jar） |
-| `../dev/1.21.1-neoforge/gameTest/` | 按域分包（`client`/`combat`/`data`/`manufacturing`/`rigging`/`world`）的 373 项 GameTest 与 11 项客户端冒烟检查；测试夹具不进入发行包 |
+| `src/main/resources/`、`src/generated/resources/` | 手写与 DataGen 统一生成的 820 份 JSON 资源（含 `src/generated/resources` 88 份掉落/标签/图纸/末地城 GLM 数据，零同路径重复） |
+| `../dev/1.21.1-neoforge/test/` | 114 项零游戏启动 JUnit 5 单测与 ArchUnit `R1–R9` 架构守护（外置，需 `-PwithLocalTests=true` 加载，不进入发行 jar） |
+| `../dev/1.21.1-neoforge/gameTest/` | 按域分包（`client`/`combat`/`data`/`manufacturing`/`rigging`/`world`）的 428 项 GameTest 与 12 项客户端冒烟检查；测试夹具不进入发行包 |
 | `../dev/1.21.1-neoforge/tools/` | `run_acceptance.py`、`verify_resources.py`、`acceptance_coverage.json`、`setup_acceptance_helpers.py`、`generate_food_placeholders.py` |
 | `../docs/` | 根目录保留 `策划书.pdf`、`开发日志.md`、`体验优化与机制简化待办清单.md`；其余按 `designs/`、`tables/`、`guides/`、`art/`、`gui/` 归档 |
 | `run/`、`build/`、`.gradle/` | 本地运行/构建/缓存目录，不纳入发行资源或 Git |

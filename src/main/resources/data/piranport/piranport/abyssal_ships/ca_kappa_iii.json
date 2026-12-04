@@ -20,9 +20,9 @@
     "texture": "piranport:textures/abyssal/ca_tier3.png"
   },
   "hull": {
-    "max_health": 450.0,
-    "armor": 25.0,
-    "armor_toughness": 6.0,
+    "max_health": 200.0,
+    "armor": 14.0,
+    "armor_toughness": 3.0,
     "knockback_resistance": 0.9,
     "cruise_speed": 0.11,
     "sight_range": 52.0

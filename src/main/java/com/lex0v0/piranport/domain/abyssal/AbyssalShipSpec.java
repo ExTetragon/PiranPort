@@ -135,7 +135,7 @@ public record AbyssalShipSpec(
 
     public static final AbyssalShipSpec ABYSSAL_CRUISER = new AbyssalShipSpec(
             "abyssal_cruiser",
-            300.0, 20.0, 4.0, 0.85, 0.10,
+            125.0, 10.0, 2.0, 0.85, 0.10,
             40.0, 18.0, 34.0,
             70, 12, 2, 4,
             12.0F, 1.55F, 0.032F, 2.2F,
@@ -144,7 +144,7 @@ public record AbyssalShipSpec(
 
     public static final AbyssalShipSpec ABYSSAL_LIGHT_CARRIER = new AbyssalShipSpec(
             "abyssal_light_carrier",
-            240.0, 14.0, 2.0, 0.80, 0.09,
+            110.0, 6.0, 0.0, 0.80, 0.09,
             88.0, 48.0, 72.0,
             220, 16, 1, 0,
             8.0F, 1.45F, 0.028F, 1.5F,
@@ -153,7 +153,7 @@ public record AbyssalShipSpec(
 
     public static final AbyssalShipSpec ABYSSAL_SUPPLY_SHIP = new AbyssalShipSpec(
             "abyssal_supply_ship",
-            80.0, 4.0, 0.0, 0.25, 0.11,
+            35.0, 2.0, 0.0, 0.25, 0.11,
             36.0, 24.0, 42.0,
             110, 14, 1, 0,
             4.0F, 1.25F, 0.030F, 1.2F,
@@ -162,7 +162,7 @@ public record AbyssalShipSpec(
 
     public static final AbyssalShipSpec ABYSSAL_DESTROYER = new AbyssalShipSpec(
             "abyssal_destroyer",
-            70.0, 6.0, 0.0, 0.35, 0.17,
+            40.0, 2.0, 0.0, 0.35, 0.17,
             38.0, 12.0, 24.0,
             44, 10, 2, 3,
             6.0F, 1.65F, 0.028F, 1.5F,
@@ -171,7 +171,7 @@ public record AbyssalShipSpec(
 
     public static final AbyssalShipSpec ABYSSAL_LIGHT_CRUISER = new AbyssalShipSpec(
             "abyssal_light_cruiser",
-            140.0, 12.0, 2.0, 0.60, 0.13,
+            70.0, 6.0, 0.0, 0.60, 0.13,
             40.0, 16.0, 30.0,
             58, 12, 2, 4,
             8.5F, 1.58F, 0.030F, 1.8F,
@@ -180,7 +180,7 @@ public record AbyssalShipSpec(
 
     public static final AbyssalShipSpec ABYSSAL_BATTLECRUISER = new AbyssalShipSpec(
             "abyssal_battlecruiser",
-            360.0, 16.0, 4.0, 0.70, 0.13,
+            180.0, 12.0, 2.0, 0.70, 0.13,
             60.0, 28.0, 56.0,
             85, 15, 3, 4,
             15.0F, 1.75F, 0.028F, 2.4F,
@@ -189,7 +189,7 @@ public record AbyssalShipSpec(
 
     public static final AbyssalShipSpec ABYSSAL_SUBMARINE = new AbyssalShipSpec(
             "abyssal_submarine",
-            110.0, 6.0, 0.0, 0.50, 0.12,
+            45.0, 2.0, 0.0, 0.50, 0.12,
             44.0, 14.0, 34.0,
             130, 14, 1, 0,
             14.0F, 0.78F, 0.020F, 2.0F,
@@ -198,7 +198,7 @@ public record AbyssalShipSpec(
 
     public static final AbyssalShipSpec ABYSSAL_BATTLESHIP = new AbyssalShipSpec(
             "abyssal_battleship",
-            560.0, 26.0, 8.0, 0.95, 0.08,
+            260.0, 16.0, 4.0, 0.95, 0.08,
             64.0, 28.0, 60.0,
             105, 20, 4, 4,
             20.0F, 1.85F, 0.028F, 2.8F,
@@ -207,7 +207,7 @@ public record AbyssalShipSpec(
 
     public static final AbyssalShipSpec ABYSSAL_CARRIER = new AbyssalShipSpec(
             "abyssal_carrier",
-            420.0, 18.0, 4.0, 0.90, 0.08,
+            190.0, 10.0, 2.0, 0.90, 0.08,
             96.0, 52.0, 84.0,
             180, 18, 2, 0,
             10.0F, 1.50F, 0.028F, 1.8F,
@@ -216,7 +216,7 @@ public record AbyssalShipSpec(
 
     public static final AbyssalShipSpec ABYSSAL_FORTRESS_TURRET = new AbyssalShipSpec(
             "abyssal_fortress_turret",
-            220.0, 18.0, 4.0, 1.00, 0.0,
+            110.0, 12.0, 2.0, 1.00, 0.0,
             48.0, 0.0, 48.0,
             64, 12, 2, 4,
             11.0F, 1.72F, 0.026F, 2.0F,

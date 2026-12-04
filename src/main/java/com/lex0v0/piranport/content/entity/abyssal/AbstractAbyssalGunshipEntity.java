@@ -1,8 +1,10 @@
 package com.lex0v0.piranport.content.entity.abyssal;
 
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpec;
+import com.lex0v0.piranport.domain.abyssal.AbyssalSquadState;
 import com.lex0v0.piranport.domain.combat.UnderwaterStealthPolicy;
 import com.lex0v0.piranport.rigging.RiggingTransformRules;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
@@ -20,6 +22,7 @@ import org.jetbrains.annotations.Nullable;
 // 深海炮舰共用基类（驱逐 / 轻巡 / 重巡 / 战巡 / 战列）：统一 6 槽武器运行时、8 种战术倾向机动、LivingEntity 泛化索敌/反击与数据驱动声呐反潜。
 public abstract class AbstractAbyssalGunshipEntity extends AbstractAbyssalShipEntity {
     private static final double HOME_PATROL_MAX_RADIUS = 38.0;
+    public static final float SHARED_BOARD_EXTRA_DISPERSION_DEG = 2.2F;
 
     protected final AbyssalWeaponRuntime weaponRuntime;
     private boolean strafeRight = true;
@@ -80,6 +83,16 @@ public abstract class AbstractAbyssalGunshipEntity extends AbstractAbyssalShipEn
     }
 
     @Override
+    protected void onSquadShaken() {
+        weaponRuntime.onSquadShaken(this);
+    }
+
+    @Override
+    public boolean receiveSquadLogisticsBoost(float cooldownTrimRatio) {
+        return weaponRuntime.applyLogisticsCooldownTrim(cooldownTrimRatio);
+    }
+
+    @Override
     public void aiStep() {
         super.aiStep();
         if (level().isClientSide) {
@@ -104,6 +117,7 @@ public abstract class AbstractAbyssalGunshipEntity extends AbstractAbyssalShipEn
         weaponRuntime.tickPassiveCooldowns(sl);
 
         AbyssalShipSpec spec = activeSpec();
+        AbyssalFleetSquad squad = activeSquad(sl);
         // 防空副炮与防空导弹独立警戒空域，无需等待水面主目标进入视线。
         Vec3 aaOrigin = position().add(0.0, 1.55, 0.0);
         weaponRuntime.tickAntiAirMissile(sl, this, spec.weapons().missilePod(), aaOrigin);
@@ -141,32 +155,79 @@ public abstract class AbstractAbyssalGunshipEntity extends AbstractAbyssalShipEn
             setTarget(candidate);
         }
         LivingEntity target = getTarget();
-        if (target == null || (target != candidate && !isValidCombatTarget(sl, target, spec.sightRange(), true, false, null, false, hasSonar))) {
-            resetCombatCycle();
-            if (isSurfaceFloating() && homeAnchor != null) {
+        boolean directVisualTarget = target != null
+                && (target == candidate || isValidCombatTarget(sl, target, spec.sightRange(), true, false, null, false, hasSonar));
+        if (directVisualTarget) {
+            reportDirectContactToSquad(sl, target);
+            if (target != combatTarget) {
+                resetCombatCycle();
+                combatTarget = target;
+            }
+            updateTargetVelocity(target);
+            updateTurretFacing(target);
+            if (isSurfaceFloating()) {
+                driveDoctrineManeuver(target, spec, squad);
+            }
+            weaponRuntime.tickMainBattery(sl, this, target, targetVelocity, spec, this::computeMuzzlePosition, fireLogAction(), 0.0F, squad);
+            weaponRuntime.tickCloseDefenseSecondary(sl, this, target, spec.weapons().secondaryAa(), position().add(0.0, 1.32, 0.0));
+            weaponRuntime.tickTorpedoTube(sl, this, target, targetVelocity, spec.weapons().torpedoTube(), false, position().add(0.0, 0.25, 0.0));
+            weaponRuntime.tickDepthCharge(sl, this, target, targetVelocity, spec.weapons().aswSuite());
+            weaponRuntime.tickAntiShipMissile(sl, this, target, spec.weapons().missilePod());
+            onCombatTick(target, spec);
+            return;
+        }
+
+        // 无直接单舰目标：查询编队共享态势板（严格遵守沙盒掩体红线：仅真实无遮挡视线且 <=1.25x 视距才允许附加 +2.2° 散布远射；无视线仅绕位预瞄绝不穿墙）。
+        if (squad != null && squad.state() == AbyssalSquadState.ACTIVE) {
+            double relayRange = spec.sightRange() * squad.sharedContactRangeMultiplier();
+            AbyssalFleetSquad.SharedContact shared = squad.findNearestContact(sl.getGameTime(), position(), relayRange, false);
+            if (shared != null) {
+                Entity sharedEnt = sl.getEntity(shared.targetUuid());
+                LivingEntity sharedLiving = sharedEnt instanceof LivingEntity le ? le : null;
+                boolean canRelayFire = sharedLiving != null
+                        && isValidCombatTarget(sl, sharedLiving, relayRange, true, true, getEyePosition(), false, true, false);
+                if (canRelayFire) {
+                    if (sharedLiving != combatTarget) {
+                        resetCombatCycle();
+                        combatTarget = sharedLiving;
+                    }
+                    updateTargetVelocity(sharedLiving);
+                    updateTurretFacing(sharedLiving);
+                    if (isSurfaceFloating()) {
+                        driveDoctrineManeuver(sharedLiving, spec, squad);
+                    }
+                    weaponRuntime.tickMainBattery(sl, this, sharedLiving, targetVelocity, spec,
+                            this::computeMuzzlePosition, fireLogAction(), SHARED_BOARD_EXTRA_DISPERSION_DEG, squad);
+                    if (shared.submerged()) {
+                        weaponRuntime.tickDepthCharge(sl, this, sharedLiving, targetVelocity, spec.weapons().aswSuite());
+                    }
+                    return;
+                }
+                // 掩体阻挡或超距无直视线：严禁开火，仅面向最后已知方位预瞄并尝试机动绕位寻找射界。
+                resetCombatCycle();
+                combatTarget = null;
+                aimTurretTowardPoint(shared.lastKnownPos().add(0.0, 1.0, 0.0));
+                if (isSurfaceFloating()) {
+                    driveSharedContactFlank(sl, shared.lastKnownPos(), spec, squad);
+                }
+                return;
+            }
+        }
+
+        resetCombatCycle();
+        combatTarget = null;
+        if (isSurfaceFloating()) {
+            if (squad != null && squad.state() == AbyssalSquadState.ACTIVE && !getUUID().equals(squad.activeFlagshipUuid())) {
+                AbyssalDoctrineSteering.SteeringResult idle = AbyssalDoctrineSteering.computeIdleSquadDrive(sl, this, squad, spec, false);
+                applySteeringResult(idle);
+            } else if (homeAnchor != null) {
                 driveIdleHomeBehavior(spec);
             } else {
                 clearSurfaceDrive();
             }
-            return;
+        } else {
+            clearSurfaceDrive();
         }
-        if (target != combatTarget) {
-            resetCombatCycle();
-            combatTarget = target;
-        }
-
-        updateTargetVelocity(target);
-        updateTurretFacing(target);
-        if (isSurfaceFloating()) {
-            driveDoctrineManeuver(target, spec);
-        }
-
-        weaponRuntime.tickMainBattery(sl, this, target, targetVelocity, spec, this::computeMuzzlePosition, fireLogAction());
-        weaponRuntime.tickCloseDefenseSecondary(sl, this, target, spec.weapons().secondaryAa(), position().add(0.0, 1.32, 0.0));
-        weaponRuntime.tickTorpedoTube(sl, this, target, targetVelocity, spec.weapons().torpedoTube(), false, position().add(0.0, 0.25, 0.0));
-        weaponRuntime.tickDepthCharge(sl, this, target, targetVelocity, spec.weapons().aswSuite());
-        weaponRuntime.tickAntiShipMissile(sl, this, target, spec.weapons().missilePod());
-        onCombatTick(target, spec);
     }
 
     protected void onCombatTick(LivingEntity target, AbyssalShipSpec spec) {
@@ -219,10 +280,7 @@ public abstract class AbstractAbyssalGunshipEntity extends AbstractAbyssalShipEn
         targetVelocity = targetVelocity.scale(0.6).add(delta.scale(0.4));
     }
 
-    private void updateTurretFacing(LivingEntity target) {
-        Vec3 aim = weaponRuntime.lockedAimPoint() != null
-                ? weaponRuntime.lockedAimPoint()
-                : target.getBoundingBox().getCenter();
+    private void aimTurretTowardPoint(Vec3 aim) {
         double dx = aim.x - getX();
         double dy = aim.y - getEyeY();
         double dz = aim.z - getZ();
@@ -234,10 +292,42 @@ public abstract class AbstractAbyssalGunshipEntity extends AbstractAbyssalShipEn
         setXRot(Mth.clamp(Mth.approachDegrees(getXRot(), targetPitch, pitchTurnStep()), -35.0F, 35.0F));
     }
 
-    private void driveDoctrineManeuver(LivingEntity target, AbyssalShipSpec spec) {
+    private void updateTurretFacing(LivingEntity target) {
+        Vec3 aim = weaponRuntime.lockedAimPoint() != null
+                ? weaponRuntime.lockedAimPoint()
+                : target.getBoundingBox().getCenter();
+        aimTurretTowardPoint(aim);
+    }
+
+    private void driveSharedContactFlank(ServerLevel sl, Vec3 contactPos, AbyssalShipSpec spec, AbyssalFleetSquad squad) {
+        if (strafeFlipCooldown > 0) strafeFlipCooldown--;
+        double dx = contactPos.x - getX();
+        double dz = contactPos.z - getZ();
+        double dist = Math.hypot(dx, dz);
+        if (dist < 1.0) {
+            applySteeringResult(AbyssalDoctrineSteering.computeIdleSquadDrive(sl, this, squad, spec, false));
+            return;
+        }
+        double rx = dx / dist;
+        double rz = dz / dist;
+        double tx = strafeRight ? -rz : rz;
+        double tz = strafeRight ? rx : -rx;
+        double dirX = rx * 0.55 + tx * 0.85;
+        double dirZ = rz * 0.55 + tz * 0.85;
+        double len = Math.hypot(dirX, dirZ);
+        AbyssalDoctrineSteering.SteeringResult res = AbyssalDoctrineSteering.blendWithSquad(
+                sl, this, squad, dirX / len, dirZ / len, spec.cruiseSpeed() * 0.85, 0.85, false);
+        applySteeringResult(res);
+    }
+
+    private void driveDoctrineManeuver(LivingEntity target, AbyssalShipSpec spec, @Nullable AbyssalFleetSquad squad) {
         if (strafeFlipCooldown > 0) strafeFlipCooldown--;
         AbyssalDoctrineSteering.SteeringResult res =
-                AbyssalDoctrineSteering.computeSurfaceDrive(this, target, spec, weaponRuntime, strafeRight);
+                AbyssalDoctrineSteering.computeSurfaceDrive(this, target, spec, weaponRuntime, strafeRight, squad);
+        applySteeringResult(res);
+    }
+
+    private void applySteeringResult(AbyssalDoctrineSteering.SteeringResult res) {
         if (res.flipStrafe() && strafeFlipCooldown <= 0) {
             strafeRight = !strafeRight;
             strafeFlipCooldown = strafeFlipDuration();

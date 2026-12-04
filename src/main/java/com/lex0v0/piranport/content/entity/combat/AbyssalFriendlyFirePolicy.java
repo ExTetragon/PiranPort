@@ -71,12 +71,19 @@ public final class AbyssalFriendlyFirePolicy {
             if (runtime.mode().isConcrete()) {
                 float mult = runtime.hasMultiplierOverride()
                         ? runtime.damageMultiplier()
-                        : ship.activeSpec().friendlyFire().damageMultiplier();
+                        : shipMultiplierOverride(shooter);
                 return new AbyssalFriendlyFireSpec(runtime.mode(), mult);
             }
             AbyssalFriendlyFireSpec specFf = ship.activeSpec().friendlyFire();
             if (specFf.mode().isConcrete()) {
-                return specFf;
+                float mult = specFf.hasMultiplierOverride()
+                        ? specFf.damageMultiplier()
+                        : shipMultiplierOverride(shooter);
+                return new AbyssalFriendlyFireSpec(specFf.mode(), mult);
+            }
+            AbyssalFriendlyFireSpec squadFf = ship.squadFriendlyFireOverride();
+            if (squadFf.mode().isConcrete()) {
+                return squadFf;
             }
         }
         return AbyssalFriendlyFireSpec.INHERIT;
@@ -119,6 +126,11 @@ public final class AbyssalFriendlyFirePolicy {
                 return AbyssalFriendlyFireDecision.evaluateConcrete(
                         modelFf.mode(), directHit, modelFf.resolveMultiplier(configMult));
             }
+            AbyssalFriendlyFireSpec squadFf = ship.squadFriendlyFireOverride();
+            if (squadFf.mode().isConcrete()) {
+                return AbyssalFriendlyFireDecision.evaluateConcrete(
+                        squadFf.mode(), directHit, squadFf.resolveMultiplier(configMult));
+            }
         }
 
         // 第 4 级：环境 / 试炼场 / 维度钩子 > 全局公共配置。
@@ -155,6 +167,8 @@ public final class AbyssalFriendlyFirePolicy {
             if (runtime.hasMultiplierOverride()) return runtime.damageMultiplier();
             AbyssalFriendlyFireSpec modelFf = ship.activeSpec().friendlyFire();
             if (modelFf.hasMultiplierOverride()) return modelFf.damageMultiplier();
+            AbyssalFriendlyFireSpec squadFf = ship.squadFriendlyFireOverride();
+            if (squadFf.hasMultiplierOverride()) return squadFf.damageMultiplier();
         }
         return AbyssalFriendlyFireSpec.INHERIT_MULTIPLIER;
     }

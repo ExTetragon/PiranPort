@@ -10,6 +10,7 @@ import com.lex0v0.piranport.domain.npc.NpcCatalog;
 import com.lex0v0.piranport.domain.npc.NpcCommissionDefinition;
 import com.lex0v0.piranport.network.NpcNetworking;
 import com.lex0v0.piranport.registry.ModAttachments;
+import com.lex0v0.piranport.registry.ModDamageTypes;
 import com.lex0v0.piranport.registry.ModItems;
 import com.lex0v0.piranport.rigging.npc.PlayerNpcLedgerData;
 import com.lex0v0.piranport.util.InventoryUtil;
@@ -34,6 +35,9 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 // Game 总线港区 NPC 事件：首登初始舰礼包、击杀/防空/制造委托推进、零强载遗迹简报自动解锁。
 @EventBusSubscriber(modid = PiranPort.MODID)
 public final class NpcGameEvents {
+    private static final ResourceLocation VANILLA_KILL_A_MOB =
+            ResourceLocation.withDefaultNamespace("adventure/kill_a_mob");
+
     private NpcGameEvents() {}
 
     @SubscribeEvent
@@ -63,7 +67,18 @@ public final class NpcGameEvents {
             return;
         }
         Entity attacker = event.getSource().getEntity();
-        if (!(attacker instanceof ServerPlayer sp) || !(sp.level() instanceof ServerLevel sl)) {
+        ServerPlayer sp = attacker instanceof ServerPlayer direct
+                ? direct
+                : (victim.getKillCredit() instanceof ServerPlayer credit ? credit : null);
+        if (sp == null || !(sp.level() instanceof ServerLevel sl)) {
+            return;
+        }
+        com.lex0v0.piranport.content.entity.abyssal.AbstractAbyssalShipEntity abyssalVictim =
+                victim instanceof com.lex0v0.piranport.content.entity.abyssal.AbstractAbyssalShipEntity ship ? ship : null;
+        if (abyssalVictim != null || victim.getType().is(ModDamageTypes.ABYSSAL_ENTITIES)) {
+            grantMonsterHunterIfNeeded(sp);
+        }
+        if (!(attacker instanceof ServerPlayer)) {
             return;
         }
         PlayerNpcLedgerData ledger = sp.getData(ModAttachments.PLAYER_NPC_LEDGER);
@@ -73,8 +88,6 @@ public final class NpcGameEvents {
                 NpcCatalog.ADMIRALTY_PROFILE_ID);
 
         ResourceLocation victimId = BuiltInRegistries.ENTITY_TYPE.getKey(victim.getType());
-        com.lex0v0.piranport.content.entity.abyssal.AbstractAbyssalShipEntity abyssalVictim =
-                victim instanceof com.lex0v0.piranport.content.entity.abyssal.AbstractAbyssalShipEntity ship ? ship : null;
         boolean changed = ledger.advanceMatchingCommissions(def -> {
             if (def.objectiveType() == NpcCommissionDefinition.ObjectiveType.KILL_ENTITY_TYPE) {
                 return def.target().equals(victimId);
@@ -97,6 +110,20 @@ public final class NpcGameEvents {
         }
         // 0.3.8 实战击杀推进单核熟练度、战术研修进度与弹药整备触发（演习靶与友方 NPC 已排除）。
         com.lex0v0.piranport.rigging.CoreTacticRuntime.onRealEnemyKill(sp, victim);
+    }
+
+    // 原版 minecraft:adventure/kill_a_mob（怪物猎人）硬编码 36 种原版生物列表；击杀深海舰/深海要塞炮台时补发该原版进度，不覆写原版数据包且不干扰“怪物狩猎大全”。
+    private static void grantMonsterHunterIfNeeded(ServerPlayer player) {
+        var server = player.getServer();
+        if (server == null) return;
+        var advancement = server.getAdvancements().get(VANILLA_KILL_A_MOB);
+        if (advancement == null) return;
+        var progress = player.getAdvancements().getOrStartProgress(advancement);
+        if (progress.isDone()) return;
+        for (String criterion : advancement.value().criteria().keySet()) {
+            player.getAdvancements().award(advancement, criterion);
+            return;
+        }
     }
 
     public static void recordHostileAircraftKill(ServerPlayer player) {

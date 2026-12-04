@@ -1,0 +1,14 @@
+{
+  "id": "piranport:base_core_diamond",
+  "formation": "DIAMOND",
+  "allow_flagship_handover": false,
+  "friendly_fire_override": "INHERIT",
+  "members": [
+    { "role": "FLAGSHIP",  "hull": "BATTLESHIP",    "garrison_site": "BASE", "flagship_candidate": true, "required": true, "min_difficulty": "EASY" },
+    { "role": "MAIN_LINE", "hull": "HEAVY_CRUISER", "garrison_site": "BASE", "required": true,  "min_difficulty": "EASY" },
+    { "role": "CARRIER",   "hull": "CARRIER",       "garrison_site": "BASE", "required": false, "min_difficulty": "NORMAL" },
+    { "role": "MAIN_LINE", "hull": "BATTLECRUISER", "garrison_site": "BASE", "required": false, "min_difficulty": "NORMAL" },
+    { "role": "MAIN_LINE", "hull": "BATTLESHIP",    "garrison_site": "BASE", "required": false, "min_difficulty": "HARD" },
+    { "role": "CARRIER",   "hull": "LIGHT_CARRIER", "garrison_site": "BASE", "required": false, "min_difficulty": "HARD" }
+  ]
+}

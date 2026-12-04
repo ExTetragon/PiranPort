@@ -35,8 +35,12 @@ public final class ConditionalCapeLayer extends RenderLayer<AbstractClientPlayer
                        float ageInTicks,
                        float netHeadYaw,
                        float headPitch) {
-        if (RiggingPreviewContext.current() == null
-                && ClientConfig.HIDE_CAPE_WHILE_TRANSFORMED.get()
+        RiggingRenderState preview = RiggingPreviewContext.current();
+        if (preview != null) {
+            if (preview.visible() && ShipgirlSkinResolver.resolveShipSkin(preview.shipId()) != null) {
+                return;
+            }
+        } else if (ClientConfig.HIDE_CAPE_WHILE_TRANSFORMED.get()
                 && RiggingRenderState.fromAppearance(ClientRiggingCache.appearance(player.getId())).visible()) {
             return;
         }

@@ -17,6 +17,7 @@ import com.lex0v0.piranport.client.render.combat.DepthChargeRenderer;
 import com.lex0v0.piranport.client.render.combat.NavalMissileRenderer;
 import com.lex0v0.piranport.client.render.combat.NavalShellRenderer;
 import com.lex0v0.piranport.client.render.combat.NavalTorpedoRenderer;
+import com.lex0v0.piranport.client.render.rigging.ConditionalArmorLayer;
 import com.lex0v0.piranport.client.render.rigging.ConditionalCapeLayer;
 import com.lex0v0.piranport.client.render.rigging.ConditionalHeldItemLayer;
 import com.lex0v0.piranport.client.render.rigging.PlayerRiggingRenderLayer;
@@ -154,6 +155,7 @@ public final class ModClientEvents {
         for (PlayerSkin.Model skin : List.of(PlayerSkin.Model.WIDE, PlayerSkin.Model.SLIM)) {
             if (event.getSkin(skin) instanceof PlayerRenderer playerRenderer) {
                 playerRenderer.addLayer(new PlayerRiggingRenderLayer(playerRenderer));
+                ConditionalArmorLayer.wrapPlayerArmorLayer(playerRenderer);
                 ConditionalCapeLayer.wrapPlayerCapeLayer(playerRenderer);
                 ConditionalHeldItemLayer.wrapPlayerItemInHandLayer(playerRenderer);
             }

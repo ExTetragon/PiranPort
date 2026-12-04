@@ -16,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-// 0.3.3 零前置主世界深海群系注入：仅拦截主世界 OVERWORLD 且原群系属于 #minecraft:is_deep_ocean 的采样点，不干扰陆地或第三方地形模组。
+// 0.3.3 / 0.3.11 零前置主世界深渊海域注入：仅拦截主世界 OVERWORLD 且原群系属于 #minecraft:is_ocean 的采样点（连片覆盖内部浅海海山避免蓝水缝隙，绝不侵入陆地、沙滩、河流或洞穴）。
 @Mixin(MultiNoiseBiomeSource.class)
 public abstract class MultiNoiseBiomeSourceMixin {
     @Shadow
@@ -43,7 +43,7 @@ public abstract class MultiNoiseBiomeSourceMixin {
             return;
         }
         Holder<Biome> orig = cir.getReturnValue();
-        if (orig == null || !orig.is(BiomeTags.IS_DEEP_OCEAN)) {
+        if (orig == null || !orig.is(BiomeTags.IS_OCEAN)) {
             return;
         }
         Holder<Biome> abyssal = AbyssalBiomeInjection.activeHolder();

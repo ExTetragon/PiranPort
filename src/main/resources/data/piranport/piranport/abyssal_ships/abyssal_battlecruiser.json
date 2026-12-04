@@ -1,8 +1,8 @@
 {
   "id": "abyssal_battlecruiser",
-  "max_health": 360.0,
-  "armor": 16.0,
-  "armor_toughness": 4.0,
+  "max_health": 180.0,
+  "armor": 12.0,
+  "armor_toughness": 2.0,
   "cruise_speed": 0.13,
   "sight_range": 60.0,
   "min_engage_range": 28.0,

@@ -533,6 +533,12 @@ public final class NavalAircraftEntity extends Entity implements AbyssalProjecti
                 if (ownerUuid != null && sl.getEntity(ownerUuid) instanceof com.lex0v0.piranport.content.entity.abyssal.AbyssalCarrierHost carrier) {
                     carrier.onMissionAircraftEnded(getUUID(), cause);
                 }
+                if (ownerUuid != null && sl.getEntity(ownerUuid) instanceof com.lex0v0.piranport.content.entity.abyssal.AbstractAbyssalShipEntity carrierShip) {
+                    var squad = com.lex0v0.piranport.content.entity.abyssal.AbyssalSquadManager.get(sl).findFor(carrierShip);
+                    if (squad != null) {
+                        squad.clampContactsByLostSpotter(getUUID(), sl.getGameTime());
+                    }
+                }
             } else if (ownerUuid != null && sl.getEntity(ownerUuid) instanceof ServerPlayer ownerSp) {
                 PlayerRiggingAircraftController.onAircraftEntityTerminated(ownerSp, this, cause);
             }
@@ -1182,9 +1188,47 @@ public final class NavalAircraftEntity extends Entity implements AbyssalProjecti
         }
 
         if (currentRole == AircraftRole.RECONNAISSANCE) {
-            // 深海前出侦察机：高空 16 格巡弋目标/前出海域（为 Phase 3 共享态势板预埋）。
+            // 深海前出侦察机：高空 16 格巡弋目标/前出海域，仅对具真实空对地无遮挡视线且未隐匿脱距的目标上报至所属编队态势板。
             setFlightState(AircraftFlightState.PATROL);
             Entity target = targetUuid != null ? sl.getEntity(targetUuid) : null;
+            if (tickCount % 10 == 0 && carrier instanceof com.lex0v0.piranport.content.entity.abyssal.AbstractAbyssalShipEntity carrierShip) {
+                var squad = carrierShip.activeSquad(sl);
+                if (squad != null && squad.state() == com.lex0v0.piranport.domain.abyssal.AbyssalSquadState.ACTIVE) {
+                    boolean reportedTracked = false;
+                    if (target instanceof LivingEntity livingTarget && livingTarget.isAlive()
+                            && !livingTarget.isSpectator()
+                            && !(livingTarget instanceof ServerPlayer spCheck && spCheck.isCreative())) {
+                        boolean stealthed = livingTarget instanceof ServerPlayer sp
+                                && com.lex0v0.piranport.rigging.RiggingTransformRules.isSubmarineStealthed(sp);
+                        double maxDetect = stealthed ? 18.0 : 64.0;
+                        if (distanceToSqr(livingTarget) <= maxDetect * maxDetect
+                                && NavalCombatDamage.hasClearBlockLine(sl, this, position(), livingTarget.getEyePosition())) {
+                            boolean sub = livingTarget.isUnderWater() || stealthed;
+                            squad.reportContact(getUUID(), livingTarget, sub, sl.getGameTime());
+                            lastKnownTargetPos = livingTarget.position();
+                            reportedTracked = true;
+                        } else {
+                            targetUuid = null;
+                            target = null;
+                        }
+                    }
+                    if (!reportedTracked) {
+                        for (ServerPlayer sp : sl.players()) {
+                            if (!sp.isAlive() || sp.isCreative() || sp.isSpectator()) continue;
+                            boolean stealthed = com.lex0v0.piranport.rigging.RiggingTransformRules.isSubmarineStealthed(sp);
+                            double maxRange = stealthed ? 18.0 : 48.0;
+                            if (distanceToSqr(sp) <= maxRange * maxRange
+                                    && NavalCombatDamage.hasClearBlockLine(sl, this, position(), sp.getEyePosition())) {
+                                squad.reportContact(getUUID(), sp, sp.isUnderWater() || stealthed, sl.getGameTime());
+                                targetUuid = sp.getUUID();
+                                lastKnownTargetPos = sp.position();
+                                target = sp;
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
             Vec3 anchor = target != null && target.isAlive()
                     ? carrier.position().lerp(target.position(), 0.65)
                     : (lastKnownTargetPos != null ? lastKnownTargetPos : carrier.position());

@@ -295,7 +295,7 @@ public final class RiggingMenu extends AbstractContainerMenu {
             }
             case RiggingMenuActionPayload.ACTION_FUEL_TRANSFER -> {
                 if (rejectStaleRevision(serverPlayer, payload.revision())) return;
-                handleFuelTransfer(serverPlayer, payload.flag());
+                handleFuelTransfer(serverPlayer, payload.flag(), payload.slotId() != 0);
             }
             case RiggingMenuActionPayload.ACTION_SET_TRANSFORM -> {
                 if (rejectStaleRevision(serverPlayer, payload.revision())) return;
@@ -375,14 +375,39 @@ public final class RiggingMenu extends AbstractContainerMenu {
         pushStateAndBroadcast(player, true);
     }
 
-    // 燃油箱容器交互：通过核心流体代理直连 FluidUtil，复用 NeoForge 模拟与提交机制。
-    private void handleFuelTransfer(ServerPlayer player, boolean inject) {
+    // 燃油箱容器交互：通过核心流体代理直连 FluidUtil，创造模式注油不消耗容器且支持 Shift+左键一键加满。
+    private void handleFuelTransfer(ServerPlayer player, boolean inject, boolean fillAll) {
         ItemStack carried = getCarried();
         if (carried.isEmpty() || isAircraftItem(carried) || !isCoreValid() || (!inject && !this.canDrainFuel)) {
             pushStateAndBroadcast(player, false);
             return;
         }
         int beforeFuel = this.summary.fuelAmount();
+        if (inject && player.hasInfiniteMaterials()) {
+            FluidStack contained = FluidUtil.getFluidContained(carried.copyWithCount(1)).orElse(FluidStack.EMPTY);
+            if (contained.isEmpty() || !contained.is(ModFluids.FUEL_OIL.get())) {
+                pushStateAndBroadcast(player, false);
+                return;
+            }
+            int missing = Math.max(0, this.summary.fuelCapacity() - beforeFuel);
+            int toFill = fillAll ? missing : Math.min(missing, contained.getAmount());
+            int filled = toFill > 0
+                    ? PlayerRiggingRules.fillFuel(player, new FluidStack(ModFluids.FUEL_OIL.get(), toFill),
+                            IFluidHandler.FluidAction.EXECUTE, false)
+                    : 0;
+            if (filled <= 0) {
+                pushStateAndBroadcast(player, false);
+                return;
+            }
+            this.fuelIncreasedDuringSession = true;
+            RiggingTransformRules.applyFlammableIfInCombat(player);
+            PlayerRiggingRules.notifyAfterFuelChange(player);
+            player.level().playSound(null, player.blockPosition(), SoundEvents.BUCKET_EMPTY, SoundSource.PLAYERS, 0.7F, 1.0F);
+            ModLog.debug(ModLog.Event.RIGGING_GUI, "player", player.getUUID(), "action", "fuel_transfer_creative",
+                    "fillAll", fillAll, "delta", filled);
+            pushStateAndBroadcast(player, false);
+            return;
+        }
         IFluidHandler coreTank = new IFluidHandler() {
             @Override public int getTanks() { return 1; }
             @Override public FluidStack getFluidInTank(int tank) {

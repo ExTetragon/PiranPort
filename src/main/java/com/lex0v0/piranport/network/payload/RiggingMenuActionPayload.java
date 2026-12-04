@@ -53,7 +53,11 @@ public record RiggingMenuActionPayload(int containerId, byte action, int slotId,
     }
 
     public static RiggingMenuActionPayload fuelTransfer(int containerId, boolean inject, int expectedRevision) {
-        return new RiggingMenuActionPayload(containerId, ACTION_FUEL_TRANSFER, 0, expectedRevision, inject);
+        return fuelTransfer(containerId, inject, expectedRevision, false);
+    }
+
+    public static RiggingMenuActionPayload fuelTransfer(int containerId, boolean inject, int expectedRevision, boolean fillAll) {
+        return new RiggingMenuActionPayload(containerId, ACTION_FUEL_TRANSFER, fillAll ? 1 : 0, expectedRevision, inject);
     }
 
     public static RiggingMenuActionPayload setTransform(int containerId, boolean wantTransformed, int expectedRevision) {

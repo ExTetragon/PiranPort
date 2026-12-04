@@ -305,6 +305,8 @@ public final class NavalShellEntity extends Projectile implements AbyssalProject
             if (underwaterTicks >= MAX_UNDERWATER_TICKS) {
                 if (shellType() == ShellType.HE) {
                     detonateHe(position(), null);
+                } else if (shellType() == ShellType.AA) {
+                    detonateAa(position());
                 } else {
                     discard();
                 }

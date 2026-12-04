@@ -19,9 +19,9 @@
     "texture": "piranport:textures/abyssal/bc_tier2.png"
   },
   "hull": {
-    "max_health": 390.0,
-    "armor": 17.0,
-    "armor_toughness": 4.0,
+    "max_health": 180.0,
+    "armor": 12.0,
+    "armor_toughness": 2.0,
     "knockback_resistance": 0.72,
     "cruise_speed": 0.135,
     "sight_range": 62.0

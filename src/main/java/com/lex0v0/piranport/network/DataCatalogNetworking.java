@@ -75,5 +75,6 @@ public final class DataCatalogNetworking {
     public static void resetAllOnServerStop() {
         resetClientToBuiltins();
         AbyssalShipSpecCatalog.resetToBuiltins();
+        com.lex0v0.piranport.domain.abyssal.AbyssalFleetCatalog.resetToBuiltins();
     }
 }

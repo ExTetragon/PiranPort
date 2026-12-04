@@ -19,9 +19,9 @@
     "texture": "piranport:textures/abyssal/turret_tier2.png"
   },
   "hull": {
-    "max_health": 300.0,
-    "armor": 22.0,
-    "armor_toughness": 6.0,
+    "max_health": 150.0,
+    "armor": 14.0,
+    "armor_toughness": 3.0,
     "knockback_resistance": 1.0,
     "cruise_speed": 0.0,
     "sight_range": 52.0

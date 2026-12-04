@@ -1,8 +1,8 @@
 {
   "id": "abyssal_light_carrier",
-  "max_health": 240.0,
-  "armor": 14.0,
-  "armor_toughness": 2.0,
+  "max_health": 110.0,
+  "armor": 6.0,
+  "armor_toughness": 0.0,
   "cruise_speed": 0.09,
   "sight_range": 88.0,
   "min_engage_range": 48.0,

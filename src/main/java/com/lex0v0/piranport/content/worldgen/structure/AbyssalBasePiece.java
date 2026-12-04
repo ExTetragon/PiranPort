@@ -4,12 +4,18 @@ import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.content.entity.abyssal.AbstractAbyssalShipEntity;
 import com.lex0v0.piranport.content.entity.abyssal.AbyssalFortressTurretEntity;
 import com.lex0v0.piranport.content.entity.abyssal.AbyssalShipSpawner;
+import com.lex0v0.piranport.domain.abyssal.AbyssalFleetCatalog;
+import com.lex0v0.piranport.domain.abyssal.AbyssalFleetMemberSpec;
+import com.lex0v0.piranport.domain.abyssal.AbyssalFleetTemplate;
+import com.lex0v0.piranport.domain.abyssal.AbyssalHullClass;
 import com.lex0v0.piranport.registry.ModEntityTypes;
 import com.lex0v0.piranport.registry.ModStructurePieceTypes;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
@@ -67,6 +73,8 @@ public final class AbyssalBasePiece extends TemplateStructurePiece {
     private static final String TAG_CONN_MASK = "ConnMask";
     private static final String TAG_TOTAL_BOX = "TotalBox";
     private static final String TAG_DRY_BOX = "DryBox";
+    private static final String TAG_OUTER_SQUAD_ID = "OuterSquadId";
+    private static final String TAG_INNER_SQUAD_ID = "InnerSquadId";
 
     private final PieceRole role;
     private final float weatheringStrength;
@@ -74,6 +82,8 @@ public final class AbyssalBasePiece extends TemplateStructurePiece {
     private final @Nullable BoundingBox dryInteriorBox;
     private @Nullable BoundingBox totalBox;
     private int garrisonSpawnedMask;
+    private UUID outerSquadId;
+    private UUID innerSquadId;
 
     public AbyssalBasePiece(StructureTemplateManager manager, ResourceLocation templateId,
                             BlockPos pos, Rotation rotation, PieceRole role, float weatheringStrength) {
@@ -98,6 +108,8 @@ public final class AbyssalBasePiece extends TemplateStructurePiece {
                 connectedSides.isEmpty() ? Set.of() : java.util.EnumSet.copyOf(connectedSides));
         this.dryInteriorBox = dryInteriorBox;
         this.garrisonSpawnedMask = 0;
+        this.outerSquadId = UUID.randomUUID();
+        this.innerSquadId = UUID.randomUUID();
     }
 
     public AbyssalBasePiece(StructureTemplateManager manager, CompoundTag tag) {
@@ -121,6 +133,8 @@ public final class AbyssalBasePiece extends TemplateStructurePiece {
         } else {
             this.garrisonSpawnedMask = tag.getBoolean(TAG_GARRISON) ? ~0 : 0;
         }
+        this.outerSquadId = tag.hasUUID(TAG_OUTER_SQUAD_ID) ? tag.getUUID(TAG_OUTER_SQUAD_ID) : UUID.randomUUID();
+        this.innerSquadId = tag.hasUUID(TAG_INNER_SQUAD_ID) ? tag.getUUID(TAG_INNER_SQUAD_ID) : UUID.randomUUID();
     }
 
     public static @Nullable BoundingBox computeDryInteriorWorldBox(PieceRole role, BlockPos origin, Rotation rotation) {
@@ -173,6 +187,8 @@ public final class AbyssalBasePiece extends TemplateStructurePiece {
         }
         tag.putInt(TAG_GARRISON_MASK, this.garrisonSpawnedMask);
         tag.putBoolean(TAG_GARRISON, this.garrisonSpawnedMask != 0);
+        tag.putUUID(TAG_OUTER_SQUAD_ID, this.outerSquadId);
+        tag.putUUID(TAG_INNER_SQUAD_ID, this.innerSquadId);
     }
 
     @Override
@@ -220,22 +236,16 @@ public final class AbyssalBasePiece extends TemplateStructurePiece {
         MarineStructureHelper.applyBiomeAdaptation(level, chunkBox, structBox, seaLevel, worldSeed,
                 MarineStructureHelper.BiomeThemeKind.ABYSSAL_BASE, connectedSides);
 
-        // 7. 避让总外包盒与潜艇泊位入口的外围漂浮残骸
-        if (role == PieceRole.BAFFLE || role == PieceRole.HEAVY_BERTH) {
-            MarineStructureHelper.scatterFloatingDebris(level, chunkBox, structBox, exclusionBox, seaLevel,
-                    worldSeed, MarineStructureHelper.DecayProfile.ACTIVE_FORTRESS.debrisClusterAttempts, connectedSides);
-        }
-
-        // 8. 战利品箱与燃料桶注油绑定
+        // 7. 战利品箱与燃料桶注油绑定
         ResourceKey<LootTable> chestLoot = (role == PieceRole.CORE_CITADEL) ? VAULT_LOOT : ARMORY_LOOT;
         MarineStructureHelper.bindStructureContainers(
                 level, chunkBox, structBox, random, worldSeed, chestLoot, 6000, 2001, null);
 
-        // 9. 核心片跨覆盖区块按槽位掩码刷出持久化全舰种驻军，杜绝单区块写入窗口过窄导致开阔水面丢员。
+        // 9. 核心片跨覆盖区块按槽位掩码刷出双编队驻军（外圈单横先锋 + 内圈轮型主力核心，共享持久化双 SquadId）。
         if (role == PieceRole.CORE_CITADEL) {
-            RandomSource rosterRng = MarineStructureHelper.pieceRandom(worldSeed, structBox, 0xF001L);
             this.garrisonSpawnedMask = spawnRemainingGarrison(
-                    level, exclusionBox, seaLevel, rosterRng, random, chunkPos, this.garrisonSpawnedMask, null);
+                    level, exclusionBox, seaLevel, random, chunkPos, this.garrisonSpawnedMask,
+                    this.outerSquadId, this.innerSquadId, null);
         }
     }
 
@@ -264,100 +274,70 @@ public final class AbyssalBasePiece extends TemplateStructurePiece {
     }
 
     public static List<EntityType<? extends Mob>> planFleetGarrison(Difficulty difficulty, RandomSource random) {
-        if (difficulty == Difficulty.PEACEFUL) {
-            return List.of();
-        }
-        List<EntityType<? extends Mob>> roster = new ArrayList<>();
-        if (difficulty == Difficulty.EASY) {
-            roster.add(ModEntityTypes.ABYSSAL_SUBMARINE.get());
-            roster.add(ModEntityTypes.ABYSSAL_DESTROYER.get());
-            roster.add(ModEntityTypes.ABYSSAL_DESTROYER.get());
-            roster.add(ModEntityTypes.ABYSSAL_LIGHT_CRUISER.get());
-            roster.add(ModEntityTypes.ABYSSAL_CRUISER.get());
-            roster.add(random.nextBoolean() ? ModEntityTypes.ABYSSAL_BATTLESHIP.get() : ModEntityTypes.ABYSSAL_CARRIER.get());
-        } else if (difficulty == Difficulty.NORMAL) {
-            roster.add(ModEntityTypes.ABYSSAL_SUBMARINE.get());
-            roster.add(ModEntityTypes.ABYSSAL_SUBMARINE.get());
-            roster.add(ModEntityTypes.ABYSSAL_DESTROYER.get());
-            roster.add(ModEntityTypes.ABYSSAL_DESTROYER.get());
-            roster.add(ModEntityTypes.ABYSSAL_LIGHT_CRUISER.get());
-            roster.add(ModEntityTypes.ABYSSAL_CRUISER.get());
-            roster.add(ModEntityTypes.ABYSSAL_BATTLECRUISER.get());
-            roster.add(ModEntityTypes.ABYSSAL_BATTLESHIP.get());
-            roster.add(ModEntityTypes.ABYSSAL_CARRIER.get());
-        } else {
-            roster.add(ModEntityTypes.ABYSSAL_SUBMARINE.get());
-            roster.add(ModEntityTypes.ABYSSAL_SUBMARINE.get());
-            roster.add(ModEntityTypes.ABYSSAL_DESTROYER.get());
-            roster.add(ModEntityTypes.ABYSSAL_DESTROYER.get());
-            roster.add(ModEntityTypes.ABYSSAL_LIGHT_CRUISER.get());
-            roster.add(ModEntityTypes.ABYSSAL_LIGHT_CRUISER.get());
-            roster.add(ModEntityTypes.ABYSSAL_CRUISER.get());
-            roster.add(ModEntityTypes.ABYSSAL_BATTLECRUISER.get());
-            roster.add(ModEntityTypes.ABYSSAL_BATTLESHIP.get());
-            roster.add(ModEntityTypes.ABYSSAL_BATTLESHIP.get());
-            roster.add(ModEntityTypes.ABYSSAL_LIGHT_CARRIER.get());
-            roster.add(ModEntityTypes.ABYSSAL_CARRIER.get());
-        }
-        return roster;
+        if (difficulty == Difficulty.PEACEFUL) return List.of();
+        List<EntityType<? extends Mob>> combined = new ArrayList<>();
+        combined.addAll(AbyssalShipSpawner.planTemplateEntityTypes(AbyssalFleetCatalog.BASE_VANGUARD_ABREAST_ID, difficulty));
+        combined.addAll(AbyssalShipSpawner.planTemplateEntityTypes(AbyssalFleetCatalog.BASE_CORE_DIAMOND_ID, difficulty));
+        return combined;
     }
 
     public static List<Mob> spawnGarrison(ServerLevelAccessor level, BoundingBox exclusionBox, int seaLevel,
                                           RandomSource random, @Nullable ChunkPos writeCenterChunk) {
         List<Mob> spawned = new ArrayList<>();
-        spawnRemainingGarrison(level, exclusionBox, seaLevel, random, random, writeCenterChunk, 0, spawned);
+        spawnRemainingGarrison(level, exclusionBox, seaLevel, random, writeCenterChunk, 0,
+                UUID.randomUUID(), UUID.randomUUID(), spawned);
         return spawned;
     }
 
     private static int spawnRemainingGarrison(ServerLevelAccessor level, BoundingBox exclusionBox, int seaLevel,
-                                              RandomSource rosterRng, RandomSource spotRng,
+                                              RandomSource spotRng,
                                               @Nullable ChunkPos writeCenterChunk, int spawnedMask,
+                                              UUID outerSquadId, UUID innerSquadId,
                                               @Nullable List<Mob> outSpawned) {
-        List<EntityType<? extends Mob>> roster = planFleetGarrison(level.getDifficulty(), rosterRng);
-        if (roster.isEmpty()) return spawnedMask;
-        int allMask = roster.size() >= 31 ? ~0 : ((1 << roster.size()) - 1);
+        if (level.getDifficulty() == Difficulty.PEACEFUL) return spawnedMask;
+        AbyssalFleetTemplate outerTpl = AbyssalFleetCatalog.requireOrBuiltin(AbyssalFleetCatalog.BASE_VANGUARD_ABREAST_ID);
+        AbyssalFleetTemplate innerTpl = AbyssalFleetCatalog.requireOrBuiltin(AbyssalFleetCatalog.BASE_CORE_DIAMOND_ID);
+        List<AbyssalFleetMemberSpec> outerMembers = outerTpl.membersForDifficulty(level.getDifficulty().getId());
+        List<AbyssalFleetMemberSpec> innerMembers = innerTpl.membersForDifficulty(level.getDifficulty().getId());
+        int outerCount = Math.min(16, outerMembers.size());
+        int innerCount = Math.min(15, innerMembers.size());
+        int total = outerCount + innerCount;
+        if (total == 0) return spawnedMask;
+        int outerAllMask = outerCount == 0 ? 0 : ((1 << outerCount) - 1);
+        int innerAllMask = innerCount == 0 ? 0 : (((1 << innerCount) - 1) << 16);
+        int allMask = outerAllMask | innerAllMask;
         if ((spawnedMask & allMask) == allMask) return spawnedMask;
 
         BlockPos anchor = new BlockPos(exclusionBox.getCenter().getX(), seaLevel, exclusionBox.getCenter().getZ());
         List<BlockPos> occupied = new ArrayList<>();
-        int total = roster.size();
-        int flagshipIndex = -1;
-        for (int i = total - 1; i >= 0; i--) {
-            if (roster.get(i) == ModEntityTypes.ABYSSAL_BATTLESHIP.get()) {
-                flagshipIndex = i;
-                break;
-            }
-        }
-        if (flagshipIndex < 0 && total > 0) {
-            flagshipIndex = total - 1;
-        }
+        int outerFlagIdx = AbyssalShipSpawner.selectFlagshipIndex(outerMembers);
+        int innerFlagIdx = AbyssalShipSpawner.selectFlagshipIndex(innerMembers);
         int updatedMask = spawnedMask;
+
         for (int idx = 0; idx < total; idx++) {
-            int bit = 1 << idx;
+            boolean isOuter = idx < outerCount;
+            int localIdx = isOuter ? idx : (idx - outerCount);
+            // 外圈编队固定占低 16 位 [0..15]，内圈编队固定占高 15 位 [16..30]，跨难度续刷绝不移位冲突。
+            int bit = isOuter ? (1 << localIdx) : (1 << (16 + localIdx));
             if ((updatedMask & bit) != 0) continue;
-            EntityType<? extends Mob> type = roster.get(idx);
-            boolean isSub = type == ModEntityTypes.ABYSSAL_SUBMARINE.get();
+            AbyssalFleetTemplate tpl = isOuter ? outerTpl : innerTpl;
+            AbyssalFleetMemberSpec member = isOuter ? outerMembers.get(localIdx) : innerMembers.get(localIdx);
+            boolean isFlagship = isOuter ? (localIdx == outerFlagIdx) : (localIdx == innerFlagIdx);
+            UUID targetSquadId = isOuter ? outerSquadId : innerSquadId;
+            boolean isSub = member.hullClass() == AbyssalHullClass.SUBMARINE;
             double angle = (Math.PI * 2.0 * idx) / total + spotRng.nextDouble() * 0.45;
             BlockPos spot = findDeepWaterSpot(level, exclusionBox, anchor, seaLevel, angle, isSub, spotRng, writeCenterChunk, occupied);
             if (spot == null) continue;
-            Mob mob = type.create(level.getLevel());
-            if (mob == null) continue;
             double spawnY = isSub ? (seaLevel - 3.5) : (seaLevel - 0.02);
-            mob.moveTo(spot.getX() + 0.5, spawnY, spot.getZ() + 0.5, spotRng.nextFloat() * 360.0F, 0.0F);
-            var localDiff = level.getCurrentDifficultyAt(spot);
-            mob.finalizeSpawn(level, localDiff, MobSpawnType.STRUCTURE, null);
-            mob.setPersistenceRequired();
-            if (mob instanceof AbstractAbyssalShipEntity ship) {
-                boolean flagshipCandidate = idx == flagshipIndex;
-                AbyssalShipSpawner.applyGarrisonModel(ship, AbyssalShipSpawner.GarrisonSite.BASE,
-                        level.getDifficulty(), localDiff, spotRng, flagshipCandidate);
-                ship.setHomeAnchor(anchor);
-            }
-            if (level.addFreshEntity(mob)) {
+            Vec3 spawnPos = new Vec3(spot.getX() + 0.5, spawnY, spot.getZ() + 0.5);
+            AbstractAbyssalShipEntity ship = AbyssalShipSpawner.spawnTemplateMemberAt(
+                    level, tpl, member, localIdx, isFlagship, targetSquadId, null,
+                    spawnPos, anchor, MobSpawnType.STRUCTURE, spotRng, true);
+            if (ship != null) {
                 updatedMask |= bit;
                 occupied.add(spot);
                 if (outSpawned != null) {
-                    outSpawned.add(mob);
+                    outSpawned.add(ship);
                 }
             }
         }

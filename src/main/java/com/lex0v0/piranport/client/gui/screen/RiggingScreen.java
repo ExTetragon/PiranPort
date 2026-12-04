@@ -581,6 +581,9 @@ public final class RiggingScreen extends ScaledContainerScreen<RiggingMenu> {
             }
         }
         boolean creative = minecraft != null && minecraft.player != null && minecraft.player.isCreative();
+        if (creative && !RiggingMenu.isAircraftItem(carried)) {
+            lines.add(tr("fuel_tooltip.creative_fill").copy().withStyle(ChatFormatting.AQUA));
+        }
         if (!creative && menu.aircraftRefuelReserveMb() > 0 && summary.fuelAmount() <= menu.aircraftRefuelReserveMb()) {
             lines.add(tr("fuel_tooltip.aircraft_reserve_paused", menu.aircraftRefuelReserveMb()).copy().withStyle(ChatFormatting.GOLD));
         }
@@ -628,7 +631,8 @@ public final class RiggingScreen extends ScaledContainerScreen<RiggingMenu> {
         }
         if ((button == 0 || button == 1) && inside(sx, sy, FUEL_BAR_X, FUEL_BAR_Y, FUEL_BAR_W, FUEL_BAR_H) && !menu.getCarried().isEmpty()) {
             customPointerCapture = true;
-            PacketDistributor.sendToServer(RiggingMenuActionPayload.fuelTransfer(menu.containerId, button == 0, menu.coreRevision()));
+            PacketDistributor.sendToServer(RiggingMenuActionPayload.fuelTransfer(
+                    menu.containerId, button == 0, menu.coreRevision(), button == 0 && Screen.hasShiftDown()));
             return true;
         }
         return superMouseClickedScaled(sx, sy, button);

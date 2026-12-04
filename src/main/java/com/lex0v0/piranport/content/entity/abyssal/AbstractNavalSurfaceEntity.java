@@ -270,7 +270,7 @@ public abstract class AbstractNavalSurfaceEntity extends PathfinderMob implement
         int bz = Mth.floor(z);
         int startY = Mth.floor(baseY);
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos(bx, startY, bz);
-        if (!level().isLoaded(cursor)) return Double.NaN;
+        if (!isChunkReady(bx >> 4, bz >> 4)) return Double.NaN;
 
         int waterY = Integer.MIN_VALUE;
         for (int offset : SUBMERGED_PROBE_OFFSETS) {
@@ -303,7 +303,7 @@ public abstract class AbstractNavalSurfaceEntity extends PathfinderMob implement
         int bz = Mth.floor(z);
         int startY = Mth.floor(surfaceY - 0.05);
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos(bx, startY, bz);
-        if (!level().isLoaded(cursor)) return Double.NaN;
+        if (!isChunkReady(bx >> 4, bz >> 4)) return Double.NaN;
         for (int dy = 0; dy <= 16; dy++) {
             cursor.set(bx, startY - dy, bz);
             if (level().getBlockState(cursor).blocksMotion() || !level().getFluidState(cursor).is(FluidTags.WATER)) {
@@ -313,12 +313,16 @@ public abstract class AbstractNavalSurfaceEntity extends PathfinderMob implement
         return Double.NaN;
     }
 
-    // 探测潜航前方水下通道是否通畅（目标位置已加载、无实心碰撞且处于水体中）。
+    // 探测潜航前方水下通道是否通畅（目标及中点位置已就绪、无 1 格薄墙实心碰撞且处于水体中）。
     protected boolean hasClearSubmergedAhead(double dirX, double dirZ, double distance) {
         double len = Math.sqrt(dirX * dirX + dirZ * dirZ);
         if (len < 1.0E-4) return false;
         double nx = dirX / len;
         double nz = dirZ / len;
+        if (distance > 1.2) {
+            AABB midHull = getBoundingBox().move(nx * (distance * 0.5), 0.0, nz * (distance * 0.5));
+            if (!hasLoadedFootprint(midHull) || level().getBlockCollisions(this, midHull).iterator().hasNext()) return false;
+        }
         AABB hull = getBoundingBox().move(nx * distance, 0.0, nz * distance);
         if (!hasLoadedFootprint(hull) || level().getBlockCollisions(this, hull).iterator().hasNext()) return false;
         BlockPos center = BlockPos.containing((hull.minX + hull.maxX) * 0.5, (hull.minY + hull.maxY) * 0.5, (hull.minZ + hull.maxZ) * 0.5);
@@ -347,7 +351,7 @@ public abstract class AbstractNavalSurfaceEntity extends PathfinderMob implement
         int bz = Mth.floor(z);
         int startY = Mth.floor(baseY);
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos(bx, startY, bz);
-        if (!level().isLoaded(cursor)) return Double.NaN;
+        if (!isChunkReady(bx >> 4, bz >> 4)) return Double.NaN;
 
         // 从上方 2 格向下搜索首个水格，兼容船体轻微沉入水下后的重载上浮恢复。
         for (int dy = 2; dy >= -1; dy--) {
@@ -365,12 +369,16 @@ public abstract class AbstractNavalSurfaceEntity extends PathfinderMob implement
         return Double.NaN;
     }
 
-    // 探测前方水面是否可安全航行：要求区块已加载、无实心/冰面阻挡且前方中心存在有效水深。
+    // 探测前方水面是否可安全航行：要求终点与中点区块均以 getChunkNow 就绪、无 1 格薄墙/冰面阻挡且前方中心存在有效水深。
     protected boolean hasClearSurfaceAhead(double dirX, double dirZ, double distance) {
         double len = Math.sqrt(dirX * dirX + dirZ * dirZ);
         if (len < 1.0E-4) return false;
         double nx = dirX / len;
         double nz = dirZ / len;
+        if (distance > 1.2) {
+            AABB midHull = getBoundingBox().move(nx * (distance * 0.5), 0.0, nz * (distance * 0.5));
+            if (!hasLoadedFootprint(midHull) || level().getBlockCollisions(this, midHull).iterator().hasNext()) return false;
+        }
         AABB hull = getBoundingBox().move(nx * distance, 0.0, nz * distance);
         if (!hasLoadedFootprint(hull) || level().getBlockCollisions(this, hull).iterator().hasNext()) return false;
         double cx = (hull.minX + hull.maxX) * 0.5;
@@ -384,9 +392,24 @@ public abstract class AbstractNavalSurfaceEntity extends PathfinderMob implement
         return true;
     }
 
+    private boolean isChunkReady(int chunkX, int chunkZ) {
+        if (level() instanceof net.minecraft.server.level.ServerLevel sl) {
+            return sl.getChunkSource().getChunkNow(chunkX, chunkZ) != null;
+        }
+        return level().hasChunk(chunkX, chunkZ);
+    }
+
     private boolean hasLoadedFootprint(AABB hull) {
-        return level().hasChunksAt(Mth.floor(hull.minX), Mth.floor(hull.minZ),
-                Mth.floor(Math.nextDown(hull.maxX)), Mth.floor(Math.nextDown(hull.maxZ)));
+        int minCx = Mth.floor(hull.minX) >> 4;
+        int maxCx = Mth.floor(Math.nextDown(hull.maxX)) >> 4;
+        int minCz = Mth.floor(hull.minZ) >> 4;
+        int maxCz = Mth.floor(Math.nextDown(hull.maxZ)) >> 4;
+        for (int cx = minCx; cx <= maxCx; cx++) {
+            for (int cz = minCz; cz <= maxCz; cz++) {
+                if (!isChunkReady(cx, cz)) return false;
+            }
+        }
+        return true;
     }
 
     protected final boolean isLoadedSegment(Vec3 from, Vec3 to) {

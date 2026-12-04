@@ -20,9 +20,9 @@
     "texture": "piranport:textures/abyssal/cvl_tier2.png"
   },
   "hull": {
-    "max_health": 310.0,
-    "armor": 17.0,
-    "armor_toughness": 3.0,
+    "max_health": 145.0,
+    "armor": 8.0,
+    "armor_toughness": 1.0,
     "knockback_resistance": 0.84,
     "cruise_speed": 0.095,
     "sight_range": 92.0

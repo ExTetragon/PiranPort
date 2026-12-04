@@ -20,9 +20,20 @@ public final class AbyssalBiomeInjection {
             Registries.BIOME,
             ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "abyssal_waters"));
 
-    // 48 quart = 192 格尺度，阈值 0.74 实测精确覆盖深海总面积约 15.1%，形成连片 200–350 格宽的深渊禁区海域。
-    private static final float REGION_QUART_SCALE = 48.0F;
-    private static final float REGION_THRESHOLD = 0.74F;
+    // 104 quart = 416 格大尺度蜂窝海域盆地 + 域扭曲边界：单盆地直径保底 ~315–410 格（彻底消除极小碎斑），全图海洋覆盖率约 14%–16%。
+    private static final float CELL_QUARTS = 104.0F;
+    private static final float WARP_SCALE = 32.0F;
+    private static final float WARP_AMPLITUDE = 10.0F;
+    private static final float ACTIVE_CELL_CHANCE = 0.27F;
+    private static final float MIN_BASIN_RADIUS = 0.39F;
+    private static final float MAX_BASIN_RADIUS = 0.49F;
+    private static final float REGION_THRESHOLD = 0.50F;
+
+    private static final long SALT_WARP_X = 0x1A2B3C4D5E6F7081L;
+    private static final long SALT_WARP_Z = 0x70816F5E4D3C2B1AL;
+    private static final long SALT_OFFSET_X = 0x243F6A8885A308D3L;
+    private static final long SALT_OFFSET_Z = 0x13198A2E03707344L;
+    private static final long SALT_RADIUS = 0xA4093822299F31D0L;
 
     private static volatile @Nullable Holder<Biome> activeHolder;
     private static volatile long activeSeedSalt = 0x5EED_AB75_A10BL;
@@ -61,19 +72,56 @@ public final class AbyssalBiomeInjection {
         return sampleRegionNoise(quartX, quartZ, activeSeedSalt) >= REGION_THRESHOLD;
     }
 
-    // 纯数学 2D 双线性平滑斑块噪声，可零启动单测验证其面积占比与连续性。
+    // 纯数学 2D 蜂窝大海域盆地 + 域扭曲场：保证任意激活盆地均达到数百格连片尺度（不产生 10–25 格碎斑），同时保持 O(1) 无堆分配采样与完全确定性。
     public static float sampleRegionNoise(int quartX, int quartZ, long seedSalt) {
-        float fx = quartX / REGION_QUART_SCALE;
-        float fz = quartZ / REGION_QUART_SCALE;
+        float wx = quartX + (sampleSmoothValueNoise(quartX, quartZ, WARP_SCALE, seedSalt ^ SALT_WARP_X) - 0.5F)
+                * 2.0F * WARP_AMPLITUDE;
+        float wz = quartZ + (sampleSmoothValueNoise(quartX, quartZ, WARP_SCALE, seedSalt ^ SALT_WARP_Z) - 0.5F)
+                * 2.0F * WARP_AMPLITUDE;
+
+        float gx = wx / CELL_QUARTS;
+        float gz = wz / CELL_QUARTS;
+        int cx = Mth.floor(gx);
+        int cz = Mth.floor(gz);
+
+        float bestScore = 0.0F;
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                int nx = cx + dx;
+                int nz = cz + dz;
+                if (hash2d(nx, nz, seedSalt) >= ACTIVE_CELL_CHANCE) {
+                    continue;
+                }
+                float ox = 0.22F + hash2d(nx, nz, seedSalt ^ SALT_OFFSET_X) * 0.56F;
+                float oz = 0.22F + hash2d(nx, nz, seedSalt ^ SALT_OFFSET_Z) * 0.56F;
+                float radius = MIN_BASIN_RADIUS
+                        + hash2d(nx, nz, seedSalt ^ SALT_RADIUS) * (MAX_BASIN_RADIUS - MIN_BASIN_RADIUS);
+                float ddx = gx - (nx + ox);
+                float ddz = gz - (nz + oz);
+                float normDist = (float) Math.sqrt(ddx * ddx + ddz * ddz) / radius;
+                if (normDist < 2.0F) {
+                    float score = 1.0F - 0.5F * normDist;
+                    if (score > bestScore) {
+                        bestScore = score;
+                    }
+                }
+            }
+        }
+        return Mth.clamp(bestScore, 0.0F, 1.0F);
+    }
+
+    private static float sampleSmoothValueNoise(int quartX, int quartZ, float scale, long salt) {
+        float fx = quartX / scale;
+        float fz = quartZ / scale;
         int ix = Mth.floor(fx);
         int iz = Mth.floor(fz);
         float tx = smoothstep(fx - ix);
         float tz = smoothstep(fz - iz);
 
-        float v00 = hash2d(ix, iz, seedSalt);
-        float v10 = hash2d(ix + 1, iz, seedSalt);
-        float v01 = hash2d(ix, iz + 1, seedSalt);
-        float v11 = hash2d(ix + 1, iz + 1, seedSalt);
+        float v00 = hash2d(ix, iz, salt);
+        float v10 = hash2d(ix + 1, iz, salt);
+        float v01 = hash2d(ix, iz + 1, salt);
+        float v11 = hash2d(ix + 1, iz + 1, salt);
 
         float x0 = Mth.lerp(tx, v00, v10);
         float x1 = Mth.lerp(tx, v01, v11);

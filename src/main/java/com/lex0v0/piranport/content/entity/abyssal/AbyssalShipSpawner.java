@@ -1,16 +1,30 @@
 package com.lex0v0.piranport.content.entity.abyssal;
 
 import com.lex0v0.piranport.PiranPort;
+import com.lex0v0.piranport.domain.abyssal.AbyssalFleetCatalog;
+import com.lex0v0.piranport.domain.abyssal.AbyssalFleetMemberSpec;
+import com.lex0v0.piranport.domain.abyssal.AbyssalFleetTemplate;
+import com.lex0v0.piranport.domain.abyssal.AbyssalFormationGeometry;
+import com.lex0v0.piranport.domain.abyssal.AbyssalFormationRole;
+import com.lex0v0.piranport.domain.abyssal.AbyssalFormationType;
+import com.lex0v0.piranport.domain.abyssal.AbyssalGarrisonSite;
 import com.lex0v0.piranport.domain.abyssal.AbyssalHullClass;
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpec;
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpecCatalog;
 import com.lex0v0.piranport.registry.ModEntityTypes;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.phys.Vec3;
@@ -22,6 +36,179 @@ public final class AbyssalShipSpawner {
         SUPPLY_STATION,
         OUTPOST,
         BASE
+    }
+
+    public record FleetSpawnResult(
+            UUID squadId,
+            AbyssalFormationType formation,
+            List<AbstractAbyssalShipEntity> spawned
+    ) {}
+
+    public static GarrisonSite toLegacySite(@Nullable AbyssalGarrisonSite site) {
+        if (site == null) return GarrisonSite.OUTPOST;
+        return switch (site) {
+            case SUPPLY_STATION -> GarrisonSite.SUPPLY_STATION;
+            case OUTPOST -> GarrisonSite.OUTPOST;
+            case BASE -> GarrisonSite.BASE;
+        };
+    }
+
+    public static @Nullable EntityType<? extends AbstractAbyssalShipEntity> entityTypeForMember(AbyssalFleetMemberSpec member) {
+        if (member == null) return null;
+        if (member.isFixedSpec()) {
+            var spec = AbyssalShipSpecCatalog.find(member.specId());
+            if (spec.isPresent()) {
+                return entityTypeForHull(spec.get().hullClass());
+            }
+            return null;
+        }
+        return entityTypeForHull(member.hullClass());
+    }
+
+    public static List<EntityType<? extends Mob>> planTemplateEntityTypes(ResourceLocation fleetId, Difficulty difficulty) {
+        if (difficulty == Difficulty.PEACEFUL) return List.of();
+        AbyssalFleetTemplate template = AbyssalFleetCatalog.requireOrBuiltin(fleetId);
+        List<AbyssalFleetMemberSpec> members = template.membersForDifficulty(difficulty.getId());
+        List<EntityType<? extends Mob>> roster = new ArrayList<>(members.size());
+        for (AbyssalFleetMemberSpec member : members) {
+            EntityType<? extends AbstractAbyssalShipEntity> type = entityTypeForMember(member);
+            if (type != null) {
+                roster.add(type);
+            }
+        }
+        return roster;
+    }
+
+    public static @Nullable ResourceLocation resolveMemberSpec(
+            AbyssalFleetMemberSpec member, Difficulty difficulty,
+            @Nullable DifficultyInstance localDiff, RandomSource random) {
+        if (member.isFixedSpec()) {
+            return member.specId();
+        }
+        float special = localDiff == null ? 0.0F : Math.clamp(localDiff.getSpecialMultiplier(), 0.0F, 1.0F);
+        return pickGarrisonSpec(member.hullClass(), toLegacySite(member.garrisonSite()),
+                difficulty, special, random, member.flagshipCandidate());
+    }
+
+    // 供三大遗迹分块驻军复用的单成员刷舰入口：支持固定 SpecId 与动态加权双轨，自动绑定持久化 SquadId。
+    public static @Nullable AbstractAbyssalShipEntity spawnTemplateMemberAt(
+            ServerLevelAccessor level,
+            AbyssalFleetTemplate template,
+            AbyssalFleetMemberSpec member,
+            int slotIndex,
+            boolean isFlagship,
+            UUID squadId,
+            @Nullable AbyssalFormationType formationOverride,
+            Vec3 pos,
+            @Nullable BlockPos homeAnchor,
+            MobSpawnType spawnType,
+            RandomSource random,
+            boolean persistent) {
+        EntityType<? extends AbstractAbyssalShipEntity> type = entityTypeForMember(member);
+        if (type == null) return null;
+        AbstractAbyssalShipEntity ship = type.create(level.getLevel());
+        if (ship == null) return null;
+        ship.moveTo(pos.x, pos.y, pos.z, random.nextFloat() * 360.0F, 0.0F);
+        DifficultyInstance localDiff = level.getCurrentDifficultyAt(BlockPos.containing(pos));
+        ship.finalizeSpawn(level, localDiff, spawnType, null);
+        if (persistent) {
+            ship.setPersistenceRequired();
+        }
+        ResourceLocation chosenSpec = resolveMemberSpec(member, level.getDifficulty(), localDiff, random);
+        if (chosenSpec != null && AbyssalShipSpecCatalog.find(chosenSpec).isPresent()) {
+            ship.applySpec(chosenSpec, true);
+        }
+        if (homeAnchor != null) {
+            ship.setHomeAnchor(homeAnchor);
+        }
+        AbyssalFormationType formation = template.resolveFormation(formationOverride);
+        AbyssalFormationRole role = isFlagship ? AbyssalFormationRole.FLAGSHIP : member.role();
+        ship.assignSquad(squadId, formation, role, slotIndex, template.allowFlagshipHandover(), template.friendlyFireOverride());
+        if (isFlagship) {
+            ship.setFlagship(true);
+        }
+        if (!level.addFreshEntity(ship)) {
+            return null;
+        }
+        if (level instanceof ServerLevel sl && sl.getEntity(ship.getUUID()) == ship) {
+            AbyssalSquadManager.get(sl).registerOrRejoin(ship);
+        }
+        return ship;
+    }
+
+    // 整支编队生成入口（用于 /piranport abyssal fleet spawn、试炼波次与 GameTest）：按阵型初始槽位一次布阵。
+    public static @Nullable FleetSpawnResult spawnFleet(
+            ServerLevelAccessor level,
+            ResourceLocation fleetId,
+            Vec3 origin,
+            @Nullable BlockPos homeAnchor,
+            @Nullable AbyssalFormationType formationOverride,
+            MobSpawnType spawnType) {
+        var opt = AbyssalFleetCatalog.find(fleetId);
+        if (opt.isEmpty()) return null;
+        AbyssalFleetTemplate template = opt.get();
+        int diffId = Math.max(AbyssalFleetMemberSpec.DIFFICULTY_EASY, level.getDifficulty().getId());
+        List<AbyssalFleetMemberSpec> members = template.membersForDifficulty(diffId);
+        if (members.isEmpty()) return null;
+
+        UUID squadId = UUID.randomUUID();
+        AbyssalFormationType formation = template.resolveFormation(formationOverride);
+        int flagshipIdx = selectFlagshipIndex(members);
+        Map<AbyssalFormationRole, Integer> roleTotals = new EnumMap<>(AbyssalFormationRole.class);
+        for (int i = 0; i < members.size(); i++) {
+            if (i == flagshipIdx) continue;
+            AbyssalFormationRole role = members.get(i).role() == AbyssalFormationRole.FLAGSHIP
+                    ? AbyssalFormationRole.MAIN_LINE : members.get(i).role();
+            roleTotals.merge(role, 1, Integer::sum);
+        }
+        Map<AbyssalFormationRole, Integer> roleCounters = new EnumMap<>(AbyssalFormationRole.class);
+        List<AbstractAbyssalShipEntity> spawned = new ArrayList<>(members.size());
+        RandomSource rng = level.getRandom();
+
+        for (int i = 0; i < members.size(); i++) {
+            AbyssalFleetMemberSpec member = members.get(i);
+            boolean isFlag = (i == flagshipIdx);
+            Vec3 pos;
+            if (isFlag) {
+                pos = origin;
+            } else {
+                AbyssalFormationRole role = member.role() == AbyssalFormationRole.FLAGSHIP
+                        ? AbyssalFormationRole.MAIN_LINE : member.role();
+                int rIdx = roleCounters.getOrDefault(role, 0);
+                roleCounters.put(role, rIdx + 1);
+                int rCount = roleTotals.getOrDefault(role, 1);
+                AbyssalFormationGeometry.LocalSlot local =
+                        AbyssalFormationGeometry.computeLocalSlot(formation, role, rIdx, rCount);
+                AbyssalFormationGeometry.Offset2D off = AbyssalFormationGeometry.toWorldOffset(local, 0.0, 1.0);
+                double y = member.role() == AbyssalFormationRole.SUB_FLANK ? origin.y - 3.5 : origin.y;
+                pos = new Vec3(origin.x + off.x(), y, origin.z + off.z());
+            }
+            AbstractAbyssalShipEntity ship = spawnTemplateMemberAt(
+                    level, template, member, i, isFlag, squadId, formation, pos, homeAnchor, spawnType, rng, false);
+            if (ship != null) {
+                spawned.add(ship);
+            }
+        }
+        if (level instanceof ServerLevel sl) {
+            AbyssalFleetSquad squad = AbyssalSquadManager.get(sl).find(squadId);
+            if (squad != null) {
+                squad.refreshIfNeeded(sl, sl.getGameTime());
+            }
+        }
+        return new FleetSpawnResult(squadId, formation, List.copyOf(spawned));
+    }
+
+    public static int selectFlagshipIndex(List<AbyssalFleetMemberSpec> members) {
+        for (int i = 0; i < members.size(); i++) {
+            if (members.get(i).role() == AbyssalFormationRole.FLAGSHIP) return i;
+        }
+        for (int i = 0; i < members.size(); i++) {
+            if (members.get(i).flagshipCandidate()) return i;
+        }
+        for (int i = 0; i < members.size(); i++) {
+            if (members.get(i).role() != AbyssalFormationRole.SUPPORT) return i;
+        }
+        return members.isEmpty() ? -1 : 0;
     }
 
     private static final ResourceLocation DD_ALPHA_I = id("dd_alpha_i");

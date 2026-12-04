@@ -298,6 +298,7 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
     protected void apply(VisualCatalog prepared, ResourceManager resourceManager, ProfilerFiller profiler) {
         this.catalog = prepared;
         this.warnedMissingAssets.clear();
+        ShipgirlSkinResolver.clearCache();
     }
 
     private static <K> void mergeHullSection(JsonObject hulls, String section, Map<K, HullVisualDef> target,

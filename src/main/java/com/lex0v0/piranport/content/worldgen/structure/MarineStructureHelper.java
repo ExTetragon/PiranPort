@@ -54,10 +54,10 @@ public final class MarineStructureHelper {
     private static final Direction[] ALL_DIRECTIONS = Direction.values();
 
     public enum DecayProfile {
-        ANCIENT_RUIN(0.34F, 2, 1, 0, 4),
-        WAR_TORN_SUPPLY(0.22F, 2, 1, 1, 5),
-        ACTIVE_OUTPOST(0.10F, 1, 0, 2, 4),
-        ACTIVE_FORTRESS(0.04F, 0, 0, 2, 2);
+        ANCIENT_RUIN(0.34F, 2, 1, 0, 0),
+        WAR_TORN_SUPPLY(0.22F, 2, 1, 1, 0),
+        ACTIVE_OUTPOST(0.10F, 1, 0, 2, 0),
+        ACTIVE_FORTRESS(0.04F, 0, 0, 2, 0);
 
         public final float edgeNibbleChance;
         public final int roofBreachCount;
@@ -446,28 +446,91 @@ public final class MarineStructureHelper {
                 if (!isPillarAnchorBlock(anchor)) {
                     continue;
                 }
-                int bottomY = baseY;
-                for (int y = baseY - 1; y >= minYLimit; y--) {
-                    cursor.set(x, y, z);
-                    BlockState existing = level.getBlockState(cursor);
-                    if (!isReplaceableWaterOrAir(existing)) {
-                        break;
-                    }
-                    level.setBlock(cursor, chooseUnderwaterPillarBlock(random, era, anchor), Block.UPDATE_CLIENTS);
-                    bottomY = y;
+                extrudePillarColumn(level, chunkBox, cursor, x, baseY, z, minYLimit, anchor, random, era);
+            }
+        }
+    }
+
+    // 海上高脚平台柱基延伸：仅在 deckBox 外缘角柱/分跨边柱（及可选显式石柱）处向下立柱，保持平台正下方水体贯通镂空。
+    public static void extendOffshorePillarsToSeabed(WorldGenLevel level, BoundingBox chunkBox,
+                                                     BoundingBox structBox, BoundingBox deckBox,
+                                                     int baseY, int maxExtend, RandomSource random,
+                                                     PillarEra era, boolean extrudeExplicitPillars) {
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        int minYLimit = Math.max(level.getMinBuildHeight() + 1, baseY - maxExtend);
+        for (int x = Math.max(structBox.minX(), chunkBox.minX()); x <= Math.min(structBox.maxX(), chunkBox.maxX()); x++) {
+            for (int z = Math.max(structBox.minZ(), chunkBox.minZ()); z <= Math.min(structBox.maxZ(), chunkBox.maxZ()); z++) {
+                cursor.set(x, baseY, z);
+                BlockState anchor = level.getBlockState(cursor);
+                if (!isPillarAnchorBlock(anchor)) {
+                    continue;
                 }
-                if (bottomY < baseY) {
-                    for (Direction d : Direction.Plane.HORIZONTAL) {
-                        int sx = x + d.getStepX();
-                        int sz = z + d.getStepZ();
-                        if (!chunkBox.isInside(sx, bottomY, sz)) continue;
-                        BlockPos footPos = new BlockPos(sx, bottomY, sz);
-                        if (isReplaceableWaterOrAir(level.getBlockState(footPos))
-                                && !isReplaceableWaterOrAir(level.getBlockState(footPos.below()))
-                                && random.nextFloat() < 0.42F) {
-                            level.setBlock(footPos, chooseSkirtBlock(random, era), Block.UPDATE_CLIENTS);
-                        }
-                    }
+                boolean explicitPillar = extrudeExplicitPillars && anchor.is(ModBlocks.ABYSSAL_STONE_PILLAR.get());
+                if (!explicitPillar && !isOffshoreStiltColumn(x, z, deckBox)) {
+                    continue;
+                }
+                extrudePillarColumn(level, chunkBox, cursor, x, baseY, z, minYLimit, anchor, random, era);
+            }
+        }
+    }
+
+    public static boolean isOffshoreStiltColumn(int x, int z, BoundingBox deckBox) {
+        if (x < deckBox.minX() || x > deckBox.maxX() || z < deckBox.minZ() || z > deckBox.maxZ()) {
+            return false;
+        }
+        int spanX = deckBox.getXSpan();
+        int spanZ = deckBox.getZSpan();
+        int thickX = spanX >= 6 ? 2 : 1;
+        int thickZ = spanZ >= 6 ? 2 : 1;
+        boolean onXEdge = (x < deckBox.minX() + thickX) || (x > deckBox.maxX() - thickX);
+        boolean onZEdge = (z < deckBox.minZ() + thickZ) || (z > deckBox.maxZ() - thickZ);
+        if (!onXEdge && !onZEdge) {
+            return false;
+        }
+        return (onXEdge && isOnStiltStation(z, deckBox.minZ(), deckBox.maxZ(), thickZ))
+                || (onZEdge && isOnStiltStation(x, deckBox.minX(), deckBox.maxX(), thickX));
+    }
+
+    private static boolean isOnStiltStation(int coord, int min, int max, int thick) {
+        if (coord < min || coord > max) return false;
+        int span = max - min + 1;
+        if (span <= thick * 2 + 1) {
+            return coord < min + thick || coord > max - thick;
+        }
+        int usable = span - thick;
+        int segments = Math.max(1, (int) Math.round(usable / 8.0));
+        for (int i = 0; i <= segments; i++) {
+            int start = min + (int) Math.round(i * (double) usable / segments);
+            if (coord >= start && coord < start + thick) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static void extrudePillarColumn(WorldGenLevel level, BoundingBox chunkBox,
+                                            BlockPos.MutableBlockPos cursor, int x, int baseY, int z,
+                                            int minYLimit, BlockState anchor, RandomSource random, PillarEra era) {
+        int bottomY = baseY;
+        for (int y = baseY - 1; y >= minYLimit; y--) {
+            cursor.set(x, y, z);
+            BlockState existing = level.getBlockState(cursor);
+            if (!isReplaceableWaterOrAir(existing)) {
+                break;
+            }
+            level.setBlock(cursor, chooseUnderwaterPillarBlock(random, era, anchor), Block.UPDATE_CLIENTS);
+            bottomY = y;
+        }
+        if (bottomY < baseY) {
+            for (Direction d : Direction.Plane.HORIZONTAL) {
+                int sx = x + d.getStepX();
+                int sz = z + d.getStepZ();
+                if (!chunkBox.isInside(sx, bottomY, sz)) continue;
+                BlockPos footPos = new BlockPos(sx, bottomY, sz);
+                if (isReplaceableWaterOrAir(level.getBlockState(footPos))
+                        && !isReplaceableWaterOrAir(level.getBlockState(footPos.below()))
+                        && random.nextFloat() < 0.42F) {
+                    level.setBlock(footPos, chooseSkirtBlock(random, era), Block.UPDATE_CLIENTS);
                 }
             }
         }

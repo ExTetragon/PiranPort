@@ -6,6 +6,9 @@
     "BiomeSourceMixin",
     "MultiNoiseBiomeSourceMixin"
   ],
+  "client": [
+    "client.AbstractClientPlayerSkinMixin"
+  ],
   "injectors": {
     "defaultRequire": 1
   }

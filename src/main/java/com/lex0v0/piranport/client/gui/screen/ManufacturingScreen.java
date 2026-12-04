@@ -437,7 +437,11 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
         }
         if (confirmation != null) { if (!confirm.mouseClicked(x, y, button)) back.mouseClicked(x, y, button); return true; }
         if ((button == 0 || button == 1) && inside(x, y, 29 + layout.offset() / 2, 164, 14, 54) && !menu.getCarried().isEmpty()) {
-            CompoundTag data = new CompoundTag(); data.putBoolean("Inject", button == 0); action(3, data); return true;
+            CompoundTag data = new CompoundTag();
+            data.putBoolean("Inject", button == 0);
+            data.putBoolean("FillAll", button == 0 && Screen.hasShiftDown());
+            action(3, data);
+            return true;
         }
         if (cargoPanel.handleMouseClicked(x, y, button, leftPos, topPos, menu, null, this::action)) {
             return true;

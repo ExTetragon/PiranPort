@@ -19,9 +19,9 @@
     "texture": "piranport:textures/abyssal/bb_tier2.png"
   },
   "hull": {
-    "max_health": 560.0,
-    "armor": 26.0,
-    "armor_toughness": 8.0,
+    "max_health": 260.0,
+    "armor": 16.0,
+    "armor_toughness": 4.0,
     "knockback_resistance": 0.95,
     "cruise_speed": 0.08,
     "sight_range": 64.0

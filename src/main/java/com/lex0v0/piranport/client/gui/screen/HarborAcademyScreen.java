@@ -4,6 +4,7 @@ import com.lex0v0.piranport.client.ClientRiggingCache;
 import com.lex0v0.piranport.client.gui.theme.NavalGuiTheme;
 import com.lex0v0.piranport.client.gui.theme.NavalWindowStyle;
 import com.lex0v0.piranport.client.render.npc.ClientNpcPreviewCache;
+import com.lex0v0.piranport.client.render.rigging.ShipgirlSkinResolver;
 import com.lex0v0.piranport.content.item.AmmunitionItem;
 import com.lex0v0.piranport.content.item.rigging.RiggingCoreRules;
 import com.lex0v0.piranport.content.menu.HarborAcademyMenu;
@@ -89,8 +90,17 @@ public final class HarborAcademyScreen extends AbstractHarborScreen<HarborAcadem
                     ? Component.translatable(shipDef.translationKey())
                     : Component.translatable("item.piranport.rigging_core");
             int nameColor = shipDef != null ? (0xFF000000 | shipDef.tier().colorRgb()) : COLOR_CYAN;
-            g.drawString(font, font.plainSubstrByWidth(shipName.getString(), LEFT_W - 12),
-                    x + LEFT_X + 6, infoY + 4, nameColor, false);
+            ResourceLocation coreSkin = self.shipId().map(ShipgirlSkinResolver::resolveShipSkin).orElse(null);
+            int nameX = x + LEFT_X + 6;
+            int nameMaxW = LEFT_W - 12;
+            if (coreSkin != null) {
+                g.fill(x + LEFT_X + 5, infoY + 2, x + LEFT_X + 17, infoY + 14, 0xFF1F4258);
+                ShipgirlSkinResolver.drawShipFace(g, coreSkin, x + LEFT_X + 6, infoY + 3, 10, 1.0F);
+                nameX = x + LEFT_X + 19;
+                nameMaxW = LEFT_W - 25;
+            }
+            g.drawString(font, font.plainSubstrByWidth(shipName.getString(), nameMaxW),
+                    nameX, infoY + 4, nameColor, false);
 
             int prof = self.proficiency();
             int pTier = CoreTacticMath.proficiencyTier(prof);

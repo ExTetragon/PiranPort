@@ -1,0 +1,14 @@
+{
+  "id": "piranport:base_vanguard_abreast",
+  "formation": "LINE_ABREAST",
+  "allow_flagship_handover": false,
+  "friendly_fire_override": "INHERIT",
+  "members": [
+    { "role": "FLAGSHIP",  "hull": "LIGHT_CRUISER", "garrison_site": "BASE", "flagship_candidate": true, "required": true, "min_difficulty": "EASY" },
+    { "role": "SCREEN",    "hull": "DESTROYER",     "garrison_site": "BASE", "required": true,  "min_difficulty": "EASY" },
+    { "role": "SCREEN",    "hull": "DESTROYER",     "garrison_site": "BASE", "required": true,  "min_difficulty": "EASY" },
+    { "role": "SUB_FLANK", "hull": "SUBMARINE",     "garrison_site": "BASE", "required": true,  "min_difficulty": "EASY" },
+    { "role": "SUB_FLANK", "hull": "SUBMARINE",     "garrison_site": "BASE", "required": false, "min_difficulty": "NORMAL" },
+    { "role": "SCREEN",    "hull": "LIGHT_CRUISER", "garrison_site": "BASE", "required": false, "min_difficulty": "HARD" }
+  ]
+}

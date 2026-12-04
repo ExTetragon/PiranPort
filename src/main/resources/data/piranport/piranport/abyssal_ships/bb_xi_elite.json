@@ -21,9 +21,9 @@
     "texture": "piranport:textures/abyssal/bb_elite.png"
   },
   "hull": {
-    "max_health": 880.0,
-    "armor": 32.0,
-    "armor_toughness": 12.0,
+    "max_health": 420.0,
+    "armor": 20.0,
+    "armor_toughness": 6.0,
     "knockback_resistance": 1.0,
     "cruise_speed": 0.09,
     "sight_range": 76.0

@@ -6,6 +6,8 @@ import com.lex0v0.piranport.content.entity.npc.PortSecretaryEntity;
 import com.lex0v0.piranport.content.entity.npc.PortVictoryEntity;
 import com.lex0v0.piranport.content.entity.npc.PortYubariEntity;
 import com.lex0v0.piranport.registry.ModEntityTypes;
+import java.util.HashMap;
+import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.resources.ResourceLocation;
@@ -19,6 +21,7 @@ public final class ClientNpcPreviewCache {
     private static @Nullable PortSecretaryEntity secretary;
     private static @Nullable PortCanteenChefEntity chef;
     private static @Nullable PortVictoryEntity victory;
+    private static final Map<ResourceLocation, PortSecretaryEntity> SHIP_PREVIEWS = new HashMap<>();
 
     private ClientNpcPreviewCache() {}
 
@@ -29,6 +32,7 @@ public final class ClientNpcPreviewCache {
         secretary = null;
         chef = null;
         victory = null;
+        SHIP_PREVIEWS.clear();
     }
 
     private static @Nullable ClientLevel ensureLevel() {
@@ -69,6 +73,19 @@ public final class ClientNpcPreviewCache {
             secretary.setShipId(shipId);
         }
         return secretary;
+    }
+
+    public static @Nullable PortSecretaryEntity shipPreview(@Nullable ResourceLocation shipId) {
+        if (shipId == null) return null;
+        ClientLevel level = ensureLevel();
+        if (level == null) return null;
+        return SHIP_PREVIEWS.computeIfAbsent(shipId, id -> {
+            PortSecretaryEntity preview = ModEntityTypes.PORT_SECRETARY.get().create(level);
+            if (preview != null) {
+                preview.setShipId(id);
+            }
+            return preview;
+        });
     }
 
     public static @Nullable PortCanteenChefEntity chef(String cuisineId) {

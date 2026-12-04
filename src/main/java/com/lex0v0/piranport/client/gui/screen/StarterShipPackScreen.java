@@ -2,6 +2,8 @@ package com.lex0v0.piranport.client.gui.screen;
 
 import com.lex0v0.piranport.client.gui.theme.NavalGuiTheme;
 import com.lex0v0.piranport.client.gui.theme.NavalWindowStyle;
+import com.lex0v0.piranport.client.render.npc.ClientNpcPreviewCache;
+import com.lex0v0.piranport.client.render.rigging.ShipgirlSkinResolver;
 import com.lex0v0.piranport.content.item.rigging.RiggingCoreRules;
 import com.lex0v0.piranport.content.menu.StarterShipPackMenu;
 import com.lex0v0.piranport.domain.npc.NpcCatalog;
@@ -13,8 +15,10 @@ import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 
@@ -67,24 +71,36 @@ public final class StarterShipPackScreen extends AbstractContainerScreen<Starter
             boolean hovered = inRect(mouseX, mouseY, cx, cardY, cardW, cardH);
 
             NavalGuiTheme.drawListRow(g, style, cx, cardY, cardW, cardH, opt.enabled(), selected && opt.enabled(), hovered);
-            // 卡片上部内嵌船坞风格战术网格小预览框
-            NavalGuiTheme.drawPreviewPanel(g, style, cx + 6, cardY + 6, cardW - 12, 34);
+            // 卡片上部内嵌船坞风格战术网格小预览框：已开放且有皮肤的初始舰渲染 3D 舰娘，未开放槽位维持核心图标。
+            int px = cx + 5;
+            int py = cardY + 4;
+            int pw = cardW - 10;
+            int ph = 48;
+            NavalGuiTheme.drawPreviewPanel(g, style, px, py, pw, ph);
 
-            ItemStack icon = ShipDefinitions.byId(opt.shipId()) != null
-                    ? RiggingCoreRules.create(opt.shipId())
-                    : new ItemStack(ModItems.RIGGING_CORE.get());
-            g.renderItem(icon, cx + (cardW - 16) / 2, cardY + 15);
+            LivingEntity previewEntity = opt.enabled() && ShipgirlSkinResolver.resolveShipSkin(opt.shipId()) != null
+                    ? ClientNpcPreviewCache.shipPreview(opt.shipId())
+                    : null;
+            if (previewEntity != null) {
+                InventoryScreen.renderEntityInInventoryFollowsMouse(
+                        g, px + 1, py + 1, px + pw - 1, py + ph - 1, 20, 0.0625F, mouseX, mouseY, previewEntity);
+            } else {
+                ItemStack icon = ShipDefinitions.byId(opt.shipId()) != null
+                        ? RiggingCoreRules.create(opt.shipId())
+                        : new ItemStack(ModItems.RIGGING_CORE.get());
+                g.renderItem(icon, cx + (cardW - 16) / 2, py + (ph - 16) / 2);
+            }
 
             Component name = Component.translatable(opt.displayNameKey());
             String nameStr = font.plainSubstrByWidth(name.getString(), cardW - 6);
-            g.drawString(font, nameStr, cx + (cardW - font.width(nameStr)) / 2, cardY + 46,
+            g.drawString(font, nameStr, cx + (cardW - font.width(nameStr)) / 2, cardY + 56,
                     opt.enabled() ? NavalGuiTheme.TEXT_MAIN : NavalGuiTheme.TEXT_MUTED, false);
 
             Component status = opt.enabled()
                     ? Component.translatable("gui.piranport.starter_pack.ready")
                     : Component.translatable("gui.piranport.starter_pack.soon");
             String stStr = font.plainSubstrByWidth(status.getString(), cardW - 6);
-            g.drawString(font, stStr, cx + (cardW - font.width(stStr)) / 2, cardY + 68,
+            g.drawString(font, stStr, cx + (cardW - font.width(stStr)) / 2, cardY + 72,
                     opt.enabled() ? NavalGuiTheme.ACCENT_CYAN : 0xFF6F879A, false);
         }
 

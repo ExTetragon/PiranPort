@@ -4,6 +4,7 @@ import com.lex0v0.piranport.content.entity.combat.DepthChargeEntity;
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipDoctrine;
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpec;
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpecCatalog;
+import com.lex0v0.piranport.domain.abyssal.AbyssalSquadState;
 import com.lex0v0.piranport.domain.combat.UnderwaterStealthPolicy;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -66,6 +67,16 @@ public final class AbyssalSubmarineEntity extends AbstractAbyssalShipEntity {
         }
     }
 
+    @Override
+    protected void onSquadShaken() {
+        weaponRuntime.onSquadShaken(this);
+    }
+
+    @Override
+    public boolean receiveSquadLogisticsBoost(float cooldownTrimRatio) {
+        return weaponRuntime.applyLogisticsCooldownTrim(cooldownTrimRatio);
+    }
+
     public static AttributeSupplier.Builder createAttributes() {
         return createShipAttributes(AbyssalShipSpec.ABYSSAL_SUBMARINE, 0.50);
     }
@@ -119,6 +130,7 @@ public final class AbyssalSubmarineEntity extends AbstractAbyssalShipEntity {
         weaponRuntime.tickPassiveCooldowns(sl);
 
         AbyssalShipSpec spec = activeSpec();
+        AbyssalFleetSquad squad = activeSquad(sl);
         boolean hasSonar = canDetectSubmergedStealth();
         LivingEntity previous = getTarget();
         boolean keepPrev = previous != null && isValidCombatTarget(sl, previous, spec.sightRange(), false, false, null, true, hasSonar);
@@ -144,9 +156,19 @@ public final class AbyssalSubmarineEntity extends AbstractAbyssalShipEntity {
             lastTargetPos = null;
             targetVelocity = Vec3.ZERO;
             weaponRuntime.resetCombatCycles(this);
-            driveSubmergedPatrol(spec);
+            if (squad != null && squad.state() == AbyssalSquadState.ACTIVE && !getUUID().equals(squad.activeFlagshipUuid()) && isInWater()) {
+                AbyssalDoctrineSteering.SteeringResult idle = AbyssalDoctrineSteering.computeIdleSquadDrive(sl, this, squad, spec, true);
+                if (Math.abs(idle.vx()) > 1.0E-5 || Math.abs(idle.vz()) > 1.0E-5) {
+                    setSurfaceDrive(idle.vx(), idle.vz());
+                } else {
+                    clearSurfaceDrive();
+                }
+            } else {
+                driveSubmergedPatrol(spec);
+            }
             return;
         }
+        reportDirectContactToSquad(sl, target);
         if (target != combatTarget) {
             lastTargetPos = null;
             targetVelocity = Vec3.ZERO;
@@ -161,7 +183,7 @@ public final class AbyssalSubmarineEntity extends AbstractAbyssalShipEntity {
         setTurretYawDeg(Mth.approachDegrees(turretYawDeg(), yaw, 14.0F));
         setYHeadRot(Mth.approachDegrees(getYHeadRot(), yaw, 14.0F));
 
-        driveSubmergedEngage(spec, dx, dz, horizDist);
+        driveSubmergedEngage(sl, spec, dx, dz, horizDist, squad);
         boolean fired = weaponRuntime.tickTorpedoTube(
                 sl, this, target, targetVelocity, spec.weapons().torpedoTube(), true, position().add(0.0, 0.9, 0.0));
         if (fired) {
@@ -210,7 +232,8 @@ public final class AbyssalSubmarineEntity extends AbstractAbyssalShipEntity {
         setSurfaceDrive((dirX / len) * spec.cruiseSpeed() * 0.55, (dirZ / len) * spec.cruiseSpeed() * 0.55);
     }
 
-    private void driveSubmergedEngage(AbyssalShipSpec spec, double dx, double dz, double dist) {
+    private void driveSubmergedEngage(ServerLevel sl, AbyssalShipSpec spec, double dx, double dz, double dist,
+                                      @Nullable AbyssalFleetSquad squad) {
         if (!isInWater() || dist < 0.5) return;
         if (--strafeFlipCooldown <= 0) {
             strafeRight = !strafeRight;
@@ -234,12 +257,21 @@ public final class AbyssalSubmarineEntity extends AbstractAbyssalShipEntity {
         double dirX = tx * 0.70 + rx * radial;
         double dirZ = tz * 0.70 + rz * radial;
         double len = Math.hypot(dirX, dirZ);
-        if (len < 1.0E-4 || !hasClearSubmergedAhead(dirX / len, dirZ / len, 2.2)) {
-            strafeRight = !strafeRight;
+        if (len < 1.0E-4) {
             clearSurfaceDrive();
             return;
         }
-        setSurfaceDrive((dirX / len) * speed, (dirZ / len) * speed);
+        double formScale = evadeDiveTicksRemaining > 0 ? 0.0 : 0.70;
+        AbyssalDoctrineSteering.SteeringResult res = AbyssalDoctrineSteering.blendWithSquad(
+                sl, this, squad, dirX / len, dirZ / len, speed, formScale, true);
+        if (res.flipStrafe()) {
+            strafeRight = !strafeRight;
+        }
+        if (Math.abs(res.vx()) > 1.0E-5 || Math.abs(res.vz()) > 1.0E-5) {
+            setSurfaceDrive(res.vx(), res.vz());
+        } else {
+            clearSurfaceDrive();
+        }
     }
 
     @Override

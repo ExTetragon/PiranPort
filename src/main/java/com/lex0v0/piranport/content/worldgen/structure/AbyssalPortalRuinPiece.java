@@ -119,9 +119,10 @@ public final class AbyssalPortalRuinPiece extends TemplateStructurePiece {
             MarineStructureHelper.fillSubmergedFoundation(level, chunkBox, structBox, structBox.minY(), 4,
                     MarineStructureHelper.pieceRandom(worldSeed, structBox, 0xA1L), MarineStructureHelper.PillarEra.ANCIENT_STONE);
         } else {
-            MarineStructureHelper.extendSupportPillarsToSeabed(level, chunkBox, structBox, structBox.minY(),
+            BoundingBox deckBox = computeSurfaceDeckBox(structBox);
+            MarineStructureHelper.extendOffshorePillarsToSeabed(level, chunkBox, structBox, deckBox, structBox.minY(),
                     MarineStructureHelper.MAX_PILLAR_EXTEND, MarineStructureHelper.pieceRandom(worldSeed, structBox, 0xA2L),
-                    MarineStructureHelper.PillarEra.ANCIENT_STONE);
+                    MarineStructureHelper.PillarEra.ANCIENT_STONE, true);
             MarineStructureHelper.clearOverheadIce(level, chunkBox, structBox, seaLevel);
             MarineStructureHelper.applyTieredStructuralDecay(level, chunkBox, structBox, seaLevel,
                     worldSeed, MarineStructureHelper.DecayProfile.ANCIENT_RUIN, Set.of());
@@ -130,12 +131,6 @@ public final class AbyssalPortalRuinPiece extends TemplateStructurePiece {
         // 6. 群系变体（温暖海域砂岩基座与可疑沙子 / 冰冻薄雪浮冰）
         MarineStructureHelper.applyBiomeAdaptation(level, chunkBox, structBox, seaLevel, worldSeed,
                 MarineStructureHelper.BiomeThemeKind.PORTAL_RUIN, Set.of());
-
-        // 7. 避让外围漂浮残骸
-        if (!submerged) {
-            MarineStructureHelper.scatterFloatingDebris(level, chunkBox, structBox, structBox, seaLevel,
-                    worldSeed, MarineStructureHelper.DecayProfile.ANCIENT_RUIN.debrisClusterAttempts, Set.of());
-        }
 
         // 片级确定性随机轻微裂化多余门框（全片最多 1 块，严格保证 3–6 块产出节奏）
         RandomSource crackRng = MarineStructureHelper.pieceRandom(worldSeed, structBox, 0x99A1L);
@@ -163,5 +158,18 @@ public final class AbyssalPortalRuinPiece extends TemplateStructurePiece {
         // 8. 战利品箱与沉没变体考古方块绑定（并保证可疑沙砾/沙子底部垫实防坠落）
         MarineStructureHelper.bindStructureContainers(
                 level, chunkBox, structBox, random, worldSeed, PORTAL_RUIN_LOOT, 0, 0, ARCHAEOLOGY_LOOT);
+    }
+
+    private BoundingBox computeSurfaceDeckBox(BoundingBox fallbackBox) {
+        var size = this.template.getSize();
+        if (size.getX() < 12 || size.getZ() < 8) {
+            return fallbackBox;
+        }
+        // 水面三套模板（surface_arch/surface_pier/surface_pillar）主甲板均位于局部 x[3..11], z[6..sizeZ-2]。
+        BlockPos c1 = StructureTemplate.calculateRelativePosition(this.placeSettings, new BlockPos(3, 0, 6))
+                .offset(this.templatePosition);
+        BlockPos c2 = StructureTemplate.calculateRelativePosition(this.placeSettings, new BlockPos(11, 0, size.getZ() - 2))
+                .offset(this.templatePosition);
+        return BoundingBox.fromCorners(c1, c2);
     }
 }

@@ -1,0 +1,16 @@
+{
+  "id": "piranport:outpost_patrol_double",
+  "formation": "DOUBLE_LINE",
+  "allow_flagship_handover": false,
+  "friendly_fire_override": "INHERIT",
+  "members": [
+    { "role": "FLAGSHIP",  "hull": "BATTLECRUISER", "garrison_site": "OUTPOST", "flagship_candidate": true, "required": true, "min_difficulty": "EASY" },
+    { "role": "SCREEN",    "hull": "DESTROYER",     "garrison_site": "OUTPOST", "required": true,  "min_difficulty": "EASY" },
+    { "role": "SCREEN",    "hull": "DESTROYER",     "garrison_site": "OUTPOST", "required": true,  "min_difficulty": "EASY" },
+    { "role": "MAIN_LINE", "hull": "LIGHT_CRUISER", "garrison_site": "OUTPOST", "required": true,  "min_difficulty": "EASY" },
+    { "role": "MAIN_LINE", "hull": "HEAVY_CRUISER", "garrison_site": "OUTPOST", "required": true,  "min_difficulty": "EASY" },
+    { "role": "CARRIER",   "hull": "LIGHT_CARRIER", "garrison_site": "OUTPOST", "required": false, "min_difficulty": "NORMAL" },
+    { "role": "SCREEN",    "hull": "LIGHT_CRUISER", "garrison_site": "OUTPOST", "required": false, "min_difficulty": "HARD" },
+    { "role": "CARRIER",   "hull": "LIGHT_CARRIER", "garrison_site": "OUTPOST", "required": false, "min_difficulty": "HARD" }
+  ]
+}

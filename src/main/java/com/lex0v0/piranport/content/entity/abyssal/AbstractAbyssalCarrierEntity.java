@@ -3,6 +3,7 @@ package com.lex0v0.piranport.content.entity.abyssal;
 import com.lex0v0.piranport.content.entity.combat.NavalAircraftEntity;
 import com.lex0v0.piranport.domain.abyssal.AbyssalAirWingProfile;
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpec;
+import com.lex0v0.piranport.domain.abyssal.AbyssalSquadState;
 import com.lex0v0.piranport.domain.abyssal.AbyssalWeaponLoadout;
 import com.lex0v0.piranport.domain.combat.AircraftRole;
 import com.lex0v0.piranport.domain.combat.UnderwaterStealthPolicy;
@@ -99,6 +100,22 @@ public abstract class AbstractAbyssalCarrierEntity extends AbstractAbyssalShipEn
     }
 
     @Override
+    protected void onSquadShaken() {
+        if (launchTelegraphTicks > 0) {
+            launchTelegraphTicks = 0;
+            waveCooldownTicks = Math.max(waveCooldownTicks, 25);
+            setChargingSalvo(false);
+        }
+        weaponRuntime.onSquadShaken(this);
+    }
+
+    @Override
+    public boolean receiveSquadLogisticsBoost(float cooldownTrimRatio) {
+        // 严格对齐方案：补给舰仅维护主炮/鱼雷冷却，不缩短航母舰载机出击波次冷却。
+        return weaponRuntime.applyLogisticsCooldownTrim(cooldownTrimRatio);
+    }
+
+    @Override
     public void onMissionAircraftEnded(UUID aircraftUuid, NavalAircraftEntity.TerminationCause cause) {
         if (activeMissionAircraftUuids.remove(aircraftUuid)) {
             int fullInterval = launchIntervalTicks(activeSpec());
@@ -162,6 +179,7 @@ public abstract class AbstractAbyssalCarrierEntity extends AbstractAbyssalShipEn
 
         syncSpecIfCatalogChanged();
         AbyssalShipSpec spec = activeSpec();
+        AbyssalFleetSquad squad = activeSquad(sl);
         weaponRuntime.tickPassiveCooldowns(sl);
 
         Iterator<UUID> it = activeMissionAircraftUuids.iterator();
@@ -181,21 +199,33 @@ public abstract class AbstractAbyssalCarrierEntity extends AbstractAbyssalShipEn
         weaponRuntime.tickAntiAirMissile(sl, this, spec.weapons().missilePod(), aaOrigin);
         weaponRuntime.tickAntiAirSecondary(sl, this, spec.weapons().secondaryAa(), aaOrigin);
 
-        validateOrRescanTarget(sl, spec);
+        validateOrRescanTarget(sl, spec, squad);
         setTarget(combatTarget);
         if (combatTarget == null) {
             clearAllMissionAircraft();
-            if (homeAnchor != null && isSurfaceFloating()) {
-                double dx = homeAnchor.getX() + 0.5 - getX();
-                double dz = homeAnchor.getZ() + 0.5 - getZ();
-                double dist = Math.hypot(dx, dz);
-                if (dist > homeReturnRadius()) {
-                    setSurfaceDrive((dx / dist) * spec.cruiseSpeed() * 0.70, (dz / dist) * spec.cruiseSpeed() * 0.70);
-                } else {
-                    clearSurfaceDrive();
+            if (isSurfaceFloating()) {
+                if (squad != null && squad.state() == AbyssalSquadState.ACTIVE && !getUUID().equals(squad.activeFlagshipUuid())) {
+                    AbyssalDoctrineSteering.SteeringResult idle = AbyssalDoctrineSteering.computeIdleSquadDrive(sl, this, squad, spec, false);
+                    if (Math.abs(idle.vx()) > 1.0E-5 || Math.abs(idle.vz()) > 1.0E-5) {
+                        setSurfaceDrive(idle.vx(), idle.vz());
+                    } else {
+                        clearSurfaceDrive();
+                    }
+                } else if (homeAnchor != null) {
+                    double dx = homeAnchor.getX() + 0.5 - getX();
+                    double dz = homeAnchor.getZ() + 0.5 - getZ();
+                    double dist = Math.hypot(dx, dz);
+                    if (dist > homeReturnRadius()) {
+                        setSurfaceDrive((dx / dist) * spec.cruiseSpeed() * 0.70, (dz / dist) * spec.cruiseSpeed() * 0.70);
+                    } else {
+                        clearSurfaceDrive();
+                    }
                 }
             }
             return;
+        }
+        if (isValidCombatTarget(sl, combatTarget, spec.sightRange(), false, false, null, false, canDetectSubmergedStealth())) {
+            reportDirectContactToSquad(sl, combatTarget);
         }
 
         Vec3 toTarget = combatTarget.position().subtract(position());
@@ -205,7 +235,7 @@ public abstract class AbstractAbyssalCarrierEntity extends AbstractAbyssalShipEn
         this.yBodyRot = getYRot();
         this.yHeadRot = getYRot();
 
-        steerCarrierPosition(spec, toTarget, horizDist);
+        steerCarrierPosition(sl, spec, toTarget, horizDist, squad);
 
         // 护航反潜轻母（如 Ο 级）对逼近水下潜艇投掷反潜深弹。
         weaponRuntime.tickDepthCharge(sl, this, combatTarget, Vec3.ZERO, spec.weapons().aswSuite());
@@ -240,7 +270,7 @@ public abstract class AbstractAbyssalCarrierEntity extends AbstractAbyssalShipEn
                     launchMissionWave(sl, spec, airWing, maxWaves);
                     setChargingSalvo(false);
                 }
-            } else if (horizDist <= spec.sightRange()) {
+            } else if (horizDist <= spec.sightRange() * (squad != null && squad.state() == AbyssalSquadState.ACTIVE ? squad.sharedContactRangeMultiplier() : 1.0)) {
                 int tele = airWing.telegraphTicks();
                 if (tele <= 0) {
                     launchMissionWave(sl, spec, airWing, maxWaves);
@@ -257,10 +287,11 @@ public abstract class AbstractAbyssalCarrierEntity extends AbstractAbyssalShipEn
         }
     }
 
-    private void validateOrRescanTarget(ServerLevel sl, AbyssalShipSpec spec) {
+    private void validateOrRescanTarget(ServerLevel sl, AbyssalShipSpec spec, @Nullable AbyssalFleetSquad squad) {
         boolean hasSonar = canDetectSubmergedStealth();
+        double relayMult = (squad != null && squad.state() == AbyssalSquadState.ACTIVE) ? squad.sharedContactRangeMultiplier() : 1.0;
         if (combatTarget != null) {
-            double leash = spec.sightRange() + targetLeashExtra();
+            double leash = spec.sightRange() * relayMult + targetLeashExtra();
             boolean valid = isValidCombatTarget(sl, combatTarget, leash, false, false, null, false, hasSonar, false);
             if (valid && combatTarget instanceof ServerPlayer sp && RiggingTransformRules.isSubmarineStealthed(sp)) {
                 double maxStealth = effectiveStealthDetectionRange(spec.sightRange(), hasSonar);
@@ -295,9 +326,17 @@ public abstract class AbstractAbyssalCarrierEntity extends AbstractAbyssalShipEn
         if (combatTarget != null) return;
 
         combatTarget = findBestCombatTarget(sl, spec.sightRange(), false, false, null, false, hasSonar);
+        if (combatTarget == null && squad != null && squad.state() == AbyssalSquadState.ACTIVE) {
+            double relayRange = spec.sightRange() * squad.sharedContactRangeMultiplier();
+            AbyssalFleetSquad.SharedContact shared = squad.findNearestContact(sl.getGameTime(), position(), relayRange, false);
+            if (shared != null && sl.getEntity(shared.targetUuid()) instanceof LivingEntity sharedLiving
+                    && isValidCombatTarget(sl, sharedLiving, relayRange, false, false, null, false, true, false)) {
+                combatTarget = sharedLiving;
+            }
+        }
     }
 
-    private void steerCarrierPosition(AbyssalShipSpec spec, Vec3 toTarget, double horizDist) {
+    private void steerCarrierPosition(ServerLevel sl, AbyssalShipSpec spec, Vec3 toTarget, double horizDist, @Nullable AbyssalFleetSquad squad) {
         if (!isSurfaceFloating() && !isInWater()) return;
         Vec3 forward = horizDist > 1.0E-4
                 ? new Vec3(toTarget.x / horizDist, 0.0, toTarget.z / horizDist)
@@ -321,9 +360,20 @@ public abstract class AbstractAbyssalCarrierEntity extends AbstractAbyssalShipEn
             desired = right.scale(strafeRight ? 0.45 : -0.45);
         }
         if (desired.lengthSqr() > 1.0E-4) {
-            Vec3 move = desired.normalize().scale(spec.cruiseSpeed());
-            Vec3 cur = getDeltaMovement();
-            setDeltaMovement(Mth.lerp(0.25, cur.x, move.x), cur.y, Mth.lerp(0.25, cur.z, move.z));
+            Vec3 norm = desired.normalize();
+            if (squad != null && squad.state() == AbyssalSquadState.ACTIVE) {
+                AbyssalDoctrineSteering.SteeringResult blended = AbyssalDoctrineSteering.blendWithSquad(
+                        sl, this, squad, norm.x, norm.z, spec.cruiseSpeed(), 1.0, false);
+                if (Math.abs(blended.vx()) > 1.0E-5 || Math.abs(blended.vz()) > 1.0E-5) {
+                    setSurfaceDrive(blended.vx(), blended.vz());
+                } else {
+                    clearSurfaceDrive();
+                }
+            } else {
+                Vec3 move = norm.scale(spec.cruiseSpeed());
+                Vec3 cur = getDeltaMovement();
+                setDeltaMovement(Mth.lerp(0.25, cur.x, move.x), cur.y, Mth.lerp(0.25, cur.z, move.z));
+            }
         }
     }
 
@@ -338,6 +388,12 @@ public abstract class AbstractAbyssalCarrierEntity extends AbstractAbyssalShipEn
         NavalAircraftEntity plane = NavalAircraftEntity.createAbyssalMissionAircraft(sl, this, profile, combatTarget);
         if (sl.addFreshEntity(plane)) {
             activeMissionAircraftUuids.add(plane.getUUID());
+            if (role.isAttackWave()) {
+                AbyssalFleetSquad squad = activeSquad(sl);
+                if (squad != null && squad.state() == AbyssalSquadState.ACTIVE) {
+                    squad.reportPressureWave(sl.getGameTime());
+                }
+            }
             if (maxWaves > 1) {
                 int stagger = airWing.staggerCooldownTicks() > 0 ? airWing.staggerCooldownTicks() : 45;
                 waveCooldownTicks = activeMissionAircraftUuids.size() < maxWaves ? stagger : airWing.launchCooldownTicks();

@@ -19,9 +19,9 @@
     "texture": "piranport:textures/abyssal/ao_tier2.png"
   },
   "hull": {
-    "max_health": 140.0,
-    "armor": 8.0,
-    "armor_toughness": 1.0,
+    "max_health": 55.0,
+    "armor": 4.0,
+    "armor_toughness": 0.0,
     "knockback_resistance": 0.35,
     "cruise_speed": 0.115,
     "sight_range": 40.0
