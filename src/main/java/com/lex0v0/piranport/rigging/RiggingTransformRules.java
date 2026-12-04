@@ -352,10 +352,10 @@ public final class RiggingTransformRules {
 
         long now = PlayerRiggingRules.overworldGameTime(player);
 
-        // 对比当前生效属性、韧性与超重档位，避免菜单提前读取摘要吞掉预热到期或损坏更新信号。
+        // 对比当前生效属性、韧性与超重档位（含不沉传奇轻度超重豁免），避免菜单提前读取摘要吞掉预热到期或损坏更新信号。
         RiggingStatsSnapshot snapshot = data.effectiveSnapshot(now);
         var effectiveStats = snapshot.effectiveStats();
-        var overweight = snapshot.fitReport().overweightLevel();
+        var overweight = CoreTacticRuntime.effectiveOverweight(player, snapshot.fitReport().overweightLevel());
         if (!Objects.equals(effectiveStats, data.appliedAttributeStats())
                 || Double.compare(snapshot.armorToughnessBonus(), data.appliedToughnessBonus()) != 0
                 || overweight != data.appliedOverweightLevel()) {
@@ -363,7 +363,7 @@ public final class RiggingTransformRules {
             PlayerRiggingNetworking.syncSelfImmediate(player);
         }
 
-        // 计算三档航行状态（水面浮航 + 潜艇水下六向潜航统一接入耗油与动力耐久损耗）。
+        // 计算三档航行状态（水面浮航 + 陆地旱地行舟 + 潜艇水下六向潜航统一接入耗油、动力耐久与熟练度里程）。
         double dispSqr = data.recordHorizontalDisplacementSqr(player.getX(), player.getZ());
         int subMask = data.submarineInputMask() & 0xFF;
         boolean subWantDive = (subMask & ShipSurfaceNavigation.SUB_INPUT_DIVE) != 0;
@@ -386,20 +386,31 @@ public final class RiggingTransformRules {
             data.setCruiseGear(nextGear);
         }
 
-        // 先进型动力系统水上位移损耗（巡航/冲刺 1:2 距离倍率）。
+        // 先进型动力系统位移损耗（巡航/冲刺 1:2 距离倍率）与 0.3.8 有效航行熟练度/研修推进（每 200 格，原地零推进）。
         PlayerRiggingSurvivalController.tickPropulsionWear(player, data, nextGear, dispSqr, now);
+        boolean sailedProg = CoreTacticRuntime.tickSailingProgression(player, data, nextGear, dispSqr, navigable || subSubmerged);
 
-        // 非创造模式按分数余数累加扣油（含超重耗油倍率），切档不丢余数；陆地脱战（非浮航/非潜航/非射控/无在空机/无锁定）待机耗油为 0。
+        // 非创造模式按分数余数累加扣油（含超重倍率 + 工程局/熟练度/轻装上阵脱战巡航总地板 0.60×）；陆地脱战静止（含旱地行舟驻停）待机耗油为 0。
         boolean drainedFuel = false;
         if (!player.isCreative()) {
-            boolean landIdleZeroDrain = !navigable && !subSubmerged
+            boolean landIdleZeroDrain = !player.isInWater() && !subSubmerged
+                    && nextGear == CruiseGear.IDLE
                     && !data.fireControlActive()
                     && !data.hasAnyActiveSortie()
                     && !data.lockState().hasLock();
             double engFuelMult = com.lex0v0.piranport.rigging.npc.EngineeringAttributeApplier
                     .bonusesFor(player, ship.size()).fuelMultiplier();
+            int prof = RiggingCoreRules.getProficiency(data.internalCore());
+            boolean lightCruise = CoreTacticRuntime.isLightEquipmentOutOfCombatCruise(player, data, nextGear, now);
+            double lightFuelMult = lightCruise
+                    ? Math.clamp(CoreTacticRuntime.tacticEffect(
+                            com.lex0v0.piranport.domain.rigging.CoreTacticMath.LIGHT_EQUIPMENT,
+                            "cruise_fuel_mult", com.lex0v0.piranport.domain.rigging.CoreTacticMath.LIGHT_EQUIPMENT_OUT_OF_COMBAT_FUEL_MULT), 0.5, 1.2)
+                    : 1.0;
+            double combinedFuelMult = Math.max(com.lex0v0.piranport.domain.rigging.CoreTacticMath.FUEL_FLOOR_MULTIPLIER,
+                    engFuelMult * com.lex0v0.piranport.domain.rigging.CoreTacticMath.proficiencyFuelMultiplier(prof) * lightFuelMult);
             int ratePerSecond = landIdleZeroDrain ? 0
-                    : (int) Math.round(nextGear.fuelPerSecond(ship.size()) * overweight.fuelMultiplier() * engFuelMult);
+                    : (int) Math.round(nextGear.fuelPerSecond(ship.size()) * overweight.fuelMultiplier() * combinedFuelMult);
             int acc = data.fuelSubRemainder() + ratePerSecond;
             int toDrain = acc / 20;
             data.setFuelSubRemainder(acc % 20);
@@ -424,11 +435,13 @@ public final class RiggingTransformRules {
             data.setAircraftRefuelTickCounter(counter);
         }
 
-        if (gearChanged || drainedFuel || refueledAircraft) {
+        if (gearChanged || drainedFuel || refueledAircraft || sailedProg) {
             player.setData(ModAttachments.PLAYER_RIGGING, data);
-            if (gearChanged) {
+            if (gearChanged || sailedProg) {
                 PlayerRiggingNetworking.syncSelfImmediate(player);
-                PlayerRiggingNetworking.syncAppearanceToTracking(player);
+                if (gearChanged) {
+                    PlayerRiggingNetworking.syncAppearanceToTracking(player);
+                }
             } else {
                 PlayerRiggingNetworking.syncSelfThrottled(player);
             }

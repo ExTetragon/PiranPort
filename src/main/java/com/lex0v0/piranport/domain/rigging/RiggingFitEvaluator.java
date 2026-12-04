@@ -121,15 +121,29 @@ public final class RiggingFitEvaluator {
             return weaponReloadMultiplier(slot, true);
         }
 
+        public FitReport withOverweight(OverweightLevel nextOverweight) {
+            return new FitReport(unfitWeapons, nextOverweight);
+        }
+
         // 重度超重 +15% 装填惩罚仅作用于主炮，深弹等其他武器不受重度超重装填倍率影响。
         public double weaponReloadMultiplier(int slot, boolean isMainGun) {
+            return weaponReloadMultiplier(slot, isMainGun, false);
+        }
+
+        public double weaponReloadMultiplier(int slot, boolean isMainGun, boolean lightEquipmentActive) {
             double mult = isMainGun ? overweightLevel.reloadMultiplier() : 1.0;
-            if (isWeaponUnfit(slot)) mult *= UNFIT_RELOAD_MULTIPLIER;
+            if (isWeaponUnfit(slot)) {
+                mult *= CoreTacticMath.unfitReloadMultiplier(lightEquipmentActive);
+            }
             return mult;
         }
 
         public float weaponDispersionMultiplier(int slot) {
-            return isWeaponUnfit(slot) ? UNFIT_DISPERSION_MULTIPLIER : 1.0F;
+            return weaponDispersionMultiplier(slot, false);
+        }
+
+        public float weaponDispersionMultiplier(int slot, boolean lightEquipmentActive) {
+            return isWeaponUnfit(slot) ? CoreTacticMath.unfitDispersionMultiplier(lightEquipmentActive) : 1.0F;
         }
     }
 

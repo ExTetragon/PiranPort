@@ -1,0 +1,17 @@
+{
+  "id": "piranport:air_supremacy",
+  "category": "combat",
+  "sort_order": 6,
+  "title_key": "tactic.piranport.air_supremacy",
+  "summary_key": "tactic.piranport.air_supremacy.summary",
+  "trigger_key": "tactic.piranport.air_supremacy.trigger",
+  "desc_key": "tactic.piranport.air_supremacy.desc",
+  "enroll_costs": [
+    { "item": "piranport:naval_trophy", "count": 4 },
+    { "item": "minecraft:book", "count": 1 }
+  ],
+  "effects": {
+    "aa_damage_mult": 0.65,
+    "turnaround_mult": 0.70
+  }
+}

@@ -7,6 +7,7 @@ import com.lex0v0.piranport.content.blockentity.HarborCanteenBlockEntity;
 import com.lex0v0.piranport.content.menu.AbstractHarborFacilityMenu;
 import com.lex0v0.piranport.content.menu.AdmiraltyMenu;
 import com.lex0v0.piranport.content.menu.EngineeringBureauMenu;
+import com.lex0v0.piranport.content.menu.HarborAcademyMenu;
 import com.lex0v0.piranport.content.menu.HarborCanteenMenu;
 import com.lex0v0.piranport.content.menu.HarborShopMenu;
 import com.lex0v0.piranport.domain.npc.CanteenMath;
@@ -67,7 +68,7 @@ public final class HarborFacilityOpener {
             case SHOP -> new HarborShopMenu(cid, inv, anchorPos, admiraltyPos, remoteMode);
             case ENGINEERING -> new EngineeringBureauMenu(cid, inv, anchorPos, admiraltyPos, remoteMode);
             case CANTEEN -> new HarborCanteenMenu(cid, inv, anchorPos, admiraltyPos, remoteMode);
-            case ACADEMY -> throw new IllegalStateException("Academy not implemented in 0.3.7");
+            case ACADEMY -> new HarborAcademyMenu(cid, inv, anchorPos, admiraltyPos, remoteMode);
         };
     }
 
@@ -77,7 +78,7 @@ public final class HarborFacilityOpener {
             case SHOP -> NpcCatalog.ELLA_PROFILE_ID;
             case ENGINEERING -> NpcCatalog.YUBARI_PROFILE_ID;
             case CANTEEN -> NpcCatalog.CANTEEN_PROFILE_ID;
-            case ACADEMY -> NpcCatalog.ADMIRALTY_PROFILE_ID;
+            case ACADEMY -> NpcCatalog.VICTORY_PROFILE_ID;
         };
     }
 

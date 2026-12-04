@@ -453,6 +453,8 @@ public final class ModItems {
                     () -> new com.lex0v0.piranport.content.item.OutfittingBlueprintItem(new Item.Properties().stacksTo(64)));
     public static final DeferredItem<BlockItem> ENGINEERING_BUREAU_ITEM =
             ITEMS.registerSimpleBlockItem(ModBlocks.ENGINEERING_BUREAU);
+    public static final DeferredItem<BlockItem> HARBOR_ACADEMY_ITEM =
+            ITEMS.registerSimpleBlockItem(ModBlocks.HARBOR_ACADEMY);
 
     public static Item equipment(EquipmentCategory category) {
         return switch (category) {

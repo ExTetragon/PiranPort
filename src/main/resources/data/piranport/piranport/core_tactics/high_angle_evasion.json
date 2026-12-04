@@ -1,0 +1,19 @@
+{
+  "id": "piranport:high_angle_evasion",
+  "category": "survival",
+  "sort_order": 4,
+  "title_key": "tactic.piranport.high_angle_evasion",
+  "summary_key": "tactic.piranport.high_angle_evasion.summary",
+  "trigger_key": "tactic.piranport.high_angle_evasion.trigger",
+  "desc_key": "tactic.piranport.high_angle_evasion.desc",
+  "enroll_costs": [
+    { "item": "piranport:naval_trophy", "count": 4 },
+    { "item": "minecraft:book", "count": 1 }
+  ],
+  "effects": {
+    "speed_mult": 1.28,
+    "duration_ticks": 60.0,
+    "cooldown_ticks": 300.0,
+    "quick_repair_missing_ratio": 0.30
+  }
+}

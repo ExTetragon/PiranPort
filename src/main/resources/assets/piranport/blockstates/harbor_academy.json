@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "piranport:block/harbor_academy" },
+    "facing=east":  { "model": "piranport:block/harbor_academy", "y": 90 },
+    "facing=south": { "model": "piranport:block/harbor_academy", "y": 180 },
+    "facing=west":  { "model": "piranport:block/harbor_academy", "y": 270 }
+  }
+}

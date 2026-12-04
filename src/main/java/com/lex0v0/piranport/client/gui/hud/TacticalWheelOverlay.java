@@ -42,11 +42,13 @@ public final class TacticalWheelOverlay {
     private static final float DEADZONE_RADIUS = 22.0F;
     private static final float RING_INNER_RADIUS = 38.0F;
     private static final float RING_OUTER_RADIUS = 96.0F;
-    private static final float MAX_CURSOR_RADIUS = 142.0F;
-    private static final int CAPSULE_W = 90;
-    private static final int CAPSULE_H = 20;
-    private static final int CAPSULE_GAP = 6;
-    private static final int CAPSULE_OFFSET_Y = 110;
+    private static final float MAX_CURSOR_RADIUS = 196.0F;
+    private static final int CAPSULE_W = 88;
+    private static final int CAPSULE_H = 19;
+    private static final int CAPSULE_GAP_X = 5;
+    private static final int CAPSULE_GAP_Y = 4;
+    private static final int CAPSULE_MAX_PER_ROW = 3;
+    private static final int CAPSULE_OFFSET_Y = 104;
 
     private static final int COL_RING_IDLE = 0xCC0B1C32;
     private static final int COL_RING_ACTIVE = 0xD8153E66;
@@ -69,7 +71,14 @@ public final class TacticalWheelOverlay {
     private static double lastRawMouseY;
     private static boolean rawMouseInitialized;
 
-    private record WheelOption(Component label, boolean currentActive, RiggingCombatActionPayload payload) {}
+    private record WheelOption(Component label, boolean currentActive,
+                               @Nullable net.minecraft.network.protocol.common.custom.CustomPacketPayload payload,
+                               @Nullable Component disabledHint) {
+        WheelOption(Component label, boolean currentActive,
+                    @Nullable net.minecraft.network.protocol.common.custom.CustomPacketPayload payload) {
+            this(label, currentActive, payload, null);
+        }
+    }
 
     private TacticalWheelOverlay() {}
 
@@ -216,15 +225,16 @@ public final class TacticalWheelOverlay {
             g.drawString(font, sub, cx - font.width(sub) / 2, cy + 2, inCancelZone ? COL_TEXT_DIM : COL_TEXT_ACTIVE, true);
         }
 
-        // 3. 绘制底部全舰通用胶囊开关
+        // 3. 绘制底部全舰通用胶囊开关（与命中检测共享双排自适应坐标，4–6 枚胶囊全部落入游标半径内）
         List<WheelOption> capsules = layout.capsules();
+        int capsuleBottomY = CAPSULE_OFFSET_Y;
         if (!capsules.isEmpty()) {
-            int totalW = capsules.size() * CAPSULE_W + (capsules.size() - 1) * CAPSULE_GAP;
-            int startX = cx - totalW / 2;
-            int y = cy + CAPSULE_OFFSET_Y;
             for (int i = 0; i < capsules.size(); i++) {
                 WheelOption cap = capsules.get(i);
-                int bx = startX + i * (CAPSULE_W + CAPSULE_GAP);
+                int[] rect = capsuleLocalRect(i, capsules.size());
+                int bx = cx + rect[0];
+                int y = cy + rect[1];
+                capsuleBottomY = Math.max(capsuleBottomY, rect[1] + CAPSULE_H);
                 boolean hovered = i == hoveredCapsuleIdx;
                 int fill = hovered ? COL_RING_HOVER : (cap.currentActive() ? COL_RING_ACTIVE : COL_RING_IDLE);
                 int border = hovered ? COL_BORDER_HOVER : (cap.currentActive() ? COL_TEXT_ACTIVE : COL_BORDER_IDLE);
@@ -237,9 +247,15 @@ public final class TacticalWheelOverlay {
             }
         }
 
-        // 4. 底部操作提示行
+        // 4. 底部操作提示行（悬停未装配旱地行舟胶囊时优先提示学院获取指引）
         String hint = Component.translatable("gui.piranport.tactical_wheel.hint").getString();
-        int hintY = cy + CAPSULE_OFFSET_Y + (capsules.isEmpty() ? 4 : CAPSULE_H + 6);
+        if (hoveredCapsuleIdx >= 0 && hoveredCapsuleIdx < capsules.size()) {
+            Component capHint = capsules.get(hoveredCapsuleIdx).disabledHint();
+            if (capHint != null) {
+                hint = capHint.getString();
+            }
+        }
+        int hintY = cy + (capsules.isEmpty() ? CAPSULE_OFFSET_Y + 4 : capsuleBottomY + 6);
         g.drawString(font, hint, cx - font.width(hint) / 2, hintY, COL_TEXT_DIM, true);
 
         // 5. 绘制柔和虚拟游标
@@ -397,6 +413,24 @@ public final class TacticalWheelOverlay {
                 weaponsFree,
                 RiggingCombatActionPayload.toggleWeaponsFree()));
 
+        // 4.1.4 旱地行舟一键临时开关：核心装配 land_navigation 时高亮开/关切换，未装配时灰态提示港区学院获取。
+        boolean hasLandNav = self.hasEquippedTactic(com.lex0v0.piranport.domain.rigging.CoreTacticMath.LAND_NAVIGATION);
+        if (hasLandNav) {
+            boolean landOn = self.landNavigationEnabled();
+            capsules.add(new WheelOption(
+                    Component.translatable(landOn
+                            ? "gui.piranport.tactical_wheel.land_nav_on"
+                            : "gui.piranport.tactical_wheel.land_nav_off"),
+                    landOn,
+                    com.lex0v0.piranport.network.payload.ToggleLandNavigationPayload.INSTANCE));
+        } else {
+            capsules.add(new WheelOption(
+                    Component.translatable("gui.piranport.tactical_wheel.land_nav_locked"),
+                    false,
+                    null,
+                    Component.translatable("gui.piranport.tactical_wheel.land_nav_need_academy")));
+        }
+
         return new WheelLayout(sel, title, summary, resolveIcon(appearance, sel), ring, capsules);
     }
 
@@ -423,14 +457,24 @@ public final class TacticalWheelOverlay {
         return Math.clamp(idx, 0, count - 1);
     }
 
+    // 共享胶囊布局计算：超过 3 枚自动折行双排居中，确保 1–6 枚全部处于游标可达半径与 854×480 小屏宽度内。
+    private static int[] capsuleLocalRect(int index, int count) {
+        int rows = (count + CAPSULE_MAX_PER_ROW - 1) / CAPSULE_MAX_PER_ROW;
+        int row = index / CAPSULE_MAX_PER_ROW;
+        int col = index % CAPSULE_MAX_PER_ROW;
+        int rowCount = (row == rows - 1) ? (count - row * CAPSULE_MAX_PER_ROW) : CAPSULE_MAX_PER_ROW;
+        int rowW = rowCount * CAPSULE_W + (rowCount - 1) * CAPSULE_GAP_X;
+        int lx = -rowW / 2 + col * (CAPSULE_W + CAPSULE_GAP_X);
+        int ly = CAPSULE_OFFSET_Y + row * (CAPSULE_H + CAPSULE_GAP_Y);
+        return new int[]{lx, ly};
+    }
+
     private static int hitTestCapsule(int count) {
         if (count <= 0) return -1;
-        if (cursorY < CAPSULE_OFFSET_Y - 2.0 || cursorY > CAPSULE_OFFSET_Y + CAPSULE_H + 4.0) return -1;
-        double totalW = count * CAPSULE_W + (count - 1) * CAPSULE_GAP;
-        double startX = -totalW / 2.0;
         for (int i = 0; i < count; i++) {
-            double bx = startX + i * (CAPSULE_W + CAPSULE_GAP);
-            if (cursorX >= bx && cursorX <= bx + CAPSULE_W) {
+            int[] rect = capsuleLocalRect(i, count);
+            if (cursorX >= rect[0] - 2.0 && cursorX <= rect[0] + CAPSULE_W + 2.0
+                    && cursorY >= rect[1] - 2.0 && cursorY <= rect[1] + CAPSULE_H + 2.0) {
                 return i;
             }
         }

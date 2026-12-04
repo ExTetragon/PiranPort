@@ -21,6 +21,7 @@ import com.lex0v0.piranport.content.item.equipment.EquipmentRules;
 import com.lex0v0.piranport.content.item.rigging.RiggingCoreRules;
 import com.lex0v0.piranport.content.item.rigging.RiggingRegion;
 import com.lex0v0.piranport.content.item.rigging.RiggingStatsCalculator;
+import com.lex0v0.piranport.content.item.rigging.RiggingTacticsData;
 import com.lex0v0.piranport.registry.ModDataComponents;
 import com.lex0v0.piranport.registry.ModItems;
 import java.util.ArrayList;
@@ -484,7 +485,13 @@ public final class PlayerRiggingSummary {
             int diveTicksRemaining,
             int maxDiveTicks,
             long stealthBrokenEndTick,
-            @Nullable PlayerRiggingData.MawsThreatSnapshot mawsThreat) {
+            @Nullable PlayerRiggingData.MawsThreatSnapshot mawsThreat,
+            List<ResourceLocation> learnedTactics,
+            List<ResourceLocation> equippedTactics,
+            Optional<RiggingTacticsData.ActiveTraining> activeTraining,
+            boolean landNavigationEnabled,
+            boolean highAngleEvasionActive,
+            boolean unsinkableActive) {
         public static final List<Long> ZERO_SECONDARY_RELOADS = List.of(0L, 0L, 0L, 0L);
         public static final List<Integer> ZERO_SECONDARY_DURATIONS = List.of(0, 0, 0, 0);
         public static final int DEFAULT_MAX_DIVE_TICKS = 2400;
@@ -493,7 +500,16 @@ public final class PlayerRiggingSummary {
                 false, RiggingCoreRules.IdentityStatus.MISSING, Optional.empty(), Optional.empty(), Optional.empty(),
                 0, 0, 0, false, false, 0L, 0, 0, 0, 0, ShipStats.ZERO, CruiseGear.IDLE, CombatSnapshot.EMPTY, 0L,
                 RiggingFitEvaluator.OverweightLevel.NONE, (byte) 0, 0, 0, 0L, 0L, 40,
-                ZERO_SECONDARY_RELOADS, ZERO_SECONDARY_DURATIONS, DEFAULT_MAX_DIVE_TICKS, DEFAULT_MAX_DIVE_TICKS, 0L, null);
+                ZERO_SECONDARY_RELOADS, ZERO_SECONDARY_DURATIONS, DEFAULT_MAX_DIVE_TICKS, DEFAULT_MAX_DIVE_TICKS, 0L, null,
+                List.of(), List.of(), Optional.empty(), true, false, false);
+
+        public boolean hasLearnedTactic(@Nullable ResourceLocation id) {
+            return id != null && learnedTactics.contains(id);
+        }
+
+        public boolean hasEquippedTactic(@Nullable ResourceLocation id) {
+            return id != null && equippedTactics.contains(id);
+        }
 
         public boolean isStealthBrokenAt(long overworldTick) {
             return stealthBrokenEndTick > overworldTick;
@@ -543,6 +559,30 @@ public final class PlayerRiggingSummary {
             } else {
                 secondaryReloadDurations = List.copyOf(secondaryReloadDurations);
             }
+            learnedTactics = learnedTactics == null ? List.of() : List.copyOf(learnedTactics);
+            equippedTactics = equippedTactics == null ? List.of() : List.copyOf(equippedTactics);
+            activeTraining = activeTraining == null ? Optional.empty() : activeTraining;
+        }
+
+        public SelfSummary(boolean hasCore, RiggingCoreRules.IdentityStatus identityStatus,
+                           Optional<ResourceLocation> shipId, Optional<ShipSize> shipSize,
+                           Optional<ShipType> shipType, int proficiency, int fuelAmount, int fuelCapacity,
+                           boolean transformed, boolean fireControlActive, long cooldownEndTick,
+                           int weaponOccupied, int equipmentOccupied, int ammunitionOccupied, int cargoOccupied,
+                           ShipStats totalStats, CruiseGear cruiseGear, CombatSnapshot combat,
+                           long serverOverworldTick, RiggingFitEvaluator.OverweightLevel overweightLevel,
+                           byte unfitSlotMask, int quickRepairCount, int damageControlCount,
+                           long damageControlCooldownEndTick, long quickRepairCooldownEndTick,
+                           int quickRepairCooldownTicks, List<Long> secondaryReloadEndTicks,
+                           List<Integer> secondaryReloadDurations, int diveTicksRemaining, int maxDiveTicks,
+                           long stealthBrokenEndTick, @Nullable PlayerRiggingData.MawsThreatSnapshot mawsThreat) {
+            this(hasCore, identityStatus, shipId, shipSize, shipType, proficiency, fuelAmount, fuelCapacity,
+                    transformed, fireControlActive, cooldownEndTick, weaponOccupied, equipmentOccupied,
+                    ammunitionOccupied, cargoOccupied, totalStats, cruiseGear, combat, serverOverworldTick,
+                    overweightLevel, unfitSlotMask, quickRepairCount, damageControlCount,
+                    damageControlCooldownEndTick, quickRepairCooldownEndTick, quickRepairCooldownTicks,
+                    secondaryReloadEndTicks, secondaryReloadDurations, diveTicksRemaining, maxDiveTicks,
+                    stealthBrokenEndTick, mawsThreat, List.of(), List.of(), Optional.empty(), true, false, false);
         }
 
         public SelfSummary(boolean hasCore, RiggingCoreRules.IdentityStatus identityStatus,
@@ -708,7 +748,13 @@ public final class PlayerRiggingSummary {
                     && diveTicksRemaining == other.diveTicksRemaining
                     && maxDiveTicks == other.maxDiveTicks
                     && stealthBrokenEndTick == other.stealthBrokenEndTick
-                    && java.util.Objects.equals(mawsThreat, other.mawsThreat);
+                    && java.util.Objects.equals(mawsThreat, other.mawsThreat)
+                    && learnedTactics.equals(other.learnedTactics)
+                    && equippedTactics.equals(other.equippedTactics)
+                    && activeTraining.equals(other.activeTraining)
+                    && landNavigationEnabled == other.landNavigationEnabled
+                    && highAngleEvasionActive == other.highAngleEvasionActive
+                    && unsinkableActive == other.unsinkableActive;
         }
 
         public static SelfSummary from(PlayerRiggingData data, long now) {
@@ -793,13 +839,27 @@ public final class PlayerRiggingSummary {
                             combat.hasSecondaryGun(), combat.weaponsFreeMode());
                 }
             }
+            RiggingTacticsData tacticsData = RiggingCoreRules.tactics(core);
+            List<ResourceLocation> learnedTactics = tacticsData.learnedTactics();
+            List<ResourceLocation> activeEquipped = RiggingCoreRules.activeEquippedTactics(core);
+            Optional<RiggingTacticsData.ActiveTraining> activeTraining = tacticsData.activeTraining();
+            boolean highAngleActive = data.transformed() && data.highAngleEvasionBuffEndTick() > now;
+            boolean unsinkableActive = sp != null && CoreTacticRuntime.isUnsinkableActiveServer(sp, data);
+            var effectiveOverweight = sp != null
+                    ? CoreTacticRuntime.effectiveOverweight(sp, snapshot.fitReport().overweightLevel())
+                    : com.lex0v0.piranport.domain.rigging.CoreTacticMath.adjustedOverweight(
+                            snapshot.fitReport().overweightLevel(),
+                            RiggingCoreRules.hasActiveTactic(core, com.lex0v0.piranport.domain.rigging.CoreTacticMath.LIGHT_EQUIPMENT),
+                            false);
             return new SelfSummary(true, status, shipId, shipSize, shipType, proficiency, fuelAmount, fuelCapacity,
                     data.transformed(), data.fireControlActive(), data.cooldownEndTick(),
                     weapons, equipment, ammo, cargo, stats, data.cruiseGear(), combat, now,
-                    snapshot.fitReport().overweightLevel(), snapshot.fitReport().unfitWeaponMask(),
+                    effectiveOverweight, snapshot.fitReport().unfitWeaponMask(),
                     quickRepairs, damageControls, data.damageControlCooldownEndTick(),
                     qrEnd, qrCooldownTicks, secReloads, secDurations, diveRemaining, maxDiveTicks, stealthBrokenEnd,
-                    data.transformed() ? data.mawsThreat() : null);
+                    data.transformed() ? data.mawsThreat() : null,
+                    learnedTactics, activeEquipped, activeTraining,
+                    data.isLandNavigationEnabled(), highAngleActive, unsinkableActive);
         }
     }
 

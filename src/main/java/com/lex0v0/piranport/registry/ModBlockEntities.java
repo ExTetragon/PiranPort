@@ -39,6 +39,8 @@ public final class ModBlockEntities {
             BLOCK_ENTITIES.register("harbor_canteen", () -> BlockEntityType.Builder.of(com.lex0v0.piranport.content.blockentity.HarborCanteenBlockEntity::new, ModBlocks.HARBOR_CANTEEN.get()).build(null));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.lex0v0.piranport.content.blockentity.EngineeringBureauBlockEntity>> ENGINEERING_BUREAU =
             BLOCK_ENTITIES.register("engineering_bureau", () -> BlockEntityType.Builder.of(com.lex0v0.piranport.content.blockentity.EngineeringBureauBlockEntity::new, ModBlocks.ENGINEERING_BUREAU.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.lex0v0.piranport.content.blockentity.HarborAcademyBlockEntity>> HARBOR_ACADEMY =
+            BLOCK_ENTITIES.register("harbor_academy", () -> BlockEntityType.Builder.of(com.lex0v0.piranport.content.blockentity.HarborAcademyBlockEntity::new, ModBlocks.HARBOR_ACADEMY.get()).build(null));
 
     public static void register(IEventBus modEventBus) {
         BLOCK_ENTITIES.register(modEventBus);

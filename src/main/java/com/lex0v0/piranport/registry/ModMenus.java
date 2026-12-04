@@ -23,6 +23,7 @@ public final class ModMenus {
     public static final DeferredHolder<MenuType<?>, MenuType<com.lex0v0.piranport.content.menu.HarborShopMenu>> HARBOR_SHOP = MENUS.register("harbor_shop", () -> IMenuTypeExtension.create(com.lex0v0.piranport.content.menu.HarborShopMenu::new));
     public static final DeferredHolder<MenuType<?>, MenuType<com.lex0v0.piranport.content.menu.EngineeringBureauMenu>> ENGINEERING_BUREAU = MENUS.register("engineering_bureau", () -> IMenuTypeExtension.create(com.lex0v0.piranport.content.menu.EngineeringBureauMenu::new));
     public static final DeferredHolder<MenuType<?>, MenuType<com.lex0v0.piranport.content.menu.HarborCanteenMenu>> HARBOR_CANTEEN = MENUS.register("harbor_canteen", () -> IMenuTypeExtension.create(com.lex0v0.piranport.content.menu.HarborCanteenMenu::new));
+    public static final DeferredHolder<MenuType<?>, MenuType<com.lex0v0.piranport.content.menu.HarborAcademyMenu>> HARBOR_ACADEMY = MENUS.register("harbor_academy", () -> IMenuTypeExtension.create(com.lex0v0.piranport.content.menu.HarborAcademyMenu::new));
     public static final DeferredHolder<MenuType<?>, MenuType<com.lex0v0.piranport.content.menu.StarterShipPackMenu>> STARTER_SHIP_PACK = MENUS.register("starter_ship_pack", () -> IMenuTypeExtension.create(com.lex0v0.piranport.content.menu.StarterShipPackMenu::new));
     private ModMenus() {}
     public static void register(IEventBus bus) { MENUS.register(bus); }

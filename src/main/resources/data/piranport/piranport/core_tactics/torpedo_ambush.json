@@ -1,0 +1,18 @@
+{
+  "id": "piranport:torpedo_ambush",
+  "category": "combat",
+  "sort_order": 5,
+  "title_key": "tactic.piranport.torpedo_ambush",
+  "summary_key": "tactic.piranport.torpedo_ambush.summary",
+  "trigger_key": "tactic.piranport.torpedo_ambush.trigger",
+  "desc_key": "tactic.piranport.torpedo_ambush.desc",
+  "enroll_costs": [
+    { "item": "piranport:naval_trophy", "count": 4 },
+    { "item": "minecraft:book", "count": 1 }
+  ],
+  "effects": {
+    "damage_mult": 1.25,
+    "flooding_mult": 1.35,
+    "sub_reveal_ticks": 40.0
+  }
+}

@@ -15,6 +15,7 @@ import com.lex0v0.piranport.domain.ship.ShipSize;
 import com.lex0v0.piranport.domain.ship.ShipStats;
 import com.lex0v0.piranport.domain.ship.ShipType;
 import com.lex0v0.piranport.content.item.rigging.RiggingCoreRules;
+import com.lex0v0.piranport.content.item.rigging.RiggingTacticsData;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -129,6 +130,23 @@ public record RiggingSelfSyncPayload(PlayerRiggingSummary.SelfSummary summary) i
                     mawsThreat = new PlayerRiggingData.MawsThreatSnapshot(mId, mx, my, mz, mDist);
                 }
             }
+            int learnedCount = Math.clamp(buf.readVarInt(), 0, 256);
+            List<ResourceLocation> learnedTactics = new ArrayList<>(learnedCount);
+            for (int i = 0; i < learnedCount; i++) {
+                learnedTactics.add(buf.readResourceLocation());
+            }
+            int equippedCount = Math.clamp(buf.readVarInt(), 0, 64);
+            List<ResourceLocation> equippedTactics = new ArrayList<>(equippedCount);
+            for (int i = 0; i < equippedCount; i++) {
+                equippedTactics.add(buf.readResourceLocation());
+            }
+            Optional<RiggingTacticsData.ActiveTraining> activeTraining = buf.readBoolean()
+                    ? Optional.of(RiggingTacticsData.ActiveTraining.STREAM_CODEC.decode(buf))
+                    : Optional.empty();
+            byte tacticFlags = buf.readByte();
+            boolean landNavigationEnabled = (tacticFlags & 0x01) != 0;
+            boolean highAngleEvasionActive = (tacticFlags & 0x02) != 0;
+            boolean unsinkableActive = (tacticFlags & 0x04) != 0;
             var combat = new PlayerRiggingSummary.CombatSnapshot(
                     selectedSlot, selectedShell, selectedTorpedo, fireMode, sentryEnabled, fcSecondaryPaused, slotBlockedMask, slotNoAmmoMask,
                     selectedAmmoCount, readySalvoCount, totalChannelCount, reloadTicks, reloadDurations,
@@ -144,7 +162,9 @@ public record RiggingSelfSyncPayload(PlayerRiggingSummary.SelfSummary summary) i
                     stats, gear, combat, serverOverworldTick, overweight, unfitSlotMask,
                     quickRepairCount, damageControlCount, damageControlCooldownEndTick,
                     quickRepairCooldownEndTick, quickRepairCooldownTicks, secReloads, secDurations,
-                    diveTicksRemaining, maxDiveTicks, stealthBrokenEndTick, mawsThreat));
+                    diveTicksRemaining, maxDiveTicks, stealthBrokenEndTick, mawsThreat,
+                    learnedTactics, equippedTactics, activeTraining,
+                    landNavigationEnabled, highAngleEvasionActive, unsinkableActive));
         }
 
         @Override
@@ -238,6 +258,20 @@ public record RiggingSelfSyncPayload(PlayerRiggingSummary.SelfSummary summary) i
                 buf.writeDouble(maws.z());
                 buf.writeVarInt(Math.max(0, maws.distanceMeters()));
             }
+            buf.writeVarInt(s.learnedTactics().size());
+            for (ResourceLocation id : s.learnedTactics()) {
+                buf.writeResourceLocation(id);
+            }
+            buf.writeVarInt(s.equippedTactics().size());
+            for (ResourceLocation id : s.equippedTactics()) {
+                buf.writeResourceLocation(id);
+            }
+            buf.writeBoolean(s.activeTraining().isPresent());
+            s.activeTraining().ifPresent(tr -> RiggingTacticsData.ActiveTraining.STREAM_CODEC.encode(buf, tr));
+            byte tacticFlags = (byte) ((s.landNavigationEnabled() ? 0x01 : 0)
+                    | (s.highAngleEvasionActive() ? 0x02 : 0)
+                    | (s.unsinkableActive() ? 0x04 : 0));
+            buf.writeByte(tacticFlags);
         }
     };
 

@@ -1,0 +1,18 @@
+{
+  "id": "piranport:ammo_readiness",
+  "category": "combat",
+  "sort_order": 8,
+  "title_key": "tactic.piranport.ammo_readiness",
+  "summary_key": "tactic.piranport.ammo_readiness.summary",
+  "trigger_key": "tactic.piranport.ammo_readiness.trigger",
+  "desc_key": "tactic.piranport.ammo_readiness.desc",
+  "enroll_costs": [
+    { "item": "piranport:naval_trophy", "count": 4 },
+    { "item": "minecraft:book", "count": 1 }
+  ],
+  "effects": {
+    "reload_refund_ratio": 0.35,
+    "free_shot_chance": 0.25,
+    "cooldown_ticks": 120.0
+  }
+}

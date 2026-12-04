@@ -45,6 +45,7 @@
     "piranport:engineering_bureau",
     "piranport:admiralty",
     "piranport:harbor_shop",
-    "piranport:harbor_canteen"
+    "piranport:harbor_canteen",
+    "piranport:harbor_academy"
   ]
 }

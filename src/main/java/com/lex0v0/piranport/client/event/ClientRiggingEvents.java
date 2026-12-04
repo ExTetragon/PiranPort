@@ -400,6 +400,8 @@ public final class ClientRiggingEvents {
         double effectiveBaseSpeed = ShipSurfaceNavigation.effectiveWaterBaseSpeed(
                 player, self.shipSize().orElse(null), self.totalStats().speed());
         boolean sprintHeld = mc.options.keySprint.isDown() || player.isSprinting();
+        var effectiveOverweight = com.lex0v0.piranport.rigging.CoreTacticRuntime.effectiveOverweight(
+                player, self.overweightLevel());
         if (shipType == ShipType.SUBMARINE) {
             PlayerRiggingSurvivalController.syncSubmarinePoseLock(player, ShipType.SUBMARINE, self.diveTicksRemaining());
             byte mask = mc.screen == null ? sampleSubmarineInputMask(mc, sprintHeld) : 0;
@@ -412,7 +414,7 @@ public final class ClientRiggingEvents {
             if (ShipSurfaceNavigation.isSubmarineSubmergedNavigable(player, shipType, wantDive)) {
                 CruiseGear subGear = ShipSurfaceNavigation.applyLocalSubmarineUnderwaterMotion(
                         player, effectiveBaseSpeed, mask & 0xFF,
-                        self.diveTicksRemaining(), self.overweightLevel());
+                        self.diveTicksRemaining(), effectiveOverweight);
                 boolean nowSprinting = subGear == CruiseGear.SPRINT;
                 if (nowSprinting != lastSentSurfaceSprint) {
                     lastSentSurfaceSprint = nowSprinting;
@@ -430,7 +432,7 @@ public final class ClientRiggingEvents {
         }
 
         CruiseGear localGear = ShipSurfaceNavigation.applyLocalPlayerSurfaceMotion(
-                player, shipType, effectiveBaseSpeed, sprintHeld, self.overweightLevel(), self.fireControlActive());
+                player, shipType, effectiveBaseSpeed, sprintHeld, effectiveOverweight, self.fireControlActive());
         boolean nowSprinting = localGear == CruiseGear.SPRINT;
         if (nowSprinting != lastSentSurfaceSprint) {
             lastSentSurfaceSprint = nowSprinting;

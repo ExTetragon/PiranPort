@@ -1,0 +1,17 @@
+{
+  "id": "piranport:land_navigation",
+  "category": "navigation",
+  "sort_order": 1,
+  "title_key": "tactic.piranport.land_navigation",
+  "summary_key": "tactic.piranport.land_navigation.summary",
+  "trigger_key": "tactic.piranport.land_navigation.trigger",
+  "desc_key": "tactic.piranport.land_navigation.desc",
+  "enroll_costs": [
+    { "item": "piranport:steel_ingot", "count": 4 },
+    { "item": "piranport:aluminum_ingot", "count": 2 },
+    { "item": "minecraft:book", "count": 1 }
+  ],
+  "effects": {
+    "land_navigation": 1.0
+  }
+}

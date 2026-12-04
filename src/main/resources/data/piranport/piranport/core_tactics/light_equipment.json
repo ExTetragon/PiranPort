@@ -1,0 +1,19 @@
+{
+  "id": "piranport:light_equipment",
+  "category": "fit",
+  "sort_order": 10,
+  "title_key": "tactic.piranport.light_equipment",
+  "summary_key": "tactic.piranport.light_equipment.summary",
+  "trigger_key": "tactic.piranport.light_equipment.trigger",
+  "desc_key": "tactic.piranport.light_equipment.desc",
+  "enroll_costs": [
+    { "item": "piranport:steel_ingot", "count": 4 },
+    { "item": "piranport:aluminum_ingot", "count": 2 },
+    { "item": "minecraft:book", "count": 1 }
+  ],
+  "effects": {
+    "unfit_reload_mult": 1.18,
+    "unfit_dispersion_mult": 1.25,
+    "cruise_fuel_mult": 0.88
+  }
+}

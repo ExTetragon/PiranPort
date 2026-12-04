@@ -329,16 +329,36 @@ public final class PlayerRiggingAircraftController {
                             weaponInv.setStackInSlot(slot, planeStack);
                         }
                     }
-                    // 返航整备冷却（100t；不适配软惩罚 135t）。
+                    // 返航整备冷却（100t；不适配软惩罚 135t，轻装上阵减半 118t；航空压制护航/中继 -30%）。
                     if (data.transformed()) {
                         var fit = data.effectiveSnapshot(now).fitReport();
-                        int baseTurnaround = AircraftCombatCatalog.find(rec.equipmentId())
+                        var airSpecOpt = AircraftCombatCatalog.find(rec.equipmentId());
+                        int baseTurnaround = airSpecOpt
                                 .map(AircraftCombatSpec::turnAroundCooldownTicks)
                                 .orElse(AircraftCombatSpec.DEFAULT_TURNAROUND_TICKS);
-                        int cd = AircraftBallisticsMath.computeTurnaroundTicks(baseTurnaround, fit.isWeaponUnfit(slot));
+                        boolean lightEquip = RiggingCoreRules.hasActiveTactic(
+                                core, com.lex0v0.piranport.domain.rigging.CoreTacticMath.LIGHT_EQUIPMENT);
+                        int cd = fit.isWeaponUnfit(slot)
+                                ? (int) Math.round(baseTurnaround * (lightEquip
+                                        ? Math.clamp(CoreTacticRuntime.tacticEffect(
+                                                com.lex0v0.piranport.domain.rigging.CoreTacticMath.LIGHT_EQUIPMENT,
+                                                "unfit_reload_mult", com.lex0v0.piranport.domain.rigging.CoreTacticMath.LIGHT_EQUIPMENT_UNFIT_RELOAD_MULT), 1.0, 2.5)
+                                        : com.lex0v0.piranport.domain.rigging.RiggingFitEvaluator.UNFIT_RELOAD_MULTIPLIER))
+                                : baseTurnaround;
                         double readyBonus = com.lex0v0.piranport.rigging.npc.EngineeringAttributeApplier
                                 .bonusesFor(player).effectValue("aircraft_ready_cooldown");
-                        cd = Math.max(10, (int) Math.round(cd * (1.0 + readyBonus)));
+                        double tacticMult = 1.0;
+                        if (airSpecOpt.isPresent()) {
+                            var role = airSpecOpt.get().role();
+                            if ((role == com.lex0v0.piranport.domain.combat.AircraftRole.BOMBER
+                                    || role == com.lex0v0.piranport.domain.combat.AircraftRole.TORPEDO_BOMBER)
+                                    && CoreTacticRuntime.hasAirSupremacySupport(player, data)) {
+                                tacticMult = Math.clamp(CoreTacticRuntime.tacticEffect(
+                                        com.lex0v0.piranport.domain.rigging.CoreTacticMath.AIR_SUPREMACY,
+                                        "turnaround_mult", com.lex0v0.piranport.domain.rigging.CoreTacticMath.AIR_SUPREMACY_TURNAROUND_MULT), 0.25, 1.5);
+                            }
+                        }
+                        cd = Math.max(10, (int) Math.round(cd * (1.0 + readyBonus) * tacticMult));
                         data.setWeaponReload(slot, now + cd, cd);
                     }
                 }

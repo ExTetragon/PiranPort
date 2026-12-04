@@ -161,6 +161,14 @@ public final class PlayerRiggingCombatController {
             } else if (isHeavyMainGun(spec)) {
                 mult *= (1.0 + bonuses.effectValue("heavy_gun_reload"));
             }
+            // 0.3.8 熟练度 100/200 通用装填减免（0.95× / 0.90×）与不沉传奇（<35% 血或损管期主炮/鱼雷 0.80×，支持数据包覆写）。
+            mult *= com.lex0v0.piranport.domain.rigging.CoreTacticMath.proficiencyReloadMultiplier(
+                    CoreTacticRuntime.activeProficiency(player));
+            if (CoreTacticRuntime.isUnsinkableActive(player) && (spec.isMainGun() || spec.isTorpedo())) {
+                mult *= Math.clamp(CoreTacticRuntime.tacticEffect(
+                        com.lex0v0.piranport.domain.rigging.CoreTacticMath.UNSINKABLE_LEGEND,
+                        "reload_mult", com.lex0v0.piranport.domain.rigging.CoreTacticMath.UNSINKABLE_RELOAD_MULT), 0.25, 1.5);
+            }
         }
         return Math.max(1, (int) Math.round(spec.reloadTicks() * Math.max(0.25, mult)));
     }
@@ -174,6 +182,15 @@ public final class PlayerRiggingCombatController {
             } else if (isHeavyMainGun(spec)) {
                 mult *= (1.0 + bonuses.effectValue("heavy_gun_dispersion"));
             }
+            if (spec.isMainGun() && PlayerRiggingRules.hasData(player)) {
+                PlayerRiggingData data = player.getData(ModAttachments.PLAYER_RIGGING);
+                boolean sprinting = data.transformed() && data.cruiseGear() == CruiseGear.SPRINT;
+                boolean exempt = CoreTacticRuntime.isAssaultFormationActive(player, data)
+                        && CoreTacticRuntime.tacticEffect(
+                                com.lex0v0.piranport.domain.rigging.CoreTacticMath.ASSAULT_FORMATION,
+                                "exempt_sprint_dispersion", 1.0) > 0.5;
+                mult *= com.lex0v0.piranport.domain.rigging.CoreTacticMath.sprintMainGunDispersionMultiplier(sprinting, exempt);
+            }
         }
         return (float) Math.max(0.25, mult);
     }
@@ -182,6 +199,15 @@ public final class PlayerRiggingCombatController {
         double mult = 1.0;
         if (player != null && spec != null) {
             mult += com.lex0v0.piranport.rigging.npc.EngineeringAttributeApplier.bonusesFor(player).effectValue("secondary_reload");
+            mult *= com.lex0v0.piranport.domain.rigging.CoreTacticMath.proficiencyReloadMultiplier(
+                    CoreTacticRuntime.activeProficiency(player));
+            if (PlayerRiggingRules.hasData(player)
+                    && CoreTacticRuntime.isAaBarrageActive(player, player.getData(ModAttachments.PLAYER_RIGGING))) {
+                mult *= Math.clamp(CoreTacticRuntime.tacticEffect(
+                        com.lex0v0.piranport.domain.rigging.CoreTacticMath.AA_BARRAGE,
+                        "secondary_reload_mult", com.lex0v0.piranport.domain.rigging.CoreTacticMath.AA_BARRAGE_SECONDARY_RELOAD_MULT),
+                        0.25, 1.5);
+            }
         }
         return Math.max(1, (int) Math.round(spec.reloadTicks() * Math.max(0.25, mult)));
     }
@@ -729,13 +755,16 @@ public final class PlayerRiggingCombatController {
                 ? TORPEDO_SALVO_STAGGER_TICKS
                 : (channel == CombatWeaponChannel.ANTI_SHIP_MISSILE ? MISSILE_SALVO_STAGGER_TICKS : SALVO_STAGGER_TICKS);
         java.util.UUID lockedTargetUuid = allowFcs && data.lockState().hasLock() ? data.lockState().targetUuid() : null;
+        boolean salvoSubmarineAmbush = channel == CombatWeaponChannel.TORPEDO
+                && CoreTacticRuntime.isTorpedoAmbushTriggered(
+                        player, data, ship, player.isEyeInFluid(FluidTags.WATER), allowFcs, torpedoType, now, false);
 
         for (int slot : channelSlots) {
             if (data.isSlotQueuedInSalvo(slot)) continue;
             if (data.warmupEndTick(RiggingRegion.WEAPONS, slot) > now) continue;
             if (data.weaponReloadEndTick(slot) > now) continue;
             if (queueOffset == 0) {
-                ShotOutcome outcome = executeSingleSlotShot(player, data, ship, now, slot, shellType, torpedoType, fallbackAim, allowFcs, null);
+                ShotOutcome outcome = executeSingleSlotShot(player, data, ship, now, slot, shellType, torpedoType, fallbackAim, allowFcs, null, false);
                 if (outcome.isFired()) {
                     firedAny = true;
                     queueOffset++;
@@ -748,7 +777,7 @@ public final class PlayerRiggingCombatController {
             } else {
                 data.enqueueSalvoShot(new PlayerRiggingData.QueuedSalvoShot(
                         now + (long) queueOffset * staggerTicks, slot, channel, shellType, torpedoType,
-                        fallbackAim, allowFcs, lockedTargetUuid));
+                        fallbackAim, allowFcs, lockedTargetUuid, salvoSubmarineAmbush));
                 queueOffset++;
                 firedAny = true;
             }
@@ -914,7 +943,8 @@ public final class PlayerRiggingCombatController {
             }
             ShotOutcome outcome = executeSingleSlotShot(player, data, ship, now, shot.slotIndex(),
                     shot.shellType(), shot.torpedoType(), shot.fallbackAimPoint(),
-                    shot.allowFcsLock(), shot.channel().isMissile() ? shot.targetUuid() : null);
+                    shot.allowFcsLock(), shot.channel().isMissile() ? shot.targetUuid() : null,
+                    shot.inheritedSubmarineAmbush());
             if (outcome.isFired()) {
                 firedFromQueue = true;
                 dirty = true;
@@ -959,6 +989,15 @@ public final class PlayerRiggingCombatController {
                                                      long now, int slot, ShellType shellType, TorpedoType torpedoType,
                                                      @Nullable Vec3 fallbackAimPoint, boolean allowFcsLock,
                                                      @Nullable java.util.UUID requiredTargetUuid) {
+        return executeSingleSlotShot(player, data, ship, now, slot, shellType, torpedoType,
+                fallbackAimPoint, allowFcsLock, requiredTargetUuid, false);
+    }
+
+    private static ShotOutcome executeSingleSlotShot(ServerPlayer player, PlayerRiggingData data, ShipDefinition ship,
+                                                     long now, int slot, ShellType shellType, TorpedoType torpedoType,
+                                                     @Nullable Vec3 fallbackAimPoint, boolean allowFcsLock,
+                                                     @Nullable java.util.UUID requiredTargetUuid,
+                                                     boolean inheritedSubmarineAmbush) {
         ItemStack core = data.internalCore();
         var weaponInv = RiggingCoreRules.inventory(core, RiggingRegion.WEAPONS);
         WeaponCombatSpec spec = operationalManualSpec(weaponInv, slot);
@@ -975,7 +1014,16 @@ public final class PlayerRiggingCombatController {
 
         var snapshot = data.effectiveSnapshot(now);
         var fitReport = snapshot.fitReport();
-        float dispersionPenalty = computeEffectiveWeaponDispersionMultiplier(player, spec, fitReport.weaponDispersionMultiplier(slot));
+        boolean lightEquip = RiggingCoreRules.hasActiveTactic(
+                core, com.lex0v0.piranport.domain.rigging.CoreTacticMath.LIGHT_EQUIPMENT);
+        float fitDisp = fitReport.isWeaponUnfit(slot)
+                ? (lightEquip
+                        ? (float) Math.clamp(CoreTacticRuntime.tacticEffect(
+                                com.lex0v0.piranport.domain.rigging.CoreTacticMath.LIGHT_EQUIPMENT,
+                                "unfit_dispersion_mult", com.lex0v0.piranport.domain.rigging.CoreTacticMath.LIGHT_EQUIPMENT_UNFIT_DISPERSION_MULT), 1.0, 2.5)
+                        : RiggingFitEvaluator.UNFIT_DISPERSION_MULTIPLIER)
+                : 1.0F;
+        float dispersionPenalty = computeEffectiveWeaponDispersionMultiplier(player, spec, fitDisp);
 
         if (spec.isAntiShipMissile()) {
             return executeAntiShipMissileShot(player, data, ship, now, slot, spec, requiredAmmo,
@@ -993,11 +1041,12 @@ public final class PlayerRiggingCombatController {
 
         if (spec.isTorpedo()) {
             return executeTorpedoSlotShot(player, data, ship, now, slot, spec, torpedoType, requiredAmmo,
-                    weaponInv, snapshot, fitReport, basePose, dispersionPenalty, allowFcsLock, creative);
+                    weaponInv, snapshot, fitReport, basePose, dispersionPenalty, allowFcsLock, creative, inheritedSubmarineAmbush);
         }
 
         boolean usedFcsLock = false;
         boolean fcsTargetUnderwater = false;
+        Vec3 crossingTargetPos = fallbackAimPoint;
         if (spec.isMainGun() && allowFcsLock && data.lockState().hasLock() && data.lockState().lineOfSightValid()) {
             Entity locked = player.serverLevel().getEntity(data.lockState().targetUuid());
             LockSensorProfile sensor = sensorProfile(player);
@@ -1047,6 +1096,7 @@ public final class PlayerRiggingCombatController {
                     sigmaDeg = spec.effectiveSigmaDeg(data.lockState().accumulatedLockTicks(), sensor, dispersionPenalty);
                     usedFcsLock = true;
                     fcsTargetUnderwater = living.isUnderWater();
+                    crossingTargetPos = targetCenter;
                 }
             }
         }
@@ -1113,9 +1163,16 @@ public final class PlayerRiggingCombatController {
 
         Vec3 finalDir = BallisticFcsSolver.applyAngularDispersion(aimDirection, sigmaDeg, DISPERSION_RANDOM);
         ServerLevel level = player.serverLevel();
-        Entity projectile = spec.isDepthCharge()
-                ? DepthChargeEntity.create(level, player, muzzlePos, finalDir, spec, depthChargeFuseY)
-                : NavalShellEntity.create(level, player, muzzlePos, finalDir, spec, shellType);
+        Entity projectile;
+        if (spec.isDepthCharge()) {
+            projectile = DepthChargeEntity.create(level, player, muzzlePos, finalDir, spec, depthChargeFuseY);
+        } else {
+            NavalShellEntity shell = NavalShellEntity.create(level, player, muzzlePos, finalDir, spec, shellType);
+            if (spec.isMainGun() && CoreTacticRuntime.isCrossingTheTTriggered(player, data, crossingTargetPos)) {
+                shell.applyCrossingTheTBonus();
+            }
+            projectile = shell;
+        }
 
         if (!level.addFreshEntity(projectile)) {
             return ShotOutcome.SKIPPED;
@@ -1139,7 +1196,8 @@ public final class PlayerRiggingCombatController {
                                                       RiggingStatsSnapshot snapshot,
                                                       RiggingFitEvaluator.FitReport fitReport,
                                                       MuzzleResolver.MuzzlePose basePose, float dispersionPenalty,
-                                                      boolean allowFcsLock, boolean creative) {
+                                                      boolean allowFcsLock, boolean creative,
+                                                      boolean inheritedSubmarineAmbush) {
         TorpedoType effectiveType = torpedoType == null ? TorpedoType.STRAIGHT : torpedoType;
         float sigmaDeg = spec.freeSigmaDeg() * dispersionPenalty;
         boolean launchedUnderwater = player.isEyeInFluid(FluidTags.WATER);
@@ -1199,6 +1257,8 @@ public final class PlayerRiggingCombatController {
         // 对整座发射器中心方向仅采样一次散布，再围绕该中心生成严格固定相对角（-1.5°/0°/+1.5°），保证中雷始终压中线、外雷不失真。
         Vec3 centerDir = BallisticFcsSolver.applyAngularDispersion(aimDir, sigmaDeg, DISPERSION_RANDOM);
         ServerLevel level = player.serverLevel();
+        boolean torpedoAmbush = CoreTacticRuntime.isTorpedoAmbushTriggered(
+                player, data, ship, launchedUnderwater, usedFcsLock, effectiveType, now, inheritedSubmarineAmbush);
         float[] fanAngles = TorpedoBallisticsMath.fanYawOffsetsDeg(spec.barrels());
         List<NavalTorpedoEntity> spawned = new ArrayList<>(fanAngles.length);
         for (float angleDeg : fanAngles) {
@@ -1207,6 +1267,9 @@ public final class PlayerRiggingCombatController {
             NavalTorpedoEntity torpedo = NavalTorpedoEntity.create(
                     level, player, muzzlePos, finalDir, spec, effectiveType,
                     explicitLockUuid, launchedUnderwater, allowUnlockedAcquire);
+            if (torpedoAmbush) {
+                torpedo.applyAmbushBonus();
+            }
             if (!level.addFreshEntity(torpedo)) {
                 for (NavalTorpedoEntity prev : spawned) {
                     prev.discard();
@@ -1220,7 +1283,13 @@ public final class PlayerRiggingCombatController {
         consumeAmmoWearAndStartReload(player, data, core, weaponInv, slot, spec, requiredAmmo, fitReport, now, creative);
 
         if (isSubmarine && launchedUnderwater) {
-            data.setStealthBrokenEndTick(now + UnderwaterStealthPolicy.FIRE_REVEAL_DURATION_TICKS);
+            long revealTicks = RiggingCoreRules.hasActiveTactic(
+                    core, com.lex0v0.piranport.domain.rigging.CoreTacticMath.TORPEDO_AMBUSH)
+                    ? Math.max(10L, Math.round(CoreTacticRuntime.tacticEffect(
+                            com.lex0v0.piranport.domain.rigging.CoreTacticMath.TORPEDO_AMBUSH,
+                            "sub_reveal_ticks", com.lex0v0.piranport.domain.rigging.CoreTacticMath.TORPEDO_AMBUSH_SUB_REVEAL_TICKS)))
+                    : UnderwaterStealthPolicy.FIRE_REVEAL_DURATION_TICKS;
+            data.setStealthBrokenEndTick(now + revealTicks);
             level.sendParticles(ParticleTypes.BUBBLE_COLUMN_UP, muzzlePos.x, muzzlePos.y, muzzlePos.z,
                     18, 0.45, 0.35, 0.45, 0.08);
         }
@@ -1243,7 +1312,11 @@ public final class PlayerRiggingCombatController {
                                                       AmmunitionType requiredAmmo, RiggingFitEvaluator.FitReport fitReport,
                                                       long now, boolean creative) {
         if (!creative) {
-            consumeAmmo(core, requiredAmmo, spec.ammoCostPerShot());
+            boolean freeShot = CoreTacticRuntime.consumeAmmoReadinessFreeShot(
+                    player, data, spec, DISPERSION_RANDOM.nextDouble());
+            if (!freeShot) {
+                consumeAmmo(core, requiredAmmo, spec.ammoCostPerShot());
+            }
             ItemStack updatedWeapon = weaponInv.getStackInSlot(slot).copy();
             EquipmentRules.damage(updatedWeapon, spec.durabilityCost());
             if (updatedWeapon.isEmpty() || weaponInv.isItemValid(slot, updatedWeapon)) {
@@ -1257,7 +1330,19 @@ public final class PlayerRiggingCombatController {
             data.setWeaponReload(slot, 0L, 0);
             data.setWeaponAwaitingAmmoReload(slot, true);
         } else {
-            int effectiveReload = computeEffectiveWeaponReloadTicks(player, spec, fitReport.weaponReloadMultiplier(slot, spec.isMainGun()));
+            boolean lightEquip = RiggingCoreRules.hasActiveTactic(
+                    core, com.lex0v0.piranport.domain.rigging.CoreTacticMath.LIGHT_EQUIPMENT);
+            double fitReload = fitReport.isWeaponUnfit(slot)
+                    ? (lightEquip
+                            ? Math.clamp(CoreTacticRuntime.tacticEffect(
+                                    com.lex0v0.piranport.domain.rigging.CoreTacticMath.LIGHT_EQUIPMENT,
+                                    "unfit_reload_mult", com.lex0v0.piranport.domain.rigging.CoreTacticMath.LIGHT_EQUIPMENT_UNFIT_RELOAD_MULT), 1.0, 2.5)
+                            : RiggingFitEvaluator.UNFIT_RELOAD_MULTIPLIER)
+                    : 1.0;
+            if (spec.isMainGun()) {
+                fitReload *= CoreTacticRuntime.effectiveOverweight(player, fitReport.overweightLevel()).reloadMultiplier();
+            }
+            int effectiveReload = computeEffectiveWeaponReloadTicks(player, spec, fitReload);
             data.setWeaponReload(slot, now + effectiveReload, effectiveReload);
             data.setWeaponAwaitingAmmoReload(slot, false);
         }
@@ -1612,9 +1697,11 @@ public final class PlayerRiggingCombatController {
             return false;
         }
 
+        boolean lightEquip = RiggingCoreRules.hasActiveTactic(
+                core, com.lex0v0.piranport.domain.rigging.CoreTacticMath.LIGHT_EQUIPMENT);
         NavalMissileEntity interceptor = NavalMissileEntity.createAntiAir(
                 level, player, chosenPose.launchOrigin(), chosenPose.launchDirection(), chosenSpec,
-                incoming.getUUID(), fitReport.weaponDispersionMultiplier(chosenSlot), true, false);
+                incoming.getUUID(), fitReport.weaponDispersionMultiplier(chosenSlot, lightEquip), true, false);
         if (!level.addFreshEntity(interceptor)) {
             return false;
         }

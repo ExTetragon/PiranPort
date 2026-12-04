@@ -7,6 +7,7 @@
     "piranport:port_ella",
     "piranport:port_yubari",
     "piranport:port_secretary",
-    "piranport:port_canteen_chef"
+    "piranport:port_canteen_chef",
+    "piranport:port_victory"
   ]
 }

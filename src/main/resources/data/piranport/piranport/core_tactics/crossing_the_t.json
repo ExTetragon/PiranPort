@@ -1,0 +1,18 @@
+{
+  "id": "piranport:crossing_the_t",
+  "category": "combat",
+  "sort_order": 3,
+  "title_key": "tactic.piranport.crossing_the_t",
+  "summary_key": "tactic.piranport.crossing_the_t.summary",
+  "trigger_key": "tactic.piranport.crossing_the_t.trigger",
+  "desc_key": "tactic.piranport.crossing_the_t.desc",
+  "enroll_costs": [
+    { "item": "piranport:naval_trophy", "count": 4 },
+    { "item": "minecraft:book", "count": 1 }
+  ],
+  "effects": {
+    "min_range": 36.0,
+    "ap_ignore_bonus": 0.15,
+    "he_vuln_mult": 1.12
+  }
+}

@@ -452,6 +452,7 @@ public final class NavalMissileEntity extends Projectile {
                     spawnInterceptFlash(sl, ehr.getLocation());
                     if (!isHostile() && resolveOwner(sl) instanceof ServerPlayer sp) {
                         PlayerRiggingNetworking.sendHitFeedback(sp, RiggingHitFeedbackPayload.HIT_NORMAL, 0.0F);
+                        com.lex0v0.piranport.rigging.CoreTacticRuntime.onAaBarrageInterceptOrShootdown(sp);
                     }
                 }
             } else if (terminateOnce(TerminationCause.HIT_TARGET)) {
@@ -470,6 +471,7 @@ public final class NavalMissileEntity extends Projectile {
                     spawnInterceptFlash(sl, enemyPos);
                     if (!isHostile() && resolveOwner(sl) instanceof ServerPlayer sp) {
                         PlayerRiggingNetworking.sendHitFeedback(sp, RiggingHitFeedbackPayload.HIT_NORMAL, 0.0F);
+                        com.lex0v0.piranport.rigging.CoreTacticRuntime.onAaBarrageInterceptOrShootdown(sp);
                     }
                 }
                 return;

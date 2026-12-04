@@ -48,6 +48,26 @@ public final class NavalTorpedoEntity extends Projectile {
 
     private TorpedoType torpedoType = TorpedoType.STRAIGHT;
     private float baseDamage = 28.0F;
+    private double floodingDurationMultiplier = 1.0;
+
+    public void applyAmbushBonus() {
+        float dmgMult = (float) Math.clamp(com.lex0v0.piranport.rigging.CoreTacticRuntime.tacticEffect(
+                com.lex0v0.piranport.domain.rigging.CoreTacticMath.TORPEDO_AMBUSH,
+                "damage_mult", com.lex0v0.piranport.domain.rigging.CoreTacticMath.TORPEDO_AMBUSH_DAMAGE_MULT), 0.5, 3.0);
+        double floodMult = Math.clamp(com.lex0v0.piranport.rigging.CoreTacticRuntime.tacticEffect(
+                com.lex0v0.piranport.domain.rigging.CoreTacticMath.TORPEDO_AMBUSH,
+                "flooding_mult", com.lex0v0.piranport.domain.rigging.CoreTacticMath.TORPEDO_AMBUSH_FLOODING_MULT), 0.5, 3.0);
+        this.baseDamage *= dmgMult;
+        this.floodingDurationMultiplier = floodMult;
+    }
+
+    public float baseDamage() {
+        return baseDamage;
+    }
+
+    public double floodingDurationMultiplier() {
+        return floodingDurationMultiplier;
+    }
     private float waterSpeed = 0.85F;
     private float airGravity = 0.045F;
     private int remainingWaterTicks = 100;
@@ -643,7 +663,7 @@ public final class NavalTorpedoEntity extends Projectile {
         detonated = true;
         Entity owner = getOwner();
         if (directTarget != null) {
-            NavalCombatDamage.hurtWithTorpedoDirect(serverLevel, this, owner, directTarget, baseDamage, hostile);
+            NavalCombatDamage.hurtWithTorpedoDirect(serverLevel, this, owner, directTarget, baseDamage, hostile, floodingDurationMultiplier);
         }
         NavalCombatDamage.applyTorpedoSplash(serverLevel, this, owner, center,
                 TorpedoBallisticsMath.WATER_SPLASH_RADIUS, baseDamage, directTarget,

@@ -1,0 +1,18 @@
+{
+  "id": "piranport:aa_barrage",
+  "category": "combat",
+  "sort_order": 7,
+  "title_key": "tactic.piranport.aa_barrage",
+  "summary_key": "tactic.piranport.aa_barrage.summary",
+  "trigger_key": "tactic.piranport.aa_barrage.trigger",
+  "desc_key": "tactic.piranport.aa_barrage.desc",
+  "enroll_costs": [
+    { "item": "piranport:naval_trophy", "count": 4 },
+    { "item": "minecraft:book", "count": 1 }
+  ],
+  "effects": {
+    "secondary_reload_mult": 0.50,
+    "aa_prox_mult": 1.25,
+    "mk10_refund_ratio": 0.30
+  }
+}

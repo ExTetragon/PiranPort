@@ -10,7 +10,7 @@ public enum HarborFacilityType {
     SHOP("shop", 1 << 1, "piranport:harbor_shop", "block.piranport.harbor_shop", true),
     ENGINEERING("engineering", 1 << 2, "piranport:engineering_bureau", "block.piranport.engineering_bureau", true),
     CANTEEN("canteen", 1 << 3, "piranport:harbor_canteen", "block.piranport.harbor_canteen", true),
-    ACADEMY("academy", 1 << 4, "piranport:harbor_academy", "block.piranport.harbor_academy", false);
+    ACADEMY("academy", 1 << 4, "piranport:harbor_academy", "block.piranport.harbor_academy", true);
 
     private final String id;
     private final int bitMask;

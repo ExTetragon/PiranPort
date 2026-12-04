@@ -76,13 +76,42 @@ public final class RiggingCoreItem extends Item {
                 .withStyle(style -> style.withColor(NAME_COLOR));
     }
     @Override public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
-        RiggingCoreRules.definition(stack).ifPresent(ship -> {
+        var shipOpt = RiggingCoreRules.definition(stack);
+        shipOpt.ifPresent(ship -> {
             var tier = ship.tier();
             lines.add(Component.literal(tier.starString() + " ")
                     .append(Component.translatable(tier.translationKey()))
                     .withStyle(style -> style.withColor(tier.colorRgb())));
         });
         lines.add(Component.translatable("item.piranport.rigging_core").withStyle(ChatFormatting.GRAY));
+        shipOpt.ifPresent(ship -> {
+            int prof = RiggingCoreRules.getProficiency(stack);
+            var tactics = RiggingCoreRules.tactics(stack);
+            if (prof > 0 || !tactics.equippedTactics().isEmpty() || tactics.activeTraining().isPresent()) {
+                int pTier = com.lex0v0.piranport.domain.rigging.CoreTacticMath.proficiencyTier(prof);
+                String badgeKey = pTier >= 2 ? "tooltip.piranport.core.proficiency_ace"
+                        : (pTier == 1 ? "tooltip.piranport.core.proficiency_elite" : "tooltip.piranport.core.proficiency_normal");
+                ChatFormatting badgeColor = pTier >= 2 ? ChatFormatting.GOLD : (pTier == 1 ? ChatFormatting.AQUA : ChatFormatting.GRAY);
+                lines.add(Component.translatable(badgeKey, prof, com.lex0v0.piranport.domain.rigging.CoreTacticMath.PROFICIENCY_MAX)
+                        .withStyle(badgeColor));
+                if (!tactics.equippedTactics().isEmpty()) {
+                    net.minecraft.network.chat.MutableComponent joined = Component.empty();
+                    for (int i = 0; i < tactics.equippedTactics().size(); i++) {
+                        if (i > 0) joined.append(Component.literal(" / "));
+                        var tid = tactics.equippedTactics().get(i);
+                        joined.append(Component.translatable("tactic.piranport." + tid.getPath()));
+                    }
+                    lines.add(Component.translatable("tooltip.piranport.core.equipped_tactics", joined)
+                            .withStyle(ChatFormatting.GREEN));
+                }
+                tactics.activeTraining().ifPresent(tr -> {
+                    int pct = Math.round(tr.progress() / 10.0F);
+                    lines.add(Component.translatable("tooltip.piranport.core.active_training",
+                            Component.translatable("tactic.piranport." + tr.tacticId().getPath()), pct)
+                            .withStyle(ChatFormatting.YELLOW));
+                });
+            }
+        });
     }
     @Override public boolean canBeHurtBy(ItemStack stack, DamageSource source) {
         return source.is(DamageTypes.FELL_OUT_OF_WORLD) || source.is(DamageTypes.GENERIC_KILL);

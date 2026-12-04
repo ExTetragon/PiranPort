@@ -86,6 +86,8 @@ public final class NpcGameEvents {
         if (changed) {
             NpcNetworking.syncLedgerTo(sp, null);
         }
+        // 0.3.8 实战击杀推进单核熟练度、战术研修进度与弹药整备触发（演习靶与友方 NPC 已排除）。
+        com.lex0v0.piranport.rigging.CoreTacticRuntime.onRealEnemyKill(sp, victim);
     }
 
     public static void recordHostileAircraftKill(ServerPlayer player) {

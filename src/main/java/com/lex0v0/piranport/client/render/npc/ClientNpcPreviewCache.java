@@ -3,6 +3,7 @@ package com.lex0v0.piranport.client.render.npc;
 import com.lex0v0.piranport.content.entity.npc.PortCanteenChefEntity;
 import com.lex0v0.piranport.content.entity.npc.PortEllaEntity;
 import com.lex0v0.piranport.content.entity.npc.PortSecretaryEntity;
+import com.lex0v0.piranport.content.entity.npc.PortVictoryEntity;
 import com.lex0v0.piranport.content.entity.npc.PortYubariEntity;
 import com.lex0v0.piranport.registry.ModEntityTypes;
 import net.minecraft.client.Minecraft;
@@ -17,6 +18,7 @@ public final class ClientNpcPreviewCache {
     private static @Nullable PortYubariEntity yubari;
     private static @Nullable PortSecretaryEntity secretary;
     private static @Nullable PortCanteenChefEntity chef;
+    private static @Nullable PortVictoryEntity victory;
 
     private ClientNpcPreviewCache() {}
 
@@ -26,6 +28,7 @@ public final class ClientNpcPreviewCache {
         yubari = null;
         secretary = null;
         chef = null;
+        victory = null;
     }
 
     private static @Nullable ClientLevel ensureLevel() {
@@ -78,5 +81,14 @@ public final class ClientNpcPreviewCache {
             chef.setCuisineId(cuisineId);
         }
         return chef;
+    }
+
+    public static @Nullable PortVictoryEntity victory() {
+        ClientLevel level = ensureLevel();
+        if (level == null) return null;
+        if (victory == null) {
+            victory = ModEntityTypes.PORT_VICTORY.get().create(level);
+        }
+        return victory;
     }
 }

@@ -294,6 +294,16 @@ public final class ModBlocks {
                     .strength(3.5F, 7.0F)
                     .pushReaction(PushReaction.BLOCK)));
 
+    // 4.1.4 港区学院（0.3.8 教官胜利号驻守与单核核心战术研修锚点）
+    public static final DeferredBlock<com.lex0v0.piranport.content.block.HarborAcademyBlock> HARBOR_ACADEMY = BLOCKS.register("harbor_academy",
+            () -> new com.lex0v0.piranport.content.block.HarborAcademyBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_BLUE)
+                    .noOcclusion()
+                    .requiresCorrectToolForDrops()
+                    .sound(SoundType.WOOD)
+                    .strength(2.8F, 6.5F)
+                    .pushReaction(PushReaction.BLOCK)));
+
     // 流体方块
     public static final DeferredBlock<LiquidBlock> CRUDE_OIL_BLOCK = BLOCKS.register("crude_oil",
             () -> new LiquidBlock(ModFluids.CRUDE_OIL.get(), BlockBehaviour.Properties.of()

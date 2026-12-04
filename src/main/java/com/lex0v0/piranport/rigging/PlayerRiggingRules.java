@@ -680,6 +680,7 @@ public final class PlayerRiggingRules {
         if (!active) {
             com.lex0v0.piranport.rigging.npc.EngineeringAttributeApplier.clearTransformedHealth(player);
             updateSurfaceStepHeight(player, false);
+            CoreTacticRuntime.syncHighAngleSpeedModifier(player, false);
         }
         if (player.getHealth() > player.getMaxHealth()) player.setHealth(player.getMaxHealth());
     }

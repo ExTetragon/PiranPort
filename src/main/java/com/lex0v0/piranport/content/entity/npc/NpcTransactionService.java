@@ -6,11 +6,14 @@ import com.lex0v0.piranport.content.blockentity.AdmiraltyBlockEntity;
 import com.lex0v0.piranport.content.blockentity.HarborCanteenBlockEntity;
 import com.lex0v0.piranport.content.harbor.HarborFacilityOpener;
 import com.lex0v0.piranport.content.harbor.HarborRegistrySavedData;
+import com.lex0v0.piranport.content.item.AmmunitionItem;
 import com.lex0v0.piranport.content.item.blueprint.BlueprintFamily;
 import com.lex0v0.piranport.content.item.blueprint.BlueprintRules;
 import com.lex0v0.piranport.content.item.blueprint.BlueprintType;
 import com.lex0v0.piranport.content.item.equipment.EquipmentRules;
 import com.lex0v0.piranport.content.item.rigging.RiggingCoreRules;
+import com.lex0v0.piranport.content.item.rigging.RiggingRegion;
+import com.lex0v0.piranport.content.item.rigging.RiggingTacticsData;
 import com.lex0v0.piranport.content.menu.AbstractHarborFacilityMenu;
 import com.lex0v0.piranport.domain.equipment.EquipmentDefinitions;
 import com.lex0v0.piranport.domain.npc.CanteenCuisineDefinition;
@@ -24,15 +27,20 @@ import com.lex0v0.piranport.domain.npc.NpcCatalog;
 import com.lex0v0.piranport.domain.npc.NpcCommissionDefinition;
 import com.lex0v0.piranport.domain.npc.NpcLedgerMath;
 import com.lex0v0.piranport.domain.npc.NpcTradeOffer;
+import com.lex0v0.piranport.domain.rigging.CoreTacticDefinition;
+import com.lex0v0.piranport.domain.rigging.CoreTacticMath;
+import com.lex0v0.piranport.domain.rigging.ExperienceMath;
 import com.lex0v0.piranport.domain.ship.ShipDefinitions;
 import com.lex0v0.piranport.network.NpcNetworking;
 import com.lex0v0.piranport.network.payload.PortNpcActionPayload;
 import com.lex0v0.piranport.registry.ModAttachments;
 import com.lex0v0.piranport.registry.ModItems;
+import com.lex0v0.piranport.rigging.CoreTacticRuntime;
 import com.lex0v0.piranport.rigging.npc.EngineeringAttributeApplier;
 import com.lex0v0.piranport.rigging.npc.PlayerNpcLedgerData;
 import com.lex0v0.piranport.util.InventoryUtil;
 import com.lex0v0.piranport.util.ModLog;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -126,6 +134,14 @@ public final class NpcTransactionService {
                     && executeCanteenDeposit(player, ledger, payload.entryId(), payload.amount());
             case CANTEEN_ORDER_DISH -> menu.facilityType() == HarborFacilityType.CANTEEN
                     && executeCanteenOrder(player, ledger, payload.entryId(), payload.amount());
+            case ACADEMY_START_TRAINING -> menu.facilityType() == HarborFacilityType.ACADEMY
+                    && executeAcademyStartTraining(player, payload.entryId());
+            case ACADEMY_XP_BOOST -> menu.facilityType() == HarborFacilityType.ACADEMY
+                    && executeAcademyXpBoost(player, payload.entryId(), payload.amount());
+            case ACADEMY_TOGGLE_EQUIP -> menu.facilityType() == HarborFacilityType.ACADEMY
+                    && executeAcademyToggleEquip(player, payload.entryId());
+            case ACADEMY_DRILL -> menu.facilityType() == HarborFacilityType.ACADEMY
+                    && executeAcademyDrill(player);
             default -> false;
         };
         NpcNetworking.syncLedgerTo(player, localAnchor);
@@ -537,5 +553,235 @@ public final class NpcTransactionService {
 
     public static int countMatching(Inventory inv, java.util.function.Predicate<ItemStack> predicate) {
         return InventoryUtil.countMatching(inv, predicate);
+    }
+
+    // ---- 0.3.8 港区学院 · 胜利号单核战术研修、固定 XP 加速与实弹演习原子事务 ----
+
+    private static boolean executeAcademyStartTraining(ServerPlayer player, ResourceLocation tacticId) {
+        if (tacticId == null) return false;
+        CoreTacticDefinition def = NpcCatalog.coreTactic(tacticId).orElse(null);
+        if (def == null) return false;
+
+        ItemStack core = CoreTacticRuntime.peekValidEquippedCore(player);
+        if (core == null) {
+            player.displayClientMessage(Component.translatable("message.piranport.academy.no_equipped_core"), true);
+            return false;
+        }
+        RiggingTacticsData tactics = RiggingCoreRules.tactics(core);
+        if (tactics.hasLearned(def.id())) {
+            return false;
+        }
+        if (tactics.activeTraining().map(tr -> tr.tacticId().equals(def.id())).orElse(false)) {
+            return false;
+        }
+
+        if (!player.isCreative()) {
+            Map<Item, Integer> aggregated = new LinkedHashMap<>();
+            for (var cost : def.enrollCosts()) {
+                Item item = BuiltInRegistries.ITEM.getOptional(cost.itemId()).orElse(Items.AIR);
+                if (item == Items.AIR) return false;
+                aggregated.merge(item, cost.count(), Integer::sum);
+            }
+            for (var entry : aggregated.entrySet()) {
+                if (InventoryUtil.countMatching(player.getInventory(), s -> s.is(entry.getKey())) < entry.getValue()) {
+                    player.displayClientMessage(Component.translatable("message.piranport.harbor_desk.insufficient_items"), true);
+                    return false;
+                }
+            }
+            for (var entry : aggregated.entrySet()) {
+                if (!InventoryUtil.consumeMatching(player.getInventory(), s -> s.is(entry.getKey()), entry.getValue())) {
+                    return false;
+                }
+            }
+        }
+
+        boolean ok = CoreTacticRuntime.commitEquippedCoreTacticsChange(player, activeCore -> {
+            RiggingTacticsData cur = RiggingCoreRules.tactics(activeCore);
+            if (cur.hasLearned(def.id())) return false;
+            RiggingCoreRules.setTactics(activeCore,
+                    cur.withActiveTraining(new RiggingTacticsData.ActiveTraining(def.id(), 0)));
+            return true;
+        });
+        if (ok) {
+            player.level().playSound(null, player.blockPosition(), SoundEvents.BOOK_PAGE_TURN,
+                    SoundSource.PLAYERS, 0.75F, 1.15F);
+            player.displayClientMessage(Component.translatable("message.piranport.academy.training_started",
+                    Component.translatable(def.titleKey())), true);
+        }
+        return ok;
+    }
+
+    // amount == 1：固定 80 XP 辅导 +25%（+250）；amount == 2：按剩余进度线性固定 XP 一键结业（绑定显示课程防切换竞态）。
+    private static boolean executeAcademyXpBoost(ServerPlayer player, ResourceLocation expectedTacticId, int mode) {
+        ItemStack core = CoreTacticRuntime.peekValidEquippedCore(player);
+        if (core == null) {
+            player.displayClientMessage(Component.translatable("message.piranport.academy.no_equipped_core"), true);
+            return false;
+        }
+        RiggingTacticsData tactics = RiggingCoreRules.tactics(core);
+        var activeOpt = tactics.activeTraining();
+        if (activeOpt.isEmpty()) {
+            return false;
+        }
+        var active = activeOpt.get();
+        if (expectedTacticId != null && !PortNpcActionPayload.NONE_ID.equals(expectedTacticId)
+                && !active.tacticId().equals(expectedTacticId)) {
+            return false;
+        }
+        if (!NpcCatalog.isCoreTacticActiveInCatalog(active.tacticId())) {
+            return false;
+        }
+        int xpCost;
+        int gain;
+        if (mode == 1) {
+            xpCost = CoreTacticMath.XP_BOOST_COST;
+            gain = CoreTacticMath.XP_BOOST_GAIN;
+        } else if (mode == 2) {
+            xpCost = CoreTacticMath.computeInstantGraduateXp(active.progress());
+            gain = Math.max(1, CoreTacticMath.TRAINING_MAX - active.progress());
+        } else {
+            return false;
+        }
+
+        if (!player.isCreative()) {
+            if (!ExperienceMath.canAffordXp(player.experienceLevel, player.experienceProgress, xpCost)) {
+                player.displayClientMessage(Component.translatable("message.piranport.academy.insufficient_xp", xpCost), true);
+                return false;
+            }
+            deductFixedXp(player, xpCost);
+        }
+        var res = CoreTacticRuntime.advanceEquippedCoreFromAcademy(player, 0, gain);
+        if (res.changed() && res.graduatedTacticId() == null) {
+            player.level().playSound(null, player.blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP,
+                    SoundSource.PLAYERS, 0.55F, 1.35F);
+        }
+        return res.changed();
+    }
+
+    private static boolean executeAcademyToggleEquip(ServerPlayer player, ResourceLocation tacticId) {
+        if (tacticId == null) return false;
+        ItemStack core = CoreTacticRuntime.peekValidEquippedCore(player);
+        if (core == null) {
+            player.displayClientMessage(Component.translatable("message.piranport.academy.no_equipped_core"), true);
+            return false;
+        }
+        RiggingTacticsData tactics = RiggingCoreRules.tactics(core);
+        if (!tactics.hasLearned(tacticId)) {
+            return false;
+        }
+        int slotLimit = CoreTacticMath.slotLimitForProficiency(RiggingCoreRules.getProficiency(core));
+        if (!tactics.hasEquipped(tacticId)) {
+            if (!NpcCatalog.isCoreTacticActiveInCatalog(tacticId)) {
+                return false;
+            }
+            if (tactics.equippedTactics().size() >= slotLimit) {
+                player.displayClientMessage(Component.translatable("message.piranport.academy.slots_full", slotLimit), true);
+                return false;
+            }
+        }
+        boolean ok = CoreTacticRuntime.commitEquippedCoreTacticsChange(player, activeCore -> {
+            RiggingTacticsData cur = RiggingCoreRules.tactics(activeCore);
+            int limit = CoreTacticMath.slotLimitForProficiency(RiggingCoreRules.getProficiency(activeCore));
+            RiggingTacticsData next = cur.withToggleEquip(tacticId, limit);
+            if (next.equals(cur)) return false;
+            RiggingCoreRules.setTactics(activeCore, next);
+            return true;
+        });
+        if (ok) {
+            player.level().playSound(null, player.blockPosition(), SoundEvents.UI_BUTTON_CLICK.value(),
+                    SoundSource.PLAYERS, 0.50F, 1.25F);
+        }
+        return ok;
+    }
+
+    private static boolean executeAcademyDrill(ServerPlayer player) {
+        ItemStack core = CoreTacticRuntime.peekValidEquippedCore(player);
+        if (core == null) {
+            player.displayClientMessage(Component.translatable("message.piranport.academy.no_equipped_core"), true);
+            return false;
+        }
+        int curProf = RiggingCoreRules.getProficiency(core);
+        if (curProf >= CoreTacticMath.PROFICIENCY_MAX) {
+            player.displayClientMessage(Component.translatable("message.piranport.academy.proficiency_maxed"), true);
+            return false;
+        }
+
+        if (!player.isCreative()) {
+            if (!ExperienceMath.canAffordXp(player.experienceLevel, player.experienceProgress, CoreTacticMath.DRILL_XP_COST)) {
+                player.displayClientMessage(Component.translatable("message.piranport.academy.insufficient_xp",
+                        CoreTacticMath.DRILL_XP_COST), true);
+                return false;
+            }
+            int fuelAvail = RiggingCoreRules.fuel(core).getFluid().getAmount();
+            if (fuelAvail < CoreTacticMath.DRILL_FUEL_MB) {
+                player.displayClientMessage(Component.translatable("message.piranport.academy.insufficient_fuel",
+                        CoreTacticMath.DRILL_FUEL_MB), true);
+                return false;
+            }
+            int invAmmo = InventoryUtil.countMatching(player.getInventory(), s -> s.getItem() instanceof AmmunitionItem);
+            int coreAmmo = countCoreAmmoTotal(core);
+            if (invAmmo + coreAmmo < CoreTacticMath.DRILL_AMMO_COUNT) {
+                player.displayClientMessage(Component.translatable("message.piranport.academy.insufficient_ammo",
+                        CoreTacticMath.DRILL_AMMO_COUNT), true);
+                return false;
+            }
+
+            // 全部预检通过，执行原子扣除（XP + 核心燃油 + 优先背包其次核心弹药库弹药）。
+            deductFixedXp(player, CoreTacticMath.DRILL_XP_COST);
+            RiggingCoreRules.fuel(core).drain(CoreTacticMath.DRILL_FUEL_MB, IFluidHandler.FluidAction.EXECUTE);
+            int fromInv = Math.min(invAmmo, CoreTacticMath.DRILL_AMMO_COUNT);
+            if (fromInv > 0) {
+                InventoryUtil.consumeMatching(player.getInventory(), s -> s.getItem() instanceof AmmunitionItem, fromInv);
+            }
+            int remainAmmo = CoreTacticMath.DRILL_AMMO_COUNT - fromInv;
+            if (remainAmmo > 0) {
+                consumeCoreAmmoAny(core, remainAmmo);
+            }
+        }
+
+        var res = CoreTacticRuntime.advanceEquippedCoreFromAcademy(
+                player, CoreTacticMath.DRILL_PROFICIENCY_GAIN, CoreTacticMath.DRILL_TRAINING_GAIN);
+        if (res.changed()) {
+            player.level().playSound(null, player.blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP,
+                    SoundSource.PLAYERS, 0.65F, 1.15F);
+            if (res.graduatedTacticId() == null) {
+                player.displayClientMessage(Component.translatable("message.piranport.academy.drill_complete",
+                        res.proficiencyGained(), res.newProficiency()), true);
+            }
+        }
+        return res.changed();
+    }
+
+    public static void deductFixedXp(ServerPlayer player, int costPoints) {
+        if (player == null || costPoints <= 0) return;
+        var next = ExperienceMath.deductPoints(player.experienceLevel, player.experienceProgress, costPoints);
+        player.setExperienceLevels(next.level());
+        player.setExperiencePoints(next.pointsInLevel());
+        player.totalExperience = ExperienceMath.currentTotalXp(next.level(), next.progress());
+    }
+
+    private static int countCoreAmmoTotal(ItemStack core) {
+        var inv = RiggingCoreRules.inventory(core, RiggingRegion.AMMUNITION);
+        int total = 0;
+        for (int i = 0; i < inv.getSlots(); i++) {
+            ItemStack st = inv.getStackInSlot(i);
+            if (!st.isEmpty() && st.getItem() instanceof AmmunitionItem) {
+                total += st.getCount();
+            }
+        }
+        return total;
+    }
+
+    private static void consumeCoreAmmoAny(ItemStack core, int count) {
+        int remaining = count;
+        var inv = RiggingCoreRules.inventory(core, RiggingRegion.AMMUNITION);
+        for (int i = 0; i < inv.getSlots() && remaining > 0; i++) {
+            ItemStack st = inv.getStackInSlot(i);
+            if (!st.isEmpty() && st.getItem() instanceof AmmunitionItem) {
+                int take = Math.min(remaining, st.getCount());
+                inv.extractItem(i, take, false);
+                remaining -= take;
+            }
+        }
     }
 }

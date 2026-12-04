@@ -692,6 +692,12 @@ public final class NavalCombatDamage {
 
     public static boolean hurtWithTorpedoDirect(Level level, Entity direct, @Nullable Entity shooter,
                                                 Entity target, float damage, boolean hostile) {
+        return hurtWithTorpedoDirect(level, direct, shooter, target, damage, hostile, 1.0);
+    }
+
+    public static boolean hurtWithTorpedoDirect(Level level, Entity direct, @Nullable Entity shooter,
+                                                Entity target, float damage, boolean hostile,
+                                                double floodingDurationMultiplier) {
         if (isFriendlyOrImmune(target, shooter, hostile)) return false;
         float finalDmg = applyCombatMultiplier(shooter, target, damage, hostile);
         if (finalDmg <= 0.0F) return false;
@@ -709,7 +715,7 @@ public final class NavalCombatDamage {
                 if (stack.isEmpty()) ACTIVE_AP_STACK.remove();
             }
             if (hit && living.isAlive() && ctx.actualPostDamage > 0.0F && !ctx.damageControlTriggered) {
-                applyFloodingOnTorpedoHit(living);
+                applyFloodingOnTorpedoHit(living, floodingDurationMultiplier);
             }
         } else {
             hit = target.hurt(source, finalDmg);
@@ -724,8 +730,13 @@ public final class NavalCombatDamage {
 
     // 鱼雷有效命中后施加固定 1 级进水（只刷新不叠层），玩家首次生效时刻由生存总控登记供快修 6s 门槛判定。
     public static void applyFloodingOnTorpedoHit(LivingEntity target) {
+        applyFloodingOnTorpedoHit(target, 1.0);
+    }
+
+    public static void applyFloodingOnTorpedoHit(LivingEntity target, double durationMultiplier) {
         if (target == null || !target.isAlive() || target.level().isClientSide) return;
-        int durationTicks = Math.max(40, Config.FLOODING_DURATION_SECONDS.get() * 20);
+        double mult = Double.isFinite(durationMultiplier) && durationMultiplier > 0.0 ? durationMultiplier : 1.0;
+        int durationTicks = Math.max(40, (int) Math.round(Config.FLOODING_DURATION_SECONDS.get() * 20 * mult));
         boolean wasFlooded = target.hasEffect(ModMobEffects.FLOODING);
         target.addEffect(new MobEffectInstance(ModMobEffects.FLOODING, durationTicks, 0, false, true, true));
         if (target instanceof ServerPlayer serverPlayer && !wasFlooded) {
@@ -888,6 +899,13 @@ public final class NavalCombatDamage {
                     killedAny = true;
                 }
                 if (target == igniteOnHit) igniteOnHit.igniteForSeconds(3.0F);
+                if (!hostileShell && direct instanceof NavalShellEntity shell
+                        && shell.isCrossingTheTHeVulnerability()
+                        && target instanceof LivingEntity living && living.isAlive()
+                        && level.getServer() != null) {
+                    com.lex0v0.piranport.rigging.CoreTacticRuntime.applyCrossingTheTVulnerability(
+                            living, level.getServer().overworld().getGameTime());
+                }
             }
         }
         if (!hostileShell && hitCount > 0 && shooter instanceof ServerPlayer serverShooter) {

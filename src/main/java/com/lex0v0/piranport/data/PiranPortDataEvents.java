@@ -30,6 +30,7 @@ public final class PiranPortDataEvents {
         event.addListener(new StarterPackDataLoader());
         event.addListener(new CanteenCuisineDataLoader());
         event.addListener(new CanteenIngredientDataLoader());
+        event.addListener(new CoreTacticDataLoader());
     }
 
     @SubscribeEvent(priority = EventPriority.HIGH)

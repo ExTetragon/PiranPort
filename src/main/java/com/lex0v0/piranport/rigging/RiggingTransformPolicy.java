@@ -59,7 +59,8 @@ public final class RiggingTransformPolicy implements RiggingAccessPolicy {
             RiggingStatsSnapshot snapshot = data.effectiveSnapshot(now);
             ShipStats stats = snapshot.effectiveStats();
             double toughness = snapshot.armorToughnessBonus();
-            RiggingFitEvaluator.OverweightLevel overweight = snapshot.fitReport().overweightLevel();
+            RiggingFitEvaluator.OverweightLevel overweight = CoreTacticRuntime.effectiveOverweight(
+                    player, snapshot.fitReport().overweightLevel());
             PlayerRiggingRules.applyTransientModifiers(player, true, stats.durability(), stats.armor(), toughness);
             ShipSize activeSize = data.hasCore()
                     ? RiggingCoreRules.definition(data.internalCore()).map(ShipDefinition::size).orElse(null)

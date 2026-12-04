@@ -37,16 +37,22 @@ public final class ShipSurfaceNavigation {
 
     private ShipSurfaceNavigation() {}
 
-    // 预留「旱地行舟」附魔钩子，模块 3 默认关闭。
+    // 0.3.8 正式接通「旱地行舟」单核战术双端同源判定：已变身、核心装配 land_navigation 且 Tab 轮盘总开关开启。
     public static boolean canNavigateOnLand(Player player) {
-        return false;
+        return CoreTacticRuntime.canNavigateOnLand(player);
     }
 
-    // 结合工程局对应船型水面航速加成计算生效基础航速（受限于 EquipmentSurvivalMath 绝对硬上限）。
+    // 结合工程局对应船型水面航速加成与大角度规避爆发移速计算生效基础航速（受限于 EquipmentSurvivalMath 绝对硬上限）。
     public static double effectiveWaterBaseSpeed(@Nullable Player player, @Nullable ShipSize shipSize, double baseSpeed) {
         if (!Double.isFinite(baseSpeed) || baseSpeed <= 0.0 || player == null || shipSize == null) return baseSpeed;
         double bonus = EngineeringAttributeApplier.bonusesFor(player, shipSize).effectValue("water_speed");
-        return baseSpeed * (1.0 + Math.max(0.0, bonus));
+        double speed = baseSpeed * (1.0 + Math.max(0.0, bonus));
+        if (CoreTacticRuntime.isHighAngleEvasionActive(player)) {
+            speed *= Math.max(1.0, CoreTacticRuntime.tacticEffect(
+                    com.lex0v0.piranport.domain.rigging.CoreTacticMath.HIGH_ANGLE_EVASION,
+                    "speed_mult", com.lex0v0.piranport.domain.rigging.CoreTacticMath.HIGH_ANGLE_EVASION_SPEED_MULT));
+        }
+        return speed;
     }
 
     public static double targetBlocksPerSecond(double baseSpeed, CruiseGear gear) {

@@ -43,6 +43,7 @@ public final class AbyssalEvents {
         event.put(ModEntityTypes.PORT_YUBARI.get(), com.lex0v0.piranport.content.entity.npc.AbstractPortNpcEntity.createPortNpcAttributes().build());
         event.put(ModEntityTypes.PORT_SECRETARY.get(), com.lex0v0.piranport.content.entity.npc.AbstractPortNpcEntity.createPortNpcAttributes().build());
         event.put(ModEntityTypes.PORT_CANTEEN_CHEF.get(), com.lex0v0.piranport.content.entity.npc.AbstractPortNpcEntity.createPortNpcAttributes().build());
+        event.put(ModEntityTypes.PORT_VICTORY.get(), com.lex0v0.piranport.content.entity.npc.AbstractPortNpcEntity.createPortNpcAttributes().build());
     }
 
     @SubscribeEvent

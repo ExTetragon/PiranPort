@@ -4,6 +4,7 @@ import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.content.item.blueprint.BlueprintContent;
 import com.lex0v0.piranport.content.item.rigging.RiggingIdentity;
 import com.lex0v0.piranport.content.item.rigging.RiggingProficiency;
+import com.lex0v0.piranport.content.item.rigging.RiggingTacticsData;
 
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
@@ -48,6 +49,9 @@ public final class ModDataComponents {
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<RiggingProficiency>> RIGGING_PROFICIENCY =
             DATA_COMPONENTS.register("rigging_proficiency", () -> DataComponentType.<RiggingProficiency>builder()
                     .persistent(RiggingProficiency.CODEC).networkSynchronized(RiggingProficiency.STREAM_CODEC).build());
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<RiggingTacticsData>> RIGGING_TACTICS =
+            DATA_COMPONENTS.register("rigging_tactics", () -> DataComponentType.<RiggingTacticsData>builder()
+                    .persistent(RiggingTacticsData.CODEC).networkSynchronized(RiggingTacticsData.STREAM_CODEC).build());
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<ItemContainerContents>> RIGGING_WEAPONS = container("rigging_weapons");
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<ItemContainerContents>> RIGGING_EQUIPMENT = container("rigging_equipment");
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<ItemContainerContents>> RIGGING_AMMUNITION = container("rigging_ammunition");

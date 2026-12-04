@@ -218,6 +218,16 @@ public final class ModEntityTypes {
                     .updateInterval(2)
                     .build("piranport:port_canteen_chef"));
 
+    // 4.1.4 港区学院教官「胜利号」派生不落盘实体（1.0×1.95 共享 Slim 人形骨架）
+    public static final DeferredHolder<EntityType<?>, EntityType<com.lex0v0.piranport.content.entity.npc.PortVictoryEntity>> PORT_VICTORY = ENTITIES.register(
+            "port_victory",
+            () -> EntityType.Builder.of(com.lex0v0.piranport.content.entity.npc.PortVictoryEntity::new, MobCategory.MISC)
+                    .sized(1.0F, 1.95F)
+                    .eyeHeight(1.62F)
+                    .clientTrackingRange(10)
+                    .updateInterval(2)
+                    .build("piranport:port_victory"));
+
     private ModEntityTypes() {}
 
     public static void register(IEventBus bus) {

@@ -76,15 +76,30 @@ public final class PlayerRiggingSurvivalController {
         float incoming = event.getAmount();
         if (!Float.isFinite(incoming) || incoming <= 0.0F) return;
 
+        // 0.3.8 突击阵型：仅冲刺态期间承伤 -25%（站桩与巡航零收益，支持数据包覆写）。
+        if (CoreTacticRuntime.isAssaultFormationActive(player, data)) {
+            float sprintMult = (float) Math.clamp(CoreTacticRuntime.tacticEffect(
+                    com.lex0v0.piranport.domain.rigging.CoreTacticMath.ASSAULT_FORMATION,
+                    "sprint_damage_mult", com.lex0v0.piranport.domain.rigging.CoreTacticMath.ASSAULT_FORMATION_DAMAGE_MULT), 0.1, 1.5);
+            incoming *= sprintMult;
+            event.setAmount(incoming);
+        }
+
         RiggingStatsSnapshot snapshot = data.effectiveSnapshot(now);
         double armorPoints = snapshot.navalArmorPoints();
         ShipSize activeSize = RiggingCoreRules.definition(data.internalCore()).map(ShipDefinition::size).orElse(null);
         double antiShockBonus = EngineeringAttributeApplier.bonusesFor(player, activeSize)
                 .effectValue("anti_shock");
+        boolean unsinkable = CoreTacticRuntime.isUnsinkableActiveServer(player, data);
+        double antiShockCap = unsinkable
+                ? Math.clamp(CoreTacticRuntime.tacticEffect(
+                        com.lex0v0.piranport.domain.rigging.CoreTacticMath.UNSINKABLE_LEGEND,
+                        "anti_shock_cap", com.lex0v0.piranport.domain.rigging.CoreTacticMath.UNSINKABLE_ANTI_SHOCK_CAP), 0.50, 0.90)
+                : com.lex0v0.piranport.domain.rigging.CoreTacticMath.DEFAULT_ANTI_SHOCK_CAP;
         if (armorPoints > 0.0 || antiShockBonus > 1.0E-6) {
             float armorIgnore = NavalCombatDamage.activeArmorIgnore(player, source);
             float reduced = EngineeringTechMath.applyNavalMitigationWithAntiShock(
-                    incoming, armorPoints, armorIgnore, antiShockBonus);
+                    incoming, armorPoints, armorIgnore, antiShockBonus, antiShockCap);
             event.setAmount(reduced);
         }
     }
@@ -106,6 +121,13 @@ public final class PlayerRiggingSurvivalController {
                 && !event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)
                 && event.getOriginalDamage() >= EquipmentSurvivalMath.NAVAL_MITIGATION_MIN_DAMAGE) {
             wearOperationalEquipmentCategory(player, data, EquipmentCategory.ARMOR, 1, now);
+        }
+        // 0.3.8 大角度规避：受非友方真实敌方伤害触发 3s 爆发移速 + 清/免进水 + 下次快修多回 30% 缺失生命（15s 内置冷却）。
+        var attacker = event.getSource().getEntity();
+        if (attacker != null && attacker != player && CoreTacticRuntime.isRealCombatTarget(attacker)
+                && com.lex0v0.piranport.content.entity.combat.NavalFactionPolicy.dispositionOf(attacker, player)
+                        != com.lex0v0.piranport.domain.npc.FactionDisposition.FRIENDLY) {
+            CoreTacticRuntime.tryTriggerHighAngleEvasion(player, data, now, true);
         }
     }
 
@@ -249,6 +271,7 @@ public final class PlayerRiggingSurvivalController {
 
     private static void applyQuickRepairEffect(ServerPlayer player, PlayerRiggingData data, long now) {
         player.heal(EquipmentSurvivalMath.QUICK_REPAIR_HEAL);
+        CoreTacticRuntime.consumeHighAngleQuickRepairBonus(player, data);
         player.getFoodData().eat(EquipmentSurvivalMath.QUICK_REPAIR_FOOD,
                 EquipmentSurvivalMath.QUICK_REPAIR_SATURATION / (2.0F * EquipmentSurvivalMath.QUICK_REPAIR_FOOD));
         if (player.hasEffect(ModMobEffects.FLOODING)) {
@@ -317,6 +340,12 @@ public final class PlayerRiggingSurvivalController {
             data.setFloodingAppliedTick(now);
             player.setData(ModAttachments.PLAYER_RIGGING, data);
         }
+        if (CoreTacticRuntime.isHighAngleEvasionActive(player)) {
+            player.removeEffect(ModMobEffects.FLOODING);
+            data.setFloodingAppliedTick(0L);
+        } else {
+            CoreTacticRuntime.tryTriggerHighAngleEvasion(player, data, now, true);
+        }
     }
 
     // 每刻生存巡检：清理残留抢修预算、推进进水加速消退（退变身 2x / 上岸 3x）、推进潜艇独立潜航值与低血自动快修。
@@ -356,6 +385,9 @@ public final class PlayerRiggingSurvivalController {
         }
 
         if (data == null) return;
+
+        // 0.3.8 维护大角度规避瞬态爆发移速修饰符与 3s 进水免疫。
+        CoreTacticRuntime.tickHighAngleEvasion(player, data, now);
 
         // 潜艇独立潜航值持久化推进（防切态/重登白嫖回满）：眼部没水 -1/t（潜艇变身态），眼部露水 +4/t 四倍回充。
         tickSubmarineDiveBudget(player, data, now);

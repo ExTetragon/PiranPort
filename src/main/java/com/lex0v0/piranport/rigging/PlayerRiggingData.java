@@ -118,7 +118,18 @@ public final class PlayerRiggingData {
     @Nullable private RiggingFitEvaluator.OverweightLevel appliedOverweightLevel;
     private double lastTickX;
     private double lastTickZ;
+    private double lastHorizDx;
+    private double lastHorizDz;
     private boolean hasLastTickPos;
+
+    // 0.3.8 旱地行舟持久化个人开关（默认开启，编码于 torpedoAndGuardFlags 位 0x40 取反位）与机制战术瞬态运行态（不落盘）。
+    private boolean landNavigationEnabled = true;
+    private long highAngleEvasionCooldownEndTick;
+    private long highAngleEvasionBuffEndTick;
+    private boolean highAngleEvasionQuickRepairReady;
+    private long ammoReadinessCooldownEndTick;
+    private boolean ammoReadinessFreeShotPending;
+    private double sailingDistanceAccumulator;
 
     // 0.2.8 瞬态生存与被动设备损耗累加状态（不持久化，死亡/重登按边界清理）。
     private long quickRepairCooldownEndTick;
@@ -171,7 +182,14 @@ public final class PlayerRiggingData {
     record QueuedSalvoShot(long fireAtTick, int slotIndex, CombatWeaponChannel channel,
                            ShellType shellType, TorpedoType torpedoType,
                            @Nullable Vec3 fallbackAimPoint, boolean allowFcsLock,
-                           @Nullable UUID targetUuid) {}
+                           @Nullable UUID targetUuid, boolean inheritedSubmarineAmbush) {
+        QueuedSalvoShot(long fireAtTick, int slotIndex, CombatWeaponChannel channel,
+                        ShellType shellType, TorpedoType torpedoType,
+                        @Nullable Vec3 fallbackAimPoint, boolean allowFcsLock,
+                        @Nullable UUID targetUuid) {
+            this(fireAtTick, slotIndex, channel, shellType, torpedoType, fallbackAimPoint, allowFcsLock, targetUuid, false);
+        }
+    }
 
     private PlayerRiggingData(ItemStack core, boolean transformed, long cooldownEndTick,
                               List<Long> weaponWarmups, List<Long> equipmentWarmups,
@@ -191,6 +209,7 @@ public final class PlayerRiggingData {
         this.selectedTorpedoType = TorpedoType.fromOrdinal(torpedoAndGuardFlags & 0x0F);
         this.missileAutoGuardEnabled = (torpedoAndGuardFlags & 0x10) != 0;
         this.weaponsFreeMode = (torpedoAndGuardFlags & 0x20) != 0;
+        this.landNavigationEnabled = (torpedoAndGuardFlags & 0x40) == 0;
         this.fireControlActive = false;
         this.coreGeneration = this.core.isEmpty() ? 0L : CORE_GENERATION_SEQ.incrementAndGet();
         this.activeCoreShipId = transformed ? RiggingCoreRules.definition(this.core).map(ship -> ship.id()).orElse(null) : null;
@@ -215,7 +234,8 @@ public final class PlayerRiggingData {
     private byte encodeTorpedoAndGuardFlags() {
         return (byte) ((selectedTorpedoType.ordinal() & 0x0F)
                 | (missileAutoGuardEnabled ? 0x10 : 0)
-                | (weaponsFreeMode ? 0x20 : 0));
+                | (weaponsFreeMode ? 0x20 : 0)
+                | (landNavigationEnabled ? 0 : 0x40));
     }
 
     public static PlayerRiggingData empty() {
@@ -256,6 +276,22 @@ public final class PlayerRiggingData {
         this.weaponsFreeMode = !this.weaponsFreeMode;
         return this.weaponsFreeMode;
     }
+    public boolean isLandNavigationEnabled() { return landNavigationEnabled; }
+    public void setLandNavigationEnabled(boolean enabled) { this.landNavigationEnabled = enabled; }
+    public long highAngleEvasionCooldownEndTick() { return highAngleEvasionCooldownEndTick; }
+    void setHighAngleEvasionCooldownEndTick(long tick) { this.highAngleEvasionCooldownEndTick = Math.max(0L, tick); }
+    public long highAngleEvasionBuffEndTick() { return highAngleEvasionBuffEndTick; }
+    void setHighAngleEvasionBuffEndTick(long tick) { this.highAngleEvasionBuffEndTick = Math.max(0L, tick); }
+    public boolean isHighAngleEvasionQuickRepairReady() { return highAngleEvasionQuickRepairReady; }
+    void setHighAngleEvasionQuickRepairReady(boolean ready) { this.highAngleEvasionQuickRepairReady = ready; }
+    public long ammoReadinessCooldownEndTick() { return ammoReadinessCooldownEndTick; }
+    void setAmmoReadinessCooldownEndTick(long tick) { this.ammoReadinessCooldownEndTick = Math.max(0L, tick); }
+    public boolean isAmmoReadinessFreeShotPending() { return ammoReadinessFreeShotPending; }
+    void setAmmoReadinessFreeShotPending(boolean pending) { this.ammoReadinessFreeShotPending = pending; }
+    double sailingDistanceAccumulator() { return sailingDistanceAccumulator; }
+    void setSailingDistanceAccumulator(double acc) { this.sailingDistanceAccumulator = Double.isFinite(acc) ? Math.max(0.0, acc) : 0.0; }
+    double lastHorizDx() { return lastHorizDx; }
+    double lastHorizDz() { return lastHorizDz; }
     public boolean fireControlSecondaryPaused() { return fireControlSecondaryPaused; }
     public long mk10AutoGuardCooldownEndTick() { return mk10AutoGuardCooldownEndTick; }
     public @Nullable UUID activeAutoInterceptorUuid() { return activeAutoInterceptorUuid; }
@@ -548,6 +584,18 @@ public final class PlayerRiggingData {
         mawsThreat = null;
         mawsAlertCooldowns.clear();
         slotBlockedMask = 0;
+        clearTacticTransientState();
+    }
+
+    public void clearTacticTransientState() {
+        highAngleEvasionCooldownEndTick = 0L;
+        highAngleEvasionBuffEndTick = 0L;
+        highAngleEvasionQuickRepairReady = false;
+        ammoReadinessCooldownEndTick = 0L;
+        ammoReadinessFreeShotPending = false;
+        sailingDistanceAccumulator = 0.0;
+        lastHorizDx = 0.0;
+        lastHorizDz = 0.0;
     }
 
     public long warmupEndTick(RiggingRegion region, int slot) {
@@ -681,6 +729,7 @@ public final class PlayerRiggingData {
         this.core = stack == null || stack.isEmpty() ? ItemStack.EMPTY : stack;
         this.coreGeneration = CORE_GENERATION_SEQ.incrementAndGet();
         this.statsSnapshot = null;
+        clearTacticTransientState();
         Arrays.fill(this.aircraftTacticalModes, AircraftTacticalMode.CAP);
     }
 
@@ -797,6 +846,8 @@ public final class PlayerRiggingData {
         if (!hasLastTickPos) {
             lastTickX = x;
             lastTickZ = z;
+            lastHorizDx = 0.0;
+            lastHorizDz = 0.0;
             hasLastTickPos = true;
             return 0.0;
         }
@@ -804,6 +855,8 @@ public final class PlayerRiggingData {
         double dz = z - lastTickZ;
         lastTickX = x;
         lastTickZ = z;
+        lastHorizDx = dx;
+        lastHorizDz = dz;
         return dx * dx + dz * dz;
     }
 

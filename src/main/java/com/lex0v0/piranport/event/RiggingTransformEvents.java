@@ -32,6 +32,13 @@ public final class RiggingTransformEvents {
         if (event.getSource().is(DamageTypeTags.IS_FIRE) && entity.hasEffect(ModMobEffects.FLAMMABLE)) {
             event.setAmount(event.getAmount() * FlammableMobEffect.FIRE_DAMAGE_MULTIPLIER);
         }
+        if (!event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY) && entity.getServer() != null) {
+            long owNow = entity.getServer().overworld().getGameTime();
+            float vulnMult = com.lex0v0.piranport.rigging.CoreTacticRuntime.armorBreakVulnerabilityMultiplier(entity, owNow);
+            if (vulnMult > 1.0F && Float.isFinite(event.getAmount()) && event.getAmount() > 0.0F) {
+                event.setAmount(event.getAmount() * vulnMult);
+            }
+        }
         NavalCombatDamage.attachArmorPenetrationModifier(event);
         PlayerRiggingSurvivalController.onLivingIncomingDamage(event);
     }

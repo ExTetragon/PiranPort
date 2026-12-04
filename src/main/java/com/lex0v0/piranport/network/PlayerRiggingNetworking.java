@@ -1,6 +1,7 @@
 package com.lex0v0.piranport.network;
 
 import com.lex0v0.piranport.PiranPort;
+import com.lex0v0.piranport.rigging.CoreTacticRuntime;
 import com.lex0v0.piranport.rigging.PlayerRiggingCombatController;
 import com.lex0v0.piranport.rigging.PlayerRiggingRules;
 import com.lex0v0.piranport.rigging.RiggingTransformRules;
@@ -13,6 +14,7 @@ import com.lex0v0.piranport.network.payload.RiggingHitFeedbackPayload;
 import com.lex0v0.piranport.network.payload.RiggingSelfSyncPayload;
 import com.lex0v0.piranport.network.payload.RiggingSensorSnapshotPayload;
 import com.lex0v0.piranport.network.payload.RiggingTransformActionPayload;
+import com.lex0v0.piranport.network.payload.ToggleLandNavigationPayload;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -31,7 +33,7 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 // 玩家舰装分级同步注册与推送：节流窗口内记待发并到期冲刷，外观广播逐追踪者校验接收通道。
 @EventBusSubscriber(modid = PiranPort.MODID)
 public final class PlayerRiggingNetworking {
-    public static final String PROTOCOL_VERSION = "12";
+    public static final String PROTOCOL_VERSION = "13";
     public static final long SELF_SUMMARY_THROTTLE_TICKS = 5L;
     private static final Map<UUID, Long> LAST_THROTTLED_SYNC = new ConcurrentHashMap<>();
     private static final Set<UUID> PENDING_SELF_SYNC = ConcurrentHashMap.newKeySet();
@@ -152,6 +154,12 @@ public final class PlayerRiggingNetworking {
                         default -> {}
                     }
                 }));
+        registrar.playToServer(ToggleLandNavigationPayload.TYPE, ToggleLandNavigationPayload.STREAM_CODEC, (payload, context) ->
+                context.enqueueWork(() -> {
+                    if (context.player() instanceof ServerPlayer serverPlayer) {
+                        CoreTacticRuntime.toggleLandNavigation(serverPlayer);
+                    }
+                }));
     }
 
     @SubscribeEvent
@@ -165,6 +173,7 @@ public final class PlayerRiggingNetworking {
         PENDING_SELF_SYNC.clear();
         TRACKERS.clear();
         SensorContactTracker.clearAll();
+        CoreTacticRuntime.clearAll();
     }
 
     public static void syncSensorSnapshot(ServerPlayer player, RiggingSensorSnapshotPayload payload) {

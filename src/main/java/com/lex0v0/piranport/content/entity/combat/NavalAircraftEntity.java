@@ -95,6 +95,7 @@ public final class NavalAircraftEntity extends Entity {
     private float maxBattleHp = 24.0F;
     private long lastDamagedTick;
     private int airCombatCooldownTicks;
+    private boolean firstStrikePassCompleted;
     private int escortStandbyTicks;
     private int abyssalPatrolRemainingTicks;
     private boolean attackDropExecuted;
@@ -516,6 +517,19 @@ public final class NavalAircraftEntity extends Entity {
                 finalDmg = NavalCombatDamage.applyCombatMultiplier(shooterSp, ownerSp, rawDamage, false);
             }
         }
+        // 0.3.8 航空压制：己方轰炸机/鱼雷机在首轮突击完成前，若空域存在友方 CAP 战斗机或彩云中继，防空承伤 -35%。
+        if (!isHostile() && !firstStrikePassCompleted && ownerUuid != null && level() instanceof ServerLevel sl) {
+            AircraftRole role = role();
+            if ((role == AircraftRole.BOMBER || role == AircraftRole.TORPEDO_BOMBER)
+                    && sl.getEntity(ownerUuid) instanceof ServerPlayer ownerSp
+                    && com.lex0v0.piranport.rigging.PlayerRiggingRules.hasData(ownerSp)
+                    && com.lex0v0.piranport.rigging.CoreTacticRuntime.hasAirSupremacySupport(
+                            ownerSp, ownerSp.getData(com.lex0v0.piranport.registry.ModAttachments.PLAYER_RIGGING))) {
+                finalDmg *= (float) Math.clamp(com.lex0v0.piranport.rigging.CoreTacticRuntime.tacticEffect(
+                        com.lex0v0.piranport.domain.rigging.CoreTacticMath.AIR_SUPREMACY,
+                        "aa_damage_mult", com.lex0v0.piranport.domain.rigging.CoreTacticMath.AIR_SUPREMACY_FIRST_PASS_AA_MULT), 0.1, 1.5);
+            }
+        }
         if (finalDmg <= 0.0F) return false;
 
         battleHp = Math.max(0.0F, battleHp - finalDmg);
@@ -533,6 +547,7 @@ public final class NavalAircraftEntity extends Entity {
                         finalDmg);
                 if (killed && isHostile()) {
                     com.lex0v0.piranport.event.NpcGameEvents.recordHostileAircraftKill(shooterSp);
+                    com.lex0v0.piranport.rigging.CoreTacticRuntime.onAaBarrageInterceptOrShootdown(shooterSp);
                 }
             }
             if (!isHostile() && ownerUuid != null && sl.getEntity(ownerUuid) instanceof ServerPlayer ownerSp) {
@@ -899,6 +914,7 @@ public final class NavalAircraftEntity extends Entity {
                 }
                 sl.playSound(null, dropAnchor.x, dropAnchor.y, dropAnchor.z,
                         SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.9F, 1.15F);
+                firstStrikePassCompleted = true;
             }
             attackDropExecuted = true;
             startBreakaway(11, (sourceSlot & 1) == 0 ? 18.0F : -18.0F, cruiseY + 2.5);
@@ -984,6 +1000,7 @@ public final class NavalAircraftEntity extends Entity {
                     sl.addFreshEntity(torpedo);
                 }
                 sl.playSound(null, getX(), getY(), getZ(), SoundEvents.BOAT_PADDLE_WATER, SoundSource.PLAYERS, 0.9F, 0.9F);
+                firstStrikePassCompleted = true;
             }
             attackDropExecuted = true;
             // 投雷后拉起越顶并偏侧脱离，随后平滑转入压坡度半圆掉头返航。

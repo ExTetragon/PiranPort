@@ -1,5 +1,7 @@
 package com.lex0v0.piranport.domain.npc;
 
+import com.lex0v0.piranport.domain.rigging.CoreTacticDefinition;
+import com.lex0v0.piranport.domain.rigging.CoreTacticMath;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -15,6 +17,7 @@ public final class NpcCatalog {
     public static final ResourceLocation YUBARI_PROFILE_ID = ResourceLocation.fromNamespaceAndPath("piranport", "port_yubari");
     public static final ResourceLocation ELLA_PROFILE_ID = ResourceLocation.fromNamespaceAndPath("piranport", "port_ella");
     public static final ResourceLocation CANTEEN_PROFILE_ID = ResourceLocation.fromNamespaceAndPath("piranport", "harbor_canteen");
+    public static final ResourceLocation VICTORY_PROFILE_ID = ResourceLocation.fromNamespaceAndPath("piranport", "port_victory");
     public static final ResourceLocation DEFAULT_STARTER_PACK_ID = ResourceLocation.fromNamespaceAndPath("piranport", "default_starter_pack");
 
     private static final AtomicLong REVISION_SEQ = new AtomicLong(1L);
@@ -34,10 +37,12 @@ public final class NpcCatalog {
             Map<ResourceLocation, EngineeringNodeDefinition> engineeringNodes,
             boolean engineeringNodesLoaded,
             Map<String, CanteenCuisineDefinition> canteenCuisines,
-            Map<ResourceLocation, CanteenIngredientDefinition> canteenIngredients) {
+            Map<ResourceLocation, CanteenIngredientDefinition> canteenIngredients,
+            Map<ResourceLocation, CoreTacticDefinition> coreTactics,
+            boolean coreTacticsLoaded) {
 
         public static final Snapshot EMPTY = new Snapshot(
-                1L, Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), false, Map.of(), Map.of());
+                1L, Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), false, Map.of(), Map.of(), Map.of(), false);
 
         public Snapshot {
             profiles = Map.copyOf(profiles);
@@ -48,6 +53,7 @@ public final class NpcCatalog {
             engineeringNodes = Map.copyOf(engineeringNodes);
             canteenCuisines = Map.copyOf(canteenCuisines);
             canteenIngredients = Map.copyOf(canteenIngredients);
+            coreTactics = Map.copyOf(coreTactics);
         }
     }
 
@@ -65,7 +71,8 @@ public final class NpcCatalog {
             active = new Snapshot(REVISION_SEQ.incrementAndGet(),
                     profiles, prev.trades(), prev.commissions(),
                     prev.briefings(), prev.starterPacks(), prev.engineeringNodes(),
-                    prev.engineeringNodesLoaded(), prev.canteenCuisines(), prev.canteenIngredients());
+                    prev.engineeringNodesLoaded(), prev.canteenCuisines(), prev.canteenIngredients(),
+                    prev.coreTactics(), prev.coreTacticsLoaded());
         }
     }
 
@@ -75,7 +82,8 @@ public final class NpcCatalog {
             active = new Snapshot(REVISION_SEQ.incrementAndGet(),
                     prev.profiles(), trades, prev.commissions(),
                     prev.briefings(), prev.starterPacks(), prev.engineeringNodes(),
-                    prev.engineeringNodesLoaded(), prev.canteenCuisines(), prev.canteenIngredients());
+                    prev.engineeringNodesLoaded(), prev.canteenCuisines(), prev.canteenIngredients(),
+                    prev.coreTactics(), prev.coreTacticsLoaded());
         }
     }
 
@@ -85,7 +93,8 @@ public final class NpcCatalog {
             active = new Snapshot(REVISION_SEQ.incrementAndGet(),
                     prev.profiles(), prev.trades(), commissions,
                     prev.briefings(), prev.starterPacks(), prev.engineeringNodes(),
-                    prev.engineeringNodesLoaded(), prev.canteenCuisines(), prev.canteenIngredients());
+                    prev.engineeringNodesLoaded(), prev.canteenCuisines(), prev.canteenIngredients(),
+                    prev.coreTactics(), prev.coreTacticsLoaded());
         }
     }
 
@@ -95,7 +104,8 @@ public final class NpcCatalog {
             active = new Snapshot(REVISION_SEQ.incrementAndGet(),
                     prev.profiles(), prev.trades(), prev.commissions(),
                     briefings, prev.starterPacks(), prev.engineeringNodes(),
-                    prev.engineeringNodesLoaded(), prev.canteenCuisines(), prev.canteenIngredients());
+                    prev.engineeringNodesLoaded(), prev.canteenCuisines(), prev.canteenIngredients(),
+                    prev.coreTactics(), prev.coreTacticsLoaded());
         }
     }
 
@@ -105,7 +115,8 @@ public final class NpcCatalog {
             active = new Snapshot(REVISION_SEQ.incrementAndGet(),
                     prev.profiles(), prev.trades(), prev.commissions(),
                     prev.briefings(), starterPacks, prev.engineeringNodes(),
-                    prev.engineeringNodesLoaded(), prev.canteenCuisines(), prev.canteenIngredients());
+                    prev.engineeringNodesLoaded(), prev.canteenCuisines(), prev.canteenIngredients(),
+                    prev.coreTactics(), prev.coreTacticsLoaded());
         }
     }
 
@@ -115,7 +126,8 @@ public final class NpcCatalog {
             active = new Snapshot(REVISION_SEQ.incrementAndGet(),
                     prev.profiles(), prev.trades(), prev.commissions(),
                     prev.briefings(), prev.starterPacks(), engineeringNodes,
-                    true, prev.canteenCuisines(), prev.canteenIngredients());
+                    true, prev.canteenCuisines(), prev.canteenIngredients(),
+                    prev.coreTactics(), prev.coreTacticsLoaded());
         }
     }
 
@@ -125,7 +137,8 @@ public final class NpcCatalog {
             active = new Snapshot(REVISION_SEQ.incrementAndGet(),
                     prev.profiles(), prev.trades(), prev.commissions(),
                     prev.briefings(), prev.starterPacks(), prev.engineeringNodes(),
-                    prev.engineeringNodesLoaded(), cuisines, prev.canteenIngredients());
+                    prev.engineeringNodesLoaded(), cuisines, prev.canteenIngredients(),
+                    prev.coreTactics(), prev.coreTacticsLoaded());
         }
     }
 
@@ -135,7 +148,19 @@ public final class NpcCatalog {
             active = new Snapshot(REVISION_SEQ.incrementAndGet(),
                     prev.profiles(), prev.trades(), prev.commissions(),
                     prev.briefings(), prev.starterPacks(), prev.engineeringNodes(),
-                    prev.engineeringNodesLoaded(), prev.canteenCuisines(), ingredients);
+                    prev.engineeringNodesLoaded(), prev.canteenCuisines(), ingredients,
+                    prev.coreTactics(), prev.coreTacticsLoaded());
+        }
+    }
+
+    public static void replaceCoreTactics(Map<ResourceLocation, CoreTacticDefinition> tactics) {
+        synchronized (WRITE_LOCK) {
+            Snapshot prev = active;
+            active = new Snapshot(REVISION_SEQ.incrementAndGet(),
+                    prev.profiles(), prev.trades(), prev.commissions(),
+                    prev.briefings(), prev.starterPacks(), prev.engineeringNodes(),
+                    prev.engineeringNodesLoaded(), prev.canteenCuisines(), prev.canteenIngredients(),
+                    tactics, true);
         }
     }
 
@@ -149,6 +174,21 @@ public final class NpcCatalog {
             List<EngineeringNodeDefinition> engineeringNodes,
             List<CanteenCuisineDefinition> canteenCuisines,
             List<CanteenIngredientDefinition> canteenIngredients) {
+        applySyncedClientCatalog(revision, profiles, trades, commissions, briefings, starterPacks,
+                engineeringNodes, canteenCuisines, canteenIngredients, List.of());
+    }
+
+    public static void applySyncedClientCatalog(
+            long revision,
+            List<NpcProfileDefinition> profiles,
+            List<NpcTradeOffer> trades,
+            List<NpcCommissionDefinition> commissions,
+            List<NpcBriefingDefinition> briefings,
+            List<StarterPackDefinition> starterPacks,
+            List<EngineeringNodeDefinition> engineeringNodes,
+            List<CanteenCuisineDefinition> canteenCuisines,
+            List<CanteenIngredientDefinition> canteenIngredients,
+            List<CoreTacticDefinition> coreTactics) {
         synchronized (WRITE_LOCK) {
             Map<ResourceLocation, NpcProfileDefinition> pMap = new LinkedHashMap<>();
             for (var p : profiles) pMap.put(p.id(), p);
@@ -166,8 +206,37 @@ public final class NpcCatalog {
             for (var cu : canteenCuisines) cuMap.put(cu.id(), cu);
             Map<ResourceLocation, CanteenIngredientDefinition> inMap = new LinkedHashMap<>();
             for (var in : canteenIngredients) inMap.put(in.itemId(), in);
-            active = new Snapshot(revision, pMap, tMap, cMap, bMap, sMap, eMap, true, cuMap, inMap);
+            Map<ResourceLocation, CoreTacticDefinition> ctMap = new LinkedHashMap<>();
+            for (var ct : coreTactics) ctMap.put(ct.id(), ct);
+            active = new Snapshot(revision, pMap, tMap, cMap, bMap, sMap, eMap, true, cuMap, inMap, ctMap, true);
         }
+    }
+
+    public static boolean isCoreTacticsLoaded() {
+        return active.coreTacticsLoaded();
+    }
+
+    public static List<CoreTacticDefinition> allCoreTactics() {
+        return active.coreTactics().values().stream()
+                .sorted(Comparator.comparingInt(CoreTacticDefinition::sortOrder)
+                        .thenComparing(t -> t.id().toString()))
+                .toList();
+    }
+
+    public static List<CoreTacticDefinition> effectiveCoreTactics() {
+        return active.coreTacticsLoaded() ? allCoreTactics() : CoreTacticMath.BUILTIN_TACTICS;
+    }
+
+    public static Optional<CoreTacticDefinition> coreTactic(@org.jetbrains.annotations.Nullable ResourceLocation id) {
+        if (id == null) return Optional.empty();
+        if (active.coreTacticsLoaded()) {
+            return Optional.ofNullable(active.coreTactics().get(id));
+        }
+        return CoreTacticMath.BUILTIN_TACTICS.stream().filter(t -> t.id().equals(id)).findFirst();
+    }
+
+    public static boolean isCoreTacticActiveInCatalog(@org.jetbrains.annotations.Nullable ResourceLocation id) {
+        return coreTactic(id).isPresent();
     }
 
     public static boolean isEngineeringNodesLoaded() {

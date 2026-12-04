@@ -24,7 +24,11 @@ public record PortNpcActionPayload(
         UNLOCK_BRIEFING,
         SELECT_CUISINE,
         CANTEEN_DEPOSIT_INGREDIENT,
-        CANTEEN_ORDER_DISH
+        CANTEEN_ORDER_DISH,
+        ACADEMY_START_TRAINING,
+        ACADEMY_XP_BOOST,
+        ACADEMY_TOGGLE_EQUIP,
+        ACADEMY_DRILL
     }
 
     public static final ResourceLocation NONE_ID =

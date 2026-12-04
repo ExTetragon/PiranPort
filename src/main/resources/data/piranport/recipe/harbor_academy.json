@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "SBS",
+    "PLP",
+    "DGD"
+  ],
+  "key": {
+    "S": { "tag": "c:ingots/steel" },
+    "B": { "item": "minecraft:bookshelf" },
+    "P": { "tag": "minecraft:planks" },
+    "L": { "item": "minecraft:lectern" },
+    "D": { "item": "minecraft:deepslate_bricks" },
+    "G": { "item": "minecraft:lapis_block" }
+  },
+  "result": {
+    "id": "piranport:harbor_academy",
+    "count": 1
+  }
+}

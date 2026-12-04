@@ -44,6 +44,24 @@ public final class NavalShellEntity extends Projectile {
     private float heSplashRadius = 2.2F;
     private float apArmorIgnore = 0.30F;
     private float aaProximityRadius = 2.8F;
+    private boolean crossingTheTHeVuln = false;
+
+    public void applyCrossingTheTBonus() {
+        float bonus = (float) Math.clamp(com.lex0v0.piranport.rigging.CoreTacticRuntime.tacticEffect(
+                com.lex0v0.piranport.domain.rigging.CoreTacticMath.CROSSING_THE_T,
+                "ap_ignore_bonus", com.lex0v0.piranport.domain.rigging.CoreTacticMath.CROSSING_THE_T_AP_IGNORE_BONUS), 0.0, 0.95);
+        this.apArmorIgnore = Math.min(com.lex0v0.piranport.domain.rigging.CoreTacticMath.CROSSING_THE_T_AP_IGNORE_CAP,
+                Math.clamp(this.apArmorIgnore, 0.0F, 1.0F) + bonus);
+        this.crossingTheTHeVuln = true;
+    }
+
+    public float apArmorIgnore() {
+        return apArmorIgnore;
+    }
+
+    public boolean isCrossingTheTHeVulnerability() {
+        return crossingTheTHeVuln;
+    }
     private boolean secondaryAutoFire;
     private boolean weaponsFree;
     private boolean allowTerrainDestruction = true;
@@ -89,7 +107,16 @@ public final class NavalShellEntity extends Projectile {
         double aaRadiusBonus = shooter instanceof net.minecraft.world.entity.player.Player p
                 ? com.lex0v0.piranport.rigging.npc.EngineeringAttributeApplier.bonusesFor(p).effectValue("aa_proximity_radius")
                 : 0.0;
-        shell.aaProximityRadius = (float) (spec.aaProximityRadius() * (1.0 + Math.max(0.0, aaRadiusBonus)));
+        float aaRadius = (float) (spec.aaProximityRadius() * (1.0 + Math.max(0.0, aaRadiusBonus)));
+        if (shooter instanceof net.minecraft.server.level.ServerPlayer sp
+                && com.lex0v0.piranport.rigging.PlayerRiggingRules.hasData(sp)
+                && com.lex0v0.piranport.rigging.CoreTacticRuntime.isAaBarrageActive(
+                        sp, sp.getData(com.lex0v0.piranport.registry.ModAttachments.PLAYER_RIGGING))) {
+            aaRadius *= (float) Math.clamp(com.lex0v0.piranport.rigging.CoreTacticRuntime.tacticEffect(
+                    com.lex0v0.piranport.domain.rigging.CoreTacticMath.AA_BARRAGE,
+                    "aa_prox_mult", com.lex0v0.piranport.domain.rigging.CoreTacticMath.AA_BARRAGE_PROX_RADIUS_MULT), 0.5, 3.0);
+        }
+        shell.aaProximityRadius = aaRadius;
         shell.secondaryAutoFire = spec.isSecondary();
         shell.weaponsFree = !spec.isSecondary() && shooter instanceof net.minecraft.world.entity.player.Player p
                 && com.lex0v0.piranport.rigging.PlayerRiggingRules.isWeaponsFreeMode(p);
