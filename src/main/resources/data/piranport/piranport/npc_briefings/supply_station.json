@@ -1,0 +1,14 @@
+{
+  "npc_profile": "piranport:port_ella",
+  "title_key": "npc.piranport.briefing.supply_station.title",
+  "auto_unlock_structures": [
+    "piranport:abyssal_supply_station"
+  ],
+  "sections": [
+    "npc.piranport.briefing.supply_station.s1",
+    "npc.piranport.briefing.supply_station.s2",
+    "npc.piranport.briefing.supply_station.s3",
+    "npc.piranport.briefing.supply_station.s4"
+  ],
+  "sort_order": 10
+}

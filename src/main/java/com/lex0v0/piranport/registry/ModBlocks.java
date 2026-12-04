@@ -258,6 +258,29 @@ public final class ModBlocks {
     public static final DeferredBlock<Block> RUSTED_ABYSSAL_STEEL_DECK = BLOCKS.register("rusted_abyssal_steel_deck",
             () -> new Block(abyssalSteelDeckProperties()));
 
+    // 4.1.1 NPC 工作站与港务联络台（海军锅 / 港务测绘台 / 港务联络台）
+    public static final DeferredBlock<com.lex0v0.piranport.content.block.NavalPotBlock> NAVAL_POT = BLOCKS.register("naval_pot",
+            () -> new com.lex0v0.piranport.content.block.NavalPotBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.METAL)
+                    .noOcclusion()
+                    .requiresCorrectToolForDrops()
+                    .sound(SoundType.METAL)
+                    .strength(2.5F, 6.0F)));
+
+    public static final DeferredBlock<com.lex0v0.piranport.content.block.HarborDraftingTableBlock> HARBOR_DRAFTING_TABLE = BLOCKS.register("harbor_drafting_table",
+            () -> new com.lex0v0.piranport.content.block.HarborDraftingTableBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.WOOD)
+                    .sound(SoundType.WOOD)
+                    .strength(2.5F, 5.0F)));
+
+    public static final DeferredBlock<com.lex0v0.piranport.content.block.HarborLiaisonDeskBlock> HARBOR_LIAISON_DESK = BLOCKS.register("harbor_liaison_desk",
+            () -> new com.lex0v0.piranport.content.block.HarborLiaisonDeskBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_BLUE)
+                    .noOcclusion()
+                    .sound(SoundType.WOOD)
+                    .strength(2.5F, 6.0F)
+                    .pushReaction(PushReaction.BLOCK)));
+
     // 流体方块
     public static final DeferredBlock<LiquidBlock> CRUDE_OIL_BLOCK = BLOCKS.register("crude_oil",
             () -> new LiquidBlock(ModFluids.CRUDE_OIL.get(), BlockBehaviour.Properties.of()

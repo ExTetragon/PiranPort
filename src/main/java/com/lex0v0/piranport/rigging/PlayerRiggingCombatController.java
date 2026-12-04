@@ -542,6 +542,19 @@ public final class PlayerRiggingCombatController {
         return true;
     }
 
+    // Tab 战术轮盘切换个人交战保险（IFF_SAFE 默认防友伤 ↔ WEAPONS_FREE 解除保险自由锁定与打击）。
+    public static boolean toggleWeaponsFreeMode(ServerPlayer player) {
+        if (!PlayerRiggingRules.hasData(player)) return false;
+        PlayerRiggingData data = player.getData(ModAttachments.PLAYER_RIGGING);
+        boolean next = data.toggleWeaponsFreeMode();
+        player.setData(ModAttachments.PLAYER_RIGGING, data);
+        PlayerRiggingNetworking.syncSelfImmediate(player);
+        player.displayClientMessage(Component.translatable(next
+                ? "message.piranport.combat.weapons_free_on"
+                : "message.piranport.combat.weapons_free_off"), true);
+        return true;
+    }
+
     // 射控态锁定/取消锁定：锥内仅收视线可见目标，优先离准星角距离最近；切新目标折半继承累积进度。
     public static boolean toggleLock(ServerPlayer player) {
         if (!canUseFireControl(player)) return false;
@@ -1273,7 +1286,7 @@ public final class PlayerRiggingCombatController {
             return ShotOutcome.SKIPPED;
         }
         if (locked.isUnderWater() || !NavalCombatDamage.isValidCombatAirTarget(
-                locked, player, locked.getUUID(), NavalCombatDamage.AirTargetContext.SY1_SURFACE_LOCK)) {
+                locked, player, locked.getUUID(), NavalCombatDamage.AirTargetContext.SY1_SURFACE_LOCK, data.isWeaponsFreeMode())) {
             return requiredTargetUuid != null ? ShotOutcome.SKIPPED : ShotOutcome.INVALID_SURFACE_TARGET;
         }
         Vec3 targetCenter = locked.getBoundingBox().getCenter();
@@ -1371,7 +1384,7 @@ public final class PlayerRiggingCombatController {
             Entity locked = level.getEntity(data.lockState().targetUuid());
             if (locked != null && locked.level().dimension() == level.dimension()
                     && eye.distanceToSqr(locked.getBoundingBox().getCenter()) <= maxRange * maxRange
-                    && NavalCombatDamage.isValidCombatAirTarget(locked, player, locked.getUUID(), NavalCombatDamage.AirTargetContext.MK10_MANUAL)
+                    && NavalCombatDamage.isValidCombatAirTarget(locked, player, locked.getUUID(), NavalCombatDamage.AirTargetContext.MK10_MANUAL, data.isWeaponsFreeMode())
                     && hasAirTargetLineOfSight(player, locked)) {
                 return locked;
             }
@@ -1818,17 +1831,16 @@ public final class PlayerRiggingCombatController {
 
     private static boolean isValidSecondaryHostile(ServerPlayer player, LivingEntity entity) {
         if (entity == null || !entity.isAlive() || entity.isSpectator()) return false;
-        // 副炮自动近防严格不锁水下目标（防止破环潜艇隐匿或隔水乱射）。
+        // 副炮自动近防严格不锁水下目标（防止破坏潜艇隐匿或隔水乱射），并统一走 NavalFactionPolicy 防第三方误伤反水。
         if (entity.isEyeInFluid(FluidTags.WATER)) return false;
-        if (NavalCombatDamage.isProtectedFromSecondaryFire(entity, player)) return false;
         if (NavalCombatDamage.isFriendlyOrImmune(entity, player)) return false;
-        if (entity instanceof Mob mob && NavalCombatDamage.isMobTargeting(mob, player)) return true;
-        return entity instanceof Enemy;
+        return com.lex0v0.piranport.content.entity.combat.NavalFactionPolicy.canAutoTarget(entity, player);
     }
 
     private record LockCandidate(LivingEntity entity, ObservationSource source) {}
 
     private static @Nullable LockCandidate findLockCandidateWithSource(ServerPlayer player, LockSensorProfile sensor) {
+        boolean weaponsFree = PlayerRiggingRules.isWeaponsFreeMode(player);
         boolean hasRecon = !SensorContactTracker.findActiveReconPlanes(player).isEmpty();
         double maxRange = Math.max(sensor.maxLockRange(), sensor.maxUnderwaterLockRange());
         if (hasRecon) {
@@ -1838,7 +1850,7 @@ public final class PlayerRiggingCombatController {
         Vec3 look = player.getLookAngle();
         AABB box = player.getBoundingBox().inflate(maxRange);
         List<LivingEntity> entities = player.level().getEntitiesOfClass(LivingEntity.class, box, e ->
-                e.isAlive() && !NavalCombatDamage.isFriendlyOrImmune(e, player));
+                com.lex0v0.piranport.content.entity.combat.NavalFactionPolicy.canManualLock(e, player, weaponsFree));
         LivingEntity best = null;
         ObservationSource bestSource = ObservationSource.SELF;
         double bestAngle = LOCK_ACQUIRE_CONE_DEG;

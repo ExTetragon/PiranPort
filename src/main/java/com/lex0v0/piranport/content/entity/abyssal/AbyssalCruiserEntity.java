@@ -26,7 +26,7 @@ public final class AbyssalCruiserEntity extends AbstractAbyssalGunshipEntity {
     // 自然生成门禁：受 Config.ENABLE_ABYSSAL_NATURAL_SPAWN 控制（默认 false），开启后仅在深海开阔深水生成。
     public static boolean checkNaturalSpawnRules(EntityType<AbyssalCruiserEntity> type, ServerLevelAccessor level,
                                                  MobSpawnType spawnType, BlockPos pos, RandomSource random) {
-        return checkAbyssalSurfaceNaturalSpawn(level, spawnType, pos);
+        return checkAbyssalSurfaceNaturalSpawn(type, level, spawnType, pos);
     }
 
     public static boolean isOpenDeepWater(ServerLevelAccessor level, BlockPos pos) {

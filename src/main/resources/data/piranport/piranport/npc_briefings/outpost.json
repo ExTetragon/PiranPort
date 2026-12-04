@@ -1,0 +1,15 @@
+{
+  "npc_profile": "piranport:port_ella",
+  "title_key": "npc.piranport.briefing.outpost.title",
+  "auto_unlock_structures": [
+    "piranport:abyssal_outpost",
+    "piranport:abyssal_coastal_outpost"
+  ],
+  "sections": [
+    "npc.piranport.briefing.outpost.s1",
+    "npc.piranport.briefing.outpost.s2",
+    "npc.piranport.briefing.outpost.s3",
+    "npc.piranport.briefing.outpost.s4"
+  ],
+  "sort_order": 20
+}

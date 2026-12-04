@@ -130,6 +130,8 @@ public final class ModClientEvents {
         event.registerEntityRenderer(ModEntityTypes.ABYSSAL_FORTRESS_TURRET.get(), AbyssalShipEntityRenderer::abyssalFortressTurret);
         event.registerEntityRenderer(ModEntityTypes.NAVAL_AIRCRAFT.get(),
                 com.lex0v0.piranport.client.render.combat.NavalAircraftRenderer::new);
+        event.registerEntityRenderer(ModEntityTypes.PORT_ELLA.get(),
+                com.lex0v0.piranport.client.render.npc.PortNpcRenderer::new);
     }
 
     @SubscribeEvent
@@ -172,6 +174,8 @@ public final class ModClientEvents {
         event.register(ModMenus.AMMUNITION_FACTORY.get(), com.lex0v0.piranport.client.gui.screen.AmmunitionFactoryScreen::new);
         event.register(ModMenus.RIGGING.get(), RiggingScreen::new);
         event.register(ModMenus.TARGET_BEACON.get(), TargetBeaconScreen::new);
+        event.register(ModMenus.PORT_NPC.get(), com.lex0v0.piranport.client.gui.screen.PortNpcScreen::new);
+        event.register(ModMenus.STARTER_SHIP_PACK.get(), com.lex0v0.piranport.client.gui.screen.StarterShipPackScreen::new);
     }
 
     @SubscribeEvent

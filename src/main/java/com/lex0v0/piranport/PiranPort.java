@@ -62,6 +62,7 @@ public class PiranPort {
         ModSounds.register(modEventBus);
         ModItemPredicates.register(modEventBus);
         ModCreativeTabs.register(modEventBus);
+        com.lex0v0.piranport.registry.ModVillagers.register(modEventBus);
 
         modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
 
@@ -73,6 +74,7 @@ public class PiranPort {
         modEventBus.register(AmmunitionFactoryNetworking.class);
         modEventBus.register(DataCatalogNetworking.class);
         modEventBus.register(ManufacturingNetworking.class);
+        modEventBus.register(com.lex0v0.piranport.network.NpcNetworking.class);
         modEventBus.register(RiggingMenuNetworking.class);
         modEventBus.register(SeaChartNetworking.class);
         modEventBus.addListener(PlayerRiggingNetworking::register);

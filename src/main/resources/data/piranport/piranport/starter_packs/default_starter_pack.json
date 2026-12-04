@@ -1,0 +1,56 @@
+{
+  "options": [
+    {
+      "option_id": "glowworm",
+      "ship_id": "piranport:glowworm",
+      "display_name_key": "ship.piranport.glowworm",
+      "desc_key": "gui.piranport.starter_pack.option.glowworm.desc",
+      "enabled": true,
+      "fuel_ratio": 0.5,
+      "weapons": [
+        "piranport:british_twin_mkn5_6in",
+        "piranport:japanese_sextuple_610mm"
+      ],
+      "equipment": [
+        { "item": "piranport:quick_repair", "count": 8 }
+      ],
+      "ammo": [
+        { "item": "piranport:high_explosive_shell", "count": 32 },
+        { "item": "piranport:straight_running_torpedo", "count": 16 }
+      ]
+    },
+    {
+      "option_id": "gearing",
+      "ship_id": "piranport:gearing",
+      "display_name_key": "gui.piranport.starter_pack.option.gearing.name",
+      "desc_key": "gui.piranport.starter_pack.option.coming_soon",
+      "enabled": false,
+      "fuel_ratio": 0.5,
+      "weapons": [],
+      "equipment": [],
+      "ammo": []
+    },
+    {
+      "option_id": "fubuki",
+      "ship_id": "piranport:fubuki",
+      "display_name_key": "gui.piranport.starter_pack.option.fubuki.name",
+      "desc_key": "gui.piranport.starter_pack.option.coming_soon",
+      "enabled": false,
+      "fuel_ratio": 0.5,
+      "weapons": [],
+      "equipment": [],
+      "ammo": []
+    },
+    {
+      "option_id": "z16",
+      "ship_id": "piranport:z16",
+      "display_name_key": "gui.piranport.starter_pack.option.z16.name",
+      "desc_key": "gui.piranport.starter_pack.option.coming_soon",
+      "enabled": false,
+      "fuel_ratio": 0.5,
+      "weapons": [],
+      "equipment": [],
+      "ammo": []
+    }
+  ]
+}

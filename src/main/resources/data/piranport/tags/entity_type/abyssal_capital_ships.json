@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "piranport:abyssal_cruiser",
+    "piranport:abyssal_battlecruiser",
+    "piranport:abyssal_battleship",
+    "piranport:abyssal_light_carrier",
+    "piranport:abyssal_carrier"
+  ]
+}

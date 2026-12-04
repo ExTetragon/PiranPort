@@ -2,6 +2,7 @@ package com.lex0v0.piranport.registry;
 
 import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.content.loot.SetAircraftFuelFunction;
+import com.lex0v0.piranport.content.loot.SetRandomRiggingCoreFunction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.storage.loot.functions.LootItemFunctionType;
 import net.neoforged.bus.api.IEventBus;
@@ -15,6 +16,8 @@ public final class ModLootFunctions {
 
     public static final DeferredHolder<LootItemFunctionType<?>, LootItemFunctionType<SetAircraftFuelFunction>> SET_AIRCRAFT_FUEL =
             LOOT_FUNCTIONS.register("set_aircraft_fuel", () -> new LootItemFunctionType<>(SetAircraftFuelFunction.CODEC));
+    public static final DeferredHolder<LootItemFunctionType<?>, LootItemFunctionType<SetRandomRiggingCoreFunction>> SET_RANDOM_RIGGING_CORE =
+            LOOT_FUNCTIONS.register("set_random_rigging_core", () -> new LootItemFunctionType<>(SetRandomRiggingCoreFunction.CODEC));
 
     private ModLootFunctions() {}
 

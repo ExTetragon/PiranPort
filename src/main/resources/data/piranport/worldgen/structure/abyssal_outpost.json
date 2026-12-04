@@ -1,7 +1,43 @@
 {
   "type": "piranport:abyssal_outpost",
   "biomes": "#piranport:has_structure/abyssal_outpost",
-  "spawn_overrides": {},
+  "spawn_overrides": {
+    "monster": {
+      "bounding_box": "full",
+      "spawns": [
+        {
+          "type": "piranport:abyssal_destroyer",
+          "weight": 30,
+          "minCount": 1,
+          "maxCount": 2
+        },
+        {
+          "type": "piranport:abyssal_light_cruiser",
+          "weight": 25,
+          "minCount": 1,
+          "maxCount": 2
+        },
+        {
+          "type": "piranport:abyssal_cruiser",
+          "weight": 20,
+          "minCount": 1,
+          "maxCount": 2
+        },
+        {
+          "type": "piranport:abyssal_battlecruiser",
+          "weight": 15,
+          "minCount": 1,
+          "maxCount": 1
+        },
+        {
+          "type": "piranport:abyssal_light_carrier",
+          "weight": 10,
+          "minCount": 1,
+          "maxCount": 1
+        }
+      ]
+    }
+  },
   "step": "surface_structures",
   "terrain_adaptation": "none"
 }

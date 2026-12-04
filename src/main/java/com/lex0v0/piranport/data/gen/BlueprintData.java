@@ -153,7 +153,15 @@ public final class BlueprintData implements DataProvider {
 
     private static JsonObject modifier(String source, String table) {
         return object("type", "neoforge:add_table", "conditions", array(object("condition", "neoforge:loot_table_id", "loot_table_id", source)),
-                "table", "piranport:blueprints/" + table);
+                "table", table);
+    }
+
+    // 末地城 T3 空油舰装核心低概率附加打捞表（8%）。
+    private static JsonObject endCityCoreBonusTable() {
+        JsonObject corePool = pool(array(object("type", "minecraft:item", "name", "piranport:rigging_core",
+                "functions", array(object("function", "piranport:set_random_rigging_core", "ship_tier", "T3")))));
+        corePool.add("conditions", array(object("condition", "minecraft:random_chance", "chance", 0.08)));
+        return table(array(corePool));
     }
 
     // 每项许可独立累计，完成全部条件后取得家族进度。
@@ -190,10 +198,12 @@ public final class BlueprintData implements DataProvider {
             save(output, writes, "piranport/loot_table/blueprints/outpost", outpostTable());
             save(output, writes, "piranport/loot_table/blueprints/shipwreck", reward(false));
             save(output, writes, "piranport/loot_table/blueprints/buried_treasure", reward(true));
-            save(output, writes, "piranport/loot_modifiers/blueprints_shipwreck", modifier("minecraft:chests/shipwreck_treasure", "shipwreck"));
-            save(output, writes, "piranport/loot_modifiers/blueprints_buried_treasure", modifier("minecraft:chests/buried_treasure", "buried_treasure"));
+            save(output, writes, "piranport/loot_table/chests/end_city_core_bonus", endCityCoreBonusTable());
+            save(output, writes, "piranport/loot_modifiers/blueprints_shipwreck", modifier("minecraft:chests/shipwreck_treasure", "piranport:blueprints/shipwreck"));
+            save(output, writes, "piranport/loot_modifiers/blueprints_buried_treasure", modifier("minecraft:chests/buried_treasure", "piranport:blueprints/buried_treasure"));
+            save(output, writes, "piranport/loot_modifiers/rigging_core_end_city", modifier("minecraft:chests/end_city_treasure", "piranport:chests/end_city_core_bonus"));
             save(output, writes, "neoforge/loot_modifiers/global_loot_modifiers", object("replace", false, "entries", stringArray(
-                    "piranport:blueprints_shipwreck", "piranport:blueprints_buried_treasure")));
+                    "piranport:blueprints_shipwreck", "piranport:blueprints_buried_treasure", "piranport:rigging_core_end_city")));
             for (var family : BlueprintFamily.values()) save(output, writes, "piranport/advancement/blueprints/all_" + family.path() + "_types", advancement(family));
             return CompletableFuture.allOf(writes.toArray(CompletableFuture[]::new));
         });

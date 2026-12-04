@@ -1,6 +1,8 @@
 package com.lex0v0.piranport.content.worldgen.structure;
 
 import com.lex0v0.piranport.PiranPort;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
@@ -18,6 +20,9 @@ public final class AbyssalSpawnGuard {
     public static final TagKey<Structure> ABYSSAL_SPAWN_FORBIDDEN = TagKey.create(
             Registries.STRUCTURE,
             ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "abyssal_spawn_forbidden"));
+    public static final TagKey<Structure> ABYSSAL_COMBAT_STRUCTURES = TagKey.create(
+            Registries.STRUCTURE,
+            ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "abyssal_combat_structures"));
 
     public static final int SAFE_RADIUS_BLOCKS = 32;
     private static final int CHUNK_SCAN_RADIUS = 4;
@@ -62,5 +67,69 @@ public final class AbyssalSpawnGuard {
             }
         }
         return false;
+    }
+
+    // 零强载判断坐标是否位于战斗遗迹结构包围盒内（供结构 spawn_overrides 重刷常规战斗舰与刷怪塔判定）。
+    public static boolean isInsideCombatStructure(ServerLevelAccessor level, BlockPos pos) {
+        if (level == null || pos == null) return false;
+        if (!(level.getLevel() instanceof ServerLevel serverLevel)) return false;
+        Registry<Structure> structureRegistry = serverLevel.registryAccess().registryOrThrow(Registries.STRUCTURE);
+        int centerChunkX = pos.getX() >> 4;
+        int centerChunkZ = pos.getZ() >> 4;
+        int px = pos.getX(), py = pos.getY(), pz = pos.getZ();
+        for (int dx = -CHUNK_SCAN_RADIUS; dx <= CHUNK_SCAN_RADIUS; dx++) {
+            for (int dz = -CHUNK_SCAN_RADIUS; dz <= CHUNK_SCAN_RADIUS; dz++) {
+                int cx = centerChunkX + dx, cz = centerChunkZ + dz;
+                if (!serverLevel.hasChunk(cx, cz)) continue;
+                var starts = serverLevel.getChunk(cx, cz).getAllStarts();
+                if (starts.isEmpty()) continue;
+                for (var entry : starts.entrySet()) {
+                    StructureStart start = entry.getValue();
+                    if (start == null || !start.isValid()) continue;
+                    var bb = start.getBoundingBox();
+                    if (px < bb.minX() || px > bb.maxX()
+                            || py < bb.minY() - 8 || py > bb.maxY() + 16
+                            || pz < bb.minZ() || pz > bb.maxZ()) {
+                        continue;
+                    }
+                    Holder<Structure> holder = structureRegistry.wrapAsHolder(entry.getKey());
+                    if (holder.is(ABYSSAL_COMBAT_STRUCTURES)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    // 零强载收集坐标附近（含包围盒外扩 16 格）已加载结构 ID，供亲临遗迹自动免费解锁调查简报。
+    public static Set<ResourceLocation> findLoadedStructureIdsAt(ServerLevel serverLevel, BlockPos pos) {
+        Set<ResourceLocation> ids = new LinkedHashSet<>();
+        if (serverLevel == null || pos == null) return ids;
+        Registry<Structure> structureRegistry = serverLevel.registryAccess().registryOrThrow(Registries.STRUCTURE);
+        int centerChunkX = pos.getX() >> 4;
+        int centerChunkZ = pos.getZ() >> 4;
+        int px = pos.getX(), py = pos.getY(), pz = pos.getZ();
+        for (int dx = -CHUNK_SCAN_RADIUS; dx <= CHUNK_SCAN_RADIUS; dx++) {
+            for (int dz = -CHUNK_SCAN_RADIUS; dz <= CHUNK_SCAN_RADIUS; dz++) {
+                int cx = centerChunkX + dx, cz = centerChunkZ + dz;
+                if (!serverLevel.hasChunk(cx, cz)) continue;
+                var starts = serverLevel.getChunk(cx, cz).getAllStarts();
+                if (starts.isEmpty()) continue;
+                for (var entry : starts.entrySet()) {
+                    StructureStart start = entry.getValue();
+                    if (start == null || !start.isValid()) continue;
+                    var bb = start.getBoundingBox();
+                    if (px < bb.minX() - 16 || px > bb.maxX() + 16
+                            || py < bb.minY() - 16 || py > bb.maxY() + 24
+                            || pz < bb.minZ() - 16 || pz > bb.maxZ() + 16) {
+                        continue;
+                    }
+                    ResourceLocation key = structureRegistry.getKey(entry.getKey());
+                    if (key != null) ids.add(key);
+                }
+            }
+        }
+        return ids;
     }
 }

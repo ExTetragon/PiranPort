@@ -1,0 +1,67 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "side": "piranport:block/naval_pot_side",
+    "top": "piranport:block/naval_pot_top",
+    "bottom": "piranport:block/naval_pot_bottom",
+    "particle": "piranport:block/naval_pot_side"
+  },
+  "elements": [
+    {
+      "from": [2, 0, 2],
+      "to": [14, 9, 14],
+      "faces": {
+        "north": { "texture": "#side" },
+        "east": { "texture": "#side" },
+        "south": { "texture": "#side" },
+        "west": { "texture": "#side" },
+        "up": { "texture": "#top" },
+        "down": { "texture": "#bottom", "cullface": "down" }
+      }
+    },
+    {
+      "from": [1, 8, 1],
+      "to": [15, 10, 3],
+      "faces": {
+        "north": { "texture": "#side" },
+        "east": { "texture": "#side" },
+        "south": { "texture": "#side" },
+        "west": { "texture": "#side" },
+        "up": { "texture": "#top" },
+        "down": { "texture": "#bottom" }
+      }
+    },
+    {
+      "from": [1, 8, 13],
+      "to": [15, 10, 15],
+      "faces": {
+        "north": { "texture": "#side" },
+        "east": { "texture": "#side" },
+        "south": { "texture": "#side" },
+        "west": { "texture": "#side" },
+        "up": { "texture": "#top" },
+        "down": { "texture": "#bottom" }
+      }
+    },
+    {
+      "from": [1, 8, 3],
+      "to": [3, 10, 13],
+      "faces": {
+        "east": { "texture": "#side" },
+        "west": { "texture": "#side" },
+        "up": { "texture": "#top" },
+        "down": { "texture": "#bottom" }
+      }
+    },
+    {
+      "from": [13, 8, 3],
+      "to": [15, 10, 13],
+      "faces": {
+        "east": { "texture": "#side" },
+        "west": { "texture": "#side" },
+        "up": { "texture": "#top" },
+        "down": { "texture": "#bottom" }
+      }
+    }
+  ]
+}

@@ -101,6 +101,7 @@ public record RiggingSelfSyncPayload(PlayerRiggingSummary.SelfSummary summary) i
             byte packedAirAndFlags = buf.readByte();
             byte lockedAircraftSlotMask = (byte) (packedAirAndFlags & 0x3F);
             boolean hasSecondaryGun = (packedAirAndFlags & 0x40) != 0;
+            boolean weaponsFreeMode = (packedAirAndFlags & 0x80) != 0;
             List<AircraftTacticalMode> aircraftModes = new ArrayList<>(PlayerRiggingSummary.MAX_VISIBLE_WEAPONS);
             for (int i = 0; i < PlayerRiggingSummary.MAX_VISIBLE_WEAPONS; i++) {
                 aircraftModes.add(AircraftTacticalMode.fromOrdinal(buf.readByte()));
@@ -133,7 +134,8 @@ public record RiggingSelfSyncPayload(PlayerRiggingSummary.SelfSummary summary) i
                     selectedAmmoCount, readySalvoCount, totalChannelCount, reloadTicks, reloadDurations,
                     lockedEntityId, accumulatedLockTicks, lockStatus, sensorConvergeMultiplier,
                     missileFireMode, missileAutoGuardEnabled, mk10ThreatEntityId, mk10AutoGuardCooldownEndTick,
-                    lockedAircraftSlotMask, aircraftModes, aircraftStates, aircraftFuel, aircraftAmmo, hasSecondaryGun);
+                    lockedAircraftSlotMask, aircraftModes, aircraftStates, aircraftFuel, aircraftAmmo,
+                    hasSecondaryGun, weaponsFreeMode);
             ShipStats stats = Double.isFinite(durability) && Double.isFinite(armor) && Double.isFinite(speed)
                     ? new ShipStats(durability, armor, speed) : ShipStats.ZERO;
             return new RiggingSelfSyncPayload(new PlayerRiggingSummary.SelfSummary(
@@ -211,7 +213,9 @@ public record RiggingSelfSyncPayload(PlayerRiggingSummary.SelfSummary summary) i
             buf.writeBoolean(c.missileAutoGuardEnabled());
             buf.writeVarInt(c.mk10ThreatEntityId());
             buf.writeVarLong(c.mk10AutoGuardCooldownEndTick());
-            byte packedAirAndFlags = (byte) ((c.lockedAircraftSlotMask() & 0x3F) | (c.hasSecondaryGun() ? 0x40 : 0));
+            byte packedAirAndFlags = (byte) ((c.lockedAircraftSlotMask() & 0x3F)
+                    | (c.hasSecondaryGun() ? 0x40 : 0)
+                    | (c.weaponsFreeMode() ? 0x80 : 0));
             buf.writeByte(packedAirAndFlags);
             for (int i = 0; i < PlayerRiggingSummary.MAX_VISIBLE_WEAPONS; i++) {
                 buf.writeByte(c.aircraftTacticalMode(i).ordinal());

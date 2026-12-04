@@ -62,7 +62,7 @@ public final class AbyssalSubmarineEntity extends AbstractAbyssalShipEntity {
 
     public static boolean checkNaturalSpawnRules(EntityType<AbyssalSubmarineEntity> type, ServerLevelAccessor level,
                                                  MobSpawnType spawnType, BlockPos pos, RandomSource random) {
-        return checkAbyssalSurfaceNaturalSpawn(level, spawnType, pos);
+        return checkAbyssalSurfaceNaturalSpawn(type, level, spawnType, pos);
     }
 
     @Override

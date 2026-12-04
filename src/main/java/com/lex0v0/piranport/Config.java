@@ -38,7 +38,13 @@ public class Config {
     public static final ModConfigSpec.BooleanValue ENABLE_MAWS_WARNING;
     public static final ModConfigSpec.IntValue MK10_AUTO_GUARD_COOLDOWN_TICKS;
     public static final ModConfigSpec.BooleanValue ENABLE_ABYSSAL_NATURAL_SPAWN;
+    public static final ModConfigSpec.BooleanValue ENABLE_STRUCTURE_ABYSSAL_RESPAWN;
     public static final ModConfigSpec.DoubleValue ABYSSAL_DAMAGE_MULTIPLIER;
+    public static final ModConfigSpec.BooleanValue GIVE_STARTER_SHIP_PACK;
+    public static final ModConfigSpec.IntValue NPC_DAILY_CYCLE_DAYS;
+    public static final ModConfigSpec.IntValue NPC_WEEKLY_CYCLE_DAYS;
+    public static final ModConfigSpec.IntValue NPC_RESPAWN_COOLDOWN_TICKS;
+    public static final ModConfigSpec.BooleanValue ENABLE_CORE_LOOT_DROPS;
 
     static {
         // 通用与调试分组。
@@ -229,15 +235,51 @@ public class Config {
                 .translation("piranport.configuration.abyssal")
                 .push("abyssal");
         ENABLE_ABYSSAL_NATURAL_SPAWN = BUILDER
-                .comment("是否允许原型深海重巡在深海群系开阔水面低概率自然生成；默认关闭，开启后仅在深海深水生成",
-                        "Allow prototype Abyssal Cruisers to naturally spawn rarely on open deep ocean water. Disabled by default.")
+                .comment("是否允许原型深海重巡等敌舰在深海群系开阔水面低概率自然生成；默认关闭，开启后仅在深海深水生成",
+                        "Allow Abyssal ships to naturally spawn rarely on open deep ocean water. Disabled by default.")
                 .translation("piranport.configuration.enableAbyssalNaturalSpawn")
                 .define("enableAbyssalNaturalSpawn", false);
+        ENABLE_STRUCTURE_ABYSSAL_RESPAWN = BUILDER
+                .comment("是否启用三类战斗遗迹（补给站/前哨站/深海基地）包围盒内的常规深海战斗舰重刷新（不含补给舰）；默认开启，不受野外自然刷新开关限制",
+                        "Allow regular combat Abyssal ships (excluding Supply Ships) to respawn inside battle structure bounding boxes. Enabled by default.")
+                .translation("piranport.configuration.enableStructureAbyssalRespawn")
+                .define("enableStructureAbyssalRespawn", true);
         ABYSSAL_DAMAGE_MULTIPLIER = BUILDER
                 .comment("原型深海舰炮弹的 PVE 伤害倍率（不影响玩家间 PVP 倍率）",
                         "PVE damage multiplier applied to Abyssal ship naval shells (independent from PVP damage scaling).")
                 .translation("piranport.configuration.abyssalDamageMultiplier")
                 .defineInRange("abyssalDamageMultiplier", 1.0, 0.1, 3.0);
+        BUILDER.pop();
+
+        // NPC 港务体系与初始舰礼包分组。
+        BUILDER.comment("港务 NPC、委托周期与初始舰礼包配置", "Port NPC, commission cycle, and starter ship pack settings.")
+                .translation("piranport.configuration.npc")
+                .push("npc");
+        GIVE_STARTER_SHIP_PACK = BUILDER
+                .comment("玩家首次进入存档时是否自动发放 1 个初始舰礼包（四选一入门核心与起步物资）；默认开启",
+                        "Grant one Starter Ship Pack to players upon first joining the world. Enabled by default.")
+                .translation("piranport.configuration.giveStarterShipPack")
+                .define("giveStarterShipPack", true);
+        NPC_DAILY_CYCLE_DAYS = BUILDER
+                .comment("港务日常委托与日常限购的刷新周期（游戏日，1 游戏日 = 24000 tick）；默认 1 天",
+                        "Refresh cycle in Minecraft days for daily port commissions and daily trade limits. Default is 1 day.")
+                .translation("piranport.configuration.npcDailyCycleDays")
+                .defineInRange("npcDailyCycleDays", 1, 1, 30);
+        NPC_WEEKLY_CYCLE_DAYS = BUILDER
+                .comment("港务周常委托与周常限购的刷新周期（游戏日）；默认 7 天",
+                        "Refresh cycle in Minecraft days for weekly port commissions and weekly trade limits. Default is 7 days.")
+                .translation("piranport.configuration.npcWeeklyCycleDays")
+                .defineInRange("npcWeeklyCycleDays", 7, 1, 90);
+        NPC_RESPAWN_COOLDOWN_TICKS = BUILDER
+                .comment("独立港务 NPC 死亡后的锚点重招冷却时长（tick，20 tick = 1 秒）；默认 600 tick（30 秒）",
+                        "Cooldown in ticks before a killed independent Port NPC can be re-summoned at its anchor desk. Default is 600 ticks (30s).")
+                .translation("piranport.configuration.npcRespawnCooldownTicks")
+                .defineInRange("npcRespawnCooldownTicks", 600, 20, 12_000);
+        ENABLE_CORE_LOOT_DROPS = BUILDER
+                .comment("是否允许在遗迹宝箱与原版末地城奖励箱中低概率打捞基础舰装核心；默认开启",
+                        "Allow low-chance Rigging Core drops in marine ruins and vanilla End City treasure chests. Enabled by default.")
+                .translation("piranport.configuration.enableCoreLootDrops")
+                .define("enableCoreLootDrops", true);
         BUILDER.pop();
     }
 

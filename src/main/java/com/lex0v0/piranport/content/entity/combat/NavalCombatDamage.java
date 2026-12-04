@@ -46,10 +46,8 @@ import net.minecraft.world.entity.NeutralMob;
 import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
-import net.minecraft.world.entity.animal.IronGolem;
 import net.minecraft.world.entity.monster.Spider;
 import net.minecraft.world.entity.monster.piglin.Piglin;
-import net.minecraft.world.entity.npc.AbstractVillager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.ExplosionDamageCalculator;
@@ -238,9 +236,8 @@ public final class NavalCombatDamage {
                 || target instanceof NavalTargetDummyEntity
                 || target instanceof AerialTargetDummyEntity
                 || target instanceof NavalTorpedoEntity
-                || target instanceof AbstractVillager
-                || target instanceof IronGolem
-                || (target instanceof OwnableEntity ownable && ownable.getOwnerUUID() != null)
+                || NavalFactionPolicy.isFriendlyOrNonCombatantNpc(target)
+                || NavalFactionPolicy.isTamedFriendly(target, shooter)
                 || isUnprovokedNeutral(target, shooter);
     }
 
@@ -295,11 +292,17 @@ public final class NavalCombatDamage {
         return false;
     }
 
-    // 统一空域目标资格过滤网：彻底隔离 #piranport:aerial 中的蜜蜂/蝙蝠/鹦鹉/悦灵与未显式锁定空靶。
+    // 统一空域目标资格过滤网：支持默认 IFF_SAFE 与轮盘 WEAPONS_FREE 自由交战双态。
     public static boolean isValidCombatAirTarget(Entity target, @Nullable Entity observer,
                                                  @Nullable UUID explicitLockUuid, AirTargetContext context) {
+        return isValidCombatAirTarget(target, observer, explicitLockUuid, context, false);
+    }
+
+    public static boolean isValidCombatAirTarget(Entity target, @Nullable Entity observer,
+                                                 @Nullable UUID explicitLockUuid, AirTargetContext context,
+                                                 boolean weaponsFree) {
         if (target == null || !target.isAlive() || target.isSpectator()) return false;
-        if (observer != null && (target.getUUID().equals(observer.getUUID()) || observer.isAlliedTo(target))) {
+        if (observer != null && (target.getUUID().equals(observer.getUUID()) || (!weaponsFree && observer.isAlliedTo(target)))) {
             return false;
         }
 
@@ -330,13 +333,6 @@ public final class NavalCombatDamage {
             return context == AirTargetContext.SY1_SURFACE_LOCK;
         }
         if (!(target instanceof LivingEntity living)) return false;
-        if (target instanceof Bee || target instanceof Bat || target instanceof Parrot || target instanceof Allay) {
-            return false;
-        }
-        if (target instanceof AbstractVillager || target instanceof IronGolem) return false;
-        if (target instanceof OwnableEntity ownable && ownable.getOwnerUUID() != null) return false;
-        if (isUnprovokedNeutral(target, observer) || isFriendlyOrImmune(target, observer, false)) return false;
-
         if (target instanceof Player targetPlayer) {
             if (!(observer instanceof ServerPlayer shooterSp) || !isEligiblePvpPlayer(shooterSp, targetPlayer)) {
                 return false;
@@ -344,10 +340,34 @@ public final class NavalCombatDamage {
             if (context == AirTargetContext.SY1_SURFACE_LOCK) return true;
             return !targetPlayer.onGround() && !targetPlayer.isInWater();
         }
-        if (context == AirTargetContext.SY1_SURFACE_LOCK) {
-            return target instanceof Enemy || (target instanceof Mob mob && isMobTargeting(mob, observer));
+        if (!weaponsFree && NavalFactionPolicy.isProtectedFriendlyFor(target, observer, false)) {
+            return false;
         }
-        if (living.isInWater() || !(target instanceof Enemy)) return false;
+        if (!weaponsFree && isFriendlyOrImmune(target, observer, false)) return false;
+        if (context == AirTargetContext.CAP_INTERCEPT) {
+            if (target instanceof Bee || target instanceof Bat || target instanceof Parrot || target instanceof Allay) {
+                return false;
+            }
+            if (isUnprovokedNeutral(target, observer)) return false;
+            if (living.isInWater() || !(target instanceof Enemy || target.getType().is(ModDamageTypes.IFF_FORCE_HOSTILE))) return false;
+        }
+        if (context == AirTargetContext.SY1_SURFACE_LOCK) {
+            if (weaponsFree) return true;
+            if (explicitLockUuid != null && target.getUUID().equals(explicitLockUuid)) return true;
+            if (target instanceof Bee || target instanceof Bat || target instanceof Parrot || target instanceof Allay) return false;
+            if (isUnprovokedNeutral(target, observer)) return false;
+            return target instanceof Enemy || target.getType().is(ModDamageTypes.IFF_FORCE_HOSTILE)
+                    || (target instanceof Mob mob && isMobTargeting(mob, observer));
+        }
+        // MK10_MANUAL / EXERCISE：对空导弹严守空中高度边界（绝不抢打地面目标）；IFF_SAFE 下过滤蜜蜂/蝙蝠/鹦鹉/悦灵，WEAPONS_FREE 下放开任意空中生物。
+        if (target instanceof Bee || target instanceof Bat || target instanceof Parrot || target instanceof Allay) {
+            return weaponsFree;
+        }
+        if (living.isInWater()) return false;
+        if (!weaponsFree) {
+            if (isUnprovokedNeutral(target, observer)) return false;
+            if (!(target instanceof Enemy || target.getType().is(ModDamageTypes.IFF_FORCE_HOSTILE))) return false;
+        }
         if (target.getType().is(ModDamageTypes.AERIAL_TARGETS)) {
             return true;
         }
@@ -359,52 +379,75 @@ public final class NavalCombatDamage {
         return living.level().noCollision(living, living.getBoundingBox().move(0.0, -1.25, 0.0));
     }
 
-    // 反舰导弹在轨实体直撞/近炸白名单：隔离友军/同队、已授权外空靶/被动物种，敌对反舰弹仅命中玩家或非被动实体。
+    // 反舰导弹在轨实体直撞/近炸白名单：统一经由 NavalFactionPolicy，支持 IFF_SAFE 无损穿透与 WEAPONS_FREE 自由打击。
     public static boolean isValidAntiShipMissileImpactTarget(Entity target, @Nullable Entity owner,
                                                              @Nullable UUID authorizedDummyUuid, boolean hostile) {
+        return isValidAntiShipMissileImpactTarget(target, owner, authorizedDummyUuid, hostile, false);
+    }
+
+    public static boolean isValidAntiShipMissileImpactTarget(Entity target, @Nullable Entity owner,
+                                                             @Nullable UUID authorizedDummyUuid, boolean hostile,
+                                                             boolean weaponsFree) {
         if (target == null || !target.isAlive() || target.isSpectator()) return false;
         if (target instanceof NavalMissileEntity || target instanceof NavalTorpedoEntity
                 || target instanceof AerialTargetDummyEntity) {
             return false;
         }
-        if (owner != null && (target.getUUID().equals(owner.getUUID()) || owner.isAlliedTo(target))) {
+        if (owner != null && target.getUUID().equals(owner.getUUID())) {
+            return false;
+        }
+        if (!weaponsFree && owner != null && owner.isAlliedTo(target)) {
             return false;
         }
         if (target instanceof NavalTargetDummyEntity) {
             return !hostile && authorizedDummyUuid != null && target.getUUID().equals(authorizedDummyUuid);
         }
         if (!(target instanceof LivingEntity)) return false;
-        if (target instanceof AbstractVillager || target instanceof IronGolem
-                || target instanceof Bee || target instanceof Bat || target instanceof Parrot || target instanceof Allay) {
+        if (NavalFactionPolicy.isExemptFromProjectileOrProximity(target, owner, hostile, weaponsFree)) {
             return false;
         }
-        if (target instanceof OwnableEntity ownable && ownable.getOwnerUUID() != null) return false;
-        if (isFriendlyOrImmune(target, owner, hostile)) return false;
+        if (!weaponsFree && isFriendlyOrImmune(target, owner, hostile)) return false;
         if (hostile) {
             if (target instanceof Player targetPlayer) {
                 return !targetPlayer.isCreative() && !targetPlayer.isSpectator();
             }
             return !(target instanceof Animal || target instanceof WaterAnimal || target instanceof AmbientCreature);
         }
-        if (isUnprovokedNeutral(target, owner)) return false;
         if (target instanceof Player targetPlayer) {
             return owner instanceof ServerPlayer shooterSp && isEligiblePvpPlayer(shooterSp, targetPlayer);
         }
-        return target instanceof Enemy || (target instanceof Mob mob && isMobTargeting(mob, owner));
+        if (weaponsFree) return true;
+        if (authorizedDummyUuid != null && target.getUUID().equals(authorizedDummyUuid)) return true;
+        if (target instanceof Bee || target instanceof Bat || target instanceof Parrot || target instanceof Allay) {
+            return false;
+        }
+        if (isUnprovokedNeutral(target, owner)) return false;
+        return target instanceof Enemy || target.getType().is(ModDamageTypes.IFF_FORCE_HOSTILE)
+                || (target instanceof Mob mob && isMobTargeting(mob, owner));
     }
 
     public static boolean isEligibleTorpedoTarget(Entity target, @Nullable Entity owner,
                                                   @Nullable UUID explicitLockUuid, boolean lockedWasExplicit) {
-        return isEligibleTorpedoTarget(target, owner, explicitLockUuid, lockedWasExplicit, false);
+        return isEligibleTorpedoTarget(target, owner, explicitLockUuid, lockedWasExplicit, false, false);
     }
 
     public static boolean isEligibleTorpedoTarget(Entity target, @Nullable Entity owner,
                                                   @Nullable UUID explicitLockUuid, boolean lockedWasExplicit,
                                                   boolean hostile) {
+        return isEligibleTorpedoTarget(target, owner, explicitLockUuid, lockedWasExplicit, hostile, false);
+    }
+
+    public static boolean isEligibleTorpedoTarget(Entity target, @Nullable Entity owner,
+                                                  @Nullable UUID explicitLockUuid, boolean lockedWasExplicit,
+                                                  boolean hostile, boolean weaponsFree) {
         if (target == null || !target.isAlive() || target.isSpectator()) return false;
         if (target instanceof NavalTorpedoEntity || target instanceof NavalMissileEntity
                 || target instanceof AerialTargetDummyEntity) return false;
         if (owner != null && target.getUUID().equals(owner.getUUID())) return false;
+        // 统一先走阵营穿透门禁：修复原版敌方鱼雷分支先于村民/友好 NPC 保护返回的缺陷。
+        if (NavalFactionPolicy.isExemptFromProjectileOrProximity(target, owner, hostile, weaponsFree)) {
+            return false;
+        }
         if (hostile) {
             if (target instanceof NavalTargetDummyEntity) return false;
             if (isFriendlyOrImmune(target, owner, true)) return false;
@@ -414,20 +457,24 @@ public final class NavalCombatDamage {
             return target instanceof LivingEntity
                     && !(target instanceof Animal || target instanceof WaterAnimal || target instanceof AmbientCreature);
         }
-        if (target instanceof AbstractVillager || target instanceof IronGolem) return false;
-        if (target instanceof OwnableEntity ownable && ownable.getOwnerUUID() != null) return false;
         if (target instanceof NavalTargetDummyEntity) {
             return lockedWasExplicit && explicitLockUuid != null && target.getUUID().equals(explicitLockUuid);
         }
         if (target instanceof Player targetPlayer) {
             return owner instanceof ServerPlayer shooterSp && isEligiblePvpPlayer(shooterSp, targetPlayer);
         }
+        if (weaponsFree) {
+            return target instanceof LivingEntity;
+        }
         if (isFriendlyOrImmune(target, owner)) return false;
+        if (lockedWasExplicit && explicitLockUuid != null && target.getUUID().equals(explicitLockUuid)) {
+            return target instanceof LivingEntity;
+        }
         if (target.getType().is(ModDamageTypes.SENSOR_IGNORED_ENTITIES)) return false;
         MobCategory cat = target.getType().getCategory();
         if (cat == MobCategory.WATER_AMBIENT || cat == MobCategory.AMBIENT) return false;
         if (isUnprovokedNeutral(target, owner)) return false;
-        if (target instanceof Enemy) return true;
+        if (target instanceof Enemy || target.getType().is(ModDamageTypes.IFF_FORCE_HOSTILE)) return true;
         return target instanceof Mob mob && isMobTargeting(mob, owner);
     }
 
@@ -804,7 +851,7 @@ public final class NavalCombatDamage {
                 aerialBonus, aerialMultiplier, underwaterBonus, underwaterDamage, canAffect, igniteOnHit, false);
     }
 
-    // 按碰撞箱测距结算范围溅射伤害，支持区分空中/水下特攻倍率及深海敌弹独立 PVE 缩放。
+    // 按碰撞箱测距结算范围溅射伤害，支持区分空中/水下特攻倍率、深海敌弹独立 PVE 缩放及 IFF 交战保险。
     public static int applySplashDamage(Level level, Entity direct, @Nullable Entity shooter,
                                         Vec3 center, float radius, float baseDamage,
                                         ResourceKey<DamageType> damageType,
@@ -812,12 +859,26 @@ public final class NavalCombatDamage {
                                         boolean underwaterBonus, float underwaterDamage,
                                         Predicate<Entity> canAffect, @Nullable LivingEntity igniteOnHit,
                                         boolean hostileShell) {
+        return applySplashDamage(level, direct, shooter, center, radius, baseDamage, damageType,
+                aerialBonus, aerialMultiplier, underwaterBonus, underwaterDamage, canAffect, igniteOnHit,
+                hostileShell, false);
+    }
+
+    public static int applySplashDamage(Level level, Entity direct, @Nullable Entity shooter,
+                                        Vec3 center, float radius, float baseDamage,
+                                        ResourceKey<DamageType> damageType,
+                                        boolean aerialBonus, float aerialMultiplier,
+                                        boolean underwaterBonus, float underwaterDamage,
+                                        Predicate<Entity> canAffect, @Nullable LivingEntity igniteOnHit,
+                                        boolean hostileShell, boolean weaponsFree) {
         if (radius <= 0.05F) return 0;
         AABB search = new AABB(
                 center.x - radius, center.y - radius, center.z - radius,
                 center.x + radius, center.y + radius, center.z + radius);
         List<Entity> targets = level.getEntities(direct, search,
-                e -> e instanceof LivingEntity && !isFriendlyOrImmune(e, shooter, hostileShell));
+                e -> e instanceof LivingEntity
+                        && !isFriendlyOrImmune(e, shooter, hostileShell)
+                        && !NavalFactionPolicy.isExemptFromSplashDamage(e, shooter, hostileShell, weaponsFree));
         if (targets.isEmpty()) return 0;
 
         DamageSource source = ModDamageTypes.source(level, damageType, direct, shooter);

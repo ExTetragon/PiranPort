@@ -27,6 +27,12 @@ public final class ModDamageTypes {
             Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "abyssal"));
     public static final TagKey<EntityType<?>> SENSOR_IGNORED_ENTITIES = TagKey.create(
             Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "sensor_ignored_entities"));
+    public static final TagKey<EntityType<?>> IFF_FORCE_HOSTILE = TagKey.create(
+            Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "iff_force_hostile"));
+    public static final TagKey<EntityType<?>> FRIENDLY_NPCS = TagKey.create(
+            Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "friendly_npcs"));
+    public static final TagKey<EntityType<?>> NON_COMBATANT_NPCS = TagKey.create(
+            Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "non_combatant_npcs"));
 
     private ModDamageTypes() {}
 

@@ -179,6 +179,16 @@ public final class ModEntityTypes {
                     .updateInterval(1)
                     .build("piranport:naval_aircraft"));
 
+    // 4.1.1 港务官「艾拉」派生不落盘实体（1.0×1.95 Slim 人形骨架）
+    public static final DeferredHolder<EntityType<?>, EntityType<com.lex0v0.piranport.content.entity.npc.PortEllaEntity>> PORT_ELLA = ENTITIES.register(
+            "port_ella",
+            () -> EntityType.Builder.of(com.lex0v0.piranport.content.entity.npc.PortEllaEntity::new, MobCategory.MISC)
+                    .sized(1.0F, 1.95F)
+                    .eyeHeight(1.62F)
+                    .clientTrackingRange(10)
+                    .updateInterval(2)
+                    .build("piranport:port_ella"));
+
     private ModEntityTypes() {}
 
     public static void register(IEventBus bus) {

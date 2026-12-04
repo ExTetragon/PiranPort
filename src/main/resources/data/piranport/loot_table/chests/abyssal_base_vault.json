@@ -349,6 +349,27 @@
           "weight": 10
         }
       ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "minecraft:random_chance",
+          "chance": 0.12
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "piranport:rigging_core",
+          "functions": [
+            {
+              "function": "piranport:set_random_rigging_core",
+              "ship_tier": "T3"
+            }
+          ]
+        }
+      ]
     }
   ]
 }

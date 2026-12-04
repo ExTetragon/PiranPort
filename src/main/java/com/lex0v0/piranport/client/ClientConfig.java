@@ -23,6 +23,9 @@ public final class ClientConfig {
     public static final ModConfigSpec.BooleanValue SHOW_MK10_THREAT_HIGHLIGHT;
     public static final ModConfigSpec.BooleanValue SHOW_AIRCRAFT_STATUS_HUD;
     public static final ModConfigSpec.BooleanValue SHOW_TARGET_BEACON_VISUALS;
+    public static final ModConfigSpec.BooleanValue SHOW_NEUTRAL_CONTACTS;
+    public static final ModConfigSpec.BooleanValue SHOW_FRIENDLY_CONTACTS;
+    public static final ModConfigSpec.BooleanValue SHOW_PASSIVE_WILDLIFE_CONTACTS;
 
     static {
         BUILDER.comment("客户端舰装渲染与界面预览显示配置", "Client-side rigging rendering and GUI preview settings.")
@@ -114,6 +117,21 @@ public final class ClientConfig {
                         "Render the vertical beam on Exercise Target Beacons and glowing outlines on target dummies (client visual only).")
                 .translation("piranport.configuration.showTargetBeaconVisuals")
                 .define("showTargetBeaconVisuals", true);
+        SHOW_NEUTRAL_CONTACTS = BUILDER
+                .comment("是否在传感器 HUD 上以琥珀色 IFF 标识显示中立生物及第三方非 Enemy 未知生物（零磨损、不占敌对席位）",
+                        "Render amber IFF markers on HUD for neutral mobs and non-Enemy third-party creatures (zero sensor wear).")
+                .translation("piranport.configuration.showNeutralContacts")
+                .define("showNeutralContacts", true);
+        SHOW_FRIENDLY_CONTACTS = BUILDER
+                .comment("是否在传感器 HUD 上以青绿色 IFF 标识显示友方 NPC、村民、宠物与队友（零磨损、不占敌对席位）",
+                        "Render cyan-green IFF markers on HUD for friendly NPCs, villagers, pets, and allies (zero sensor wear).")
+                .translation("piranport.configuration.showFriendlyContacts")
+                .define("showFriendlyContacts", true);
+        SHOW_PASSIVE_WILDLIFE_CONTACTS = BUILDER
+                .comment("是否在传感器 HUD 上以淡灰色 IFF 小标显示野生动物与鱼群；默认关闭，整合包寻兽时可一键开启（零磨损）",
+                        "Render muted-gray IFF markers on HUD for passive wildlife and fish (disabled by default, zero sensor wear).")
+                .translation("piranport.configuration.showPassiveWildlifeContacts")
+                .define("showPassiveWildlifeContacts", false);
         BUILDER.pop();
     }
 

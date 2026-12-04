@@ -1,7 +1,8 @@
 {
   "entries": [
     "piranport:blueprints_shipwreck",
-    "piranport:blueprints_buried_treasure"
+    "piranport:blueprints_buried_treasure",
+    "piranport:rigging_core_end_city"
   ],
   "replace": false
 }

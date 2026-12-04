@@ -149,7 +149,9 @@ public abstract class ManufacturingMenu<M extends ManufacturingBlockEntity<?, B>
             ResourceLocation target = ResourceLocation.tryParse(data.getString(targetKey()));
             var result = machine.start(target, viewer);
             ModLog.machine(ModLog.Event.ACTION, machine, "action", "start", "target", target, "result", result);
-            if (result != ManufacturingBlockEntity.StartResult.STARTED)
+            if (result == ManufacturingBlockEntity.StartResult.STARTED && viewer instanceof ServerPlayer sp) {
+                com.lex0v0.piranport.event.NpcGameEvents.recordManufacturingAction(sp);
+            } else if (result != ManufacturingBlockEntity.StartResult.STARTED)
                 viewer.displayClientMessage(Component.translatable(translationPrefix() + "result." + result.name().toLowerCase(Locale.ROOT)), true);
         } else if (action == 2 && data.hasUUID("Job")) {
             boolean cancelled = machine.cancel(data.getUUID("Job"), viewer);

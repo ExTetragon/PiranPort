@@ -13,6 +13,8 @@ import com.lex0v0.piranport.domain.combat.ZoomBallisticsMath;
 import com.lex0v0.piranport.content.entity.abyssal.NavalTargetDummyEntity;
 import com.lex0v0.piranport.content.entity.combat.NavalAircraftEntity;
 import com.lex0v0.piranport.content.entity.combat.NavalCombatDamage;
+import com.lex0v0.piranport.content.entity.combat.NavalFactionPolicy;
+import com.lex0v0.piranport.domain.npc.FactionDisposition;
 import com.lex0v0.piranport.network.PlayerRiggingNetworking;
 import com.lex0v0.piranport.network.payload.RiggingSensorSnapshotPayload;
 import com.lex0v0.piranport.network.payload.RiggingSensorSnapshotPayload.BvrLockSnapshot;
@@ -46,9 +48,11 @@ import org.jetbrains.annotations.Nullable;
 // 服务端感知呈现总控：精确 DDA 防拉载区块、每 10t 1+4 轮转 LOS（仅验证时更新坐标）、5t 限频 BVR 快照、同刻去重声呐磨损及完整告警追踪。
 public final class SensorContactTracker {
     public static final int SCAN_INTERVAL_TICKS = 10;
+    public static final int AUX_IFF_SCAN_INTERVAL_TICKS = 20;
     public static final int BVR_SYNC_INTERVAL_TICKS = 5;
     public static final int ROUND_ROBIN_BUDGET_PER_SCAN = 4;
     public static final long CONTACT_TTL_TICKS = 30L;
+    public static final long AUX_CONTACT_TTL_TICKS = 45L;
 
     private static volatile SensorContactVisibilityPolicy visibilityPolicy = SensorContactVisibilityPolicy.SELF_ONLY;
     private static final Map<UUID, DetectorState> DETECTORS = new ConcurrentHashMap<>();
@@ -59,6 +63,7 @@ public final class SensorContactTracker {
             int entityId,
             SensorMedium medium,
             ObservationSource source,
+            FactionDisposition disposition,
             Vec3 lastVerifiedCenter,
             int distanceMeters,
             long verifiedTick) {}
@@ -66,6 +71,7 @@ public final class SensorContactTracker {
     private static final class DetectorState {
         ResourceKey<Level> dimension;
         long lastScanTick = Long.MIN_VALUE;
+        long lastAuxScanTick = Long.MIN_VALUE;
         long lastBvrSyncTick = Long.MIN_VALUE;
         long lastSyncTick = Long.MIN_VALUE;
         long lastWearTick = Long.MIN_VALUE;
@@ -75,6 +81,7 @@ public final class SensorContactTracker {
         @Nullable UUID lastLockedTargetUuid;
         @Nullable LockStatus lastLockStatus;
         final Map<UUID, VerifiedEntry> verified = new HashMap<>();
+        final Map<UUID, VerifiedEntry> auxVerified = new HashMap<>();
         List<PassiveContact> cachedContacts = List.of();
         @Nullable BvrLockSnapshot lastBvrLock;
         @Nullable BvrLockSnapshot publishedBvrLock;
@@ -114,19 +121,17 @@ public final class SensorContactTracker {
         return clip.getType() == HitResult.Type.MISS;
     }
 
-    // 白名单战斗目标 + 环境生物/标签/旁观/隐身排除。
+    // 核心威胁池白名单（驱动高频 10t 扫描、声呐磨损与敌对告警）：强制走 NavalFactionPolicy，绝不把友方 NPC/牛羊混入威胁池。
     public static boolean isEligiblePassiveTarget(ServerPlayer observer, LivingEntity entity) {
-        if (entity == null || !entity.isAlive() || entity == observer || entity.isSpectator()) return false;
+        if (!NavalFactionPolicy.isEligibleForAnySensor(observer, entity)) return false;
         if (NavalCombatDamage.isFriendlyOrImmune(entity, observer)) return false;
-        if (entity.getType().is(ModDamageTypes.SENSOR_IGNORED_ENTITIES)) return false;
-        MobCategory cat = entity.getType().getCategory();
-        if (cat == MobCategory.WATER_AMBIENT || cat == MobCategory.AMBIENT) return false;
-        if (entity instanceof Enemy) return true;
-        if (entity instanceof NavalTargetDummyEntity) return true;
-        if (entity instanceof ServerPlayer other) {
-            return !other.isCreative() && !other.isSpectator() && !other.isInvisibleTo(observer);
-        }
-        return false;
+        return NavalFactionPolicy.dispositionOf(entity, observer).isHostile();
+    }
+
+    // 辅助全生物 IFF 池（NEUTRAL / FRIENDLY / PASSIVE）：零声呐磨损、零告警、不挤占敌对核心池。
+    public static boolean isEligibleAuxIffTarget(ServerPlayer observer, LivingEntity entity) {
+        if (!NavalFactionPolicy.isEligibleForAnySensor(observer, entity)) return false;
+        return !NavalFactionPolicy.dispositionOf(entity, observer).isHostile();
     }
 
     public static void tickPlayer(ServerPlayer player, PlayerRiggingData data, long now) {
@@ -141,9 +146,11 @@ public final class SensorContactTracker {
         if (state.dimension != level.dimension()) {
             state.dimension = level.dimension();
             state.verified.clear();
+            state.auxVerified.clear();
             state.cachedContacts = List.of();
             state.roundRobinCursor = 0;
             state.lastScanTick = Long.MIN_VALUE;
+            state.lastAuxScanTick = Long.MIN_VALUE;
             state.lastBvrSyncTick = Long.MIN_VALUE;
             state.lastSyncTick = Long.MIN_VALUE;
             state.lastBvrLock = null;
@@ -168,8 +175,9 @@ public final class SensorContactTracker {
         boolean contactsPayloadChanged = false;
         boolean dueScan = false;
         if (radars <= 0 && sonars <= 0 && !hasReconRelay) {
-            if (hadVerified || !state.cachedContacts.isEmpty()) {
+            if (hadVerified || !state.auxVerified.isEmpty() || !state.cachedContacts.isEmpty()) {
                 state.verified.clear();
+                state.auxVerified.clear();
                 state.cachedContacts = List.of();
                 contactsPayloadChanged = true;
             }
@@ -178,11 +186,20 @@ public final class SensorContactTracker {
                     || now - state.lastScanTick >= SCAN_INTERVAL_TICKS
                     || sensorChanged
                     || (hasReconRelay && state.verified.isEmpty());
+            boolean dueAuxScan = state.lastAuxScanTick == Long.MIN_VALUE
+                    || now - state.lastAuxScanTick >= AUX_IFF_SCAN_INTERVAL_TICKS
+                    || sensorChanged;
             if (dueScan) {
                 state.lastScanTick = now;
                 contactsPayloadChanged = performPassiveScan(player, data, state, sensor, radars, sonars, reconPlanes, now);
             } else {
                 contactsPayloadChanged = pruneVerifiedContacts(player, state, sensor, radars, sonars, reconPlanes, now);
+            }
+            if (dueAuxScan && (radars > 0 || sonars > 0)) {
+                state.lastAuxScanTick = now;
+                if (performAuxIffScan(player, state, sensor, radars, sonars, now)) {
+                    contactsPayloadChanged = true;
+                }
             }
         }
         boolean verifiedMembershipChanged = hadVerified
@@ -634,15 +651,61 @@ public final class SensorContactTracker {
         if (allowSelf && hasPassiveLineOfSight(player, eye, center)) {
             int dist = (int) Math.round(eye.distanceTo(center));
             SensorMedium medium = (underwater && sonars > 0) ? SensorMedium.SONAR_UNDERWATER : SensorMedium.RADAR_SURFACE;
-            state.verified.put(cand.getUUID(), new VerifiedEntry(cand.getUUID(), cand.getId(), medium, ObservationSource.SELF, center, dist, now));
+            state.verified.put(cand.getUUID(), new VerifiedEntry(cand.getUUID(), cand.getId(), medium, ObservationSource.SELF, FactionDisposition.HOSTILE, center, dist, now));
             return;
         }
         if (!underwater && !reconPlanes.isEmpty() && isReconRelayTargetVisible(player, cand, reconPlanes)) {
             int dist = (int) Math.round(eye.distanceTo(center));
-            state.verified.put(cand.getUUID(), new VerifiedEntry(cand.getUUID(), cand.getId(), SensorMedium.RADAR_SURFACE, ObservationSource.RECON_RELAY, center, dist, now));
+            state.verified.put(cand.getUUID(), new VerifiedEntry(cand.getUUID(), cand.getId(), SensorMedium.RADAR_SURFACE, ObservationSource.RECON_RELAY, FactionDisposition.HOSTILE, center, dist, now));
             return;
         }
         state.verified.remove(cand.getUUID());
+    }
+
+    // 独立低频辅助 IFF 扫描（20t）：覆盖中立/友方/野生全生物，按 NEUTRAL > FRIENDLY > PASSIVE 优先级截断，零磨损、零告警。
+    private static boolean performAuxIffScan(ServerPlayer player, DetectorState state,
+                                             LockSensorProfile sensor, int radars, int sonars, long now) {
+        double maxScanRange = Math.max(
+                radars > 0 ? sensor.maxLockRange() : 0.0,
+                sonars > 0 ? sensor.maxUnderwaterLockRange() : 0.0);
+        if (maxScanRange <= 0.0) {
+            boolean had = !state.auxVerified.isEmpty();
+            state.auxVerified.clear();
+            return had && rebuildCachedContacts(state);
+        }
+        Vec3 eye = player.getEyePosition();
+        AABB box = player.getBoundingBox().inflate(maxScanRange);
+        record AuxCandidate(LivingEntity entity, FactionDisposition disp, boolean underwater, double distSqr) {}
+        List<AuxCandidate> candidates = new ArrayList<>();
+        for (LivingEntity e : player.serverLevel().getEntitiesOfClass(LivingEntity.class, box,
+                living -> isEligibleAuxIffTarget(player, living))) {
+            boolean underwater = isUnderwaterTarget(e);
+            double distSqr = eye.distanceToSqr(e.getBoundingBox().getCenter());
+            if (!FireControlLockState.isTargetWithinSelfSensorRange(e, underwater, sensor, distSqr, true, radars, sonars)) {
+                continue;
+            }
+            candidates.add(new AuxCandidate(e, NavalFactionPolicy.dispositionOf(e, player), underwater, distSqr));
+        }
+        candidates.sort(Comparator.comparingInt((AuxCandidate c) -> c.disp().ordinal())
+                .thenComparingDouble(AuxCandidate::distSqr)
+                .thenComparingInt(c -> c.entity().getId()));
+        state.auxVerified.clear();
+        int added = 0;
+        int losChecked = 0;
+        for (AuxCandidate cand : candidates) {
+            if (added >= RiggingSensorSnapshotPayload.MAX_AUX_IFF_CONTACTS || losChecked >= 20) break;
+            losChecked++;
+            Vec3 center = cand.entity().getBoundingBox().getCenter();
+            if (!hasPassiveLineOfSight(player, eye, center)) continue;
+            int dist = (int) Math.round(Math.sqrt(cand.distSqr()));
+            SensorMedium medium = (cand.underwater() && sonars > 0)
+                    ? SensorMedium.SONAR_UNDERWATER : SensorMedium.RADAR_SURFACE;
+            state.auxVerified.put(cand.entity().getUUID(), new VerifiedEntry(
+                    cand.entity().getUUID(), cand.entity().getId(), medium, ObservationSource.SELF,
+                    cand.disp(), center, dist, now));
+            added++;
+        }
+        return rebuildCachedContacts(state);
     }
 
     private static boolean pruneVerifiedContacts(ServerPlayer player, DetectorState state,
@@ -687,13 +750,24 @@ public final class SensorContactTracker {
     }
 
     private static boolean rebuildCachedContacts(DetectorState state) {
-        List<PassiveContact> next = state.verified.values().stream()
+        List<PassiveContact> next = new ArrayList<>(RiggingSensorSnapshotPayload.MAX_CONTACTS);
+        state.verified.values().stream()
                 .sorted(Comparator.comparingInt(VerifiedEntry::distanceMeters).thenComparingInt(VerifiedEntry::entityId))
-                .limit(RiggingSensorSnapshotPayload.MAX_CONTACTS)
-                .map(e -> new PassiveContact(e.entityId, e.medium, e.lastVerifiedCenter.x, e.lastVerifiedCenter.y, e.lastVerifiedCenter.z, e.distanceMeters))
-                .toList();
-        boolean changed = !next.equals(state.cachedContacts);
-        state.cachedContacts = next;
+                .limit(RiggingSensorSnapshotPayload.MAX_HOSTILE_CONTACTS)
+                .map(e -> new PassiveContact(e.entityId, e.medium, e.lastVerifiedCenter.x, e.lastVerifiedCenter.y,
+                        e.lastVerifiedCenter.z, e.distanceMeters, FactionDisposition.HOSTILE))
+                .forEach(next::add);
+        state.auxVerified.values().stream()
+                .sorted(Comparator.comparingInt((VerifiedEntry e) -> e.disposition.ordinal())
+                        .thenComparingInt(VerifiedEntry::distanceMeters)
+                        .thenComparingInt(VerifiedEntry::entityId))
+                .limit(RiggingSensorSnapshotPayload.MAX_AUX_IFF_CONTACTS)
+                .map(e -> new PassiveContact(e.entityId, e.medium, e.lastVerifiedCenter.x, e.lastVerifiedCenter.y,
+                        e.lastVerifiedCenter.z, e.distanceMeters, e.disposition))
+                .forEach(next::add);
+        List<PassiveContact> immutable = List.copyOf(next);
+        boolean changed = !immutable.equals(state.cachedContacts);
+        state.cachedContacts = immutable;
         return changed;
     }
 

@@ -23,7 +23,7 @@ public final class AbyssalLightCarrierEntity extends AbstractAbyssalCarrierEntit
 
     public static boolean checkNaturalSpawnRules(EntityType<AbyssalLightCarrierEntity> type, ServerLevelAccessor level,
                                                  MobSpawnType spawnType, BlockPos pos, RandomSource random) {
-        return checkAbyssalSurfaceNaturalSpawn(level, spawnType, pos);
+        return checkAbyssalSurfaceNaturalSpawn(type, level, spawnType, pos);
     }
 
     @Override

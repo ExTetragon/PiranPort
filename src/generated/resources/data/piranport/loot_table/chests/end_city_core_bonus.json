@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:chest",
+  "pools": [
+    {
+      "conditions": [
+        {
+          "chance": 0.08,
+          "condition": "minecraft:random_chance"
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "functions": [
+            {
+              "function": "piranport:set_random_rigging_core",
+              "ship_tier": "T3"
+            }
+          ],
+          "name": "piranport:rigging_core"
+        }
+      ],
+      "rolls": 1
+    }
+  ]
+}

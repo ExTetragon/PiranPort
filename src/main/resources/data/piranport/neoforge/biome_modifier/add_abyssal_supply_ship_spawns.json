@@ -1,0 +1,10 @@
+{
+  "type": "neoforge:add_spawns",
+  "biomes": "piranport:abyssal_waters",
+  "spawners": {
+    "type": "piranport:abyssal_supply_ship",
+    "weight": 2,
+    "minCount": 1,
+    "maxCount": 1
+  }
+}

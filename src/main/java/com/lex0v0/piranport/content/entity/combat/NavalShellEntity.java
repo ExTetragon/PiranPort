@@ -45,7 +45,16 @@ public final class NavalShellEntity extends Projectile {
     private float apArmorIgnore = 0.30F;
     private float aaProximityRadius = 2.8F;
     private boolean secondaryAutoFire;
+    private boolean weaponsFree;
     private boolean allowTerrainDestruction = true;
+
+    public void setWeaponsFree(boolean weaponsFree) {
+        this.weaponsFree = weaponsFree;
+    }
+
+    public boolean isWeaponsFree() {
+        return weaponsFree;
+    }
     private int underwaterTicks;
     private boolean waterSplashPlayed;
     private boolean detonated;
@@ -75,6 +84,8 @@ public final class NavalShellEntity extends Projectile {
         shell.apArmorIgnore = spec.apArmorIgnore();
         shell.aaProximityRadius = spec.aaProximityRadius();
         shell.secondaryAutoFire = spec.isSecondary();
+        shell.weaponsFree = !spec.isSecondary() && shooter instanceof net.minecraft.world.entity.player.Player p
+                && com.lex0v0.piranport.rigging.PlayerRiggingRules.isWeaponsFreeMode(p);
         shell.setHostile(false);
         shell.allowTerrainDestruction = true;
         shell.updateRotation();
@@ -162,6 +173,9 @@ public final class NavalShellEntity extends Projectile {
         if (!super.canHitEntity(target) || NavalCombatDamage.isFriendlyOrImmune(target, getOwner(), isHostile())) {
             return false;
         }
+        if (NavalFactionPolicy.isExemptFromProjectileOrProximity(target, getOwner(), isHostile(), weaponsFree)) {
+            return false;
+        }
         return !secondaryAutoFire || !NavalCombatDamage.isProtectedFromSecondaryFire(target, getOwner());
     }
 
@@ -247,6 +261,7 @@ public final class NavalShellEntity extends Projectile {
         List<Entity> candidates = level().getEntities(this, box,
                 e -> ((e instanceof LivingEntity
                         && !NavalCombatDamage.isFriendlyOrImmune(e, getOwner(), isHostile())
+                        && !NavalFactionPolicy.isExemptFromProjectileOrProximity(e, getOwner(), isHostile(), weaponsFree)
                         && (!secondaryAutoFire || !NavalCombatDamage.isProtectedFromSecondaryFire(e, getOwner())))
                         || (e instanceof NavalAircraftEntity plane && !plane.isTerminated() && plane.isHostileTo(getOwner()))));
         Vec3 bestDetonation = null;
@@ -306,7 +321,7 @@ public final class NavalShellEntity extends Projectile {
         float dmg = baseDamage * ShellType.HE.damageMultiplier();
         LivingEntity igniteTarget = !hostile && directTarget instanceof LivingEntity living ? living : null;
         NavalCombatDamage.applySplashDamage(level(), this, getOwner(), impact, heSplashRadius, dmg,
-                ModDamageTypes.NAVAL_EXPLOSION, false, 1.0F, false, dmg, e -> true, igniteTarget, hostile);
+                ModDamageTypes.NAVAL_EXPLOSION, false, 1.0F, false, dmg, e -> true, igniteTarget, hostile, weaponsFree);
         if (allowTerrainDestruction && !hostile) {
             NavalCombatDamage.triggerOptionalTerrainExplosion(level(), this, getOwner(), impact, heSplashRadius,
                     isInWater() || NavalCombatDamage.isWaterAt(level(), impact));
@@ -342,7 +357,7 @@ public final class NavalShellEntity extends Projectile {
                 ModDamageTypes.NAVAL_EXPLOSION, true, aerialRatio, false, groundDmg,
                 target -> (!secondaryAutoFire || !NavalCombatDamage.isProtectedFromSecondaryFire(target, getOwner()))
                         && hasClearBlastLine(impact, target),
-                null, isHostile());
+                null, isHostile(), weaponsFree);
         // 对防空近炸球内的敌方在空舰载机执行统一原子终局受击。
         AABB airBox = new AABB(
                 impact.x - aaProximityRadius, impact.y - aaProximityRadius, impact.z - aaProximityRadius,

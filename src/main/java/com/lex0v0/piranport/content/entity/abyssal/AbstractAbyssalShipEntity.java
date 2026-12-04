@@ -119,13 +119,36 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
     }
 
     public static boolean checkAbyssalSurfaceNaturalSpawn(ServerLevelAccessor level, MobSpawnType spawnType, BlockPos pos) {
+        return checkAbyssalSurfaceNaturalSpawn(null, level, spawnType, pos);
+    }
+
+    public static boolean checkAbyssalSurfaceNaturalSpawn(
+            @org.jetbrains.annotations.Nullable EntityType<?> entityType,
+            ServerLevelAccessor level, MobSpawnType spawnType, BlockPos pos) {
         if (level.getDifficulty() == Difficulty.PEACEFUL) return false;
         if (spawnType == MobSpawnType.NATURAL || spawnType == MobSpawnType.CHUNK_GENERATION) {
-            if (!Config.ENABLE_ABYSSAL_NATURAL_SPAWN.get()) return false;
             if (AbyssalSpawnGuard.isForbiddenNearSafeStructure(level, pos)) return false;
+            // 战斗遗迹结构包围盒内走独立重刷开关（支持玩家自建刷怪塔），但严格排除补给舰防刷胖次。
+            if (AbyssalSpawnGuard.isInsideCombatStructure(level, pos)) {
+                if (!Config.ENABLE_STRUCTURE_ABYSSAL_RESPAWN.get()) return false;
+                if (entityType == com.lex0v0.piranport.registry.ModEntityTypes.ABYSSAL_SUPPLY_SHIP.get()) {
+                    return false;
+                }
+                return isStructureRespawnWater(level, pos);
+            }
+            if (!Config.ENABLE_ABYSSAL_NATURAL_SPAWN.get()) return false;
             return isOpenDeepWater(level, pos);
         }
         return true;
+    }
+
+    // 遗迹结构重刷水域校验：只需 2 格水深与上方 2 格无碰撞净空，不要求天空暴露，原生兼容玩家自建水体刷怪塔。
+    private static boolean isStructureRespawnWater(ServerLevelAccessor level, BlockPos pos) {
+        if (!level.hasChunksAt(pos.offset(-1, -2, -1), pos.offset(1, 2, 1))) return false;
+        if (!level.getFluidState(pos).is(FluidTags.WATER)) return false;
+        if (!level.getFluidState(pos.below()).is(FluidTags.WATER)) return false;
+        return level.getBlockState(pos.above()).getCollisionShape(level, pos.above()).isEmpty()
+                && level.getBlockState(pos.above(2)).getCollisionShape(level, pos.above(2)).isEmpty();
     }
 
     public static boolean isOpenDeepWater(ServerLevelAccessor level, BlockPos pos) {

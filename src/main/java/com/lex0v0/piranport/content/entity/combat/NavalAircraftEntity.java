@@ -530,6 +530,9 @@ public final class NavalAircraftEntity extends Entity {
                 PlayerRiggingNetworking.sendHitFeedback(shooterSp,
                         killed ? RiggingHitFeedbackPayload.HIT_KILL : RiggingHitFeedbackPayload.HIT_NORMAL,
                         finalDmg);
+                if (killed && isHostile()) {
+                    com.lex0v0.piranport.event.NpcGameEvents.recordHostileAircraftKill(shooterSp);
+                }
             }
             if (!isHostile() && ownerUuid != null && sl.getEntity(ownerUuid) instanceof ServerPlayer ownerSp) {
                 PlayerRiggingAircraftController.syncAircraftProgress(ownerSp, this);

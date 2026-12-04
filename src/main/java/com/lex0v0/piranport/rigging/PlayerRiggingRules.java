@@ -60,6 +60,10 @@ public final class PlayerRiggingRules {
         return hasValidCorePlayer(player);
     }
 
+    public static boolean isWeaponsFreeMode(Player player) {
+        return hasData(player) && player.getData(ModAttachments.PLAYER_RIGGING).isWeaponsFreeMode();
+    }
+
     public static boolean canInsertCore(ItemStack stack) {
         return !stack.isEmpty() && stack.getCount() == 1
                 && RiggingCoreRules.status(stack) == RiggingCoreRules.IdentityStatus.VALID;

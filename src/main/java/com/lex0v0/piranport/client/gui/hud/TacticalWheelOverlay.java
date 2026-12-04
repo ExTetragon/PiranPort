@@ -388,6 +388,15 @@ public final class TacticalWheelOverlay {
                     RiggingCombatActionPayload.recallAllAircraft()));
         }
 
+        // 4.1.1 交战保险切换胶囊：默认 IFF 安全（保护友方 NPC/村民免误伤），切换自由交战后可锁定并打击任意存活生物。
+        boolean weaponsFree = combat.weaponsFreeMode();
+        capsules.add(new WheelOption(
+                Component.translatable(weaponsFree
+                        ? "gui.piranport.tactical_wheel.iff_weapons_free"
+                        : "gui.piranport.tactical_wheel.iff_safe"),
+                weaponsFree,
+                RiggingCombatActionPayload.toggleWeaponsFree()));
+
         return new WheelLayout(sel, title, summary, resolveIcon(appearance, sel), ring, capsules);
     }
 

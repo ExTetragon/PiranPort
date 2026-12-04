@@ -21,6 +21,12 @@ public final class PiranPortDataEvents {
         event.addListener(new RiggingMountDataLoader());
         event.addListener(new AbyssalShipDataLoader());
         event.addListener(new RiggingFitExceptionDataLoader());
+        event.addListener(new NpcProfileDataLoader());
+        event.addListener(new NpcTradeDataLoader());
+        event.addListener(new NpcCommissionDataLoader());
+        event.addListener(new NpcBriefingDataLoader());
+        event.addListener(new StarterPackDataLoader());
+        event.addListener(new VillagerTradeDataLoader());
     }
 
     @SubscribeEvent(priority = EventPriority.HIGH)

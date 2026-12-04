@@ -2,6 +2,60 @@
   "type": "piranport:abyssal_base",
   "biomes": "#piranport:has_structure/abyssal_base",
   "step": "surface_structures",
-  "spawn_overrides": {},
+  "spawn_overrides": {
+    "monster": {
+      "bounding_box": "full",
+      "spawns": [
+        {
+          "type": "piranport:abyssal_destroyer",
+          "weight": 18,
+          "minCount": 1,
+          "maxCount": 2
+        },
+        {
+          "type": "piranport:abyssal_light_cruiser",
+          "weight": 16,
+          "minCount": 1,
+          "maxCount": 2
+        },
+        {
+          "type": "piranport:abyssal_cruiser",
+          "weight": 16,
+          "minCount": 1,
+          "maxCount": 2
+        },
+        {
+          "type": "piranport:abyssal_battlecruiser",
+          "weight": 14,
+          "minCount": 1,
+          "maxCount": 1
+        },
+        {
+          "type": "piranport:abyssal_battleship",
+          "weight": 10,
+          "minCount": 1,
+          "maxCount": 1
+        },
+        {
+          "type": "piranport:abyssal_submarine",
+          "weight": 10,
+          "minCount": 1,
+          "maxCount": 2
+        },
+        {
+          "type": "piranport:abyssal_light_carrier",
+          "weight": 10,
+          "minCount": 1,
+          "maxCount": 1
+        },
+        {
+          "type": "piranport:abyssal_carrier",
+          "weight": 6,
+          "minCount": 1,
+          "maxCount": 1
+        }
+      ]
+    }
+  },
   "terrain_adaptation": "none"
 }

@@ -396,6 +396,27 @@
           ]
         }
       ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "minecraft:random_chance",
+          "chance": 0.05
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "piranport:rigging_core",
+          "functions": [
+            {
+              "function": "piranport:set_random_rigging_core",
+              "ship_tier": "T1"
+            }
+          ]
+        }
+      ]
     }
   ]
 }

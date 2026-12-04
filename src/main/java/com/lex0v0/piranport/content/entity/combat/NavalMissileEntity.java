@@ -65,7 +65,12 @@ public final class NavalMissileEntity extends Projectile {
     private int maxFlightTicks = MissileBallisticsMath.SY1_MAX_FLIGHT_TICKS;
     private boolean autoInterceptor;
     private boolean allowTerrainDestruction;
+    private boolean weaponsFree;
     private @Nullable UUID ownerUuidCached;
+
+    public void setWeaponsFree(boolean weaponsFree) {
+        this.weaponsFree = weaponsFree;
+    }
     private @Nullable UUID lockedTargetUuid;
     private @Nullable UUID authorizedDummyUuid;
     private @Nullable Vec3 terminalJitterOffset;
@@ -92,6 +97,8 @@ public final class NavalMissileEntity extends Projectile {
         m.dispersionMultiplier = Math.max(1.0F, dispersionMultiplier);
         m.maxFlightTicks = MissileBallisticsMath.SY1_MAX_FLIGHT_TICKS;
         m.allowTerrainDestruction = !hostile && Config.ANTI_SHIP_MISSILE_TERRAIN_DESTRUCTION.get();
+        m.weaponsFree = !hostile && shooter instanceof net.minecraft.world.entity.player.Player p
+                && com.lex0v0.piranport.rigging.PlayerRiggingRules.isWeaponsFreeMode(p);
         m.lockedTargetUuid = targetUuid;
         m.authorizedDummyUuid = targetUuid;
         Vec3 norm = launchDir.lengthSqr() > 1.0E-8 ? launchDir.normalize() : new Vec3(0.0, 0.707, 0.707);
@@ -123,6 +130,8 @@ public final class NavalMissileEntity extends Projectile {
         m.dispersionMultiplier = Math.max(1.0F, dispersionMultiplier);
         m.maxFlightTicks = MissileBallisticsMath.MK10_MAX_FLIGHT_TICKS;
         m.autoInterceptor = autoInterceptor;
+        m.weaponsFree = !hostile && !autoInterceptor && shooter instanceof net.minecraft.world.entity.player.Player p
+                && com.lex0v0.piranport.rigging.PlayerRiggingRules.isWeaponsFreeMode(p);
         m.lockedTargetUuid = targetUuid;
         m.authorizedDummyUuid = targetUuid;
         Vec3 norm = launchDir.lengthSqr() > 1.0E-8 ? launchDir.normalize() : new Vec3(0.0, 1.0, 0.0);
@@ -530,7 +539,7 @@ public final class NavalMissileEntity extends Projectile {
     private boolean canAntiShipDamage(Entity candidate) {
         if (candidate == this) return false;
         Entity owner = level() instanceof ServerLevel sl ? resolveOwner(sl) : getOwner();
-        return NavalCombatDamage.isValidAntiShipMissileImpactTarget(candidate, owner, authorizedDummyUuid, isHostile());
+        return NavalCombatDamage.isValidAntiShipMissileImpactTarget(candidate, owner, authorizedDummyUuid, isHostile(), weaponsFree);
     }
 
     private boolean canAntiAirDamage(Entity candidate) {
@@ -540,9 +549,9 @@ public final class NavalMissileEntity extends Projectile {
                 ? NavalCombatDamage.AirTargetContext.MK10_AUTO_INTERCEPT
                 : NavalCombatDamage.AirTargetContext.MK10_MANUAL;
         if (candidate instanceof NavalMissileEntity) {
-            return NavalCombatDamage.isValidCombatAirTarget(candidate, owner != null ? owner : this, authorizedDummyUuid, ctx);
+            return NavalCombatDamage.isValidCombatAirTarget(candidate, owner != null ? owner : this, authorizedDummyUuid, ctx, weaponsFree);
         }
-        return NavalCombatDamage.isValidCombatAirTarget(candidate, owner, authorizedDummyUuid, ctx);
+        return NavalCombatDamage.isValidCombatAirTarget(candidate, owner, authorizedDummyUuid, ctx, weaponsFree);
     }
 
     private @Nullable Entity resolveOwner(ServerLevel sl) {

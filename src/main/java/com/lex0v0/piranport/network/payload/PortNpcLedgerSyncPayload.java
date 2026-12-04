@@ -1,0 +1,111 @@
+package com.lex0v0.piranport.network.payload;
+
+import com.lex0v0.piranport.PiranPort;
+import com.lex0v0.piranport.rigging.npc.PlayerNpcLedgerData;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceLocation;
+
+// 服务端 → 客户端：按需同步当前玩家的港务权益账本快照与锚点冷却/实例 UUID（绝不每 tick 轮询）。
+public record PortNpcLedgerSyncPayload(PlayerNpcLedgerData.Snapshot snapshot) implements CustomPacketPayload {
+    public static final Type<PortNpcLedgerSyncPayload> TYPE =
+            new Type<>(ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "port_npc_ledger_sync"));
+
+    public static final StreamCodec<FriendlyByteBuf, PortNpcLedgerSyncPayload> STREAM_CODEC =
+            StreamCodec.of(PortNpcLedgerSyncPayload::encode, PortNpcLedgerSyncPayload::decode);
+
+    private static void encode(FriendlyByteBuf buf, PortNpcLedgerSyncPayload payload) {
+        PlayerNpcLedgerData.Snapshot s = payload.snapshot == null ? PlayerNpcLedgerData.Snapshot.EMPTY : payload.snapshot;
+        buf.writeBoolean(s.starterPackGranted());
+        writeIntMap(buf, s.lifetimeCounts());
+        buf.writeVarInt(s.claimedExclusiveGroups().size());
+        for (String g : s.claimedExclusiveGroups()) buf.writeUtf(g, 128);
+        buf.writeVarLong(s.activeDailyCycleIndex());
+        writeIntMap(buf, s.dailyTradeCounts());
+        writeCommissionList(buf, s.dailyCommissions());
+        buf.writeVarLong(s.activeWeeklyCycleIndex());
+        writeIntMap(buf, s.weeklyTradeCounts());
+        writeCommissionList(buf, s.weeklyCommissions());
+        buf.writeVarInt(s.totalCommissionsCompleted());
+        buf.writeVarInt(s.unlockedBriefings().size());
+        for (ResourceLocation b : s.unlockedBriefings()) buf.writeResourceLocation(b);
+        buf.writeVarInt(s.anchorCooldownSeconds());
+        buf.writeBoolean(s.npcAlive());
+        UUIDUtil.STREAM_CODEC.encode(buf, s.npcInstanceUuid() == null ? new UUID(0L, 0L) : s.npcInstanceUuid());
+        buf.writeVarLong(s.catalogRevision());
+    }
+
+    private static PortNpcLedgerSyncPayload decode(FriendlyByteBuf buf) {
+        boolean starterGranted = buf.readBoolean();
+        Map<ResourceLocation, Integer> lifetime = readIntMap(buf);
+        int groupCount = Math.min(256, Math.max(0, buf.readVarInt()));
+        Set<String> groups = new LinkedHashSet<>();
+        for (int i = 0; i < groupCount; i++) groups.add(buf.readUtf(128));
+        long dailyIdx = buf.readVarLong();
+        Map<ResourceLocation, Integer> dailyTrades = readIntMap(buf);
+        List<PlayerNpcLedgerData.CommissionSlotState> dailyComm = readCommissionList(buf);
+        long weeklyIdx = buf.readVarLong();
+        Map<ResourceLocation, Integer> weeklyTrades = readIntMap(buf);
+        List<PlayerNpcLedgerData.CommissionSlotState> weeklyComm = readCommissionList(buf);
+        int totalComm = buf.readVarInt();
+        int briefCount = Math.min(256, Math.max(0, buf.readVarInt()));
+        Set<ResourceLocation> briefings = new LinkedHashSet<>();
+        for (int i = 0; i < briefCount; i++) briefings.add(buf.readResourceLocation());
+        int cdSec = buf.readVarInt();
+        boolean npcAlive = buf.readBoolean();
+        UUID npcUuid = UUIDUtil.STREAM_CODEC.decode(buf);
+        long rev = buf.readVarLong();
+        return new PortNpcLedgerSyncPayload(new PlayerNpcLedgerData.Snapshot(
+                starterGranted, lifetime, groups,
+                dailyIdx, dailyTrades, dailyComm,
+                weeklyIdx, weeklyTrades, weeklyComm,
+                totalComm, briefings, cdSec, npcAlive, npcUuid, rev));
+    }
+
+    private static void writeIntMap(FriendlyByteBuf buf, Map<ResourceLocation, Integer> map) {
+        buf.writeVarInt(map.size());
+        for (var e : map.entrySet()) {
+            buf.writeResourceLocation(e.getKey());
+            buf.writeVarInt(e.getValue());
+        }
+    }
+
+    private static Map<ResourceLocation, Integer> readIntMap(FriendlyByteBuf buf) {
+        int n = Math.min(512, Math.max(0, buf.readVarInt()));
+        Map<ResourceLocation, Integer> map = new LinkedHashMap<>();
+        for (int i = 0; i < n; i++) {
+            map.put(buf.readResourceLocation(), buf.readVarInt());
+        }
+        return Map.copyOf(map);
+    }
+
+    private static void writeCommissionList(FriendlyByteBuf buf, List<PlayerNpcLedgerData.CommissionSlotState> list) {
+        buf.writeVarInt(list.size());
+        for (var s : list) {
+            PlayerNpcLedgerData.CommissionSlotState.STREAM_CODEC.encode(buf, s);
+        }
+    }
+
+    private static List<PlayerNpcLedgerData.CommissionSlotState> readCommissionList(FriendlyByteBuf buf) {
+        int n = Math.min(64, Math.max(0, buf.readVarInt()));
+        List<PlayerNpcLedgerData.CommissionSlotState> list = new ArrayList<>(n);
+        for (int i = 0; i < n; i++) {
+            list.add(PlayerNpcLedgerData.CommissionSlotState.STREAM_CODEC.decode(buf));
+        }
+        return List.copyOf(list);
+    }
+
+    @Override
+    public Type<? extends CustomPacketPayload> type() {
+        return TYPE;
+    }
+}

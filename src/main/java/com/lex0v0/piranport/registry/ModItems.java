@@ -431,6 +431,17 @@ public final class ModItems {
     public static final DeferredItem<BlockItem> RUSTED_ABYSSAL_STEEL_DECK_ITEM =
             ITEMS.registerSimpleBlockItem(ModBlocks.RUSTED_ABYSSAL_STEEL_DECK);
 
+    // 4.1.1 初始舰礼包、双职业工作站与港务联络台物品
+    public static final DeferredItem<com.lex0v0.piranport.content.item.StarterShipPackItem> STARTER_SHIP_PACK =
+            ITEMS.register("starter_ship_pack",
+                    () -> new com.lex0v0.piranport.content.item.StarterShipPackItem(new Item.Properties().stacksTo(1)));
+    public static final DeferredItem<BlockItem> NAVAL_POT_ITEM =
+            ITEMS.registerSimpleBlockItem(ModBlocks.NAVAL_POT);
+    public static final DeferredItem<BlockItem> HARBOR_DRAFTING_TABLE_ITEM =
+            ITEMS.registerSimpleBlockItem(ModBlocks.HARBOR_DRAFTING_TABLE);
+    public static final DeferredItem<BlockItem> HARBOR_LIAISON_DESK_ITEM =
+            ITEMS.registerSimpleBlockItem(ModBlocks.HARBOR_LIAISON_DESK);
+
     public static Item equipment(EquipmentCategory category) {
         return switch (category) {
             case MAIN_GUN -> MAIN_GUN.get();

@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "LAC",
+    "STS",
+    "PPP"
+  ],
+  "key": {
+    "L": { "item": "minecraft:lantern" },
+    "A": { "tag": "c:papers" },
+    "C": { "item": "minecraft:compass" },
+    "S": { "item": "piranport:steel_ingot" },
+    "T": { "item": "minecraft:lectern" },
+    "P": { "tag": "minecraft:planks" }
+  },
+  "result": {
+    "id": "piranport:harbor_liaison_desk",
+    "count": 1
+  }
+}

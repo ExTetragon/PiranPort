@@ -1,0 +1,34 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "piranport:block/harbor_liaison_desk_front",
+    "front": "piranport:block/harbor_liaison_desk_front",
+    "side": "piranport:block/harbor_liaison_desk_side",
+    "top": "piranport:block/harbor_liaison_desk_top"
+  },
+  "elements": [
+    {
+      "from": [1, 0, 1],
+      "to": [15, 11, 15],
+      "faces": {
+        "north": { "texture": "#front" },
+        "east": { "texture": "#side" },
+        "south": { "texture": "#side" },
+        "west": { "texture": "#side" },
+        "down": { "texture": "#side", "cullface": "down" }
+      }
+    },
+    {
+      "from": [0, 11, 0],
+      "to": [16, 14, 16],
+      "faces": {
+        "north": { "texture": "#front" },
+        "east": { "texture": "#side" },
+        "south": { "texture": "#side" },
+        "west": { "texture": "#side" },
+        "up": { "texture": "#top" },
+        "down": { "texture": "#side" }
+      }
+    }
+  ]
+}

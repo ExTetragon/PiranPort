@@ -45,6 +45,11 @@ public final class DepthChargeEntity extends Projectile {
     private double entrySurfaceY = Double.NaN;
     private double targetFuseY = Double.NaN;
     private boolean detonated;
+    private boolean weaponsFree;
+
+    public void setWeaponsFree(boolean weaponsFree) {
+        this.weaponsFree = weaponsFree;
+    }
 
     public DepthChargeEntity(EntityType<? extends DepthChargeEntity> type, Level level) {
         super(type, level);
@@ -68,6 +73,8 @@ public final class DepthChargeEntity extends Projectile {
         charge.underwaterRadius = spec.underwaterSplashRadius();
         charge.gravity = spec.gravity();
         charge.targetFuseY = Double.isFinite(targetFuseY) ? targetFuseY : Double.NaN;
+        charge.weaponsFree = shooter instanceof net.minecraft.world.entity.player.Player p
+                && com.lex0v0.piranport.rigging.PlayerRiggingRules.isWeaponsFreeMode(p);
         charge.updateRotation();
         return charge;
     }
@@ -83,7 +90,9 @@ public final class DepthChargeEntity extends Projectile {
 
     @Override
     protected boolean canHitEntity(Entity target) {
-        return super.canHitEntity(target) && !NavalCombatDamage.isFriendlyOrImmune(target, getOwner());
+        return super.canHitEntity(target)
+                && !NavalCombatDamage.isFriendlyOrImmune(target, getOwner())
+                && !NavalFactionPolicy.isExemptFromProjectileOrProximity(target, getOwner(), false, weaponsFree);
     }
 
     @Override
@@ -256,7 +265,7 @@ public final class DepthChargeEntity extends Projectile {
         detonated = true;
         float radius = underwater ? underwaterRadius : landRadius;
         NavalCombatDamage.applySplashDamage(level(), this, getOwner(), center, radius, landDamage,
-                ModDamageTypes.DEPTH_CHARGE, false, 1.0F, underwater, underwaterDamage, e -> true, null);
+                ModDamageTypes.DEPTH_CHARGE, false, 1.0F, underwater, underwaterDamage, e -> true, null, false, weaponsFree);
         NavalCombatDamage.triggerOptionalTerrainExplosion(level(), this, getOwner(), center, radius, underwater);
         if (level() instanceof ServerLevel sl) {
             if (underwater) {

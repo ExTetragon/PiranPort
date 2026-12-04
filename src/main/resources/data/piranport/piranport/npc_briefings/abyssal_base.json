@@ -1,0 +1,14 @@
+{
+  "npc_profile": "piranport:port_ella",
+  "title_key": "npc.piranport.briefing.abyssal_base.title",
+  "auto_unlock_structures": [
+    "piranport:abyssal_base"
+  ],
+  "sections": [
+    "npc.piranport.briefing.abyssal_base.s1",
+    "npc.piranport.briefing.abyssal_base.s2",
+    "npc.piranport.briefing.abyssal_base.s3",
+    "npc.piranport.briefing.abyssal_base.s4"
+  ],
+  "sort_order": 30
+}

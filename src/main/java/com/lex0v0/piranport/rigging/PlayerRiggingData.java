@@ -168,6 +168,7 @@ public final class PlayerRiggingData {
     private FireMode missileFireMode = FireMode.SALVO;
     private boolean sentryAutoDefense;
     private boolean missileAutoGuardEnabled;
+    private boolean weaponsFreeMode;
     private boolean fireControlSecondaryPaused;
     private byte slotBlockedMask;
     private long mk10AutoGuardCooldownEndTick;
@@ -230,6 +231,7 @@ public final class PlayerRiggingData {
         this.diveLastUpdateTick = Math.max(0L, diveLastUpdateTick);
         this.selectedTorpedoType = TorpedoType.fromOrdinal(torpedoAndGuardFlags & 0x0F);
         this.missileAutoGuardEnabled = (torpedoAndGuardFlags & 0x10) != 0;
+        this.weaponsFreeMode = (torpedoAndGuardFlags & 0x20) != 0;
         this.fireControlActive = false;
         this.coreGeneration = this.core.isEmpty() ? 0L : CORE_GENERATION_SEQ.incrementAndGet();
         this.activeCoreShipId = transformed ? RiggingCoreRules.definition(this.core).map(ship -> ship.id()).orElse(null) : null;
@@ -261,7 +263,9 @@ public final class PlayerRiggingData {
     }
 
     private byte encodeTorpedoAndGuardFlags() {
-        return (byte) ((selectedTorpedoType.ordinal() & 0x0F) | (missileAutoGuardEnabled ? 0x10 : 0));
+        return (byte) ((selectedTorpedoType.ordinal() & 0x0F)
+                | (missileAutoGuardEnabled ? 0x10 : 0)
+                | (weaponsFreeMode ? 0x20 : 0));
     }
 
     public static PlayerRiggingData empty() {
@@ -297,6 +301,12 @@ public final class PlayerRiggingData {
     public FireMode missileFireMode() { return missileFireMode; }
     public boolean sentryAutoDefense() { return sentryAutoDefense; }
     public boolean isMissileAutoGuardEnabled() { return missileAutoGuardEnabled; }
+    public boolean isWeaponsFreeMode() { return weaponsFreeMode; }
+    public void setWeaponsFreeMode(boolean enabled) { this.weaponsFreeMode = enabled; }
+    public boolean toggleWeaponsFreeMode() {
+        this.weaponsFreeMode = !this.weaponsFreeMode;
+        return this.weaponsFreeMode;
+    }
     public boolean fireControlSecondaryPaused() { return fireControlSecondaryPaused; }
     public long mk10AutoGuardCooldownEndTick() { return mk10AutoGuardCooldownEndTick; }
     public @Nullable UUID activeAutoInterceptorUuid() { return activeAutoInterceptorUuid; }

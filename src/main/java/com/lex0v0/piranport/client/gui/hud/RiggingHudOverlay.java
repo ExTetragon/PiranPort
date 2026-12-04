@@ -467,7 +467,10 @@ public final class RiggingHudOverlay {
             boolean blocked = spec != null && combat.isSlotBlocked(i);
             boolean airborneAircraft = spec != null && spec.isAircraft() && combat.isAircraftSlotLocked(i);
             boolean noAmmo = spec != null && !airborneAircraft && !mc.player.getAbilities().instabuild && combat.isSlotNoAmmo(i);
-            int slotBg = blocked ? SLOT_BLOCKED_BG : (selected ? 0xd0183a58 : 0xb8091622);
+            // 齐射模式下所有能参与本次齐射的同通道可用武器槽均进入高亮选中态，方便一眼确认全齐射编组。
+            boolean salvoSelected = inSalvoChannel && !blocked && !noAmmo && !airborneAircraft;
+            boolean highlighted = selected || salvoSelected;
+            int slotBg = blocked ? SLOT_BLOCKED_BG : (highlighted ? 0xd0183a58 : 0xb8091622);
             g.fill(sx, slotTop, sx + slotW, slotTop + slotH, slotBg);
 
             // 居中渲染 16x16 原生装备图标，直观识别每个武器槽装备型号。
@@ -481,7 +484,7 @@ public final class RiggingHudOverlay {
             }
             // 左上角槽号微标
             g.drawString(font, String.valueOf(i + 1), sx + 2, slotTop + 1,
-                    selected ? TEXT_GOLD : (spec != null ? TEXT_WHITE : TEXT_MUTED), true);
+                    highlighted ? TEXT_GOLD : (spec != null ? TEXT_WHITE : TEXT_MUTED), true);
 
             // 底部 4px 装填 / 在空余油进度条
             g.fill(sx + 1, barY, sx + slotW - 1, barY + 4, 0xff06101a);
@@ -507,8 +510,12 @@ public final class RiggingHudOverlay {
                     g.fill(sx + 1, barY + 1, sx + 1 + fillW, barY + 3, fillColor);
                 }
             }
-            int frameColor = selected ? TEXT_GOLD : blocked ? BORDER_LOW_FUEL : noAmmo ? TEXT_MUTED : inSalvoChannel ? BORDER_CHANNEL : BORDER_NORMAL;
+            int frameColor = highlighted ? TEXT_GOLD : blocked ? BORDER_LOW_FUEL : noAmmo ? TEXT_MUTED : inSalvoChannel ? BORDER_CHANNEL : BORDER_NORMAL;
             ManufacturingGuiStyle.outline(g, sx, slotTop, slotW, slotH, frameColor);
+            if (selected && salvoHighlight) {
+                // 主焦点槽顶部增加 1px 亮青焦标，与同齐射编组金框区分焦点。
+                g.fill(sx + 1, slotTop + 1, sx + slotW - 1, slotTop + 2, TEXT_CYAN);
+            }
         }
 
         // 第 3–4 行（存在锁定目标或有效 BVR 快照时）：目标名/距离 + 收敛条 + 预估命中档位/遮挡/偏离视界提示。
@@ -806,6 +813,13 @@ public final class RiggingHudOverlay {
             boolean sonar = contact.medium() == SensorMedium.SONAR_UNDERWATER;
             if (sonar && !showSonar) continue;
             if (!sonar && !showRadar) continue;
+            com.lex0v0.piranport.domain.npc.FactionDisposition disp = contact.disposition();
+            if (disp == com.lex0v0.piranport.domain.npc.FactionDisposition.NEUTRAL
+                    && !ClientConfig.SHOW_NEUTRAL_CONTACTS.get()) continue;
+            if (disp == com.lex0v0.piranport.domain.npc.FactionDisposition.FRIENDLY
+                    && !ClientConfig.SHOW_FRIENDLY_CONTACTS.get()) continue;
+            if (disp == com.lex0v0.piranport.domain.npc.FactionDisposition.PASSIVE
+                    && !ClientConfig.SHOW_PASSIVE_WILDLIFE_CONTACTS.get()) continue;
 
             Entity entity = mc.level.getEntity(contact.entityId());
             if (entity == null || !entity.isAlive()) continue;
@@ -827,7 +841,12 @@ public final class RiggingHudOverlay {
                 halfBoxH = Math.clamp(Math.round(Math.abs(botPos.y() - topPos.y()) * 0.55F), 7, 26);
                 halfBoxW = Math.clamp(Math.round(halfBoxH * (halfW / halfH)), 6, 24);
             }
-            int color = sonar ? SONAR_BRACKET_COLOR : RADAR_BRACKET_COLOR;
+            int color = switch (disp) {
+                case HOSTILE -> sonar ? SONAR_BRACKET_COLOR : RADAR_BRACKET_COLOR;
+                case NEUTRAL -> 0xE0F2C14E;
+                case FRIENDLY -> 0xCC4FE0B6;
+                case PASSIVE -> 0xAA98AABB;
+            };
             drawRectCornerBrackets(g, ix, iy, halfBoxW, halfBoxH, 3, color);
             String distStr = contact.distanceMeters() + "m";
             g.drawString(font, distStr, ix - font.width(distStr) / 2, iy + halfBoxH + 3, color, true);

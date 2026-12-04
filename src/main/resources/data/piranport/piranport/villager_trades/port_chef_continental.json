@@ -1,0 +1,38 @@
+{
+  "profession": "piranport:port_chef",
+  "variant": "continental",
+  "variant_title_key": "entity.piranport.villager.port_chef.continental",
+  "variant_weight": 10,
+  "biome_hints": ["minecraft:taiga", "minecraft:snowy_plains", "minecraft:snowy_taiga"],
+  "levels": {
+    "1": [
+      { "cost_item": "minecraft:potato", "cost_count": 18, "result_item": "minecraft:emerald", "result_count": 1, "max_uses": 16, "villager_xp": 2 },
+      { "cost_item": "minecraft:beetroot", "cost_count": 14, "result_item": "minecraft:emerald", "result_count": 1, "max_uses": 16, "villager_xp": 2 },
+      { "cost_item": "minecraft:emerald", "cost_count": 1, "result_item": "piranport:rye_bread", "result_count": 4, "max_uses": 12, "villager_xp": 2 },
+      { "cost_item": "minecraft:emerald", "cost_count": 1, "result_item": "piranport:fresh_rye_bread", "result_count": 3, "max_uses": 12, "villager_xp": 2 },
+      { "cost_item": "minecraft:emerald", "cost_count": 2, "result_item": "piranport:thuringian_rostbratwurst", "result_count": 2, "max_uses": 12, "villager_xp": 2 }
+    ],
+    "2": [
+      { "cost_item": "minecraft:porkchop", "cost_count": 8, "result_item": "minecraft:emerald", "result_count": 1, "max_uses": 16, "villager_xp": 5 },
+      { "cost_item": "minecraft:emerald", "cost_count": 2, "result_item": "piranport:pelmeni", "result_count": 2, "max_uses": 12, "villager_xp": 5 },
+      { "cost_item": "minecraft:emerald", "cost_count": 2, "result_item": "piranport:kvass", "result_count": 2, "max_uses": 12, "villager_xp": 5 }
+    ],
+    "3": [
+      { "cost_item": "minecraft:carrot", "cost_count": 16, "result_item": "minecraft:emerald", "result_count": 1, "max_uses": 12, "villager_xp": 10 },
+      { "cost_item": "minecraft:emerald", "cost_count": 3, "result_item": "piranport:borscht", "result_count": 2, "max_uses": 10, "villager_xp": 10 },
+      { "cost_item": "minecraft:emerald", "cost_count": 3, "result_item": "piranport:lablab_bean_soup_with_rye_bread", "result_count": 2, "max_uses": 10, "villager_xp": 10 },
+      { "cost_item": "minecraft:emerald", "cost_count": 3, "result_item": "piranport:weisswurst_with_bagel", "result_count": 2, "max_uses": 10, "villager_xp": 10 }
+    ],
+    "4": [
+      { "cost_item": "minecraft:cooked_porkchop", "cost_count": 6, "result_item": "minecraft:emerald", "result_count": 1, "max_uses": 12, "villager_xp": 15 },
+      { "cost_item": "minecraft:emerald", "cost_count": 4, "result_item": "piranport:thuringian_rostbratwurst_with_beer", "result_count": 2, "max_uses": 8, "villager_xp": 15 },
+      { "cost_item": "minecraft:emerald", "cost_count": 4, "result_item": "piranport:schweinshaxe", "result_count": 1, "max_uses": 8, "villager_xp": 15 },
+      { "cost_item": "minecraft:emerald", "cost_count": 4, "result_item": "piranport:kholodets", "result_count": 2, "max_uses": 8, "villager_xp": 15 }
+    ],
+    "5": [
+      { "cost_item": "piranport:surstromming", "cost_count": 1, "result_item": "minecraft:emerald", "result_count": 2, "max_uses": 6, "villager_xp": 20 },
+      { "cost_item": "minecraft:emerald", "cost_count": 5, "result_item": "piranport:black_forest_gateau", "result_count": 1, "max_uses": 8, "villager_xp": 25 },
+      { "cost_item": "minecraft:emerald", "cost_count": 4, "result_item": "piranport:surstromming", "result_count": 1, "max_uses": 6, "villager_xp": 20 }
+    ]
+  }
+}

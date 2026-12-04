@@ -23,6 +23,6 @@ public final class AbyssalBattlecruiserEntity extends AbstractAbyssalGunshipEnti
 
     public static boolean checkNaturalSpawnRules(EntityType<AbyssalBattlecruiserEntity> type, ServerLevelAccessor level,
                                                  MobSpawnType spawnType, BlockPos pos, RandomSource random) {
-        return checkAbyssalSurfaceNaturalSpawn(level, spawnType, pos);
+        return checkAbyssalSurfaceNaturalSpawn(type, level, spawnType, pos);
     }
 }
