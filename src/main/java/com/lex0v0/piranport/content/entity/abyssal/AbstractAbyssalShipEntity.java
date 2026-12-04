@@ -3,19 +3,34 @@ package com.lex0v0.piranport.content.entity.abyssal;
 import com.lex0v0.piranport.Config;
 import com.lex0v0.piranport.content.entity.combat.NavalCombatDamage;
 import com.lex0v0.piranport.content.worldgen.structure.AbyssalSpawnGuard;
+import com.lex0v0.piranport.domain.abyssal.AbyssalHullClass;
+import com.lex0v0.piranport.domain.abyssal.AbyssalShipClientVisualSpec;
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpec;
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpecCatalog;
 import com.lex0v0.piranport.domain.combat.UnderwaterStealthPolicy;
 import com.lex0v0.piranport.rigging.RiggingTransformRules;
+import com.lex0v0.piranport.util.ModLog;
+import java.util.HashSet;
+import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.FluidTags;
+import net.minecraft.world.BossEvent;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.DifficultyInstance;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.PathfinderMob;
@@ -29,19 +44,31 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.ServerLevelAccessor;
+import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
-// 深海舰船与要塞炮台共用抽象基类：统一数据化规格绑定、属性热同步、据点锚点 NBT、自然生成水深校验与高性能玩家索敌。
+// 深海舰船与要塞炮台共用抽象基类：统一具体型号 SpecId 客户端同步、骨架兼容校验、跨维度锚点清理、型号掉落/名称路由、BOSS 独占血条与高性能索敌。
 public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEntity implements Enemy {
     protected static final int RE_STEALTH_DROP_GRACE_TICKS = 80;
     private static final int MIN_NATURAL_WATER_DEPTH = 6;
 
+    private static final EntityDataAccessor<String> DATA_SPEC_ID =
+            SynchedEntityData.defineId(AbstractAbyssalShipEntity.class, EntityDataSerializers.STRING);
+    private static final EntityDataAccessor<Boolean> DATA_FLAGSHIP =
+            SynchedEntityData.defineId(AbstractAbyssalShipEntity.class, EntityDataSerializers.BOOLEAN);
+
     private final ResourceLocation defaultSpecId;
     private final AbyssalShipSpec fallbackSpec;
+    private final AbyssalHullClass expectedHullClass;
     protected ResourceLocation specId;
+    private @Nullable String cachedSyncedSpecRaw;
+    private @Nullable ResourceLocation cachedSyncedSpecId;
     private long syncedCatalogRevision = -1L;
     protected @Nullable BlockPos homeAnchor;
+    protected @Nullable ResourceKey<Level> homeDimension;
+    private @Nullable ServerBossEvent bossEvent;
+    private final Set<ServerPlayer> trackingPlayers = new HashSet<>();
 
     protected AbstractAbyssalShipEntity(EntityType<? extends PathfinderMob> type, Level level,
                                         ResourceLocation defaultSpecId, AbyssalShipSpec fallbackSpec, int xpReward) {
@@ -49,29 +76,108 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
         this.defaultSpecId = defaultSpecId;
         this.specId = defaultSpecId;
         this.fallbackSpec = fallbackSpec;
+        this.expectedHullClass = fallbackSpec.hullClass();
         this.xpReward = xpReward;
+        this.entityData.set(DATA_SPEC_ID, defaultSpecId.toString());
         syncAttributesFromSpec(true);
     }
 
+    @Override
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_SPEC_ID, "");
+        builder.define(DATA_FLAGSHIP, false);
+    }
+
+    public ResourceLocation defaultSpecId() {
+        return defaultSpecId;
+    }
+
+    public AbyssalHullClass expectedHullClass() {
+        return expectedHullClass;
+    }
+
     public ResourceLocation specId() {
+        if (level().isClientSide) {
+            String raw = entityData.get(DATA_SPEC_ID);
+            if (raw == null || raw.isBlank()) {
+                return defaultSpecId;
+            }
+            if (!raw.equals(cachedSyncedSpecRaw)) {
+                cachedSyncedSpecRaw = raw;
+                ResourceLocation parsed = ResourceLocation.tryParse(raw);
+                cachedSyncedSpecId = parsed != null ? parsed : defaultSpecId;
+            }
+            return cachedSyncedSpecId != null ? cachedSyncedSpecId : defaultSpecId;
+        }
         return specId;
     }
 
     public AbyssalShipSpec activeSpec() {
-        return AbyssalShipSpecCatalog.orDefault(specId, fallbackSpec);
+        var direct = AbyssalShipSpecCatalog.find(specId());
+        if (direct.isPresent() && direct.get().hullClass() == expectedHullClass) {
+            return direct.get();
+        }
+        var def = AbyssalShipSpecCatalog.find(defaultSpecId);
+        if (def.isPresent() && def.get().hullClass() == expectedHullClass) {
+            return def.get();
+        }
+        return fallbackSpec;
+    }
+
+    public @Nullable AbyssalShipClientVisualSpec activeClientVisual() {
+        ResourceLocation sid = specId();
+        var visOpt = AbyssalShipSpecCatalog.findClientVisual(sid);
+        if (visOpt.isPresent() && visOpt.get().hullClass() == expectedHullClass) {
+            return visOpt.get();
+        }
+        var defOpt = AbyssalShipSpecCatalog.findClientVisual(defaultSpecId);
+        if (defOpt.isPresent() && defOpt.get().hullClass() == expectedHullClass) {
+            return defOpt.get();
+        }
+        return fallbackSpec.toClientVisual();
+    }
+
+    public boolean isFlagship() {
+        return entityData.get(DATA_FLAGSHIP);
+    }
+
+    public void setFlagship(boolean flagship) {
+        entityData.set(DATA_FLAGSHIP, flagship);
+    }
+
+    public boolean hasActiveBossBar() {
+        return bossEvent != null;
     }
 
     public void applySpec(@Nullable ResourceLocation nextSpecId, boolean healToFull) {
-        this.specId = nextSpecId == null ? defaultSpecId : nextSpecId;
+        ResourceLocation targetId = nextSpecId == null ? defaultSpecId : nextSpecId;
+        var candidate = AbyssalShipSpecCatalog.find(targetId);
+        if (candidate.isPresent() && candidate.get().hullClass() != expectedHullClass) {
+            ModLog.warn(ModLog.Event.ABYSSAL_COMBAT,
+                    "action", "reject_incompatible_spec",
+                    "entity", getType().toShortString(),
+                    "expectedHull", expectedHullClass.name(),
+                    "spec", targetId.toString(),
+                    "actualHull", candidate.get().hullClass().name());
+            targetId = defaultSpecId;
+        }
+        this.specId = targetId;
+        this.entityData.set(DATA_SPEC_ID, targetId.toString());
         syncAttributesFromSpec(healToFull);
     }
 
     public void setHomeAnchor(@Nullable BlockPos anchor) {
         this.homeAnchor = anchor == null ? null : anchor.immutable();
+        this.homeDimension = anchor == null ? null : level().dimension();
     }
 
     public @Nullable BlockPos homeAnchor() {
         return homeAnchor;
+    }
+
+    public @Nullable ResourceKey<Level> homeDimension() {
+        return homeDimension;
     }
 
     protected boolean syncMoveSpeedFromSpec() {
@@ -90,15 +196,133 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
         setAttrBase(Attributes.MAX_HEALTH, spec.maxHealth());
         setAttrBase(Attributes.ARMOR, spec.armor());
         setAttrBase(Attributes.ARMOR_TOUGHNESS, spec.armorToughness());
+        setAttrBase(Attributes.KNOCKBACK_RESISTANCE, spec.knockbackResistance());
         setAttrBase(Attributes.FOLLOW_RANGE, spec.sightRange());
         if (syncMoveSpeedFromSpec()) {
             setAttrBase(Attributes.MOVEMENT_SPEED, spec.cruiseSpeed());
         }
+        this.xpReward = spec.identity().xpReward();
         if (healToFull) {
             setHealth(getMaxHealth());
         } else if (getHealth() > getMaxHealth()) {
             setHealth(getMaxHealth());
         }
+        refreshBossBarBinding(spec);
+    }
+
+    private void refreshBossBarBinding(AbyssalShipSpec spec) {
+        if (level().isClientSide) return;
+        boolean shouldShow = spec.tier().showsBossBar() && isAlive() && !isRemoved();
+        if (shouldShow) {
+            if (bossEvent == null) {
+                bossEvent = new ServerBossEvent(getDisplayName(), BossEvent.BossBarColor.RED, BossEvent.BossBarOverlay.NOTCHED_10);
+                bossEvent.setDarkenScreen(false);
+                trackingPlayers.removeIf(p -> p.isRemoved() || p.level() != level());
+                for (ServerPlayer sp : trackingPlayers) {
+                    bossEvent.addPlayer(sp);
+                }
+            }
+            bossEvent.setName(getDisplayName());
+            bossEvent.setProgress(getMaxHealth() > 0.0F ? Math.clamp(getHealth() / getMaxHealth(), 0.0F, 1.0F) : 0.0F);
+        } else if (bossEvent != null) {
+            bossEvent.removeAllPlayers();
+            bossEvent = null;
+        }
+    }
+
+    @Override
+    protected Component getTypeName() {
+        String key = null;
+        if (level().isClientSide) {
+            AbyssalShipClientVisualSpec vis = activeClientVisual();
+            if (vis != null && !vis.displayNameKey().isBlank()) {
+                key = vis.displayNameKey();
+            }
+        } else {
+            AbyssalShipSpec spec = activeSpec();
+            if (!spec.identity().displayNameKey().isBlank()) {
+                key = spec.identity().displayNameKey();
+            }
+        }
+        return key != null ? Component.translatable(key) : super.getTypeName();
+    }
+
+    @Override
+    protected ResourceKey<LootTable> getDefaultLootTable() {
+        if (!level().isClientSide) {
+            ResourceLocation override = activeSpec().identity().lootTableOverride();
+            if (override != null) {
+                return ResourceKey.create(Registries.LOOT_TABLE, override);
+            }
+        }
+        return super.getDefaultLootTable();
+    }
+
+    @Override
+    public void setCustomName(@Nullable Component name) {
+        super.setCustomName(name);
+        if (bossEvent != null) {
+            bossEvent.setName(getDisplayName());
+        }
+    }
+
+    @Override
+    public void startSeenByPlayer(ServerPlayer player) {
+        super.startSeenByPlayer(player);
+        trackingPlayers.add(player);
+        if (bossEvent != null) {
+            bossEvent.addPlayer(player);
+        }
+    }
+
+    @Override
+    public void stopSeenByPlayer(ServerPlayer player) {
+        super.stopSeenByPlayer(player);
+        trackingPlayers.remove(player);
+        if (bossEvent != null) {
+            bossEvent.removePlayer(player);
+        }
+    }
+
+    @Override
+    public void aiStep() {
+        super.aiStep();
+        if (level().isClientSide) {
+            if (isFlagship() && isAlive() && tickCount % 8 == 0) {
+                double ox = (random.nextDouble() - 0.5) * 0.9;
+                double oz = (random.nextDouble() - 0.5) * 0.9;
+                level().addParticle(ParticleTypes.WAX_ON, getX() + ox, getY() + getBbHeight() + 0.15, getZ() + oz,
+                        0.0, 0.02, 0.0);
+            }
+            return;
+        }
+        syncSpecIfCatalogChanged();
+        if (homeAnchor != null && homeDimension != null && !level().dimension().equals(homeDimension)) {
+            homeAnchor = null;
+            homeDimension = null;
+        }
+        if (bossEvent != null) {
+            bossEvent.setProgress(getMaxHealth() > 0.0F ? Math.clamp(getHealth() / getMaxHealth(), 0.0F, 1.0F) : 0.0F);
+        }
+    }
+
+    @Override
+    public void die(DamageSource source) {
+        if (bossEvent != null) {
+            bossEvent.removeAllPlayers();
+            bossEvent = null;
+        }
+        super.die(source);
+    }
+
+    @Override
+    public void onRemovedFromLevel() {
+        if (bossEvent != null) {
+            bossEvent.removeAllPlayers();
+            bossEvent = null;
+        }
+        trackingPlayers.clear();
+        super.onRemovedFromLevel();
     }
 
     protected final void setAttrBase(Holder<Attribute> attr, double value) {
@@ -236,25 +460,40 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         tag.putString("SpecId", specId.toString());
+        if (isFlagship()) {
+            tag.putBoolean("Flagship", true);
+        }
         if (homeAnchor != null) {
             tag.putInt("HomeX", homeAnchor.getX());
             tag.putInt("HomeY", homeAnchor.getY());
             tag.putInt("HomeZ", homeAnchor.getZ());
+            if (homeDimension != null) {
+                tag.putString("HomeDim", homeDimension.location().toString());
+            }
         }
     }
 
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
+        ResourceLocation parsedSpec = defaultSpecId;
         if (tag.contains("SpecId")) {
             ResourceLocation parsed = ResourceLocation.tryParse(tag.getString("SpecId"));
-            if (parsed != null) specId = parsed;
+            if (parsed != null) parsedSpec = parsed;
         }
-        syncAttributesFromSpec(false);
+        setFlagship(tag.getBoolean("Flagship"));
+        applySpec(parsedSpec, false);
         if (tag.contains("HomeX") && tag.contains("HomeY") && tag.contains("HomeZ")) {
             homeAnchor = new BlockPos(tag.getInt("HomeX"), tag.getInt("HomeY"), tag.getInt("HomeZ"));
+            if (tag.contains("HomeDim")) {
+                ResourceLocation dimId = ResourceLocation.tryParse(tag.getString("HomeDim"));
+                homeDimension = dimId != null ? ResourceKey.create(Registries.DIMENSION, dimId) : null;
+            } else {
+                homeDimension = level().dimension();
+            }
         } else {
             homeAnchor = null;
+            homeDimension = null;
         }
     }
 }

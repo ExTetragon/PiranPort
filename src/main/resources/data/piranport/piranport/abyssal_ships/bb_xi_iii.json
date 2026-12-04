@@ -1,0 +1,43 @@
+{
+  "schema_version": 2,
+  "id": "bb_xi_iii",
+  "identity": {
+    "hull_class": "BATTLESHIP",
+    "model_code": "BB-Xi-III",
+    "tier": "TIER_3",
+    "display_name_key": "abyssal.piranport.bb_xi_iii",
+    "xp_reward": 60,
+    "kill_reward_tier": "HEAVY",
+    "tags": [
+      "main_line",
+      "ap_gun",
+      "flagship_capable"
+    ],
+    "loot_table": "piranport:entities/abyssal_battleship_tier3"
+  },
+  "visual": {
+    "render_scale": 1.04,
+    "charging_tint": "#FFE082",
+    "texture": "piranport:textures/abyssal/bb_tier3.png"
+  },
+  "hull": {
+    "max_health": 720.0,
+    "armor": 30.0,
+    "armor_toughness": 10.0,
+    "knockback_resistance": 0.98,
+    "cruise_speed": 0.085,
+    "sight_range": 72.0
+  },
+  "combat": {
+    "min_engage_range": 30.0,
+    "max_engage_range": 66.0,
+    "fire_interval_ticks": 96,
+    "telegraph_ticks": 19,
+    "volley_size": 4,
+    "volley_stagger_ticks": 4,
+    "shell_damage": 23.0,
+    "shell_speed": 1.92,
+    "shell_gravity": 0.027,
+    "shell_splash_radius": 3.0
+  }
+}

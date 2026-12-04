@@ -1,0 +1,39 @@
+{
+  "schema_version": 2,
+  "id": "cl_epsilon_i",
+  "identity": {
+    "hull_class": "LIGHT_CRUISER",
+    "model_code": "CL-Epsilon-I",
+    "tier": "TIER_1",
+    "display_name_key": "abyssal.piranport.cl_epsilon_i",
+    "xp_reward": 18,
+    "kill_reward_tier": "LIGHT",
+    "tags": [
+      "screen"
+    ]
+  },
+  "visual": {
+    "render_scale": 1.0,
+    "charging_tint": "#FFB8B8"
+  },
+  "hull": {
+    "max_health": 145.0,
+    "armor": 12.0,
+    "armor_toughness": 2.0,
+    "knockback_resistance": 0.6,
+    "cruise_speed": 0.13,
+    "sight_range": 40.0
+  },
+  "combat": {
+    "min_engage_range": 16.0,
+    "max_engage_range": 30.0,
+    "fire_interval_ticks": 58,
+    "telegraph_ticks": 12,
+    "volley_size": 2,
+    "volley_stagger_ticks": 4,
+    "shell_damage": 8.5,
+    "shell_speed": 1.58,
+    "shell_gravity": 0.03,
+    "shell_splash_radius": 1.8
+  }
+}

@@ -22,6 +22,7 @@ final class AbyssalGeoAnimatable implements GeoAnimatable {
     private final ResourceLocation geoModel;
     private final ResourceLocation texture;
     private final ResourceLocation animation;
+    private int chargingTintArgb = com.lex0v0.piranport.domain.abyssal.AbyssalShipVisual.DEFAULT_CHARGING_TINT;
     private boolean cruising;
     private boolean charging;
     private float relativeTurretYawRad;
@@ -34,21 +35,27 @@ final class AbyssalGeoAnimatable implements GeoAnimatable {
         this.animation = animation;
     }
 
+    boolean matchesAssets(ResourceLocation geo, ResourceLocation tex, ResourceLocation anim) {
+        return geoModel.equals(geo) && texture.equals(tex) && animation.equals(anim);
+    }
+
     ResourceLocation geoModel() { return geoModel; }
     ResourceLocation texture() { return texture; }
     ResourceLocation animation() { return animation; }
+    int chargingTintArgb() { return chargingTintArgb; }
     float relativeTurretYawRad() { return relativeTurretYawRad; }
     float relativeHeadYawRad() { return relativeHeadYawRad; }
     float headPitchRad() { return headPitchRad; }
     boolean charging() { return charging; }
 
     void updateFrameState(boolean cruising, boolean charging, float relativeTurretYawRad,
-                          float relativeHeadYawRad, float headPitchRad) {
+                          float relativeHeadYawRad, float headPitchRad, int chargingTintArgb) {
         this.cruising = cruising;
         this.charging = charging;
         this.relativeTurretYawRad = relativeTurretYawRad;
         this.relativeHeadYawRad = relativeHeadYawRad;
         this.headPitchRad = headPitchRad;
+        this.chargingTintArgb = chargingTintArgb;
     }
 
     @Override

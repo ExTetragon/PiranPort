@@ -3,6 +3,7 @@ package com.lex0v0.piranport.content.worldgen.structure;
 import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.content.entity.abyssal.AbstractAbyssalShipEntity;
 import com.lex0v0.piranport.content.entity.abyssal.AbyssalFortressTurretEntity;
+import com.lex0v0.piranport.content.entity.abyssal.AbyssalShipSpawner;
 import com.lex0v0.piranport.registry.ModEntityTypes;
 import com.lex0v0.piranport.registry.ModStructurePieceTypes;
 import java.util.ArrayList;
@@ -254,7 +255,10 @@ public final class AbyssalBasePiece extends TemplateStructurePiece {
         if (!level.noCollision(turret)) {
             return null;
         }
-        turret.finalizeSpawn(level, level.getCurrentDifficultyAt(mountPos), MobSpawnType.STRUCTURE, null);
+        var localDiff = level.getCurrentDifficultyAt(mountPos);
+        turret.finalizeSpawn(level, localDiff, MobSpawnType.STRUCTURE, null);
+        AbyssalShipSpawner.applyGarrisonModel(turret, AbyssalShipSpawner.GarrisonSite.BASE,
+                level.getDifficulty(), localDiff, random, false);
         turret.setPersistenceRequired();
         return level.addFreshEntity(turret) ? turret : null;
     }
@@ -317,6 +321,16 @@ public final class AbyssalBasePiece extends TemplateStructurePiece {
         BlockPos anchor = new BlockPos(exclusionBox.getCenter().getX(), seaLevel, exclusionBox.getCenter().getZ());
         List<BlockPos> occupied = new ArrayList<>();
         int total = roster.size();
+        int flagshipIndex = -1;
+        for (int i = total - 1; i >= 0; i--) {
+            if (roster.get(i) == ModEntityTypes.ABYSSAL_BATTLESHIP.get()) {
+                flagshipIndex = i;
+                break;
+            }
+        }
+        if (flagshipIndex < 0 && total > 0) {
+            flagshipIndex = total - 1;
+        }
         int updatedMask = spawnedMask;
         for (int idx = 0; idx < total; idx++) {
             int bit = 1 << idx;
@@ -330,9 +344,13 @@ public final class AbyssalBasePiece extends TemplateStructurePiece {
             if (mob == null) continue;
             double spawnY = isSub ? (seaLevel - 3.5) : (seaLevel - 0.02);
             mob.moveTo(spot.getX() + 0.5, spawnY, spot.getZ() + 0.5, spotRng.nextFloat() * 360.0F, 0.0F);
-            mob.finalizeSpawn(level, level.getCurrentDifficultyAt(spot), MobSpawnType.STRUCTURE, null);
+            var localDiff = level.getCurrentDifficultyAt(spot);
+            mob.finalizeSpawn(level, localDiff, MobSpawnType.STRUCTURE, null);
             mob.setPersistenceRequired();
             if (mob instanceof AbstractAbyssalShipEntity ship) {
+                boolean flagshipCandidate = idx == flagshipIndex;
+                AbyssalShipSpawner.applyGarrisonModel(ship, AbyssalShipSpawner.GarrisonSite.BASE,
+                        level.getDifficulty(), localDiff, spotRng, flagshipCandidate);
                 ship.setHomeAnchor(anchor);
             }
             if (level.addFreshEntity(mob)) {

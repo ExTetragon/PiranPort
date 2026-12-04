@@ -1,0 +1,40 @@
+{
+  "schema_version": 2,
+  "id": "ss_upsilon_i",
+  "identity": {
+    "hull_class": "SUBMARINE",
+    "model_code": "SS-Upsilon-I",
+    "tier": "TIER_1",
+    "display_name_key": "abyssal.piranport.ss_upsilon_i",
+    "xp_reward": 18,
+    "kill_reward_tier": "LIGHT",
+    "tags": [
+      "sub",
+      "torpedo"
+    ]
+  },
+  "visual": {
+    "render_scale": 1.0,
+    "charging_tint": "#8CEBFF"
+  },
+  "hull": {
+    "max_health": 110.0,
+    "armor": 6.0,
+    "armor_toughness": 0.0,
+    "knockback_resistance": 0.5,
+    "cruise_speed": 0.12,
+    "sight_range": 44.0
+  },
+  "combat": {
+    "min_engage_range": 14.0,
+    "max_engage_range": 34.0,
+    "fire_interval_ticks": 130,
+    "telegraph_ticks": 14,
+    "volley_size": 1,
+    "volley_stagger_ticks": 0,
+    "shell_damage": 14.0,
+    "shell_speed": 0.78,
+    "shell_gravity": 0.02,
+    "shell_splash_radius": 2.0
+  }
+}

@@ -535,7 +535,8 @@ public final class NpcTransactionService {
                 mainHand.shrink(def.requiredCount());
                 player.getInventory().setChanged();
             }
-            case KILL_ENTITY_TAG, KILL_ENTITY_TYPE, KILL_HOSTILE_AIRCRAFT, CRAFT_SHIPYARD_OR_FACTORY -> {
+            case KILL_ENTITY_TAG, KILL_ENTITY_TYPE, KILL_ABYSSAL_TIER, KILL_ABYSSAL_SPEC,
+                    KILL_HOSTILE_AIRCRAFT, CRAFT_SHIPYARD_OR_FACTORY -> {
                 if (slot.progress() < def.requiredCount()) {
                     return false;
                 }

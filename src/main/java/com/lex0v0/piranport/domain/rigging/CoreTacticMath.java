@@ -271,6 +271,18 @@ public final class CoreTacticMath {
         return Math.max(now, endTick - refund);
     }
 
+    public static KillProgression killRewardsForAbyssal(
+            com.lex0v0.piranport.domain.abyssal.AbyssalKillRewardTier rewardTier,
+            com.lex0v0.piranport.domain.abyssal.AbyssalTier tier) {
+        if (rewardTier == null || rewardTier == com.lex0v0.piranport.domain.abyssal.AbyssalKillRewardTier.NONE) {
+            return KillProgression.ZERO;
+        }
+        double mult = tier == null ? 1.0 : tier.rewardMultiplier();
+        int prof = Math.max(0, (int) Math.round(rewardTier.baseProficiencyMilli() * mult));
+        int train = Math.max(0, (int) Math.round(rewardTier.baseTrainingGain() * mult));
+        return new KillProgression(prof, train);
+    }
+
     public static KillProgression killRewardsForEntity(@Nullable ResourceLocation entityTypeId, boolean isVanillaEnemy) {
         if (entityTypeId != null && "piranport".equals(entityTypeId.getNamespace())) {
             switch (entityTypeId.getPath()) {

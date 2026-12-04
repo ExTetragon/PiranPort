@@ -1,0 +1,41 @@
+{
+  "schema_version": 2,
+  "id": "bc_lambda_ii",
+  "identity": {
+    "hull_class": "BATTLECRUISER",
+    "model_code": "BC-Lambda-II",
+    "tier": "TIER_2",
+    "display_name_key": "abyssal.piranport.bc_lambda_ii",
+    "xp_reward": 38,
+    "kill_reward_tier": "MEDIUM",
+    "tags": [
+      "flank",
+      "ap_gun"
+    ]
+  },
+  "visual": {
+    "render_scale": 1.0,
+    "charging_tint": "#FF8A8A",
+    "texture": "piranport:textures/abyssal/bc_tier2.png"
+  },
+  "hull": {
+    "max_health": 390.0,
+    "armor": 17.0,
+    "armor_toughness": 4.0,
+    "knockback_resistance": 0.72,
+    "cruise_speed": 0.135,
+    "sight_range": 62.0
+  },
+  "combat": {
+    "min_engage_range": 28.0,
+    "max_engage_range": 56.0,
+    "fire_interval_ticks": 82,
+    "telegraph_ticks": 15,
+    "volley_size": 3,
+    "volley_stagger_ticks": 4,
+    "shell_damage": 15.5,
+    "shell_speed": 1.78,
+    "shell_gravity": 0.028,
+    "shell_splash_radius": 2.4
+  }
+}

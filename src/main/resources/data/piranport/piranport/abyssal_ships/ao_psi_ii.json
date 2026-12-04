@@ -1,0 +1,41 @@
+{
+  "schema_version": 2,
+  "id": "ao_psi_ii",
+  "identity": {
+    "hull_class": "SUPPLY_SHIP",
+    "model_code": "AO-Psi-II",
+    "tier": "TIER_2",
+    "display_name_key": "abyssal.piranport.ao_psi_ii",
+    "xp_reward": 24,
+    "kill_reward_tier": "MEDIUM",
+    "tags": [
+      "support"
+    ],
+    "loot_table": "piranport:entities/abyssal_supply_ship_tier2"
+  },
+  "visual": {
+    "render_scale": 1.03,
+    "charging_tint": "#FF8A8A",
+    "texture": "piranport:textures/abyssal/ao_tier2.png"
+  },
+  "hull": {
+    "max_health": 140.0,
+    "armor": 8.0,
+    "armor_toughness": 1.0,
+    "knockback_resistance": 0.35,
+    "cruise_speed": 0.115,
+    "sight_range": 40.0
+  },
+  "combat": {
+    "min_engage_range": 24.0,
+    "max_engage_range": 44.0,
+    "fire_interval_ticks": 95,
+    "telegraph_ticks": 13,
+    "volley_size": 1,
+    "volley_stagger_ticks": 0,
+    "shell_damage": 6.0,
+    "shell_speed": 1.32,
+    "shell_gravity": 0.03,
+    "shell_splash_radius": 1.4
+  }
+}

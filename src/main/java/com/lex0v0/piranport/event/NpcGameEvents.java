@@ -73,6 +73,8 @@ public final class NpcGameEvents {
                 NpcCatalog.ADMIRALTY_PROFILE_ID);
 
         ResourceLocation victimId = BuiltInRegistries.ENTITY_TYPE.getKey(victim.getType());
+        com.lex0v0.piranport.content.entity.abyssal.AbstractAbyssalShipEntity abyssalVictim =
+                victim instanceof com.lex0v0.piranport.content.entity.abyssal.AbstractAbyssalShipEntity ship ? ship : null;
         boolean changed = ledger.advanceMatchingCommissions(def -> {
             if (def.objectiveType() == NpcCommissionDefinition.ObjectiveType.KILL_ENTITY_TYPE) {
                 return def.target().equals(victimId);
@@ -80,6 +82,13 @@ public final class NpcGameEvents {
             if (def.objectiveType() == NpcCommissionDefinition.ObjectiveType.KILL_ENTITY_TAG) {
                 TagKey<EntityType<?>> tag = TagKey.create(Registries.ENTITY_TYPE, def.target());
                 return victim.getType().is(tag);
+            }
+            if (abyssalVictim != null && def.objectiveType() == NpcCommissionDefinition.ObjectiveType.KILL_ABYSSAL_SPEC) {
+                return def.target().equals(abyssalVictim.specId());
+            }
+            if (abyssalVictim != null && def.objectiveType() == NpcCommissionDefinition.ObjectiveType.KILL_ABYSSAL_TIER) {
+                var required = com.lex0v0.piranport.domain.abyssal.AbyssalTier.tryParse(def.target().getPath());
+                return required != null && abyssalVictim.activeSpec().tier().isAtLeast(required);
             }
             return false;
         }, 1);

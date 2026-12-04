@@ -30,6 +30,8 @@ public record NpcCommissionDefinition(
     public enum ObjectiveType {
         KILL_ENTITY_TAG,
         KILL_ENTITY_TYPE,
+        KILL_ABYSSAL_TIER,
+        KILL_ABYSSAL_SPEC,
         KILL_HOSTILE_AIRCRAFT,
         CRAFT_SHIPYARD_OR_FACTORY,
         DELIVER_ITEM,

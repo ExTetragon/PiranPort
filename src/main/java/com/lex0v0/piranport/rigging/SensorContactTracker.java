@@ -10,6 +10,7 @@ import com.lex0v0.piranport.domain.combat.SensorContactVisibilityPolicy.Observat
 import com.lex0v0.piranport.domain.combat.SensorContactVisibilityPolicy.SensorMedium;
 import com.lex0v0.piranport.domain.combat.UnderwaterStealthPolicy;
 import com.lex0v0.piranport.domain.combat.ZoomBallisticsMath;
+import com.lex0v0.piranport.content.entity.abyssal.AbstractAbyssalShipEntity;
 import com.lex0v0.piranport.content.entity.abyssal.NavalTargetDummyEntity;
 import com.lex0v0.piranport.content.entity.combat.NavalAircraftEntity;
 import com.lex0v0.piranport.content.entity.combat.NavalCombatDamage;
@@ -66,7 +67,19 @@ public final class SensorContactTracker {
             FactionDisposition disposition,
             Vec3 lastVerifiedCenter,
             int distanceMeters,
-            long verifiedTick) {}
+            long verifiedTick,
+            byte abyssalTier,
+            boolean flagship) {}
+
+    private static byte abyssalTierOf(LivingEntity living) {
+        return living instanceof AbstractAbyssalShipEntity ship
+                ? (byte) ship.activeSpec().tier().ordinal()
+                : RiggingSensorSnapshotPayload.NO_ABYSSAL_TIER;
+    }
+
+    private static boolean isAbyssalFlagship(LivingEntity living) {
+        return living instanceof AbstractAbyssalShipEntity ship && ship.isFlagship();
+    }
 
     private static final class DetectorState {
         ResourceKey<Level> dimension;
@@ -456,7 +469,11 @@ public final class SensorContactTracker {
     private static boolean isBvrStructuralChange(@Nullable BvrLockSnapshot prev, @Nullable BvrLockSnapshot next) {
         if (prev == null && next == null) return false;
         if (prev == null || next == null) return true;
-        return prev.entityId() != next.entityId() || prev.status() != next.status();
+        return prev.entityId() != next.entityId()
+                || prev.status() != next.status()
+                || prev.abyssalTier() != next.abyssalTier()
+                || prev.flagship() != next.flagship()
+                || !Objects.equals(prev.displayNameKey(), next.displayNameKey());
     }
 
     // 检索当前玩家同维度、存活且距母舰 <= 128 格的在空彩云侦察机（用于有限中继索敌）。
@@ -622,12 +639,16 @@ public final class SensorContactTracker {
         if (allowSelf && hasPassiveLineOfSight(player, eye, center)) {
             int dist = (int) Math.round(eye.distanceTo(center));
             SensorMedium medium = (underwater && sonars > 0) ? SensorMedium.SONAR_UNDERWATER : SensorMedium.RADAR_SURFACE;
-            state.verified.put(cand.getUUID(), new VerifiedEntry(cand.getUUID(), cand.getId(), medium, ObservationSource.SELF, FactionDisposition.HOSTILE, center, dist, now));
+            state.verified.put(cand.getUUID(), new VerifiedEntry(
+                    cand.getUUID(), cand.getId(), medium, ObservationSource.SELF, FactionDisposition.HOSTILE,
+                    center, dist, now, abyssalTierOf(cand), isAbyssalFlagship(cand)));
             return;
         }
         if (!underwater && !reconPlanes.isEmpty() && isReconRelayTargetVisible(player, cand, reconPlanes)) {
             int dist = (int) Math.round(eye.distanceTo(center));
-            state.verified.put(cand.getUUID(), new VerifiedEntry(cand.getUUID(), cand.getId(), SensorMedium.RADAR_SURFACE, ObservationSource.RECON_RELAY, FactionDisposition.HOSTILE, center, dist, now));
+            state.verified.put(cand.getUUID(), new VerifiedEntry(
+                    cand.getUUID(), cand.getId(), SensorMedium.RADAR_SURFACE, ObservationSource.RECON_RELAY, FactionDisposition.HOSTILE,
+                    center, dist, now, abyssalTierOf(cand), isAbyssalFlagship(cand)));
             return;
         }
         state.verified.remove(cand.getUUID());
@@ -673,7 +694,7 @@ public final class SensorContactTracker {
                     ? SensorMedium.SONAR_UNDERWATER : SensorMedium.RADAR_SURFACE;
             state.auxVerified.put(cand.entity().getUUID(), new VerifiedEntry(
                     cand.entity().getUUID(), cand.entity().getId(), medium, ObservationSource.SELF,
-                    cand.disp(), center, dist, now));
+                    cand.disp(), center, dist, now, abyssalTierOf(cand.entity()), isAbyssalFlagship(cand.entity())));
             added++;
         }
         return rebuildCachedContacts(state);
@@ -726,7 +747,7 @@ public final class SensorContactTracker {
                 .sorted(Comparator.comparingInt(VerifiedEntry::distanceMeters).thenComparingInt(VerifiedEntry::entityId))
                 .limit(RiggingSensorSnapshotPayload.MAX_HOSTILE_CONTACTS)
                 .map(e -> new PassiveContact(e.entityId, e.medium, e.lastVerifiedCenter.x, e.lastVerifiedCenter.y,
-                        e.lastVerifiedCenter.z, e.distanceMeters, FactionDisposition.HOSTILE))
+                        e.lastVerifiedCenter.z, e.distanceMeters, FactionDisposition.HOSTILE, e.abyssalTier, e.flagship))
                 .forEach(next::add);
         state.auxVerified.values().stream()
                 .sorted(Comparator.comparingInt((VerifiedEntry e) -> e.disposition.ordinal())
@@ -734,7 +755,7 @@ public final class SensorContactTracker {
                         .thenComparingInt(VerifiedEntry::entityId))
                 .limit(RiggingSensorSnapshotPayload.MAX_AUX_IFF_CONTACTS)
                 .map(e -> new PassiveContact(e.entityId, e.medium, e.lastVerifiedCenter.x, e.lastVerifiedCenter.y,
-                        e.lastVerifiedCenter.z, e.distanceMeters, e.disposition))
+                        e.lastVerifiedCenter.z, e.distanceMeters, e.disposition, e.abyssalTier, e.flagship))
                 .forEach(next::add);
         List<PassiveContact> immutable = List.copyOf(next);
         boolean changed = !immutable.equals(state.cachedContacts);
@@ -755,7 +776,11 @@ public final class SensorContactTracker {
         Vec3 center = living.getBoundingBox().getCenter();
         if (!isSegmentChunksLoaded(level, eye, center)) return null;
         int distMeters = (int) Math.round(eye.distanceTo(center));
-        return new BvrLockSnapshot(living.getId(), center.x, center.y, center.z, distMeters, status);
+        byte tier = abyssalTierOf(living);
+        boolean flagship = isAbyssalFlagship(living);
+        String nameKey = (living instanceof AbstractAbyssalShipEntity ship && !ship.hasCustomName())
+                ? ship.activeSpec().identity().displayNameKey() : "";
+        return new BvrLockSnapshot(living.getId(), center.x, center.y, center.z, distMeters, status, tier, flagship, nameKey);
     }
 
     private static boolean hasValidUnderwaterContact(DetectorState state, long now) {

@@ -1,0 +1,42 @@
+{
+  "schema_version": 2,
+  "id": "cvl_pi_ii",
+  "identity": {
+    "hull_class": "LIGHT_CARRIER",
+    "model_code": "CVL-Pi-II",
+    "tier": "TIER_2",
+    "display_name_key": "abyssal.piranport.cvl_pi_ii",
+    "xp_reward": 34,
+    "kill_reward_tier": "MEDIUM",
+    "tags": [
+      "carrier",
+      "strike_air"
+    ],
+    "loot_table": "piranport:entities/abyssal_light_carrier_tier2"
+  },
+  "visual": {
+    "render_scale": 1.02,
+    "charging_tint": "#FF8A8A",
+    "texture": "piranport:textures/abyssal/cvl_tier2.png"
+  },
+  "hull": {
+    "max_health": 310.0,
+    "armor": 17.0,
+    "armor_toughness": 3.0,
+    "knockback_resistance": 0.84,
+    "cruise_speed": 0.095,
+    "sight_range": 92.0
+  },
+  "combat": {
+    "min_engage_range": 50.0,
+    "max_engage_range": 76.0,
+    "fire_interval_ticks": 195,
+    "telegraph_ticks": 15,
+    "volley_size": 1,
+    "volley_stagger_ticks": 0,
+    "shell_damage": 9.5,
+    "shell_speed": 1.5,
+    "shell_gravity": 0.028,
+    "shell_splash_radius": 1.6
+  }
+}

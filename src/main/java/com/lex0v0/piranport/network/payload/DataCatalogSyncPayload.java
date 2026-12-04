@@ -2,8 +2,11 @@ package com.lex0v0.piranport.network.payload;
 
 import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.domain.NavalTier;
-import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpec;
+import com.lex0v0.piranport.domain.abyssal.AbyssalHullClass;
+import com.lex0v0.piranport.domain.abyssal.AbyssalShipClientVisualSpec;
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpecCatalog;
+import com.lex0v0.piranport.domain.abyssal.AbyssalShipVisual;
+import com.lex0v0.piranport.domain.abyssal.AbyssalTier;
 import com.lex0v0.piranport.domain.ammunition.AmmunitionType;
 import com.lex0v0.piranport.domain.combat.AircraftCombatCatalog;
 import com.lex0v0.piranport.domain.combat.AircraftCombatSpec;
@@ -58,7 +61,7 @@ public record DataCatalogSyncPayload(
         List<WeaponCombatSpec> weapons,
         List<AircraftCombatSpec> aircraft,
         RiggingMountLayout.DataSnapshot mounts,
-        Map<ResourceLocation, AbyssalShipSpec> abyssalShips,
+        Map<ResourceLocation, AbyssalShipClientVisualSpec> abyssalShips,
         List<RiggingFitExceptions.Rule> fitExceptions,
         long npcCatalogRevision,
         List<NpcProfileDefinition> npcProfiles,
@@ -123,7 +126,7 @@ public record DataCatalogSyncPayload(
                 WeaponCombatCatalog.all(),
                 AircraftCombatCatalog.all(),
                 RiggingMountLayout.activeDataSnapshot(),
-                AbyssalShipSpecCatalog.allMap(),
+                AbyssalShipSpecCatalog.allClientVisuals(),
                 RiggingFitExceptions.activeRules(),
                 npc.revision(),
                 List.copyOf(npc.profiles().values()),
@@ -143,7 +146,7 @@ public record DataCatalogSyncPayload(
         WeaponCombatCatalog.replaceAll(weapons);
         AircraftCombatCatalog.replaceAll(aircraft);
         RiggingMountLayout.replaceDataLayouts(mounts);
-        AbyssalShipSpecCatalog.replaceAll(abyssalShips);
+        AbyssalShipSpecCatalog.replaceClientVisuals(abyssalShips);
         RiggingFitExceptions.replaceAll(fitExceptions);
         NpcCatalog.applySyncedClientCatalog(npcCatalogRevision, npcProfiles, npcTrades,
                 npcCommissions, npcBriefings, starterPacks, engineeringNodes,
@@ -196,7 +199,7 @@ public record DataCatalogSyncPayload(
         for (int i = 0; i < airCount; i++) aircraft.add(decodeAircraft(buf));
 
         RiggingMountLayout.DataSnapshot mounts = decodeMounts(buf);
-        Map<ResourceLocation, AbyssalShipSpec> abyssalShips = decodeAbyssalShips(buf);
+        Map<ResourceLocation, AbyssalShipClientVisualSpec> abyssalShips = decodeAbyssalShips(buf);
         List<RiggingFitExceptions.Rule> fitExceptions = decodeFitExceptions(buf);
         long npcRev = buf.readVarLong();
         List<NpcProfileDefinition> npcProfiles = decodeNpcProfiles(buf);
@@ -477,44 +480,56 @@ public record DataCatalogSyncPayload(
         return buf.readBoolean() ? Optional.of(buf.readEnum(cls)) : Optional.empty();
     }
 
-    private static void encodeAbyssalShips(RegistryFriendlyByteBuf buf, Map<ResourceLocation, AbyssalShipSpec> specs) {
+    private static void encodeAbyssalShips(RegistryFriendlyByteBuf buf,
+                                           Map<ResourceLocation, AbyssalShipClientVisualSpec> specs) {
         buf.writeVarInt(specs.size());
         for (var e : specs.entrySet()) {
             buf.writeResourceLocation(e.getKey());
-            AbyssalShipSpec s = e.getValue();
+            AbyssalShipClientVisualSpec s = e.getValue();
             writeUtf(buf, s.id());
-            buf.writeDouble(s.maxHealth());
-            buf.writeDouble(s.armor());
-            buf.writeDouble(s.armorToughness());
-            buf.writeDouble(s.cruiseSpeed());
-            buf.writeDouble(s.sightRange());
-            buf.writeDouble(s.minEngageRange());
-            buf.writeDouble(s.maxEngageRange());
-            buf.writeVarInt(s.fireIntervalTicks());
-            buf.writeVarInt(s.telegraphTicks());
-            buf.writeVarInt(s.volleySize());
-            buf.writeVarInt(s.volleyStaggerTicks());
-            buf.writeFloat(s.shellDamage());
-            buf.writeFloat(s.shellSpeed());
-            buf.writeFloat(s.shellGravity());
-            buf.writeFloat(s.shellSplashRadius());
+            buf.writeEnum(s.hullClass());
+            buf.writeEnum(s.tier());
+            writeUtf(buf, s.displayNameKey());
+            AbyssalShipVisual vis = s.visual();
+            writeOptionalRl(buf, vis.geoModel());
+            writeOptionalRl(buf, vis.texture());
+            writeOptionalRl(buf, vis.animation());
+            buf.writeFloat(vis.renderScale());
+            buf.writeFloat(vis.shadowRadius());
+            buf.writeInt(vis.chargingTintArgb());
         }
     }
 
-    private static Map<ResourceLocation, AbyssalShipSpec> decodeAbyssalShips(RegistryFriendlyByteBuf buf) {
+    private static Map<ResourceLocation, AbyssalShipClientVisualSpec> decodeAbyssalShips(RegistryFriendlyByteBuf buf) {
         int count = readCount(buf, "abyssal_ships");
-        Map<ResourceLocation, AbyssalShipSpec> map = new LinkedHashMap<>(count);
+        Map<ResourceLocation, AbyssalShipClientVisualSpec> map = new LinkedHashMap<>(count);
         for (int i = 0; i < count; i++) {
             ResourceLocation key = buf.readResourceLocation();
-            AbyssalShipSpec spec = new AbyssalShipSpec(
-                    readUtf(buf),
-                    buf.readDouble(), buf.readDouble(), buf.readDouble(), buf.readDouble(),
-                    buf.readDouble(), buf.readDouble(), buf.readDouble(),
-                    buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
-                    buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readFloat());
-            map.put(key, spec);
+            String id = readUtf(buf);
+            AbyssalHullClass hullClass = buf.readEnum(AbyssalHullClass.class);
+            AbyssalTier tier = buf.readEnum(AbyssalTier.class);
+            String displayNameKey = readUtf(buf);
+            ResourceLocation geo = readOptionalRl(buf);
+            ResourceLocation tex = readOptionalRl(buf);
+            ResourceLocation anim = readOptionalRl(buf);
+            float scale = buf.readFloat();
+            float shadow = buf.readFloat();
+            int tint = buf.readInt();
+            AbyssalShipVisual visual = new AbyssalShipVisual(geo, tex, anim, scale, shadow, tint);
+            map.put(key, new AbyssalShipClientVisualSpec(id, hullClass, tier, displayNameKey, visual));
         }
         return Map.copyOf(map);
+    }
+
+    private static void writeOptionalRl(RegistryFriendlyByteBuf buf, @org.jetbrains.annotations.Nullable ResourceLocation rl) {
+        buf.writeBoolean(rl != null);
+        if (rl != null) {
+            buf.writeResourceLocation(rl);
+        }
+    }
+
+    private static @org.jetbrains.annotations.Nullable ResourceLocation readOptionalRl(RegistryFriendlyByteBuf buf) {
+        return buf.readBoolean() ? buf.readResourceLocation() : null;
     }
 
     private static void encodeFitExceptions(RegistryFriendlyByteBuf buf, List<RiggingFitExceptions.Rule> rules) {

@@ -530,9 +530,20 @@ public final class RiggingHudOverlay {
             double dist = occluded ? 0.0 : (lockedEntity != null
                     ? mc.player.getEyePosition().distanceTo(lockedEntity.getBoundingBox().getCenter())
                     : bvrLock.distanceMeters());
-            String targetName = lockedEntity != null
-                    ? lockedEntity.getDisplayName().getString()
-                    : Component.translatable("hud.piranport.combat.bvr_target").getString();
+            boolean flagshipLocked = (lockedEntity instanceof com.lex0v0.piranport.content.entity.abyssal.AbstractAbyssalShipEntity ship
+                    && ship.isFlagship())
+                    || (lockedEntity == null && bvrLock != null && bvrLock.flagship());
+            String baseTargetName;
+            if (lockedEntity != null) {
+                baseTargetName = lockedEntity.getDisplayName().getString();
+            } else if (bvrLock != null && !bvrLock.displayNameKey().isBlank()) {
+                baseTargetName = Component.translatable(bvrLock.displayNameKey()).getString();
+            } else {
+                baseTargetName = Component.translatable("hud.piranport.combat.bvr_target").getString();
+            }
+            String targetName = flagshipLocked
+                    ? ("★ " + baseTargetName + " [" + Component.translatable("hud.piranport.abyssal.flagship").getString() + "]")
+                    : baseTargetName;
             // OCCLUDED 期间绝不刷新墙后实时距离，改显占位符 —。
             String distStr = occluded ? "—" : (Math.round(dist) + "m");
             int distW = font.width(distStr);
@@ -842,12 +853,21 @@ public final class RiggingHudOverlay {
                 halfBoxW = Math.clamp(Math.round(halfBoxH * (halfW / halfH)), 6, 24);
             }
             int color = switch (disp) {
-                case HOSTILE -> sonar ? SONAR_BRACKET_COLOR : RADAR_BRACKET_COLOR;
+                case HOSTILE -> {
+                    if (sonar) yield SONAR_BRACKET_COLOR;
+                    com.lex0v0.piranport.domain.abyssal.AbyssalTier tier =
+                            com.lex0v0.piranport.domain.abyssal.AbyssalTier.fromByte(contact.abyssalTier());
+                    yield tier != null ? tier.radarBracketColor() : RADAR_BRACKET_COLOR;
+                }
                 case NEUTRAL -> 0xE0F2C14E;
                 case FRIENDLY -> 0xCC4FE0B6;
                 case PASSIVE -> 0xAA98AABB;
             };
             drawRectCornerBrackets(g, ix, iy, halfBoxW, halfBoxH, 3, color);
+            if (contact.flagship()) {
+                String star = "★";
+                g.drawString(font, star, ix - font.width(star) / 2, iy - halfBoxH - 9, TEXT_GOLD, true);
+            }
             String distStr = contact.distanceMeters() + "m";
             g.drawString(font, distStr, ix - font.width(distStr) / 2, iy + halfBoxH + 3, color, true);
         }

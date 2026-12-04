@@ -1,8 +1,11 @@
 package com.lex0v0.piranport.client.render.abyssal;
 
 import com.lex0v0.piranport.PiranPort;
+import com.lex0v0.piranport.content.entity.abyssal.AbstractAbyssalShipEntity;
 import com.lex0v0.piranport.content.entity.abyssal.AbstractNavalSurfaceEntity;
 import com.lex0v0.piranport.content.entity.abyssal.NavalTargetDummyEntity;
+import com.lex0v0.piranport.domain.abyssal.AbyssalShipClientVisualSpec;
+import com.lex0v0.piranport.domain.abyssal.AbyssalShipVisual;
 import com.lex0v0.piranport.util.ModLog;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -204,21 +207,46 @@ public final class AbyssalShipEntityRenderer extends EntityRenderer<AbstractNava
         boolean cruising = entity.getDeltaMovement().horizontalDistanceSqr() > 0.0009;
         boolean charging = entity.isChargingSalvo();
 
+        ResourceLocation resolvedGeo = geoModel;
+        ResourceLocation resolvedTex = texture;
+        ResourceLocation resolvedAnim = animation;
+        float resolvedScale = 1.0F;
+        int resolvedTint = AbyssalShipVisual.DEFAULT_CHARGING_TINT;
+        if (entity instanceof AbstractAbyssalShipEntity abyssal) {
+            AbyssalShipClientVisualSpec clientVis = abyssal.activeClientVisual();
+            if (clientVis != null) {
+                AbyssalShipVisual vis = clientVis.visual();
+                if (vis.geoModel() != null) resolvedGeo = vis.geoModel();
+                if (vis.texture() != null) resolvedTex = vis.texture();
+                if (vis.animation() != null) resolvedAnim = vis.animation();
+                resolvedScale = vis.renderScale();
+                resolvedTint = vis.chargingTintArgb();
+            }
+        }
+
         poseStack.pushPose();
         try {
             poseStack.mulPose(Axis.YP.rotationDegrees(180.0F - bodyYaw));
+            if (Math.abs(resolvedScale - 1.0F) > 1.0E-3F) {
+                poseStack.scale(resolvedScale, resolvedScale, resolvedScale);
+            }
             var models = GeckoLibCache.getBakedModels();
             refreshBakedResources(models, GeckoLibCache.getBakedAnimations());
-            if (models.containsKey(geoModel)) {
-                AbyssalGeoAnimatable animatable = ANIMATABLES.computeIfAbsent(entity.getId(),
-                        ignored -> new AbyssalGeoAnimatable(geoModel, texture, animation));
-                animatable.updateFrameState(cruising, charging, relTurretRad, relHeadYawRad, headPitchRad);
-                RenderType renderType = RenderType.entityCutoutNoCull(texture);
+            ResourceLocation activeGeo = models.containsKey(resolvedGeo) ? resolvedGeo
+                    : (models.containsKey(geoModel) ? geoModel : null);
+            if (activeGeo != null) {
+                AbyssalGeoAnimatable animatable = ANIMATABLES.get(entity.getId());
+                if (animatable == null || !animatable.matchesAssets(activeGeo, resolvedTex, resolvedAnim)) {
+                    animatable = new AbyssalGeoAnimatable(activeGeo, resolvedTex, resolvedAnim);
+                    ANIMATABLES.put(entity.getId(), animatable);
+                }
+                animatable.updateFrameState(cruising, charging, relTurretRad, relHeadYawRad, headPitchRad, resolvedTint);
+                RenderType renderType = RenderType.entityCutoutNoCull(resolvedTex);
                 VertexConsumer buffer = bufferSource.getBuffer(renderType);
                 geoRenderer.render(poseStack, animatable, bufferSource, renderType, buffer, packedLight, partialTick);
             } else {
-                if (WARNED_MISSING_MODELS.add(geoModel)) {
-                    ModLog.warn(ModLog.Event.ABYSSAL_COMBAT, "action", "fallback_missing_model", "model", geoModel);
+                if (WARNED_MISSING_MODELS.add(resolvedGeo)) {
+                    ModLog.warn(ModLog.Event.ABYSSAL_COMBAT, "action", "fallback_missing_model", "model", resolvedGeo);
                 }
                 if (humanoid) {
                     renderFallbackHumanoid(poseStack, bufferSource, packedLight, charging ? 0xFFE04858 : fallbackColor);
@@ -279,6 +307,12 @@ public final class AbyssalShipEntityRenderer extends EntityRenderer<AbstractNava
 
     @Override
     public ResourceLocation getTextureLocation(AbstractNavalSurfaceEntity entity) {
+        if (entity instanceof AbstractAbyssalShipEntity abyssal) {
+            AbyssalShipClientVisualSpec vis = abyssal.activeClientVisual();
+            if (vis != null && vis.visual().texture() != null) {
+                return vis.visual().texture();
+            }
+        }
         return texture;
     }
 
@@ -298,8 +332,9 @@ public final class AbyssalShipEntityRenderer extends EntityRenderer<AbstractNava
 
         @Override
         public Color getRenderColor(AbyssalGeoAnimatable animatable, float partialTick, int packedLight) {
-            // 深海重巡进入 12 tick 齐射蓄力前兆时略微染红提示玩家走位规避。
-            return animatable.charging() ? Color.ofRGB(1.0F, 0.72F, 0.72F) : Color.WHITE;
+            if (!animatable.charging()) return Color.WHITE;
+            int argb = animatable.chargingTintArgb();
+            return Color.ofRGB(((argb >> 16) & 0xFF) / 255.0F, ((argb >> 8) & 0xFF) / 255.0F, (argb & 0xFF) / 255.0F);
         }
     }
 }

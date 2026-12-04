@@ -4,7 +4,7 @@ license="GPL-3.0"
 
 [[mods]]
 modId="piranport"
-version="0.3.8"
+version="0.3.9"
 displayName="PiranPort"
 logoFile="piranport.png"
 authors="lex0v0"

@@ -1,0 +1,42 @@
+{
+  "schema_version": 2,
+  "id": "cl_eta_ii",
+  "identity": {
+    "hull_class": "LIGHT_CRUISER",
+    "model_code": "CL-Eta-II",
+    "tier": "TIER_2",
+    "display_name_key": "abyssal.piranport.cl_eta_ii",
+    "xp_reward": 24,
+    "kill_reward_tier": "MEDIUM",
+    "tags": [
+      "aa",
+      "screen"
+    ],
+    "loot_table": "piranport:entities/abyssal_light_cruiser_tier2"
+  },
+  "visual": {
+    "render_scale": 1.0,
+    "charging_tint": "#FF8A8A",
+    "texture": "piranport:textures/abyssal/cl_tier2.png"
+  },
+  "hull": {
+    "max_health": 205.0,
+    "armor": 15.0,
+    "armor_toughness": 3.0,
+    "knockback_resistance": 0.65,
+    "cruise_speed": 0.14,
+    "sight_range": 46.0
+  },
+  "combat": {
+    "min_engage_range": 16.0,
+    "max_engage_range": 34.0,
+    "fire_interval_ticks": 52,
+    "telegraph_ticks": 11,
+    "volley_size": 2,
+    "volley_stagger_ticks": 4,
+    "shell_damage": 10.5,
+    "shell_speed": 1.64,
+    "shell_gravity": 0.029,
+    "shell_splash_radius": 1.9
+  }
+}

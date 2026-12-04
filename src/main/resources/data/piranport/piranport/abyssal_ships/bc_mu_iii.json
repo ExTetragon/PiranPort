@@ -1,0 +1,42 @@
+{
+  "schema_version": 2,
+  "id": "bc_mu_iii",
+  "identity": {
+    "hull_class": "BATTLECRUISER",
+    "model_code": "BC-Mu-III",
+    "tier": "TIER_3",
+    "display_name_key": "abyssal.piranport.bc_mu_iii",
+    "xp_reward": 48,
+    "kill_reward_tier": "HEAVY",
+    "tags": [
+      "flank",
+      "ap_gun"
+    ],
+    "loot_table": "piranport:entities/abyssal_battlecruiser_tier3"
+  },
+  "visual": {
+    "render_scale": 1.04,
+    "charging_tint": "#FFE082",
+    "texture": "piranport:textures/abyssal/bc_tier3.png"
+  },
+  "hull": {
+    "max_health": 495.0,
+    "armor": 21.0,
+    "armor_toughness": 6.0,
+    "knockback_resistance": 0.8,
+    "cruise_speed": 0.14,
+    "sight_range": 68.0
+  },
+  "combat": {
+    "min_engage_range": 30.0,
+    "max_engage_range": 62.0,
+    "fire_interval_ticks": 74,
+    "telegraph_ticks": 14,
+    "volley_size": 4,
+    "volley_stagger_ticks": 4,
+    "shell_damage": 17.5,
+    "shell_speed": 1.84,
+    "shell_gravity": 0.027,
+    "shell_splash_radius": 2.5
+  }
+}

@@ -2,10 +2,16 @@ package com.lex0v0.piranport.data;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.lex0v0.piranport.domain.abyssal.AbyssalHullClass;
+import com.lex0v0.piranport.domain.abyssal.AbyssalKillRewardTier;
+import com.lex0v0.piranport.domain.abyssal.AbyssalShipIdentity;
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpec;
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpecCatalog;
+import com.lex0v0.piranport.domain.abyssal.AbyssalShipVisual;
+import com.lex0v0.piranport.domain.abyssal.AbyssalTier;
 import com.lex0v0.piranport.util.ModLog;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -19,7 +25,7 @@ import net.minecraft.util.GsonHelper;
 import net.minecraft.util.profiling.ProfilerFiller;
 import org.jetbrains.annotations.Nullable;
 
-// 服务端深海敌舰与演习标靶规格加载器：读取 data/<ns>/piranport/abyssal_ships/*.json 并原子替换 AbyssalShipSpecCatalog。
+// 服务端深海具体型号与演习标靶规格加载器：读取 data/<ns>/piranport/abyssal_ships/*.json（兼容 v2 结构化与扁平写法）并原子替换 AbyssalShipSpecCatalog。
 public final class AbyssalShipDataLoader extends SimpleJsonResourceReloadListener {
     public static final String DIRECTORY = "piranport/abyssal_ships";
     private static final Gson GSON = new GsonBuilder().create();
@@ -62,29 +68,139 @@ public final class AbyssalShipDataLoader extends SimpleJsonResourceReloadListene
 
     public static @Nullable AbyssalShipSpec parseSpec(ResourceLocation id, JsonObject obj) {
         try {
-            double maxHealth = GsonHelper.getAsDouble(obj, "max_health");
-            double armor = GsonHelper.getAsDouble(obj, "armor", 0.0);
-            double armorToughness = GsonHelper.getAsDouble(obj, "armor_toughness", 0.0);
-            double cruiseSpeed = GsonHelper.getAsDouble(obj, "cruise_speed", 0.10);
-            double sightRange = GsonHelper.getAsDouble(obj, "sight_range", 0.0);
-            double minEngageRange = GsonHelper.getAsDouble(obj, "min_engage_range", 0.0);
-            double maxEngageRange = GsonHelper.getAsDouble(obj, "max_engage_range", 0.0);
-            int fireIntervalTicks = GsonHelper.getAsInt(obj, "fire_interval_ticks", 0);
-            int telegraphTicks = GsonHelper.getAsInt(obj, "telegraph_ticks", 0);
-            int volleySize = GsonHelper.getAsInt(obj, "volley_size", 0);
-            int volleyStaggerTicks = GsonHelper.getAsInt(obj, "volley_stagger_ticks", 0);
-            float shellDamage = GsonHelper.getAsFloat(obj, "shell_damage", 0.0F);
-            float shellSpeed = GsonHelper.getAsFloat(obj, "shell_speed", 0.0F);
-            float shellGravity = GsonHelper.getAsFloat(obj, "shell_gravity", 0.0F);
-            float shellSplashRadius = GsonHelper.getAsFloat(obj, "shell_splash_radius", 0.0F);
+            AbyssalShipSpec builtin = AbyssalShipSpecCatalog.BUILTINS.get(id);
             String specKey = GsonHelper.getAsString(obj, "id", id.getPath());
-            return new AbyssalShipSpec(specKey, maxHealth, armor, armorToughness, cruiseSpeed,
-                    sightRange, minEngageRange, maxEngageRange,
+
+            JsonObject hullObj = obj.has("hull") && obj.get("hull").isJsonObject()
+                    ? obj.getAsJsonObject("hull") : obj;
+            JsonObject combatObj = obj.has("combat") && obj.get("combat").isJsonObject()
+                    ? obj.getAsJsonObject("combat") : obj;
+
+            double maxHealth = GsonHelper.getAsDouble(hullObj, "max_health");
+            double armor = GsonHelper.getAsDouble(hullObj, "armor", 0.0);
+            double armorToughness = GsonHelper.getAsDouble(hullObj, "armor_toughness", 0.0);
+            double defaultKb = builtin != null ? builtin.knockbackResistance() : 0.5;
+            double knockbackRes = GsonHelper.getAsDouble(hullObj, "knockback_resistance", defaultKb);
+            double cruiseSpeed = GsonHelper.getAsDouble(hullObj, "cruise_speed", 0.10);
+            double sightRange = GsonHelper.getAsDouble(hullObj, "sight_range", 0.0);
+
+            double minEngageRange = GsonHelper.getAsDouble(combatObj, "min_engage_range", 0.0);
+            double maxEngageRange = GsonHelper.getAsDouble(combatObj, "max_engage_range", 0.0);
+            int fireIntervalTicks = GsonHelper.getAsInt(combatObj, "fire_interval_ticks", 0);
+            int telegraphTicks = GsonHelper.getAsInt(combatObj, "telegraph_ticks", 0);
+            int volleySize = GsonHelper.getAsInt(combatObj, "volley_size", 0);
+            int volleyStaggerTicks = GsonHelper.getAsInt(combatObj, "volley_stagger_ticks", 0);
+            float shellDamage = GsonHelper.getAsFloat(combatObj, "shell_damage", 0.0F);
+            float shellSpeed = GsonHelper.getAsFloat(combatObj, "shell_speed", 0.0F);
+            float shellGravity = GsonHelper.getAsFloat(combatObj, "shell_gravity", 0.0F);
+            float shellSplashRadius = GsonHelper.getAsFloat(combatObj, "shell_splash_radius", 0.0F);
+
+            AbyssalShipIdentity identity = parseIdentity(id, specKey, obj, builtin);
+            AbyssalShipVisual visual = parseVisual(obj);
+
+            return new AbyssalShipSpec(
+                    specKey,
+                    maxHealth, armor, armorToughness, knockbackRes, cruiseSpeed, sightRange,
+                    minEngageRange, maxEngageRange,
                     fireIntervalTicks, telegraphTicks, volleySize, volleyStaggerTicks,
-                    shellDamage, shellSpeed, shellGravity, shellSplashRadius);
+                    shellDamage, shellSpeed, shellGravity, shellSplashRadius,
+                    identity, visual);
         } catch (RuntimeException ex) {
             ModLog.warn(ModLog.Event.DATA_CATALOG, "abyssal_ship", id, "error", ex.getMessage());
             return null;
         }
+    }
+
+    private static AbyssalShipIdentity parseIdentity(ResourceLocation id, String specKey,
+                                                     JsonObject root, @Nullable AbyssalShipSpec builtin) {
+        JsonObject idObj = root.has("identity") && root.get("identity").isJsonObject()
+                ? root.getAsJsonObject("identity") : null;
+        AbyssalHullClass defaultHull = builtin != null
+                ? builtin.hullClass() : AbyssalHullClass.fromLegacySpecId(specKey);
+        int defaultXp = builtin != null ? builtin.identity().xpReward() : 20;
+
+        if (idObj == null) {
+            return AbyssalShipIdentity.defaultFor(defaultHull, specKey, defaultXp);
+        }
+
+        AbyssalHullClass hullClass = defaultHull;
+        if (idObj.has("hull_class")) {
+            AbyssalHullClass parsedHull = AbyssalHullClass.tryParse(GsonHelper.getAsString(idObj, "hull_class"));
+            if (parsedHull == null) {
+                throw new IllegalArgumentException("Unknown hull_class: " + idObj.get("hull_class"));
+            }
+            hullClass = parsedHull;
+        }
+
+        String modelCode = GsonHelper.getAsString(idObj, "model_code", specKey);
+
+        AbyssalTier tier = AbyssalTier.TIER_1;
+        if (idObj.has("tier")) {
+            AbyssalTier parsedTier = AbyssalTier.tryParse(GsonHelper.getAsString(idObj, "tier"));
+            if (parsedTier == null) {
+                throw new IllegalArgumentException("Unknown tier: " + idObj.get("tier"));
+            }
+            tier = parsedTier;
+        }
+
+        String displayNameKey = GsonHelper.getAsString(idObj, "display_name_key", "");
+        int xpReward = GsonHelper.getAsInt(idObj, "xp_reward", defaultXp);
+
+        AbyssalKillRewardTier rewardTier = AbyssalKillRewardTier.defaultForHull(hullClass);
+        if (idObj.has("kill_reward_tier")) {
+            AbyssalKillRewardTier parsedReward = AbyssalKillRewardTier.tryParse(
+                    GsonHelper.getAsString(idObj, "kill_reward_tier"));
+            if (parsedReward == null) {
+                throw new IllegalArgumentException("Unknown kill_reward_tier: " + idObj.get("kill_reward_tier"));
+            }
+            rewardTier = parsedReward;
+        }
+
+        ResourceLocation lootTable = parseOptionalResourceLocation(idObj, "loot_table");
+        List<String> tags = parseStringList(idObj, "tags");
+        return new AbyssalShipIdentity(hullClass, modelCode, tier, displayNameKey, xpReward, rewardTier, lootTable, tags);
+    }
+
+    private static AbyssalShipVisual parseVisual(JsonObject root) {
+        if (!root.has("visual") || !root.get("visual").isJsonObject()) {
+            return AbyssalShipVisual.INHERIT;
+        }
+        JsonObject visObj = root.getAsJsonObject("visual");
+        ResourceLocation geoModel = parseOptionalResourceLocation(visObj, "geo_model");
+        ResourceLocation texture = parseOptionalResourceLocation(visObj, "texture");
+        ResourceLocation animation = parseOptionalResourceLocation(visObj, "animation");
+        float renderScale = GsonHelper.getAsFloat(visObj, "render_scale", 1.0F);
+        float shadowRadius = GsonHelper.getAsFloat(visObj, "shadow_radius", -1.0F);
+        int chargingTint = visObj.has("charging_tint")
+                ? AbyssalShipVisual.parseHexTint(GsonHelper.getAsString(visObj, "charging_tint"),
+                AbyssalShipVisual.DEFAULT_CHARGING_TINT)
+                : AbyssalShipVisual.DEFAULT_CHARGING_TINT;
+        return new AbyssalShipVisual(geoModel, texture, animation, renderScale, shadowRadius, chargingTint);
+    }
+
+    private static @Nullable ResourceLocation parseOptionalResourceLocation(JsonObject obj, String key) {
+        if (!obj.has(key) || obj.get(key).isJsonNull()) return null;
+        String raw = GsonHelper.getAsString(obj, key).trim();
+        if (raw.isEmpty()) return null;
+        ResourceLocation parsed = ResourceLocation.tryParse(raw);
+        if (parsed == null) {
+            throw new IllegalArgumentException("Invalid ResourceLocation for " + key + ": " + raw);
+        }
+        return parsed;
+    }
+
+    private static List<String> parseStringList(JsonObject obj, String key) {
+        if (!obj.has(key) || !obj.get(key).isJsonArray()) return List.of();
+        JsonArray arr = obj.getAsJsonArray(key);
+        List<String> list = new ArrayList<>(arr.size());
+        for (JsonElement el : arr) {
+            if (el != null && el.isJsonPrimitive()) {
+                String s = el.getAsString().trim();
+                if (!s.isEmpty() && !list.contains(s)) {
+                    list.add(s);
+                }
+            }
+        }
+        return List.copyOf(list);
     }
 }

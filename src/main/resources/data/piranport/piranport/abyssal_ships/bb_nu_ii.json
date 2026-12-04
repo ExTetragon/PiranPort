@@ -1,0 +1,41 @@
+{
+  "schema_version": 2,
+  "id": "bb_nu_ii",
+  "identity": {
+    "hull_class": "BATTLESHIP",
+    "model_code": "BB-Nu-II",
+    "tier": "TIER_2",
+    "display_name_key": "abyssal.piranport.bb_nu_ii",
+    "xp_reward": 48,
+    "kill_reward_tier": "HEAVY",
+    "tags": [
+      "main_line",
+      "ap_gun"
+    ]
+  },
+  "visual": {
+    "render_scale": 1.0,
+    "charging_tint": "#FF8A8A",
+    "texture": "piranport:textures/abyssal/bb_tier2.png"
+  },
+  "hull": {
+    "max_health": 560.0,
+    "armor": 26.0,
+    "armor_toughness": 8.0,
+    "knockback_resistance": 0.95,
+    "cruise_speed": 0.08,
+    "sight_range": 64.0
+  },
+  "combat": {
+    "min_engage_range": 28.0,
+    "max_engage_range": 60.0,
+    "fire_interval_ticks": 105,
+    "telegraph_ticks": 20,
+    "volley_size": 4,
+    "volley_stagger_ticks": 4,
+    "shell_damage": 20.0,
+    "shell_speed": 1.85,
+    "shell_gravity": 0.028,
+    "shell_splash_radius": 2.8
+  }
+}

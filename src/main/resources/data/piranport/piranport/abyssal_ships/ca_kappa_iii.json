@@ -1,0 +1,42 @@
+{
+  "schema_version": 2,
+  "id": "ca_kappa_iii",
+  "identity": {
+    "hull_class": "HEAVY_CRUISER",
+    "model_code": "CA-Kappa-III",
+    "tier": "TIER_3",
+    "display_name_key": "abyssal.piranport.ca_kappa_iii",
+    "xp_reward": 42,
+    "kill_reward_tier": "HEAVY",
+    "tags": [
+      "main_line",
+      "ap_gun"
+    ],
+    "loot_table": "piranport:entities/abyssal_cruiser_tier3"
+  },
+  "visual": {
+    "render_scale": 1.04,
+    "charging_tint": "#FFE082",
+    "texture": "piranport:textures/abyssal/ca_tier3.png"
+  },
+  "hull": {
+    "max_health": 450.0,
+    "armor": 25.0,
+    "armor_toughness": 6.0,
+    "knockback_resistance": 0.9,
+    "cruise_speed": 0.11,
+    "sight_range": 52.0
+  },
+  "combat": {
+    "min_engage_range": 22.0,
+    "max_engage_range": 44.0,
+    "fire_interval_ticks": 58,
+    "telegraph_ticks": 12,
+    "volley_size": 3,
+    "volley_stagger_ticks": 4,
+    "shell_damage": 15.5,
+    "shell_speed": 1.68,
+    "shell_gravity": 0.029,
+    "shell_splash_radius": 2.4
+  }
+}

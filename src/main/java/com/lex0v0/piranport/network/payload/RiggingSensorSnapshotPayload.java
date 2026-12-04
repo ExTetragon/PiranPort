@@ -13,7 +13,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
 
-// 服务端向本人下发的感知呈现快照：包含 BVR 超视距锁定边界兜底坐标、≤12 敌对威胁接触 + ≤12 辅助 IFF 接触与自身被探测告警。
+// 服务端向本人下发的感知呈现快照：包含 BVR 超视距锁定边界兜底坐标、≤12 敌对威胁接触 + ≤12 辅助 IFF 接触、深海阶位/旗舰标识与自身被探测告警。
 public record RiggingSensorSnapshotPayload(
         long serverOverworldTick,
         int activeRadarCount,
@@ -25,6 +25,9 @@ public record RiggingSensorSnapshotPayload(
     public static final int MAX_HOSTILE_CONTACTS = 12;
     public static final int MAX_AUX_IFF_CONTACTS = 12;
     public static final int MAX_CONTACTS = MAX_HOSTILE_CONTACTS + MAX_AUX_IFF_CONTACTS;
+    public static final byte NO_ABYSSAL_TIER = -1;
+    private static final int MAX_DISPLAY_KEY_LEN = DataCatalogSyncPayload.MAX_STRING_LENGTH;
+
     public static final RiggingSensorSnapshotPayload EMPTY = new RiggingSensorSnapshotPayload(
             0L, 0, 0, DetectionAlertState.NONE, null, List.of());
 
@@ -37,7 +40,18 @@ public record RiggingSensorSnapshotPayload(
             double y,
             double z,
             int distanceMeters,
-            LockStatus status) {}
+            LockStatus status,
+            byte abyssalTier,
+            boolean flagship,
+            String displayNameKey) {
+        public BvrLockSnapshot(int entityId, double x, double y, double z, int distanceMeters, LockStatus status) {
+            this(entityId, x, y, z, distanceMeters, status, NO_ABYSSAL_TIER, false, "");
+        }
+
+        public BvrLockSnapshot {
+            displayNameKey = displayNameKey == null ? "" : displayNameKey;
+        }
+    }
 
     public record PassiveContact(
             int entityId,
@@ -46,9 +60,16 @@ public record RiggingSensorSnapshotPayload(
             double y,
             double z,
             int distanceMeters,
-            FactionDisposition disposition) {
+            FactionDisposition disposition,
+            byte abyssalTier,
+            boolean flagship) {
         public PassiveContact(int entityId, SensorMedium medium, double x, double y, double z, int distanceMeters) {
-            this(entityId, medium, x, y, z, distanceMeters, FactionDisposition.HOSTILE);
+            this(entityId, medium, x, y, z, distanceMeters, FactionDisposition.HOSTILE, NO_ABYSSAL_TIER, false);
+        }
+
+        public PassiveContact(int entityId, SensorMedium medium, double x, double y, double z,
+                              int distanceMeters, FactionDisposition disposition) {
+            this(entityId, medium, x, y, z, distanceMeters, disposition, NO_ABYSSAL_TIER, false);
         }
 
         public PassiveContact {
@@ -80,8 +101,11 @@ public record RiggingSensorSnapshotPayload(
                 double z = buf.readDouble();
                 int dist = Math.max(0, buf.readVarInt());
                 LockStatus st = LockStatus.fromOrdinal(buf.readByte());
+                byte tier = buf.readByte();
+                boolean flagship = buf.readBoolean();
+                String nameKey = buf.readUtf(MAX_DISPLAY_KEY_LEN);
                 if (Double.isFinite(x) && Double.isFinite(y) && Double.isFinite(z)) {
-                    bvr = new BvrLockSnapshot(id, x, y, z, dist, st);
+                    bvr = new BvrLockSnapshot(id, x, y, z, dist, st, tier, flagship, nameKey);
                 }
             }
             int count = Math.clamp(buf.readVarInt(), 0, MAX_CONTACTS);
@@ -94,8 +118,10 @@ public record RiggingSensorSnapshotPayload(
                 double y = buf.readDouble();
                 double z = buf.readDouble();
                 int dist = Math.max(0, buf.readVarInt());
+                byte tier = buf.readByte();
+                boolean flagship = buf.readBoolean();
                 if (Double.isFinite(x) && Double.isFinite(y) && Double.isFinite(z)) {
-                    list.add(new PassiveContact(id, medium, x, y, z, dist, disp));
+                    list.add(new PassiveContact(id, medium, x, y, z, dist, disp, tier, flagship));
                 }
             }
             return new RiggingSensorSnapshotPayload(tick, radars, sonars, alert, bvr, list);
@@ -117,6 +143,9 @@ public record RiggingSensorSnapshotPayload(
                 buf.writeDouble(b.z());
                 buf.writeVarInt(Math.max(0, b.distanceMeters()));
                 buf.writeByte(b.status().ordinal());
+                buf.writeByte(b.abyssalTier());
+                buf.writeBoolean(b.flagship());
+                buf.writeUtf(b.displayNameKey() == null ? "" : b.displayNameKey(), MAX_DISPLAY_KEY_LEN);
             }
             int count = Math.min(MAX_CONTACTS, payload.contacts.size());
             buf.writeVarInt(count);
@@ -129,6 +158,8 @@ public record RiggingSensorSnapshotPayload(
                 buf.writeDouble(c.y());
                 buf.writeDouble(c.z());
                 buf.writeVarInt(Math.max(0, c.distanceMeters()));
+                buf.writeByte(c.abyssalTier());
+                buf.writeBoolean(c.flagship());
             }
         }
     };

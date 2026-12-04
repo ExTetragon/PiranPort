@@ -360,7 +360,13 @@ public final class CoreTacticRuntime {
 
         long now = PlayerRiggingRules.overworldGameTime(player);
         ResourceLocation victimTypeId = BuiltInRegistries.ENTITY_TYPE.getKey(victim.getType());
-        var reward = CoreTacticMath.killRewardsForEntity(victimTypeId, victim instanceof Enemy);
+        CoreTacticMath.KillProgression reward;
+        if (victim instanceof com.lex0v0.piranport.content.entity.abyssal.AbstractAbyssalShipEntity abyssal) {
+            var spec = abyssal.activeSpec();
+            reward = CoreTacticMath.killRewardsForAbyssal(spec.identity().killRewardTier(), spec.tier());
+        } else {
+            reward = CoreTacticMath.killRewardsForEntity(victimTypeId, victim instanceof Enemy);
+        }
         boolean dirty = false;
         if (reward.isNonZero()) {
             var res = RiggingCoreRules.advanceProficiencyAndTraining(

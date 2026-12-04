@@ -1,0 +1,43 @@
+{
+  "schema_version": 2,
+  "id": "dd_gamma_ii",
+  "identity": {
+    "hull_class": "DESTROYER",
+    "model_code": "DD-Gamma-II",
+    "tier": "TIER_2",
+    "display_name_key": "abyssal.piranport.dd_gamma_ii",
+    "xp_reward": 18,
+    "kill_reward_tier": "LIGHT",
+    "tags": [
+      "asw",
+      "screen",
+      "torpedo"
+    ],
+    "loot_table": "piranport:entities/abyssal_destroyer_tier2"
+  },
+  "visual": {
+    "render_scale": 1.0,
+    "charging_tint": "#FF8A8A",
+    "texture": "piranport:textures/abyssal/dd_tier2.png"
+  },
+  "hull": {
+    "max_health": 110.0,
+    "armor": 9.0,
+    "armor_toughness": 1.0,
+    "knockback_resistance": 0.42,
+    "cruise_speed": 0.18,
+    "sight_range": 42.0
+  },
+  "combat": {
+    "min_engage_range": 12.0,
+    "max_engage_range": 26.0,
+    "fire_interval_ticks": 40,
+    "telegraph_ticks": 10,
+    "volley_size": 2,
+    "volley_stagger_ticks": 3,
+    "shell_damage": 7.5,
+    "shell_speed": 1.7,
+    "shell_gravity": 0.028,
+    "shell_splash_radius": 1.6
+  }
+}

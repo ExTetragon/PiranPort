@@ -17,9 +17,9 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
-// 数据化目录独立同步通道（协议 "5"，由 PiranPort 在 Mod 总线显式注册）：同步全部核心目录、星级、NPC 多币种商店、工程局、港区餐厅与港区学院核心战术目录。
+// 数据化目录独立同步通道（协议 "6"，由 PiranPort 在 Mod 总线显式注册）：同步全部核心目录、深海轻量视觉目录、NPC 多币种商店、工程局、港区餐厅与港区学院核心战术目录。
 public final class DataCatalogNetworking {
-    public static final String PROTOCOL_VERSION = "5";
+    public static final String PROTOCOL_VERSION = "6";
 
     private DataCatalogNetworking() {}
 
@@ -66,9 +66,14 @@ public final class DataCatalogNetworking {
         WeaponCombatCatalog.resetToBuiltins();
         AircraftCombatCatalog.resetToBuiltins();
         RiggingMountLayout.resetDataLayouts();
-        AbyssalShipSpecCatalog.resetToBuiltins();
+        AbyssalShipSpecCatalog.resetClientVisualsToBuiltins();
         RiggingFitExceptions.resetToBuiltins();
         com.lex0v0.piranport.domain.npc.NpcCatalog.reset();
         NpcNetworking.resetClientState();
+    }
+
+    public static void resetAllOnServerStop() {
+        resetClientToBuiltins();
+        AbyssalShipSpecCatalog.resetToBuiltins();
     }
 }

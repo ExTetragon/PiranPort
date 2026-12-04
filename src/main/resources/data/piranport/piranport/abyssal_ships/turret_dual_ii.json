@@ -1,0 +1,41 @@
+{
+  "schema_version": 2,
+  "id": "turret_dual_ii",
+  "identity": {
+    "hull_class": "FORTRESS_TURRET",
+    "model_code": "FT-Dual-II",
+    "tier": "TIER_2",
+    "display_name_key": "abyssal.piranport.turret_dual_ii",
+    "xp_reward": 34,
+    "kill_reward_tier": "MEDIUM",
+    "tags": [
+      "fortress",
+      "aa"
+    ]
+  },
+  "visual": {
+    "render_scale": 1.04,
+    "charging_tint": "#FF8A8A",
+    "texture": "piranport:textures/abyssal/turret_tier2.png"
+  },
+  "hull": {
+    "max_health": 300.0,
+    "armor": 22.0,
+    "armor_toughness": 6.0,
+    "knockback_resistance": 1.0,
+    "cruise_speed": 0.0,
+    "sight_range": 52.0
+  },
+  "combat": {
+    "min_engage_range": 0.0,
+    "max_engage_range": 52.0,
+    "fire_interval_ticks": 54,
+    "telegraph_ticks": 11,
+    "volley_size": 2,
+    "volley_stagger_ticks": 4,
+    "shell_damage": 13.5,
+    "shell_speed": 1.78,
+    "shell_gravity": 0.026,
+    "shell_splash_radius": 2.2
+  }
+}

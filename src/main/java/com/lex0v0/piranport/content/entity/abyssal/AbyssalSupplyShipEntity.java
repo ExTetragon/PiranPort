@@ -70,7 +70,7 @@ public final class AbyssalSupplyShipEntity extends AbstractAbyssalShipEntity {
                                                   MobSpawnType spawnType, @Nullable SpawnGroupData spawnGroupData) {
         SpawnGroupData data = super.finalizeSpawn(level, difficulty, spawnType, spawnGroupData);
         if (homeAnchor == null) {
-            homeAnchor = blockPosition().immutable();
+            setHomeAnchor(blockPosition());
         }
         return data;
     }
@@ -108,7 +108,7 @@ public final class AbyssalSupplyShipEntity extends AbstractAbyssalShipEntity {
         }
         syncSpecIfCatalogChanged();
         if (homeAnchor == null) {
-            homeAnchor = blockPosition().immutable();
+            setHomeAnchor(blockPosition());
         }
         if (flipCooldown > 0) flipCooldown--;
         if (evadeTicksRemaining > 0) evadeTicksRemaining--;

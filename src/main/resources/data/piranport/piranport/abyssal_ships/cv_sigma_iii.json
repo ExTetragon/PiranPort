@@ -1,0 +1,42 @@
+{
+  "schema_version": 2,
+  "id": "cv_sigma_iii",
+  "identity": {
+    "hull_class": "CARRIER",
+    "model_code": "CV-Sigma-III",
+    "tier": "TIER_3",
+    "display_name_key": "abyssal.piranport.cv_sigma_iii",
+    "xp_reward": 64,
+    "kill_reward_tier": "HEAVY",
+    "tags": [
+      "carrier",
+      "flagship_capable"
+    ],
+    "loot_table": "piranport:entities/abyssal_carrier_tier3"
+  },
+  "visual": {
+    "render_scale": 1.05,
+    "charging_tint": "#FFE082",
+    "texture": "piranport:textures/abyssal/cv_tier3.png"
+  },
+  "hull": {
+    "max_health": 580.0,
+    "armor": 22.0,
+    "armor_toughness": 6.0,
+    "knockback_resistance": 0.95,
+    "cruise_speed": 0.085,
+    "sight_range": 104.0
+  },
+  "combat": {
+    "min_engage_range": 56.0,
+    "max_engage_range": 90.0,
+    "fire_interval_ticks": 160,
+    "telegraph_ticks": 16,
+    "volley_size": 2,
+    "volley_stagger_ticks": 0,
+    "shell_damage": 12.0,
+    "shell_speed": 1.56,
+    "shell_gravity": 0.028,
+    "shell_splash_radius": 2.0
+  }
+}

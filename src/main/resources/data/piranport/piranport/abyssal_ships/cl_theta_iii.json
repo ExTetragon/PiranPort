@@ -1,0 +1,43 @@
+{
+  "schema_version": 2,
+  "id": "cl_theta_iii",
+  "identity": {
+    "hull_class": "LIGHT_CRUISER",
+    "model_code": "CL-Theta-III",
+    "tier": "TIER_3",
+    "display_name_key": "abyssal.piranport.cl_theta_iii",
+    "xp_reward": 32,
+    "kill_reward_tier": "MEDIUM",
+    "tags": [
+      "asw",
+      "torpedo",
+      "screen"
+    ],
+    "loot_table": "piranport:entities/abyssal_light_cruiser_tier3"
+  },
+  "visual": {
+    "render_scale": 1.03,
+    "charging_tint": "#FFE082",
+    "texture": "piranport:textures/abyssal/cl_tier3.png"
+  },
+  "hull": {
+    "max_health": 275.0,
+    "armor": 18.0,
+    "armor_toughness": 4.0,
+    "knockback_resistance": 0.72,
+    "cruise_speed": 0.145,
+    "sight_range": 50.0
+  },
+  "combat": {
+    "min_engage_range": 18.0,
+    "max_engage_range": 38.0,
+    "fire_interval_ticks": 46,
+    "telegraph_ticks": 10,
+    "volley_size": 3,
+    "volley_stagger_ticks": 3,
+    "shell_damage": 12.0,
+    "shell_speed": 1.7,
+    "shell_gravity": 0.028,
+    "shell_splash_radius": 2.0
+  }
+}

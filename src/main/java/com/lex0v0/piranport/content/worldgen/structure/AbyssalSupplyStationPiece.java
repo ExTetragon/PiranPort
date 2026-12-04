@@ -2,6 +2,7 @@ package com.lex0v0.piranport.content.worldgen.structure;
 
 import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.content.entity.abyssal.AbstractAbyssalShipEntity;
+import com.lex0v0.piranport.content.entity.abyssal.AbyssalShipSpawner;
 import com.lex0v0.piranport.registry.ModEntityTypes;
 import com.lex0v0.piranport.registry.ModStructurePieceTypes;
 import java.util.ArrayList;
@@ -205,9 +206,12 @@ public final class AbyssalSupplyStationPiece extends TemplateStructurePiece {
                 continue;
             }
             mob.moveTo(waterPos.getX() + 0.5, seaLevel - 0.02, waterPos.getZ() + 0.5, spotRng.nextFloat() * 360.0F, 0.0F);
-            mob.finalizeSpawn(level, level.getCurrentDifficultyAt(waterPos), MobSpawnType.STRUCTURE, null);
+            var localDiff = level.getCurrentDifficultyAt(waterPos);
+            mob.finalizeSpawn(level, localDiff, MobSpawnType.STRUCTURE, null);
             mob.setPersistenceRequired();
             if (mob instanceof AbstractAbyssalShipEntity ship) {
+                AbyssalShipSpawner.applyGarrisonModel(ship, AbyssalShipSpawner.GarrisonSite.SUPPLY_STATION,
+                        level.getDifficulty(), localDiff, spotRng, false);
                 ship.setHomeAnchor(anchor);
             }
             if (level.addFreshEntity(mob)) {

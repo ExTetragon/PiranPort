@@ -1,0 +1,42 @@
+{
+  "schema_version": 2,
+  "id": "ss_phi_ii",
+  "identity": {
+    "hull_class": "SUBMARINE",
+    "model_code": "SS-Phi-II",
+    "tier": "TIER_2",
+    "display_name_key": "abyssal.piranport.ss_phi_ii",
+    "xp_reward": 25,
+    "kill_reward_tier": "MEDIUM",
+    "tags": [
+      "sub",
+      "torpedo"
+    ],
+    "loot_table": "piranport:entities/abyssal_submarine_tier2"
+  },
+  "visual": {
+    "render_scale": 1.0,
+    "charging_tint": "#FF8A8A",
+    "texture": "piranport:textures/abyssal/ss_tier2.png"
+  },
+  "hull": {
+    "max_health": 155.0,
+    "armor": 9.0,
+    "armor_toughness": 1.0,
+    "knockback_resistance": 0.55,
+    "cruise_speed": 0.13,
+    "sight_range": 48.0
+  },
+  "combat": {
+    "min_engage_range": 14.0,
+    "max_engage_range": 36.0,
+    "fire_interval_ticks": 115,
+    "telegraph_ticks": 13,
+    "volley_size": 1,
+    "volley_stagger_ticks": 0,
+    "shell_damage": 16.5,
+    "shell_speed": 0.82,
+    "shell_gravity": 0.02,
+    "shell_splash_radius": 2.1
+  }
+}
