@@ -9,11 +9,18 @@ import java.util.Set;
 import java.util.UUID;
 import net.minecraft.resources.ResourceLocation;
 
-// 纯领域账本与抽签数学：日常/周常双周期计算、确定性防 SL 委托抽签、互斥组与限购判定。
+// 纯领域港务账本与数学：提督府 25×25×25（±12 格）对称领域判定、日常/周常双周期与确定性防 SL 委托抽签、互斥组与限购判定。
 public final class NpcLedgerMath {
     public static final long TICKS_PER_DAY = 24_000L;
+    public static final int HARBOR_RADIUS = 12;
 
     private NpcLedgerMath() {}
+
+    public static boolean isWithinHarborBounds(int ax, int ay, int az, int bx, int by, int bz) {
+        return Math.abs(bx - ax) <= HARBOR_RADIUS
+                && Math.abs(by - ay) <= HARBOR_RADIUS
+                && Math.abs(bz - az) <= HARBOR_RADIUS;
+    }
 
     public static long cycleIndex(long worldDayTime, int cycleDays) {
         int safeDays = Math.max(1, cycleDays);
@@ -66,50 +73,15 @@ public final class NpcLedgerMath {
         return List.copyOf(selected);
     }
 
-    // 确定性选择 5 大菜系之一（优先匹配群系提示，无匹配按加权随机选定）。
-    public static String pickVillagerVariant(
-            long seed,
-            ResourceLocation biomeId,
-            List<VillagerTradePoolDefinition> pools) {
-        if (pools == null || pools.isEmpty()) return "default";
-        if (biomeId != null) {
-            List<VillagerTradePoolDefinition> biomeMatches = pools.stream()
-                    .filter(p -> p.biomeHints().contains(biomeId))
-                    .toList();
-            if (!biomeMatches.isEmpty()) {
-                return pickWeightedVariant(seed, biomeMatches);
-            }
-        }
-        return pickWeightedVariant(seed, pools);
-    }
-
-    private static String pickWeightedVariant(long seed, List<VillagerTradePoolDefinition> pools) {
-        int total = 0;
-        for (var p : pools) total += Math.max(1, p.variantWeight());
-        int pick = (int) Long.remainderUnsigned(splitMix64(seed), total);
-        int acc = 0;
-        for (var p : pools) {
-            acc += Math.max(1, p.variantWeight());
-            if (pick < acc) return p.variantId();
-        }
-        return pools.getLast().variantId();
-    }
-
     public static boolean canPurchaseOffer(
             NpcTradeOffer offer,
             Map<ResourceLocation, Integer> lifetimeCounts,
             Set<String> claimedExclusiveGroups,
             Map<ResourceLocation, Integer> dailyCounts,
             Map<ResourceLocation, Integer> weeklyCounts,
-            Set<ResourceLocation> unlockedBriefings,
             int totalCommissionsCompleted) {
         if (offer == null) return false;
         if (totalCommissionsCompleted < offer.minCommissionsCompleted()) return false;
-        if (offer.rewardType() == NpcTradeOffer.RewardType.BRIEFING
-                && unlockedBriefings != null
-                && unlockedBriefings.contains(offer.rewardTarget())) {
-            return false;
-        }
         if (offer.exclusiveGroup() != null
                 && claimedExclusiveGroups != null
                 && claimedExclusiveGroups.contains(offer.exclusiveGroup())) {

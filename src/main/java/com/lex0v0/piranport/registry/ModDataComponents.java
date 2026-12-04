@@ -70,6 +70,12 @@ public final class ModDataComponents {
                     .networkSynchronized(com.lex0v0.piranport.content.item.chart.SeaChartSettings.STREAM_CODEC)
                     .build());
 
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<com.lex0v0.piranport.content.item.harbor.AdmiraltyLink>> ADMIRALTY_LINK =
+            DATA_COMPONENTS.register("admiralty_link", () -> DataComponentType.<com.lex0v0.piranport.content.item.harbor.AdmiraltyLink>builder()
+                    .persistent(com.lex0v0.piranport.content.item.harbor.AdmiraltyLink.CODEC)
+                    .networkSynchronized(com.lex0v0.piranport.content.item.harbor.AdmiraltyLink.STREAM_CODEC)
+                    .build());
+
     public static void register(IEventBus modEventBus) {
         DATA_COMPONENTS.register(modEventBus);
     }

@@ -1,0 +1,24 @@
+{
+  "id": "continental",
+  "title_key": "canteen.piranport.cuisine.continental",
+  "chef_name_key": "ship.piranport.prinz_eugen",
+  "chef_ship_id": "piranport:prinz_eugen",
+  "skin_texture": "piranport:textures/entity/npc/ships/prinz_eugen.png",
+  "greeting_key": "npc.piranport.canteen.greeting.continental",
+  "sort_order": 40,
+  "dishes": [
+    { "id": "piranport:dish_rye_bread", "item": "piranport:rye_bread", "tier": 1, "cost_points": 2, "count": 2, "sort_order": 10 },
+    { "id": "piranport:dish_fresh_rye_bread", "item": "piranport:fresh_rye_bread", "tier": 1, "cost_points": 2, "count": 2, "sort_order": 20 },
+    { "id": "piranport:dish_kvass", "item": "piranport:kvass", "tier": 1, "cost_points": 2, "count": 2, "sort_order": 30 },
+    { "id": "piranport:dish_surstromming", "item": "piranport:surstromming", "tier": 1, "cost_points": 2, "count": 2, "sort_order": 40 },
+    { "id": "piranport:dish_pelmeni", "item": "piranport:pelmeni", "tier": 2, "cost_points": 5, "count": 2, "sort_order": 50 },
+    { "id": "piranport:dish_thuringian_rostbratwurst", "item": "piranport:thuringian_rostbratwurst", "tier": 2, "cost_points": 5, "count": 2, "sort_order": 60 },
+    { "id": "piranport:dish_weisswurst_with_bagel", "item": "piranport:weisswurst_with_bagel", "tier": 2, "cost_points": 5, "count": 2, "sort_order": 70 },
+    { "id": "piranport:dish_kholodets", "item": "piranport:kholodets", "tier": 2, "cost_points": 5, "count": 2, "sort_order": 80 },
+    { "id": "piranport:dish_lablab_bean_soup_with_rye_bread", "item": "piranport:lablab_bean_soup_with_rye_bread", "tier": 2, "cost_points": 5, "count": 2, "sort_order": 90 },
+    { "id": "piranport:dish_thuringian_rostbratwurst_with_beer", "item": "piranport:thuringian_rostbratwurst_with_beer", "tier": 3, "cost_points": 10, "count": 2, "sort_order": 100 },
+    { "id": "piranport:dish_black_forest_gateau", "item": "piranport:black_forest_gateau", "tier": 3, "cost_points": 10, "count": 2, "sort_order": 110 },
+    { "id": "piranport:dish_schweinshaxe", "item": "piranport:schweinshaxe", "tier": 3, "cost_points": 10, "count": 1, "sort_order": 120 },
+    { "id": "piranport:dish_borscht", "item": "piranport:borscht", "tier": 3, "cost_points": 10, "count": 1, "sort_order": 130 }
+  ]
+}

@@ -9,10 +9,12 @@ import java.util.Optional;
 import java.util.concurrent.atomic.AtomicLong;
 import net.minecraft.resources.ResourceLocation;
 
-// NPC、初始舰礼包与村民交易全数据化不可变目录，支持 /reload 原子切换与修订号校验。
+// 港区 NPC、初始舰礼包、工程局科技树与港区餐厅全数据化不可变目录，支持 /reload 并发安全原子切换与修订号校验。
 public final class NpcCatalog {
+    public static final ResourceLocation ADMIRALTY_PROFILE_ID = ResourceLocation.fromNamespaceAndPath("piranport", "admiralty");
     public static final ResourceLocation YUBARI_PROFILE_ID = ResourceLocation.fromNamespaceAndPath("piranport", "port_yubari");
     public static final ResourceLocation ELLA_PROFILE_ID = ResourceLocation.fromNamespaceAndPath("piranport", "port_ella");
+    public static final ResourceLocation CANTEEN_PROFILE_ID = ResourceLocation.fromNamespaceAndPath("piranport", "harbor_canteen");
     public static final ResourceLocation DEFAULT_STARTER_PACK_ID = ResourceLocation.fromNamespaceAndPath("piranport", "default_starter_pack");
 
     private static final AtomicLong REVISION_SEQ = new AtomicLong(1L);
@@ -29,12 +31,13 @@ public final class NpcCatalog {
             Map<ResourceLocation, NpcCommissionDefinition> commissions,
             Map<ResourceLocation, NpcBriefingDefinition> briefings,
             Map<ResourceLocation, StarterPackDefinition> starterPacks,
-            Map<ResourceLocation, VillagerTradePoolDefinition> villagerPools,
             Map<ResourceLocation, EngineeringNodeDefinition> engineeringNodes,
-            boolean engineeringNodesLoaded) {
+            boolean engineeringNodesLoaded,
+            Map<String, CanteenCuisineDefinition> canteenCuisines,
+            Map<ResourceLocation, CanteenIngredientDefinition> canteenIngredients) {
 
         public static final Snapshot EMPTY = new Snapshot(
-                1L, Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), false);
+                1L, Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), false, Map.of(), Map.of());
 
         public Snapshot {
             profiles = Map.copyOf(profiles);
@@ -42,8 +45,9 @@ public final class NpcCatalog {
             commissions = Map.copyOf(commissions);
             briefings = Map.copyOf(briefings);
             starterPacks = Map.copyOf(starterPacks);
-            villagerPools = Map.copyOf(villagerPools);
             engineeringNodes = Map.copyOf(engineeringNodes);
+            canteenCuisines = Map.copyOf(canteenCuisines);
+            canteenIngredients = Map.copyOf(canteenIngredients);
         }
     }
 
@@ -55,14 +59,13 @@ public final class NpcCatalog {
         return active.revision();
     }
 
-    // 全部写入必须加锁串行化：Minecraft 单人建档加载数据包时 6 个 ReloadListener 会在 ForkJoinPool 并行 apply，无锁覆写会导致其余 5 个目录被清空。
     public static void replaceProfiles(Map<ResourceLocation, NpcProfileDefinition> profiles) {
         synchronized (WRITE_LOCK) {
             Snapshot prev = active;
             active = new Snapshot(REVISION_SEQ.incrementAndGet(),
                     profiles, prev.trades(), prev.commissions(),
-                    prev.briefings(), prev.starterPacks(), prev.villagerPools(), prev.engineeringNodes(),
-                    prev.engineeringNodesLoaded());
+                    prev.briefings(), prev.starterPacks(), prev.engineeringNodes(),
+                    prev.engineeringNodesLoaded(), prev.canteenCuisines(), prev.canteenIngredients());
         }
     }
 
@@ -71,8 +74,8 @@ public final class NpcCatalog {
             Snapshot prev = active;
             active = new Snapshot(REVISION_SEQ.incrementAndGet(),
                     prev.profiles(), trades, prev.commissions(),
-                    prev.briefings(), prev.starterPacks(), prev.villagerPools(), prev.engineeringNodes(),
-                    prev.engineeringNodesLoaded());
+                    prev.briefings(), prev.starterPacks(), prev.engineeringNodes(),
+                    prev.engineeringNodesLoaded(), prev.canteenCuisines(), prev.canteenIngredients());
         }
     }
 
@@ -81,8 +84,8 @@ public final class NpcCatalog {
             Snapshot prev = active;
             active = new Snapshot(REVISION_SEQ.incrementAndGet(),
                     prev.profiles(), prev.trades(), commissions,
-                    prev.briefings(), prev.starterPacks(), prev.villagerPools(), prev.engineeringNodes(),
-                    prev.engineeringNodesLoaded());
+                    prev.briefings(), prev.starterPacks(), prev.engineeringNodes(),
+                    prev.engineeringNodesLoaded(), prev.canteenCuisines(), prev.canteenIngredients());
         }
     }
 
@@ -91,8 +94,8 @@ public final class NpcCatalog {
             Snapshot prev = active;
             active = new Snapshot(REVISION_SEQ.incrementAndGet(),
                     prev.profiles(), prev.trades(), prev.commissions(),
-                    briefings, prev.starterPacks(), prev.villagerPools(), prev.engineeringNodes(),
-                    prev.engineeringNodesLoaded());
+                    briefings, prev.starterPacks(), prev.engineeringNodes(),
+                    prev.engineeringNodesLoaded(), prev.canteenCuisines(), prev.canteenIngredients());
         }
     }
 
@@ -101,22 +104,41 @@ public final class NpcCatalog {
             Snapshot prev = active;
             active = new Snapshot(REVISION_SEQ.incrementAndGet(),
                     prev.profiles(), prev.trades(), prev.commissions(),
-                    prev.briefings(), starterPacks, prev.villagerPools(), prev.engineeringNodes(),
-                    prev.engineeringNodesLoaded());
+                    prev.briefings(), starterPacks, prev.engineeringNodes(),
+                    prev.engineeringNodesLoaded(), prev.canteenCuisines(), prev.canteenIngredients());
         }
     }
 
-    public static void replaceVillagerPools(Map<ResourceLocation, VillagerTradePoolDefinition> villagerPools) {
+    public static void replaceEngineeringNodes(Map<ResourceLocation, EngineeringNodeDefinition> engineeringNodes) {
         synchronized (WRITE_LOCK) {
             Snapshot prev = active;
             active = new Snapshot(REVISION_SEQ.incrementAndGet(),
                     prev.profiles(), prev.trades(), prev.commissions(),
-                    prev.briefings(), prev.starterPacks(), villagerPools, prev.engineeringNodes(),
-                    prev.engineeringNodesLoaded());
+                    prev.briefings(), prev.starterPacks(), engineeringNodes,
+                    true, prev.canteenCuisines(), prev.canteenIngredients());
         }
     }
 
-    // 供客户端同步整包覆盖（不覆盖服务端村民池以外的本地字段）。
+    public static void replaceCanteenCuisines(Map<String, CanteenCuisineDefinition> cuisines) {
+        synchronized (WRITE_LOCK) {
+            Snapshot prev = active;
+            active = new Snapshot(REVISION_SEQ.incrementAndGet(),
+                    prev.profiles(), prev.trades(), prev.commissions(),
+                    prev.briefings(), prev.starterPacks(), prev.engineeringNodes(),
+                    prev.engineeringNodesLoaded(), cuisines, prev.canteenIngredients());
+        }
+    }
+
+    public static void replaceCanteenIngredients(Map<ResourceLocation, CanteenIngredientDefinition> ingredients) {
+        synchronized (WRITE_LOCK) {
+            Snapshot prev = active;
+            active = new Snapshot(REVISION_SEQ.incrementAndGet(),
+                    prev.profiles(), prev.trades(), prev.commissions(),
+                    prev.briefings(), prev.starterPacks(), prev.engineeringNodes(),
+                    prev.engineeringNodesLoaded(), prev.canteenCuisines(), ingredients);
+        }
+    }
+
     public static void applySyncedClientCatalog(
             long revision,
             List<NpcProfileDefinition> profiles,
@@ -124,7 +146,9 @@ public final class NpcCatalog {
             List<NpcCommissionDefinition> commissions,
             List<NpcBriefingDefinition> briefings,
             List<StarterPackDefinition> starterPacks,
-            List<EngineeringNodeDefinition> engineeringNodes) {
+            List<EngineeringNodeDefinition> engineeringNodes,
+            List<CanteenCuisineDefinition> canteenCuisines,
+            List<CanteenIngredientDefinition> canteenIngredients) {
         synchronized (WRITE_LOCK) {
             Map<ResourceLocation, NpcProfileDefinition> pMap = new LinkedHashMap<>();
             for (var p : profiles) pMap.put(p.id(), p);
@@ -138,19 +162,14 @@ public final class NpcCatalog {
             for (var s : starterPacks) sMap.put(s.id(), s);
             Map<ResourceLocation, EngineeringNodeDefinition> eMap = new LinkedHashMap<>();
             for (var node : engineeringNodes) eMap.put(node.id(), node);
-            active = new Snapshot(revision, pMap, tMap, cMap, bMap, sMap, active.villagerPools(), eMap, true);
+            Map<String, CanteenCuisineDefinition> cuMap = new LinkedHashMap<>();
+            for (var cu : canteenCuisines) cuMap.put(cu.id(), cu);
+            Map<ResourceLocation, CanteenIngredientDefinition> inMap = new LinkedHashMap<>();
+            for (var in : canteenIngredients) inMap.put(in.itemId(), in);
+            active = new Snapshot(revision, pMap, tMap, cMap, bMap, sMap, eMap, true, cuMap, inMap);
         }
     }
 
-    public static void replaceEngineeringNodes(Map<ResourceLocation, EngineeringNodeDefinition> engineeringNodes) {
-        synchronized (WRITE_LOCK) {
-            Snapshot prev = active;
-            active = new Snapshot(REVISION_SEQ.incrementAndGet(), prev.profiles(), prev.trades(), prev.commissions(),
-                    prev.briefings(), prev.starterPacks(), prev.villagerPools(), engineeringNodes, true);
-        }
-    }
-
-    // 区分“尚未加载数据包（沿用内置默认）”与“重载后显式为空目录（全部节点休眠，绝不复活内置节点）”。
     public static boolean isEngineeringNodesLoaded() {
         return active.engineeringNodesLoaded();
     }
@@ -200,6 +219,18 @@ public final class NpcCatalog {
         return list;
     }
 
+    public static List<NpcTradeOffer> tradesForProfileAndCurrency(
+            ResourceLocation profileId, NpcTradeOffer.CurrencyType currency) {
+        List<NpcTradeOffer> list = new ArrayList<>();
+        for (var offer : active.trades().values()) {
+            if (offer.npcProfile().equals(profileId) && offer.currencyType() == currency) {
+                list.add(offer);
+            }
+        }
+        list.sort(Comparator.comparingInt(NpcTradeOffer::sortOrder).thenComparing(o -> o.id().toString()));
+        return list;
+    }
+
     public static Optional<NpcCommissionDefinition> commission(ResourceLocation id) {
         return Optional.ofNullable(active.commissions().get(id));
     }
@@ -237,23 +268,48 @@ public final class NpcCatalog {
         return active.starterPacks().values().stream().findFirst();
     }
 
-    public static List<VillagerTradePoolDefinition> villagerPoolsFor(ResourceLocation professionId) {
-        List<VillagerTradePoolDefinition> list = new ArrayList<>();
-        for (var pool : active.villagerPools().values()) {
-            if (pool.professionId().equals(professionId)) {
-                list.add(pool);
-            }
-        }
-        list.sort(Comparator.comparing(VillagerTradePoolDefinition::variantId));
-        return list;
+    public static List<CanteenCuisineDefinition> canteenCuisines() {
+        return active.canteenCuisines().values().stream()
+                .sorted(Comparator.comparingInt(CanteenCuisineDefinition::sortOrder)
+                        .thenComparing(CanteenCuisineDefinition::id))
+                .toList();
     }
 
-    public static Optional<VillagerTradePoolDefinition> villagerPool(ResourceLocation professionId, String variantId) {
-        for (var pool : active.villagerPools().values()) {
-            if (pool.professionId().equals(professionId) && pool.variantId().equals(variantId)) {
-                return Optional.of(pool);
+    public static Optional<CanteenCuisineDefinition> canteenCuisine(String cuisineId) {
+        if (cuisineId == null || cuisineId.isBlank()) return Optional.empty();
+        return Optional.ofNullable(active.canteenCuisines().get(cuisineId));
+    }
+
+    public static Optional<CanteenCuisineDefinition> findCuisineForDish(ResourceLocation dishId) {
+        if (dishId == null) return Optional.empty();
+        for (var cuisine : active.canteenCuisines().values()) {
+            for (var dish : cuisine.dishes()) {
+                if (dish.id().equals(dishId)) return Optional.of(cuisine);
             }
         }
         return Optional.empty();
+    }
+
+    public static Optional<CanteenCuisineDefinition.Dish> findCanteenDish(ResourceLocation dishId) {
+        if (dishId == null) return Optional.empty();
+        for (var cuisine : active.canteenCuisines().values()) {
+            for (var dish : cuisine.dishes()) {
+                if (dish.id().equals(dishId)) return Optional.of(dish);
+            }
+        }
+        return Optional.empty();
+    }
+
+    public static List<CanteenIngredientDefinition> canteenIngredients() {
+        return active.canteenIngredients().values().stream()
+                .sorted(Comparator.comparingInt(CanteenIngredientDefinition::categoryOrder)
+                        .thenComparingInt(CanteenIngredientDefinition::supplyPoints)
+                        .thenComparing(i -> i.itemId().toString()))
+                .toList();
+    }
+
+    public static Optional<CanteenIngredientDefinition> canteenIngredient(ResourceLocation itemId) {
+        if (itemId == null) return Optional.empty();
+        return Optional.ofNullable(active.canteenIngredients().get(itemId));
     }
 }

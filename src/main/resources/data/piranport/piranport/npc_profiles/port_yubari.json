@@ -1,16 +1,10 @@
 {
   "display_name_key": "entity.piranport.port_yubari",
   "anchor_block": "piranport:engineering_bureau",
-  "model": "piranport:geo/npc/port_yubari.geo.json",
+  "model": "piranport:geo/npc/port_humanoid_slim.geo.json",
   "texture": "piranport:textures/entity/npc/port_yubari.png",
   "animation": "piranport:animations/abyssal/naval_humanoid.animation.json",
   "greeting_stages": [
-    {
-      "id": "stage_has_archive",
-      "priority": 400,
-      "text_key": "npc.piranport.yubari.greeting.has_archive",
-      "require_item": "piranport:abyssal_combat_archive"
-    },
     {
       "id": "stage_has_blueprint",
       "priority": 300,

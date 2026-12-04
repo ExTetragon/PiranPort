@@ -1,0 +1,220 @@
+package com.lex0v0.piranport.content.menu;
+
+import com.lex0v0.piranport.content.blockentity.AbstractPortNpcAnchorBlockEntity;
+import com.lex0v0.piranport.content.blockentity.AdmiraltyBlockEntity;
+import com.lex0v0.piranport.content.blockentity.HarborCanteenBlockEntity;
+import com.lex0v0.piranport.content.harbor.HarborRegistrySavedData;
+import com.lex0v0.piranport.content.item.AdmiraltyTerminalItem;
+import com.lex0v0.piranport.domain.npc.HarborFacilityType;
+import com.lex0v0.piranport.network.NpcNetworking;
+import java.util.Objects;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+
+// 港区四大设施（提督府/商店/工程局/餐厅，含 0.3.8 学院扩展）共享容器基类：统一零强载远程校验、本地提督府跳转距离绑定与底部 3×9+1×9 背包。
+public abstract class AbstractHarborFacilityMenu extends AbstractContainerMenu {
+    public static final int GUI_WIDTH = 384;
+    public static final int GUI_HEIGHT = 236;
+    public static final int INV_X = 111;
+    public static final int INV_Y = 152;
+    public static final int HOTBAR_Y = 210;
+
+    protected final HarborFacilityType facilityType;
+    protected final BlockPos anchorPos;
+    protected final @Nullable BlockPos admiraltyPos;
+    protected final boolean remoteMode;
+    protected final Player viewer;
+
+    private int lastSyncedCooldownSec = -1;
+    private boolean lastSyncedAlive = false;
+    private @Nullable UUID lastSyncedNpcUuid = null;
+    private @Nullable ResourceLocation lastSyncedSecretary = null;
+    private @Nullable String lastSyncedCuisine = null;
+    private int lastSyncedFacilitiesMask = -1;
+
+    protected record OpenData(BlockPos anchorPos, @Nullable BlockPos admiraltyPos, boolean remoteMode) {}
+
+    protected static OpenData readOpenData(FriendlyByteBuf buf) {
+        BlockPos anchor = buf.readBlockPos();
+        boolean hasAdm = buf.readBoolean();
+        BlockPos adm = hasAdm ? buf.readBlockPos() : null;
+        boolean remote = buf.readBoolean();
+        return new OpenData(anchor, adm, remote);
+    }
+
+    public static void writeOpenData(
+            FriendlyByteBuf buf, BlockPos anchorPos, @Nullable BlockPos admiraltyPos, boolean remoteMode) {
+        buf.writeBlockPos(anchorPos);
+        buf.writeBoolean(admiraltyPos != null);
+        if (admiraltyPos != null) {
+            buf.writeBlockPos(admiraltyPos);
+        }
+        buf.writeBoolean(remoteMode);
+    }
+
+    protected AbstractHarborFacilityMenu(
+            MenuType<?> menuType,
+            int containerId,
+            Inventory playerInventory,
+            HarborFacilityType facilityType,
+            BlockPos anchorPos,
+            @Nullable BlockPos admiraltyPos,
+            boolean remoteMode) {
+        super(menuType, containerId);
+        this.facilityType = facilityType;
+        this.anchorPos = anchorPos.immutable();
+        this.admiraltyPos = admiraltyPos == null ? null : admiraltyPos.immutable();
+        this.remoteMode = remoteMode;
+        this.viewer = playerInventory.player;
+
+        for (int row = 0; row < 3; row++) {
+            for (int col = 0; col < 9; col++) {
+                this.addSlot(new Slot(playerInventory, col + row * 9 + 9, INV_X + col * 18, INV_Y + row * 18));
+            }
+        }
+        for (int col = 0; col < 9; col++) {
+            this.addSlot(new Slot(playerInventory, col, INV_X + col * 18, HOTBAR_Y));
+        }
+    }
+
+    public HarborFacilityType facilityType() { return facilityType; }
+    public BlockPos anchorPos() { return anchorPos; }
+    public @Nullable BlockPos admiraltyPos() { return admiraltyPos; }
+    public boolean remoteMode() { return remoteMode; }
+
+    private static @Nullable net.minecraft.world.level.block.entity.BlockEntity getLoadedBlockEntity(Level level, BlockPos pos) {
+        if (level == null || pos == null) return null;
+        if (level instanceof ServerLevel sl) {
+            var chunk = sl.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
+            return chunk != null ? chunk.getBlockEntity(pos) : null;
+        }
+        return level.isLoaded(pos) ? level.getBlockEntity(pos) : null;
+    }
+
+    @Override
+    public void broadcastChanges() {
+        super.broadcastChanges();
+        if (!(viewer instanceof ServerPlayer sp) || !(sp.level() instanceof ServerLevel sl)) {
+            return;
+        }
+        boolean dirty = false;
+        AbstractPortNpcAnchorBlockEntity syncAnchor = null;
+
+        // 本地与远程共用零强载 SavedData 掩码/秘书舰轮询，确保多人实时建拆港区设施时已打开的提督府总览立即刷新。
+        if (admiraltyPos != null && sl.dimension() == Level.OVERWORLD) {
+            var recOpt = HarborRegistrySavedData.findRecord(sl, admiraltyPos);
+            int mask = recOpt.map(HarborRegistrySavedData.HarborRecord::facilitiesMask).orElse(0);
+            ResourceLocation regSec = recOpt.map(HarborRegistrySavedData.HarborRecord::secretaryShipId).orElse(null);
+            if (mask != lastSyncedFacilitiesMask || (remoteMode && !Objects.equals(regSec, lastSyncedSecretary))) {
+                lastSyncedFacilitiesMask = mask;
+                if (remoteMode) {
+                    lastSyncedSecretary = regSec;
+                }
+                dirty = true;
+            }
+        }
+
+        if (!remoteMode && getLoadedBlockEntity(sl, anchorPos) instanceof AbstractPortNpcAnchorBlockEntity be
+                && be.facilityType() == facilityType) {
+            syncAnchor = be;
+            int cdSec = be.remainingCooldownSeconds(sl);
+            var npc = be.getManagedNpc();
+            boolean alive = npc != null;
+            UUID uuid = npc != null ? npc.getUUID() : null;
+            ResourceLocation sec = be instanceof AdmiraltyBlockEntity adm ? adm.secretaryShipId() : null;
+            String cui = be instanceof HarborCanteenBlockEntity can ? can.activeCuisineId() : null;
+            if (cdSec != lastSyncedCooldownSec || alive != lastSyncedAlive
+                    || !Objects.equals(uuid, lastSyncedNpcUuid)
+                    || !Objects.equals(sec, lastSyncedSecretary)
+                    || !Objects.equals(cui, lastSyncedCuisine)) {
+                lastSyncedCooldownSec = cdSec;
+                lastSyncedAlive = alive;
+                lastSyncedNpcUuid = uuid;
+                lastSyncedSecretary = sec;
+                lastSyncedCuisine = cui;
+                dirty = true;
+            }
+        }
+        if (dirty) {
+            NpcNetworking.syncLedgerTo(sp, syncAnchor);
+        }
+    }
+
+    @Override
+    public ItemStack quickMoveStack(Player player, int index) {
+        if (index < 0 || index >= slots.size()) {
+            return ItemStack.EMPTY;
+        }
+        Slot slot = slots.get(index);
+        if (!slot.hasItem()) {
+            return ItemStack.EMPTY;
+        }
+        ItemStack stack = slot.getItem();
+        ItemStack copy = stack.copy();
+        if (index < 27) {
+            if (!moveItemStackTo(stack, 27, 36, false)) {
+                return ItemStack.EMPTY;
+            }
+        } else if (!moveItemStackTo(stack, 0, 27, false)) {
+            return ItemStack.EMPTY;
+        }
+        if (stack.isEmpty()) {
+            slot.set(ItemStack.EMPTY);
+        } else {
+            slot.setChanged();
+        }
+        return copy;
+    }
+
+    @Override
+    public boolean stillValid(Player player) {
+        if (player == null || !player.isAlive() || player.isSpectator()) {
+            return false;
+        }
+        if (remoteMode) {
+            if (admiraltyPos == null || player.level().dimension() != Level.OVERWORLD) {
+                return false;
+            }
+            if (!AdmiraltyTerminalItem.hasBindingTo(player, admiraltyPos)) {
+                return false;
+            }
+            if (player.level() instanceof ServerLevel sl) {
+                return HarborRegistrySavedData.findRecord(sl, admiraltyPos)
+                        .map(rec -> facilityType.isPresentIn(rec.facilitiesMask()))
+                        .orElse(false);
+            }
+            return true;
+        }
+
+        // 本地模式：近距离直接面对目标锚点，或站在主世界提督府旁经中枢一站式跳转均可保持会话有效（ServerLevel 走 getChunkNow 绝不强载）。
+        if (player.distanceToSqr(Vec3.atCenterOf(anchorPos)) <= 64.0D
+                && getLoadedBlockEntity(player.level(), anchorPos) instanceof AbstractPortNpcAnchorBlockEntity be
+                && be.facilityType() == facilityType) {
+            return true;
+        }
+        if (admiraltyPos != null
+                && player.distanceToSqr(Vec3.atCenterOf(admiraltyPos)) <= 64.0D
+                && getLoadedBlockEntity(player.level(), admiraltyPos) instanceof AdmiraltyBlockEntity) {
+            if (player.level() instanceof ServerLevel sl) {
+                return HarborRegistrySavedData.findRecord(sl, admiraltyPos)
+                        .map(rec -> facilityType.isPresentIn(rec.facilitiesMask()))
+                        .orElse(false);
+            }
+            return true;
+        }
+        return false;
+    }
+}

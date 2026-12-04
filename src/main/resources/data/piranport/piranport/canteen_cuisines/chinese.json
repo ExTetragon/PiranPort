@@ -1,0 +1,20 @@
+{
+  "id": "chinese",
+  "title_key": "canteen.piranport.cuisine.chinese",
+  "chef_name_key": "ship.piranport.yat_sen",
+  "chef_ship_id": "piranport:yat_sen",
+  "skin_texture": "piranport:textures/entity/npc/ships/yat_sen.png",
+  "greeting_key": "npc.piranport.canteen.greeting.chinese",
+  "sort_order": 10,
+  "dishes": [
+    { "id": "piranport:dish_latiao", "item": "piranport:latiao", "tier": 1, "cost_points": 2, "count": 2, "sort_order": 10 },
+    { "id": "piranport:dish_sweet_tofu_pudding", "item": "piranport:sweet_tofu_pudding", "tier": 1, "cost_points": 2, "count": 2, "sort_order": 20 },
+    { "id": "piranport:dish_savory_tofu_pudding", "item": "piranport:savory_tofu_pudding", "tier": 1, "cost_points": 2, "count": 2, "sort_order": 30 },
+    { "id": "piranport:dish_tofu_with_salted_egg", "item": "piranport:tofu_with_salted_egg", "tier": 1, "cost_points": 2, "count": 2, "sort_order": 40 },
+    { "id": "piranport:dish_tangyuan", "item": "piranport:tangyuan", "tier": 2, "cost_points": 5, "count": 2, "sort_order": 50 },
+    { "id": "piranport:dish_deluxe_baozi", "item": "piranport:deluxe_baozi", "tier": 2, "cost_points": 5, "count": 2, "sort_order": 60 },
+    { "id": "piranport:dish_mapo_tofu", "item": "piranport:mapo_tofu", "tier": 3, "cost_points": 10, "count": 2, "sort_order": 70 },
+    { "id": "piranport:dish_assorted_char_siu_fried_rice", "item": "piranport:assorted_char_siu_fried_rice", "tier": 3, "cost_points": 10, "count": 2, "sort_order": 80 },
+    { "id": "piranport:dish_dongpo_pork", "item": "piranport:dongpo_pork", "tier": 3, "cost_points": 10, "count": 1, "sort_order": 90 }
+  ]
+}

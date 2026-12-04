@@ -17,7 +17,7 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
 
-// 玩家全局港务权益账本（死亡完整保留，跨港/拆台/重招绝不丢失或重置冷却）。
+// 玩家全局港务权益账本（死亡完整保留，跨港/拆台/重招绝不丢失；包含商店限购、委托、简报、工程局等级与餐厅储备点/营业经验）。
 public final class PlayerNpcLedgerData {
     public static final int DAILY_SLOT_COUNT = 3;
     public static final int WEEKLY_SLOT_COUNT = 2;
@@ -60,7 +60,10 @@ public final class PlayerNpcLedgerData {
             ResourceLocation.CODEC.listOf().optionalFieldOf("unlocked_briefings", List.of())
                     .forGetter(d -> List.copyOf(d.unlockedBriefings)),
             Codec.unboundedMap(ResourceLocation.CODEC, Codec.INT).optionalFieldOf("engineering_levels", Map.of())
-                    .forGetter(d -> d.engineeringLevels)
+                    .forGetter(d -> d.engineeringLevels),
+            Codec.INT.optionalFieldOf("canteen_supply_points", 0).forGetter(PlayerNpcLedgerData::canteenSupplyPoints),
+            Codec.unboundedMap(Codec.STRING, Codec.INT).optionalFieldOf("canteen_cuisine_xp", Map.of())
+                    .forGetter(d -> d.canteenCuisineXp)
     ).apply(instance, PlayerNpcLedgerData::fromCodec));
 
     private boolean starterPackGranted;
@@ -75,6 +78,8 @@ public final class PlayerNpcLedgerData {
     private int totalCommissionsCompleted;
     private final Set<ResourceLocation> unlockedBriefings = new LinkedHashSet<>();
     private final Map<ResourceLocation, Integer> engineeringLevels = new LinkedHashMap<>();
+    private int canteenSupplyPoints;
+    private final Map<String, Integer> canteenCuisineXp = new LinkedHashMap<>();
 
     public static PlayerNpcLedgerData empty() {
         return new PlayerNpcLedgerData();
@@ -92,7 +97,9 @@ public final class PlayerNpcLedgerData {
             List<CommissionSlotState> weeklyCommissions,
             int totalCommissionsCompleted,
             List<ResourceLocation> unlockedBriefings,
-            Map<ResourceLocation, Integer> engineeringLevels) {
+            Map<ResourceLocation, Integer> engineeringLevels,
+            int canteenSupplyPoints,
+            Map<String, Integer> canteenCuisineXp) {
         PlayerNpcLedgerData data = new PlayerNpcLedgerData();
         data.starterPackGranted = starterPackGranted;
         data.lifetimeCounts.putAll(lifetimeCounts);
@@ -107,9 +114,13 @@ public final class PlayerNpcLedgerData {
         data.unlockedBriefings.addAll(unlockedBriefings);
         if (engineeringLevels != null) {
             engineeringLevels.forEach((k, v) -> {
-                if (k != null && v != null && v > 0) {
-                    data.engineeringLevels.put(k, v);
-                }
+                if (k != null && v != null && v > 0) data.engineeringLevels.put(k, v);
+            });
+        }
+        data.canteenSupplyPoints = Math.max(0, canteenSupplyPoints);
+        if (canteenCuisineXp != null) {
+            canteenCuisineXp.forEach((k, v) -> {
+                if (k != null && !k.isBlank() && v != null && v > 0) data.canteenCuisineXp.put(k, v);
             });
         }
         return data;
@@ -117,18 +128,11 @@ public final class PlayerNpcLedgerData {
 
     public PlayerNpcLedgerData copy() {
         return fromCodec(
-                starterPackGranted,
-                lifetimeCounts,
-                List.copyOf(claimedExclusiveGroups),
-                activeDailyCycleIndex,
-                dailyTradeCounts,
-                List.copyOf(dailyCommissions),
-                activeWeeklyCycleIndex,
-                weeklyTradeCounts,
-                List.copyOf(weeklyCommissions),
-                totalCommissionsCompleted,
-                List.copyOf(unlockedBriefings),
-                engineeringLevels);
+                starterPackGranted, lifetimeCounts, List.copyOf(claimedExclusiveGroups),
+                activeDailyCycleIndex, dailyTradeCounts, List.copyOf(dailyCommissions),
+                activeWeeklyCycleIndex, weeklyTradeCounts, List.copyOf(weeklyCommissions),
+                totalCommissionsCompleted, List.copyOf(unlockedBriefings), engineeringLevels,
+                canteenSupplyPoints, canteenCuisineXp);
     }
 
     public boolean starterPackGranted() { return starterPackGranted; }
@@ -145,6 +149,30 @@ public final class PlayerNpcLedgerData {
     public int totalCommissionsCompleted() { return totalCommissionsCompleted; }
     public Set<ResourceLocation> unlockedBriefings() { return Set.copyOf(unlockedBriefings); }
     public Map<ResourceLocation, Integer> engineeringLevels() { return Map.copyOf(engineeringLevels); }
+    public int canteenSupplyPoints() { return canteenSupplyPoints; }
+    public Map<String, Integer> canteenCuisineXp() { return Map.copyOf(canteenCuisineXp); }
+
+    public void addCanteenSupplyPoints(int delta) {
+        if (delta <= 0) return;
+        canteenSupplyPoints = (int) Math.min(Integer.MAX_VALUE, (long) canteenSupplyPoints + delta);
+    }
+
+    public boolean consumeCanteenSupplyPoints(int cost) {
+        if (cost <= 0 || canteenSupplyPoints < cost) return false;
+        canteenSupplyPoints -= cost;
+        return true;
+    }
+
+    public int canteenCuisineXp(String cuisineId) {
+        if (cuisineId == null || cuisineId.isBlank()) return 0;
+        return Math.max(0, canteenCuisineXp.getOrDefault(cuisineId, 0));
+    }
+
+    public void addCanteenCuisineXp(String cuisineId, int delta) {
+        if (cuisineId == null || cuisineId.isBlank() || delta <= 0) return;
+        int current = canteenCuisineXp(cuisineId);
+        canteenCuisineXp.put(cuisineId, (int) Math.min(Integer.MAX_VALUE, (long) current + delta));
+    }
 
     public int engineeringLevel(ResourceLocation nodeId) {
         if (nodeId == null) return 0;
@@ -183,7 +211,7 @@ public final class PlayerNpcLedgerData {
         }
     }
 
-    // 同步日常与周常双周期：周期变更或首次为空时按世界种子+玩家 UUID 确定性抽取。
+    // 同步日常与周常双周期：严格将日/周限购清空与 cycleIdx 变更绑定，与委托列表为空解耦（彻底堵住空委托数据包无限重置限购漏洞）。
     public boolean ensureCyclesRefreshed(
             long worldSeed,
             UUID playerUuid,
@@ -193,37 +221,51 @@ public final class PlayerNpcLedgerData {
             ResourceLocation profileId) {
         boolean changed = false;
         long dailyIdx = NpcLedgerMath.cycleIndex(worldDayTime, dailyDays);
-        if (dailyIdx != activeDailyCycleIndex || dailyCommissions.isEmpty()) {
+        boolean dailyCycleChanged = dailyIdx != activeDailyCycleIndex;
+        if (dailyCycleChanged) {
             activeDailyCycleIndex = dailyIdx;
             dailyTradeCounts.clear();
             dailyCommissions.clear();
+            changed = true;
+        }
+        if (dailyCycleChanged || dailyCommissions.isEmpty()) {
             List<NpcCommissionDefinition> rolled = NpcLedgerMath.rollCommissions(
                     worldSeed, playerUuid, NpcCommissionDefinition.CycleType.DAILY, dailyIdx,
                     NpcCatalog.commissionsForProfile(profileId, NpcCommissionDefinition.CycleType.DAILY),
                     DAILY_SLOT_COUNT);
-            for (var def : rolled) {
-                dailyCommissions.add(new CommissionSlotState(def.id(), 0, false));
+            if (!rolled.isEmpty()) {
+                dailyCommissions.clear();
+                for (var def : rolled) {
+                    dailyCommissions.add(new CommissionSlotState(def.id(), 0, false));
+                }
+                changed = true;
             }
-            changed = true;
         }
+
         long weeklyIdx = NpcLedgerMath.cycleIndex(worldDayTime, weeklyDays);
-        if (weeklyIdx != activeWeeklyCycleIndex || weeklyCommissions.isEmpty()) {
+        boolean weeklyCycleChanged = weeklyIdx != activeWeeklyCycleIndex;
+        if (weeklyCycleChanged) {
             activeWeeklyCycleIndex = weeklyIdx;
             weeklyTradeCounts.clear();
             weeklyCommissions.clear();
+            changed = true;
+        }
+        if (weeklyCycleChanged || weeklyCommissions.isEmpty()) {
             List<NpcCommissionDefinition> rolled = NpcLedgerMath.rollCommissions(
                     worldSeed, playerUuid, NpcCommissionDefinition.CycleType.WEEKLY, weeklyIdx,
                     NpcCatalog.commissionsForProfile(profileId, NpcCommissionDefinition.CycleType.WEEKLY),
                     WEEKLY_SLOT_COUNT);
-            for (var def : rolled) {
-                weeklyCommissions.add(new CommissionSlotState(def.id(), 0, false));
+            if (!rolled.isEmpty()) {
+                weeklyCommissions.clear();
+                for (var def : rolled) {
+                    weeklyCommissions.add(new CommissionSlotState(def.id(), 0, false));
+                }
+                changed = true;
             }
-            changed = true;
         }
         return changed;
     }
 
-    // 推进匹配的未领奖委托进度，返回是否有任何条目发生变化。
     public boolean advanceMatchingCommissions(
             java.util.function.Predicate<NpcCommissionDefinition> matcher, int delta) {
         if (delta <= 0) return false;
@@ -281,7 +323,7 @@ public final class PlayerNpcLedgerData {
         return false;
     }
 
-    // 客户端只读快照，供 S2C_PortNpcLedgerSyncPayload 传输与界面渲染。
+    // 客户端只读快照，供 S2C_PortNpcLedgerSyncPayload 传输与全部港区界面渲染。
     public record Snapshot(
             boolean starterPackGranted,
             Map<ResourceLocation, Integer> lifetimeCounts,
@@ -299,29 +341,40 @@ public final class PlayerNpcLedgerData {
             UUID npcInstanceUuid,
             long catalogRevision,
             Map<ResourceLocation, Integer> engineeringLevels,
-            ResourceLocation anchorProfileId) {
+            ResourceLocation anchorProfileId,
+            int canteenSupplyPoints,
+            Map<String, Integer> canteenCuisineXp,
+            HarborHubSnapshot harbor) {
 
         public Snapshot {
             engineeringLevels = engineeringLevels == null ? Map.of() : Map.copyOf(engineeringLevels);
-            anchorProfileId = anchorProfileId == null ? NpcCatalog.ELLA_PROFILE_ID : anchorProfileId;
+            anchorProfileId = anchorProfileId == null ? NpcCatalog.ADMIRALTY_PROFILE_ID : anchorProfileId;
+            canteenSupplyPoints = Math.max(0, canteenSupplyPoints);
+            canteenCuisineXp = canteenCuisineXp == null ? Map.of() : Map.copyOf(canteenCuisineXp);
+            harbor = harbor == null ? HarborHubSnapshot.EMPTY : harbor;
         }
 
         public static final Snapshot EMPTY = new Snapshot(
                 false, Map.of(), Set.of(), 0L, Map.of(), List.of(),
                 0L, Map.of(), List.of(), 0, Set.of(), 0, false, new UUID(0L, 0L), 1L,
-                Map.of(), NpcCatalog.ELLA_PROFILE_ID);
+                Map.of(), NpcCatalog.ADMIRALTY_PROFILE_ID, 0, Map.of(), HarborHubSnapshot.EMPTY);
 
         public int engineeringLevel(ResourceLocation nodeId) {
             return nodeId == null ? 0 : Math.max(0, engineeringLevels.getOrDefault(nodeId, 0));
         }
+
+        public int cuisineXp(String cuisineId) {
+            return (cuisineId == null || cuisineId.isBlank()) ? 0 : Math.max(0, canteenCuisineXp.getOrDefault(cuisineId, 0));
+        }
     }
 
     public Snapshot toSnapshot(int anchorCooldownSeconds, boolean npcAlive, UUID npcInstanceUuid, long catalogRevision) {
-        return toSnapshot(anchorCooldownSeconds, npcAlive, npcInstanceUuid, catalogRevision, NpcCatalog.ELLA_PROFILE_ID);
+        return toSnapshot(anchorCooldownSeconds, npcAlive, npcInstanceUuid, catalogRevision,
+                NpcCatalog.ADMIRALTY_PROFILE_ID, HarborHubSnapshot.EMPTY);
     }
 
     public Snapshot toSnapshot(int anchorCooldownSeconds, boolean npcAlive, UUID npcInstanceUuid,
-                               long catalogRevision, ResourceLocation anchorProfileId) {
+                               long catalogRevision, ResourceLocation anchorProfileId, HarborHubSnapshot harbor) {
         return new Snapshot(
                 starterPackGranted,
                 lifetimeCounts(),
@@ -339,6 +392,9 @@ public final class PlayerNpcLedgerData {
                 npcInstanceUuid == null ? new UUID(0L, 0L) : npcInstanceUuid,
                 catalogRevision,
                 engineeringLevels(),
-                anchorProfileId);
+                anchorProfileId,
+                canteenSupplyPoints,
+                canteenCuisineXp(),
+                harbor);
     }
 }

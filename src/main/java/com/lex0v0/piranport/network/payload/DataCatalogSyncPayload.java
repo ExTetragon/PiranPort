@@ -19,6 +19,8 @@ import com.lex0v0.piranport.domain.equipment.GunClass;
 import com.lex0v0.piranport.domain.equipment.MissileRole;
 import com.lex0v0.piranport.domain.equipment.MissileSpec;
 import com.lex0v0.piranport.domain.equipment.TorpedoUse;
+import com.lex0v0.piranport.domain.npc.CanteenCuisineDefinition;
+import com.lex0v0.piranport.domain.npc.CanteenIngredientDefinition;
 import com.lex0v0.piranport.domain.npc.EngineeringBranch;
 import com.lex0v0.piranport.domain.npc.EngineeringNodeDefinition;
 import com.lex0v0.piranport.domain.npc.NpcBriefingDefinition;
@@ -63,7 +65,9 @@ public record DataCatalogSyncPayload(
         List<NpcCommissionDefinition> npcCommissions,
         List<NpcBriefingDefinition> npcBriefings,
         List<StarterPackDefinition> starterPacks,
-        List<EngineeringNodeDefinition> engineeringNodes) implements CustomPacketPayload {
+        List<EngineeringNodeDefinition> engineeringNodes,
+        List<CanteenCuisineDefinition> canteenCuisines,
+        List<CanteenIngredientDefinition> canteenIngredients) implements CustomPacketPayload {
 
     public static final int MAX_LIST_SIZE = 8192;
     public static final int MAX_STRING_LENGTH = 256;
@@ -88,6 +92,8 @@ public record DataCatalogSyncPayload(
         npcBriefings = npcBriefings == null ? List.of() : List.copyOf(npcBriefings);
         starterPacks = starterPacks == null ? List.of() : List.copyOf(starterPacks);
         engineeringNodes = engineeringNodes == null ? List.of() : List.copyOf(engineeringNodes);
+        canteenCuisines = canteenCuisines == null ? List.of() : List.copyOf(canteenCuisines);
+        canteenIngredients = canteenIngredients == null ? List.of() : List.copyOf(canteenIngredients);
     }
 
     private static int readCount(RegistryFriendlyByteBuf buf, String field) {
@@ -122,7 +128,9 @@ public record DataCatalogSyncPayload(
                 List.copyOf(npc.commissions().values()),
                 List.copyOf(npc.briefings().values()),
                 List.copyOf(npc.starterPacks().values()),
-                List.copyOf(npc.engineeringNodes().values()));
+                List.copyOf(npc.engineeringNodes().values()),
+                List.copyOf(npc.canteenCuisines().values()),
+                List.copyOf(npc.canteenIngredients().values()));
     }
 
     public void applyToLocalCatalogs() {
@@ -134,7 +142,8 @@ public record DataCatalogSyncPayload(
         AbyssalShipSpecCatalog.replaceAll(abyssalShips);
         RiggingFitExceptions.replaceAll(fitExceptions);
         NpcCatalog.applySyncedClientCatalog(npcCatalogRevision, npcProfiles, npcTrades,
-                npcCommissions, npcBriefings, starterPacks, engineeringNodes);
+                npcCommissions, npcBriefings, starterPacks, engineeringNodes,
+                canteenCuisines, canteenIngredients);
     }
 
     @Override
@@ -192,8 +201,11 @@ public record DataCatalogSyncPayload(
         List<NpcBriefingDefinition> npcBriefings = decodeNpcBriefings(buf);
         List<StarterPackDefinition> starterPacks = decodeStarterPacks(buf);
         List<EngineeringNodeDefinition> engineeringNodes = decodeEngineeringNodes(buf);
+        List<CanteenCuisineDefinition> canteenCuisines = decodeCanteenCuisines(buf);
+        List<CanteenIngredientDefinition> canteenIngredients = decodeCanteenIngredients(buf);
         return new DataCatalogSyncPayload(ships, equipment, weapons, aircraft, mounts, abyssalShips, fitExceptions,
-                npcRev, npcProfiles, npcTrades, npcCommissions, npcBriefings, starterPacks, engineeringNodes);
+                npcRev, npcProfiles, npcTrades, npcCommissions, npcBriefings, starterPacks, engineeringNodes,
+                canteenCuisines, canteenIngredients);
     }
 
     private static void encodeShip(RegistryFriendlyByteBuf buf, ShipDefinition ship) {
@@ -564,6 +576,7 @@ public record DataCatalogSyncPayload(
             buf.writeResourceLocation(t.npcProfile());
             writeUtf(buf, t.category());
             writeUtf(buf, t.titleKey());
+            buf.writeEnum(t.currencyType());
             buf.writeVarInt(t.costTrophy());
             buf.writeEnum(t.rewardType());
             buf.writeResourceLocation(t.rewardTarget());
@@ -605,6 +618,7 @@ public record DataCatalogSyncPayload(
             for (var st : b.autoUnlockStructures()) buf.writeResourceLocation(st);
             writeStringList(buf, b.sectionKeys());
             buf.writeVarInt(b.sortOrder());
+            buf.writeVarInt(b.unlockCostTrophy());
         }
         buf.writeVarInt(p.starterPacks.size());
         for (var sp : p.starterPacks) {
@@ -651,6 +665,31 @@ public record DataCatalogSyncPayload(
                 for (double v : eff.getValue()) buf.writeDouble(v);
             }
         }
+        buf.writeVarInt(p.canteenCuisines.size());
+        for (var cuisine : p.canteenCuisines) {
+            writeUtf(buf, cuisine.id());
+            writeUtf(buf, cuisine.titleKey());
+            writeUtf(buf, cuisine.chefNameKey());
+            buf.writeResourceLocation(cuisine.chefShipId());
+            buf.writeResourceLocation(cuisine.skinTexture());
+            writeUtf(buf, cuisine.greetingKey());
+            buf.writeVarInt(cuisine.sortOrder());
+            buf.writeVarInt(cuisine.dishes().size());
+            for (var d : cuisine.dishes()) {
+                buf.writeResourceLocation(d.id());
+                buf.writeResourceLocation(d.itemId());
+                buf.writeVarInt(d.tier());
+                buf.writeVarInt(d.costPoints());
+                buf.writeVarInt(d.count());
+                buf.writeVarInt(d.sortOrder());
+            }
+        }
+        buf.writeVarInt(p.canteenIngredients.size());
+        for (var ing : p.canteenIngredients) {
+            buf.writeResourceLocation(ing.itemId());
+            buf.writeVarInt(ing.supplyPoints());
+            buf.writeVarInt(ing.categoryOrder());
+        }
     }
 
     private static List<NpcProfileDefinition> decodeNpcProfiles(RegistryFriendlyByteBuf buf) {
@@ -689,6 +728,7 @@ public record DataCatalogSyncPayload(
             ResourceLocation profile = buf.readResourceLocation();
             String cat = readUtf(buf);
             String title = readUtf(buf);
+            NpcTradeOffer.CurrencyType currency = buf.readEnum(NpcTradeOffer.CurrencyType.class);
             int cost = buf.readVarInt();
             NpcTradeOffer.RewardType rt = buf.readEnum(NpcTradeOffer.RewardType.class);
             ResourceLocation target = buf.readResourceLocation();
@@ -706,7 +746,7 @@ public record DataCatalogSyncPayload(
             for (int j = 0; j < ecn; j++) {
                 extraCosts.add(new NpcTradeOffer.ItemCost(buf.readResourceLocation(), buf.readVarInt()));
             }
-            list.add(new NpcTradeOffer(id, profile, cat, title, cost, rt, target, count, permits, lt, lc, ex, minComm, sort, extraCosts));
+            list.add(new NpcTradeOffer(id, profile, cat, title, currency, cost, rt, target, count, permits, lt, lc, ex, minComm, sort, extraCosts));
         }
         return List.copyOf(list);
     }
@@ -744,7 +784,8 @@ public record DataCatalogSyncPayload(
             for (int j = 0; j < sn; j++) structs.add(buf.readResourceLocation());
             List<String> sections = readStringList(buf);
             int sort = buf.readVarInt();
-            list.add(new NpcBriefingDefinition(id, profile, title, structs, sections, sort));
+            int unlockCost = buf.readVarInt();
+            list.add(new NpcBriefingDefinition(id, profile, title, structs, sections, sort, unlockCost));
         }
         return List.copyOf(list);
     }
@@ -807,6 +848,45 @@ public record DataCatalogSyncPayload(
             }
             list.add(new EngineeringNodeDefinition(id, branch, slotIndex, titleKey, descKey,
                     maxLevel, costs, prereqs, minTotal, effects));
+        }
+        return List.copyOf(list);
+    }
+
+    private static List<CanteenCuisineDefinition> decodeCanteenCuisines(RegistryFriendlyByteBuf buf) {
+        int n = readCount(buf, "canteen_cuisines");
+        List<CanteenCuisineDefinition> list = new ArrayList<>(n);
+        for (int i = 0; i < n; i++) {
+            String id = readUtf(buf);
+            String titleKey = readUtf(buf);
+            String chefNameKey = readUtf(buf);
+            ResourceLocation chefShipId = buf.readResourceLocation();
+            ResourceLocation skinTex = buf.readResourceLocation();
+            String greetingKey = readUtf(buf);
+            int sortOrder = buf.readVarInt();
+            int dn = readCount(buf, "canteen_dishes");
+            List<CanteenCuisineDefinition.Dish> dishes = new ArrayList<>(dn);
+            for (int j = 0; j < dn; j++) {
+                dishes.add(new CanteenCuisineDefinition.Dish(
+                        buf.readResourceLocation(),
+                        buf.readResourceLocation(),
+                        buf.readVarInt(),
+                        buf.readVarInt(),
+                        buf.readVarInt(),
+                        buf.readVarInt()));
+            }
+            list.add(new CanteenCuisineDefinition(id, titleKey, chefNameKey, chefShipId, skinTex, greetingKey, sortOrder, dishes));
+        }
+        return List.copyOf(list);
+    }
+
+    private static List<CanteenIngredientDefinition> decodeCanteenIngredients(RegistryFriendlyByteBuf buf) {
+        int n = readCount(buf, "canteen_ingredients");
+        List<CanteenIngredientDefinition> list = new ArrayList<>(n);
+        for (int i = 0; i < n; i++) {
+            list.add(new CanteenIngredientDefinition(
+                    buf.readResourceLocation(),
+                    buf.readVarInt(),
+                    buf.readVarInt()));
         }
         return List.copyOf(list);
     }

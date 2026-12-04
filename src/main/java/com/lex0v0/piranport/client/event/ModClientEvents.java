@@ -141,6 +141,10 @@ public final class ModClientEvents {
                 com.lex0v0.piranport.client.render.npc.PortNpcRenderer::new);
         event.registerEntityRenderer(ModEntityTypes.PORT_YUBARI.get(),
                 com.lex0v0.piranport.client.render.npc.PortNpcRenderer::new);
+        event.registerEntityRenderer(ModEntityTypes.PORT_SECRETARY.get(),
+                com.lex0v0.piranport.client.render.npc.PortNpcRenderer::new);
+        event.registerEntityRenderer(ModEntityTypes.PORT_CANTEEN_CHEF.get(),
+                com.lex0v0.piranport.client.render.npc.PortNpcRenderer::new);
     }
 
     @SubscribeEvent
@@ -183,8 +187,10 @@ public final class ModClientEvents {
         event.register(ModMenus.AMMUNITION_FACTORY.get(), com.lex0v0.piranport.client.gui.screen.AmmunitionFactoryScreen::new);
         event.register(ModMenus.RIGGING.get(), RiggingScreen::new);
         event.register(ModMenus.TARGET_BEACON.get(), TargetBeaconScreen::new);
-        event.register(ModMenus.PORT_NPC.get(), com.lex0v0.piranport.client.gui.screen.PortNpcScreen::new);
+        event.register(ModMenus.ADMIRALTY.get(), com.lex0v0.piranport.client.gui.screen.AdmiraltyScreen::new);
+        event.register(ModMenus.HARBOR_SHOP.get(), com.lex0v0.piranport.client.gui.screen.HarborShopScreen::new);
         event.register(ModMenus.ENGINEERING_BUREAU.get(), com.lex0v0.piranport.client.gui.screen.EngineeringBureauScreen::new);
+        event.register(ModMenus.HARBOR_CANTEEN.get(), com.lex0v0.piranport.client.gui.screen.HarborCanteenScreen::new);
         event.register(ModMenus.STARTER_SHIP_PACK.get(), com.lex0v0.piranport.client.gui.screen.StarterShipPackScreen::new);
     }
 

@@ -173,10 +173,6 @@ public final class StarterShipPackItem extends Item {
     }
 
     public static void giveOrDrop(Player player, ItemStack stack) {
-        if (player == null || stack == null || stack.isEmpty()) return;
-        ItemStack copy = stack.copy();
-        if (!player.getInventory().add(copy) && !copy.isEmpty()) {
-            player.drop(copy, false);
-        }
+        com.lex0v0.piranport.util.InventoryUtil.giveOrDrop(player, stack);
     }
 }

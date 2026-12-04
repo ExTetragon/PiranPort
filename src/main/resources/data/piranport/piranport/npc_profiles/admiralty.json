@@ -1,0 +1,38 @@
+{
+  "display_name_key": "entity.piranport.port_secretary",
+  "anchor_block": "piranport:admiralty",
+  "model": "piranport:geo/npc/port_humanoid_slim.geo.json",
+  "texture": "piranport:textures/entity/npc/ships/lexington_cv2.png",
+  "animation": "piranport:animations/abyssal/naval_humanoid.animation.json",
+  "greeting_stages": [
+    {
+      "id": "stage_key_ready",
+      "priority": 500,
+      "text_key": "npc.piranport.admiralty.greeting.key_ready",
+      "require_item": "piranport:abyssal_tuning_key"
+    },
+    {
+      "id": "stage_has_shard",
+      "priority": 400,
+      "text_key": "npc.piranport.admiralty.greeting.has_shard",
+      "require_item": "piranport:chaotic_will_shard"
+    },
+    {
+      "id": "stage_has_resonance",
+      "priority": 300,
+      "text_key": "npc.piranport.admiralty.greeting.has_resonance",
+      "require_item": "piranport:abyssal_resonance_core"
+    },
+    {
+      "id": "stage_has_core",
+      "priority": 200,
+      "text_key": "npc.piranport.admiralty.greeting.has_core",
+      "require_has_core": true
+    },
+    {
+      "id": "stage_no_core",
+      "priority": 100,
+      "text_key": "npc.piranport.admiralty.greeting.no_core"
+    }
+  ]
+}

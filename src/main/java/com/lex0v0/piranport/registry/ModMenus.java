@@ -19,8 +19,10 @@ public final class ModMenus {
     public static final DeferredHolder<MenuType<?>, MenuType<com.lex0v0.piranport.content.menu.AmmunitionFactoryMenu>> AMMUNITION_FACTORY = MENUS.register("ammunition_factory", () -> IMenuTypeExtension.create(com.lex0v0.piranport.content.menu.AmmunitionFactoryMenu::new));
     public static final DeferredHolder<MenuType<?>, MenuType<RiggingMenu>> RIGGING = MENUS.register("rigging", () -> new MenuType<>(RiggingMenu::clientMenu, FeatureFlags.VANILLA_SET));
     public static final DeferredHolder<MenuType<?>, MenuType<com.lex0v0.piranport.content.menu.TargetBeaconMenu>> TARGET_BEACON = MENUS.register("target_beacon", () -> IMenuTypeExtension.create(com.lex0v0.piranport.content.menu.TargetBeaconMenu::new));
-    public static final DeferredHolder<MenuType<?>, MenuType<com.lex0v0.piranport.content.menu.PortNpcMenu>> PORT_NPC = MENUS.register("port_npc", () -> IMenuTypeExtension.create(com.lex0v0.piranport.content.menu.PortNpcMenu::new));
+    public static final DeferredHolder<MenuType<?>, MenuType<com.lex0v0.piranport.content.menu.AdmiraltyMenu>> ADMIRALTY = MENUS.register("admiralty", () -> IMenuTypeExtension.create(com.lex0v0.piranport.content.menu.AdmiraltyMenu::new));
+    public static final DeferredHolder<MenuType<?>, MenuType<com.lex0v0.piranport.content.menu.HarborShopMenu>> HARBOR_SHOP = MENUS.register("harbor_shop", () -> IMenuTypeExtension.create(com.lex0v0.piranport.content.menu.HarborShopMenu::new));
     public static final DeferredHolder<MenuType<?>, MenuType<com.lex0v0.piranport.content.menu.EngineeringBureauMenu>> ENGINEERING_BUREAU = MENUS.register("engineering_bureau", () -> IMenuTypeExtension.create(com.lex0v0.piranport.content.menu.EngineeringBureauMenu::new));
+    public static final DeferredHolder<MenuType<?>, MenuType<com.lex0v0.piranport.content.menu.HarborCanteenMenu>> HARBOR_CANTEEN = MENUS.register("harbor_canteen", () -> IMenuTypeExtension.create(com.lex0v0.piranport.content.menu.HarborCanteenMenu::new));
     public static final DeferredHolder<MenuType<?>, MenuType<com.lex0v0.piranport.content.menu.StarterShipPackMenu>> STARTER_SHIP_PACK = MENUS.register("starter_ship_pack", () -> IMenuTypeExtension.create(com.lex0v0.piranport.content.menu.StarterShipPackMenu::new));
     private ModMenus() {}
     public static void register(IEventBus bus) { MENUS.register(bus); }

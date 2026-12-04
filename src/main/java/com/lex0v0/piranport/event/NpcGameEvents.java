@@ -4,7 +4,6 @@ import com.lex0v0.piranport.Config;
 import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.content.entity.abyssal.AerialTargetDummyEntity;
 import com.lex0v0.piranport.content.entity.abyssal.NavalTargetDummyEntity;
-import com.lex0v0.piranport.content.item.StarterShipPackItem;
 import com.lex0v0.piranport.content.worldgen.structure.AbyssalSpawnGuard;
 import com.lex0v0.piranport.domain.npc.NpcBriefingDefinition;
 import com.lex0v0.piranport.domain.npc.NpcCatalog;
@@ -12,8 +11,8 @@ import com.lex0v0.piranport.domain.npc.NpcCommissionDefinition;
 import com.lex0v0.piranport.network.NpcNetworking;
 import com.lex0v0.piranport.registry.ModAttachments;
 import com.lex0v0.piranport.registry.ModItems;
-import com.lex0v0.piranport.registry.ModVillagers;
 import com.lex0v0.piranport.rigging.npc.PlayerNpcLedgerData;
+import com.lex0v0.piranport.util.InventoryUtil;
 import java.util.Set;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -25,26 +24,17 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.npc.Villager;
-import net.minecraft.world.entity.npc.VillagerProfession;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
-import net.neoforged.neoforge.event.tick.EntityTickEvent;
-import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
-import net.neoforged.neoforge.event.village.VillagerTradesEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
-// Game 总线 NPC 事件：首登初始舰礼包、村民交易与退职菜系清空、击杀/防空/制造委托推进、零强载遗迹简报自动解锁。
+// Game 总线港区 NPC 事件：首登初始舰礼包、击杀/防空/制造委托推进、零强载遗迹简报自动解锁。
 @EventBusSubscriber(modid = PiranPort.MODID)
 public final class NpcGameEvents {
     private NpcGameEvents() {}
-
-    @SubscribeEvent
-    public static void onVillagerTrades(VillagerTradesEvent event) {
-        ModVillagers.onVillagerTrades(event);
-    }
 
     @SubscribeEvent
     public static void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
@@ -54,29 +44,14 @@ public final class NpcGameEvents {
         PlayerNpcLedgerData ledger = sp.getData(ModAttachments.PLAYER_NPC_LEDGER);
         if (Config.GIVE_STARTER_SHIP_PACK.get() && !ledger.starterPackGranted()) {
             ledger.markStarterPackGranted();
-            StarterShipPackItem.giveOrDrop(sp, new ItemStack(ModItems.STARTER_SHIP_PACK.get()));
+            InventoryUtil.giveOrDrop(sp, new ItemStack(ModItems.STARTER_SHIP_PACK.get()));
             sp.displayClientMessage(Component.translatable("message.piranport.starter_pack.granted"), false);
         }
         ledger.ensureCyclesRefreshed(
                 sl.getSeed(), sp.getUUID(), sl.getDayTime(),
                 Config.NPC_DAILY_CYCLE_DAYS.get(), Config.NPC_WEEKLY_CYCLE_DAYS.get(),
-                NpcCatalog.ELLA_PROFILE_ID);
+                NpcCatalog.ADMIRALTY_PROFILE_ID);
         NpcNetworking.syncLedgerTo(sp, null);
-    }
-
-    // 村民未成交退职（NONE 且 xp==0）时清空菜系变种，允许玩家重拆海军锅重选菜系；一旦成交永久锁定。
-    @SubscribeEvent
-    public static void onEntityTick(EntityTickEvent.Post event) {
-        Entity ent = event.getEntity();
-        if (ent.level().isClientSide || ent.tickCount % 40 != 0) return;
-        if (ent instanceof Villager villager
-                && villager.getVillagerData().getProfession() == VillagerProfession.NONE
-                && villager.getVillagerXp() == 0) {
-            String variant = villager.getData(ModAttachments.VILLAGER_VARIANT);
-            if (variant != null && !variant.isBlank()) {
-                villager.setData(ModAttachments.VILLAGER_VARIANT, "");
-            }
-        }
     }
 
     @SubscribeEvent
@@ -95,7 +70,7 @@ public final class NpcGameEvents {
         ledger.ensureCyclesRefreshed(
                 sl.getSeed(), sp.getUUID(), sl.getDayTime(),
                 Config.NPC_DAILY_CYCLE_DAYS.get(), Config.NPC_WEEKLY_CYCLE_DAYS.get(),
-                NpcCatalog.ELLA_PROFILE_ID);
+                NpcCatalog.ADMIRALTY_PROFILE_ID);
 
         ResourceLocation victimId = BuiltInRegistries.ENTITY_TYPE.getKey(victim.getType());
         boolean changed = ledger.advanceMatchingCommissions(def -> {
@@ -113,28 +88,26 @@ public final class NpcGameEvents {
         }
     }
 
-    // 供 NavalAircraftEntity 在玩家击落敌方深海舰载机时回调。
     public static void recordHostileAircraftKill(ServerPlayer player) {
         if (player == null || !(player.level() instanceof ServerLevel sl)) return;
         PlayerNpcLedgerData ledger = player.getData(ModAttachments.PLAYER_NPC_LEDGER);
         ledger.ensureCyclesRefreshed(
                 sl.getSeed(), player.getUUID(), sl.getDayTime(),
                 Config.NPC_DAILY_CYCLE_DAYS.get(), Config.NPC_WEEKLY_CYCLE_DAYS.get(),
-                NpcCatalog.ELLA_PROFILE_ID);
+                NpcCatalog.ADMIRALTY_PROFILE_ID);
         if (ledger.advanceMatchingCommissions(
                 def -> def.objectiveType() == NpcCommissionDefinition.ObjectiveType.KILL_HOSTILE_AIRCRAFT, 1)) {
             NpcNetworking.syncLedgerTo(player, null);
         }
     }
 
-    // 供船坞与开发工厂开工时回调，推进军工整备日常（不破坏机器无主共享模型）。
     public static void recordManufacturingAction(ServerPlayer player) {
         if (player == null || !(player.level() instanceof ServerLevel sl)) return;
         PlayerNpcLedgerData ledger = player.getData(ModAttachments.PLAYER_NPC_LEDGER);
         ledger.ensureCyclesRefreshed(
                 sl.getSeed(), player.getUUID(), sl.getDayTime(),
                 Config.NPC_DAILY_CYCLE_DAYS.get(), Config.NPC_WEEKLY_CYCLE_DAYS.get(),
-                NpcCatalog.ELLA_PROFILE_ID);
+                NpcCatalog.ADMIRALTY_PROFILE_ID);
         if (ledger.advanceMatchingCommissions(
                 def -> def.objectiveType() == NpcCommissionDefinition.ObjectiveType.CRAFT_SHIPYARD_OR_FACTORY, 1)) {
             NpcNetworking.syncLedgerTo(player, null);

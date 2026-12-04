@@ -1,38 +1,26 @@
 {
   "display_name_key": "entity.piranport.port_ella",
-  "anchor_block": "piranport:harbor_liaison_desk",
-  "model": "piranport:geo/npc/port_ella.geo.json",
+  "anchor_block": "piranport:harbor_shop",
+  "model": "piranport:geo/npc/port_humanoid_slim.geo.json",
   "texture": "piranport:textures/entity/npc/port_ella.png",
   "animation": "piranport:animations/abyssal/naval_humanoid.animation.json",
   "greeting_stages": [
     {
-      "id": "stage_key_ready",
-      "priority": 500,
-      "text_key": "npc.piranport.ella.greeting.key_ready",
-      "require_item": "piranport:abyssal_tuning_key"
-    },
-    {
-      "id": "stage_has_shard",
-      "priority": 400,
-      "text_key": "npc.piranport.ella.greeting.has_shard",
-      "require_item": "piranport:chaotic_will_shard"
-    },
-    {
-      "id": "stage_has_resonance",
+      "id": "stage_veteran",
       "priority": 300,
-      "text_key": "npc.piranport.ella.greeting.has_resonance",
-      "require_item": "piranport:abyssal_resonance_core"
+      "text_key": "npc.piranport.ella.shop.veteran",
+      "min_commissions": 5
     },
     {
-      "id": "stage_has_core",
+      "id": "stage_has_trophy",
       "priority": 200,
-      "text_key": "npc.piranport.ella.greeting.has_core",
-      "require_has_core": true
+      "text_key": "npc.piranport.ella.shop.has_trophy",
+      "require_item": "piranport:naval_trophy"
     },
     {
-      "id": "stage_no_core",
+      "id": "stage_default",
       "priority": 100,
-      "text_key": "npc.piranport.ella.greeting.no_core"
+      "text_key": "npc.piranport.ella.shop.default"
     }
   ]
 }

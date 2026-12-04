@@ -65,6 +65,7 @@ public final class NpcTradeDataLoader extends SimpleJsonResourceReloadListener {
                 : defaultProfile;
         String category = GsonHelper.getAsString(obj, "category", "general");
         String titleKey = GsonHelper.getAsString(obj, "title_key", "");
+        NpcTradeOffer.CurrencyType currencyType = NpcTradeOffer.CurrencyType.parse(GsonHelper.getAsString(obj, "currency_type", "TROPHY"));
         int costTrophy = GsonHelper.getAsInt(obj, "cost_trophy", 0);
         List<NpcTradeOffer.ItemCost> extraCosts = new ArrayList<>();
         if (obj.has("extra_costs")) {
@@ -96,7 +97,7 @@ public final class NpcTradeDataLoader extends SimpleJsonResourceReloadListener {
         int minComm = GsonHelper.getAsInt(obj, "min_commissions_completed", 0);
         int sortOrder = GsonHelper.getAsInt(obj, "sort_order", 100);
         return new NpcTradeOffer(
-                id, profile, category, titleKey, costTrophy,
+                id, profile, category, titleKey, currencyType, costTrophy,
                 rewardType, rewardTarget, rewardCount, permits,
                 limitType, limitCount, exclusiveGroup, minComm, sortOrder, extraCosts);
     }

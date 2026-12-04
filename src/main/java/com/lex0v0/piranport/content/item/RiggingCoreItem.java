@@ -1,13 +1,18 @@
 package com.lex0v0.piranport.content.item;
 
 import com.lex0v0.piranport.Config;
+import com.lex0v0.piranport.content.block.AdmiraltyBlock;
+import com.lex0v0.piranport.content.blockentity.AdmiraltyBlockEntity;
 import com.lex0v0.piranport.content.item.rigging.RiggingCoreRules;
 import com.lex0v0.piranport.content.menu.RiggingMenu;
 import java.util.List;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
@@ -16,12 +21,40 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 
 // 核心物品的默认名称、简洁说明、配置门控右键开窗及身份无关的掉落物保护。
 public final class RiggingCoreItem extends Item {
     public static final int NAME_COLOR = 0x6699FF;
     public RiggingCoreItem(Properties properties) { super(properties); }
+
+    @Override
+    public InteractionResult useOn(UseOnContext context) {
+        Player player = context.getPlayer();
+        if (player == null || !player.isShiftKeyDown()) {
+            return InteractionResult.PASS;
+        }
+        Level level = context.getLevel();
+        BlockPos pos = context.getClickedPos();
+        if (!(level.getBlockState(pos).getBlock() instanceof AdmiraltyBlock)) {
+            return InteractionResult.PASS;
+        }
+        if (!level.isClientSide && level instanceof ServerLevel sl && player instanceof ServerPlayer sp) {
+            ItemStack stack = context.getItemInHand();
+            var defOpt = RiggingCoreRules.definition(stack);
+            if (RiggingCoreRules.status(stack) != RiggingCoreRules.IdentityStatus.VALID || defOpt.isEmpty()) {
+                sp.displayClientMessage(Component.translatable("message.piranport.admiralty.invalid_core"), true);
+                return InteractionResult.FAIL;
+            }
+            if (sl.getBlockEntity(pos) instanceof AdmiraltyBlockEntity be) {
+                be.appointSecretary(sl, defOpt.get().id(), sp);
+                return InteractionResult.CONSUME;
+            }
+            return InteractionResult.FAIL;
+        }
+        return InteractionResult.sidedSuccess(level.isClientSide);
+    }
     @Override public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
         if (!Config.ALLOW_CORE_RIGHT_CLICK_OPEN.get() || player.isShiftKeyDown() || !player.isAlive() || player.isSpectator()) {

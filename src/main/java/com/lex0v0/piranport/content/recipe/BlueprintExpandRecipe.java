@@ -15,10 +15,12 @@ import net.minecraft.world.item.crafting.CustomRecipe;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.level.Level;
 
-// 按固定布局复制图纸并保留组件，实际扣料交给原版合成流程。
+// 0.3.7 锻造模板式防绝版蓝图复刻：固定 3×3（2 钢锭 + 2 铝锭 + 3 纸 + 1 蓝染料 + 1 原蓝图 → 2 张同许可蓝图）。
 public final class BlueprintExpandRecipe extends CustomRecipe {
     public static final TagKey<Item> PAPERS = TagKey.create(Registries.ITEM, ResourceLocation.parse("c:papers"));
     public static final TagKey<Item> BLUE_DYES = TagKey.create(Registries.ITEM, ResourceLocation.parse("c:dyes/blue"));
+    public static final TagKey<Item> STEEL_INGOTS = TagKey.create(Registries.ITEM, ResourceLocation.parse("c:ingots/steel"));
+    public static final TagKey<Item> ALUMINUM_INGOTS = TagKey.create(Registries.ITEM, ResourceLocation.parse("c:ingots/aluminum"));
 
     public BlueprintExpandRecipe(CraftingBookCategory category) { super(category); }
 
@@ -26,7 +28,18 @@ public final class BlueprintExpandRecipe extends CustomRecipe {
         if (input.width() != 3 || input.height() != 3) return false;
         for (int i = 0; i < 9; i++) {
             ItemStack stack = input.getItem(i);
-            if (i == 4 ? !BlueprintRules.isValid(stack) : stack.isEmpty() || !stack.is(i == 1 ? BLUE_DYES : PAPERS)) return false;
+            if (i == 4) {
+                if (!BlueprintRules.isValid(stack)) return false;
+                continue;
+            }
+            if (stack.isEmpty()) return false;
+            TagKey<Item> required = switch (i) {
+                case 0, 8 -> STEEL_INGOTS;
+                case 2, 6 -> ALUMINUM_INGOTS;
+                case 1 -> BLUE_DYES;
+                default -> PAPERS;
+            };
+            if (!stack.is(required)) return false;
         }
         return true;
     }
@@ -36,7 +49,7 @@ public final class BlueprintExpandRecipe extends CustomRecipe {
 
     @Override
     public ItemStack assemble(CraftingInput input, HolderLookup.Provider registries) {
-        return validLayout(input) ? input.getItem(4).copyWithCount(8) : ItemStack.EMPTY;
+        return validLayout(input) ? input.getItem(4).copyWithCount(2) : ItemStack.EMPTY;
     }
 
     @Override

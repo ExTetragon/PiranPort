@@ -62,7 +62,6 @@ public class PiranPort {
         ModSounds.register(modEventBus);
         ModItemPredicates.register(modEventBus);
         ModCreativeTabs.register(modEventBus);
-        com.lex0v0.piranport.registry.ModVillagers.register(modEventBus);
 
         modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
 

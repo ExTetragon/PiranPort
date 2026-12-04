@@ -199,6 +199,25 @@ public final class ModEntityTypes {
                     .updateInterval(2)
                     .build("piranport:port_yubari"));
 
+    // 4.1.3 提督府秘书舰身份投影与港区餐厅五菜系舰娘主厨派生不落盘实体
+    public static final DeferredHolder<EntityType<?>, EntityType<com.lex0v0.piranport.content.entity.npc.PortSecretaryEntity>> PORT_SECRETARY = ENTITIES.register(
+            "port_secretary",
+            () -> EntityType.Builder.of(com.lex0v0.piranport.content.entity.npc.PortSecretaryEntity::new, MobCategory.MISC)
+                    .sized(1.0F, 1.95F)
+                    .eyeHeight(1.62F)
+                    .clientTrackingRange(10)
+                    .updateInterval(2)
+                    .build("piranport:port_secretary"));
+
+    public static final DeferredHolder<EntityType<?>, EntityType<com.lex0v0.piranport.content.entity.npc.PortCanteenChefEntity>> PORT_CANTEEN_CHEF = ENTITIES.register(
+            "port_canteen_chef",
+            () -> EntityType.Builder.of(com.lex0v0.piranport.content.entity.npc.PortCanteenChefEntity::new, MobCategory.MISC)
+                    .sized(1.0F, 1.95F)
+                    .eyeHeight(1.62F)
+                    .clientTrackingRange(10)
+                    .updateInterval(2)
+                    .build("piranport:port_canteen_chef"));
+
     private ModEntityTypes() {}
 
     public static void register(IEventBus bus) {

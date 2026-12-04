@@ -1,6 +1,9 @@
 package com.lex0v0.piranport.content.entity.npc;
 
+import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.content.blockentity.AbstractPortNpcAnchorBlockEntity;
+import com.lex0v0.piranport.domain.npc.NpcCatalog;
+import com.lex0v0.piranport.domain.npc.NpcProfileDefinition;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -24,8 +27,15 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 
-// 通用港区独立 NPC 基类（纯通用层零 GeckoLib 依赖，遵守 R7；派生不落盘、防推搡但保留完整沙盒可击杀物理）。
+// 通用港区独立 NPC 基类（纯通用层零 GeckoLib 依赖，遵守 R7；提供皮肤与共享模型钩子，派生不落盘、防推搡但保留完整沙盒可击杀物理）。
 public abstract class AbstractPortNpcEntity extends PathfinderMob {
+    public static final ResourceLocation SHARED_SLIM_GEO =
+            ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "geo/npc/port_humanoid_slim.geo.json");
+    public static final ResourceLocation DEFAULT_ANIM =
+            ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "animations/abyssal/naval_humanoid.animation.json");
+    public static final ResourceLocation DEFAULT_SKIN =
+            ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "textures/entity/npc/port_ella.png");
+
     private static final EntityDataAccessor<String> DATA_PROFILE_ID =
             SynchedEntityData.defineId(AbstractPortNpcEntity.class, EntityDataSerializers.STRING);
 
@@ -62,6 +72,19 @@ public abstract class AbstractPortNpcEntity extends PathfinderMob {
         }
     }
 
+    // 渲染皮肤纹理钩子：常驻 NPC 走 Profile 定义，秘书舰/餐厅主厨动态覆写为对应舰娘皮肤。
+    public ResourceLocation skinTextureLocation() {
+        return NpcCatalog.profile(profileId()).map(NpcProfileDefinition::texture).orElse(DEFAULT_SKIN);
+    }
+
+    public ResourceLocation geoModelLocation() {
+        return NpcCatalog.profile(profileId()).map(NpcProfileDefinition::model).orElse(SHARED_SLIM_GEO);
+    }
+
+    public ResourceLocation animationLocation() {
+        return NpcCatalog.profile(profileId()).map(NpcProfileDefinition::animation).orElse(DEFAULT_ANIM);
+    }
+
     public @Nullable BlockPos anchorPos() {
         return anchorPos;
     }
@@ -77,7 +100,6 @@ public abstract class AbstractPortNpcEntity extends PathfinderMob {
         this.goalSelector.addGoal(2, new RandomLookAroundGoal(this));
     }
 
-    // 绝不落盘，避免区块重载/复制产生孤儿或双胞胎；始终由锚点方块实体实时托管。
     @Override
     public boolean shouldBeSaved() {
         return false;
@@ -99,19 +121,13 @@ public abstract class AbstractPortNpcEntity extends PathfinderMob {
     }
 
     @Override
-    protected void doPush(Entity entity) {
-        // 防推搡位移，保持准星与物理碰撞盒完整。
-    }
+    protected void doPush(Entity entity) {}
 
     @Override
-    public void push(double x, double y, double z) {
-        // 拒绝实体挤推；保留原版重力与方块碰撞。
-    }
+    public void push(double x, double y, double z) {}
 
     @Override
-    public void setTarget(@Nullable LivingEntity target) {
-        // 独立非战斗港务员永不写入 ATTACK_TARGET，杜绝被误伤后触发第三方反水。
-    }
+    public void setTarget(@Nullable LivingEntity target) {}
 
     @Override
     public void tick() {

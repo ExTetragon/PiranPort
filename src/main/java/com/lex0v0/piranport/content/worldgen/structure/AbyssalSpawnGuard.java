@@ -80,8 +80,9 @@ public final class AbyssalSpawnGuard {
         for (int dx = -CHUNK_SCAN_RADIUS; dx <= CHUNK_SCAN_RADIUS; dx++) {
             for (int dz = -CHUNK_SCAN_RADIUS; dz <= CHUNK_SCAN_RADIUS; dz++) {
                 int cx = centerChunkX + dx, cz = centerChunkZ + dz;
-                if (!serverLevel.hasChunk(cx, cz)) continue;
-                var starts = serverLevel.getChunk(cx, cz).getAllStarts();
+                var chunk = serverLevel.getChunkSource().getChunkNow(cx, cz);
+                if (chunk == null) continue;
+                var starts = chunk.getAllStarts();
                 if (starts.isEmpty()) continue;
                 for (var entry : starts.entrySet()) {
                     StructureStart start = entry.getValue();
@@ -113,8 +114,9 @@ public final class AbyssalSpawnGuard {
         for (int dx = -CHUNK_SCAN_RADIUS; dx <= CHUNK_SCAN_RADIUS; dx++) {
             for (int dz = -CHUNK_SCAN_RADIUS; dz <= CHUNK_SCAN_RADIUS; dz++) {
                 int cx = centerChunkX + dx, cz = centerChunkZ + dz;
-                if (!serverLevel.hasChunk(cx, cz)) continue;
-                var starts = serverLevel.getChunk(cx, cz).getAllStarts();
+                var chunk = serverLevel.getChunkSource().getChunkNow(cx, cz);
+                if (chunk == null) continue;
+                var starts = chunk.getAllStarts();
                 if (starts.isEmpty()) continue;
                 for (var entry : starts.entrySet()) {
                     StructureStart start = entry.getValue();

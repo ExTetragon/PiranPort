@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "SGS",
+    "ARA",
+    "SKS"
+  ],
+  "key": {
+    "S": { "tag": "c:ingots/steel" },
+    "G": { "item": "minecraft:glass_pane" },
+    "A": { "tag": "c:ingots/aluminum" },
+    "R": { "item": "piranport:abyssal_resonance_core" },
+    "K": { "item": "minecraft:redstone_block" }
+  },
+  "result": {
+    "id": "piranport:admiralty_terminal",
+    "count": 1
+  }
+}

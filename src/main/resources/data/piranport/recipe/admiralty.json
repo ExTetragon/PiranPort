@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "SGS",
+    "PCP",
+    "DSD"
+  ],
+  "key": {
+    "S": { "tag": "c:ingots/steel" },
+    "G": { "item": "minecraft:glass_pane" },
+    "P": { "tag": "minecraft:planks" },
+    "C": { "item": "minecraft:compass" },
+    "D": { "item": "minecraft:deepslate_bricks" }
+  },
+  "result": {
+    "id": "piranport:admiralty",
+    "count": 1
+  }
+}

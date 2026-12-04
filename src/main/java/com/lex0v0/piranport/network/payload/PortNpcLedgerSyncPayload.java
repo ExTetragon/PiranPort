@@ -1,6 +1,7 @@
 package com.lex0v0.piranport.network.payload;
 
 import com.lex0v0.piranport.PiranPort;
+import com.lex0v0.piranport.rigging.npc.HarborHubSnapshot;
 import com.lex0v0.piranport.rigging.npc.PlayerNpcLedgerData;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -9,13 +10,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 
-// 服务端 → 客户端：按需同步当前玩家的港务权益账本快照与锚点冷却/实例 UUID（绝不每 tick 轮询）。
+// 服务端 → 客户端：按需同步当前玩家的港务权益账本、餐厅储备点/营业等级与当前港区会话快照。
 public record PortNpcLedgerSyncPayload(PlayerNpcLedgerData.Snapshot snapshot) implements CustomPacketPayload {
     public static final int MAX_MAP_ENTRIES = 1024;
     public static final int MAX_STRING_SET = 256;
@@ -49,6 +51,22 @@ public record PortNpcLedgerSyncPayload(PlayerNpcLedgerData.Snapshot snapshot) im
         buf.writeVarLong(s.catalogRevision());
         writeIntMap(buf, s.engineeringLevels());
         buf.writeResourceLocation(s.anchorProfileId());
+        buf.writeVarInt(s.canteenSupplyPoints());
+        buf.writeVarInt(s.canteenCuisineXp().size());
+        for (var e : s.canteenCuisineXp().entrySet()) {
+            buf.writeUtf(e.getKey(), 64);
+            buf.writeVarInt(e.getValue());
+        }
+        HarborHubSnapshot hub = s.harbor();
+        buf.writeBoolean(hub.hasAdmiralty());
+        buf.writeBlockPos(hub.admiraltyPos());
+        buf.writeVarInt(hub.facilitiesMask());
+        buf.writeBoolean(hub.secretaryShipId() != null);
+        if (hub.secretaryShipId() != null) {
+            buf.writeResourceLocation(hub.secretaryShipId());
+        }
+        buf.writeUtf(hub.activeCuisineId(), 64);
+        buf.writeBoolean(hub.remoteMode());
     }
 
     private static PortNpcLedgerSyncPayload decode(FriendlyByteBuf buf) {
@@ -73,11 +91,25 @@ public record PortNpcLedgerSyncPayload(PlayerNpcLedgerData.Snapshot snapshot) im
         long rev = buf.readVarLong();
         Map<ResourceLocation, Integer> engLevels = readIntMap(buf);
         ResourceLocation anchorProfileId = buf.readResourceLocation();
+        int supplyPoints = buf.readVarInt();
+        int cuisineXpCount = readExactBoundedCount(buf, "canteen_cuisine_xp", MAX_STRING_SET);
+        Map<String, Integer> cuisineXp = new LinkedHashMap<>(cuisineXpCount);
+        for (int i = 0; i < cuisineXpCount; i++) {
+            cuisineXp.put(buf.readUtf(64), buf.readVarInt());
+        }
+        boolean hasAdm = buf.readBoolean();
+        BlockPos admPos = buf.readBlockPos();
+        int mask = buf.readVarInt();
+        ResourceLocation secShip = buf.readBoolean() ? buf.readResourceLocation() : null;
+        String activeCuisine = buf.readUtf(64);
+        boolean remote = buf.readBoolean();
+        HarborHubSnapshot hub = new HarborHubSnapshot(hasAdm, admPos, mask, secShip, activeCuisine, remote);
         return new PortNpcLedgerSyncPayload(new PlayerNpcLedgerData.Snapshot(
                 starterGranted, lifetime, groups,
                 dailyIdx, dailyTrades, dailyComm,
                 weeklyIdx, weeklyTrades, weeklyComm,
-                totalComm, briefings, cdSec, npcAlive, npcUuid, rev, engLevels, anchorProfileId));
+                totalComm, briefings, cdSec, npcAlive, npcUuid, rev, engLevels, anchorProfileId,
+                supplyPoints, cuisineXp, hub));
     }
 
     private static int readExactBoundedCount(FriendlyByteBuf buf, String field, int max) {

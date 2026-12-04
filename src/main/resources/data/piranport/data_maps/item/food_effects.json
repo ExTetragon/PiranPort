@@ -2,27 +2,85 @@
   "values": {
     "piranport:borscht": {
       "effects": [
-        {
-          "effect": "minecraft:regeneration",
-          "duration_ticks": 100,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        }
+        { "effect": "minecraft:regeneration", "duration_ticks": 160, "amplifier": 0, "probability": 1.0, "transformed_only": false }
       ],
       "transformed_bonus_heal": 2.0
     },
     "piranport:kvass": {
       "effects": [
-        {
-          "effect": "minecraft:speed",
-          "duration_ticks": 160,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": true
-        }
+        { "effect": "minecraft:speed", "duration_ticks": 200, "amplifier": 0, "probability": 1.0, "transformed_only": true }
       ],
       "dive_restore_ticks": 200
+    },
+    "piranport:dongpo_pork": {
+      "effects": [
+        { "effect": "minecraft:resistance", "duration_ticks": 600, "amplifier": 0, "probability": 1.0, "transformed_only": false }
+      ]
+    },
+    "piranport:assorted_char_siu_fried_rice": {
+      "effects": [
+        { "effect": "minecraft:haste", "duration_ticks": 600, "amplifier": 0, "probability": 1.0, "transformed_only": false }
+      ]
+    },
+    "piranport:mapo_tofu": {
+      "effects": [
+        { "effect": "minecraft:fire_resistance", "duration_ticks": 600, "amplifier": 0, "probability": 1.0, "transformed_only": false }
+      ]
+    },
+    "piranport:tempura_soba_noodles": {
+      "effects": [
+        { "effect": "minecraft:speed", "duration_ticks": 600, "amplifier": 0, "probability": 1.0, "transformed_only": false }
+      ]
+    },
+    "piranport:grilled_fish_miso_soup": {
+      "effects": [
+        { "effect": "minecraft:water_breathing", "duration_ticks": 900, "amplifier": 0, "probability": 1.0, "transformed_only": false }
+      ]
+    },
+    "piranport:naval_curry": {
+      "effects": [
+        { "effect": "minecraft:haste", "duration_ticks": 600, "amplifier": 0, "probability": 1.0, "transformed_only": false }
+      ]
+    },
+    "piranport:triple_american_burger": {
+      "effects": [
+        { "effect": "minecraft:resistance", "duration_ticks": 600, "amplifier": 0, "probability": 1.0, "transformed_only": false }
+      ]
+    },
+    "piranport:plated_royal_naval_salted_beef": {
+      "effects": [
+        { "effect": "minecraft:regeneration", "duration_ticks": 200, "amplifier": 0, "probability": 1.0, "transformed_only": false }
+      ]
+    },
+    "piranport:stargazy_pie": {
+      "effects": [
+        { "effect": "minecraft:water_breathing", "duration_ticks": 900, "amplifier": 0, "probability": 1.0, "transformed_only": false }
+      ]
+    },
+    "piranport:schweinshaxe": {
+      "effects": [
+        { "effect": "minecraft:resistance", "duration_ticks": 600, "amplifier": 0, "probability": 1.0, "transformed_only": false }
+      ]
+    },
+    "piranport:black_forest_gateau": {
+      "effects": [
+        { "effect": "minecraft:speed", "duration_ticks": 600, "amplifier": 0, "probability": 1.0, "transformed_only": false }
+      ]
+    },
+    "piranport:bouillabaisse": {
+      "effects": [
+        { "effect": "minecraft:water_breathing", "duration_ticks": 900, "amplifier": 0, "probability": 1.0, "transformed_only": false }
+      ]
+    },
+    "piranport:salami_pizza": {
+      "effects": [
+        { "effect": "minecraft:haste", "duration_ticks": 600, "amplifier": 0, "probability": 1.0, "transformed_only": false }
+      ]
+    },
+    "piranport:mussolinis_oo": {
+      "effects": [
+        { "effect": "minecraft:fire_resistance", "duration_ticks": 600, "amplifier": 0, "probability": 1.0, "transformed_only": false }
+      ]
     }
   }
 }

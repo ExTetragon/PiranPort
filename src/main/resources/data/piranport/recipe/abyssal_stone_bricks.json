@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "DSD",
+    "DPD",
+    "DSD"
+  ],
+  "key": {
+    "D": { "item": "minecraft:deepslate_bricks" },
+    "S": { "tag": "c:nuggets/steel" },
+    "P": { "item": "minecraft:prismarine_shard" }
+  },
+  "result": {
+    "id": "piranport:abyssal_stone_bricks",
+    "count": 6
+  }
+}

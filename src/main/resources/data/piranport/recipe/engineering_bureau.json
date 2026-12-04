@@ -8,8 +8,8 @@
   ],
   "key": {
     "R": { "item": "minecraft:redstone" },
-    "A": { "item": "piranport:aluminum_ingot" },
-    "S": { "item": "piranport:steel_ingot" },
+    "A": { "tag": "c:ingots/aluminum" },
+    "S": { "tag": "c:ingots/steel" },
     "W": { "item": "minecraft:crafting_table" }
   },
   "result": {

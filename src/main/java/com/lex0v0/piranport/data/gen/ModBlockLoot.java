@@ -85,9 +85,9 @@ public final class ModBlockLoot extends BlockLootSubProvider {
         add(ModBlocks.ABYSSAL_STEEL_DECK_SLAB.get(), this::createSlabItemTable);
         dropSelf(ModBlocks.HAZARD_STRIPE_BLOCK.get());
         dropSelf(ModBlocks.RUSTED_ABYSSAL_STEEL_DECK.get());
-        dropSelf(ModBlocks.NAVAL_POT.get());
-        dropSelf(ModBlocks.HARBOR_DRAFTING_TABLE.get());
-        dropSelf(ModBlocks.HARBOR_LIAISON_DESK.get());
+        dropSelf(ModBlocks.ADMIRALTY.get());
+        dropSelf(ModBlocks.HARBOR_SHOP.get());
+        dropSelf(ModBlocks.HARBOR_CANTEEN.get());
         dropSelf(ModBlocks.ENGINEERING_BUREAU.get());
         add(ModBlocks.FUEL_BARREL.get(), block -> createSingleItemTable(block).apply(
                 CopyComponentsFunction.copyComponents(CopyComponentsFunction.Source.BLOCK_ENTITY)
@@ -146,9 +146,9 @@ public final class ModBlockLoot extends BlockLootSubProvider {
                 ModBlocks.ABYSSAL_STEEL_DECK_SLAB.get(),
                 ModBlocks.HAZARD_STRIPE_BLOCK.get(),
                 ModBlocks.RUSTED_ABYSSAL_STEEL_DECK.get(),
-                ModBlocks.NAVAL_POT.get(),
-                ModBlocks.HARBOR_DRAFTING_TABLE.get(),
-                ModBlocks.HARBOR_LIAISON_DESK.get(),
+                ModBlocks.ADMIRALTY.get(),
+                ModBlocks.HARBOR_SHOP.get(),
+                ModBlocks.HARBOR_CANTEEN.get(),
                 ModBlocks.ENGINEERING_BUREAU.get(),
                 ModBlocks.FUEL_BARREL.get(),
                 ModBlocks.SHIPYARD.get(),

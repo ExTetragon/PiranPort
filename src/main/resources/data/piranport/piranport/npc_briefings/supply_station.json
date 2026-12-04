@@ -1,5 +1,5 @@
 {
-  "npc_profile": "piranport:port_ella",
+  "npc_profile": "piranport:admiralty",
   "title_key": "npc.piranport.briefing.supply_station.title",
   "auto_unlock_structures": [
     "piranport:abyssal_supply_station"
@@ -10,5 +10,6 @@
     "npc.piranport.briefing.supply_station.s3",
     "npc.piranport.briefing.supply_station.s4"
   ],
-  "sort_order": 10
+  "sort_order": 10,
+  "unlock_cost_trophy": 1
 }

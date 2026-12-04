@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "piranport:block/harbor_canteen" },
+    "facing=east":  { "model": "piranport:block/harbor_canteen", "y": 90 },
+    "facing=south": { "model": "piranport:block/harbor_canteen", "y": 180 },
+    "facing=west":  { "model": "piranport:block/harbor_canteen", "y": 270 }
+  }
+}

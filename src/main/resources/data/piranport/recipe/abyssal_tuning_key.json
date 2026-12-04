@@ -7,18 +7,10 @@
     " S "
   ],
   "key": {
-    "S": {
-      "item": "piranport:steel_ingot"
-    },
-    "F": {
-      "item": "piranport:abyssal_portal_fragment"
-    },
-    "R": {
-      "item": "piranport:abyssal_resonance_core"
-    },
-    "W": {
-      "item": "piranport:chaotic_will_shard"
-    }
+    "S": { "tag": "c:ingots/steel" },
+    "F": { "item": "piranport:abyssal_portal_fragment" },
+    "R": { "item": "piranport:abyssal_resonance_core" },
+    "W": { "item": "piranport:chaotic_will_shard" }
   },
   "result": {
     "id": "piranport:abyssal_tuning_key",

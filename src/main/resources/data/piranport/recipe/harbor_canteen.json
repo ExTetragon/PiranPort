@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "SSS",
+    "GFG",
+    "PPP"
+  ],
+  "key": {
+    "S": { "tag": "c:ingots/steel" },
+    "G": { "item": "minecraft:glass_pane" },
+    "F": { "item": "minecraft:smoker" },
+    "P": { "tag": "minecraft:planks" }
+  },
+  "result": {
+    "id": "piranport:harbor_canteen",
+    "count": 1
+  }
+}

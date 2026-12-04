@@ -146,10 +146,11 @@ public final class ModLog {
         var devFactory = server.getRecipeManager().getAllRecipesFor(ModRecipeTypes.DEVELOPMENT_FACTORY.get());
         var ammunition = server.getRecipeManager().getAllRecipesFor(ModRecipeTypes.AMMUNITION_FACTORY.get());
         var npcSnap = com.lex0v0.piranport.domain.npc.NpcCatalog.snapshot();
-        LOGGER.info("配方与标签已加载: shipyardRecipes={}, developmentFactoryRecipes={}, ammunitionFactoryRecipes={}, npcProfiles={}, npcTrades={}, npcCommissions={}, npcBriefings={}, starterPacks={}, villagerPools={}",
+        LOGGER.info("配方与标签已加载: shipyardRecipes={}, developmentFactoryRecipes={}, ammunitionFactoryRecipes={}, npcProfiles={}, npcTrades={}, npcCommissions={}, npcBriefings={}, starterPacks={}, canteenCuisines={}, canteenIngredients={}",
                 shipyard.size(), devFactory.size(), ammunition.size(),
                 npcSnap.profiles().size(), npcSnap.trades().size(), npcSnap.commissions().size(),
-                npcSnap.briefings().size(), npcSnap.starterPacks().size(), npcSnap.villagerPools().size());
+                npcSnap.briefings().size(), npcSnap.starterPacks().size(),
+                npcSnap.canteenCuisines().size(), npcSnap.canteenIngredients().size());
         for (var holder : shipyard) {
             if (!holder.value().knownTarget()) {
                 LOGGER.warn("船坞配方目标不在当前舰船目录中，将无法开工: recipe={}, target={}", holder.id(), holder.value().target());

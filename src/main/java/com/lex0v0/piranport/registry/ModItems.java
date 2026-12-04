@@ -433,16 +433,19 @@ public final class ModItems {
     public static final DeferredItem<BlockItem> RUSTED_ABYSSAL_STEEL_DECK_ITEM =
             ITEMS.registerSimpleBlockItem(ModBlocks.RUSTED_ABYSSAL_STEEL_DECK);
 
-    // 4.1.1 初始舰礼包、双职业工作站与港务联络台物品
+    // 4.1.1/4.1.3 初始舰礼包、港区中枢提督府、提督终端、港区商店与港区餐厅物品
     public static final DeferredItem<com.lex0v0.piranport.content.item.StarterShipPackItem> STARTER_SHIP_PACK =
             ITEMS.register("starter_ship_pack",
                     () -> new com.lex0v0.piranport.content.item.StarterShipPackItem(new Item.Properties().stacksTo(1)));
-    public static final DeferredItem<BlockItem> NAVAL_POT_ITEM =
-            ITEMS.registerSimpleBlockItem(ModBlocks.NAVAL_POT);
-    public static final DeferredItem<BlockItem> HARBOR_DRAFTING_TABLE_ITEM =
-            ITEMS.registerSimpleBlockItem(ModBlocks.HARBOR_DRAFTING_TABLE);
-    public static final DeferredItem<BlockItem> HARBOR_LIAISON_DESK_ITEM =
-            ITEMS.registerSimpleBlockItem(ModBlocks.HARBOR_LIAISON_DESK);
+    public static final DeferredItem<BlockItem> ADMIRALTY_ITEM =
+            ITEMS.registerSimpleBlockItem(ModBlocks.ADMIRALTY);
+    public static final DeferredItem<com.lex0v0.piranport.content.item.AdmiraltyTerminalItem> ADMIRALTY_TERMINAL =
+            ITEMS.register("admiralty_terminal",
+                    () -> new com.lex0v0.piranport.content.item.AdmiraltyTerminalItem(new Item.Properties().stacksTo(1)));
+    public static final DeferredItem<BlockItem> HARBOR_SHOP_ITEM =
+            ITEMS.registerSimpleBlockItem(ModBlocks.HARBOR_SHOP);
+    public static final DeferredItem<BlockItem> HARBOR_CANTEEN_ITEM =
+            ITEMS.registerSimpleBlockItem(ModBlocks.HARBOR_CANTEEN);
 
     // 4.1.2 舾装图纸与夕张工程局工作台物品（0.3.6）
     public static final DeferredItem<com.lex0v0.piranport.content.item.OutfittingBlueprintItem> OUTFITTING_BLUEPRINT =

@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "SLS",
+    "PBP",
+    "DPD"
+  ],
+  "key": {
+    "S": { "tag": "c:ingots/steel" },
+    "L": { "item": "minecraft:lantern" },
+    "P": { "tag": "minecraft:planks" },
+    "B": { "item": "minecraft:barrel" },
+    "D": { "item": "minecraft:deepslate_bricks" }
+  },
+  "result": {
+    "id": "piranport:harbor_shop",
+    "count": 1
+  }
+}

@@ -1,6 +1,7 @@
 package com.lex0v0.piranport.content.block;
 
 import com.lex0v0.piranport.content.blockentity.EngineeringBureauBlockEntity;
+import com.lex0v0.piranport.domain.npc.HarborFacilityType;
 import com.lex0v0.piranport.registry.ModBlockEntities;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
@@ -21,6 +22,11 @@ public final class EngineeringBureauBlock extends AbstractPortNpcAnchorBlock {
 
     public EngineeringBureauBlock(Properties properties) {
         super(properties);
+    }
+
+    @Override
+    public HarborFacilityType facilityType() {
+        return HarborFacilityType.ENGINEERING;
     }
 
     @Override

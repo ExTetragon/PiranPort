@@ -1,0 +1,31 @@
+{
+  "id": "anglo_american",
+  "title_key": "canteen.piranport.cuisine.anglo_american",
+  "chef_name_key": "ship.piranport.lexington_cv2",
+  "chef_ship_id": "piranport:lexington_cv2",
+  "skin_texture": "piranport:textures/entity/npc/ships/lexington_cv2.png",
+  "greeting_key": "npc.piranport.canteen.greeting.anglo_american",
+  "sort_order": 30,
+  "dishes": [
+    { "id": "piranport:dish_royal_naval_salted_beef", "item": "piranport:royal_naval_salted_beef", "tier": 1, "cost_points": 2, "count": 2, "sort_order": 10 },
+    { "id": "piranport:dish_scone", "item": "piranport:scone", "tier": 1, "cost_points": 2, "count": 2, "sort_order": 20 },
+    { "id": "piranport:dish_toast_bread", "item": "piranport:toast_bread", "tier": 1, "cost_points": 2, "count": 2, "sort_order": 30 },
+    { "id": "piranport:dish_navy_baked_beans", "item": "piranport:navy_baked_beans", "tier": 1, "cost_points": 2, "count": 2, "sort_order": 40 },
+    { "id": "piranport:dish_egg_sandwich", "item": "piranport:egg_sandwich", "tier": 1, "cost_points": 2, "count": 2, "sort_order": 50 },
+    { "id": "piranport:dish_hot_dog", "item": "piranport:hot_dog", "tier": 1, "cost_points": 2, "count": 2, "sort_order": 60 },
+    { "id": "piranport:dish_yorkshire_pudding", "item": "piranport:yorkshire_pudding", "tier": 1, "cost_points": 2, "count": 2, "sort_order": 70 },
+    { "id": "piranport:dish_torpedo_juice", "item": "piranport:torpedo_juice", "tier": 1, "cost_points": 2, "count": 2, "sort_order": 80 },
+    { "id": "piranport:dish_bacon_sandwich", "item": "piranport:bacon_sandwich", "tier": 2, "cost_points": 5, "count": 2, "sort_order": 90 },
+    { "id": "piranport:dish_fish_and_chips", "item": "piranport:fish_and_chips", "tier": 2, "cost_points": 5, "count": 2, "sort_order": 100 },
+    { "id": "piranport:dish_black_tea_sandwich", "item": "piranport:black_tea_sandwich", "tier": 2, "cost_points": 5, "count": 2, "sort_order": 110 },
+    { "id": "piranport:dish_black_tea_scone", "item": "piranport:black_tea_scone", "tier": 2, "cost_points": 5, "count": 2, "sort_order": 120 },
+    { "id": "piranport:dish_eggs_benedict", "item": "piranport:eggs_benedict", "tier": 2, "cost_points": 5, "count": 2, "sort_order": 130 },
+    { "id": "piranport:dish_american_burger", "item": "piranport:american_burger", "tier": 2, "cost_points": 5, "count": 2, "sort_order": 140 },
+    { "id": "piranport:dish_apple_pie", "item": "piranport:apple_pie", "tier": 2, "cost_points": 5, "count": 2, "sort_order": 150 },
+    { "id": "piranport:dish_barbecue", "item": "piranport:barbecue", "tier": 2, "cost_points": 5, "count": 2, "sort_order": 160 },
+    { "id": "piranport:dish_double_american_burger", "item": "piranport:double_american_burger", "tier": 2, "cost_points": 5, "count": 2, "sort_order": 170 },
+    { "id": "piranport:dish_stargazy_pie", "item": "piranport:stargazy_pie", "tier": 3, "cost_points": 10, "count": 2, "sort_order": 180 },
+    { "id": "piranport:dish_plated_royal_naval_salted_beef", "item": "piranport:plated_royal_naval_salted_beef", "tier": 3, "cost_points": 10, "count": 2, "sort_order": 190 },
+    { "id": "piranport:dish_triple_american_burger", "item": "piranport:triple_american_burger", "tier": 3, "cost_points": 10, "count": 1, "sort_order": 200 }
+  ]
+}

@@ -1,5 +1,5 @@
 {
-  "npc_profile": "piranport:port_ella",
+  "npc_profile": "piranport:admiralty",
   "title_key": "npc.piranport.briefing.outpost.title",
   "auto_unlock_structures": [
     "piranport:abyssal_outpost",
@@ -11,5 +11,6 @@
     "npc.piranport.briefing.outpost.s3",
     "npc.piranport.briefing.outpost.s4"
   ],
-  "sort_order": 20
+  "sort_order": 20,
+  "unlock_cost_trophy": 2
 }

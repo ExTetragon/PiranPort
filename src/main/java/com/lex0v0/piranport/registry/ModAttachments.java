@@ -3,7 +3,6 @@ package com.lex0v0.piranport.registry;
 import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.rigging.PlayerRiggingData;
 import com.lex0v0.piranport.rigging.npc.PlayerNpcLedgerData;
-import com.mojang.serialization.Codec;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.registries.DeferredHolder;
@@ -27,12 +26,6 @@ public final class ModAttachments {
             ATTACHMENT_TYPES.register("player_npc_ledger", () -> AttachmentType.builder(PlayerNpcLedgerData::empty)
                     .serialize(PlayerNpcLedgerData.CODEC)
                     .copyOnDeath()
-                    .build());
-
-    // 原版村民多菜系变种 ID（港区炊事员锁定 5 大菜系之一）。
-    public static final DeferredHolder<AttachmentType<?>, AttachmentType<String>> VILLAGER_VARIANT =
-            ATTACHMENT_TYPES.register("villager_variant", () -> AttachmentType.builder(() -> "")
-                    .serialize(Codec.STRING)
                     .build());
 
     private ModAttachments() {}

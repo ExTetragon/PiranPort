@@ -1,0 +1,138 @@
+{
+  "npc_profile": "piranport:admiralty",
+  "commissions": [
+    {
+      "id": "piranport:daily_sortie_patrol",
+      "cycle_type": "DAILY",
+      "slot_index": 0,
+      "objective_type": "KILL_ENTITY_TAG",
+      "target": "piranport:abyssal_hostile_ships",
+      "required_count": 3,
+      "reward_trophy": 1,
+      "weight": 10,
+      "title_key": "npc.piranport.commission.daily_sortie_patrol.title",
+      "desc_key": "npc.piranport.commission.daily_sortie_patrol.desc"
+    },
+    {
+      "id": "piranport:daily_commerce_raiding",
+      "cycle_type": "DAILY",
+      "slot_index": 1,
+      "objective_type": "KILL_ENTITY_TYPE",
+      "target": "piranport:abyssal_supply_ship",
+      "required_count": 1,
+      "reward_trophy": 2,
+      "weight": 10,
+      "title_key": "npc.piranport.commission.daily_commerce_raiding.title",
+      "desc_key": "npc.piranport.commission.daily_commerce_raiding.desc"
+    },
+    {
+      "id": "piranport:daily_asw_patrol",
+      "cycle_type": "DAILY",
+      "slot_index": 1,
+      "objective_type": "KILL_ENTITY_TYPE",
+      "target": "piranport:abyssal_submarine",
+      "required_count": 1,
+      "reward_trophy": 2,
+      "weight": 10,
+      "title_key": "npc.piranport.commission.daily_asw_patrol.title",
+      "desc_key": "npc.piranport.commission.daily_asw_patrol.desc"
+    },
+    {
+      "id": "piranport:daily_air_defense",
+      "cycle_type": "DAILY",
+      "slot_index": 1,
+      "objective_type": "KILL_HOSTILE_AIRCRAFT",
+      "target": "piranport:naval_aircraft",
+      "required_count": 2,
+      "reward_trophy": 2,
+      "weight": 10,
+      "title_key": "npc.piranport.commission.daily_air_defense.title",
+      "desc_key": "npc.piranport.commission.daily_air_defense.desc"
+    },
+    {
+      "id": "piranport:daily_arsenal_prep",
+      "cycle_type": "DAILY",
+      "slot_index": 2,
+      "objective_type": "CRAFT_SHIPYARD_OR_FACTORY",
+      "target": "piranport:any",
+      "required_count": 1,
+      "reward_trophy": 1,
+      "weight": 12,
+      "title_key": "npc.piranport.commission.daily_arsenal_prep.title",
+      "desc_key": "npc.piranport.commission.daily_arsenal_prep.desc"
+    },
+    {
+      "id": "piranport:daily_ration_supply",
+      "cycle_type": "DAILY",
+      "slot_index": 2,
+      "objective_type": "DELIVER_ITEM_TAG",
+      "target": "piranport:feast",
+      "required_count": 3,
+      "reward_trophy": 1,
+      "weight": 8,
+      "title_key": "npc.piranport.commission.daily_ration_supply.title",
+      "desc_key": "npc.piranport.commission.daily_ration_supply.desc"
+    },
+    {
+      "id": "piranport:daily_fuel_supply",
+      "cycle_type": "DAILY",
+      "slot_index": 2,
+      "objective_type": "DELIVER_ITEM",
+      "target": "piranport:fuel_oil_bucket",
+      "required_count": 2,
+      "reward_trophy": 1,
+      "weight": 8,
+      "return_empty_container": true,
+      "title_key": "npc.piranport.commission.daily_fuel_supply.title",
+      "desc_key": "npc.piranport.commission.daily_fuel_supply.desc"
+    },
+    {
+      "id": "piranport:weekly_capital_annihilation",
+      "cycle_type": "WEEKLY",
+      "slot_index": 0,
+      "objective_type": "KILL_ENTITY_TAG",
+      "target": "piranport:abyssal_capital_ships",
+      "required_count": 5,
+      "reward_trophy": 4,
+      "weight": 10,
+      "title_key": "npc.piranport.commission.weekly_capital_annihilation.title",
+      "desc_key": "npc.piranport.commission.weekly_capital_annihilation.desc"
+    },
+    {
+      "id": "piranport:weekly_frontline_sweep",
+      "cycle_type": "WEEKLY",
+      "slot_index": 1,
+      "objective_type": "KILL_ENTITY_TAG",
+      "target": "piranport:abyssal_hostile_ships",
+      "required_count": 15,
+      "reward_trophy": 3,
+      "weight": 10,
+      "title_key": "npc.piranport.commission.weekly_frontline_sweep.title",
+      "desc_key": "npc.piranport.commission.weekly_frontline_sweep.desc"
+    },
+    {
+      "id": "piranport:weekly_portal_archive",
+      "cycle_type": "WEEKLY",
+      "slot_index": 1,
+      "objective_type": "DELIVER_ITEM",
+      "target": "piranport:abyssal_portal_fragment",
+      "required_count": 2,
+      "reward_trophy": 3,
+      "weight": 8,
+      "title_key": "npc.piranport.commission.weekly_portal_archive.title",
+      "desc_key": "npc.piranport.commission.weekly_portal_archive.desc"
+    },
+    {
+      "id": "piranport:weekly_blueprint_archive",
+      "cycle_type": "WEEKLY",
+      "slot_index": 1,
+      "objective_type": "DELIVER_BLUEPRINT",
+      "target": "piranport:any",
+      "required_count": 1,
+      "reward_trophy": 3,
+      "weight": 8,
+      "title_key": "npc.piranport.commission.weekly_blueprint_archive.title",
+      "desc_key": "npc.piranport.commission.weekly_blueprint_archive.desc"
+    }
+  ]
+}

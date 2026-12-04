@@ -1,8 +1,11 @@
 package com.lex0v0.piranport.content.block;
 
 import com.lex0v0.piranport.content.blockentity.AbstractPortNpcAnchorBlockEntity;
+import com.lex0v0.piranport.content.harbor.HarborRegistrySavedData;
+import com.lex0v0.piranport.domain.npc.HarborFacilityType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -20,7 +23,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-// 通用港区独立 NPC 锚点方块基类（港务联络台/夕张工程局等共用朝向、交互与拆除清除驻员逻辑）。
+// 通用港区独立 NPC 锚点方块基类（提督府 / 港区商店 / 工程局 / 港区餐厅 / 港区学院共用朝向、交互、驻员清理与主世界港区注册表事件联动）。
 public abstract class AbstractPortNpcAnchorBlock extends BaseEntityBlock {
     public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
 
@@ -28,6 +31,8 @@ public abstract class AbstractPortNpcAnchorBlock extends BaseEntityBlock {
         super(properties);
         this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH));
     }
+
+    public abstract HarborFacilityType facilityType();
 
     protected abstract VoxelShape anchorShape();
 
@@ -68,9 +73,31 @@ public abstract class AbstractPortNpcAnchorBlock extends BaseEntityBlock {
     }
 
     @Override
+    protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean movedByPiston) {
+        super.onPlace(state, level, pos, oldState, movedByPiston);
+        if (!level.isClientSide && !state.is(oldState.getBlock())
+                && level instanceof ServerLevel sl && sl.dimension() == Level.OVERWORLD) {
+            if (facilityType() == HarborFacilityType.ADMIRALTY) {
+                HarborRegistrySavedData.get(sl).registerOrRefreshLoaded(sl, pos, null, "", pos, HarborFacilityType.ADMIRALTY, null);
+            } else {
+                HarborRegistrySavedData.get(sl).onFacilityChanged(sl, pos, facilityType(), true);
+            }
+        }
+    }
+
+    @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
-        if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof AbstractPortNpcAnchorBlockEntity be) {
-            be.despawnManagedNpc();
+        if (!state.is(newState.getBlock())) {
+            if (level.getBlockEntity(pos) instanceof AbstractPortNpcAnchorBlockEntity be) {
+                be.despawnManagedNpc();
+            }
+            if (!level.isClientSide && level instanceof ServerLevel sl && sl.dimension() == Level.OVERWORLD) {
+                if (facilityType() == HarborFacilityType.ADMIRALTY) {
+                    HarborRegistrySavedData.get(sl).removeHarbor(pos);
+                } else {
+                    HarborRegistrySavedData.get(sl).onFacilityChanged(sl, pos, facilityType(), false);
+                }
+            }
         }
         super.onRemove(state, level, pos, newState, movedByPiston);
     }

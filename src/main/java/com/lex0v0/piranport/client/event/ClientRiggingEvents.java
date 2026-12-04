@@ -480,6 +480,9 @@ public final class ClientRiggingEvents {
             ClientRiggingCache.clearAppearances();
             RiggingAnimationManager.clear();
             AbyssalShipEntityRenderer.clearCache();
+            com.lex0v0.piranport.client.harbor.ClientHarborOverlayState.clear();
+            com.lex0v0.piranport.client.render.npc.ClientNpcPreviewCache.clear();
+            com.lex0v0.piranport.client.render.npc.PortNpcRenderer.clearCache();
         }
     }
 
@@ -499,6 +502,9 @@ public final class ClientRiggingEvents {
         ClientRiggingCache.clear();
         RiggingAnimationManager.clear();
         AbyssalShipEntityRenderer.clearCache();
+        com.lex0v0.piranport.client.harbor.ClientHarborOverlayState.clear();
+        com.lex0v0.piranport.client.render.npc.ClientNpcPreviewCache.clear();
+        com.lex0v0.piranport.client.render.npc.PortNpcRenderer.clearCache();
         // 仅在真正断开远程多人服时重置本地数据化目录；
         // 单人进入世界时 Minecraft.doWorldLoad() 首行会调用 disconnect()，此时 connection 与 singleplayerServer 均为 null，
         // 若误判为远程登出会清空刚由 WorldOpenFlows 加载完成的单人服务端 NpcCatalog 与全部自定义数据包目录。

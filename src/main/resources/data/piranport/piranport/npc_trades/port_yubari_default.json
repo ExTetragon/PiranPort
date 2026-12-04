@@ -91,8 +91,7 @@
       "title_key": "equipment.piranport.sy1_launcher",
       "cost_trophy": 3,
       "extra_costs": [
-        { "item": "piranport:outfitting_blueprint", "count": 4 },
-        { "item": "piranport:abyssal_combat_archive", "count": 1 }
+        { "item": "piranport:outfitting_blueprint", "count": 3 }
       ],
       "reward_type": "EQUIPMENT",
       "reward_target": "piranport:sy1_launcher",
@@ -106,8 +105,7 @@
       "title_key": "equipment.piranport.mk10_launcher",
       "cost_trophy": 3,
       "extra_costs": [
-        { "item": "piranport:outfitting_blueprint", "count": 4 },
-        { "item": "piranport:abyssal_combat_archive", "count": 1 }
+        { "item": "piranport:outfitting_blueprint", "count": 3 }
       ],
       "reward_type": "EQUIPMENT",
       "reward_target": "piranport:mk10_launcher",
@@ -215,10 +213,9 @@
       "id": "piranport:yubari_g7e_t10_submarine",
       "category": "requisition_t3",
       "title_key": "equipment.piranport.g7e_t10_submarine",
-      "cost_trophy": 3,
+      "cost_trophy": 4,
       "extra_costs": [
-        { "item": "piranport:outfitting_blueprint", "count": 5 },
-        { "item": "piranport:abyssal_combat_archive", "count": 1 }
+        { "item": "piranport:outfitting_blueprint", "count": 5 }
       ],
       "reward_type": "EQUIPMENT",
       "reward_target": "piranport:g7e_t10_submarine",

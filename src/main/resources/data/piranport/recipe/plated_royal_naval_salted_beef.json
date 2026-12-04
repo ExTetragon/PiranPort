@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    { "item": "piranport:royal_naval_salted_beef" },
+    { "item": "minecraft:bowl" }
+  ],
+  "result": {
+    "id": "piranport:plated_royal_naval_salted_beef",
+    "count": 1
+  }
+}

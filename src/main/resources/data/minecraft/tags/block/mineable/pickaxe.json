@@ -41,6 +41,10 @@
     "piranport:abyssal_steel_deck_stairs",
     "piranport:abyssal_steel_deck_slab",
     "piranport:hazard_stripe_block",
-    "piranport:rusted_abyssal_steel_deck"
+    "piranport:rusted_abyssal_steel_deck",
+    "piranport:engineering_bureau",
+    "piranport:admiralty",
+    "piranport:harbor_shop",
+    "piranport:harbor_canteen"
   ]
 }

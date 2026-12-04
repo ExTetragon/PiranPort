@@ -28,7 +28,8 @@ public final class PiranPortDataEvents {
         event.addListener(new NpcCommissionDataLoader());
         event.addListener(new NpcBriefingDataLoader());
         event.addListener(new StarterPackDataLoader());
-        event.addListener(new VillagerTradeDataLoader());
+        event.addListener(new CanteenCuisineDataLoader());
+        event.addListener(new CanteenIngredientDataLoader());
     }
 
     @SubscribeEvent(priority = EventPriority.HIGH)

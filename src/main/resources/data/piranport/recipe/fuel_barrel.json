@@ -6,12 +6,8 @@
     "SSS"
   ],
   "key": {
-    "S": {
-      "item": "piranport:steel_ingot"
-    },
-    "B": {
-      "item": "minecraft:bucket"
-    }
+    "S": { "tag": "c:ingots/steel" },
+    "B": { "item": "minecraft:bucket" }
   },
   "result": {
     "id": "piranport:fuel_barrel",

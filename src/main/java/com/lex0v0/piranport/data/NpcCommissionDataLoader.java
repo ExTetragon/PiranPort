@@ -34,7 +34,7 @@ public final class NpcCommissionDataLoader extends SimpleJsonResourceReloadListe
                 if (root.has("commissions")) {
                     ResourceLocation defaultProfile = root.has("npc_profile")
                             ? ResourceLocation.parse(GsonHelper.getAsString(root, "npc_profile"))
-                            : NpcCatalog.ELLA_PROFILE_ID;
+                            : NpcCatalog.ADMIRALTY_PROFILE_ID;
                     for (JsonElement el : GsonHelper.getAsJsonArray(root, "commissions")) {
                         JsonObject row = el.getAsJsonObject();
                         ResourceLocation cid = ResourceLocation.parse(GsonHelper.getAsString(row, "id"));
@@ -42,7 +42,7 @@ public final class NpcCommissionDataLoader extends SimpleJsonResourceReloadListe
                         parsed.put(def.id(), def);
                     }
                 } else {
-                    NpcCommissionDefinition def = parseCommission(fileId, root, NpcCatalog.ELLA_PROFILE_ID);
+                    NpcCommissionDefinition def = parseCommission(fileId, root, NpcCatalog.ADMIRALTY_PROFILE_ID);
                     parsed.put(def.id(), def);
                 }
             } catch (Exception ex) {

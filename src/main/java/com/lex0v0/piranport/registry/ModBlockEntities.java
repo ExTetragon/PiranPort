@@ -31,8 +31,12 @@ public final class ModBlockEntities {
             BLOCK_ENTITIES.register("ammunition_factory", () -> BlockEntityType.Builder.of(com.lex0v0.piranport.content.blockentity.AmmunitionFactoryBlockEntity::new, ModBlocks.AMMUNITION_FACTORY.get()).build(null));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.lex0v0.piranport.content.blockentity.TargetBeaconBlockEntity>> TARGET_BEACON =
             BLOCK_ENTITIES.register("target_beacon", () -> BlockEntityType.Builder.of(com.lex0v0.piranport.content.blockentity.TargetBeaconBlockEntity::new, ModBlocks.TARGET_BEACON.get()).build(null));
-    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.lex0v0.piranport.content.blockentity.HarborLiaisonBlockEntity>> HARBOR_LIAISON_DESK =
-            BLOCK_ENTITIES.register("harbor_liaison_desk", () -> BlockEntityType.Builder.of(com.lex0v0.piranport.content.blockentity.HarborLiaisonBlockEntity::new, ModBlocks.HARBOR_LIAISON_DESK.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.lex0v0.piranport.content.blockentity.AdmiraltyBlockEntity>> ADMIRALTY =
+            BLOCK_ENTITIES.register("admiralty", () -> BlockEntityType.Builder.of(com.lex0v0.piranport.content.blockentity.AdmiraltyBlockEntity::new, ModBlocks.ADMIRALTY.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.lex0v0.piranport.content.blockentity.HarborShopBlockEntity>> HARBOR_SHOP =
+            BLOCK_ENTITIES.register("harbor_shop", () -> BlockEntityType.Builder.of(com.lex0v0.piranport.content.blockentity.HarborShopBlockEntity::new, ModBlocks.HARBOR_SHOP.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.lex0v0.piranport.content.blockentity.HarborCanteenBlockEntity>> HARBOR_CANTEEN =
+            BLOCK_ENTITIES.register("harbor_canteen", () -> BlockEntityType.Builder.of(com.lex0v0.piranport.content.blockentity.HarborCanteenBlockEntity::new, ModBlocks.HARBOR_CANTEEN.get()).build(null));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.lex0v0.piranport.content.blockentity.EngineeringBureauBlockEntity>> ENGINEERING_BUREAU =
             BLOCK_ENTITIES.register("engineering_bureau", () -> BlockEntityType.Builder.of(com.lex0v0.piranport.content.blockentity.EngineeringBureauBlockEntity::new, ModBlocks.ENGINEERING_BUREAU.get()).build(null));
 

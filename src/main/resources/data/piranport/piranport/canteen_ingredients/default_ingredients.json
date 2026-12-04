@@ -1,0 +1,40 @@
+{
+  "ingredients": [
+    { "item": "minecraft:wheat", "supply_points": 1, "category_order": 1 },
+    { "item": "minecraft:potato", "supply_points": 1, "category_order": 1 },
+    { "item": "minecraft:carrot", "supply_points": 1, "category_order": 1 },
+    { "item": "minecraft:beetroot", "supply_points": 1, "category_order": 1 },
+    { "item": "minecraft:dried_kelp", "supply_points": 1, "category_order": 1 },
+    { "item": "minecraft:sugar", "supply_points": 1, "category_order": 1 },
+    { "item": "minecraft:cocoa_beans", "supply_points": 1, "category_order": 1 },
+    { "item": "minecraft:pumpkin", "supply_points": 1, "category_order": 1 },
+    { "item": "minecraft:melon_slice", "supply_points": 1, "category_order": 1 },
+    { "item": "minecraft:sweet_berries", "supply_points": 1, "category_order": 1 },
+    { "item": "minecraft:apple", "supply_points": 1, "category_order": 1 },
+
+    { "item": "minecraft:egg", "supply_points": 3, "category_order": 2 },
+    { "item": "minecraft:porkchop", "supply_points": 3, "category_order": 2 },
+    { "item": "minecraft:cooked_porkchop", "supply_points": 3, "category_order": 2 },
+    { "item": "minecraft:beef", "supply_points": 3, "category_order": 2 },
+    { "item": "minecraft:cooked_beef", "supply_points": 3, "category_order": 2 },
+    { "item": "minecraft:mutton", "supply_points": 3, "category_order": 2 },
+    { "item": "minecraft:cooked_mutton", "supply_points": 3, "category_order": 2 },
+    { "item": "minecraft:chicken", "supply_points": 3, "category_order": 2 },
+    { "item": "minecraft:cooked_chicken", "supply_points": 3, "category_order": 2 },
+    { "item": "minecraft:rabbit", "supply_points": 3, "category_order": 2 },
+    { "item": "minecraft:cooked_rabbit", "supply_points": 3, "category_order": 2 },
+    { "item": "minecraft:cod", "supply_points": 3, "category_order": 2 },
+    { "item": "minecraft:cooked_cod", "supply_points": 3, "category_order": 2 },
+    { "item": "minecraft:salmon", "supply_points": 3, "category_order": 2 },
+    { "item": "minecraft:cooked_salmon", "supply_points": 3, "category_order": 2 },
+    { "item": "minecraft:tropical_fish", "supply_points": 3, "category_order": 2 },
+    { "item": "minecraft:brown_mushroom", "supply_points": 3, "category_order": 2 },
+    { "item": "minecraft:red_mushroom", "supply_points": 3, "category_order": 2 },
+    { "item": "minecraft:milk_bucket", "supply_points": 3, "category_order": 2 },
+
+    { "item": "minecraft:honey_bottle", "supply_points": 6, "category_order": 3 },
+    { "item": "minecraft:cake", "supply_points": 6, "category_order": 3 },
+    { "item": "minecraft:pumpkin_pie", "supply_points": 6, "category_order": 3 },
+    { "item": "minecraft:golden_carrot", "supply_points": 6, "category_order": 3 }
+  ]
+}

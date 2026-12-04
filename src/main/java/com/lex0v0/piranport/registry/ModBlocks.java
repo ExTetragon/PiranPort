@@ -258,24 +258,27 @@ public final class ModBlocks {
     public static final DeferredBlock<Block> RUSTED_ABYSSAL_STEEL_DECK = BLOCKS.register("rusted_abyssal_steel_deck",
             () -> new Block(abyssalSteelDeckProperties()));
 
-    // 4.1.1 NPC 工作站与港务联络台（海军锅 / 港务测绘台 / 港务联络台）
-    public static final DeferredBlock<com.lex0v0.piranport.content.block.NavalPotBlock> NAVAL_POT = BLOCKS.register("naval_pot",
-            () -> new com.lex0v0.piranport.content.block.NavalPotBlock(BlockBehaviour.Properties.of()
-                    .mapColor(MapColor.METAL)
+    // 4.1.3 港区中枢提督府、港区商店与港区餐厅（0.3.7 正式替换海军锅/测绘台/港务联络台）
+    public static final DeferredBlock<com.lex0v0.piranport.content.block.AdmiraltyBlock> ADMIRALTY = BLOCKS.register("admiralty",
+            () -> new com.lex0v0.piranport.content.block.AdmiraltyBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_BLUE)
                     .noOcclusion()
                     .requiresCorrectToolForDrops()
                     .sound(SoundType.METAL)
-                    .strength(2.5F, 6.0F)));
+                    .strength(3.0F, 7.0F)
+                    .pushReaction(PushReaction.BLOCK)));
 
-    public static final DeferredBlock<com.lex0v0.piranport.content.block.HarborDraftingTableBlock> HARBOR_DRAFTING_TABLE = BLOCKS.register("harbor_drafting_table",
-            () -> new com.lex0v0.piranport.content.block.HarborDraftingTableBlock(BlockBehaviour.Properties.of()
-                    .mapColor(MapColor.WOOD)
-                    .sound(SoundType.WOOD)
-                    .strength(2.5F, 5.0F)));
-
-    public static final DeferredBlock<com.lex0v0.piranport.content.block.HarborLiaisonDeskBlock> HARBOR_LIAISON_DESK = BLOCKS.register("harbor_liaison_desk",
-            () -> new com.lex0v0.piranport.content.block.HarborLiaisonDeskBlock(BlockBehaviour.Properties.of()
+    public static final DeferredBlock<com.lex0v0.piranport.content.block.HarborShopBlock> HARBOR_SHOP = BLOCKS.register("harbor_shop",
+            () -> new com.lex0v0.piranport.content.block.HarborShopBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.COLOR_BLUE)
+                    .noOcclusion()
+                    .sound(SoundType.WOOD)
+                    .strength(2.5F, 6.0F)
+                    .pushReaction(PushReaction.BLOCK)));
+
+    public static final DeferredBlock<com.lex0v0.piranport.content.block.HarborCanteenBlock> HARBOR_CANTEEN = BLOCKS.register("harbor_canteen",
+            () -> new com.lex0v0.piranport.content.block.HarborCanteenBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.WOOD)
                     .noOcclusion()
                     .sound(SoundType.WOOD)
                     .strength(2.5F, 6.0F)

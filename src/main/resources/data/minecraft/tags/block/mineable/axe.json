@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    "piranport:admiralty",
+    "piranport:harbor_shop",
+    "piranport:harbor_canteen"
+  ]
+}

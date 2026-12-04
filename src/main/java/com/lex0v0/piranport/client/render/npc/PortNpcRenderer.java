@@ -2,13 +2,12 @@ package com.lex0v0.piranport.client.render.npc;
 
 import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.content.entity.npc.AbstractPortNpcEntity;
-import com.lex0v0.piranport.domain.npc.NpcCatalog;
-import com.lex0v0.piranport.domain.npc.NpcProfileDefinition;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
-import java.util.HashMap;
 import java.util.Map;
+import java.util.WeakHashMap;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRenderer;
@@ -22,17 +21,17 @@ import software.bernie.geckolib.cache.GeckoLibCache;
 import software.bernie.geckolib.cache.object.BakedGeoModel;
 import software.bernie.geckolib.renderer.GeoObjectRenderer;
 
-// 港区独立 NPC 渲染器：复用 2.2.5 同构 1.0×1.95 Slim 人形骨架，资产缺失时回退海军蓝人形占位体。
+// 港区独立 NPC 渲染器：共用 port_humanoid_slim.geo.json，动态支持秘书舰/主厨换肤、缺失贴图回退与 WeakHashMap 零泄露缓存。
 public final class PortNpcRenderer extends EntityRenderer<AbstractPortNpcEntity> {
     public static final ResourceLocation DEFAULT_GEO =
-            ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "geo/npc/port_ella.geo.json");
+            ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "geo/npc/port_humanoid_slim.geo.json");
     public static final ResourceLocation DEFAULT_TEX =
             ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "textures/entity/npc/port_ella.png");
     public static final ResourceLocation DEFAULT_ANIM =
             ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "animations/abyssal/naval_humanoid.animation.json");
     private static final ResourceLocation WHITE_TEX = ResourceLocation.withDefaultNamespace("textures/misc/white.png");
 
-    private static final Map<Integer, PortNpcGeoAnimatable> ANIMATABLES = new HashMap<>();
+    private static final Map<AbstractPortNpcEntity, PortNpcGeoAnimatable> ANIMATABLES = new WeakHashMap<>();
     private static Object bakedModels;
     private static Object bakedAnimations;
 
@@ -43,6 +42,10 @@ public final class PortNpcRenderer extends EntityRenderer<AbstractPortNpcEntity>
         this.shadowRadius = 0.45F;
     }
 
+    public static void clearCache() {
+        ANIMATABLES.clear();
+    }
+
     private static void refreshCache(Object models, Object animations) {
         if (models == bakedModels && animations == bakedAnimations) return;
         ANIMATABLES.clear();
@@ -50,13 +53,21 @@ public final class PortNpcRenderer extends EntityRenderer<AbstractPortNpcEntity>
         bakedAnimations = animations;
     }
 
+    private static ResourceLocation resolveExistingTexture(ResourceLocation candidate) {
+        if (candidate == null) return DEFAULT_TEX;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc != null && mc.getResourceManager().getResource(candidate).isPresent()) {
+            return candidate;
+        }
+        return DEFAULT_TEX;
+    }
+
     @Override
     public void render(AbstractPortNpcEntity entity, float entityYaw, float partialTick, PoseStack poseStack,
                        MultiBufferSource bufferSource, int packedLight) {
-        NpcProfileDefinition profile = NpcCatalog.profile(entity.profileId()).orElse(null);
-        ResourceLocation geo = profile != null ? profile.model() : DEFAULT_GEO;
-        ResourceLocation tex = profile != null ? profile.texture() : DEFAULT_TEX;
-        ResourceLocation anim = profile != null ? profile.animation() : DEFAULT_ANIM;
+        ResourceLocation geo = entity.geoModelLocation();
+        ResourceLocation tex = resolveExistingTexture(entity.skinTextureLocation());
+        ResourceLocation anim = entity.animationLocation();
 
         float bodyYaw = Mth.rotLerp(partialTick, entity.yBodyRotO, entity.yBodyRot);
         float headYaw = Mth.rotLerp(partialTick, entity.yHeadRotO, entity.yHeadRot);
@@ -69,10 +80,11 @@ public final class PortNpcRenderer extends EntityRenderer<AbstractPortNpcEntity>
             poseStack.mulPose(Axis.YP.rotationDegrees(180.0F - bodyYaw));
             var models = GeckoLibCache.getBakedModels();
             refreshCache(models, GeckoLibCache.getBakedAnimations());
-            if (models.containsKey(geo)) {
+            ResourceLocation effectiveGeo = models.containsKey(geo) ? geo : DEFAULT_GEO;
+            if (models.containsKey(effectiveGeo)) {
                 PortNpcGeoAnimatable animatable = ANIMATABLES.computeIfAbsent(
-                        entity.getId(), ignored -> new PortNpcGeoAnimatable(geo, tex, anim));
-                animatable.updateFrameState(geo, tex, anim, relHeadYawRad, headPitchRad);
+                        entity, ignored -> new PortNpcGeoAnimatable(effectiveGeo, tex, anim));
+                animatable.updateFrameState(effectiveGeo, tex, anim, relHeadYawRad, headPitchRad);
                 RenderType renderType = RenderType.entityCutoutNoCull(tex);
                 VertexConsumer buffer = bufferSource.getBuffer(renderType);
                 geoRenderer.render(poseStack, animatable, bufferSource, renderType, buffer, packedLight, partialTick);
@@ -114,7 +126,7 @@ public final class PortNpcRenderer extends EntityRenderer<AbstractPortNpcEntity>
 
     @Override
     public ResourceLocation getTextureLocation(AbstractPortNpcEntity entity) {
-        return NpcCatalog.profile(entity.profileId()).map(NpcProfileDefinition::texture).orElse(DEFAULT_TEX);
+        return resolveExistingTexture(entity.skinTextureLocation());
     }
 
     private static final class PortNpcGeoObjectRenderer extends GeoObjectRenderer<PortNpcGeoAnimatable> {

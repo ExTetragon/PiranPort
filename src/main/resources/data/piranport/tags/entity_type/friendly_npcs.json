@@ -5,6 +5,8 @@
     "minecraft:wandering_trader",
     "minecraft:iron_golem",
     "piranport:port_ella",
-    "piranport:port_yubari"
+    "piranport:port_yubari",
+    "piranport:port_secretary",
+    "piranport:port_canteen_chef"
   ]
 }

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    " A ",
+    "AGA",
+    " A "
+  ],
+  "key": {
+    "A": { "item": "piranport:abyssal_stone_bricks" },
+    "G": { "item": "minecraft:glowstone_dust" }
+  },
+  "result": {
+    "id": "piranport:abyssal_glow_stone",
+    "count": 4
+  }
+}

@@ -3,10 +3,9 @@ package com.lex0v0.piranport.content.blockentity;
 import com.lex0v0.piranport.Config;
 import com.lex0v0.piranport.content.block.AbstractPortNpcAnchorBlock;
 import com.lex0v0.piranport.content.entity.npc.AbstractPortNpcEntity;
-import com.lex0v0.piranport.domain.npc.NpcCatalog;
-import com.lex0v0.piranport.network.NpcNetworking;
-import com.lex0v0.piranport.registry.ModAttachments;
-import com.lex0v0.piranport.rigging.npc.PlayerNpcLedgerData;
+import com.lex0v0.piranport.content.harbor.HarborFacilityOpener;
+import com.lex0v0.piranport.content.harbor.HarborRegistrySavedData;
+import com.lex0v0.piranport.domain.npc.HarborFacilityType;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -17,7 +16,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.FluidTags;
-import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
@@ -28,8 +26,8 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
-// 通用港区独立 NPC 锚点方块实体基类：按 profileId 隔离 32 格冷却、严格校验死亡回调 UUID、同厅双 NPC 防重叠站位。
-public abstract class AbstractPortNpcAnchorBlockEntity extends BlockEntity implements MenuProvider {
+// 通用港区独立 NPC 锚点方块实体基类：统一不落盘驻员托管、参数化状态提示（杜绝串名）、防重叠站位与零强载开窗。
+public abstract class AbstractPortNpcAnchorBlockEntity extends BlockEntity {
     private static final double MAX_LEASH_DISTANCE_SQR = 36.0D;
 
     protected @Nullable UUID managedNpcUuid;
@@ -40,18 +38,22 @@ public abstract class AbstractPortNpcAnchorBlockEntity extends BlockEntity imple
         super(type, pos, state);
     }
 
+    public abstract HarborFacilityType facilityType();
+
     public abstract ResourceLocation profileId();
 
     protected abstract @Nullable AbstractPortNpcEntity createManagedNpc(ServerLevel sl);
 
     protected abstract Class<? extends AbstractPortNpcEntity> npcEntityClass();
 
-    protected String blockedMessageKey() {
-        return "message.piranport.harbor_desk.blocked";
+    // 是否应当存在驻员实体（提督府未任命秘书舰时返回 false，保持空岗不派生）。
+    public boolean shouldSpawnNpc() {
+        return true;
     }
 
-    protected String cooldownMessageKey() {
-        return "message.piranport.harbor_desk.cooldown";
+    // 参数化提示名（供「%s 正在休整」「%s 周围净空不足」使用，彻底告别艾拉硬编码串名）。
+    public Component npcDisplayTitle() {
+        return Component.translatable("entity.piranport." + profileId().getPath());
     }
 
     public @Nullable UUID managedNpcUuid() {
@@ -94,7 +96,6 @@ public abstract class AbstractPortNpcAnchorBlockEntity extends BlockEntity imple
         managedNpcUuid = null;
     }
 
-    // 严格核验死亡实例 UUID，非当前托管驻员的死亡回调直接忽略，防止旧实例或异类 NPC 误触发冷却。
     public void onManagedNpcDied(UUID deadUuid, ServerLevel sl) {
         if (deadUuid == null || !deadUuid.equals(managedNpcUuid)) {
             return;
@@ -105,8 +106,13 @@ public abstract class AbstractPortNpcAnchorBlockEntity extends BlockEntity imple
         setChanged();
     }
 
-    // 主动尝试派生/召回驻员（界面点击「传召」或右键锚点触发），返回是否已就绪。
     public boolean trySummonOrRecall(ServerLevel sl, @Nullable ServerPlayer caller) {
+        if (!shouldSpawnNpc()) {
+            if (caller != null) {
+                caller.displayClientMessage(Component.translatable("message.piranport.admiralty.no_secretary"), true);
+            }
+            return false;
+        }
         AbstractPortNpcEntity alive = getManagedNpc();
         if (alive != null) {
             BlockPos spot = findSafeSpawnPos(sl);
@@ -115,25 +121,34 @@ public abstract class AbstractPortNpcAnchorBlockEntity extends BlockEntity imple
                 return true;
             }
             if (caller != null) {
-                caller.displayClientMessage(Component.translatable(blockedMessageKey()), true);
+                caller.displayClientMessage(
+                        Component.translatable("message.piranport.harbor_anchor.blocked", npcDisplayTitle()), true);
             }
             return false;
         }
         int cdSec = remainingCooldownSeconds(sl);
         if (cdSec > 0) {
             if (caller != null) {
-                caller.displayClientMessage(Component.translatable(cooldownMessageKey(), cdSec), true);
+                caller.displayClientMessage(
+                        Component.translatable("message.piranport.harbor_anchor.cooldown", npcDisplayTitle(), cdSec), true);
             }
             return false;
         }
         boolean spawned = spawnManagedNpc(sl);
         if (!spawned && caller != null) {
-            caller.displayClientMessage(Component.translatable(blockedMessageKey()), true);
+            caller.displayClientMessage(
+                    Component.translatable("message.piranport.harbor_anchor.blocked", npcDisplayTitle()), true);
         }
         return spawned;
     }
 
     public void reconcileManagedNpc(ServerLevel sl) {
+        if (!shouldSpawnNpc()) {
+            if (managedNpcUuid != null) {
+                despawnManagedNpc();
+            }
+            return;
+        }
         AbstractPortNpcEntity alive = getManagedNpc();
         if (alive != null) {
             Vec3 anchorCenter = Vec3.atCenterOf(worldPosition);
@@ -153,6 +168,7 @@ public abstract class AbstractPortNpcAnchorBlockEntity extends BlockEntity imple
     }
 
     public boolean spawnManagedNpc(ServerLevel sl) {
+        if (!shouldSpawnNpc()) return false;
         if (getManagedNpc() != null) return true;
         if (remainingCooldownTicks(sl) > 0L) return false;
         BlockPos spot = findSafeSpawnPos(sl);
@@ -181,7 +197,6 @@ public abstract class AbstractPortNpcAnchorBlockEntity extends BlockEntity imple
         npc.setDeltaMovement(Vec3.ZERO);
     }
 
-    // 优先方块朝向正前方 1 格，次选周围 8 格；仅返回未被其他港区驻员占据的安全点，全被占用时返回 null 复用受阻提示。
     public @Nullable BlockPos findSafeSpawnPos(ServerLevel sl) {
         Direction facing = getBlockState().hasProperty(AbstractPortNpcAnchorBlock.FACING)
                 ? getBlockState().getValue(AbstractPortNpcAnchorBlock.FACING)
@@ -235,18 +250,17 @@ public abstract class AbstractPortNpcAnchorBlockEntity extends BlockEntity imple
                 && !state.is(Blocks.SOUL_CAMPFIRE) && !state.is(Blocks.MAGMA_BLOCK);
     }
 
+    protected void beforeLocalOpen(ServerLevel sl) {}
+
     public void openPortMenu(ServerPlayer player) {
         if (!(level instanceof ServerLevel sl)) return;
-        if (getManagedNpc() == null && remainingCooldownTicks(sl) <= 0L) {
+        beforeLocalOpen(sl);
+        if (shouldSpawnNpc() && getManagedNpc() == null && remainingCooldownTicks(sl) <= 0L) {
             spawnManagedNpc(sl);
         }
-        PlayerNpcLedgerData ledger = player.getData(ModAttachments.PLAYER_NPC_LEDGER);
-        ledger.ensureCyclesRefreshed(
-                sl.getSeed(), player.getUUID(), sl.getDayTime(),
-                Config.NPC_DAILY_CYCLE_DAYS.get(), Config.NPC_WEEKLY_CYCLE_DAYS.get(),
-                NpcCatalog.ELLA_PROFILE_ID);
-        NpcNetworking.syncLedgerTo(player, this);
-        player.openMenu(this, buf -> buf.writeBlockPos(worldPosition));
+        // 仅从提督府本身或提督府/终端一站式跳转进入的菜单挂载 admiraltyPos；直接右键远端附属设施不挂载，避免点击「返回提督府」因超距把两窗一起关掉。
+        BlockPos admiraltyPos = facilityType() == HarborFacilityType.ADMIRALTY ? worldPosition : null;
+        HarborFacilityOpener.openFacility(player, facilityType(), worldPosition, admiraltyPos, false);
     }
 
     @Override

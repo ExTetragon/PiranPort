@@ -35,7 +35,7 @@ public final class NpcBriefingDataLoader extends SimpleJsonResourceReloadListene
                 JsonObject obj = entry.getValue().getAsJsonObject();
                 ResourceLocation profile = obj.has("npc_profile")
                         ? ResourceLocation.parse(GsonHelper.getAsString(obj, "npc_profile"))
-                        : NpcCatalog.ELLA_PROFILE_ID;
+                        : NpcCatalog.ADMIRALTY_PROFILE_ID;
                 String titleKey = GsonHelper.getAsString(obj, "title_key");
                 List<ResourceLocation> structures = new ArrayList<>();
                 if (obj.has("auto_unlock_structures")) {
@@ -50,7 +50,8 @@ public final class NpcBriefingDataLoader extends SimpleJsonResourceReloadListene
                     }
                 }
                 int sortOrder = GsonHelper.getAsInt(obj, "sort_order", 100);
-                parsed.put(id, new NpcBriefingDefinition(id, profile, titleKey, structures, sections, sortOrder));
+                int unlockCostTrophy = GsonHelper.getAsInt(obj, "unlock_cost_trophy", 1);
+                parsed.put(id, new NpcBriefingDefinition(id, profile, titleKey, structures, sections, sortOrder, unlockCostTrophy));
             } catch (Exception ex) {
                 ModLog.warn(ModLog.Event.DATA_CATALOG, "Skipping invalid NPC briefing {}: {}", id, ex.getMessage());
             }
