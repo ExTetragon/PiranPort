@@ -1,0 +1,31 @@
+{
+  "parent": "piranport:exploration/discover_portal_ruin",
+  "display": {
+    "icon": {
+      "id": "piranport:abyssal_tuning_key"
+    },
+    "title": {
+      "translate": "advancements.piranport.enter_abyssal_will.title"
+    },
+    "description": {
+      "translate": "advancements.piranport.enter_abyssal_will.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "entered_abyssal_will": {
+      "trigger": "minecraft:changed_dimension",
+      "conditions": {
+        "to": "piranport:abyssal_will"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "entered_abyssal_will"
+    ]
+  ]
+}

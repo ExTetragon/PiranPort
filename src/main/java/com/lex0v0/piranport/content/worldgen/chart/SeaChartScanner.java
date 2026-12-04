@@ -3,10 +3,14 @@ package com.lex0v0.piranport.content.worldgen.chart;
 import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.content.item.SeaChartLocatorItem;
 import com.lex0v0.piranport.content.item.chart.SeaChartSettings;
+import com.lex0v0.piranport.content.worldgen.dimension.AbyssalDimensions;
 import com.lex0v0.piranport.content.worldgen.structure.MarineStructureHelper;
+import com.lex0v0.piranport.domain.world.AbyssalDimensionConstants;
 import com.lex0v0.piranport.network.SeaChartNetworking;
 import com.lex0v0.piranport.network.payload.SeaChartSyncPayload;
+import com.lex0v0.piranport.registry.ModBlocks;
 import com.lex0v0.piranport.registry.ModItems;
+import com.lex0v0.piranport.registry.ModPoiTypes;
 import com.lex0v0.piranport.util.ModLog;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -35,6 +39,8 @@ import net.minecraft.tags.BiomeTags;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.ai.village.poi.PoiManager;
+import net.minecraft.world.entity.ai.village.poi.PoiRecord;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LevelHeightAccessor;
@@ -138,6 +144,7 @@ public final class SeaChartScanner {
             LevelHeightAccessor heightAccessor,
             Registry<StructureSet> setRegistry,
             int seaLevel,
+            int deepOceanMinDepth,
             long seed,
             int centerX,
             int centerZ,
@@ -145,7 +152,8 @@ public final class SeaChartScanner {
             int stepBlocks,
             int cellOriginX,
             int cellOriginZ,
-            @Nullable byte[] loadedCells
+            @Nullable byte[] loadedCells,
+            List<SeaChartSyncPayload.MarkerEntry> preCapturedPortalMarkers
     ) {}
 
     private static volatile long serverGeneration = 1L;
@@ -400,15 +408,20 @@ public final class SeaChartScanner {
         DensityFunction finalDensity = generator instanceof NoiseBasedChunkGenerator
                 ? randomState.router().finalDensity() : null;
         int seaLevel = generator.getSeaLevel();
+        String dimId = level.dimension().location().toString();
+        int deepOceanMinDepth = AbyssalDimensionConstants.deepOceanMinDepthForDimension(dimId);
         int stepBlocks = (normalizedScale * 2) / SeaChartSyncPayload.GRID_SIZE;
         int alignedCenterX = Math.floorDiv(centerX, stepBlocks) * stepBlocks;
         int alignedCenterZ = Math.floorDiv(centerZ, stepBlocks) * stepBlocks;
         int cellOriginX = Math.floorDiv(alignedCenterX - normalizedScale, stepBlocks);
         int cellOriginZ = Math.floorDiv(alignedCenterZ - normalizedScale, stepBlocks);
         // 仅在服务端主线程拍摄已加载区块快照（严格 getChunkNow 零加载），后台线程只读不可变数组。
-        byte[] loadedCells = snapshotLoadedCells(level, centerX, centerZ, seaLevel, stepBlocks, cellOriginX, cellOriginZ);
+        byte[] loadedCells = snapshotLoadedCells(level, centerX, centerZ, seaLevel, deepOceanMinDepth, stepBlocks, cellOriginX, cellOriginZ);
+        List<SeaChartSyncPayload.MarkerEntry> portalMarkers = AbyssalDimensions.isAbyssalWill(level)
+                ? captureLoadedPortalMarkers(level, centerX, centerZ, 2)
+                : List.of();
         return new ScanInputs(
-                level.dimension().location().toString(),
+                dimId,
                 generator,
                 finalDensity,
                 structureState,
@@ -417,6 +430,7 @@ public final class SeaChartScanner {
                 level,
                 setRegistry,
                 seaLevel,
+                deepOceanMinDepth,
                 level.getSeed(),
                 alignedCenterX,
                 alignedCenterZ,
@@ -424,13 +438,51 @@ public final class SeaChartScanner {
                 stepBlocks,
                 cellOriginX,
                 cellOriginZ,
-                loadedCells
+                loadedCells,
+                portalMarkers
         );
+    }
+
+    // 零区块加载扫描当前已加载区块内最近至多 limit 处己方活跃深海传送门 POI（同一门多格合并去重）。
+    private static List<SeaChartSyncPayload.MarkerEntry> captureLoadedPortalMarkers(
+            ServerLevel level, int centerX, int centerZ, int limit) {
+        int viewDist = level.getServer() != null ? level.getServer().getPlayerList().getViewDistance() : 12;
+        int chunkRadius = Math.min(LOADED_SCAN_CHUNK_CAP, Math.max(12, viewDist + 2));
+        int centerCx = centerX >> 4;
+        int centerCz = centerZ >> 4;
+        PoiManager poiManager = level.getPoiManager();
+        ServerChunkCache chunkSource = level.getChunkSource();
+        List<Candidate> found = new ArrayList<>();
+        for (int dx = -chunkRadius; dx <= chunkRadius; dx++) {
+            for (int dz = -chunkRadius; dz <= chunkRadius; dz++) {
+                int cx = centerCx + dx;
+                int cz = centerCz + dz;
+                if (chunkSource.getChunkNow(cx, cz) == null) continue;
+                poiManager.getInChunk(
+                                h -> h.is(ModPoiTypes.ABYSSAL_PORTAL),
+                                new ChunkPos(cx, cz),
+                                PoiManager.Occupancy.ANY)
+                        .map(PoiRecord::getPos)
+                        .forEach(p -> {
+                            if (level.getBlockState(p).is(ModBlocks.ABYSSAL_PORTAL.get())) {
+                                found.add(new Candidate(p.getX(), p.getZ(), distSqr(p.getX(), p.getZ(), centerX, centerZ)));
+                            }
+                        });
+            }
+        }
+        if (found.isEmpty()) return List.of();
+        List<Candidate> top = deduplicateTop(found, limit);
+        List<SeaChartSyncPayload.MarkerEntry> out = new ArrayList<>(top.size());
+        for (Candidate c : top) {
+            out.add(new SeaChartSyncPayload.MarkerEntry(SeaChartSyncPayload.KIND_ACTIVE_PORTAL, c.worldX(), c.worldZ()));
+        }
+        return List.copyOf(out);
     }
 
     @Nullable
     private static byte[] snapshotLoadedCells(ServerLevel level, int playerX, int playerZ,
-                                              int seaLevel, int stepBlocks, int cellOriginX, int cellOriginZ) {
+                                              int seaLevel, int deepOceanMinDepth,
+                                              int stepBlocks, int cellOriginX, int cellOriginZ) {
         int n = SeaChartSyncPayload.GRID_SIZE;
         int halfStep = stepBlocks >> 1;
         int firstWx = cellOriginX * stepBlocks + halfStep;
@@ -496,12 +548,12 @@ public final class SeaChartScanner {
                 if (chunk == null) {
                     continue;
                 }
-                byte cell = classifyLoadedColumn(chunk, wx, wz, seaLevel, sampleQuartY, pos);
+                byte cell = classifyLoadedColumn(chunk, wx, wz, seaLevel, deepOceanMinDepth, sampleQuartY, pos);
                 if (cell == SeaChartSyncPayload.CELL_LAND && needRiverSubsample) {
                     int wxDiag = wx + halfStep;
                     LevelChunk diagChunk = chunkAt(chunkGrid, minCx, minCz, spanX, spanZ, wxDiag >> 4, czDiag);
                     if (diagChunk != null
-                            && classifyLoadedColumn(diagChunk, wxDiag, wzDiag, seaLevel, sampleQuartY, pos)
+                            && classifyLoadedColumn(diagChunk, wxDiag, wzDiag, seaLevel, deepOceanMinDepth, sampleQuartY, pos)
                             == SeaChartSyncPayload.CELL_RIVER) {
                         cell = SeaChartSyncPayload.CELL_RIVER;
                     }
@@ -524,7 +576,7 @@ public final class SeaChartScanner {
 
     // 近处已加载区块真实地形判别：忽略悬伸树叶但保留实心山体/建筑，兼容冰封海面与海带水柱。
     private static byte classifyLoadedColumn(LevelChunk chunk, int wx, int wz, int seaLevel,
-                                             int sampleQuartY, BlockPos.MutableBlockPos pos) {
+                                             int deepOceanMinDepth, int sampleQuartY, BlockPos.MutableBlockPos pos) {
         int minY = chunk.getMinBuildHeight();
         int maxY = chunk.getMaxBuildHeight();
         int surfaceY = seaLevel - 1;
@@ -544,7 +596,7 @@ public final class SeaChartScanner {
         if (!isWaterSurface) {
             return SeaChartSyncPayload.CELL_LAND;
         }
-        int deepY = seaLevel - DEEP_OCEAN_MIN_DEPTH;
+        int deepY = seaLevel - deepOceanMinDepth;
         if (deepY >= minY) {
             pos.set(wx, deepY, wz);
             if (chunk.getFluidState(pos).is(FluidTags.WATER)) {
@@ -564,6 +616,9 @@ public final class SeaChartScanner {
     }
 
     private static List<SeaChartSyncPayload.MarkerEntry> scanAllMarkers(ScanInputs inputs) {
+        if (AbyssalDimensionConstants.DIMENSION_ID.equals(inputs.dimId())) {
+            return inputs.preCapturedPortalMarkers();
+        }
         MutablePointContext ctx = new MutablePointContext();
         List<SeaChartSyncPayload.MarkerEntry> markers = new ArrayList<>(14);
         // 1. 本模组 4 类遗迹：每类各取最近 2 个（前哨站海陆两套结构集合并取最近 2 个）。
@@ -695,7 +750,7 @@ public final class SeaChartScanner {
                     || density.compute(ctx.set(wx, seaLevel + 56, wz)) > 0.0) {
                 return SeaChartSyncPayload.CELL_LAND;
             }
-            if (density.compute(ctx.set(wx, seaLevel - DEEP_OCEAN_MIN_DEPTH, wz)) <= 0.0) {
+            if (density.compute(ctx.set(wx, seaLevel - inputs.deepOceanMinDepth(), wz)) <= 0.0) {
                 return SeaChartSyncPayload.CELL_DEEP_OCEAN;
             }
             Holder<Biome> biome = inputs.biomeSource().getNoiseBiome(
@@ -711,7 +766,7 @@ public final class SeaChartScanner {
         if (surface > seaLevel + 1 || surface < seaLevel - 1 || oceanFloor >= seaLevel) {
             return SeaChartSyncPayload.CELL_LAND;
         }
-        if (oceanFloor <= seaLevel - DEEP_OCEAN_MIN_DEPTH) {
+        if (oceanFloor <= seaLevel - inputs.deepOceanMinDepth()) {
             return SeaChartSyncPayload.CELL_DEEP_OCEAN;
         }
         Holder<Biome> biome = inputs.biomeSource().getNoiseBiome(

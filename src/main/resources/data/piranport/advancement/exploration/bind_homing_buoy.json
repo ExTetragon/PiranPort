@@ -1,0 +1,28 @@
+{
+  "parent": "piranport:exploration/discover_portal_ruin",
+  "display": {
+    "icon": {
+      "id": "piranport:homing_buoy"
+    },
+    "title": {
+      "translate": "advancements.piranport.bind_homing_buoy.title"
+    },
+    "description": {
+      "translate": "advancements.piranport.bind_homing_buoy.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "bind_buoy": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "bind_buoy"
+    ]
+  ]
+}

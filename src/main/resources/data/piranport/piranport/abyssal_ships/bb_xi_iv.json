@@ -1,0 +1,77 @@
+{
+  "schema_version": 2,
+  "id": "bb_xi_iv",
+  "identity": {
+    "hull_class": "BATTLESHIP",
+    "model_code": "BB-Xi-IV",
+    "tier": "TIER_4",
+    "display_name_key": "abyssal.piranport.bb_xi_iv",
+    "xp_reward": 76,
+    "kill_reward_tier": "HEAVY",
+    "tags": [
+      "main_line",
+      "ap_gun",
+      "flagship_capable",
+      "abyssal_will"
+    ],
+    "loot_table": "piranport:entities/abyssal_battleship_tier3"
+  },
+  "visual": {
+    "render_scale": 1.06,
+    "charging_tint": "#D278FF",
+    "texture": "piranport:textures/abyssal/bb_tier4.png"
+  },
+  "hull": {
+    "max_health": 380.0,
+    "armor": 19.0,
+    "armor_toughness": 6.0,
+    "knockback_resistance": 0.99,
+    "cruise_speed": 0.088,
+    "sight_range": 76.0
+  },
+  "combat": {
+    "min_engage_range": 30.0,
+    "max_engage_range": 70.0,
+    "fire_interval_ticks": 90,
+    "telegraph_ticks": 18,
+    "volley_size": 4,
+    "volley_stagger_ticks": 4,
+    "shell_damage": 26.0,
+    "shell_speed": 1.98,
+    "shell_gravity": 0.026,
+    "shell_splash_radius": 3.2
+  },
+  "doctrine": {
+    "archetype": "LONG_RANGE_ANCHOR",
+    "min_engage_range": 30.0,
+    "max_engage_range": 70.0,
+    "preferred_role": "MAIN_LINE"
+  },
+  "friendly_fire": {
+    "mode": "INHERIT"
+  },
+  "weapons": {
+    "main_battery": {
+      "ammo_policy": "AP_ONLY",
+      "ap_armor_ignore": 0.48,
+      "adaptive_armor_threshold": 12.0,
+      "dispersion_deg": 1.45,
+      "lead_factor": 0.58,
+      "visual_scale": 1.45,
+      "min_range": 0.0
+    },
+    "secondary_aa": {
+      "surface_close_range": 22.0,
+      "surface_cooldown_ticks": 24,
+      "surface_damage": 11.5,
+      "surface_shell_speed": 1.55,
+      "surface_splash_radius": 1.6,
+      "aa_mode": "AA_SHELL",
+      "aa_range": 44.0,
+      "aa_cooldown_ticks": 20,
+      "aa_damage": 10.0,
+      "aa_proximity_radius": 3.4,
+      "intercept_missiles": true
+    }
+  }
+}

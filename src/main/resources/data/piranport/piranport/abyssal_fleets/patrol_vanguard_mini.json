@@ -1,0 +1,11 @@
+{
+  "id": "piranport:patrol_vanguard_mini",
+  "formation": "DOUBLE_LINE",
+  "allow_flagship_handover": false,
+  "friendly_fire_override": "INHERIT",
+  "members": [
+    { "role": "FLAGSHIP", "spec": "piranport:ca_kappa_iii", "required": true,  "min_difficulty": "EASY" },
+    { "role": "SCREEN",   "spec": "piranport:dd_tau_iii",   "required": true,  "min_difficulty": "EASY" },
+    { "role": "SCREEN",   "spec": "piranport:dd_gamma_ii",  "required": false, "min_difficulty": "NORMAL" }
+  ]
+}

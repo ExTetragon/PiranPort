@@ -52,6 +52,7 @@ public final class ModLog {
         BLUEPRINT_CRAFT("图纸合成"), BLUEPRINT_LOGIN("图纸登录补判"),
         DATA_CATALOG("数据包目录加载与同步"),
         SEA_CHART("雷达海图扫描"),
+        ABYSSAL_DIMENSION("深海传送门与维度运行"),
         OIL_LAKE("油湖生成汇总"), SALTPETER("硝土生成汇总");
         private final String text;
         Event(String text) { this.text = text; }

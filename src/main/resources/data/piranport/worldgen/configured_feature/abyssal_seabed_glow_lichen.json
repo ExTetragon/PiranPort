@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:multiface_growth",
+  "config": {
+    "block": "minecraft:glow_lichen",
+    "can_be_placed_on": [
+      "minecraft:deepslate",
+      "minecraft:cobbled_deepslate",
+      "minecraft:basalt",
+      "minecraft:tuff",
+      "minecraft:blackstone",
+      "minecraft:gravel"
+    ],
+    "can_place_on_ceiling": false,
+    "can_place_on_floor": true,
+    "can_place_on_wall": true,
+    "chance_of_spreading": 0.45,
+    "search_range": 6
+  }
+}

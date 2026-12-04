@@ -43,6 +43,9 @@ public class Config {
     public static final ModConfigSpec.DoubleValue ABYSSAL_DAMAGE_MULTIPLIER;
     public static final ModConfigSpec.EnumValue<AbyssalFriendlyFireMode> ABYSSAL_FRIENDLY_FIRE_MODE;
     public static final ModConfigSpec.DoubleValue ABYSSAL_FRIENDLY_FIRE_DAMAGE_MULTIPLIER;
+    public static final ModConfigSpec.BooleanValue ENABLE_ABYSSAL_DIMENSION_NATURAL_SPAWN;
+    public static final ModConfigSpec.DoubleValue ABYSSAL_DIMENSION_PATROL_SQUAD_CHANCE;
+    public static final ModConfigSpec.IntValue ABYSSAL_DIMENSION_MAX_NEARBY_HOSTILES;
     public static final ModConfigSpec.BooleanValue GIVE_STARTER_SHIP_PACK;
     public static final ModConfigSpec.IntValue NPC_DAILY_CYCLE_DAYS;
     public static final ModConfigSpec.IntValue NPC_WEEKLY_CYCLE_DAYS;
@@ -263,6 +266,21 @@ public class Config {
                         "Default damage multiplier for Abyssal friendly fire (default 0.25).")
                 .translation("piranport.configuration.abyssalFriendlyFireDamageMultiplier")
                 .defineInRange("abyssalFriendlyFireDamageMultiplier", 0.25, 0.0, 2.0);
+        ENABLE_ABYSSAL_DIMENSION_NATURAL_SPAWN = BUILDER
+                .comment("是否启用深海意志世界（piranport:abyssal_will）独立的自然深海巡逻刷新；默认开启，与主世界开关完全解耦",
+                        "Enable independent natural Abyssal patrol spawning in the Abyssal Will dimension (piranport:abyssal_will). Enabled by default.")
+                .translation("piranport.configuration.enableAbyssalDimensionNaturalSpawn")
+                .define("enableAbyssalDimensionNaturalSpawn", true);
+        ABYSSAL_DIMENSION_PATROL_SQUAD_CHANCE = BUILDER
+                .comment("深海意志世界自然巡逻以 2–3 艘微型编队出击的概率（其余为单舰游弋）；默认 0.30",
+                        "Probability that a natural patrol in the Abyssal Will dimension spawns as a 2-3 ship mini-squad instead of a solo ship (default 0.30).")
+                .translation("piranport.configuration.abyssalDimensionPatrolSquadChance")
+                .defineInRange("abyssalDimensionPatrolSquadChance", 0.30, 0.0, 1.0);
+        ABYSSAL_DIMENSION_MAX_NEARBY_HOSTILES = BUILDER
+                .comment("深海意志世界单名玩家周边 128 格内的敌对深海自然巡逻并发上限；默认 12",
+                        "Maximum nearby hostile Abyssal ships allowed within 128 blocks of a player for Abyssal Will natural patrols (default 12).")
+                .translation("piranport.configuration.abyssalDimensionMaxNearbyHostiles")
+                .defineInRange("abyssalDimensionMaxNearbyHostiles", 12, 0, 48);
         BUILDER.pop();
 
         // NPC 港务体系与初始舰礼包分组。

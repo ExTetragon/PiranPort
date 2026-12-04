@@ -2,7 +2,9 @@ package com.lex0v0.piranport.registry;
 
 import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.content.block.AbyssalDeckLightBlock;
+import com.lex0v0.piranport.content.block.AbyssalPortalBlock;
 import com.lex0v0.piranport.content.block.AbyssalPortalFrameBlock;
+import com.lex0v0.piranport.content.block.HomingBuoyBlock;
 import com.lex0v0.piranport.content.block.RunwayMarkingDeckBlock;
 import com.lex0v0.piranport.content.block.FuelBarrelBlock;
 import com.lex0v0.piranport.content.block.ShipyardBlock;
@@ -302,6 +304,28 @@ public final class ModBlocks {
                     .requiresCorrectToolForDrops()
                     .sound(SoundType.WOOD)
                     .strength(2.8F, 6.5F)
+                    .pushReaction(PushReaction.BLOCK)));
+
+    // 4.3.1 深海传送门激活幕布与双维陆海两栖归航浮标（0.4.0）
+    public static final DeferredBlock<AbyssalPortalBlock> ABYSSAL_PORTAL = BLOCKS.register("abyssal_portal",
+            () -> new AbyssalPortalBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_PURPLE)
+                    .noCollission()
+                    .strength(-1.0F)
+                    .sound(SoundType.GLASS)
+                    .lightLevel(state -> 11)
+                    .noLootTable()
+                    .pushReaction(PushReaction.BLOCK)));
+
+    public static final DeferredBlock<HomingBuoyBlock> HOMING_BUOY = BLOCKS.register("homing_buoy",
+            () -> new HomingBuoyBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_CYAN)
+                    .noOcclusion()
+                    .requiresCorrectToolForDrops()
+                    .sound(SoundType.METAL)
+                    .strength(8.0F, 600.0F)
+                    .lightLevel(state -> com.lex0v0.piranport.domain.world.AbyssalDimensionConstants.homingBuoyLightLevel(
+                            state.getValue(HomingBuoyBlock.CHARGES)))
                     .pushReaction(PushReaction.BLOCK)));
 
     // 流体方块

@@ -90,6 +90,7 @@ public final class ModBlockLoot extends BlockLootSubProvider {
         dropSelf(ModBlocks.HARBOR_CANTEEN.get());
         dropSelf(ModBlocks.ENGINEERING_BUREAU.get());
         dropSelf(ModBlocks.HARBOR_ACADEMY.get());
+        dropSelf(ModBlocks.HOMING_BUOY.get());
         add(ModBlocks.FUEL_BARREL.get(), block -> createSingleItemTable(block).apply(
                 CopyComponentsFunction.copyComponents(CopyComponentsFunction.Source.BLOCK_ENTITY)
                         .include(ModDataComponents.FLUID_CONTENT.get())));
@@ -152,6 +153,7 @@ public final class ModBlockLoot extends BlockLootSubProvider {
                 ModBlocks.HARBOR_CANTEEN.get(),
                 ModBlocks.ENGINEERING_BUREAU.get(),
                 ModBlocks.HARBOR_ACADEMY.get(),
+                ModBlocks.HOMING_BUOY.get(),
                 ModBlocks.FUEL_BARREL.get(),
                 ModBlocks.SHIPYARD.get(),
                 ModBlocks.DEVELOPMENT_FACTORY.get(),

@@ -18,6 +18,8 @@ public final class AbyssalFleetCatalog {
     public static final ResourceLocation BASE_CORE_DIAMOND_ID = id("base_core_diamond");
     public static final ResourceLocation ASSAULT_LINE_AHEAD_ID = id("assault_line_ahead");
     public static final ResourceLocation FLANK_ECHELON_RAIDERS_ID = id("flank_echelon_raiders");
+    public static final ResourceLocation PATROL_VANGUARD_MINI_ID = id("patrol_vanguard_mini");
+    public static final ResourceLocation PATROL_FJORD_ASW_MINI_ID = id("patrol_fjord_asw_mini");
 
     private static final Map<ResourceLocation, AbyssalFleetTemplate> BUILTINS;
     private static volatile Map<ResourceLocation, AbyssalFleetTemplate> active;
@@ -108,6 +110,29 @@ public final class AbyssalFleetCatalog {
                         AbyssalFleetMemberSpec.fixed(AbyssalFormationRole.MAIN_LINE, id("ca_iota_ii"), true, AbyssalFleetMemberSpec.DIFFICULTY_EASY),
                         AbyssalFleetMemberSpec.fixed(AbyssalFormationRole.SCREEN, id("cl_eta_ii"), false, AbyssalFleetMemberSpec.DIFFICULTY_NORMAL),
                         AbyssalFleetMemberSpec.fixed(AbyssalFormationRole.SUB_FLANK, id("ss_phi_ii"), false, AbyssalFleetMemberSpec.DIFFICULTY_NORMAL)
+                )));
+
+        // 0.4.0 深海意志世界 2–3 艘微型巡逻编队（复纵先锋 / 峡湾反潜单横）。
+        registerBuiltin(m, new AbyssalFleetTemplate(
+                PATROL_VANGUARD_MINI_ID,
+                AbyssalFormationType.DOUBLE_LINE,
+                false,
+                AbyssalFriendlyFireSpec.INHERIT,
+                List.of(
+                        AbyssalFleetMemberSpec.fixed(AbyssalFormationRole.FLAGSHIP, id("ca_kappa_iii"), true, AbyssalFleetMemberSpec.DIFFICULTY_EASY),
+                        AbyssalFleetMemberSpec.fixed(AbyssalFormationRole.SCREEN, id("dd_tau_iii"), true, AbyssalFleetMemberSpec.DIFFICULTY_EASY),
+                        AbyssalFleetMemberSpec.fixed(AbyssalFormationRole.SCREEN, id("dd_gamma_ii"), false, AbyssalFleetMemberSpec.DIFFICULTY_NORMAL)
+                )));
+
+        registerBuiltin(m, new AbyssalFleetTemplate(
+                PATROL_FJORD_ASW_MINI_ID,
+                AbyssalFormationType.LINE_ABREAST,
+                false,
+                AbyssalFriendlyFireSpec.INHERIT,
+                List.of(
+                        AbyssalFleetMemberSpec.fixed(AbyssalFormationRole.FLAGSHIP, id("cl_theta_iii"), true, AbyssalFleetMemberSpec.DIFFICULTY_EASY),
+                        AbyssalFleetMemberSpec.fixed(AbyssalFormationRole.SCREEN, id("dd_tau_iii"), true, AbyssalFleetMemberSpec.DIFFICULTY_EASY),
+                        AbyssalFleetMemberSpec.fixed(AbyssalFormationRole.SUB_FLANK, id("ss_chi_iii"), false, AbyssalFleetMemberSpec.DIFFICULTY_NORMAL)
                 )));
 
         BUILTINS = Collections.unmodifiableMap(m);

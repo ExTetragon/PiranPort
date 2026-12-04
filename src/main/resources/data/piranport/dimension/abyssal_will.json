@@ -1,0 +1,48 @@
+{
+  "type": "piranport:abyssal_will",
+  "generator": {
+    "type": "minecraft:noise",
+    "settings": "piranport:abyssal_will",
+    "biome_source": {
+      "type": "minecraft:multi_noise",
+      "biomes": [
+        {
+          "biome": "piranport:shrouded_fjord",
+          "parameters": {
+            "temperature": [-2.0, -0.24],
+            "humidity": [-2.0, 2.0],
+            "continentalness": [-2.0, 2.0],
+            "erosion": [-2.0, 2.0],
+            "weirdness": [-2.0, 2.0],
+            "depth": 0.0,
+            "offset": 0.0
+          }
+        },
+        {
+          "biome": "piranport:darktide_ocean",
+          "parameters": {
+            "temperature": [-0.24, 0.45],
+            "humidity": [-2.0, 2.0],
+            "continentalness": [-2.0, 2.0],
+            "erosion": [-2.0, 2.0],
+            "weirdness": [-2.0, 2.0],
+            "depth": 0.0,
+            "offset": 0.0
+          }
+        },
+        {
+          "biome": "piranport:crimson_tide_sea",
+          "parameters": {
+            "temperature": [0.45, 2.0],
+            "humidity": [-2.0, 2.0],
+            "continentalness": [-2.0, 2.0],
+            "erosion": [-2.0, 2.0],
+            "weirdness": [-2.0, 2.0],
+            "depth": 0.0,
+            "offset": 0.0
+          }
+        }
+      ]
+    }
+  }
+}

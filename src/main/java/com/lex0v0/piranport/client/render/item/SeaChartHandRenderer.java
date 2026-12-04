@@ -4,6 +4,7 @@ import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.client.ClientRiggingCache;
 import com.lex0v0.piranport.content.item.SeaChartLocatorItem;
 import com.lex0v0.piranport.content.item.chart.SeaChartSettings;
+import com.lex0v0.piranport.domain.world.AbyssalDimensionConstants;
 import com.lex0v0.piranport.network.SeaChartClientState;
 import com.lex0v0.piranport.network.payload.SeaChartSyncPayload;
 import com.lex0v0.piranport.registry.ModItems;
@@ -65,6 +66,14 @@ public final class SeaChartHandRenderer {
     private static final int COL_LAND = abgr(255, 56, 78, 98);          // #384E62 陆地（冷灰钢蓝，清晰高于所有水域）
     private static final int COL_COAST = abgr(255, 134, 212, 245);      // #86D4F5 海洋/海湾海岸线
     private static final int COL_RIVER_BANK = abgr(255, 106, 184, 220); // #6AB8DC 河岸封口边线（与海岸线无缝衔接）
+
+    // 深海意志世界专用暗渊色板（56 格深渊海沟 / 浅礁陆架 / 荒芜暗礁 / 紫青海岸线）。
+    private static final int COL_ABYSSAL_FRAME_BEVEL = abgr(255, 86, 66, 122);
+    private static final int COL_ABYSSAL_DEEP_SEA = abgr(255, 8, 6, 20);
+    private static final int COL_ABYSSAL_SEA = abgr(255, 18, 14, 38);
+    private static final int COL_ABYSSAL_LAND = abgr(255, 70, 60, 90);
+    private static final int COL_ABYSSAL_COAST = abgr(255, 176, 120, 240);
+    private static final int ABYSSAL_RING_R = 132, ABYSSAL_RING_G = 104, ABYSSAL_RING_B = 186;
 
     // 雷达测距圈与十字轴线改用柔和 alpha 叠加色（RGB），不与玩家指针或海岸线争抢视线。
     private static final int RING_R = 78, RING_G = 124, RING_B = 156;
@@ -199,11 +208,14 @@ public final class SeaChartHandRenderer {
                 double pxF = MAP_CENTER + rx / blocksPerPx;
                 double pyF = MAP_CENTER + rz / blocksPerPx;
 
-                int colIdx = Mth.clamp(m.kind(), 0, 6);
+                int colIdx = m.kind() == SeaChartSyncPayload.KIND_ACTIVE_PORTAL
+                        ? 7
+                        : Mth.clamp(m.kind(), 0, 6);
                 boolean inside = pxF >= MAP_MIN + 3.0 && pxF <= MAP_MAX - 3.0
                         && pyF >= MAP_MIN + 3.0 && pyF <= MAP_MAX - 3.0;
                 if (inside) {
-                    boolean isModRelic = m.kind() <= SeaChartSyncPayload.KIND_ABYSSAL_BASE;
+                    boolean isModRelic = m.kind() <= SeaChartSyncPayload.KIND_ABYSSAL_BASE
+                            || m.kind() >= SeaChartSyncPayload.KIND_ACTIVE_PORTAL;
                     float z = isModRelic ? inMapModZ : inMapVanillaZ;
                     if (isModRelic) inMapModZ += 0.00035F;
                     else inMapVanillaZ += 0.00035F;
@@ -272,12 +284,22 @@ public final class SeaChartHandRenderer {
         NativeImage img = slot.texture.getPixels();
         if (img == null) return;
 
-        renderTerrainBaseBitmap(img, player, settings, snap);
+        renderTerrainBaseBitmap(img, player, dimId, settings, snap);
         slot.texture.upload();
     }
 
-    private static void renderTerrainBaseBitmap(NativeImage img, AbstractClientPlayer player,
+    private static void renderTerrainBaseBitmap(NativeImage img, AbstractClientPlayer player, String dimId,
                                                 SeaChartSettings settings, @Nullable SeaChartSyncPayload snap) {
+        boolean abyssalPalette = AbyssalDimensionConstants.DIMENSION_ID.equals(dimId);
+        int colBevel = abyssalPalette ? COL_ABYSSAL_FRAME_BEVEL : COL_FRAME_BEVEL;
+        int colDeepSea = abyssalPalette ? COL_ABYSSAL_DEEP_SEA : COL_DEEP_SEA;
+        int colSea = abyssalPalette ? COL_ABYSSAL_SEA : COL_SEA;
+        int colLand = abyssalPalette ? COL_ABYSSAL_LAND : COL_LAND;
+        int colCoast = abyssalPalette ? COL_ABYSSAL_COAST : COL_COAST;
+        int ringR = abyssalPalette ? ABYSSAL_RING_R : RING_R;
+        int ringG = abyssalPalette ? ABYSSAL_RING_G : RING_G;
+        int ringB = abyssalPalette ? ABYSSAL_RING_B : RING_B;
+
         // 1. 外框与深海暗底
         for (int y = 0; y < TEX_SIZE; y++) {
             for (int x = 0; x < TEX_SIZE; x++) {
@@ -287,9 +309,9 @@ public final class SeaChartHandRenderer {
                     img.setPixelRGBA(x, y, COL_FRAME_OUTER);
                 } else if (bevel) {
                     img.setPixelRGBA(x, y, (x == 3 || y == 3 || x == TEX_SIZE - 4 || y == TEX_SIZE - 4)
-                            ? COL_FRAME_BEVEL : COL_FRAME_OUTER);
+                            ? colBevel : COL_FRAME_OUTER);
                 } else {
-                    img.setPixelRGBA(x, y, COL_SEA);
+                    img.setPixelRGBA(x, y, colSea);
                 }
             }
         }
@@ -331,10 +353,10 @@ public final class SeaChartHandRenderer {
                         byte c = snap.cellAt(gx, gz);
                         cellState[rowOff + px] = c;
                         int col = switch (c) {
-                            case SeaChartSyncPayload.CELL_LAND -> COL_LAND;
+                            case SeaChartSyncPayload.CELL_LAND -> colLand;
                             case SeaChartSyncPayload.CELL_RIVER -> COL_RIVER;
-                            case SeaChartSyncPayload.CELL_DEEP_OCEAN -> COL_DEEP_SEA;
-                            default -> COL_SEA;
+                            case SeaChartSyncPayload.CELL_DEEP_OCEAN -> colDeepSea;
+                            default -> colSea;
                         };
                         img.setPixelRGBA(px + MAP_MIN, py + MAP_MIN, col);
                     }
@@ -352,7 +374,7 @@ public final class SeaChartHandRenderer {
                     byte down = py < MAP_SPAN - 1 ? cellState[rowOff + MAP_SPAN + px] : -1;
                     boolean touchesOcean = isOceanState(left) || isOceanState(right) || isOceanState(up) || isOceanState(down);
                     if (touchesOcean) {
-                        img.setPixelRGBA(px + MAP_MIN, py + MAP_MIN, COL_COAST);
+                        img.setPixelRGBA(px + MAP_MIN, py + MAP_MIN, colCoast);
                     } else if (left == SeaChartSyncPayload.CELL_RIVER || right == SeaChartSyncPayload.CELL_RIVER
                             || up == SeaChartSyncPayload.CELL_RIVER || down == SeaChartSyncPayload.CELL_RIVER) {
                         img.setPixelRGBA(px + MAP_MIN, py + MAP_MIN, COL_RIVER_BANK);
@@ -364,32 +386,33 @@ public final class SeaChartHandRenderer {
         // 3. 克制的低对比 alpha 混合雷达测距圈（3 圈）与淡色虚线十字轴（无中心干扰蓝环）
         for (int i = MAP_MIN; i <= MAP_MAX; i++) {
             if ((i & 1) == 0) {
-                blendAlpha(img, i, MAP_CENTER, RING_R, RING_G, RING_B, AXIS_ALPHA);
-                blendAlpha(img, MAP_CENTER, i, RING_R, RING_G, RING_B, AXIS_ALPHA);
+                blendAlpha(img, i, MAP_CENTER, ringR, ringG, ringB, AXIS_ALPHA, colCoast);
+                blendAlpha(img, MAP_CENTER, i, ringR, ringG, ringB, AXIS_ALPHA, colCoast);
             }
         }
-        drawCircle(img, MAP_CENTER, MAP_CENTER, 19, RING_ALPHA);
-        drawCircle(img, MAP_CENTER, MAP_CENTER, 38, RING_ALPHA);
-        drawCircle(img, MAP_CENTER, MAP_CENTER, 56, RING_ALPHA);
+        drawCircle(img, MAP_CENTER, MAP_CENTER, 19, ringR, ringG, ringB, RING_ALPHA, colCoast);
+        drawCircle(img, MAP_CENTER, MAP_CENTER, 38, ringR, ringG, ringB, RING_ALPHA, colCoast);
+        drawCircle(img, MAP_CENTER, MAP_CENTER, 56, ringR, ringG, ringB, RING_ALPHA, colCoast);
     }
 
     private static boolean isOceanState(byte state) {
         return state == SeaChartSyncPayload.CELL_OCEAN || state == SeaChartSyncPayload.CELL_DEEP_OCEAN;
     }
 
-    private static void drawCircle(NativeImage img, int cx, int cy, int r, float alpha) {
+    private static void drawCircle(NativeImage img, int cx, int cy, int r,
+                                   int sr, int sg, int sb, float alpha, int colCoast) {
         int x = r;
         int y = 0;
         int err = 1 - x;
         while (x >= y) {
-            blendAlpha(img, cx + x, cy + y, RING_R, RING_G, RING_B, alpha);
-            blendAlpha(img, cx + y, cy + x, RING_R, RING_G, RING_B, alpha);
-            blendAlpha(img, cx - y, cy + x, RING_R, RING_G, RING_B, alpha);
-            blendAlpha(img, cx - x, cy + y, RING_R, RING_G, RING_B, alpha);
-            blendAlpha(img, cx - x, cy - y, RING_R, RING_G, RING_B, alpha);
-            blendAlpha(img, cx - y, cy - x, RING_R, RING_G, RING_B, alpha);
-            blendAlpha(img, cx + y, cy - x, RING_R, RING_G, RING_B, alpha);
-            blendAlpha(img, cx + x, cy - y, RING_R, RING_G, RING_B, alpha);
+            blendAlpha(img, cx + x, cy + y, sr, sg, sb, alpha, colCoast);
+            blendAlpha(img, cx + y, cy + x, sr, sg, sb, alpha, colCoast);
+            blendAlpha(img, cx - y, cy + x, sr, sg, sb, alpha, colCoast);
+            blendAlpha(img, cx - x, cy + y, sr, sg, sb, alpha, colCoast);
+            blendAlpha(img, cx - x, cy - y, sr, sg, sb, alpha, colCoast);
+            blendAlpha(img, cx - y, cy - x, sr, sg, sb, alpha, colCoast);
+            blendAlpha(img, cx + y, cy - x, sr, sg, sb, alpha, colCoast);
+            blendAlpha(img, cx + x, cy - y, sr, sg, sb, alpha, colCoast);
             y++;
             if (err < 0) {
                 err += 2 * y + 1;
@@ -400,11 +423,11 @@ public final class SeaChartHandRenderer {
         }
     }
 
-    private static void blendAlpha(NativeImage img, int x, int y, int sr, int sg, int sb, float alpha) {
+    private static void blendAlpha(NativeImage img, int x, int y, int sr, int sg, int sb, float alpha, int colCoast) {
         if (x < MAP_MIN || x > MAP_MAX || y < MAP_MIN || y > MAP_MAX) return;
         int bg = img.getPixelRGBA(x, y);
         // 避免测距圈盖暗海岸线与河岸封口线。
-        if (bg == COL_COAST || bg == COL_RIVER_BANK) return;
+        if (bg == colCoast || bg == COL_RIVER_BANK) return;
         int br = bg & 0xFF;
         int bgG = (bg >> 8) & 0xFF;
         int bb = (bg >> 16) & 0xFF;

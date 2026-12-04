@@ -1,6 +1,9 @@
 package com.lex0v0.piranport.content.worldgen.structure;
 
 import com.lex0v0.piranport.PiranPort;
+import com.lex0v0.piranport.domain.world.AbyssalDimensionConstants;
+import com.lex0v0.piranport.registry.ModBlocks;
+import com.lex0v0.piranport.registry.ModPoiTypes;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
@@ -10,6 +13,9 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.entity.ai.village.poi.PoiManager;
+import net.minecraft.world.entity.ai.village.poi.PoiRecord;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.structure.Structure;
@@ -41,10 +47,10 @@ public final class AbyssalSpawnGuard {
             for (int dz = -CHUNK_SCAN_RADIUS; dz <= CHUNK_SCAN_RADIUS; dz++) {
                 int cx = centerChunkX + dx;
                 int cz = centerChunkZ + dz;
-                if (!serverLevel.hasChunk(cx, cz)) {
+                ChunkAccess chunk = serverLevel.getChunkSource().getChunkNow(cx, cz);
+                if (chunk == null) {
                     continue;
                 }
-                ChunkAccess chunk = serverLevel.getChunk(cx, cz);
                 var starts = chunk.getAllStarts();
                 if (starts.isEmpty()) continue;
                 int px = pos.getX();
@@ -63,6 +69,40 @@ public final class AbyssalSpawnGuard {
                     if (holder.is(ABYSSAL_SPAWN_FORBIDDEN)) {
                         return true;
                     }
+                }
+            }
+        }
+        return isNearActiveAbyssalPortal(serverLevel, pos, AbyssalDimensionConstants.PORTAL_SAFE_ZONE_RADIUS);
+    }
+
+    // 零同步区块加载判定坐标是否位于任一活跃深海传送门（含自动归航泊位与玩家自建门）水平半径 32 格禁刷安全区内。
+    public static boolean isNearActiveAbyssalPortal(ServerLevel serverLevel, BlockPos pos, int radiusBlocks) {
+        if (serverLevel == null || pos == null || radiusBlocks <= 0) return false;
+        int centerChunkX = pos.getX() >> 4;
+        int centerChunkZ = pos.getZ() >> 4;
+        int chunkRadius = (radiusBlocks >> 4) + 1;
+        long radiusSqr = (long) radiusBlocks * radiusBlocks;
+        PoiManager poiManager = serverLevel.getPoiManager();
+        for (int dx = -chunkRadius; dx <= chunkRadius; dx++) {
+            for (int dz = -chunkRadius; dz <= chunkRadius; dz++) {
+                int cx = centerChunkX + dx;
+                int cz = centerChunkZ + dz;
+                if (serverLevel.getChunkSource().getChunkNow(cx, cz) == null) {
+                    continue;
+                }
+                boolean hit = poiManager.getInChunk(
+                                holder -> holder.is(ModPoiTypes.ABYSSAL_PORTAL),
+                                new ChunkPos(cx, cz),
+                                PoiManager.Occupancy.ANY)
+                        .map(PoiRecord::getPos)
+                        .anyMatch(portalPos -> {
+                            long ddx = (long) portalPos.getX() - pos.getX();
+                            long ddz = (long) portalPos.getZ() - pos.getZ();
+                            return (ddx * ddx + ddz * ddz) <= radiusSqr
+                                    && serverLevel.getBlockState(portalPos).is(ModBlocks.ABYSSAL_PORTAL.get());
+                        });
+                if (hit) {
+                    return true;
                 }
             }
         }

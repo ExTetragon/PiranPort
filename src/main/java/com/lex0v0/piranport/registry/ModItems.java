@@ -456,6 +456,12 @@ public final class ModItems {
     public static final DeferredItem<BlockItem> HARBOR_ACADEMY_ITEM =
             ITEMS.registerSimpleBlockItem(ModBlocks.HARBOR_ACADEMY);
 
+    // 4.3.1 双维陆海两栖归航浮标物品（0.4.0）
+    public static final DeferredItem<com.lex0v0.piranport.content.item.HomingBuoyBlockItem> HOMING_BUOY_ITEM =
+            ITEMS.register("homing_buoy",
+                    () -> new com.lex0v0.piranport.content.item.HomingBuoyBlockItem(
+                            ModBlocks.HOMING_BUOY.get(), new Item.Properties().stacksTo(16)));
+
     public static Item equipment(EquipmentCategory category) {
         return switch (category) {
             case MAIN_GUN -> MAIN_GUN.get();

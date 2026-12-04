@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "BGB",
+    "FSF",
+    "BBB"
+  ],
+  "key": {
+    "B": { "item": "piranport:abyssal_stone_bricks" },
+    "G": { "item": "piranport:abyssal_glow_stone" },
+    "F": { "item": "piranport:abyssal_portal_fragment" },
+    "S": { "tag": "c:storage_blocks/steel" }
+  },
+  "result": {
+    "id": "piranport:homing_buoy",
+    "count": 1
+  }
+}

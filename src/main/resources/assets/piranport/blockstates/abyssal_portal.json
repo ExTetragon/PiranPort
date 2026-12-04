@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "axis=x,waterlogged=false": { "model": "piranport:block/abyssal_portal_ns" },
+    "axis=x,waterlogged=true": { "model": "piranport:block/abyssal_portal_ns" },
+    "axis=z,waterlogged=false": { "model": "piranport:block/abyssal_portal_ew" },
+    "axis=z,waterlogged=true": { "model": "piranport:block/abyssal_portal_ew" }
+  }
+}

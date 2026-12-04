@@ -1,5 +1,6 @@
 package com.lex0v0.piranport.content.block;
 
+import com.lex0v0.piranport.content.worldgen.dimension.AbyssalDimensions;
 import com.lex0v0.piranport.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -147,13 +148,29 @@ public class AbyssalPortalFrameBlock extends Block {
         if (!level.isClientSide) {
             if (cracked) {
                 player.displayClientMessage(Component.translatable("message.piranport.abyssal_portal_frame.cracked"), true);
+            } else if (!AbyssalDimensions.isSupportedPortalDimension(level.dimension())) {
+                player.displayClientMessage(Component.translatable("message.piranport.abyssal_portal_frame.wrong_dimension"), true);
             } else {
-                player.displayClientMessage(Component.translatable("message.piranport.abyssal_portal_frame.key_ready"), true);
-                level.playSound(null, pos, SoundEvents.END_PORTAL_FRAME_FILL, SoundSource.BLOCKS, 0.85F, 0.85F);
-                if (level instanceof ServerLevel sl) {
-                    sl.sendParticles(ParticleTypes.PORTAL,
-                            pos.getX() + 0.5, pos.getY() + 1.05, pos.getZ() + 0.5,
-                            18, 0.35, 0.25, 0.35, 0.12);
+                AbyssalPortalShape.ActivationResult result = AbyssalPortalShape.tryActivate(level, pos, hitResult.getDirection());
+                switch (result) {
+                    case ACTIVATED -> {
+                        player.displayClientMessage(Component.translatable("message.piranport.abyssal_portal_frame.activated"), true);
+                        level.playSound(null, pos, SoundEvents.END_PORTAL_FRAME_FILL, SoundSource.BLOCKS, 1.0F, 0.8F);
+                        level.playSound(null, pos, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 0.75F, 1.1F);
+                        if (level instanceof ServerLevel sl) {
+                            sl.sendParticles(ParticleTypes.PORTAL,
+                                    pos.getX() + 0.5, pos.getY() + 1.05, pos.getZ() + 0.5,
+                                    32, 0.65, 0.65, 0.65, 0.18);
+                        }
+                    }
+                    case ALREADY_ACTIVE ->
+                            player.displayClientMessage(Component.translatable("message.piranport.abyssal_portal_frame.already_active"), true);
+                    case CONTAINS_CRACKED ->
+                            player.displayClientMessage(Component.translatable("message.piranport.abyssal_portal_frame.frame_has_cracked"), true);
+                    case INVALID_SIZE ->
+                            player.displayClientMessage(Component.translatable("message.piranport.abyssal_portal_frame.invalid_size"), true);
+                    case INCOMPLETE ->
+                            player.displayClientMessage(Component.translatable("message.piranport.abyssal_portal_frame.incomplete_frame"), true);
                 }
             }
         }

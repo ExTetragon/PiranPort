@@ -1,0 +1,7 @@
+{
+  "parent": "piranport:block/homing_buoy_0",
+  "textures": {
+    "side": "piranport:block/homing_buoy_side_3",
+    "particle": "piranport:block/homing_buoy_side_3"
+  }
+}

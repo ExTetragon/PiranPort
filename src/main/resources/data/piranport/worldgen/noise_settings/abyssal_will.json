@@ -1,0 +1,385 @@
+{
+  "aquifers_enabled": false,
+  "default_block": {
+    "Name": "minecraft:deepslate"
+  },
+  "default_fluid": {
+    "Name": "minecraft:water",
+    "Properties": {
+      "level": "0"
+    }
+  },
+  "disable_mob_generation": false,
+  "legacy_random_source": false,
+  "noise": {
+    "height": 320,
+    "min_y": 0,
+    "size_horizontal": 1,
+    "size_vertical": 2
+  },
+  "noise_router": {
+    "barrier": 0.0,
+    "fluid_level_floodedness": 0.0,
+    "fluid_level_spread": 0.0,
+    "lava": 0.0,
+    "temperature": "piranport:abyssal_will/biome_band",
+    "vegetation": 0.0,
+    "continents": "piranport:abyssal_will/island_mask",
+    "erosion": 0.0,
+    "depth": 0.0,
+    "ridges": "piranport:abyssal_will/detail",
+    "initial_density_without_jaggedness": {
+      "type": "minecraft:add",
+      "argument1": {
+        "type": "minecraft:y_clamped_gradient",
+        "from_y": 0,
+        "to_y": 320,
+        "from_value": 0.0,
+        "to_value": -2.5
+      },
+      "argument2": {
+        "type": "minecraft:clamp",
+        "min": 0.16,
+        "max": 1.44,
+        "input": {
+          "type": "minecraft:spline",
+          "spline": {
+            "coordinate": "piranport:abyssal_will/biome_band",
+            "points": [
+              {
+                "location": -0.30,
+                "derivative": 0.0,
+                "value": {
+                  "coordinate": "piranport:abyssal_will/island_mask",
+                  "points": [
+                    { "location": -0.80, "derivative": 0.0, "value": 0.18 },
+                    { "location": -0.10, "derivative": 0.0, "value": 0.35 },
+                    { "location": 0.28, "derivative": 0.0, "value": 0.55 },
+                    { "location": 0.36, "derivative": 0.0, "value": 1.05 },
+                    { "location": 0.48, "derivative": 0.0, "value": 1.24 },
+                    { "location": 0.78, "derivative": 0.0, "value": 1.41 }
+                  ]
+                }
+              },
+              {
+                "location": -0.18,
+                "derivative": 0.0,
+                "value": {
+                  "coordinate": "piranport:abyssal_will/island_mask",
+                  "points": [
+                    { "location": -0.80, "derivative": 0.0, "value": 0.41 },
+                    { "location": 0.00, "derivative": 0.0, "value": 0.56 },
+                    { "location": 0.28, "derivative": 0.0, "value": 0.76 },
+                    { "location": 0.36, "derivative": 0.0, "value": 1.02 },
+                    { "location": 0.55, "derivative": 0.0, "value": 1.08 },
+                    { "location": 0.85, "derivative": 0.0, "value": 1.13 }
+                  ]
+                }
+              },
+              {
+                "location": 0.38,
+                "derivative": 0.0,
+                "value": {
+                  "coordinate": "piranport:abyssal_will/island_mask",
+                  "points": [
+                    { "location": -0.80, "derivative": 0.0, "value": 0.41 },
+                    { "location": 0.00, "derivative": 0.0, "value": 0.56 },
+                    { "location": 0.28, "derivative": 0.0, "value": 0.76 },
+                    { "location": 0.36, "derivative": 0.0, "value": 1.02 },
+                    { "location": 0.55, "derivative": 0.0, "value": 1.08 },
+                    { "location": 0.85, "derivative": 0.0, "value": 1.13 }
+                  ]
+                }
+              },
+              {
+                "location": 0.52,
+                "derivative": 0.0,
+                "value": {
+                  "coordinate": "piranport:abyssal_will/island_mask",
+                  "points": [
+                    { "location": -0.80, "derivative": 0.0, "value": 0.28 },
+                    { "location": 0.00, "derivative": 0.0, "value": 0.48 },
+                    { "location": 0.28, "derivative": 0.0, "value": 0.68 },
+                    { "location": 0.36, "derivative": 0.0, "value": 1.07 },
+                    { "location": 0.55, "derivative": 0.0, "value": 1.15 },
+                    { "location": 0.85, "derivative": 0.0, "value": 1.22 }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "final_density": {
+      "type": "minecraft:add",
+      "argument1": {
+        "type": "minecraft:y_clamped_gradient",
+        "from_y": 0,
+        "to_y": 320,
+        "from_value": 0.0,
+        "to_value": -2.5
+      },
+      "argument2": {
+        "type": "minecraft:clamp",
+        "min": 0.16,
+        "max": 1.44,
+        "input": {
+          "type": "minecraft:add",
+          "argument1": {
+            "type": "minecraft:spline",
+            "spline": {
+              "coordinate": "piranport:abyssal_will/biome_band",
+              "points": [
+                {
+                  "location": -0.30,
+                  "derivative": 0.0,
+                  "value": {
+                    "coordinate": "piranport:abyssal_will/island_mask",
+                    "points": [
+                      { "location": -0.80, "derivative": 0.0, "value": 0.18 },
+                      { "location": -0.10, "derivative": 0.0, "value": 0.35 },
+                      { "location": 0.28, "derivative": 0.0, "value": 0.55 },
+                      { "location": 0.36, "derivative": 0.0, "value": 1.05 },
+                      { "location": 0.48, "derivative": 0.0, "value": 1.24 },
+                      { "location": 0.78, "derivative": 0.0, "value": 1.41 }
+                    ]
+                  }
+                },
+                {
+                  "location": -0.18,
+                  "derivative": 0.0,
+                  "value": {
+                    "coordinate": "piranport:abyssal_will/island_mask",
+                    "points": [
+                      { "location": -0.80, "derivative": 0.0, "value": 0.41 },
+                      { "location": 0.00, "derivative": 0.0, "value": 0.56 },
+                      { "location": 0.28, "derivative": 0.0, "value": 0.76 },
+                      { "location": 0.36, "derivative": 0.0, "value": 1.02 },
+                      { "location": 0.55, "derivative": 0.0, "value": 1.08 },
+                      { "location": 0.85, "derivative": 0.0, "value": 1.13 }
+                    ]
+                  }
+                },
+                {
+                  "location": 0.38,
+                  "derivative": 0.0,
+                  "value": {
+                    "coordinate": "piranport:abyssal_will/island_mask",
+                    "points": [
+                      { "location": -0.80, "derivative": 0.0, "value": 0.41 },
+                      { "location": 0.00, "derivative": 0.0, "value": 0.56 },
+                      { "location": 0.28, "derivative": 0.0, "value": 0.76 },
+                      { "location": 0.36, "derivative": 0.0, "value": 1.02 },
+                      { "location": 0.55, "derivative": 0.0, "value": 1.08 },
+                      { "location": 0.85, "derivative": 0.0, "value": 1.13 }
+                    ]
+                  }
+                },
+                {
+                  "location": 0.52,
+                  "derivative": 0.0,
+                  "value": {
+                    "coordinate": "piranport:abyssal_will/island_mask",
+                    "points": [
+                      { "location": -0.80, "derivative": 0.0, "value": 0.28 },
+                      { "location": 0.00, "derivative": 0.0, "value": 0.48 },
+                      { "location": 0.28, "derivative": 0.0, "value": 0.68 },
+                      { "location": 0.36, "derivative": 0.0, "value": 1.07 },
+                      { "location": 0.55, "derivative": 0.0, "value": 1.15 },
+                      { "location": 0.85, "derivative": 0.0, "value": 1.22 }
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          "argument2": {
+            "type": "minecraft:mul",
+            "argument1": 0.025,
+            "argument2": "piranport:abyssal_will/detail"
+          }
+        }
+      }
+    },
+    "vein_toggle": 0.0,
+    "vein_ridged": 0.0,
+    "vein_gap": 0.0
+  },
+  "ore_veins_enabled": false,
+  "sea_level": 127,
+  "spawn_target": [],
+  "surface_rule": {
+    "type": "minecraft:sequence",
+    "sequence": [
+      {
+        "type": "minecraft:condition",
+        "if_true": {
+          "type": "minecraft:vertical_gradient",
+          "random_name": "minecraft:bedrock_floor",
+          "true_at_and_below": { "above_bottom": 0 },
+          "false_at_and_above": { "above_bottom": 5 }
+        },
+        "then_run": {
+          "type": "minecraft:block",
+          "result_state": { "Name": "minecraft:bedrock" }
+        }
+      },
+      {
+        "type": "minecraft:condition",
+        "if_true": {
+          "type": "minecraft:biome",
+          "biome_is": ["piranport:shrouded_fjord"]
+        },
+        "then_run": {
+          "type": "minecraft:sequence",
+          "sequence": [
+            {
+              "type": "minecraft:condition",
+              "if_true": {
+                "type": "minecraft:y_above",
+                "anchor": { "absolute": 126 },
+                "surface_depth_multiplier": 0,
+                "add_stone_depth": false
+              },
+              "then_run": {
+                "type": "minecraft:condition",
+                "if_true": {
+                  "type": "minecraft:stone_depth",
+                  "offset": 0,
+                  "add_surface_depth": true,
+                  "secondary_depth_range": 0,
+                  "surface_type": "floor"
+                },
+                "then_run": {
+                  "type": "minecraft:sequence",
+                  "sequence": [
+                    {
+                      "type": "minecraft:condition",
+                      "if_true": {
+                        "type": "minecraft:noise_threshold",
+                        "noise": "minecraft:surface",
+                        "min_threshold": 0.15,
+                        "max_threshold": 1.0
+                      },
+                      "then_run": {
+                        "type": "minecraft:block",
+                        "result_state": { "Name": "minecraft:tuff" }
+                      }
+                    },
+                    {
+                      "type": "minecraft:block",
+                      "result_state": { "Name": "minecraft:basalt" }
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "type": "minecraft:condition",
+        "if_true": {
+          "type": "minecraft:biome",
+          "biome_is": ["piranport:crimson_tide_sea"]
+        },
+        "then_run": {
+          "type": "minecraft:condition",
+          "if_true": {
+            "type": "minecraft:stone_depth",
+            "offset": 0,
+            "add_surface_depth": true,
+            "secondary_depth_range": 0,
+            "surface_type": "floor"
+          },
+          "then_run": {
+            "type": "minecraft:sequence",
+            "sequence": [
+              {
+                "type": "minecraft:condition",
+                "if_true": {
+                  "type": "minecraft:y_above",
+                  "anchor": { "absolute": 126 },
+                  "surface_depth_multiplier": 0,
+                  "add_stone_depth": false
+                },
+                "then_run": {
+                  "type": "minecraft:sequence",
+                  "sequence": [
+                    {
+                      "type": "minecraft:condition",
+                      "if_true": {
+                        "type": "minecraft:noise_threshold",
+                        "noise": "minecraft:surface",
+                        "min_threshold": 0.62,
+                        "max_threshold": 1.0
+                      },
+                      "then_run": {
+                        "type": "minecraft:block",
+                        "result_state": { "Name": "minecraft:crying_obsidian" }
+                      }
+                    },
+                    {
+                      "type": "minecraft:condition",
+                      "if_true": {
+                        "type": "minecraft:noise_threshold",
+                        "noise": "minecraft:surface",
+                        "min_threshold": 0.34,
+                        "max_threshold": 0.62
+                      },
+                      "then_run": {
+                        "type": "minecraft:block",
+                        "result_state": { "Name": "minecraft:obsidian" }
+                      }
+                    },
+                    {
+                      "type": "minecraft:block",
+                      "result_state": { "Name": "minecraft:blackstone" }
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "minecraft:block",
+                "result_state": { "Name": "minecraft:blackstone" }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "type": "minecraft:condition",
+        "if_true": {
+          "type": "minecraft:stone_depth",
+          "offset": 0,
+          "add_surface_depth": true,
+          "secondary_depth_range": 0,
+          "surface_type": "floor"
+        },
+        "then_run": {
+          "type": "minecraft:sequence",
+          "sequence": [
+            {
+              "type": "minecraft:condition",
+              "if_true": {
+                "type": "minecraft:noise_threshold",
+                "noise": "minecraft:surface",
+                "min_threshold": 0.25,
+                "max_threshold": 1.0
+              },
+              "then_run": {
+                "type": "minecraft:block",
+                "result_state": { "Name": "minecraft:gravel" }
+              }
+            },
+            {
+              "type": "minecraft:block",
+              "result_state": { "Name": "minecraft:cobbled_deepslate" }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}
