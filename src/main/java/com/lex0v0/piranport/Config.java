@@ -1,5 +1,6 @@
 package com.lex0v0.piranport;
 
+import com.lex0v0.piranport.domain.abyssal.AbyssalFriendlyFireMode;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 // 集中定义可在模组配置界面按分组调整的公共选项。
@@ -40,6 +41,8 @@ public class Config {
     public static final ModConfigSpec.BooleanValue ENABLE_ABYSSAL_NATURAL_SPAWN;
     public static final ModConfigSpec.BooleanValue ENABLE_STRUCTURE_ABYSSAL_RESPAWN;
     public static final ModConfigSpec.DoubleValue ABYSSAL_DAMAGE_MULTIPLIER;
+    public static final ModConfigSpec.EnumValue<AbyssalFriendlyFireMode> ABYSSAL_FRIENDLY_FIRE_MODE;
+    public static final ModConfigSpec.DoubleValue ABYSSAL_FRIENDLY_FIRE_DAMAGE_MULTIPLIER;
     public static final ModConfigSpec.BooleanValue GIVE_STARTER_SHIP_PACK;
     public static final ModConfigSpec.IntValue NPC_DAILY_CYCLE_DAYS;
     public static final ModConfigSpec.IntValue NPC_WEEKLY_CYCLE_DAYS;
@@ -245,10 +248,21 @@ public class Config {
                 .translation("piranport.configuration.enableStructureAbyssalRespawn")
                 .define("enableStructureAbyssalRespawn", true);
         ABYSSAL_DAMAGE_MULTIPLIER = BUILDER
-                .comment("原型深海舰炮弹的 PVE 伤害倍率（不影响玩家间 PVP 倍率）",
-                        "PVE damage multiplier applied to Abyssal ship naval shells (independent from PVP damage scaling).")
+                .comment("深海敌舰全武器渠道的 PVE 伤害倍率（不影响玩家间 PVP 倍率）",
+                        "PVE damage multiplier applied to Abyssal ship weapons (independent from PVP damage scaling).")
                 .translation("piranport.configuration.abyssalDamageMultiplier")
                 .defineInRange("abyssalDamageMultiplier", 1.0, 0.1, 3.0);
+        ABYSSAL_FRIENDLY_FIRE_MODE = BUILDER
+                .comment("深海敌舰之间的默认友伤策略：NEVER=免疫、SPLASH_ONLY=直击穿模且溅射生效（默认）、FULL=直击与溅射均生效；单型号/武器/环境可按四级优先级覆写",
+                        "Default friendly-fire policy between Abyssal units: NEVER, SPLASH_ONLY (default, direct hits pass through while AOE splash applies), or FULL.")
+                .translation("piranport.configuration.abyssalFriendlyFireMode")
+                .defineEnum("abyssalFriendlyFireMode", AbyssalFriendlyFireMode.SPLASH_ONLY,
+                        AbyssalFriendlyFireMode.NEVER, AbyssalFriendlyFireMode.SPLASH_ONLY, AbyssalFriendlyFireMode.FULL);
+        ABYSSAL_FRIENDLY_FIRE_DAMAGE_MULTIPLIER = BUILDER
+                .comment("深海默认友伤的伤害倍率（默认 0.25，即 25% 溅射误伤，支持玩家拉怪借刀杀人且避免自相残杀）",
+                        "Default damage multiplier for Abyssal friendly fire (default 0.25).")
+                .translation("piranport.configuration.abyssalFriendlyFireDamageMultiplier")
+                .defineInRange("abyssalFriendlyFireDamageMultiplier", 0.25, 0.0, 2.0);
         BUILDER.pop();
 
         // NPC 港务体系与初始舰礼包分组。

@@ -1,36 +1,30 @@
 package com.lex0v0.piranport.content.entity.abyssal;
 
-import com.lex0v0.piranport.content.entity.combat.NavalShellEntity;
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpec;
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpecCatalog;
-import com.lex0v0.piranport.domain.combat.BallisticFcsSolver;
 import com.lex0v0.piranport.domain.combat.UnderwaterStealthPolicy;
 import com.lex0v0.piranport.rigging.RiggingTransformRules;
-import com.lex0v0.piranport.util.ModLog;
-import java.util.concurrent.ThreadLocalRandom;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.SpawnGroupData;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
-// 0.3.1 深海补给舰（补给酱）：高价值低甲目标，平时绕据点慢游，仅受击或玩家抵近 18 格内触发 <= 48 格半径切向绕圈规避；击沉必掉舰R「战利品」。
+// 深海补给舰（Ψ 级）：高价值低甲目标，平时绕据点慢游，受任意真实伤害（含友军溅射）或威胁抵近 18 格内触发 <= 48 格半径切向绕圈规避；击沉必掉舰R「战利品」。
 public final class AbyssalSupplyShipEntity extends AbstractAbyssalShipEntity {
     public static final double EVASION_TRIGGER_RANGE = 18.0;
     public static final double HOME_ANCHOR_MAX_RADIUS = 48.0;
@@ -39,12 +33,11 @@ public final class AbyssalSupplyShipEntity extends AbstractAbyssalShipEntity {
     private static final double SELF_DEFENSE_RANGE = 24.0;
     private static final int HURT_EVADE_TICKS = 200;
 
+    private final AbyssalWeaponRuntime weaponRuntime = new AbyssalWeaponRuntime(60, 0);
     private int evadeTicksRemaining;
-    private int fireCooldownTicks = 60;
     private int threatScanCooldown;
-    private @Nullable Player cachedThreat;
-    private int telegraphRemaining;
-    private @Nullable Vec3 lockedAimPoint;
+    private @Nullable LivingEntity cachedThreat;
+    private @Nullable Vec3 lastHurtSourcePos;
     private boolean orbitClockwise = true;
     private int flipCooldown;
 
@@ -81,6 +74,13 @@ public final class AbyssalSupplyShipEntity extends AbstractAbyssalShipEntity {
         if (hurt && !level().isClientSide && amount > 0.0F) {
             evadeTicksRemaining = HURT_EVADE_TICKS;
             threatScanCooldown = 0;
+            if (source.getSourcePosition() != null) {
+                lastHurtSourcePos = source.getSourcePosition();
+            } else if (source.getDirectEntity() != null) {
+                lastHurtSourcePos = source.getDirectEntity().position();
+            } else if (source.getEntity() != null) {
+                lastHurtSourcePos = source.getEntity().position();
+            }
             if (level() instanceof ServerLevel sl) {
                 sl.sendParticles(ParticleTypes.SPLASH, getX(), getY() + 1.6, getZ(), 6, 0.35, 0.25, 0.35, 0.08);
             }
@@ -100,13 +100,13 @@ public final class AbyssalSupplyShipEntity extends AbstractAbyssalShipEntity {
         if (!(level() instanceof ServerLevel sl)) return;
         if (!isAlive() || isNoAi()) {
             clearSurfaceDrive();
-            setChargingSalvo(false);
-            telegraphRemaining = 0;
-            lockedAimPoint = null;
+            weaponRuntime.resetCombatCycles(this);
             cachedThreat = null;
+            setTarget(null);
             return;
         }
         syncSpecIfCatalogChanged();
+        weaponRuntime.tickPassiveCooldowns(sl);
         if (homeAnchor == null) {
             setHomeAnchor(blockPosition());
         }
@@ -114,36 +114,43 @@ public final class AbyssalSupplyShipEntity extends AbstractAbyssalShipEntity {
         if (evadeTicksRemaining > 0) evadeTicksRemaining--;
 
         AbyssalShipSpec spec = activeSpec();
-        Player threat = resolveThreat(sl, spec.sightRange());
+        // Ψ-II 等高阶补给舰具备独立轻型防空副炮警戒。
+        weaponRuntime.tickAntiAirSecondary(sl, this, spec.weapons().secondaryAa(), position().add(0.0, 1.50, 0.0));
+
+        LivingEntity threat = resolveThreat(sl, spec.sightRange());
+        setTarget(threat);
         if (threat != null && distanceToSqr(threat) <= EVASION_TRIGGER_RANGE * EVASION_TRIGGER_RANGE) {
             evadeTicksRemaining = Math.max(evadeTicksRemaining, 60);
         }
 
         if (isSurfaceFloating()) {
-            if (evadeTicksRemaining > 0 && threat != null) {
-                driveTangentialEvasion(threat, spec);
+            if (evadeTicksRemaining > 0 && (threat != null || lastHurtSourcePos != null)) {
+                Vec3 avoidPos = threat != null ? threat.position() : lastHurtSourcePos;
+                driveTangentialEvasion(avoidPos, spec);
             } else {
                 driveIdleOrbit(spec);
             }
         }
 
         if (threat != null && distanceToSqr(threat) <= SELF_DEFENSE_RANGE * SELF_DEFENSE_RANGE) {
-            tickSelfDefense(threat, spec);
+            Vec3 aim = weaponRuntime.lockedAimPoint() != null
+                    ? weaponRuntime.lockedAimPoint()
+                    : threat.getBoundingBox().getCenter();
+            float targetYaw = (float) Math.toDegrees(Math.atan2(-(aim.x - getX()), aim.z - getZ()));
+            setTurretYawDeg(Mth.approachDegrees(turretYawDeg(), targetYaw, 10.0F));
+            setYHeadRot(Mth.approachDegrees(getYHeadRot(), targetYaw, 14.0F));
+            weaponRuntime.tickMainBattery(sl, this, threat, Vec3.ZERO, spec,
+                    right -> new Vec3(getX(), getY() + 1.32, getZ()), "supply_ship_self_defense");
         } else {
-            telegraphRemaining = 0;
-            lockedAimPoint = null;
-            setChargingSalvo(false);
+            weaponRuntime.resetCombatCycles(this);
         }
     }
 
-    private @Nullable Player resolveThreat(ServerLevel sl, double sightRange) {
+    private @Nullable LivingEntity resolveThreat(ServerLevel sl, double sightRange) {
+        boolean hasSonar = canDetectSubmergedStealth();
         if (cachedThreat != null) {
-            boolean stillValid = cachedThreat.isAlive()
-                    && !cachedThreat.isCreative()
-                    && !cachedThreat.isSpectator()
-                    && cachedThreat.level().dimension() == sl.dimension()
-                    && distanceToSqr(cachedThreat) <= sightRange * sightRange;
-            if (stillValid && cachedThreat instanceof ServerPlayer sp && RiggingTransformRules.isSubmarineStealthed(sp)) {
+            boolean stillValid = isValidCombatTarget(sl, cachedThreat, sightRange, true, false, null, false, hasSonar);
+            if (stillValid && !hasSonar && cachedThreat instanceof ServerPlayer sp && RiggingTransformRules.isSubmarineStealthed(sp)) {
                 double stealthMax = UnderwaterStealthPolicy.effectiveDetectionRange(sightRange, true, false);
                 if (distanceToSqr(sp) > stealthMax * stealthMax) {
                     stillValid = false;
@@ -157,20 +164,19 @@ public final class AbyssalSupplyShipEntity extends AbstractAbyssalShipEntity {
             threatScanCooldown--;
             return cachedThreat;
         }
-        cachedThreat = findNearestPlayerTarget(sl, sightRange, true, false, null, false, false);
+        cachedThreat = findBestCombatTarget(sl, sightRange, true, false, null, false, hasSonar);
         threatScanCooldown = cachedThreat != null ? 5 : (8 + (getId() & 3));
         return cachedThreat;
     }
 
-    // 受击或近身规避：围绕据点锚点（半径 <= 48 格）切向绕圈同时轻度拉远玩家，防止直线狂奔出视距。
-    private void driveTangentialEvasion(Player threat, AbyssalShipSpec spec) {
+    private void driveTangentialEvasion(Vec3 threatPos, AbyssalShipSpec spec) {
         BlockPos anchor = homeAnchor != null ? homeAnchor : blockPosition();
         double ax = getX() - (anchor.getX() + 0.5);
         double az = getZ() - (anchor.getZ() + 0.5);
         double anchorDist = Math.sqrt(ax * ax + az * az);
 
-        double awayX = getX() - threat.getX();
-        double awayZ = getZ() - threat.getZ();
+        double awayX = getX() - threatPos.x;
+        double awayZ = getZ() - threatPos.z;
         double threatDist = Math.max(0.5, Math.sqrt(awayX * awayX + awayZ * awayZ));
         double nxAway = awayX / threatDist;
         double nzAway = awayZ / threatDist;
@@ -237,61 +243,19 @@ public final class AbyssalSupplyShipEntity extends AbstractAbyssalShipEntity {
         setSurfaceDrive(nx * spec.cruiseSpeed() * 0.40, nz * spec.cruiseSpeed() * 0.40);
     }
 
-    private void tickSelfDefense(Player target, AbyssalShipSpec spec) {
-        Vec3 aim = lockedAimPoint != null ? lockedAimPoint : target.getBoundingBox().getCenter();
-        double dx = aim.x - getX();
-        double dz = aim.z - getZ();
-        float targetYaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
-        setTurretYawDeg(Mth.approachDegrees(turretYawDeg(), targetYaw, 10.0F));
-        setYHeadRot(Mth.approachDegrees(getYHeadRot(), targetYaw, 14.0F));
-
-        if (fireCooldownTicks > 0) fireCooldownTicks--;
-        if (telegraphRemaining > 0) {
-            telegraphRemaining--;
-            if (telegraphRemaining > 0) return;
-            setChargingSalvo(false);
-            fireWeakSelfDefenseShot(spec);
-            lockedAimPoint = null;
-            return;
-        }
-        if (fireCooldownTicks > 0 || spec.volleySize() <= 0 || spec.shellSpeed() <= 0.0F) return;
-        lockedAimPoint = target.getBoundingBox().getCenter();
-        fireCooldownTicks = spec.fireIntervalTicks();
-        telegraphRemaining = Math.max(1, spec.telegraphTicks());
-        setChargingSalvo(true);
-    }
-
-    private void fireWeakSelfDefenseShot(AbyssalShipSpec spec) {
-        if (!(level() instanceof ServerLevel sl) || lockedAimPoint == null) return;
-        Vec3 muzzle = new Vec3(getX(), getY() + 1.32, getZ());
-        BallisticFcsSolver.SolveResult solved = BallisticFcsSolver.solveLowArcStatic(
-                muzzle, lockedAimPoint, spec.shellSpeed(), spec.shellGravity());
-        Vec3 launchDir = solved.solvable() ? solved.launchDirection() : lockedAimPoint.subtract(muzzle).normalize();
-        Vec3 dispersed = BallisticFcsSolver.applyAngularDispersion(launchDir, 3.2F, ThreadLocalRandom.current());
-        NavalShellEntity shell = NavalShellEntity.createHostile(
-                sl, this, muzzle, dispersed,
-                spec.shellSpeed(), spec.shellGravity(), spec.shellDamage(), spec.shellSplashRadius());
-        if (sl.addFreshEntity(shell)) {
-            sl.playSound(null, muzzle.x, muzzle.y, muzzle.z, SoundEvents.BLAZE_SHOOT, SoundSource.HOSTILE, 0.7F, 1.2F);
-            ModLog.debug(ModLog.Event.ABYSSAL_COMBAT, "action", "supply_ship_self_defense", "id", getId());
-        }
-    }
-
     @Override
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         tag.putInt("EvadeTicks", evadeTicksRemaining);
-        tag.putInt("FireCooldown", fireCooldownTicks);
+        weaponRuntime.saveAdditional(tag);
     }
 
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
         evadeTicksRemaining = Math.max(0, tag.getInt("EvadeTicks"));
-        fireCooldownTicks = Math.max(0, tag.getInt("FireCooldown"));
-        telegraphRemaining = 0;
-        lockedAimPoint = null;
+        weaponRuntime.loadAdditional(tag);
         cachedThreat = null;
-        setChargingSalvo(false);
+        weaponRuntime.resetCombatCycles(this);
     }
 }

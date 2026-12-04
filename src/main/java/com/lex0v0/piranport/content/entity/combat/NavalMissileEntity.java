@@ -1,6 +1,8 @@
 package com.lex0v0.piranport.content.entity.combat;
 
 import com.lex0v0.piranport.Config;
+import com.lex0v0.piranport.domain.abyssal.AbyssalFriendlyFireMode;
+import com.lex0v0.piranport.domain.abyssal.AbyssalFriendlyFireSpec;
 import com.lex0v0.piranport.domain.combat.MissileBallisticsMath;
 import com.lex0v0.piranport.domain.combat.WeaponCombatSpec;
 import com.lex0v0.piranport.domain.equipment.MissileRole;
@@ -31,7 +33,7 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 // 0.2.11 通用舰载导弹实体：支撑上游-1（爬升/巡航/俯冲）与 MK-10（高速提前量拦截），采用单向原子 terminateOnce 防双爆。
-public final class NavalMissileEntity extends Projectile {
+public final class NavalMissileEntity extends Projectile implements AbyssalProjectileContext {
     public enum TerminationCause {
         HIT_TARGET,
         INTERCEPTED,
@@ -67,6 +69,22 @@ public final class NavalMissileEntity extends Projectile {
     private boolean allowTerrainDestruction;
     private boolean weaponsFree;
     private @Nullable UUID ownerUuidCached;
+    private AbyssalFriendlyFireMode friendlyFireMode = AbyssalFriendlyFireMode.INHERIT;
+    private float friendlyFireDamageMultiplier = AbyssalFriendlyFireSpec.INHERIT_MULTIPLIER;
+
+    @Override
+    public AbyssalFriendlyFireMode friendlyFireMode() {
+        return friendlyFireMode;
+    }
+
+    @Override
+    public float friendlyFireDamageMultiplier() {
+        return friendlyFireDamageMultiplier;
+    }
+
+    public boolean allowsTerrainDestruction() {
+        return allowTerrainDestruction;
+    }
 
     public void setWeaponsFree(boolean weaponsFree) {
         this.weaponsFree = weaponsFree;
@@ -96,7 +114,12 @@ public final class NavalMissileEntity extends Projectile {
         m.proximityRadius = Math.max(0.2F, spec.aaProximityRadius());
         m.dispersionMultiplier = Math.max(1.0F, dispersionMultiplier);
         m.maxFlightTicks = MissileBallisticsMath.SY1_MAX_FLIGHT_TICKS;
-        m.allowTerrainDestruction = !hostile && Config.ANTI_SHIP_MISSILE_TERRAIN_DESTRUCTION.get();
+        m.allowTerrainDestruction = Config.ANTI_SHIP_MISSILE_TERRAIN_DESTRUCTION.get();
+        if (hostile) {
+            AbyssalFriendlyFireSpec snapshot = AbyssalFriendlyFirePolicy.resolveLaunchSnapshot(shooter, AbyssalFriendlyFireSpec.INHERIT);
+            m.friendlyFireMode = snapshot.mode();
+            m.friendlyFireDamageMultiplier = snapshot.damageMultiplier();
+        }
         m.weaponsFree = !hostile && shooter instanceof net.minecraft.world.entity.player.Player p
                 && com.lex0v0.piranport.rigging.PlayerRiggingRules.isWeaponsFreeMode(p);
         m.lockedTargetUuid = targetUuid;
@@ -140,9 +163,19 @@ public final class NavalMissileEntity extends Projectile {
         return m;
     }
 
-    // 测试/深海敌弹直接构造敌对反舰导弹入口（固定不破块、支持不依赖玩家在线的敌方归属）。
+    // 测试/深海敌弹直接构造敌对反舰导弹入口（兼容旧签名，遵循统一反舰导弹破块配置与四级友伤策略）。
     public static NavalMissileEntity createHostileAntiShip(
             Level level, @Nullable LivingEntity shooter, Vec3 origin, Vec3 launchDir, UUID targetUuid) {
+        return createHostileAntiShip(level, shooter, origin, launchDir, targetUuid,
+                MissileBallisticsMath.SY1_BASE_DAMAGE, MissileBallisticsMath.SY1_ARMOR_IGNORE,
+                AbyssalFriendlyFireSpec.INHERIT, true);
+    }
+
+    // 深海完整反舰导弹工厂：支持自定义伤害、穿甲率、友伤快照与统一地形破坏开关（被拦截销毁永不破块）。
+    public static NavalMissileEntity createHostileAntiShip(
+            Level level, @Nullable LivingEntity shooter, Vec3 origin, Vec3 launchDir, @Nullable UUID targetUuid,
+            float baseDamage, float armorIgnore, @Nullable AbyssalFriendlyFireSpec ffSpec,
+            boolean allowWeaponTerrainDestruction) {
         NavalMissileEntity m = new NavalMissileEntity(ModEntityTypes.NAVAL_MISSILE.get(), level);
         if (shooter != null) {
             m.setOwner(shooter);
@@ -152,14 +185,48 @@ public final class NavalMissileEntity extends Projectile {
         m.entityData.set(DATA_ROLE, ROLE_ANTI_SHIP);
         m.entityData.set(DATA_HOSTILE, true);
         m.entityData.set(DATA_STAGE, STAGE_CLIMB);
-        m.baseDamage = MissileBallisticsMath.SY1_BASE_DAMAGE;
-        m.armorIgnore = MissileBallisticsMath.SY1_ARMOR_IGNORE;
+        m.baseDamage = Math.max(1.0F, baseDamage);
+        m.armorIgnore = Math.clamp(armorIgnore, 0.0F, 0.85F);
         m.proximityRadius = MissileBallisticsMath.SY1_PROXIMITY_RADIUS;
         m.maxFlightTicks = MissileBallisticsMath.SY1_MAX_FLIGHT_TICKS;
+        m.allowTerrainDestruction = allowWeaponTerrainDestruction && Config.ANTI_SHIP_MISSILE_TERRAIN_DESTRUCTION.get();
+        AbyssalFriendlyFireSpec snapshot = AbyssalFriendlyFirePolicy.resolveLaunchSnapshot(shooter, ffSpec);
+        m.friendlyFireMode = snapshot.mode();
+        m.friendlyFireDamageMultiplier = snapshot.damageMultiplier();
         m.lockedTargetUuid = targetUuid;
         m.authorizedDummyUuid = targetUuid;
         Vec3 norm = launchDir.lengthSqr() > 1.0E-8 ? launchDir.normalize() : new Vec3(0.0, 0.707, 0.707);
         m.setDeltaMovement(norm.scale(MissileBallisticsMath.SY1_LAUNCH_SPEED));
+        m.syncMissileRotation();
+        return m;
+    }
+
+    // 深海防空导弹（SAM）工厂：供要塞炮台Ⅱ等拦截玩家舰载机与 SY-1 反舰导弹，固定不破块。
+    public static NavalMissileEntity createHostileAntiAir(
+            Level level, @Nullable LivingEntity shooter, Vec3 origin, Vec3 launchDir,
+            @Nullable UUID targetUuid, float baseDamage, @Nullable AbyssalFriendlyFireSpec ffSpec) {
+        NavalMissileEntity m = new NavalMissileEntity(ModEntityTypes.NAVAL_MISSILE.get(), level);
+        if (shooter != null) {
+            m.setOwner(shooter);
+            m.ownerUuidCached = shooter.getUUID();
+        }
+        m.setPos(origin.x, origin.y, origin.z);
+        m.entityData.set(DATA_ROLE, ROLE_ANTI_AIR);
+        m.entityData.set(DATA_HOSTILE, true);
+        m.entityData.set(DATA_STAGE, STAGE_CLIMB);
+        m.baseDamage = Math.max(1.0F, baseDamage);
+        m.armorIgnore = 0.0F;
+        m.proximityRadius = 2.5F;
+        m.maxFlightTicks = MissileBallisticsMath.MK10_MAX_FLIGHT_TICKS;
+        m.allowTerrainDestruction = false;
+        AbyssalFriendlyFireSpec snapshot = AbyssalFriendlyFirePolicy.resolveLaunchSnapshot(
+                shooter, ffSpec != null ? ffSpec : AbyssalFriendlyFireSpec.NEVER);
+        m.friendlyFireMode = snapshot.mode();
+        m.friendlyFireDamageMultiplier = snapshot.damageMultiplier();
+        m.lockedTargetUuid = targetUuid;
+        m.authorizedDummyUuid = targetUuid;
+        Vec3 norm = launchDir.lengthSqr() > 1.0E-8 ? launchDir.normalize() : new Vec3(0.0, 1.0, 0.0);
+        m.setDeltaMovement(norm.scale(MissileBallisticsMath.MK10_LAUNCH_SPEED));
         m.syncMissileRotation();
         return m;
     }
@@ -512,7 +579,7 @@ public final class NavalMissileEntity extends Projectile {
     private void detonateAntiAirOnTarget(ServerLevel sl, Entity target, Vec3 pos) {
         Entity owner = resolveOwner(sl);
         if (target instanceof NavalAircraftEntity aircraft) {
-            aircraft.hurtAircraft(owner, baseDamage, isHostile());
+            aircraft.hurtAircraft(this, owner, baseDamage, isHostile());
             spawnInterceptFlash(sl, pos);
             return;
         }
@@ -526,19 +593,21 @@ public final class NavalMissileEntity extends Projectile {
     private boolean canAntiShipDamage(Entity candidate) {
         if (candidate == this) return false;
         Entity owner = level() instanceof ServerLevel sl ? resolveOwner(sl) : getOwner();
-        return NavalCombatDamage.isValidAntiShipMissileImpactTarget(candidate, owner, authorizedDummyUuid, isHostile(), weaponsFree);
+        return NavalCombatDamage.isValidAntiShipMissileImpactTarget(this, candidate, owner, authorizedDummyUuid, isHostile(), weaponsFree);
     }
 
     private boolean canAntiAirDamage(Entity candidate) {
         if (candidate == null || !candidate.isAlive() || candidate.isSpectator() || candidate == this) return false;
-        Entity owner = getOwner();
+        Entity owner = level() instanceof ServerLevel sl ? resolveOwner(sl) : getOwner();
+        Entity observer = owner != null ? owner : this;
+        if (isHostile() && candidate instanceof NavalAircraftEntity plane && plane.isHostile()) {
+            var ff = NavalCombatDamage.evaluateFriendlyFire(level(), this, owner, plane, true, true);
+            return ff != null && ff.allowDamage();
+        }
         NavalCombatDamage.AirTargetContext ctx = autoInterceptor
                 ? NavalCombatDamage.AirTargetContext.MK10_AUTO_INTERCEPT
                 : NavalCombatDamage.AirTargetContext.MK10_MANUAL;
-        if (candidate instanceof NavalMissileEntity) {
-            return NavalCombatDamage.isValidCombatAirTarget(candidate, owner != null ? owner : this, authorizedDummyUuid, ctx, weaponsFree);
-        }
-        return NavalCombatDamage.isValidCombatAirTarget(candidate, owner, authorizedDummyUuid, ctx, weaponsFree);
+        return NavalCombatDamage.isValidCombatAirTarget(candidate, observer, authorizedDummyUuid, ctx, weaponsFree);
     }
 
     private @Nullable Entity resolveOwner(ServerLevel sl) {

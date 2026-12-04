@@ -36,5 +36,44 @@
     "shell_speed": 1.45,
     "shell_gravity": 0.028,
     "shell_splash_radius": 1.5
+  },
+  "doctrine": {
+    "archetype": "STANDOFF_CARRIER",
+    "min_engage_range": 48.0,
+    "max_engage_range": 72.0,
+    "preferred_role": "CARRIER"
+  },
+  "friendly_fire": {
+    "mode": "INHERIT"
+  },
+  "weapons": {
+    "secondary_aa": {
+      "surface_close_range": 16.0,
+      "surface_cooldown_ticks": 40,
+      "surface_damage": 8.0,
+      "surface_shell_speed": 1.45,
+      "surface_splash_radius": 1.5
+    },
+    "asw_suite": {
+      "has_sonar": true,
+      "sonar_range": 52.0,
+      "depth_charge_cooldown_ticks": 95,
+      "depth_charge_range": 18.0,
+      "land_damage": 5.0,
+      "underwater_damage": 16.0,
+      "land_radius": 2.0,
+      "underwater_radius": 4.0
+    },
+    "air_wing": {
+      "max_concurrent_waves": 1,
+      "launch_cooldown_ticks": 220,
+      "stagger_cooldown_ticks": 0,
+      "telegraph_ticks": 16,
+      "sortie_cycle": [
+        "FIGHTER",
+        "RECONNAISSANCE",
+        "BOMBER"
+      ]
+    }
   }
 }

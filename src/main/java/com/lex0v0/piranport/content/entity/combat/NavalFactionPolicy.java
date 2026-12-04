@@ -150,12 +150,12 @@ public final class NavalFactionPolicy {
         return isTamedFriendly(target, shooter);
     }
 
-    // 弹体直击与近炸候选免除：IFF_SAFE 下友方 NPC/村民无损穿透且不提前引爆；WEAPONS_FREE 下正常命中。
+    // 弹体直击与近炸候选免除：IFF_SAFE 下友方 NPC/村民无损穿透且不提前引爆；深海敌弹对当前合法反击目标与 #abyssal_hostile_targets 放通，仍保护未参战村民/港区 NPC。
     public static boolean isExemptFromProjectileOrProximity(
             Entity target, @Nullable Entity shooter, boolean hostile, boolean weaponsFree) {
         if (target == null) return true;
         if (hostile) {
-            return isFriendlyOrNonCombatantNpc(target);
+            return isProtectedFromHostileFire(target, shooter);
         }
         return isProtectedFriendlyFor(target, shooter, weaponsFree);
     }
@@ -165,8 +165,18 @@ public final class NavalFactionPolicy {
             Entity target, @Nullable Entity shooter, boolean hostile, boolean weaponsFree) {
         if (target == null) return true;
         if (hostile) {
-            return isFriendlyOrNonCombatantNpc(target);
+            return isProtectedFromHostileFire(target, shooter);
         }
         return isProtectedFriendlyFor(target, shooter, weaponsFree);
+    }
+
+    private static boolean isProtectedFromHostileFire(Entity target, @Nullable Entity shooter) {
+        if (target.getType().is(ModDamageTypes.ABYSSAL_HOSTILE_TARGETS)) {
+            return false;
+        }
+        if (shooter instanceof Mob mob && mob.getTarget() == target) {
+            return false;
+        }
+        return isFriendlyOrNonCombatantNpc(target);
     }
 }

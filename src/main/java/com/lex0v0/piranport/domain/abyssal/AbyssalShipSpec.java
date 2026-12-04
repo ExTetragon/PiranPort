@@ -1,6 +1,6 @@
 package com.lex0v0.piranport.domain.abyssal;
 
-// 纯领域水面标靶与深海具体型号规格定义（零 MC 实体与客户端依赖，支持数据驱动型号化、外观路由与阶位分级）。
+// 纯领域水面标靶与深海具体型号规格定义（零 MC 实体与客户端依赖，支持数据驱动型号化、外观路由、战术倾向、友伤策略与 6 槽模块化武器）。
 public record AbyssalShipSpec(
         String id,
         double maxHealth,
@@ -20,7 +20,37 @@ public record AbyssalShipSpec(
         float shellGravity,
         float shellSplashRadius,
         AbyssalShipIdentity identity,
-        AbyssalShipVisual visual) {
+        AbyssalShipVisual visual,
+        AbyssalShipDoctrine doctrine,
+        AbyssalFriendlyFireSpec friendlyFire,
+        AbyssalWeaponLoadout weapons) {
+
+    public AbyssalShipSpec(
+            String id,
+            double maxHealth,
+            double armor,
+            double armorToughness,
+            double knockbackResistance,
+            double cruiseSpeed,
+            double sightRange,
+            double minEngageRange,
+            double maxEngageRange,
+            int fireIntervalTicks,
+            int telegraphTicks,
+            int volleySize,
+            int volleyStaggerTicks,
+            float shellDamage,
+            float shellSpeed,
+            float shellGravity,
+            float shellSplashRadius,
+            AbyssalShipIdentity identity,
+            AbyssalShipVisual visual) {
+        this(id, maxHealth, armor, armorToughness, knockbackResistance, cruiseSpeed, sightRange,
+                minEngageRange, maxEngageRange, fireIntervalTicks, telegraphTicks, volleySize, volleyStaggerTicks,
+                shellDamage, shellSpeed, shellGravity, shellSplashRadius,
+                identity, visual,
+                null, AbyssalFriendlyFireSpec.INHERIT, null);
+    }
 
     public AbyssalShipSpec(
             String id,
@@ -43,7 +73,8 @@ public record AbyssalShipSpec(
                 fireIntervalTicks, telegraphTicks, volleySize, volleyStaggerTicks,
                 shellDamage, shellSpeed, shellGravity, shellSplashRadius,
                 AbyssalShipIdentity.defaultFor(AbyssalHullClass.fromLegacySpecId(id), id, 20),
-                AbyssalShipVisual.INHERIT);
+                AbyssalShipVisual.INHERIT,
+                null, AbyssalFriendlyFireSpec.INHERIT, null);
     }
 
     public AbyssalShipSpec {
@@ -69,6 +100,16 @@ public record AbyssalShipSpec(
                 ? AbyssalShipIdentity.defaultFor(AbyssalHullClass.fromLegacySpecId(id), id, 20)
                 : identity;
         visual = visual == null ? AbyssalShipVisual.INHERIT : visual;
+        doctrine = doctrine == null
+                ? AbyssalShipDoctrine.defaultFor(identity.hullClass(), minEngageRange, maxEngageRange)
+                : doctrine;
+        friendlyFire = friendlyFire == null ? AbyssalFriendlyFireSpec.INHERIT : friendlyFire;
+        weapons = weapons == null
+                ? AbyssalWeaponLoadout.deriveLegacyDefault(
+                        identity.hullClass(), sightRange, minEngageRange, maxEngageRange,
+                        fireIntervalTicks, telegraphTicks, volleySize, volleyStaggerTicks,
+                        shellDamage, shellSpeed, shellGravity, shellSplashRadius)
+                : weapons;
     }
 
     public AbyssalHullClass hullClass() {

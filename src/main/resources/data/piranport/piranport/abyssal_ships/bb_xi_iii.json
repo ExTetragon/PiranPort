@@ -39,5 +39,38 @@
     "shell_speed": 1.92,
     "shell_gravity": 0.027,
     "shell_splash_radius": 3.0
+  },
+  "doctrine": {
+    "archetype": "LONG_RANGE_ANCHOR",
+    "min_engage_range": 30.0,
+    "max_engage_range": 66.0,
+    "preferred_role": "MAIN_LINE"
+  },
+  "friendly_fire": {
+    "mode": "INHERIT"
+  },
+  "weapons": {
+    "main_battery": {
+      "ammo_policy": "AP_ONLY",
+      "ap_armor_ignore": 0.45,
+      "adaptive_armor_threshold": 12.0,
+      "dispersion_deg": 1.55,
+      "lead_factor": 0.54,
+      "visual_scale": 1.4,
+      "min_range": 0.0
+    },
+    "secondary_aa": {
+      "surface_close_range": 20.0,
+      "surface_cooldown_ticks": 26,
+      "surface_damage": 10.5,
+      "surface_shell_speed": 1.5,
+      "surface_splash_radius": 1.5,
+      "aa_mode": "AA_SHELL",
+      "aa_range": 42.0,
+      "aa_cooldown_ticks": 22,
+      "aa_damage": 9.0,
+      "aa_proximity_radius": 3.2,
+      "intercept_missiles": false
+    }
   }
 }

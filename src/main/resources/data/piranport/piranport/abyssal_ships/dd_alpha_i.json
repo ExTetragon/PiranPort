@@ -36,5 +36,39 @@
     "shell_speed": 1.65,
     "shell_gravity": 0.028,
     "shell_splash_radius": 1.5
+  },
+  "doctrine": {
+    "archetype": "TORPEDO_DASH",
+    "min_engage_range": 10.0,
+    "max_engage_range": 24.0,
+    "preferred_role": "VANGUARD"
+  },
+  "friendly_fire": {
+    "mode": "INHERIT"
+  },
+  "weapons": {
+    "main_battery": {
+      "ammo_policy": "HE_ONLY",
+      "ap_armor_ignore": 0.0,
+      "adaptive_armor_threshold": 12.0,
+      "dispersion_deg": 2.2,
+      "lead_factor": 0.42,
+      "visual_scale": 0.85,
+      "min_range": 0.0
+    },
+    "torpedo_tube": {
+      "salvo_count": 3,
+      "spread_angle_deg": 8.0,
+      "guided": false,
+      "cooldown_ticks": 170,
+      "telegraph_ticks": 0,
+      "min_range": 6.0,
+      "max_range": 28.0,
+      "damage": 11.0,
+      "water_speed": 0.75,
+      "max_water_ticks": 95,
+      "flooding_duration_mult": 1.0,
+      "require_water_target": true
+    }
   }
 }

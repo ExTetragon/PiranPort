@@ -1,5 +1,9 @@
 package com.lex0v0.piranport.content.entity.combat;
 
+import com.lex0v0.piranport.domain.abyssal.AbyssalAirWingProfile;
+import com.lex0v0.piranport.domain.abyssal.AbyssalFriendlyFireDecision;
+import com.lex0v0.piranport.domain.abyssal.AbyssalFriendlyFireMode;
+import com.lex0v0.piranport.domain.abyssal.AbyssalFriendlyFireSpec;
 import com.lex0v0.piranport.rigging.PlayerRiggingAircraftController;
 import com.lex0v0.piranport.rigging.PlayerRiggingData;
 import com.lex0v0.piranport.rigging.PlayerRiggingRules;
@@ -47,7 +51,7 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 // 统一舰载机逻辑实体（覆盖玩家四型舰载机与原型深海轻母任务机）：不落盘、原子终局、半翼展区块防护、高速母舰前馈与视角/操控接口预留。
-public final class NavalAircraftEntity extends Entity {
+public final class NavalAircraftEntity extends Entity implements AbyssalProjectileContext {
     public enum TerminationCause {
         RTB_LANDED,
         SHOT_DOWN,
@@ -98,7 +102,24 @@ public final class NavalAircraftEntity extends Entity {
     private boolean firstStrikePassCompleted;
     private int escortStandbyTicks;
     private int abyssalPatrolRemainingTicks;
+    private float abyssalSpeed = AircraftBallisticsMath.ABYSSAL_STRIKE_SPEED;
+    private float abyssalDamage = AircraftBallisticsMath.ABYSSAL_STRIKE_BOMB_DAMAGE;
+    private float abyssalSplashRadius = AircraftBallisticsMath.ABYSSAL_STRIKE_SPLASH_RADIUS;
+    private int abyssalPayloadCount = AircraftBallisticsMath.ABYSSAL_STRIKE_BOMB_COUNT;
+    private boolean allowTerrainDestruction = true;
+    private AbyssalFriendlyFireMode friendlyFireMode = AbyssalFriendlyFireMode.INHERIT;
+    private float friendlyFireDamageMultiplier = AbyssalFriendlyFireSpec.INHERIT_MULTIPLIER;
     private boolean attackDropExecuted;
+
+    @Override
+    public AbyssalFriendlyFireMode friendlyFireMode() {
+        return friendlyFireMode;
+    }
+
+    @Override
+    public float friendlyFireDamageMultiplier() {
+        return friendlyFireDamageMultiplier;
+    }
     private @Nullable UUID targetUuid;
     private @Nullable Vec3 lastKnownTargetPos;
     private @Nullable Vec3 reconStationPos;
@@ -193,17 +214,35 @@ public final class NavalAircraftEntity extends Entity {
     public static NavalAircraftEntity createAbyssalMissionAircraft(
             ServerLevel level, com.lex0v0.piranport.content.entity.abyssal.AbstractNavalSurfaceEntity carrier,
             boolean escortRole, @Nullable Entity target) {
+        return createAbyssalMissionAircraft(level, carrier,
+                AbyssalAirWingProfile.defaultFor(escortRole ? AircraftRole.FIGHTER : AircraftRole.BOMBER), target);
+    }
+
+    // 完整深海多机种任务机工厂：支持 FIGHTER（护航制空）/ BOMBER（投弹）/ TORPEDO_BOMBER（空投敌雷）/ RECONNAISSANCE（前出侦察）。
+    public static NavalAircraftEntity createAbyssalMissionAircraft(
+            ServerLevel level, com.lex0v0.piranport.content.entity.abyssal.AbstractNavalSurfaceEntity carrier,
+            AbyssalAirWingProfile profile, @Nullable Entity target) {
+        AbyssalAirWingProfile resolved = profile == null ? AbyssalAirWingProfile.defaultFor(AircraftRole.BOMBER) : profile;
+        AircraftRole role = resolved.role();
         NavalAircraftEntity plane = new NavalAircraftEntity(ModEntityTypes.NAVAL_AIRCRAFT.get(), level);
         plane.ownerUuid = carrier.getUUID();
         plane.sourceSlot = -1;
-        plane.equipmentId = escortRole
-                ? AircraftCombatCatalog.PHANTOM_FG1.equipmentId()
-                : AircraftCombatCatalog.B25_DOOLITTLE.equipmentId();
-        plane.battleHp = escortRole ? AircraftBallisticsMath.ABYSSAL_ESCORT_HP : AircraftBallisticsMath.ABYSSAL_STRIKE_HP;
-        plane.maxBattleHp = plane.battleHp;
-        plane.remainingAmmo = escortRole ? 6 : AircraftBallisticsMath.ABYSSAL_STRIKE_BOMB_COUNT;
+        plane.equipmentId = resolved.visualEquipmentId() != null
+                ? resolved.visualEquipmentId()
+                : defaultEquipmentIdForRole(role);
+        plane.battleHp = resolved.battleHp();
+        plane.maxBattleHp = resolved.battleHp();
+        plane.abyssalSpeed = resolved.speed();
+        plane.abyssalDamage = resolved.damage();
+        plane.abyssalSplashRadius = resolved.splashRadius();
+        plane.abyssalPayloadCount = resolved.payloadCount();
+        plane.remainingAmmo = Math.max(0, resolved.payloadCount());
         plane.fuelMb = AircraftCombatSpec.FUEL_CAPACITY_MB;
-        plane.abyssalPatrolRemainingTicks = escortRole ? AircraftBallisticsMath.ABYSSAL_ESCORT_PATROL_TICKS : 400;
+        plane.abyssalPatrolRemainingTicks = resolved.patrolTicks();
+        plane.allowTerrainDestruction = resolved.terrainDestruction().allowsConfigTerrainDestruction();
+        AbyssalFriendlyFireSpec ffSnap = AbyssalFriendlyFirePolicy.resolveLaunchSnapshot(carrier, resolved.friendlyFire());
+        plane.friendlyFireMode = ffSnap.mode();
+        plane.friendlyFireDamageMultiplier = ffSnap.damageMultiplier();
         plane.lastOwnerPos = carrier.position();
         if (target != null && target.isAlive()) {
             plane.targetUuid = target.getUUID();
@@ -217,9 +256,8 @@ public final class NavalAircraftEntity extends Entity {
         Vec3 spawn = carrier.position().add(forward.scale(1.8)).add(0.0, 2.8, 0.0);
         plane.setPos(spawn.x, spawn.y, spawn.z);
         float initYaw = (float) (Mth.atan2(-forward.x, forward.z) * Mth.RAD_TO_DEG);
-        plane.initializeLaunchHeading(initYaw, -12.0F,
-                escortRole ? AircraftBallisticsMath.ABYSSAL_ESCORT_SPEED : AircraftBallisticsMath.ABYSSAL_STRIKE_SPEED);
-        plane.entityData.set(DATA_ROLE, (byte) (escortRole ? AircraftRole.FIGHTER.ordinal() : AircraftRole.BOMBER.ordinal()));
+        plane.initializeLaunchHeading(initYaw, -12.0F, plane.abyssalSpeed);
+        plane.entityData.set(DATA_ROLE, (byte) role.ordinal());
         plane.entityData.set(DATA_HOSTILE, true);
         plane.entityData.set(DATA_TACTICAL_MODE, (byte) AircraftTacticalMode.CAP.ordinal());
         plane.entityData.set(DATA_BATTLE_HP, plane.battleHp);
@@ -229,8 +267,18 @@ public final class NavalAircraftEntity extends Entity {
         plane.entityData.set(DATA_CONTROL_MODE, (byte) AircraftControlMode.AUTONOMOUS.ordinal());
         plane.entityData.set(DATA_BANK_ROLL, 0.0F);
         plane.entityData.set(DATA_EQUIPMENT_ID, plane.equipmentId.toString());
-        plane.setFlightState(escortRole ? AircraftFlightState.PATROL : AircraftFlightState.APPROACH);
+        plane.setFlightState(role == AircraftRole.FIGHTER || role == AircraftRole.RECONNAISSANCE
+                ? AircraftFlightState.PATROL : AircraftFlightState.APPROACH);
         return plane;
+    }
+
+    private static ResourceLocation defaultEquipmentIdForRole(AircraftRole role) {
+        return switch (role) {
+            case FIGHTER -> AircraftCombatCatalog.PHANTOM_FG1.equipmentId();
+            case BOMBER -> AircraftCombatCatalog.B25_DOOLITTLE.equipmentId();
+            case TORPEDO_BOMBER -> AircraftCombatCatalog.TU91.equipmentId();
+            case RECONNAISSANCE -> AircraftCombatCatalog.C6N_SAIUN.equipmentId();
+        };
     }
 
     private void initializeLaunchHeading(float yawDeg, float pitchDeg, float speed) {
@@ -458,11 +506,13 @@ public final class NavalAircraftEntity extends Entity {
 
     public boolean isHostileTo(@Nullable Entity observer) {
         if (isTerminated() || observer == null) return false;
+        boolean observerAbyssal = observer.getType().is(ModDamageTypes.ABYSSAL_ENTITIES)
+                || (observer instanceof NavalMissileEntity obsM && obsM.isHostile());
         if (isHostile()) {
-            return !observer.getType().is(ModDamageTypes.ABYSSAL_ENTITIES);
+            return !observerAbyssal;
         }
         if (ownerUuid != null && ownerUuid.equals(observer.getUUID())) return false;
-        if (observer.getType().is(ModDamageTypes.ABYSSAL_ENTITIES)) {
+        if (observerAbyssal) {
             return true;
         }
         if (observer instanceof ServerPlayer obsSp && level() instanceof ServerLevel sl && ownerUuid != null) {
@@ -497,24 +547,34 @@ public final class NavalAircraftEntity extends Entity {
     public boolean hurt(DamageSource source, float amount) {
         if (level().isClientSide || isTerminated() || amount <= 0.0F) return false;
         Entity attacker = source.getEntity() != null ? source.getEntity() : source.getDirectEntity();
-        return hurtAircraft(attacker, amount, false);
+        return hurtAircraft(source.getDirectEntity(), attacker, amount, false);
     }
 
     // 供 MK-10 防空导弹、副炮 AA 弹、敌/友方 CAP 战斗机统一调用的原子受击入口。
     public boolean hurtAircraft(@Nullable Entity attacker, float rawDamage, boolean hostileAttack) {
+        return hurtAircraft(null, attacker, rawDamage, hostileAttack);
+    }
+
+    public boolean hurtAircraft(@Nullable Entity direct, @Nullable Entity attacker, float rawDamage, boolean hostileAttack) {
         if (level().isClientSide || isTerminated() || rawDamage <= 0.0F) return false;
         if (attacker != null && ownerUuid != null && attacker.getUUID().equals(ownerUuid)) return false;
-        if (attacker != null && isHostile() && attacker.getType().is(ModDamageTypes.ABYSSAL_ENTITIES)) return false;
         float finalDmg = rawDamage;
+        if (isHostile() && AbyssalFriendlyFirePolicy.isAbyssalFriendlyPair(attacker, this, hostileAttack)) {
+            boolean directHit = !(direct instanceof NavalShellEntity shell && shell.shellType() == com.lex0v0.piranport.domain.combat.ShellType.AA);
+            AbyssalFriendlyFireDecision ff = NavalCombatDamage.evaluateFriendlyFire(
+                    level(), direct, attacker, this, hostileAttack, directHit);
+            if (ff == null || !ff.allowDamage()) return false;
+            finalDmg *= ff.damageMultiplier();
+        }
         if (hostileAttack) {
-            finalDmg = NavalCombatDamage.applyCombatMultiplier(attacker, this, rawDamage, true);
+            finalDmg = NavalCombatDamage.applyCombatMultiplier(attacker, this, finalDmg, true);
         } else if (!isHostile() && attacker instanceof ServerPlayer shooterSp && level() instanceof ServerLevel sl && ownerUuid != null) {
             Entity owner = sl.getEntity(ownerUuid);
             if (owner instanceof ServerPlayer ownerSp) {
                 if (!NavalCombatDamage.isEligiblePvpPlayer(shooterSp, ownerSp)) {
                     return false;
                 }
-                finalDmg = NavalCombatDamage.applyCombatMultiplier(shooterSp, ownerSp, rawDamage, false);
+                finalDmg = NavalCombatDamage.applyCombatMultiplier(shooterSp, ownerSp, finalDmg, false);
             }
         }
         // 0.3.8 航空压制：己方轰炸机/鱼雷机在首轮突击完成前，若空域存在友方 CAP 战斗机或彩云中继，防空承伤 -35%。
@@ -910,6 +970,8 @@ public final class NavalAircraftEntity extends Entity {
                     Vec3 impact = resolveBombGroundImpact(sl, dropAnchor.add(ox, 0.0, oz), Math.max(getY(), cruiseY));
                     NavalCombatDamage.applyAircraftBombSplash(sl, this, owner, impact,
                             spec.splashRadius(), spec.primaryBaseDamage(), targetUuid, false);
+                    NavalCombatDamage.triggerOptionalTerrainExplosion(sl, this, owner, impact,
+                            spec.splashRadius(), NavalCombatDamage.isWaterAt(sl, impact));
                     sl.sendParticles(ParticleTypes.EXPLOSION, impact.x, impact.y + 0.2, impact.z, 1, 0.15, 0.1, 0.15, 0.0);
                 }
                 sl.playSound(null, dropAnchor.x, dropAnchor.y, dropAnchor.z,
@@ -1093,17 +1155,18 @@ public final class NavalAircraftEntity extends Entity {
             return;
         }
 
-        if (role() == AircraftRole.FIGHTER) {
-            // 深海护航机：优先拦截附近玩家飞机，否则在轻母上方警戒盘旋。
+        AircraftRole currentRole = role();
+        if (currentRole == AircraftRole.FIGHTER) {
+            // 深海护航机：优先拦截附近玩家飞机，否则在母舰上方警戒盘旋。
             Entity enemyPlane = findAbyssalEscortTarget(sl, carrier, 44.0);
             if (enemyPlane != null) {
                 setFlightState(AircraftFlightState.ATTACK);
                 steerAndMove(sl, carrier.position(), enemyPlane.getBoundingBox().getCenter(),
-                        AircraftBallisticsMath.ABYSSAL_ESCORT_SPEED, 96.0, false);
+                        abyssalSpeed, 96.0, false);
                 if (position().distanceTo(enemyPlane.getBoundingBox().getCenter()) <= 9.0 && airCombatCooldownTicks <= 0) {
                     airCombatCooldownTicks = 30;
                     if (enemyPlane instanceof NavalAircraftEntity p) {
-                        p.hurtAircraft(carrier, 8.0F, true);
+                        p.hurtAircraft(this, carrier, Math.max(1.0F, abyssalDamage), true);
                     }
                     sl.playSound(null, getX(), getY(), getZ(), SoundEvents.CROSSBOW_SHOOT, SoundSource.HOSTILE, 0.65F, 1.4F);
                 }
@@ -1114,18 +1177,31 @@ public final class NavalAircraftEntity extends Entity {
             double gx = carrier.getX() + Math.cos(orbitAngleRad) * 14.0;
             double gz = carrier.getZ() + Math.sin(orbitAngleRad) * 14.0;
             double gy = resolveSafeCruiseY(sl, gx, gz, carrier.getY(), 12.0);
-            steerAndMove(sl, carrier.position(), new Vec3(gx, gy, gz),
-                    AircraftBallisticsMath.ABYSSAL_ESCORT_SPEED, 96.0, false);
+            steerAndMove(sl, carrier.position(), new Vec3(gx, gy, gz), abyssalSpeed, 96.0, false);
             return;
         }
 
-        // 深海袭击机：越顶脱离段完毕后平滑掉头返航。
+        if (currentRole == AircraftRole.RECONNAISSANCE) {
+            // 深海前出侦察机：高空 16 格巡弋目标/前出海域（为 Phase 3 共享态势板预埋）。
+            setFlightState(AircraftFlightState.PATROL);
+            Entity target = targetUuid != null ? sl.getEntity(targetUuid) : null;
+            Vec3 anchor = target != null && target.isAlive()
+                    ? carrier.position().lerp(target.position(), 0.65)
+                    : (lastKnownTargetPos != null ? lastKnownTargetPos : carrier.position());
+            orbitAngleRad = (orbitAngleRad + 0.055F) % Mth.TWO_PI;
+            double gx = anchor.x + Math.cos(orbitAngleRad) * 16.0;
+            double gz = anchor.z + Math.sin(orbitAngleRad) * 16.0;
+            double gy = resolveSafeCruiseY(sl, gx, gz, carrier.getY(), 16.0);
+            steerAndMove(sl, carrier.position(), new Vec3(gx, gy, gz), abyssalSpeed, 112.0, false);
+            return;
+        }
+
+        // 深海攻击机/鱼雷机：越顶脱离段完毕后平滑掉头返航。
         if (breakawayTicks > 0) {
-            tickBreakawaySegment(sl, carrier.position(), 1.35F, 112.0);
+            tickBreakawaySegment(sl, carrier.position(), Math.max(1.25F, abyssalSpeed * 1.15F), 112.0);
             return;
         }
 
-        // 深海袭击机：飞向目标投放 2 枚永不破块低伤深海航空炸弹后越顶脱离再返航。
         Entity target = targetUuid != null ? sl.getEntity(targetUuid) : null;
         if (target == null || !target.isAlive() || target.isSpectator()
                 || (target instanceof ServerPlayer sp && sp.isCreative())) {
@@ -1133,19 +1209,57 @@ public final class NavalAircraftEntity extends Entity {
             return;
         }
         Vec3 targetCenter = target.getBoundingBox().getCenter();
+
+        if (currentRole == AircraftRole.TORPEDO_BOMBER) {
+            // 深海鱼雷机：低空 4.5 格抵近目标 12–16 格空投敌方直航雷，随后拉起脱离返航。
+            double gy = resolveSafeCruiseY(sl, targetCenter.x, targetCenter.z, targetCenter.y, 4.5);
+            setFlightState(AircraftFlightState.APPROACH);
+            steerAndMove(sl, carrier.position(), new Vec3(targetCenter.x, gy, targetCenter.z),
+                    abyssalSpeed, 112.0, false);
+            double horizDist = Math.hypot(getX() - targetCenter.x, getZ() - targetCenter.z);
+            if (tickCount >= 8 && horizDist <= 16.0) {
+                if (!attackDropExecuted) {
+                    int torpCount = Math.max(1, abyssalPayloadCount);
+                    Vec3 aimHoriz = new Vec3(targetCenter.x - getX(), 0.0, targetCenter.z - getZ());
+                    Vec3 baseDir = aimHoriz.lengthSqr() > 1.0E-4
+                            ? new Vec3(aimHoriz.normalize().x, -0.35, aimHoriz.normalize().z).normalize()
+                            : new Vec3(0.0, -0.35, 1.0).normalize();
+                    AbyssalFriendlyFireSpec ffSpec = new AbyssalFriendlyFireSpec(friendlyFireMode, friendlyFireDamageMultiplier);
+                    for (int i = 0; i < torpCount; i++) {
+                        double spreadDeg = torpCount <= 1 ? 0.0 : ((i - (torpCount - 1) * 0.5) * 6.0);
+                        Vec3 dropDir = baseDir.yRot((float) Math.toRadians(spreadDeg));
+                        NavalTorpedoEntity torp = NavalTorpedoEntity.createHostile(
+                                sl, carrier, position().add(0.0, -0.6, 0.0), dropDir,
+                                Math.max(4.0F, abyssalDamage), 0.78F, false, false, null,
+                                95, 1.0, ffSpec, allowTerrainDestruction);
+                        sl.addFreshEntity(torp);
+                    }
+                    sl.playSound(null, getX(), getY(), getZ(), SoundEvents.GENERIC_SPLASH, SoundSource.HOSTILE, 0.9F, 0.8F);
+                    attackDropExecuted = true;
+                }
+                startBreakaway(10, 22.0F, gy + 4.5);
+            }
+            return;
+        }
+
+        // 深海轰炸机：飞向目标投放深海航空炸弹（对称遵循配置地形破坏与四级友伤），随后越顶脱离返航。
         double gy = resolveSafeCruiseY(sl, targetCenter.x, targetCenter.z, targetCenter.y, 10.0);
         setFlightState(AircraftFlightState.APPROACH);
         steerAndMove(sl, carrier.position(), new Vec3(targetCenter.x, gy, targetCenter.z),
-                AircraftBallisticsMath.ABYSSAL_STRIKE_SPEED, 112.0, false);
+                abyssalSpeed, 112.0, false);
         if (tickCount >= 8 && Math.hypot(getX() - targetCenter.x, getZ() - targetCenter.z) <= 5.5) {
             if (!attackDropExecuted) {
-                for (int i = 0; i < AircraftBallisticsMath.ABYSSAL_STRIKE_BOMB_COUNT; i++) {
+                int bombCount = Math.max(1, abyssalPayloadCount);
+                for (int i = 0; i < bombCount; i++) {
                     double ox = (random.nextDouble() * 2.0 - 1.0) * 1.1;
                     double oz = (random.nextDouble() * 2.0 - 1.0) * 1.1;
                     Vec3 impact = resolveBombGroundImpact(sl, targetCenter.add(ox, 0.0, oz), Math.max(getY(), gy));
                     NavalCombatDamage.applyAircraftBombSplash(sl, this, carrier, impact,
-                            AircraftBallisticsMath.ABYSSAL_STRIKE_SPLASH_RADIUS,
-                            AircraftBallisticsMath.ABYSSAL_STRIKE_BOMB_DAMAGE, null, true);
+                            Math.max(1.0F, abyssalSplashRadius), Math.max(1.0F, abyssalDamage), null, true);
+                    if (allowTerrainDestruction) {
+                        NavalCombatDamage.triggerOptionalTerrainExplosion(sl, this, carrier, impact,
+                                Math.max(1.0F, abyssalSplashRadius), NavalCombatDamage.isWaterAt(sl, impact));
+                    }
                     sl.sendParticles(ParticleTypes.EXPLOSION, impact.x, impact.y + 0.2, impact.z, 1, 0.15, 0.1, 0.15, 0.0);
                 }
                 sl.playSound(null, targetCenter.x, targetCenter.y, targetCenter.z,

@@ -1,5 +1,7 @@
 package com.lex0v0.piranport.content.entity.combat;
 
+import com.lex0v0.piranport.domain.abyssal.AbyssalFriendlyFireMode;
+import com.lex0v0.piranport.domain.abyssal.AbyssalFriendlyFireSpec;
 import com.lex0v0.piranport.rigging.SensorContactTracker;
 import com.lex0v0.piranport.domain.combat.TorpedoBallisticsMath;
 import com.lex0v0.piranport.domain.combat.TorpedoType;
@@ -37,7 +39,7 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 // 舰载鱼雷实体：支持空抛入水与陆地哑弹、直航三维俯仰遇水面转 0.45 格平航、双轨声自导（5°/t + 120° 上限）与 0.9 格水下近炸。
-public final class NavalTorpedoEntity extends Projectile {
+public final class NavalTorpedoEntity extends Projectile implements AbyssalProjectileContext {
     private static final int LOST_LOS_GRACE_TICKS = 10;
     private static final int AUTO_SEARCH_INTERVAL_TICKS = 2;
 
@@ -86,6 +88,23 @@ public final class NavalTorpedoEntity extends Projectile {
     private boolean detonated;
     private boolean hostile;
     private boolean weaponsFree;
+    private boolean allowTerrainDestruction = true;
+    private AbyssalFriendlyFireMode friendlyFireMode = AbyssalFriendlyFireMode.INHERIT;
+    private float friendlyFireDamageMultiplier = AbyssalFriendlyFireSpec.INHERIT_MULTIPLIER;
+
+    @Override
+    public AbyssalFriendlyFireMode friendlyFireMode() {
+        return friendlyFireMode;
+    }
+
+    @Override
+    public float friendlyFireDamageMultiplier() {
+        return friendlyFireDamageMultiplier;
+    }
+
+    public void setAllowTerrainDestruction(boolean allow) {
+        this.allowTerrainDestruction = allow;
+    }
 
     public void setWeaponsFree(boolean weaponsFree) {
         this.weaponsFree = weaponsFree;
@@ -172,24 +191,43 @@ public final class NavalTorpedoEntity extends Projectile {
         return torpedo;
     }
 
-    // 0.3.3 深海潜艇与驱逐舰专用敌方鱼雷工厂：硬编码永不破块，隔离深海友军，命中玩家造成 50% 穿甲与进水。
+    // 深海潜艇与驱逐/雷巡专用敌方鱼雷工厂（兼容旧签名）。
     public static NavalTorpedoEntity createHostile(Level level, LivingEntity shooter, Vec3 muzzlePos, Vec3 launchDir,
                                                    float damage, float waterSpeed, boolean launchedUnderwater,
                                                    boolean guided, @Nullable UUID targetUuid) {
+        return createHostile(level, shooter, muzzlePos, launchDir, damage, waterSpeed, launchedUnderwater,
+                guided, targetUuid, 95, 1.0, AbyssalFriendlyFireSpec.INHERIT, true);
+    }
+
+    // 深海完整敌方鱼雷工厂：支持航程、进水时长倍率、四级友伤快照与统一地形破坏规则。
+    public static NavalTorpedoEntity createHostile(Level level, @Nullable LivingEntity shooter, Vec3 muzzlePos, Vec3 launchDir,
+                                                   float damage, float waterSpeed, boolean launchedUnderwater,
+                                                   boolean guided, @Nullable UUID targetUuid,
+                                                   int maxWaterTicks, double floodingDurationMult,
+                                                   @Nullable AbyssalFriendlyFireSpec ffSpec,
+                                                   boolean allowTerrainDestruction) {
         NavalTorpedoEntity torpedo = new NavalTorpedoEntity(ModEntityTypes.NAVAL_TORPEDO.get(), level);
-        torpedo.setOwner(shooter);
+        if (shooter != null) {
+            torpedo.setOwner(shooter);
+        }
         torpedo.setPos(muzzlePos.x, muzzlePos.y, muzzlePos.z);
         torpedo.hostile = true;
         torpedo.torpedoType = guided ? TorpedoType.GUIDED : TorpedoType.STRAIGHT;
         torpedo.baseDamage = Math.max(1.0F, damage);
         torpedo.waterSpeed = Math.clamp(waterSpeed, 0.45F, 1.15F);
         torpedo.airGravity = 0.040F;
-        torpedo.remainingWaterTicks = 95;
+        torpedo.remainingWaterTicks = Math.clamp(maxWaterTicks, 20, 240);
+        torpedo.floodingDurationMultiplier = Double.isFinite(floodingDurationMult) && floodingDurationMult > 0.0
+                ? floodingDurationMult : 1.0;
         torpedo.launchedUnderwater = launchedUnderwater;
         torpedo.allowUnlockedAcquire = guided;
         torpedo.authorizedDummyUuid = null;
         torpedo.lockedTargetUuid = guided ? targetUuid : null;
         torpedo.lockedWasExplicit = false;
+        torpedo.allowTerrainDestruction = allowTerrainDestruction;
+        AbyssalFriendlyFireSpec snapshot = AbyssalFriendlyFirePolicy.resolveLaunchSnapshot(shooter, ffSpec);
+        torpedo.friendlyFireMode = snapshot.mode();
+        torpedo.friendlyFireDamageMultiplier = snapshot.damageMultiplier();
         torpedo.entityData.set(DATA_GUIDED, guided);
 
         Vec3 norm = launchDir.lengthSqr() > 1.0E-9 ? launchDir.normalize() : new Vec3(0.0, 0.0, 1.0);
@@ -231,7 +269,7 @@ public final class NavalTorpedoEntity extends Projectile {
     @Override
     protected boolean canHitEntity(Entity target) {
         if (!super.canHitEntity(target)) return false;
-        return NavalCombatDamage.isEligibleTorpedoTarget(target, getOwner(), authorizedDummyUuid, authorizedDummyUuid != null, hostile, weaponsFree);
+        return NavalCombatDamage.isEligibleTorpedoTarget(this, target, getOwner(), authorizedDummyUuid, authorizedDummyUuid != null, hostile, weaponsFree, true);
     }
 
     @Override
@@ -571,7 +609,7 @@ public final class NavalTorpedoEntity extends Projectile {
         Entity e = serverLevel.getEntity(lockedTargetUuid);
         if (!(e instanceof LivingEntity living) || !living.isAlive() || living.level() != serverLevel
                 || !isTargetInOrOnWater(serverLevel, living)
-                || !NavalCombatDamage.isEligibleTorpedoTarget(living, getOwner(), authorizedDummyUuid, authorizedDummyUuid != null, hostile, weaponsFree)) {
+                || !NavalCombatDamage.isEligibleTorpedoTarget(this, living, getOwner(), authorizedDummyUuid, authorizedDummyUuid != null, hostile, weaponsFree, true)) {
             lockedTargetUuid = null;
             homingDisabled = true;
             return null;
@@ -617,7 +655,7 @@ public final class NavalTorpedoEntity extends Projectile {
     }
 
     private boolean isEligibleAutoHomingTarget(ServerLevel serverLevel, LivingEntity entity) {
-        if (!NavalCombatDamage.isEligibleTorpedoTarget(entity, getOwner(), null, false, hostile, false)) return false;
+        if (!NavalCombatDamage.isEligibleTorpedoTarget(this, entity, getOwner(), null, false, hostile, false, true)) return false;
         return isTargetInOrOnWater(serverLevel, entity);
     }
 
@@ -641,7 +679,7 @@ public final class NavalTorpedoEntity extends Projectile {
     }
 
     private boolean isEligibleProximityTarget(ServerLevel serverLevel, LivingEntity entity) {
-        if (!NavalCombatDamage.isEligibleTorpedoTarget(entity, getOwner(), authorizedDummyUuid, authorizedDummyUuid != null, hostile, weaponsFree)) {
+        if (!NavalCombatDamage.isEligibleTorpedoTarget(this, entity, getOwner(), authorizedDummyUuid, authorizedDummyUuid != null, hostile, weaponsFree, true)) {
             return false;
         }
         return isTargetInOrOnWater(serverLevel, entity);
@@ -667,10 +705,10 @@ public final class NavalTorpedoEntity extends Projectile {
         }
         NavalCombatDamage.applyTorpedoSplash(serverLevel, this, owner, center,
                 TorpedoBallisticsMath.WATER_SPLASH_RADIUS, baseDamage, directTarget,
-                e -> NavalCombatDamage.isEligibleTorpedoTarget(e, owner, authorizedDummyUuid, authorizedDummyUuid != null, hostile, weaponsFree),
+                e -> NavalCombatDamage.isEligibleTorpedoTarget(this, e, owner, authorizedDummyUuid, authorizedDummyUuid != null, hostile, weaponsFree, false),
                 hostile);
-        if (directTarget == null && !hostile) {
-            // 水下撞击海底/水下山丘时按炮弹同一破块配置执行水下地形破坏（默认关闭，深海敌雷硬编码永不破块）。
+        if (directTarget == null && allowTerrainDestruction) {
+            // 水下撞击海底/水下山丘时按炮弹同一破块配置执行水下地形破坏（默认关闭，敌我规则对称对齐）。
             NavalCombatDamage.triggerOptionalUnderwaterTerrainExplosion(serverLevel, this, owner, center,
                     TorpedoBallisticsMath.WATER_SPLASH_RADIUS);
         }

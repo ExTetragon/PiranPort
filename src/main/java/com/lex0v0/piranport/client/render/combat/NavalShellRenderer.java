@@ -30,7 +30,7 @@ public final class NavalShellRenderer extends EntityRenderer<NavalShellEntity> {
         float yaw = vel.lengthSqr() > 1.0E-6 ? (float) (Mth.atan2(vel.x, vel.z) * Mth.RAD_TO_DEG) : entityYaw;
         float pitch = vel.lengthSqr() > 1.0E-6 ? (float) (Mth.atan2(vel.y, vel.horizontalDistance()) * Mth.RAD_TO_DEG) : 0.0F;
         float scale = entity.visualScale();
-        int argb = entity.isHostile() ? 0xFFFF3355 : colorFor(entity.shellType());
+        int argb = entity.isHostile() ? hostileColorFor(entity.shellType()) : colorFor(entity.shellType());
 
         poseStack.pushPose();
         try {
@@ -43,6 +43,14 @@ public final class NavalShellRenderer extends EntityRenderer<NavalShellEntity> {
             poseStack.popPose();
         }
         super.render(entity, entityYaw, partialTick, poseStack, bufferSource, packedLight);
+    }
+
+    private static int hostileColorFor(ShellType type) {
+        return switch (type) {
+            case HE -> 0xFFFF3355;
+            case AP -> 0xFFB85CFF;
+            case AA -> 0xFFFFAA66;
+        };
     }
 
     private static int colorFor(ShellType type) {

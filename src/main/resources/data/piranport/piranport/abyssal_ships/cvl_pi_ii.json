@@ -38,5 +38,56 @@
     "shell_speed": 1.5,
     "shell_gravity": 0.028,
     "shell_splash_radius": 1.6
+  },
+  "doctrine": {
+    "archetype": "STANDOFF_CARRIER",
+    "min_engage_range": 50.0,
+    "max_engage_range": 76.0,
+    "preferred_role": "CARRIER"
+  },
+  "friendly_fire": {
+    "mode": "INHERIT"
+  },
+  "weapons": {
+    "secondary_aa": {
+      "surface_close_range": 16.0,
+      "surface_cooldown_ticks": 38,
+      "surface_damage": 9.5,
+      "surface_shell_speed": 1.5,
+      "surface_splash_radius": 1.6,
+      "aa_mode": "AA_SHELL",
+      "aa_range": 34.0,
+      "aa_cooldown_ticks": 30,
+      "aa_damage": 7.0,
+      "aa_proximity_radius": 3.0,
+      "intercept_missiles": false
+    },
+    "air_wing": {
+      "max_concurrent_waves": 1,
+      "launch_cooldown_ticks": 195,
+      "stagger_cooldown_ticks": 0,
+      "telegraph_ticks": 15,
+      "sortie_cycle": [
+        "BOMBER",
+        "TORPEDO_BOMBER"
+      ],
+      "profiles": {
+        "BOMBER": {
+          "hp": 20.0,
+          "speed": 1.2,
+          "payload_count": 2,
+          "damage": 11.0,
+          "splash_radius": 2.0,
+          "patrol_ticks": 400
+        },
+        "TORPEDO_BOMBER": {
+          "hp": 18.0,
+          "speed": 1.08,
+          "payload_count": 1,
+          "damage": 14.5,
+          "patrol_ticks": 420
+        }
+      }
+    }
   }
 }

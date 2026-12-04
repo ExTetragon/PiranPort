@@ -1,10 +1,13 @@
 package com.lex0v0.piranport.content.entity.combat;
 
+import com.lex0v0.piranport.domain.abyssal.AbyssalFriendlyFireMode;
+import com.lex0v0.piranport.domain.abyssal.AbyssalFriendlyFireSpec;
 import com.lex0v0.piranport.domain.combat.ShellType;
 import com.lex0v0.piranport.domain.combat.WeaponCombatSpec;
 import com.lex0v0.piranport.registry.ModDamageTypes;
 import com.lex0v0.piranport.registry.ModEntityTypes;
 import java.util.List;
+import org.jetbrains.annotations.Nullable;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -26,7 +29,7 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 // 舰炮单炮座逻辑炮弹：空气中恒重力零阻力，与 BallisticFcsSolver 逐 tick 离散步进完全一致。
-public final class NavalShellEntity extends Projectile {
+public final class NavalShellEntity extends Projectile implements AbyssalProjectileContext {
     private static final int MAX_LIFETIME_TICKS = 140;
     private static final int MAX_UNDERWATER_TICKS = 16;
     private static final int AA_ARM_TICKS = 3;
@@ -65,6 +68,26 @@ public final class NavalShellEntity extends Projectile {
     private boolean secondaryAutoFire;
     private boolean weaponsFree;
     private boolean allowTerrainDestruction = true;
+    private AbyssalFriendlyFireMode friendlyFireMode = AbyssalFriendlyFireMode.INHERIT;
+    private float friendlyFireDamageMultiplier = AbyssalFriendlyFireSpec.INHERIT_MULTIPLIER;
+
+    @Override
+    public AbyssalFriendlyFireMode friendlyFireMode() {
+        return friendlyFireMode;
+    }
+
+    @Override
+    public float friendlyFireDamageMultiplier() {
+        return friendlyFireDamageMultiplier;
+    }
+
+    public void setAllowTerrainDestruction(boolean allow) {
+        this.allowTerrainDestruction = allow;
+    }
+
+    public boolean allowsTerrainDestruction() {
+        return allowTerrainDestruction;
+    }
 
     public float aaProximityRadius() {
         return aaProximityRadius;
@@ -126,23 +149,41 @@ public final class NavalShellEntity extends Projectile {
         return shell;
     }
 
-    // 深海敌舰专用炮弹工厂：自带敌方标识与硬编码永不破块（不依赖 owner 仍在线）。
+    // 深海敌舰专用炮弹工厂（兼容旧签名，默认 HE、承袭配置破块开关与四级友伤策略）。
     public static NavalShellEntity createHostile(Level level, LivingEntity shooter, Vec3 muzzlePos, Vec3 launchDir,
                                                  float speed, float gravity, float baseDamage, float splashRadius) {
+        return createHostile(level, shooter, muzzlePos, launchDir, ShellType.HE,
+                speed, gravity, baseDamage, splashRadius, 0.0F, 0.5F, 1.15F,
+                AbyssalFriendlyFireSpec.INHERIT, true);
+    }
+
+    // 深海敌舰完整炮弹工厂：支持 HE / AP / AA 弹种、分级穿甲、AA 近炸半径、友伤快照与统一地形破坏开关。
+    public static NavalShellEntity createHostile(Level level, @Nullable LivingEntity shooter, Vec3 muzzlePos, Vec3 launchDir,
+                                                 ShellType shellType, float speed, float gravity, float baseDamage,
+                                                 float splashRadius, float apArmorIgnore, float aaProximityRadius,
+                                                 float visualScale, @Nullable AbyssalFriendlyFireSpec ffSpec,
+                                                 boolean allowTerrainDestruction) {
         NavalShellEntity shell = new NavalShellEntity(ModEntityTypes.NAVAL_SHELL.get(), level);
-        shell.setOwner(shooter);
+        if (shooter != null) {
+            shell.setOwner(shooter);
+        }
         shell.setPos(muzzlePos.x, muzzlePos.y, muzzlePos.z);
-        shell.setDeltaMovement(launchDir.normalize().scale(speed));
-        shell.setShellType(ShellType.HE);
+        Vec3 norm = launchDir.lengthSqr() > 1.0E-9 ? launchDir.normalize() : new Vec3(0.0, 0.0, 1.0);
+        shell.setDeltaMovement(norm.scale(speed));
+        ShellType resolvedType = shellType == null ? ShellType.HE : shellType;
+        shell.setShellType(resolvedType);
         shell.setGravityValue(gravity);
-        shell.setVisualScale(1.15F);
+        shell.setVisualScale(visualScale);
         shell.setHostile(true);
-        shell.allowTerrainDestruction = false;
+        shell.allowTerrainDestruction = resolvedType != ShellType.AA && allowTerrainDestruction;
         shell.baseDamage = Math.max(0.0F, baseDamage);
         shell.heSplashRadius = Math.max(0.5F, splashRadius);
-        shell.apArmorIgnore = 0.0F;
-        shell.aaProximityRadius = 0.5F;
+        shell.apArmorIgnore = Math.clamp(apArmorIgnore, 0.0F, 0.85F);
+        shell.aaProximityRadius = Math.max(0.5F, aaProximityRadius);
         shell.secondaryAutoFire = false;
+        AbyssalFriendlyFireSpec snapshot = AbyssalFriendlyFirePolicy.resolveLaunchSnapshot(shooter, ffSpec);
+        shell.friendlyFireMode = snapshot.mode();
+        shell.friendlyFireDamageMultiplier = snapshot.damageMultiplier();
         shell.updateRotation();
         return shell;
     }
@@ -153,9 +194,6 @@ public final class NavalShellEntity extends Projectile {
 
     public void setHostile(boolean hostile) {
         entityData.set(DATA_HOSTILE, hostile);
-        if (hostile) {
-            this.allowTerrainDestruction = false;
-        }
     }
 
     public ShellType shellType() {
@@ -204,7 +242,7 @@ public final class NavalShellEntity extends Projectile {
 
     @Override
     protected boolean canHitEntity(Entity target) {
-        if (!super.canHitEntity(target) || NavalCombatDamage.isFriendlyOrImmune(target, getOwner(), isHostile())) {
+        if (!super.canHitEntity(target) || NavalCombatDamage.isFriendlyOrImmune(this, target, getOwner(), isHostile(), true)) {
             return false;
         }
         if (NavalFactionPolicy.isExemptFromProjectileOrProximity(target, getOwner(), isHostile(), weaponsFree)) {
@@ -294,10 +332,12 @@ public final class NavalShellEntity extends Projectile {
         AABB box = new AABB(pos, end).inflate(radius);
         List<Entity> candidates = level().getEntities(this, box,
                 e -> ((e instanceof LivingEntity
-                        && !NavalCombatDamage.isFriendlyOrImmune(e, getOwner(), isHostile())
+                        && !NavalCombatDamage.isFriendlyOrImmune(this, e, getOwner(), isHostile(), true)
                         && !NavalFactionPolicy.isExemptFromProjectileOrProximity(e, getOwner(), isHostile(), weaponsFree)
                         && (!secondaryAutoFire || !NavalCombatDamage.isProtectedFromSecondaryFire(e, getOwner())))
-                        || (e instanceof NavalAircraftEntity plane && !plane.isTerminated() && plane.isHostileTo(getOwner()))));
+                        || (e instanceof NavalAircraftEntity plane && !plane.isTerminated() && isValidAaAircraftTarget(plane))
+                        || (e instanceof NavalMissileEntity missile && !missile.isTerminated() && missile.isAntiShip()
+                        && NavalCombatDamage.isMissileHostileTo(missile, getOwner() != null ? getOwner() : this))));
         Vec3 bestDetonation = null;
         double bestT = Double.MAX_VALUE;
         for (Entity candidate : candidates) {
@@ -356,7 +396,7 @@ public final class NavalShellEntity extends Projectile {
         LivingEntity igniteTarget = !hostile && directTarget instanceof LivingEntity living ? living : null;
         NavalCombatDamage.applySplashDamage(level(), this, getOwner(), impact, heSplashRadius, dmg,
                 ModDamageTypes.NAVAL_EXPLOSION, false, 1.0F, false, dmg, e -> true, igniteTarget, hostile, weaponsFree);
-        if (allowTerrainDestruction && !hostile) {
+        if (allowTerrainDestruction) {
             NavalCombatDamage.triggerOptionalTerrainExplosion(level(), this, getOwner(), impact, heSplashRadius,
                     isInWater() || NavalCombatDamage.isWaterAt(level(), impact));
         }
@@ -373,10 +413,11 @@ public final class NavalShellEntity extends Projectile {
         if (detonated) return;
         detonated = true;
         float dmg = baseDamage * ShellType.AP.damageMultiplier();
-        NavalCombatDamage.hurtWithArmorPenetration(level(), this, getOwner(), target, dmg, apArmorIgnore);
+        NavalCombatDamage.hurtWithArmorPenetration(level(), this, getOwner(), target, dmg, apArmorIgnore, isHostile());
         if (level() instanceof ServerLevel sl) {
             sl.sendParticles(ParticleTypes.CRIT, impact.x, impact.y, impact.z, 12, 0.25, 0.25, 0.25, 0.15);
-            sl.sendParticles(ParticleTypes.FLAME, impact.x, impact.y, impact.z, 4, 0.15, 0.15, 0.15, 0.05);
+            sl.sendParticles(isHostile() ? ParticleTypes.SOUL_FIRE_FLAME : ParticleTypes.FLAME,
+                    impact.x, impact.y, impact.z, 4, 0.15, 0.15, 0.15, 0.05);
             sl.playSound(null, impact.x, impact.y, impact.z, SoundEvents.ANVIL_PLACE, SoundSource.PLAYERS, 0.85F, 1.4F);
         }
         discard();
@@ -398,10 +439,24 @@ public final class NavalShellEntity extends Projectile {
                 impact.x + aaProximityRadius, impact.y + aaProximityRadius, impact.z + aaProximityRadius);
         float airDmg = baseDamage * ShellType.AA_AERIAL_MULTIPLIER;
         for (NavalAircraftEntity plane : level().getEntitiesOfClass(NavalAircraftEntity.class, airBox,
-                p -> !p.isTerminated() && p.isHostileTo(getOwner()))) {
+                p -> !p.isTerminated() && isValidAaAircraftSplashTarget(p))) {
             if (NavalCombatDamage.distanceToHitbox(plane, impact) <= aaProximityRadius
                     && hasClearBlastLine(impact, plane)) {
-                plane.hurtAircraft(getOwner(), airDmg, isHostile());
+                plane.hurtAircraft(this, getOwner(), airDmg, isHostile());
+            }
+        }
+        // 对防空近炸球内的敌方来袭反舰导弹执行原子拦截（永不破块）。
+        Entity observer = getOwner() != null ? getOwner() : this;
+        for (NavalMissileEntity missile : level().getEntitiesOfClass(NavalMissileEntity.class, airBox,
+                m -> !m.isTerminated() && m.isAntiShip() && NavalCombatDamage.isMissileHostileTo(m, observer))) {
+            if (NavalCombatDamage.distanceToHitbox(missile, impact) <= aaProximityRadius
+                    && hasClearBlastLine(impact, missile)) {
+                if (missile.terminateOnce(NavalMissileEntity.TerminationCause.INTERCEPTED)
+                        && level() instanceof ServerLevel sl) {
+                    Vec3 mp = missile.position();
+                    sl.sendParticles(ParticleTypes.FLASH, mp.x, mp.y, mp.z, 1, 0.0, 0.0, 0.0, 0.0);
+                    sl.sendParticles(ParticleTypes.EXPLOSION, mp.x, mp.y, mp.z, 2, 0.2, 0.2, 0.2, 0.02);
+                }
             }
         }
         if (level() instanceof ServerLevel sl) {
@@ -423,12 +478,40 @@ public final class NavalShellEntity extends Projectile {
         }
     }
 
+    private boolean isValidAaAircraftTarget(NavalAircraftEntity plane) {
+        if (isHostile()) {
+            return !plane.isHostile();
+        }
+        return plane.isHostileTo(getOwner());
+    }
+
+    private boolean isValidAaAircraftSplashTarget(NavalAircraftEntity plane) {
+        if (isHostile()) {
+            if (!plane.isHostile()) return true;
+            var ff = NavalCombatDamage.evaluateFriendlyFire(level(), this, getOwner(), plane, true, false);
+            return ff != null && ff.allowDamage();
+        }
+        return plane.isHostileTo(getOwner());
+    }
+
     private void spawnClientTrail() {
         if (tickCount % 2 != 0) return;
         Vec3 pos = position();
         if (isHostile()) {
-            level().addParticle(ParticleTypes.FLAME, pos.x, pos.y, pos.z, 0.0, 0.0, 0.0);
-            level().addParticle(ParticleTypes.SMOKE, pos.x, pos.y, pos.z, 0.0, 0.02, 0.0);
+            switch (shellType()) {
+                case AP -> {
+                    level().addParticle(ParticleTypes.SOUL_FIRE_FLAME, pos.x, pos.y, pos.z, 0.0, 0.0, 0.0);
+                    level().addParticle(ParticleTypes.SMOKE, pos.x, pos.y, pos.z, 0.0, 0.015, 0.0);
+                }
+                case AA -> {
+                    level().addParticle(ParticleTypes.CLOUD, pos.x, pos.y, pos.z, 0.0, 0.0, 0.0);
+                    level().addParticle(ParticleTypes.SMOKE, pos.x, pos.y, pos.z, 0.0, 0.01, 0.0);
+                }
+                case HE -> {
+                    level().addParticle(ParticleTypes.FLAME, pos.x, pos.y, pos.z, 0.0, 0.0, 0.0);
+                    level().addParticle(ParticleTypes.SMOKE, pos.x, pos.y, pos.z, 0.0, 0.02, 0.0);
+                }
+            }
             return;
         }
         level().addParticle(shellType() == ShellType.AA ? ParticleTypes.CLOUD : ParticleTypes.SMOKE,

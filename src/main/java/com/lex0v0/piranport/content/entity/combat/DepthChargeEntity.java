@@ -1,8 +1,11 @@
 package com.lex0v0.piranport.content.entity.combat;
 
+import com.lex0v0.piranport.domain.abyssal.AbyssalFriendlyFireMode;
+import com.lex0v0.piranport.domain.abyssal.AbyssalFriendlyFireSpec;
 import com.lex0v0.piranport.domain.combat.WeaponCombatSpec;
 import com.lex0v0.piranport.registry.ModDamageTypes;
 import com.lex0v0.piranport.registry.ModEntityTypes;
+import org.jetbrains.annotations.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -25,8 +28,10 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 // 深水炸弹抛射体：中近程抛物线，陆地触碰以较低伤害即爆；入水后减速下沉，支持 1.8 格水下近炸、锁定目标定深起爆与默认水下 6 格/触底高额反潜起爆。
-public final class DepthChargeEntity extends Projectile {
+public final class DepthChargeEntity extends Projectile implements AbyssalProjectileContext {
     private static final EntityDataAccessor<Boolean> DATA_SUBMERGED =
+            SynchedEntityData.defineId(DepthChargeEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> DATA_HOSTILE =
             SynchedEntityData.defineId(DepthChargeEntity.class, EntityDataSerializers.BOOLEAN);
     private static final int MAX_AIR_LIFETIME_TICKS = 100;
     private static final int MAX_UNDERWATER_SINK_TICKS = 64;
@@ -46,6 +51,23 @@ public final class DepthChargeEntity extends Projectile {
     private double targetFuseY = Double.NaN;
     private boolean detonated;
     private boolean weaponsFree;
+    private boolean allowTerrainDestruction = true;
+    private AbyssalFriendlyFireMode friendlyFireMode = AbyssalFriendlyFireMode.INHERIT;
+    private float friendlyFireDamageMultiplier = AbyssalFriendlyFireSpec.INHERIT_MULTIPLIER;
+
+    @Override
+    public AbyssalFriendlyFireMode friendlyFireMode() {
+        return friendlyFireMode;
+    }
+
+    @Override
+    public float friendlyFireDamageMultiplier() {
+        return friendlyFireDamageMultiplier;
+    }
+
+    public boolean isHostile() {
+        return entityData.get(DATA_HOSTILE);
+    }
 
     public void setWeaponsFree(boolean weaponsFree) {
         this.weaponsFree = weaponsFree;
@@ -79,6 +101,46 @@ public final class DepthChargeEntity extends Projectile {
         return charge;
     }
 
+    // 深海反潜舰专用敌方深水炸弹工厂：支持抛投初速、目标定深起爆、四级友伤策略与对称地形破坏配置。
+    public static DepthChargeEntity createHostile(Level level, @Nullable LivingEntity shooter, Vec3 muzzlePos, Vec3 launchDir,
+                                                  float landDamage, float underwaterDamage,
+                                                  float landRadius, float underwaterRadius,
+                                                  double targetFuseY,
+                                                  @Nullable AbyssalFriendlyFireSpec ffSpec,
+                                                  boolean allowTerrainDestruction) {
+        return createHostile(level, shooter, muzzlePos, launchDir, 1.15F,
+                landDamage, underwaterDamage, landRadius, underwaterRadius, targetFuseY, ffSpec, allowTerrainDestruction);
+    }
+
+    public static DepthChargeEntity createHostile(Level level, @Nullable LivingEntity shooter, Vec3 muzzlePos, Vec3 launchDir,
+                                                  float launchSpeed,
+                                                  float landDamage, float underwaterDamage,
+                                                  float landRadius, float underwaterRadius,
+                                                  double targetFuseY,
+                                                  @Nullable AbyssalFriendlyFireSpec ffSpec,
+                                                  boolean allowTerrainDestruction) {
+        DepthChargeEntity charge = new DepthChargeEntity(ModEntityTypes.DEPTH_CHARGE.get(), level);
+        if (shooter != null) {
+            charge.setOwner(shooter);
+        }
+        charge.setPos(muzzlePos.x, muzzlePos.y, muzzlePos.z);
+        Vec3 norm = launchDir.lengthSqr() > 1.0E-9 ? launchDir.normalize() : new Vec3(0.0, 0.25, 1.0).normalize();
+        charge.setDeltaMovement(norm.scale(Math.clamp(launchSpeed, 0.45F, 1.50F)));
+        charge.landDamage = Math.max(0.0F, landDamage);
+        charge.underwaterDamage = Math.max(0.0F, underwaterDamage);
+        charge.landRadius = Math.max(0.8F, landRadius);
+        charge.underwaterRadius = Math.max(1.5F, underwaterRadius);
+        charge.gravity = DEFAULT_GRAVITY;
+        charge.targetFuseY = Double.isFinite(targetFuseY) ? targetFuseY : Double.NaN;
+        charge.entityData.set(DATA_HOSTILE, true);
+        charge.allowTerrainDestruction = allowTerrainDestruction;
+        AbyssalFriendlyFireSpec snapshot = AbyssalFriendlyFirePolicy.resolveLaunchSnapshot(shooter, ffSpec);
+        charge.friendlyFireMode = snapshot.mode();
+        charge.friendlyFireDamageMultiplier = snapshot.damageMultiplier();
+        charge.updateRotation();
+        return charge;
+    }
+
     public boolean isSubmergedSinking() {
         return submerged;
     }
@@ -86,13 +148,15 @@ public final class DepthChargeEntity extends Projectile {
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         builder.define(DATA_SUBMERGED, false);
+        builder.define(DATA_HOSTILE, false);
     }
 
     @Override
     protected boolean canHitEntity(Entity target) {
+        boolean hostile = isHostile();
         return super.canHitEntity(target)
-                && !NavalCombatDamage.isFriendlyOrImmune(target, getOwner())
-                && !NavalFactionPolicy.isExemptFromProjectileOrProximity(target, getOwner(), false, weaponsFree);
+                && !NavalCombatDamage.isFriendlyOrImmune(this, target, getOwner(), hostile, true)
+                && !NavalFactionPolicy.isExemptFromProjectileOrProximity(target, getOwner(), hostile, weaponsFree);
     }
 
     @Override
@@ -262,10 +326,13 @@ public final class DepthChargeEntity extends Projectile {
     private void detonate(Vec3 center, boolean underwater) {
         if (detonated) return;
         detonated = true;
+        boolean hostile = isHostile();
         float radius = underwater ? underwaterRadius : landRadius;
         NavalCombatDamage.applySplashDamage(level(), this, getOwner(), center, radius, landDamage,
-                ModDamageTypes.DEPTH_CHARGE, false, 1.0F, underwater, underwaterDamage, e -> true, null, false, weaponsFree);
-        NavalCombatDamage.triggerOptionalTerrainExplosion(level(), this, getOwner(), center, radius, underwater);
+                ModDamageTypes.DEPTH_CHARGE, false, 1.0F, underwater, underwaterDamage, e -> true, null, hostile, weaponsFree);
+        if (allowTerrainDestruction) {
+            NavalCombatDamage.triggerOptionalTerrainExplosion(level(), this, getOwner(), center, radius, underwater);
+        }
         if (level() instanceof ServerLevel sl) {
             if (underwater) {
                 sl.sendParticles(ParticleTypes.SPLASH, center.x, center.y + 0.5, center.z, 36, 0.8, 1.6, 0.8, 0.35);

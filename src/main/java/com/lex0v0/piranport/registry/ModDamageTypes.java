@@ -33,6 +33,8 @@ public final class ModDamageTypes {
             Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "friendly_npcs"));
     public static final TagKey<EntityType<?>> NON_COMBATANT_NPCS = TagKey.create(
             Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "non_combatant_npcs"));
+    public static final TagKey<EntityType<?>> ABYSSAL_HOSTILE_TARGETS = TagKey.create(
+            Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "abyssal_hostile_targets"));
 
     private ModDamageTypes() {}
 

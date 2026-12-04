@@ -1,6 +1,9 @@
 package com.lex0v0.piranport.content.entity.combat;
 
 import com.lex0v0.piranport.Config;
+import com.lex0v0.piranport.domain.abyssal.AbyssalFriendlyFireDecision;
+import com.lex0v0.piranport.domain.abyssal.AbyssalFriendlyFireMode;
+import com.lex0v0.piranport.domain.abyssal.AbyssalFriendlyFireSpec;
 import com.lex0v0.piranport.rigging.PlayerRiggingSurvivalController;
 import com.lex0v0.piranport.domain.combat.TorpedoBallisticsMath;
 import com.lex0v0.piranport.content.entity.abyssal.AerialTargetDummyEntity;
@@ -183,18 +186,36 @@ public final class NavalCombatDamage {
 
     private NavalCombatDamage() {}
 
+    public static @Nullable AbyssalFriendlyFireDecision evaluateFriendlyFire(
+            @Nullable Level level, @Nullable Entity direct, @Nullable Entity shooter,
+            Entity target, boolean hostile, boolean directHit) {
+        if (!AbyssalFriendlyFirePolicy.isAbyssalFriendlyPair(shooter, target, hostile)) {
+            return null;
+        }
+        AbyssalFriendlyFireMode mode = direct instanceof AbyssalProjectileContext ctx
+                ? ctx.friendlyFireMode() : AbyssalFriendlyFireMode.INHERIT;
+        float mult = direct instanceof AbyssalProjectileContext ctx
+                ? ctx.friendlyFireDamageMultiplier() : AbyssalFriendlyFireSpec.INHERIT_MULTIPLIER;
+        return AbyssalFriendlyFirePolicy.evaluate(level, shooter, target, directHit, mode, mult);
+    }
+
     public static boolean isFriendlyOrImmune(Entity target, @Nullable Entity shooter) {
-        return isFriendlyOrImmune(target, shooter, false);
+        return isFriendlyOrImmune(null, target, shooter, false, true);
     }
 
     public static boolean isFriendlyOrImmune(Entity target, @Nullable Entity shooter, boolean hostileShell) {
+        return isFriendlyOrImmune(null, target, shooter, hostileShell, true);
+    }
+
+    public static boolean isFriendlyOrImmune(@Nullable Entity direct, Entity target, @Nullable Entity shooter,
+                                             boolean hostileShell, boolean directHit) {
         if (target == null || !target.isAlive() || target.isSpectator()) return true;
-        if (hostileShell && target.getType().is(ModDamageTypes.ABYSSAL_ENTITIES)) return true;
-        if (shooter == null) return false;
-        if (target == shooter) return true;
-        if (shooter.getType().is(ModDamageTypes.ABYSSAL_ENTITIES) && target.getType().is(ModDamageTypes.ABYSSAL_ENTITIES)) {
-            return true;
+        if (shooter != null && target == shooter) return true;
+        if (AbyssalFriendlyFirePolicy.isAbyssalFriendlyPair(shooter, target, hostileShell)) {
+            AbyssalFriendlyFireDecision ff = evaluateFriendlyFire(target.level(), direct, shooter, target, hostileShell, directHit);
+            return ff == null || !ff.allowDamage();
         }
+        if (shooter == null) return false;
         if (target instanceof Player targetPlayer && shooter instanceof Player shooterPlayer) {
             if (!shooterPlayer.canHarmPlayer(targetPlayer)) return true;
         }
@@ -265,8 +286,11 @@ public final class NavalCombatDamage {
 
     public static boolean isMissileHostileTo(NavalMissileEntity missile, @Nullable Entity observer) {
         if (missile == null || missile.isTerminated() || observer == null) return false;
+        boolean observerAbyssal = observer.getType().is(ModDamageTypes.ABYSSAL_ENTITIES)
+                || (observer instanceof NavalMissileEntity obsMissile && obsMissile.isHostile())
+                || (observer instanceof NavalShellEntity obsShell && obsShell.isHostile());
         if (missile.isHostile()) {
-            return !observer.getType().is(ModDamageTypes.ABYSSAL_ENTITIES);
+            return !observerAbyssal;
         }
         UUID missileOwnerUuid = missile.ownerUuid();
         if (missileOwnerUuid != null && missileOwnerUuid.equals(observer.getUUID())) return false;
@@ -277,8 +301,8 @@ public final class NavalCombatDamage {
         if (observer instanceof ServerPlayer obsSp && owner instanceof ServerPlayer shooterSp) {
             return isEligiblePvpPlayer(shooterSp, obsSp);
         }
-        if (observer.getType().is(ModDamageTypes.ABYSSAL_ENTITIES)) {
-            return owner instanceof Player;
+        if (observerAbyssal) {
+            return owner instanceof Player || !missile.isHostile();
         }
         return false;
     }
@@ -375,6 +399,12 @@ public final class NavalCombatDamage {
     public static boolean isValidAntiShipMissileImpactTarget(Entity target, @Nullable Entity owner,
                                                              @Nullable UUID authorizedDummyUuid, boolean hostile,
                                                              boolean weaponsFree) {
+        return isValidAntiShipMissileImpactTarget(null, target, owner, authorizedDummyUuid, hostile, weaponsFree);
+    }
+
+    public static boolean isValidAntiShipMissileImpactTarget(@Nullable Entity direct, Entity target, @Nullable Entity owner,
+                                                             @Nullable UUID authorizedDummyUuid, boolean hostile,
+                                                             boolean weaponsFree) {
         if (target == null || !target.isAlive() || target.isSpectator()) return false;
         if (target instanceof NavalMissileEntity || target instanceof NavalTorpedoEntity
                 || target instanceof AerialTargetDummyEntity) {
@@ -393,12 +423,13 @@ public final class NavalCombatDamage {
         if (NavalFactionPolicy.isExemptFromProjectileOrProximity(target, owner, hostile, weaponsFree)) {
             return false;
         }
-        if (!weaponsFree && isFriendlyOrImmune(target, owner, hostile)) return false;
+        if (!weaponsFree && isFriendlyOrImmune(direct, target, owner, hostile, true)) return false;
         if (hostile) {
             if (target instanceof Player targetPlayer) {
                 return !targetPlayer.isCreative() && !targetPlayer.isSpectator();
             }
-            return !(target instanceof Animal || target instanceof WaterAnimal || target instanceof AmbientCreature);
+            return target.getType().is(ModDamageTypes.ABYSSAL_HOSTILE_TARGETS)
+                    || !(target instanceof Animal || target instanceof WaterAnimal || target instanceof AmbientCreature);
         }
         if (target instanceof Player targetPlayer) {
             return owner instanceof ServerPlayer shooterSp && isEligiblePvpPlayer(shooterSp, targetPlayer);
@@ -427,22 +458,31 @@ public final class NavalCombatDamage {
     public static boolean isEligibleTorpedoTarget(Entity target, @Nullable Entity owner,
                                                   @Nullable UUID explicitLockUuid, boolean lockedWasExplicit,
                                                   boolean hostile, boolean weaponsFree) {
+        return isEligibleTorpedoTarget(null, target, owner, explicitLockUuid, lockedWasExplicit, hostile, weaponsFree, true);
+    }
+
+    public static boolean isEligibleTorpedoTarget(@Nullable Entity direct, Entity target, @Nullable Entity owner,
+                                                  @Nullable UUID explicitLockUuid, boolean lockedWasExplicit,
+                                                  boolean hostile, boolean weaponsFree, boolean directHit) {
         if (target == null || !target.isAlive() || target.isSpectator()) return false;
         if (target instanceof NavalTorpedoEntity || target instanceof NavalMissileEntity
                 || target instanceof AerialTargetDummyEntity) return false;
         if (owner != null && target.getUUID().equals(owner.getUUID())) return false;
         // 统一先走阵营穿透门禁：修复原版敌方鱼雷分支先于村民/友好 NPC 保护返回的缺陷。
-        if (NavalFactionPolicy.isExemptFromProjectileOrProximity(target, owner, hostile, weaponsFree)) {
+        if (directHit
+                ? NavalFactionPolicy.isExemptFromProjectileOrProximity(target, owner, hostile, weaponsFree)
+                : NavalFactionPolicy.isExemptFromSplashDamage(target, owner, hostile, weaponsFree)) {
             return false;
         }
         if (hostile) {
             if (target instanceof NavalTargetDummyEntity) return false;
-            if (isFriendlyOrImmune(target, owner, true)) return false;
+            if (isFriendlyOrImmune(direct, target, owner, true, directHit)) return false;
             if (target instanceof Player targetPlayer) {
                 return !targetPlayer.isCreative() && !targetPlayer.isSpectator();
             }
             return target instanceof LivingEntity
-                    && !(target instanceof Animal || target instanceof WaterAnimal || target instanceof AmbientCreature);
+                    && (target.getType().is(ModDamageTypes.ABYSSAL_HOSTILE_TARGETS)
+                    || !(target instanceof Animal || target instanceof WaterAnimal || target instanceof AmbientCreature));
         }
         if (target instanceof NavalTargetDummyEntity) {
             return lockedWasExplicit && explicitLockUuid != null && target.getUUID().equals(explicitLockUuid);
@@ -570,8 +610,13 @@ public final class NavalCombatDamage {
     // 结算 AP 穿甲直击：仅将 (target, source, armorIgnore) 压栈供本次 DamageContainer 消费，零共享属性改动。
     public static boolean hurtWithArmorPenetration(Level level, Entity direct, @Nullable Entity shooter,
                                                    Entity target, float damage, float armorIgnore) {
+        return hurtWithArmorPenetration(level, direct, shooter, target, damage, armorIgnore, false);
+    }
+
+    public static boolean hurtWithArmorPenetration(Level level, Entity direct, @Nullable Entity shooter,
+                                                   Entity target, float damage, float armorIgnore, boolean hostile) {
         return hurtWithCustomArmorPenetration(level, direct, shooter, target, damage, armorIgnore,
-                ModDamageTypes.NAVAL_SHELL, false, RiggingHitFeedbackPayload.HIT_AP_PENETRATION);
+                ModDamageTypes.NAVAL_SHELL, hostile, RiggingHitFeedbackPayload.HIT_AP_PENETRATION);
     }
 
     // 结算导弹直击/近炸命中：严格使用 NAVAL_MISSILE 独立伤害类型，并同时应用 PVP/PVE 倍率与抗冲击层穿透。
@@ -603,7 +648,8 @@ public final class NavalCombatDamage {
             if (living instanceof NavalTargetDummyEntity) {
                 return !hostile && authorizedDummyUuid != null && living.getUUID().equals(authorizedDummyUuid);
             }
-            if (isFriendlyOrImmune(living, shooter, hostile)) return false;
+            if (isFriendlyOrImmune(direct, living, shooter, hostile, false)) return false;
+            if (NavalFactionPolicy.isExemptFromSplashDamage(living, shooter, hostile, false)) return false;
             if (!hostile && isUnprovokedNeutral(living, shooter)) return false;
             return hasClearBlastLine(level, direct, center, living);
         });
@@ -617,6 +663,11 @@ public final class NavalCombatDamage {
             if (dist > radius) continue;
             float falloff = (float) Math.max(0.35, 1.0 - 0.55 * (dist / radius));
             float finalDmg = applyCombatMultiplier(shooter, target, baseDamage * falloff, hostile);
+            AbyssalFriendlyFireDecision ff = evaluateFriendlyFire(level, direct, shooter, target, hostile, false);
+            if (ff != null) {
+                if (!ff.allowDamage()) continue;
+                finalDmg *= ff.damageMultiplier();
+            }
             if (finalDmg > 0.0F && target.hurt(source, finalDmg)) {
                 hitCount++;
                 maxApplied = Math.max(maxApplied, finalDmg);
@@ -637,8 +688,17 @@ public final class NavalCombatDamage {
                                                           Entity target, float damage, float armorIgnore,
                                                           ResourceKey<DamageType> damageType, boolean hostile,
                                                           byte hitFeedbackKind) {
-        if (isFriendlyOrImmune(target, shooter, hostile)) return false;
+        // 舰载机实体直击统一委托 hurtAircraft 单次结算友伤与 PVE 倍率，杜绝双重相乘。
+        if (target instanceof NavalAircraftEntity aircraft) {
+            return aircraft.hurtAircraft(direct, shooter, damage, hostile);
+        }
+        if (isFriendlyOrImmune(direct, target, shooter, hostile, true)) return false;
         float finalDmg = applyCombatMultiplier(shooter, target, damage, hostile);
+        AbyssalFriendlyFireDecision ff = evaluateFriendlyFire(level, direct, shooter, target, hostile, true);
+        if (ff != null) {
+            if (!ff.allowDamage()) return false;
+            finalDmg *= ff.damageMultiplier();
+        }
         if (finalDmg <= 0.0F) return false;
         DamageSource source = ModDamageTypes.source(level, damageType, direct, shooter);
 
@@ -676,7 +736,7 @@ public final class NavalCombatDamage {
         if (!allowTerrainDestruction
                 || !net.neoforged.neoforge.event.EventHooks.canEntityGrief(level, shooter != null ? shooter : direct)) return;
         float blockPower = Math.clamp(radius * 0.55F, 0.8F, 2.2F);
-        if (!isChunkLoaded(level, center.x, center.z)) {
+        if (!areChunksLoadedInRadius(level, center, blockPower * 2.0 + 1.0)) {
             return;
         }
         DamageSource source = ModDamageTypes.source(level, ModDamageTypes.NAVAL_EXPLOSION, direct, shooter);
@@ -698,8 +758,13 @@ public final class NavalCombatDamage {
     public static boolean hurtWithTorpedoDirect(Level level, Entity direct, @Nullable Entity shooter,
                                                 Entity target, float damage, boolean hostile,
                                                 double floodingDurationMultiplier) {
-        if (isFriendlyOrImmune(target, shooter, hostile)) return false;
+        if (isFriendlyOrImmune(direct, target, shooter, hostile, true)) return false;
         float finalDmg = applyCombatMultiplier(shooter, target, damage, hostile);
+        AbyssalFriendlyFireDecision ff = evaluateFriendlyFire(level, direct, shooter, target, hostile, true);
+        if (ff != null) {
+            if (!ff.allowDamage()) return false;
+            finalDmg *= ff.damageMultiplier();
+        }
         if (finalDmg <= 0.0F) return false;
         DamageSource source = ModDamageTypes.source(level, ModDamageTypes.NAVAL_TORPEDO, direct, shooter);
 
@@ -776,6 +841,11 @@ public final class NavalCombatDamage {
                 ratio *= 0.25F;
             }
             float finalDmg = applyCombatMultiplier(shooter, target, baseDamage * ratio, hostile);
+            AbyssalFriendlyFireDecision ff = evaluateFriendlyFire(level, direct, shooter, target, hostile, false);
+            if (ff != null) {
+                if (!ff.allowDamage()) continue;
+                finalDmg *= ff.damageMultiplier();
+            }
             if (finalDmg <= 0.0F) continue;
             boolean hit;
             if (target instanceof LivingEntity living) {
@@ -869,7 +939,7 @@ public final class NavalCombatDamage {
                 center.x + radius, center.y + radius, center.z + radius);
         List<Entity> targets = level.getEntities(direct, search,
                 e -> e instanceof LivingEntity
-                        && !isFriendlyOrImmune(e, shooter, hostileShell)
+                        && !isFriendlyOrImmune(direct, e, shooter, hostileShell, false)
                         && !NavalFactionPolicy.isExemptFromSplashDamage(e, shooter, hostileShell, weaponsFree));
         if (targets.isEmpty()) return 0;
 
@@ -892,6 +962,11 @@ public final class NavalCombatDamage {
                 raw = baseDamage * aerialMultiplier;
             }
             float finalDmg = applyCombatMultiplier(shooter, target, raw * falloff, hostileShell);
+            AbyssalFriendlyFireDecision ff = evaluateFriendlyFire(level, direct, shooter, target, hostileShell, false);
+            if (ff != null) {
+                if (!ff.allowDamage()) continue;
+                finalDmg *= ff.damageMultiplier();
+            }
             if (finalDmg > 0.0F && target.hurt(source, finalDmg)) {
                 hitCount++;
                 maxApplied = Math.max(maxApplied, finalDmg);

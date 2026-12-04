@@ -39,5 +39,57 @@
     "shell_speed": 1.7,
     "shell_gravity": 0.028,
     "shell_splash_radius": 2.0
+  },
+  "doctrine": {
+    "archetype": "AA_ASW_SCREEN",
+    "min_engage_range": 18.0,
+    "max_engage_range": 38.0,
+    "preferred_role": "SCREEN"
+  },
+  "friendly_fire": {
+    "mode": "INHERIT"
+  },
+  "weapons": {
+    "main_battery": {
+      "ammo_policy": "ADAPTIVE_HE_AP",
+      "ap_armor_ignore": 0.2,
+      "adaptive_armor_threshold": 12.0,
+      "dispersion_deg": 1.6,
+      "lead_factor": 0.48,
+      "visual_scale": 1.04,
+      "min_range": 0.0
+    },
+    "secondary_aa": {
+      "aa_mode": "AA_SHELL",
+      "aa_range": 42.0,
+      "aa_cooldown_ticks": 24,
+      "aa_damage": 8.0,
+      "aa_proximity_radius": 3.2,
+      "intercept_missiles": false
+    },
+    "torpedo_tube": {
+      "salvo_count": 3,
+      "spread_angle_deg": 14.0,
+      "guided": true,
+      "cooldown_ticks": 155,
+      "telegraph_ticks": 0,
+      "min_range": 8.0,
+      "max_range": 36.0,
+      "damage": 15.5,
+      "water_speed": 0.8,
+      "max_water_ticks": 95,
+      "flooding_duration_mult": 1.0,
+      "require_water_target": true
+    },
+    "asw_suite": {
+      "has_sonar": true,
+      "sonar_range": 52.0,
+      "depth_charge_cooldown_ticks": 75,
+      "depth_charge_range": 20.0,
+      "land_damage": 7.0,
+      "underwater_damage": 19.0,
+      "land_radius": 2.0,
+      "underwater_radius": 4.0
+    }
   }
 }

@@ -3,15 +3,21 @@ package com.lex0v0.piranport.content.entity.abyssal;
 import com.lex0v0.piranport.Config;
 import com.lex0v0.piranport.content.entity.combat.NavalCombatDamage;
 import com.lex0v0.piranport.content.worldgen.structure.AbyssalSpawnGuard;
+import com.lex0v0.piranport.domain.abyssal.AbyssalFriendlyFireMode;
+import com.lex0v0.piranport.domain.abyssal.AbyssalFriendlyFireSpec;
 import com.lex0v0.piranport.domain.abyssal.AbyssalHullClass;
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipClientVisualSpec;
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpec;
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpecCatalog;
 import com.lex0v0.piranport.domain.combat.UnderwaterStealthPolicy;
+import com.lex0v0.piranport.registry.ModDamageTypes;
 import com.lex0v0.piranport.rigging.RiggingTransformRules;
 import com.lex0v0.piranport.util.ModLog;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.particles.ParticleTypes;
@@ -69,6 +75,9 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
     protected @Nullable ResourceKey<Level> homeDimension;
     private @Nullable ServerBossEvent bossEvent;
     private final Set<ServerPlayer> trackingPlayers = new HashSet<>();
+    private AbyssalFriendlyFireMode runtimeFriendlyFireMode = AbyssalFriendlyFireMode.INHERIT;
+    private float runtimeFriendlyFireMultiplier = AbyssalFriendlyFireSpec.INHERIT_MULTIPLIER;
+    private int taggedTargetScanCooldown;
 
     protected AbstractAbyssalShipEntity(EntityType<? extends PathfinderMob> type, Level level,
                                         ResourceLocation defaultSpecId, AbyssalShipSpec fallbackSpec, int xpReward) {
@@ -148,6 +157,34 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
 
     public boolean hasActiveBossBar() {
         return bossEvent != null;
+    }
+
+    public AbyssalFriendlyFireSpec runtimeFriendlyFireOverride() {
+        return new AbyssalFriendlyFireSpec(runtimeFriendlyFireMode, runtimeFriendlyFireMultiplier);
+    }
+
+    public void setRuntimeFriendlyFireOverride(@Nullable AbyssalFriendlyFireMode mode, float multiplier) {
+        this.runtimeFriendlyFireMode = mode == null ? AbyssalFriendlyFireMode.INHERIT : mode;
+        if (!Float.isFinite(multiplier) || multiplier < 0.0F) {
+            this.runtimeFriendlyFireMultiplier = AbyssalFriendlyFireSpec.INHERIT_MULTIPLIER;
+        } else {
+            this.runtimeFriendlyFireMultiplier = Math.min(2.0F, multiplier);
+        }
+    }
+
+    // 声呐反潜能力直接由当前具体型号的 weapons.asw_suite.has_sonar 驱动，无需子类硬编码。
+    @Override
+    public boolean canDetectSubmergedStealth() {
+        return activeSpec().weapons().hasSonar();
+    }
+
+    // 友军误伤严禁触发深海间内斗仇恨（补给舰规避仍在 hurt 中独立响应真实伤害）。
+    @Override
+    public void setLastHurtByMob(@Nullable LivingEntity livingEntity) {
+        if (livingEntity != null && livingEntity.getType().is(ModDamageTypes.ABYSSAL_ENTITIES)) {
+            return;
+        }
+        super.setLastHurtByMob(livingEntity);
     }
 
     public void applySpec(@Nullable ResourceLocation nextSpecId, boolean healToFull) {
@@ -399,6 +436,115 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
         return true;
     }
 
+    // 通用 LivingEntity 索敌入口：优先 O(players) 扫描玩家，兼支持 lastHurtByMob 反击非深海战斗实体，并仅在 #abyssal_hostile_targets 非空时低频扫描标签实体。
+    protected @Nullable LivingEntity findBestCombatTarget(
+            ServerLevel sl, double sightRange, boolean requireLos, boolean requireClearBlockLine,
+            @Nullable Vec3 customOrigin, boolean requireWater, boolean hasSonar) {
+        LivingEntity best = findNearestPlayerTarget(
+                sl, sightRange, requireLos, requireClearBlockLine, customOrigin, requireWater, hasSonar);
+        double bestDistSqr = best != null ? distanceToSqr(best) : sightRange * sightRange;
+
+        LivingEntity retaliate = getLastHurtByMob();
+        if (retaliate != null && tickCount - getLastHurtByMobTimestamp() <= 240
+                && isValidCombatTarget(sl, retaliate, sightRange, requireLos, requireClearBlockLine, customOrigin, requireWater, hasSonar)) {
+            double rDistSqr = distanceToSqr(retaliate);
+            if (best == null || rDistSqr <= bestDistSqr || tickCount - getLastHurtByMobTimestamp() <= 80) {
+                best = retaliate;
+                bestDistSqr = rDistSqr;
+            }
+        }
+
+        if (taggedTargetScanCooldown > 0) {
+            taggedTargetScanCooldown--;
+        } else {
+            taggedTargetScanCooldown = 8 + (getId() & 3);
+            var entityRegistry = sl.registryAccess().registryOrThrow(Registries.ENTITY_TYPE);
+            boolean hasTaggedTypes = entityRegistry.getTag(ModDamageTypes.ABYSSAL_HOSTILE_TARGETS)
+                    .map(t -> t.size() > 0).orElse(false);
+            if (hasTaggedTypes) {
+                AABB box = getBoundingBox().inflate(sightRange);
+                List<LivingEntity> tagged = sl.getEntitiesOfClass(LivingEntity.class, box,
+                        e -> e.getType().is(ModDamageTypes.ABYSSAL_HOSTILE_TARGETS));
+                for (LivingEntity cand : tagged) {
+                    double d2 = distanceToSqr(cand);
+                    if (d2 >= bestDistSqr) continue;
+                    if (!isValidCombatTarget(sl, cand, sightRange, requireLos, requireClearBlockLine, customOrigin, requireWater, hasSonar)) {
+                        continue;
+                    }
+                    bestDistSqr = d2;
+                    best = cand;
+                }
+            }
+        }
+        return best;
+    }
+
+    // 计算对水下隐匿潜艇的有效发现距离：无声呐为 0.3×视距，有声呐则严格按 asw_suite.sonar_range 封顶于视距（不再被更长视距覆盖）。
+    protected final double effectiveStealthDetectionRange(double sightRange, boolean hasSonar) {
+        double noSonar = UnderwaterStealthPolicy.effectiveDetectionRange(sightRange, true, false);
+        if (!hasSonar) {
+            return noSonar;
+        }
+        double sonarRange = activeSpec().weapons().effectiveSonarRange(sightRange);
+        return Math.min(sightRange, Math.max(noSonar, sonarRange));
+    }
+
+    // 当舰体已锁住远距目标但近身受到另一合法非深海实体主动攻击（如铁傀儡贴脸）时，优先切换反击。
+    protected @Nullable LivingEntity findCloserRetaliationTarget(
+            ServerLevel sl, @Nullable LivingEntity currentTarget, double sightRange,
+            boolean requireLos, boolean requireClearBlockLine,
+            @Nullable Vec3 customOrigin, boolean requireWater, boolean hasSonar) {
+        LivingEntity attacker = getLastHurtByMob();
+        if (attacker == null || attacker == currentTarget) return null;
+        if (tickCount - getLastHurtByMobTimestamp() > 60) return null;
+        if (!isValidCombatTarget(sl, attacker, sightRange, requireLos, requireClearBlockLine, customOrigin, requireWater, hasSonar)) {
+            return null;
+        }
+        if (currentTarget == null || distanceToSqr(attacker) < distanceToSqr(currentTarget)) {
+            return attacker;
+        }
+        return null;
+    }
+
+    protected boolean isValidCombatTarget(
+            ServerLevel sl, @Nullable LivingEntity cand, double maxRange,
+            boolean requireLos, boolean requireClearBlockLine,
+            @Nullable Vec3 customOrigin, boolean requireWater, boolean hasSonar) {
+        return isValidCombatTarget(sl, cand, maxRange, requireLos, requireClearBlockLine,
+                customOrigin, requireWater, hasSonar, true);
+    }
+
+    protected boolean isValidCombatTarget(
+            ServerLevel sl, @Nullable LivingEntity cand, double maxRange,
+            boolean requireLos, boolean requireClearBlockLine,
+            @Nullable Vec3 customOrigin, boolean requireWater, boolean hasSonar,
+            boolean enforceStealthRange) {
+        if (cand == null || !cand.isAlive() || cand.isSpectator() || cand == this) return false;
+        if (cand.level().dimension() != sl.dimension()) return false;
+        if (cand.getType().is(ModDamageTypes.ABYSSAL_ENTITIES)) return false;
+        if (cand instanceof NavalTargetDummyEntity || cand instanceof AerialTargetDummyEntity) return false;
+        if (cand instanceof Player p && (p.isCreative() || p.isSpectator())) return false;
+        double d2 = distanceToSqr(cand);
+        if (d2 > maxRange * maxRange) return false;
+        if (enforceStealthRange && cand instanceof ServerPlayer sp && RiggingTransformRules.isSubmarineStealthed(sp)) {
+            double stealthMax = effectiveStealthDetectionRange(maxRange, hasSonar);
+            if (d2 > stealthMax * stealthMax) return false;
+        }
+        if (requireWater) {
+            boolean inOrOnWater = cand.isInWater()
+                    || NavalCombatDamage.isWaterAt(sl, cand.position().add(0.0, -0.45, 0.0));
+            if (!inOrOnWater) return false;
+        }
+        Vec3 origin = customOrigin != null ? customOrigin : getEyePosition();
+        if (requireClearBlockLine) {
+            return NavalCombatDamage.hasClearBlockLine(sl, this, origin, cand.getEyePosition());
+        }
+        if (requireLos) {
+            return isLoadedSegment(origin, cand.getEyePosition()) && hasLineOfSight(cand);
+        }
+        return isLoadedSegment(origin, cand.getEyePosition());
+    }
+
     // 统一走 ServerLevel.players() 进行 O(players) 索敌：先用距离平方与潜艇隐匿距短路，最后才测区块加载与视线。
     protected @Nullable Player findNearestPlayerTarget(
             ServerLevel sl, double sightRange, boolean requireLos, boolean requireClearBlockLine,
@@ -411,7 +557,7 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
             double d2 = distanceToSqr(cand);
             if (d2 >= bestDistSqr) continue;
             if (RiggingTransformRules.isSubmarineStealthed(cand)) {
-                double stealthMax = UnderwaterStealthPolicy.effectiveDetectionRange(sightRange, true, hasSonar);
+                double stealthMax = effectiveStealthDetectionRange(sightRange, hasSonar);
                 if (d2 > stealthMax * stealthMax) continue;
             }
             if (requireWater) {
@@ -463,6 +609,12 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
         if (isFlagship()) {
             tag.putBoolean("Flagship", true);
         }
+        if (runtimeFriendlyFireMode.isConcrete()) {
+            tag.putString("FriendlyFireMode", runtimeFriendlyFireMode.name());
+        }
+        if (runtimeFriendlyFireMultiplier >= 0.0F) {
+            tag.putFloat("FriendlyFireMult", runtimeFriendlyFireMultiplier);
+        }
         if (homeAnchor != null) {
             tag.putInt("HomeX", homeAnchor.getX());
             tag.putInt("HomeY", homeAnchor.getY());
@@ -482,6 +634,15 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
             if (parsed != null) parsedSpec = parsed;
         }
         setFlagship(tag.getBoolean("Flagship"));
+        if (tag.contains("FriendlyFireMode")) {
+            AbyssalFriendlyFireMode parsedFf = AbyssalFriendlyFireMode.tryParse(tag.getString("FriendlyFireMode"));
+            runtimeFriendlyFireMode = parsedFf != null ? parsedFf : AbyssalFriendlyFireMode.INHERIT;
+        } else {
+            runtimeFriendlyFireMode = AbyssalFriendlyFireMode.INHERIT;
+        }
+        runtimeFriendlyFireMultiplier = tag.contains("FriendlyFireMult")
+                ? Math.clamp(tag.getFloat("FriendlyFireMult"), 0.0F, 2.0F)
+                : AbyssalFriendlyFireSpec.INHERIT_MULTIPLIER;
         applySpec(parsedSpec, false);
         if (tag.contains("HomeX") && tag.contains("HomeY") && tag.contains("HomeZ")) {
             homeAnchor = new BlockPos(tag.getInt("HomeX"), tag.getInt("HomeY"), tag.getInt("HomeZ"));
