@@ -17,9 +17,9 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
-// 数据化目录独立同步通道（协议 "2"，由 PiranPort 在 Mod 总线显式注册）：玩家登录与重载同步最新快照（含 NPC 目录），登出还原内置默认。
+// 数据化目录独立同步通道（协议 "3"，由 PiranPort 在 Mod 总线显式注册）：玩家登录与重载同步最新快照（含星级、NPC 多成本与工程局科技树目录），登出还原内置默认。
 public final class DataCatalogNetworking {
-    public static final String PROTOCOL_VERSION = "2";
+    public static final String PROTOCOL_VERSION = "3";
 
     private DataCatalogNetworking() {}
 

@@ -249,18 +249,9 @@ public final class NavalCombatDamage {
         EXERCISE
     }
 
-    public static boolean areSegmentMarginChunksLoaded(ServerLevel level, Vec3 a, Vec3 b, double margin) {
-        int minCx = Mth.floor(Math.min(a.x, b.x) - margin) >> 4;
-        int maxCx = Mth.floor(Math.max(a.x, b.x) + margin) >> 4;
-        int minCz = Mth.floor(Math.min(a.z, b.z) - margin) >> 4;
-        int maxCz = Mth.floor(Math.max(a.z, b.z) + margin) >> 4;
-        var source = level.getChunkSource();
-        for (int cx = minCx; cx <= maxCx; cx++) {
-            for (int cz = minCz; cz <= maxCz; cz++) {
-                if (source.getChunkNow(cx, cz) == null) return false;
-            }
-        }
-        return true;
+    public static boolean isChunkLoaded(Level level, double x, double z) {
+        if (!(level instanceof ServerLevel sl)) return true;
+        return sl.getChunkSource().getChunkNow(Mth.floor(x) >> 4, Mth.floor(z) >> 4) != null;
     }
 
     public static boolean isEligiblePvpPlayer(@Nullable ServerPlayer shooterSp, Player targetPlayer) {
@@ -372,10 +363,6 @@ public final class NavalCombatDamage {
             return true;
         }
         if (living.onGround()) return false;
-        if (living.level() instanceof ServerLevel sl
-                && !areSegmentMarginChunksLoaded(sl, living.position(), living.position().add(0.0, -1.25, 0.0), 1.0)) {
-            return false;
-        }
         return living.level().noCollision(living, living.getBoundingBox().move(0.0, -1.25, 0.0));
     }
 
@@ -478,14 +465,13 @@ public final class NavalCombatDamage {
         return target instanceof Mob mob && isMobTargeting(mob, owner);
     }
 
-    // 无加载区块线段预检：在调用 Level.clip 之前确认整段经过的区块均已在内存加载，防止弹体跨边界触发服务端同步区块加载。
+    // 统一无加载区块线段预检（2D 区块 DDA）：防止高速弹体与长距射线跨边界触发服务端同步强载。
     public static boolean isSegmentLoaded(Level level, Vec3 start, Vec3 end) {
         if (!(level instanceof ServerLevel sl)) return true;
-        return Boolean.TRUE.equals(net.minecraft.world.level.BlockGetter.traverseBlocks(
-                start, end, sl,
-                (serverLevel, pos) -> serverLevel.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4) != null
-                        ? null : Boolean.FALSE,
-                serverLevel -> Boolean.TRUE));
+        var source = sl.getChunkSource();
+        return com.lex0v0.piranport.domain.combat.ZoomBallisticsMath.allTraversedChunksMatch(
+                start.x, start.z, end.x, end.z,
+                (cx, cz) -> source.getChunkNow(cx, cz) != null);
     }
 
     // 保留真正的线段与碰撞箱交点；原版此路径的实体命中默认用实体坐标。
@@ -556,9 +542,9 @@ public final class NavalCombatDamage {
         return Math.sqrt(dx * dx + dy * dy + dz * dz);
     }
 
-    // 检查两点之间是否存在实心方块遮挡（严格校验线段包络区块已加载，绝不触发同步强载）。
+    // 检查两点之间是否存在实心方块遮挡（严格校验线段经过区块已加载，绝不触发同步强载）。
     public static boolean hasClearBlockLine(Level level, Entity direct, Vec3 origin, Vec3 target) {
-        if (level instanceof ServerLevel sl && !areSegmentMarginChunksLoaded(sl, origin, target, 0.25)) {
+        if (!isSegmentLoaded(level, origin, target)) {
             return false;
         }
         HitResult clip = level.clip(new ClipContext(
@@ -572,7 +558,7 @@ public final class NavalCombatDamage {
         Vec3 delta = center.subtract(origin);
         double distSqr = delta.lengthSqr();
         if (distSqr < 0.25) return true;
-        if (level instanceof ServerLevel sl && !areSegmentMarginChunksLoaded(sl, origin, center, 0.25)) {
+        if (!isSegmentLoaded(level, origin, center)) {
             return false;
         }
         Vec3 start = origin.add(delta.scale(0.1 / Math.sqrt(distSqr)));
@@ -690,7 +676,7 @@ public final class NavalCombatDamage {
         if (!allowTerrainDestruction
                 || !net.neoforged.neoforge.event.EventHooks.canEntityGrief(level, shooter != null ? shooter : direct)) return;
         float blockPower = Math.clamp(radius * 0.55F, 0.8F, 2.2F);
-        if (level instanceof ServerLevel sl && !areChunksLoadedAround(sl, center, Mth.ceil(blockPower * 2.0F) + 2)) {
+        if (!isChunkLoaded(level, center.x, center.z)) {
             return;
         }
         DamageSource source = ModDamageTypes.source(level, ModDamageTypes.NAVAL_EXPLOSION, direct, shooter);
@@ -771,10 +757,6 @@ public final class NavalCombatDamage {
         boolean killedAny = false;
         float maxApplied = 0.0F;
         for (Entity target : targets) {
-            Vec3 tCenter = target.getBoundingBox().getCenter();
-            if (level instanceof ServerLevel sl && !areSegmentMarginChunksLoaded(sl, center, tCenter, 0.25)) {
-                continue;
-            }
             if (!target.isInWater() && !isWaterAt(level, target.position().add(0.0, 0.2, 0.0))) continue;
             double dist = distanceToHitbox(target, center);
             if (dist > radius) continue;
@@ -813,32 +795,31 @@ public final class NavalCombatDamage {
         return hitCount;
     }
 
-    // 鱼雷水下撞底/撞山丘时的可选地形破坏：与炮弹共用 shellTerrainDestruction 开关；爆炸前严格校验完整射线包络区块已加载，绝不触发同步强载。
-    public static void triggerOptionalUnderwaterTerrainExplosion(Level level, Entity direct, @Nullable Entity shooter,
-                                                                 Vec3 center, float radius) {
-        if (!Config.SHELL_TERRAIN_DESTRUCTION.get()
-                || !net.neoforged.neoforge.event.EventHooks.canEntityGrief(level, shooter != null ? shooter : direct)) return;
-        float blockPower = Math.clamp(radius * 0.75F, 1.2F, 2.8F);
-        if (level instanceof ServerLevel serverLevel && !areChunksLoadedAround(serverLevel, center, Mth.ceil(blockPower * 2.0F) + 2)) {
-            return;
-        }
-        DamageSource source = ModDamageTypes.source(level, ModDamageTypes.NAVAL_EXPLOSION, direct, shooter);
-        level.explode(direct, source, UNDERWATER_BLOCK_ONLY_CALCULATOR, center.x, center.y, center.z,
-                blockPower, false, Level.ExplosionInteraction.TNT);
-    }
-
-    private static boolean areChunksLoadedAround(ServerLevel level, Vec3 center, int blockRadius) {
-        int minCx = Mth.floor(center.x - blockRadius) >> 4;
-        int maxCx = Mth.floor(center.x + blockRadius) >> 4;
-        int minCz = Mth.floor(center.z - blockRadius) >> 4;
-        int maxCz = Mth.floor(center.z + blockRadius) >> 4;
-        var source = level.getChunkSource();
+    public static boolean areChunksLoadedInRadius(Level level, Vec3 center, double radius) {
+        if (!(level instanceof ServerLevel sl)) return true;
+        int minCx = Mth.floor(center.x - radius) >> 4, maxCx = Mth.floor(center.x + radius) >> 4;
+        int minCz = Mth.floor(center.z - radius) >> 4, maxCz = Mth.floor(center.z + radius) >> 4;
+        var source = sl.getChunkSource();
         for (int cx = minCx; cx <= maxCx; cx++) {
             for (int cz = minCz; cz <= maxCz; cz++) {
                 if (source.getChunkNow(cx, cz) == null) return false;
             }
         }
         return true;
+    }
+
+    // 鱼雷水下撞底/撞山丘时的可选地形破坏：与炮弹共用 shellTerrainDestruction 开关；爆炸前严格校验完整射线包络区块已加载，绝不触发同步强载。
+    public static void triggerOptionalUnderwaterTerrainExplosion(Level level, Entity direct, @Nullable Entity shooter,
+                                                                 Vec3 center, float radius) {
+        if (!Config.SHELL_TERRAIN_DESTRUCTION.get()
+                || !net.neoforged.neoforge.event.EventHooks.canEntityGrief(level, shooter != null ? shooter : direct)) return;
+        float blockPower = Math.clamp(radius * 0.75F, 1.2F, 2.8F);
+        if (!areChunksLoadedInRadius(level, center, blockPower * 2.0 + 1.0)) {
+            return;
+        }
+        DamageSource source = ModDamageTypes.source(level, ModDamageTypes.NAVAL_EXPLOSION, direct, shooter);
+        level.explode(direct, source, UNDERWATER_BLOCK_ONLY_CALCULATOR, center.x, center.y, center.z,
+                blockPower, false, Level.ExplosionInteraction.TNT);
     }
 
     public static int applySplashDamage(Level level, Entity direct, @Nullable Entity shooter,
@@ -922,6 +903,7 @@ public final class NavalCombatDamage {
         if (inWater || !Config.SHELL_TERRAIN_DESTRUCTION.get()
                 || !net.neoforged.neoforge.event.EventHooks.canEntityGrief(level, shooter != null ? shooter : direct)) return;
         float blockPower = Math.clamp(radius * 0.55F, 0.8F, 2.5F);
+        if (!areChunksLoadedInRadius(level, center, blockPower * 2.0 + 1.0)) return;
         DamageSource source = ModDamageTypes.source(level, ModDamageTypes.NAVAL_EXPLOSION, direct, shooter);
         level.explode(direct, source, BLOCK_ONLY_CALCULATOR, center.x, center.y, center.z,
                 blockPower, false, Level.ExplosionInteraction.TNT);

@@ -6,11 +6,10 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 
-// 舰装界面上行操作载荷：承载切页、换核确认、虚拟核心槽装卸与油箱容器转移。
+// 舰装界面上行操作载荷：承载切页、虚拟核心槽装卸、油箱容器转移、变身与防空警戒切换。
 public record RiggingMenuActionPayload(int containerId, byte action, int slotId, int revision, boolean flag)
         implements CustomPacketPayload {
     public static final byte ACTION_SET_TAB = 0;
-    public static final byte ACTION_ACK_CORE_REVISION = 1;
     public static final byte ACTION_CORE_SWAP_CARRIED = 2;
     public static final byte ACTION_CORE_EQUIP_MENU_SLOT = 3;
     public static final byte ACTION_CORE_EXTRACT = 4;
@@ -39,10 +38,6 @@ public record RiggingMenuActionPayload(int containerId, byte action, int slotId,
 
     public static RiggingMenuActionPayload setTab(int containerId, byte tab) {
         return new RiggingMenuActionPayload(containerId, ACTION_SET_TAB, tab, 0, false);
-    }
-
-    public static RiggingMenuActionPayload ackCoreRevision(int containerId, int revision) {
-        return new RiggingMenuActionPayload(containerId, ACTION_ACK_CORE_REVISION, 0, revision, false);
     }
 
     public static RiggingMenuActionPayload swapCoreWithCarried(int containerId, int expectedRevision) {

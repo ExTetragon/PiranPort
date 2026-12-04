@@ -136,6 +136,27 @@
           ]
         }
       ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "minecraft:random_chance",
+          "chance": 0.50
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "piranport:outfitting_blueprint",
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": { "type": "minecraft:uniform", "min": 1, "max": 2 }
+            }
+          ]
+        }
+      ]
     }
   ]
 }

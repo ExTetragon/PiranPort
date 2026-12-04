@@ -17,10 +17,12 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.PathfinderMob;
@@ -45,6 +47,7 @@ public final class NavalTargetDummyEntity extends AbstractNavalSurfaceEntity {
     private double anchorZ;
     private boolean hasAnchor;
     private boolean orbitClockwise = true;
+    private int turnCooldownTicks;
 
     private final TargetDummyDamageTracker tracker = new TargetDummyDamageTracker(true);
 
@@ -131,7 +134,9 @@ public final class NavalTargetDummyEntity extends AbstractNavalSurfaceEntity {
         applyArmorAttributes(tier.armor(), tier.toughness());
         setSavedSubmergedTargetY(Double.NaN);
         tracker.clear();
-        setAnchor(sourceBeacon.getX() + 0.5, sourceBeacon.getZ() + 0.5);
+        if (!hasAnchor) {
+            setAnchor(sourceBeacon.getX() + 0.5, sourceBeacon.getZ() + 0.5);
+        }
     }
 
     public @Nullable BlockPos beaconPos() {
@@ -200,10 +205,60 @@ public final class NavalTargetDummyEntity extends AbstractNavalSurfaceEntity {
         }
     }
 
+    private boolean hasActiveManagedBeacon() {
+        if (beaconPos == null || !(level() instanceof ServerLevel sl)) return false;
+        return sl.isLoaded(beaconPos)
+                && sl.getBlockEntity(beaconPos) instanceof TargetBeaconBlockEntity be
+                && be.isActive()
+                && getUUID().equals(be.managedTargetUuid());
+    }
+
+    @Override
+    public boolean isInvulnerableTo(DamageSource source) {
+        return source.is(DamageTypes.IN_WALL) || super.isInvulnerableTo(source);
+    }
+
+    @Override
+    public boolean hurt(DamageSource source, float amount) {
+        if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+            return super.hurt(source, amount);
+        }
+        if (isInvulnerableTo(source)) {
+            return false;
+        }
+        // 检测不到对应有效信标的游离靶体，受击一次直接消失。
+        if (!level().isClientSide && isAlive() && !hasActiveManagedBeacon()) {
+            if (!Float.isNaN(amount) && amount > 0.0F) {
+                discard();
+                return true;
+            }
+            return false;
+        }
+        return super.hurt(source, amount);
+    }
+
     private void driveOrbitCruise(double speed, boolean submerged) {
+        if (turnCooldownTicks > 0) turnCooldownTicks--;
         double dx = getX() - anchorX;
         double dz = getZ() - anchorZ;
         double dist = Math.sqrt(dx * dx + dz * dz);
+        if (horizontalCollision && dist > 0.5) {
+            double toAnchorX = -dx / dist;
+            double toAnchorZ = -dz / dist;
+            boolean clearAnchor = submerged ? hasClearSubmergedAhead(toAnchorX, toAnchorZ, 1.8)
+                    : hasClearSurfaceAhead(toAnchorX, toAnchorZ, 1.8);
+            if (clearAnchor) {
+                setSurfaceDrive(toAnchorX * speed * 0.85, toAnchorZ * speed * 0.85);
+                turnCooldownTicks = 20;
+                return;
+            }
+            if (turnCooldownTicks == 0) {
+                orbitClockwise = !orbitClockwise;
+                turnCooldownTicks = 20;
+            }
+            clearSurfaceDrive();
+            return;
+        }
         double dirX;
         double dirZ;
         if (dist < 1.0) {
@@ -224,12 +279,25 @@ public final class NavalTargetDummyEntity extends AbstractNavalSurfaceEntity {
         double nz = dirZ / len;
         boolean clearForward = submerged ? hasClearSubmergedAhead(nx, nz, 2.0) : hasClearSurfaceAhead(nx, nz, 2.0);
         if (!clearForward) {
-            orbitClockwise = !orbitClockwise;
+            if (turnCooldownTicks == 0) {
+                orbitClockwise = !orbitClockwise;
+                turnCooldownTicks = 20;
+            }
             double revX = -nx;
             double revZ = -nz;
             boolean clearRev = submerged ? hasClearSubmergedAhead(revX, revZ, 2.0) : hasClearSurfaceAhead(revX, revZ, 2.0);
             if (clearRev) {
                 setSurfaceDrive(revX * speed, revZ * speed);
+            } else if (dist > 1.0) {
+                double toAnchorX = -dx / dist;
+                double toAnchorZ = -dz / dist;
+                boolean clearAnchor = submerged ? hasClearSubmergedAhead(toAnchorX, toAnchorZ, 1.8)
+                        : hasClearSurfaceAhead(toAnchorX, toAnchorZ, 1.8);
+                if (clearAnchor) {
+                    setSurfaceDrive(toAnchorX * speed * 0.85, toAnchorZ * speed * 0.85);
+                } else {
+                    clearSurfaceDrive();
+                }
             } else {
                 clearSurfaceDrive();
             }
@@ -285,26 +353,14 @@ public final class NavalTargetDummyEntity extends AbstractNavalSurfaceEntity {
         if (level().isClientSide) return InteractionResult.SUCCESS;
         if (!(player instanceof ServerPlayer sp)) return InteractionResult.PASS;
 
-        // 若由信标托管，右键靶体直接输出详细 30s 分摊统计；若为独立刷怪蛋靶体，则允许直接轮切预设。
-        if (beaconPos != null || sp.isShiftKeyDown()) {
-            StatsSummary summary = statsFor(sp.getUUID());
-            sp.displayClientMessage(Component.translatable(
-                    "message.piranport.target_dummy.summary_total",
-                    format1(summary.windowDamage()), summary.windowHits(), format1(summary.windowDps())), false);
-            sp.displayClientMessage(Component.translatable(
-                    "message.piranport.target_dummy.summary_breakdown_missile",
-                    format1(summary.heDamage()), format1(summary.apDamage()),
-                    format1(summary.torpedoDamage()), format1(summary.missileDamage()), format1(summary.otherDamage())), false);
-            return InteractionResult.SUCCESS;
-        }
-
-        TargetDummyPreset next = preset().next();
-        setPreset(next);
-        level().playSound(null, blockPosition(), SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.PLAYERS, 0.6F, 1.2F);
+        StatsSummary summary = statsFor(sp.getUUID());
         sp.displayClientMessage(Component.translatable(
-                "message.piranport.target_dummy.preset_switched",
-                Component.translatable(next.translationKey()),
-                (int) next.armor()), true);
+                "message.piranport.target_dummy.summary_total",
+                format1(summary.windowDamage()), summary.windowHits(), format1(summary.windowDps())), false);
+        sp.displayClientMessage(Component.translatable(
+                "message.piranport.target_dummy.summary_breakdown_missile",
+                format1(summary.heDamage()), format1(summary.apDamage()),
+                format1(summary.torpedoDamage()), format1(summary.missileDamage()), format1(summary.otherDamage())), false);
         return InteractionResult.SUCCESS;
     }
 

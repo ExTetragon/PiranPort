@@ -26,155 +26,84 @@ public final class ZoomBallisticsMath {
     }
 
     public static double easeOutCubic(double t) {
-        double c = Math.clamp(Double.isFinite(t) ? t : 0.0, 0.0, 1.0);
-        double inv = 1.0 - c;
+        double inv = 1.0 - Math.clamp(t, 0.0, 1.0);
         return 1.0 - inv * inv * inv;
     }
 
     public static double advanceZoomProgress(double currentProgress, boolean holdingZoom, double dtSeconds) {
-        double clamped = Math.clamp(Double.isFinite(currentProgress) ? currentProgress : 0.0, 0.0, 1.0);
-        if (!Double.isFinite(dtSeconds) || dtSeconds <= 0.0) return clamped;
-        if (holdingZoom) {
-            return Math.min(1.0, clamped + dtSeconds / ZOOM_ENTER_SECONDS);
-        }
-        return Math.max(0.0, clamped - dtSeconds / ZOOM_EXIT_SECONDS);
+        double clamped = Math.clamp(currentProgress, 0.0, 1.0);
+        if (dtSeconds <= 0.0) return clamped;
+        return holdingZoom
+                ? Math.min(1.0, clamped + dtSeconds / ZOOM_ENTER_SECONDS)
+                : Math.max(0.0, clamped - dtSeconds / ZOOM_EXIT_SECONDS);
     }
 
     // 按住放大期间跨水面切档时（如 3 雷达 4.5x 潜入 0 声呐水域 1.5x）平滑过渡目标档位，杜绝单帧跳档。
     public static double glideTargetMultiplier(double currentTarget, double desiredTarget, double dtSeconds) {
-        double cur = Double.isFinite(currentTarget) ? Math.max(1.0, currentTarget) : 1.5;
-        double des = Double.isFinite(desiredTarget) ? Math.max(1.0, desiredTarget) : 1.5;
-        if (!Double.isFinite(dtSeconds) || dtSeconds <= 0.0 || Math.abs(des - cur) < 1.0E-4) {
-            return des;
-        }
-        double alpha = 1.0 - Math.exp(-dtSeconds / (TIER_GLIDE_SECONDS * 0.35));
-        double next = cur + (des - cur) * Math.clamp(alpha, 0.0, 1.0);
+        double cur = Math.max(1.0, currentTarget);
+        double des = Math.max(1.0, desiredTarget);
+        if (dtSeconds <= 0.0 || Math.abs(des - cur) < 1.0E-4) return des;
+        double alpha = Math.clamp(1.0 - Math.exp(-dtSeconds / (TIER_GLIDE_SECONDS * 0.35)), 0.0, 1.0);
+        double next = cur + (des - cur) * alpha;
         return Math.abs(des - next) < 1.0E-3 ? des : next;
     }
 
     public static double interpolatedMultiplier(double progress, double targetMultiplier) {
-        double target = Double.isFinite(targetMultiplier) ? Math.max(1.0, targetMultiplier) : 1.0;
-        return 1.0 + (target - 1.0) * easeOutCubic(progress);
+        return 1.0 + (Math.max(1.0, targetMultiplier) - 1.0) * easeOutCubic(progress);
     }
 
     // 在既有 FOV（含水面航速/冲刺修正）上按正切视场角叠乘缩窄，杜绝硬覆写导致的跳变。
     public static double zoomedFovDeg(double baseFovDeg, double multiplier) {
-        if (!Double.isFinite(baseFovDeg) || baseFovDeg <= MIN_ZOOM_FOV_DEG) {
-            return Math.max(MIN_ZOOM_FOV_DEG, Double.isFinite(baseFovDeg) ? baseFovDeg : 70.0);
-        }
-        if (!Double.isFinite(multiplier) || multiplier <= 1.0001) {
-            return baseFovDeg;
-        }
+        if (baseFovDeg <= MIN_ZOOM_FOV_DEG) return MIN_ZOOM_FOV_DEG;
+        if (multiplier <= 1.0001) return baseFovDeg;
         double halfRad = Math.toRadians(Math.min(170.0, baseFovDeg) * 0.5);
-        double targetHalfRad = Math.atan(Math.tan(halfRad) / multiplier);
-        return Math.clamp(Math.toDegrees(targetHalfRad * 2.0), MIN_ZOOM_FOV_DEG, baseFovDeg);
+        return Math.clamp(Math.toDegrees(Math.atan(Math.tan(halfRad) / multiplier) * 2.0), MIN_ZOOM_FOV_DEG, baseFovDeg);
     }
 
     // 反解原版 MouseHandler.turnPlayer 的三次方公式 d2 = 0.6s + 0.2, d4 = d2^3 * 8，使屏幕角速度恒定。
     public static double scaledSensitivity(double originalSensitivity, double currentMultiplier) {
-        if (!Double.isFinite(originalSensitivity)) return 0.5;
-        if (!Double.isFinite(currentMultiplier) || currentMultiplier <= 1.0001) {
-            return originalSensitivity;
-        }
-        double d2 = originalSensitivity * 0.6 + 0.2;
-        double k = 1.0 / currentMultiplier;
-        double d2New = Math.max(MIN_SENSITIVITY_D2, d2 * Math.cbrt(k));
+        if (currentMultiplier <= 1.0001) return originalSensitivity;
+        double d2New = Math.max(MIN_SENSITIVITY_D2, (originalSensitivity * 0.6 + 0.2) * Math.cbrt(1.0 / currentMultiplier));
         return (d2New - 0.2) / 0.6;
     }
 
-    // 精确 2D 网格 DDA（Amanatides-Woo）：覆盖原版 BlockGetter.traverseBlocks 两端 ±1.0E-7 外扩范围，访问经过的每一个 16×16 区块（含端点恰在区块线与斜穿角点），绝不漏查邻块。
-    public static boolean allTraversedChunksMatch(double x0, double z0, double x1, double z1, BiPredicate<Integer, Integer> chunkReady) {
-        if (!Double.isFinite(x0) || !Double.isFinite(z0) || !Double.isFinite(x1) || !Double.isFinite(z1) || chunkReady == null) {
-            return false;
-        }
+    // 共用 2D 区块网格 DDA：返回首个未加载区块前的有效比例 t ∈ [0, 1]（全部就绪返 1.0）；expandMargin 覆盖原版 traverseBlocks 端点微扩。
+    private static double traceLoadedFraction(double x0, double z0, double x1, double z1,
+                                              boolean expandMargin, BiPredicate<Integer, Integer> chunkReady) {
+        if (chunkReady == null) return 0.0;
         double rawDx = x1 - x0;
         double rawDz = z1 - z0;
-        // 原版 traverseBlocks 从 from - 1e-7*(to-from) 遍历至 to + 1e-7*(to-from)；此处按 1e-5 外扩保证严格覆盖原版起点/终点邻块。
-        double sx0 = x0 - rawDx * 1.0E-5;
-        double sz0 = z0 - rawDz * 1.0E-5;
-        double sx1 = x1 + rawDx * 1.0E-5;
-        double sz1 = z1 + rawDz * 1.0E-5;
+        double sx0 = expandMargin ? x0 - rawDx * 1.0E-5 : x0;
+        double sz0 = expandMargin ? z0 - rawDz * 1.0E-5 : z0;
+        double sx1 = expandMargin ? x1 + rawDx * 1.0E-5 : x1;
+        double sz1 = expandMargin ? z1 + rawDz * 1.0E-5 : z1;
 
         int cx = Math.floorDiv((int) Math.floor(sx0), 16);
         int cz = Math.floorDiv((int) Math.floor(sz0), 16);
         int endCx = Math.floorDiv((int) Math.floor(sx1), 16);
         int endCz = Math.floorDiv((int) Math.floor(sz1), 16);
-        if (!chunkReady.test(cx, cz)) return false;
-        if (cx == endCx && cz == endCz) return true;
+        if (!chunkReady.test(cx, cz)) return 0.0;
+        if (cx == endCx && cz == endCz) return 1.0;
 
         double dx = sx1 - sx0;
         double dz = sz1 - sz0;
         int stepX = dx > 0.0 ? 1 : (dx < 0.0 ? -1 : 0);
         int stepZ = dz > 0.0 ? 1 : (dz < 0.0 ? -1 : 0);
-
-        double nextBoundaryX = stepX > 0 ? (cx + 1) * 16.0 : cx * 16.0;
-        double nextBoundaryZ = stepZ > 0 ? (cz + 1) * 16.0 : cz * 16.0;
-        double tMaxX = stepX != 0 ? (nextBoundaryX - sx0) / dx : Double.POSITIVE_INFINITY;
-        double tMaxZ = stepZ != 0 ? (nextBoundaryZ - sz0) / dz : Double.POSITIVE_INFINITY;
-        double tDeltaX = stepX != 0 ? Math.abs(16.0 / dx) : Double.POSITIVE_INFINITY;
-        double tDeltaZ = stepZ != 0 ? Math.abs(16.0 / dz) : Double.POSITIVE_INFINITY;
-
-        int maxSteps = Math.abs(endCx - cx) + Math.abs(endCz - cz) + 4;
-        for (int i = 0; i < maxSteps && (cx != endCx || cz != endCz); i++) {
-            double diff = tMaxX - tMaxZ;
-            if (Math.abs(diff) <= 1.0E-9) {
-                // 恰好穿过区块角点：两邻角区块均需就绪，防止原版逐格 clip 越角拉载。
-                int nextCx = cx + stepX;
-                int nextCz = cz + stepZ;
-                if (!chunkReady.test(nextCx, cz) || !chunkReady.test(cx, nextCz) || !chunkReady.test(nextCx, nextCz)) {
-                    return false;
-                }
-                cx = nextCx;
-                cz = nextCz;
-                tMaxX += tDeltaX;
-                tMaxZ += tDeltaZ;
-            } else if (diff < 0.0) {
-                cx += stepX;
-                tMaxX += tDeltaX;
-                if (!chunkReady.test(cx, cz)) return false;
-            } else {
-                cz += stepZ;
-                tMaxZ += tDeltaZ;
-                if (!chunkReady.test(cx, cz)) return false;
-            }
-        }
-        return chunkReady.test(endCx, endCz);
-    }
-
-    // 沿 2D 区块网格截断射线到首个未加载区块边界前的最大有效 t ∈ [0, 1]，供客户端光学测距使用。
-    public static double maxLoadedSegmentFraction(double x0, double z0, double x1, double z1, BiPredicate<Integer, Integer> chunkReady) {
-        if (!Double.isFinite(x0) || !Double.isFinite(z0) || !Double.isFinite(x1) || !Double.isFinite(z1) || chunkReady == null) {
-            return 0.0;
-        }
-        int cx = Math.floorDiv((int) Math.floor(x0), 16);
-        int cz = Math.floorDiv((int) Math.floor(z0), 16);
-        int endCx = Math.floorDiv((int) Math.floor(x1), 16);
-        int endCz = Math.floorDiv((int) Math.floor(z1), 16);
-        if (!chunkReady.test(cx, cz)) return 0.0;
-        if (cx == endCx && cz == endCz) return 1.0;
-
-        double dx = x1 - x0;
-        double dz = z1 - z0;
-        int stepX = dx > 0.0 ? 1 : (dx < 0.0 ? -1 : 0);
-        int stepZ = dz > 0.0 ? 1 : (dz < 0.0 ? -1 : 0);
-
-        double nextBoundaryX = stepX > 0 ? (cx + 1) * 16.0 : cx * 16.0;
-        double nextBoundaryZ = stepZ > 0 ? (cz + 1) * 16.0 : cz * 16.0;
-        double tMaxX = stepX != 0 ? (nextBoundaryX - x0) / dx : Double.POSITIVE_INFINITY;
-        double tMaxZ = stepZ != 0 ? (nextBoundaryZ - z0) / dz : Double.POSITIVE_INFINITY;
+        double tMaxX = stepX != 0 ? ((stepX > 0 ? (cx + 1) * 16.0 : cx * 16.0) - sx0) / dx : Double.POSITIVE_INFINITY;
+        double tMaxZ = stepZ != 0 ? ((stepZ > 0 ? (cz + 1) * 16.0 : cz * 16.0) - sz0) / dz : Double.POSITIVE_INFINITY;
         double tDeltaX = stepX != 0 ? Math.abs(16.0 / dx) : Double.POSITIVE_INFINITY;
         double tDeltaZ = stepZ != 0 ? Math.abs(16.0 / dz) : Double.POSITIVE_INFINITY;
 
         int maxSteps = Math.abs(endCx - cx) + Math.abs(endCz - cz) + 4;
         for (int i = 0; i < maxSteps && (cx != endCx || cz != endCz); i++) {
             double nextT = Math.min(tMaxX, tMaxZ);
-            if (nextT >= 1.0) break;
+            if (!expandMargin && nextT >= 1.0) break;
             double diff = tMaxX - tMaxZ;
             if (Math.abs(diff) <= 1.0E-9) {
                 int nextCx = cx + stepX;
                 int nextCz = cz + stepZ;
                 if (!chunkReady.test(nextCx, cz) || !chunkReady.test(cx, nextCz) || !chunkReady.test(nextCx, nextCz)) {
-                    return Math.max(0.0, nextT - 1.0E-4);
+                    return expandMargin ? -1.0 : Math.max(0.0, nextT - 1.0E-4);
                 }
                 cx = nextCx;
                 cz = nextCz;
@@ -182,15 +111,23 @@ public final class ZoomBallisticsMath {
                 tMaxZ += tDeltaZ;
             } else if (diff < 0.0) {
                 cx += stepX;
-                if (!chunkReady.test(cx, cz)) return Math.max(0.0, tMaxX - 1.0E-4);
+                if (!chunkReady.test(cx, cz)) return expandMargin ? -1.0 : Math.max(0.0, tMaxX - 1.0E-4);
                 tMaxX += tDeltaX;
             } else {
                 cz += stepZ;
-                if (!chunkReady.test(cx, cz)) return Math.max(0.0, tMaxZ - 1.0E-4);
+                if (!chunkReady.test(cx, cz)) return expandMargin ? -1.0 : Math.max(0.0, tMaxZ - 1.0E-4);
                 tMaxZ += tDeltaZ;
             }
         }
-        return chunkReady.test(endCx, endCz) ? 1.0 : 0.0;
+        return chunkReady.test(endCx, endCz) ? 1.0 : (expandMargin ? -1.0 : 0.0);
+    }
+
+    public static boolean allTraversedChunksMatch(double x0, double z0, double x1, double z1, BiPredicate<Integer, Integer> chunkReady) {
+        return traceLoadedFraction(x0, z0, x1, z1, true, chunkReady) >= 1.0;
+    }
+
+    public static double maxLoadedSegmentFraction(double x0, double z0, double x1, double z1, BiPredicate<Integer, Integer> chunkReady) {
+        return Math.max(0.0, traceLoadedFraction(x0, z0, x1, z1, false, chunkReady));
     }
 
     // 将任意屏幕平面方向向量规范化投射至安全矩形边距上，确保多分辨率与超宽屏均落于可见安全区。

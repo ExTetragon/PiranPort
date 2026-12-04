@@ -1,12 +1,20 @@
 package com.lex0v0.piranport.content.entity.npc;
 
 import com.lex0v0.piranport.Config;
+import com.lex0v0.piranport.content.blockentity.AbstractPortNpcAnchorBlockEntity;
+import com.lex0v0.piranport.content.blockentity.EngineeringBureauBlockEntity;
 import com.lex0v0.piranport.content.blockentity.HarborLiaisonBlockEntity;
 import com.lex0v0.piranport.content.item.StarterShipPackItem;
 import com.lex0v0.piranport.content.item.blueprint.BlueprintFamily;
 import com.lex0v0.piranport.content.item.blueprint.BlueprintRules;
 import com.lex0v0.piranport.content.item.blueprint.BlueprintType;
+import com.lex0v0.piranport.content.item.equipment.EquipmentRules;
 import com.lex0v0.piranport.content.item.rigging.RiggingCoreRules;
+import com.lex0v0.piranport.content.menu.EngineeringBureauMenu;
+import com.lex0v0.piranport.content.menu.PortNpcMenu;
+import com.lex0v0.piranport.domain.equipment.EquipmentDefinitions;
+import com.lex0v0.piranport.domain.npc.EngineeringNodeDefinition;
+import com.lex0v0.piranport.domain.npc.EngineeringTechMath;
 import com.lex0v0.piranport.domain.npc.NpcCatalog;
 import com.lex0v0.piranport.domain.npc.NpcCommissionDefinition;
 import com.lex0v0.piranport.domain.npc.NpcLedgerMath;
@@ -16,39 +24,63 @@ import com.lex0v0.piranport.network.NpcNetworking;
 import com.lex0v0.piranport.network.payload.PortNpcActionPayload;
 import com.lex0v0.piranport.registry.ModAttachments;
 import com.lex0v0.piranport.registry.ModItems;
+import com.lex0v0.piranport.rigging.npc.EngineeringAttributeApplier;
 import com.lex0v0.piranport.rigging.npc.PlayerNpcLedgerData;
+import com.lex0v0.piranport.util.ModLog;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.UUID;
+import java.util.Map;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 
-// 服务端港务原子事务引擎：统一校验 8 格距离、锚点、实例 UUID、目录修订号、限购/互斥与材料扣缴，缺一即拒不吞币。
+// 服务端港务原子事务引擎：按当前打开的锚点容器校验距离/在场状态、限购/互斥与材料扣缴，缺一即拒不吞币。
 public final class NpcTransactionService {
     private NpcTransactionService() {}
 
+    // 核验玩家当前打开的锚点菜单与容器会话 ID，直接返回对应已加载锚点方块实体。
+    private static @Nullable AbstractPortNpcAnchorBlockEntity resolveOpenAnchor(ServerPlayer player, int containerId) {
+        if (player == null || player.isSpectator() || player.containerMenu == null
+                || player.containerMenu.containerId != containerId
+                || !(player.level() instanceof ServerLevel sl)) {
+            return null;
+        }
+        BlockPos anchorPos;
+        Class<? extends AbstractPortNpcAnchorBlockEntity> expectedBe;
+        if (player.containerMenu instanceof PortNpcMenu pm) {
+            if (!pm.stillValid(player)) return null;
+            anchorPos = pm.anchorPos();
+            expectedBe = HarborLiaisonBlockEntity.class;
+        } else if (player.containerMenu instanceof EngineeringBureauMenu em) {
+            if (!em.stillValid(player)) return null;
+            anchorPos = em.anchorPos();
+            expectedBe = EngineeringBureauBlockEntity.class;
+        } else {
+            return null;
+        }
+        if (!sl.isLoaded(anchorPos)) return null;
+        return expectedBe.isInstance(sl.getBlockEntity(anchorPos))
+                ? expectedBe.cast(sl.getBlockEntity(anchorPos))
+                : null;
+    }
+
     public static boolean handleAction(ServerPlayer player, PortNpcActionPayload payload) {
-        if (player == null || payload == null || player.isSpectator()) {
-            return false;
-        }
-        if (!(player.level() instanceof ServerLevel sl)) {
-            return false;
-        }
-        if (player.distanceToSqr(Vec3.atCenterOf(payload.anchorPos())) > 64.0D) {
-            return false;
-        }
-        if (!sl.isLoaded(payload.anchorPos())
-                || !(sl.getBlockEntity(payload.anchorPos()) instanceof HarborLiaisonBlockEntity be)) {
+        if (payload == null) return false;
+        AbstractPortNpcAnchorBlockEntity be = resolveOpenAnchor(player, payload.containerId());
+        if (be == null || !(player.level() instanceof ServerLevel sl)) {
             return false;
         }
 
@@ -64,32 +96,28 @@ public final class NpcTransactionService {
             return ok;
         }
 
-        // 交易与委托领奖强制校验目录修订号与当前在场驻员 UUID（防 /reload 改价与双人并发旧窗误成交）。
-        if (payload.expectedCatalogRevision() != NpcCatalog.revision()) {
-            player.displayClientMessage(Component.translatable("message.piranport.harbor_desk.stale_catalog"), true);
-            NpcNetworking.syncLedgerTo(player, be);
-            return false;
-        }
-        PortEllaEntity managed = be.getManagedNpc();
-        UUID currentUuid = managed != null ? managed.getUUID() : null;
-        if (currentUuid == null || !currentUuid.equals(payload.expectedInstanceUuid())) {
+        if (be.getManagedNpc() == null) {
             player.displayClientMessage(Component.translatable("message.piranport.harbor_desk.npc_unavailable"), true);
             NpcNetworking.syncLedgerTo(player, be);
             return false;
         }
 
         boolean success = switch (payload.action()) {
-            case BUY_OFFER -> executeBuyOffer(player, ledger, payload.entryId());
-            case CLAIM_COMMISSION -> executeClaimCommission(player, ledger, payload.entryId());
+            case BUY_OFFER -> executeBuyOffer(player, ledger, be, payload.entryId());
+            case CLAIM_COMMISSION -> NpcCatalog.ELLA_PROFILE_ID.equals(be.profileId())
+                    && executeClaimCommission(player, ledger, payload.entryId());
+            case UPGRADE_ENGINEERING_NODE -> (be instanceof EngineeringBureauBlockEntity)
+                    && executeUpgradeEngineeringNode(player, ledger, payload.entryId());
             default -> false;
         };
         NpcNetworking.syncLedgerTo(player, be);
         return success;
     }
 
-    private static boolean executeBuyOffer(ServerPlayer player, PlayerNpcLedgerData ledger, ResourceLocation offerId) {
+    private static boolean executeBuyOffer(ServerPlayer player, PlayerNpcLedgerData ledger,
+                                           AbstractPortNpcAnchorBlockEntity anchor, ResourceLocation offerId) {
         NpcTradeOffer offer = NpcCatalog.trade(offerId).orElse(null);
-        if (offer == null) {
+        if (offer == null || !offer.npcProfile().equals(anchor.profileId())) {
             return false;
         }
         if (!NpcLedgerMath.canPurchaseOffer(
@@ -104,13 +132,29 @@ public final class NpcTransactionService {
             return false;
         }
 
+        Map<Item, Integer> aggregatedCosts = new LinkedHashMap<>();
         Item trophyItem = ModItems.NAVAL_TROPHY.get();
-        if (countMatching(player.getInventory(), stack -> stack.is(trophyItem)) < offer.costTrophy()) {
-            player.displayClientMessage(Component.translatable("message.piranport.harbor_desk.insufficient_trophy"), true);
-            return false;
+        if (offer.costTrophy() > 0) {
+            aggregatedCosts.put(trophyItem, offer.costTrophy());
+        }
+        for (var extra : offer.extraItemCosts()) {
+            if (extra.count() <= 0) return false;
+            Item item = BuiltInRegistries.ITEM.getOptional(extra.itemId()).orElse(Items.AIR);
+            if (item == Items.AIR) return false;
+            aggregatedCosts.merge(item, extra.count(), Integer::sum);
+        }
+        if (aggregatedCosts.isEmpty()) return false;
+        for (var entry : aggregatedCosts.entrySet()) {
+            if (countMatching(player.getInventory(), stack -> stack.is(entry.getKey())) < entry.getValue()) {
+                String msgKey = entry.getKey() == trophyItem
+                        ? "message.piranport.harbor_desk.insufficient_trophy"
+                        : "message.piranport.harbor_desk.insufficient_items";
+                player.displayClientMessage(Component.translatable(msgKey), true);
+                return false;
+            }
         }
 
-        // 先构建奖励验证合法，再原子扣币并落账。
+        // 先构建奖励验证合法，再原子扣材并落账。
         ItemStack rewardStack = ItemStack.EMPTY;
         if (offer.rewardType() != NpcTradeOffer.RewardType.BRIEFING) {
             rewardStack = buildOfferReward(offer);
@@ -119,8 +163,12 @@ public final class NpcTransactionService {
             }
         }
 
-        if (!consumeMatching(player.getInventory(), stack -> stack.is(trophyItem), offer.costTrophy())) {
-            return false;
+        for (var entry : aggregatedCosts.entrySet()) {
+            Item item = entry.getKey();
+            int needed = entry.getValue();
+            if (!consumeMatching(player.getInventory(), stack -> stack.is(item), needed)) {
+                return false;
+            }
         }
         ledger.recordPurchase(offer.id(), offer.limitType(), offer.exclusiveGroup());
 
@@ -130,18 +178,62 @@ public final class NpcTransactionService {
                     NpcCatalog.briefing(offer.rewardTarget())
                             .map(b -> Component.translatable(b.titleKey()))
                             .orElse(Component.literal(offer.rewardTarget().toString()))), true);
+        } else if (rewardStack.getMaxStackSize() == 1 && offer.rewardCount() > 1) {
+            for (int i = 0; i < offer.rewardCount(); i++) {
+                StarterShipPackItem.giveOrDrop(player, buildOfferReward(offer));
+            }
         } else {
             StarterShipPackItem.giveOrDrop(player, rewardStack);
         }
         return true;
     }
 
+    private static boolean executeUpgradeEngineeringNode(ServerPlayer player, PlayerNpcLedgerData ledger,
+                                                         ResourceLocation nodeId) {
+        if (nodeId == null) return false;
+        EngineeringNodeDefinition node = NpcCatalog.engineeringNode(nodeId).orElse(null);
+        if (node == null) return false;
+        if (!EngineeringTechMath.canUpgrade(node, ledger.engineeringLevels(), NpcCatalog.allEngineeringNodes())) {
+            player.displayClientMessage(Component.translatable("message.piranport.engineering_bureau.locked_or_maxed"), true);
+            return false;
+        }
+        int currentLv = ledger.engineeringLevel(node.id());
+        int cost = EngineeringTechMath.upgradeCost(node, currentLv);
+        if (cost <= 0) return false;
+
+        Item bpItem = ModItems.OUTFITTING_BLUEPRINT.get();
+        if (countMatching(player.getInventory(), stack -> stack.is(bpItem)) < cost) {
+            player.displayClientMessage(Component.translatable("message.piranport.engineering_bureau.insufficient_blueprints", cost), true);
+            return false;
+        }
+        if (!consumeMatching(player.getInventory(), stack -> stack.is(bpItem), cost)) {
+            return false;
+        }
+        int nextLv = currentLv + 1;
+        ledger.setEngineeringLevel(node.id(), nextLv);
+        // 严守零回血原则：仅即时重算属性上限与修饰符，绝不主动回血或重启整备恢复。
+        EngineeringAttributeApplier.reapply(player);
+
+        player.level().playSound(null, player.blockPosition(), SoundEvents.PLAYER_LEVELUP,
+                SoundSource.PLAYERS, 0.55F, 1.25F);
+        player.displayClientMessage(Component.translatable("message.piranport.engineering_bureau.upgraded",
+                Component.translatable(node.titleKey()), nextLv, node.maxLevel()), true);
+        ModLog.debug(ModLog.Event.ENGINEERING_TECH, "player", player.getUUID(),
+                "node", node.id(), "level", nextLv, "cost", cost);
+        return true;
+    }
+
     private static ItemStack buildOfferReward(NpcTradeOffer offer) {
         return switch (offer.rewardType()) {
             case ITEM -> {
+                if (EquipmentDefinitions.find(offer.rewardTarget()).isPresent()) {
+                    yield EquipmentRules.create(offer.rewardTarget());
+                }
                 Item item = BuiltInRegistries.ITEM.getOptional(offer.rewardTarget()).orElse(Items.AIR);
                 yield item == Items.AIR ? ItemStack.EMPTY : new ItemStack(item, offer.rewardCount());
             }
+            case EQUIPMENT -> EquipmentDefinitions.find(offer.rewardTarget()).isPresent()
+                    ? EquipmentRules.create(offer.rewardTarget()) : ItemStack.EMPTY;
             case RIGGING_CORE -> ShipDefinitions.byId(offer.rewardTarget()) != null
                     ? RiggingCoreRules.create(offer.rewardTarget()) : ItemStack.EMPTY;
             case SHIP_BLUEPRINT, EQUIPMENT_BLUEPRINT -> {

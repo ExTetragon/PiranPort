@@ -4,7 +4,11 @@ import com.lex0v0.piranport.Config;
 import com.lex0v0.piranport.domain.combat.UnderwaterStealthPolicy;
 import com.lex0v0.piranport.domain.equipment.EquipmentCategory;
 import com.lex0v0.piranport.domain.equipment.EquipmentSurvivalMath;
+import com.lex0v0.piranport.domain.npc.EngineeringTechMath;
+import com.lex0v0.piranport.domain.ship.ShipDefinition;
+import com.lex0v0.piranport.domain.ship.ShipSize;
 import com.lex0v0.piranport.domain.ship.ShipType;
+import com.lex0v0.piranport.rigging.npc.EngineeringAttributeApplier;
 import com.lex0v0.piranport.content.entity.combat.NavalCombatDamage;
 import com.lex0v0.piranport.content.item.equipment.EquipmentRules;
 import com.lex0v0.piranport.content.item.rigging.RiggingCoreRules;
@@ -40,34 +44,47 @@ import org.jetbrains.annotations.Nullable;
 // 装备生存闭环服务端总控：负责抗冲击减伤与 AP 穿透联动、快修双轨、损管免死与抢修带及被动设备损耗。
 public final class PlayerRiggingSurvivalController {
     private static final int MAIN_INVENTORY_SIZE = 36;
-    // 独立记录本模组实际设置过 STANDING 强制姿态的服务端玩家集合，确保外部移除 Attachment 后也能安全释放自己的锁，且绝不认领或覆盖其他模组的强制姿态。
-    private static final java.util.Set<java.util.UUID> OWNED_SERVER_POSE_LOCKS =
-            java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     private PlayerRiggingSurvivalController() {}
 
-    // 护甲前结算：先判损管 10 tick 短保护，再算附加装甲抗冲击层（同步吃 AP armorIgnore）并记录装甲受击损耗标记。
+    // 护甲前结算：先判损管 10 tick 短保护，再应用三防损管爆炸减伤（全天候），最后算附加装甲与抗沉隔舱抗冲击层（同步吃 AP armorIgnore）。
     public static void onLivingIncomingDamage(LivingIncomingDamageEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player) || !PlayerRiggingRules.isEligiblePlayer(player)) return;
-        if (!PlayerRiggingRules.hasData(player)) return;
-        PlayerRiggingData data = player.getData(ModAttachments.PLAYER_RIGGING);
         DamageSource source = event.getSource();
         long now = PlayerRiggingRules.overworldGameTime(player);
+        boolean hasData = PlayerRiggingRules.hasData(player);
+        PlayerRiggingData data = hasData ? player.getData(ModAttachments.PLAYER_RIGGING) : null;
 
-        if (data.damageControlShieldEndTick() > now && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+        if (data != null && data.damageControlShieldEndTick() > now && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
             event.setCanceled(true);
             return;
         }
-        if (!data.transformed() || !data.hasCore()) return;
+
+        // 三防损管爆炸伤害减免（-5/-10/-15%）：常态与变身全天候生效，严禁改写易燃效果。
+        if (source.is(DamageTypeTags.IS_EXPLOSION) && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+            double expDelta = EngineeringAttributeApplier.bonusesFor(player, null).effectValue("explosion_damage");
+            if (expDelta < -1.0E-6) {
+                float curAmt = event.getAmount();
+                if (Float.isFinite(curAmt) && curAmt > 0.0F) {
+                    event.setAmount(Math.max(0.0F, (float) (curAmt * (1.0 + expDelta))));
+                }
+            }
+        }
+
+        if (data == null || !data.transformed() || !data.hasCore()) return;
         if (source.is(DamageTypeTags.BYPASSES_ARMOR) || source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return;
         float incoming = event.getAmount();
         if (!Float.isFinite(incoming) || incoming <= 0.0F) return;
 
         RiggingStatsSnapshot snapshot = data.effectiveSnapshot(now);
         double armorPoints = snapshot.navalArmorPoints();
-        if (armorPoints > 0.0) {
+        ShipSize activeSize = RiggingCoreRules.definition(data.internalCore()).map(ShipDefinition::size).orElse(null);
+        double antiShockBonus = EngineeringAttributeApplier.bonusesFor(player, activeSize)
+                .effectValue("anti_shock");
+        if (armorPoints > 0.0 || antiShockBonus > 1.0E-6) {
             float armorIgnore = NavalCombatDamage.activeArmorIgnore(player, source);
-            float reduced = EquipmentSurvivalMath.applyNavalMitigation(incoming, armorPoints, armorIgnore);
+            float reduced = EngineeringTechMath.applyNavalMitigationWithAntiShock(
+                    incoming, armorPoints, armorIgnore, antiShockBonus);
             event.setAmount(reduced);
         }
     }
@@ -142,9 +159,6 @@ public final class PlayerRiggingSurvivalController {
 
         data.setDamageControlShieldEndTick(now + EquipmentSurvivalMath.DAMAGE_CONTROL_SHIELD_TICKS);
         data.setDamageControlCooldownEndTick(now + EquipmentSurvivalMath.DAMAGE_CONTROL_COOLDOWN_TICKS);
-        if (data.transformed()) {
-            data.setSavedHealth(player.getHealth());
-        }
         player.setData(ModAttachments.PLAYER_RIGGING, data);
         PlayerRiggingNetworking.syncSelfImmediate(player);
 
@@ -211,6 +225,28 @@ public final class PlayerRiggingSurvivalController {
         return true;
     }
 
+    public static int effectiveQuickRepairCooldownTicks(@Nullable ServerPlayer player) {
+        int base = Math.max(10, Config.QUICK_REPAIR_COOLDOWN_TICKS.get());
+        if (player == null) return base;
+        double delta = EngineeringAttributeApplier.bonusesFor(player).effectValue("quick_repair_cooldown");
+        return Math.max(10, (int) Math.round(base * (1.0 + delta)));
+    }
+
+    public static int maxSubmarineDiveTicks(@Nullable ServerPlayer player) {
+        int baseSec = Config.SUBMARINE_MAX_DIVE_SECONDS.get();
+        int bonusSec = 0;
+        if (player != null && PlayerRiggingRules.hasData(player)) {
+            PlayerRiggingData data = player.getData(ModAttachments.PLAYER_RIGGING);
+            boolean hasSmallSubCore = data.hasCore() && RiggingCoreRules.definition(data.internalCore())
+                    .map(def -> def.size() == ShipSize.SMALL && def.type() == ShipType.SUBMARINE).orElse(false);
+            if (hasSmallSubCore) {
+                bonusSec = (int) Math.round(EngineeringAttributeApplier.bonusesFor(player, ShipSize.SMALL)
+                        .effectValue("submerged_seconds"));
+            }
+        }
+        return Math.max(20, (baseSec + Math.max(0, bonusSec)) * 20);
+    }
+
     private static void applyQuickRepairEffect(ServerPlayer player, PlayerRiggingData data, long now) {
         player.heal(EquipmentSurvivalMath.QUICK_REPAIR_HEAL);
         player.getFoodData().eat(EquipmentSurvivalMath.QUICK_REPAIR_FOOD,
@@ -224,11 +260,8 @@ public final class PlayerRiggingSurvivalController {
                 data.setFloodingAppliedTick(0L);
             }
         }
-        int cdTicks = Math.max(10, Config.QUICK_REPAIR_COOLDOWN_TICKS.get());
+        int cdTicks = effectiveQuickRepairCooldownTicks(player);
         data.setQuickRepairCooldownEndTick(now + cdTicks);
-        if (data.transformed()) {
-            data.setSavedHealth(player.getHealth());
-        }
         player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
                 SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.55F, 1.35F);
         if (player.level() instanceof ServerLevel serverLevel) {
@@ -266,7 +299,6 @@ public final class PlayerRiggingSurvivalController {
                 player.heal(step);
                 budget -= step;
                 data.setDamageControlRegenBudget(budget);
-                if (data.transformed()) data.setSavedHealth(player.getHealth());
             }
             if (duration <= 1 || nextPulses <= 0 || budget <= 1.0E-4F || player.getHealth() >= player.getMaxHealth()) {
                 data.clearDamageControlRegen();
@@ -302,6 +334,12 @@ public final class PlayerRiggingSurvivalController {
             }
             boolean transformed = data != null && data.transformed();
             int extraDecay = UnderwaterStealthPolicy.extraFloodingDecayPerTick(transformed, player.isInWater());
+            if (transformed) {
+                double floodBonus = EngineeringAttributeApplier.bonusesFor(player).effectValue("flooding_decay");
+                if (floodBonus > 1.0E-6) {
+                    extraDecay += (int) (Math.floor((now + 1L) * floodBonus) - Math.floor(now * floodBonus));
+                }
+            }
             if (extraDecay > 0) {
                 int remaining = flooding.getDuration() - extraDecay;
                 if (remaining <= 1) {
@@ -361,7 +399,6 @@ public final class PlayerRiggingSurvivalController {
             player.heal(step);
             budget -= step;
             data.setTransformRegenBudget(budget);
-            data.setSavedHealth(player.getHealth());
         }
         if (nextPulses <= 0 || budget <= 1.0E-4F || player.getHealth() >= player.getMaxHealth()) {
             data.clearTransformRegen();
@@ -369,7 +406,7 @@ public final class PlayerRiggingSurvivalController {
     }
 
     private static void tickSubmarineDiveBudget(ServerPlayer player, PlayerRiggingData data, long now) {
-        int maxDiveTicks = Math.max(20, Config.SUBMARINE_MAX_DIVE_SECONDS.get() * 20);
+        int maxDiveTicks = maxSubmarineDiveTicks(player);
         boolean isSubTransformed = data.transformed() && data.hasCore()
                 && RiggingCoreRules.definition(data.internalCore())
                 .map(def -> def.type() == ShipType.SUBMARINE).orElse(false);
@@ -380,8 +417,20 @@ public final class PlayerRiggingSurvivalController {
         int current = data.resolvedDiveTicksRemaining(maxDiveTicks);
         boolean eyeInWater = player.isEyeInFluid(FluidTags.WATER);
         int next;
+        double rechargeBonus = isSubTransformed
+                ? EngineeringAttributeApplier.bonusesFor(player, ShipSize.SMALL).effectValue("submerged_recharge")
+                : 0.0;
+        double rechargeRate = UnderwaterStealthPolicy.SURFACE_RECHARGE_PER_TICK * (1.0 + Math.max(0.0, rechargeBonus));
+        int surfaceRechargeThisTick = Math.max(UnderwaterStealthPolicy.SURFACE_RECHARGE_PER_TICK,
+                (int) (Math.floor((now + 1L) * rechargeRate) - Math.floor(now * rechargeRate)));
         if (isSubTransformed) {
-            next = UnderwaterStealthPolicy.advanceDiveTicks(current, maxDiveTicks, eyeInWater, player.isCreative());
+            if (player.isCreative()) {
+                next = maxDiveTicks;
+            } else if (eyeInWater) {
+                next = Math.max(0, current - 1);
+            } else {
+                next = Math.min(maxDiveTicks, current + surfaceRechargeThisTick);
+            }
             if (next > 0) {
                 // 潜航预算内不额外消耗原版氧气（配合 LivingBreatheEvent 阻止本 tick 原版扣氧）。
                 player.setAirSupply(player.getMaxAirSupply());
@@ -420,11 +469,11 @@ public final class PlayerRiggingSurvivalController {
                 .map(d -> d.type() == ShipType.SUBMARINE).orElse(false);
         if (!isSub) return false;
         if (player.isCreative()) return true;
-        int maxDive = Math.max(20, Config.SUBMARINE_MAX_DIVE_SECONDS.get() * 20);
+        int maxDive = maxSubmarineDiveTicks(player);
         return data.resolvedDiveTicksRemaining(maxDive) > 0;
     }
 
-    // 服务端潜艇姿态锁同步：所有权记录于独立集合，外部移除 Attachment 也能可靠释放自己的锁，且绝不认领或覆盖其他模组已设置的强制姿态。
+    // 服务端潜艇姿态锁同步：水下潜航时锁定站立姿态（防切 0.6 高游泳），退出时释放。
     public static void syncSubmarinePoseLock(ServerPlayer player) {
         if (!PlayerRiggingRules.isEligiblePlayer(player) || !player.isAlive()) return;
         if (!PlayerRiggingRules.hasData(player)) {
@@ -432,73 +481,28 @@ public final class PlayerRiggingSurvivalController {
             return;
         }
         PlayerRiggingData data = player.getData(ModAttachments.PLAYER_RIGGING);
-        if (!data.transformed() && !OWNED_SERVER_POSE_LOCKS.contains(player.getUUID())) {
-            return;
-        }
         boolean isSub = data.transformed() && data.hasCore()
                 && RiggingCoreRules.definition(data.internalCore()).map(d -> d.type() == ShipType.SUBMARINE).orElse(false);
-        int maxDive = Math.max(20, Config.SUBMARINE_MAX_DIVE_SECONDS.get() * 20);
-        int diveRem = isSub ? data.resolvedDiveTicksRemaining(maxDive) : 0;
-        applyServerSubmarinePoseLock(player, isSub ? ShipType.SUBMARINE : null, diveRem);
+        int diveRem = isSub ? data.resolvedDiveTicksRemaining(maxSubmarineDiveTicks(player)) : 0;
+        syncSubmarinePoseLock(player, isSub ? ShipType.SUBMARINE : null, diveRem);
     }
 
     public static void releaseSubmarinePoseLock(ServerPlayer player) {
-        if (player == null) return;
-        boolean owned = OWNED_SERVER_POSE_LOCKS.remove(player.getUUID());
-        if (owned && player.getForcedPose() == Pose.STANDING) {
+        if (player != null && player.getForcedPose() == Pose.STANDING) {
             player.setForcedPose(null);
         }
     }
 
-    public static void clearServerPoseLockTracking(java.util.UUID playerId) {
-        if (playerId != null) {
-            OWNED_SERVER_POSE_LOCKS.remove(playerId);
-        }
-    }
-
-    private static void applyServerSubmarinePoseLock(ServerPlayer player,
-                                                     @org.jetbrains.annotations.Nullable ShipType shipType,
-                                                     int diveTicksRemaining) {
-        boolean owned = OWNED_SERVER_POSE_LOCKS.contains(player.getUUID());
-        boolean nextOwned = updateOwnedSubmarinePoseLock(player, shipType, diveTicksRemaining, owned);
-        if (nextOwned) {
-            OWNED_SERVER_POSE_LOCKS.add(player.getUUID());
-        } else {
-            OWNED_SERVER_POSE_LOCKS.remove(player.getUUID());
-        }
-    }
-
-    // 通用姿态锁辅助：仅在原 forcedPose == null 时由本模组写入并认领所有权；若其他模组已设置任意强制姿态（含 STANDING）则不认领也不覆盖。
-    public static boolean updateOwnedSubmarinePoseLock(net.minecraft.world.entity.player.Player player,
-                                                       @org.jetbrains.annotations.Nullable ShipType shipType,
-                                                       int diveTicksRemaining, boolean currentlyOwned) {
-        boolean wantLock = ShipSurfaceNavigation.shouldLockSubmarinePose(player, shipType, diveTicksRemaining);
-        Pose currentForced = player.getForcedPose();
-        if (wantLock) {
+    public static void syncSubmarinePoseLock(net.minecraft.world.entity.player.Player player,
+                                             @Nullable ShipType shipType, int diveTicksRemaining) {
+        if (ShipSurfaceNavigation.shouldLockSubmarinePose(player, shipType, diveTicksRemaining)) {
             player.setSwimming(false);
-            if (currentlyOwned) {
-                if (currentForced == Pose.STANDING) return true;
-                if (currentForced == null) {
-                    player.setForcedPose(Pose.STANDING);
-                    return true;
-                }
-                // 另一模组改写了非 STANDING 强制姿态：交出所有权，不再覆盖。
-                return false;
-            }
-            if (currentForced == null) {
+            if (player.getForcedPose() == null) {
                 player.setForcedPose(Pose.STANDING);
-                return true;
             }
-            // 外部模组已存在强制姿态：绝不覆盖，也绝不认领其所有权。
-            return false;
+        } else if (player.getForcedPose() == Pose.STANDING) {
+            player.setForcedPose(null);
         }
-        if (currentlyOwned) {
-            if (currentForced == Pose.STANDING) {
-                player.setForcedPose(null);
-            }
-            return false;
-        }
-        return false;
     }
 
     // 先进型动力系统水上位移损耗：巡航每 150 格扣 1、冲刺每 75 格扣 1，兼容未来旱地行舟钩子。

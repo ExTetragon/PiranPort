@@ -1,6 +1,6 @@
 package com.lex0v0.piranport.content.entity.npc;
 
-import com.lex0v0.piranport.content.blockentity.HarborLiaisonBlockEntity;
+import com.lex0v0.piranport.content.blockentity.AbstractPortNpcAnchorBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -118,7 +118,7 @@ public abstract class AbstractPortNpcEntity extends PathfinderMob {
         super.tick();
         if (!level().isClientSide && tickCount % 20 == 0 && anchorPos != null) {
             if (level().isLoaded(anchorPos)) {
-                if (!(level().getBlockEntity(anchorPos) instanceof HarborLiaisonBlockEntity be)
+                if (!(level().getBlockEntity(anchorPos) instanceof AbstractPortNpcAnchorBlockEntity be)
                         || !this.getUUID().equals(be.managedNpcUuid())) {
                     this.discard();
                 }
@@ -135,7 +135,7 @@ public abstract class AbstractPortNpcEntity extends PathfinderMob {
         }
         if (!level().isClientSide && player instanceof ServerPlayer sp) {
             if (anchorPos != null && level().isLoaded(anchorPos)
-                    && level().getBlockEntity(anchorPos) instanceof HarborLiaisonBlockEntity be) {
+                    && level().getBlockEntity(anchorPos) instanceof AbstractPortNpcAnchorBlockEntity be) {
                 be.openPortMenu(sp);
                 return InteractionResult.CONSUME;
             }
@@ -147,7 +147,7 @@ public abstract class AbstractPortNpcEntity extends PathfinderMob {
     public void die(DamageSource damageSource) {
         super.die(damageSource);
         if (!level().isClientSide && anchorPos != null && level() instanceof ServerLevel sl) {
-            if (sl.isLoaded(anchorPos) && sl.getBlockEntity(anchorPos) instanceof HarborLiaisonBlockEntity be) {
+            if (sl.isLoaded(anchorPos) && sl.getBlockEntity(anchorPos) instanceof AbstractPortNpcAnchorBlockEntity be) {
                 be.onManagedNpcDied(this.getUUID(), sl);
             }
         }

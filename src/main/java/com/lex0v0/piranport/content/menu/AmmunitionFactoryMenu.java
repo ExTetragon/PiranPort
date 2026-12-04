@@ -39,19 +39,9 @@ public final class AmmunitionFactoryMenu extends AbstractContainerMenu implement
     public AmmunitionBrowseState browse;
     private final Player viewer;
     private final ShipCargoMenuBridge cargoBridge;
-    private final ShipCargoClickGuard clickGuard = new ShipCargoClickGuard();
     private long sentRevision = Long.MIN_VALUE;
     private int lastSyncedViewHash = Integer.MIN_VALUE;
     private long clientCoreGeneration;
-    private long syncedServerRevision = Long.MIN_VALUE;
-    private boolean syncedServerHasJob;
-    private int pendingLayoutAckRev = -1;
-    private int pendingCommitSeq;
-    private byte pendingCommitOutcome; // 0=none, 1=accepted, 2=rejected
-    private int clientCommitSeq;
-    private byte clientCommitOutcome;
-
-    public record QuantityCommitResult(int seq, boolean accepted, boolean rejected) {}
 
     public AmmunitionFactoryMenu(int id, Inventory inventory, RegistryFriendlyByteBuf buffer) {
         this(id, inventory, clientEntity(inventory, buffer));
@@ -95,28 +85,6 @@ public final class AmmunitionFactoryMenu extends AbstractContainerMenu implement
         return viewer.level().isClientSide ? clientCoreGeneration : PlayerRiggingRules.coreGeneration(viewer);
     }
 
-    @Override
-    public int pollPendingLayoutAckRevision() {
-        int rev = pendingLayoutAckRev;
-        pendingLayoutAckRev = -1;
-        return rev;
-    }
-
-    public QuantityCommitResult pollQuantityCommitResult() {
-        if (clientCommitOutcome == 0) return null;
-        var res = new QuantityCommitResult(clientCommitSeq, clientCommitOutcome == 1, clientCommitOutcome == 2);
-        clientCommitOutcome = 0;
-        return res;
-    }
-
-    public long syncedServerRevision() {
-        return viewer.level().isClientSide ? syncedServerRevision : factory.revision();
-    }
-
-    public boolean syncedServerHasJob() {
-        return viewer.level().isClientSide ? syncedServerHasJob : factory.job() != null;
-    }
-
     public void normalizeQuantity() {
         var r = factory.recipe(browse.selected.id());
         browse.quantity = r == null ? 0 : AmmunitionMaterials.normalize(browse.quantity, r.count(), factory.maximum(r));
@@ -124,8 +92,7 @@ public final class AmmunitionFactoryMenu extends AbstractContainerMenu implement
 
     private int computeViewHash(ServerPlayer server) {
         return Objects.hash(cargoBridge.cargoViewActive(), cargoBridge.rowOffset(),
-                cargoBridge.cargoCapacity(), cargoBridge.layoutRevision(), cargoBridge.isAwaitingLayoutAck(),
-                PlayerRiggingRules.coreGeneration(server), pendingCommitSeq, pendingCommitOutcome);
+                cargoBridge.cargoCapacity(), PlayerRiggingRules.coreGeneration(server));
     }
 
     public void handleAction(int action, CompoundTag data) {
@@ -146,70 +113,21 @@ public final class AmmunitionFactoryMenu extends AbstractContainerMenu implement
             if (changed) sendAllDataToRemote();
             return;
         }
-        if (action == ACTION_ACK_LAYOUT) {
-            if (cargoBridge.acknowledgeLayout(data.getInt("LayoutRev"))) {
-                lastSyncedViewHash = Integer.MIN_VALUE;
-                broadcastChanges();
-            }
-            return;
-        }
         if (action == 0) {
-            boolean commit = data.getBoolean("CommitQuantity");
-            int commitSeq = data.getInt("CommitSeq");
-            boolean hasExpectedRev = data.contains("ExpectedRevision", Tag.TAG_LONG);
-            long expectedRev = hasExpectedRev ? data.getLong("ExpectedRevision") : Long.MIN_VALUE;
-            boolean hasExpectedJob = data.contains("ExpectedHasJob", Tag.TAG_BYTE);
-            boolean expectedHasJob = hasExpectedJob && data.getBoolean("ExpectedHasJob");
-            AmmunitionBrowseState incoming = AmmunitionBrowseState.load(data);
-            if (commit) {
-                var r = factory.recipe(incoming.selected.id());
-                int normalized = r == null ? 0 : AmmunitionMaterials.normalize(incoming.quantity, r.count(), factory.maximum(r));
-                boolean serverHasJob = factory.job() != null;
-                boolean revStale = hasExpectedRev && expectedRev != Long.MIN_VALUE && expectedRev != factory.revision();
-                boolean jobChanged = hasExpectedJob && expectedHasJob != serverHasJob;
-                if ((revStale && (normalized != incoming.quantity || serverHasJob)) || (jobChanged && serverHasJob)) {
-                    pendingCommitSeq = commitSeq;
-                    pendingCommitOutcome = 2;
-                } else {
-                    browse = incoming;
-                    browse.quantity = normalized;
-                    pendingCommitSeq = commitSeq;
-                    pendingCommitOutcome = 1;
-                }
-            } else {
-                // 非数量提交动作（如切换单次/总需求显示开关）只更新显示字段，绝不绕过数量校验覆写服务端数量草稿。
-                browse.total = incoming.total;
-            }
+            browse = AmmunitionBrowseState.load(data);
+            normalizeQuantity();
         } else if (viewer.isSpectator()) {
             return;
         } else if (action == 1) {
-            // 点击「开始」将数量版本校验与开工合为单一原子事务，杜绝同一次点击既标红拒绝又扣料开工。
             var target = ResourceLocation.tryParse(data.getString("Target"));
             int requested = data.getInt("Quantity");
-            int commitSeq = data.getInt("CommitSeq");
-            boolean hasExpectedRev = data.contains("ExpectedRevision", Tag.TAG_LONG);
-            long expectedRev = hasExpectedRev ? data.getLong("ExpectedRevision") : Long.MIN_VALUE;
-            boolean hasExpectedJob = data.contains("ExpectedHasJob", Tag.TAG_BYTE);
-            boolean expectedHasJob = hasExpectedJob && data.getBoolean("ExpectedHasJob");
-            boolean serverHasJob = factory.job() != null;
-            var r = target != null ? factory.recipe(target) : null;
-            int normalized = r == null ? 0 : AmmunitionMaterials.normalize(requested, r.count(), factory.maximum(r));
-            boolean revStale = hasExpectedRev && expectedRev != Long.MIN_VALUE && expectedRev != factory.revision();
-            boolean jobChanged = hasExpectedJob && expectedHasJob != serverHasJob;
-            if ((revStale && (normalized != requested || serverHasJob)) || (jobChanged && serverHasJob)) {
-                pendingCommitSeq = commitSeq;
-                pendingCommitOutcome = 2;
+            var result = factory.start(target, requested, viewer);
+            if (result == AmmunitionFactoryBlockEntity.StartResult.STARTED) {
+                browse.quantity = factory.job().totalPieces();
             } else {
-                var result = factory.start(target, requested);
-                if (result == AmmunitionFactoryBlockEntity.StartResult.STARTED) {
-                    browse.quantity = factory.job().totalPieces();
-                    pendingCommitSeq = commitSeq;
-                    pendingCommitOutcome = 1;
-                } else {
-                    viewer.displayClientMessage(Component.translatable("gui.piranport.ammunition_factory.result." + result.name().toLowerCase(Locale.ROOT)), true);
-                }
-                ModLog.machine(ModLog.Event.ACTION, factory, "action", "start", "target", target, "result", result);
+                viewer.displayClientMessage(Component.translatable("gui.piranport.ammunition_factory.result." + result.name().toLowerCase(Locale.ROOT)), true);
             }
+            ModLog.machine(ModLog.Event.ACTION, factory, "action", "start", "target", target, "result", result);
         } else if (action == 2 && data.hasUUID("Job")) {
             factory.interrupt(data.getUUID("Job"));
         }
@@ -227,31 +145,20 @@ public final class AmmunitionFactoryMenu extends AbstractContainerMenu implement
             resetQuickCraft();
         }
         int viewHash = computeViewHash(p);
-        boolean forceView = reconciled || viewHash != lastSyncedViewHash || pendingCommitOutcome != 0;
+        boolean forceView = reconciled || viewHash != lastSyncedViewHash;
         if (forceView || sentRevision == Long.MIN_VALUE || (factory.revision() != sentRevision && viewer.tickCount % 5 == 0)) {
             CompoundTag stateTag = factory.saveWithoutMetadata(viewer.registryAccess());
             CompoundTag view = new CompoundTag();
             view.putBoolean("CargoView", cargoBridge.cargoViewActive());
             view.putByte("CargoRow", (byte) cargoBridge.rowOffset());
             view.putInt("CargoCap", cargoBridge.cargoCapacity());
-            view.putInt("LayoutRev", cargoBridge.layoutRevision());
-            view.putBoolean("AwaitingAck", cargoBridge.isAwaitingLayoutAck());
             view.putLong("CoreGen", PlayerRiggingRules.coreGeneration(p));
-            view.putLong("ServerRevision", factory.revision());
-            view.putBoolean("ServerHasJob", factory.job() != null);
-            boolean clearedCommit = false;
-            if (pendingCommitOutcome != 0) {
-                view.putInt("CommitSeq", pendingCommitSeq);
-                view.putByte("CommitOutcome", pendingCommitOutcome);
-                pendingCommitOutcome = 0;
-                clearedCommit = true;
-            }
             stateTag.put(CARGO_VIEW_TAG, view);
             if (p.connection != null && p.connection.hasChannel(AmmunitionFactorySyncPayload.TYPE)) {
                 PacketDistributor.sendToPlayer(p, new AmmunitionFactorySyncPayload(containerId, stateTag, browse.save()));
             }
             sentRevision = factory.revision();
-            lastSyncedViewHash = clearedCommit ? computeViewHash(p) : viewHash;
+            lastSyncedViewHash = viewHash;
         }
     }
 
@@ -260,21 +167,9 @@ public final class AmmunitionFactoryMenu extends AbstractContainerMenu implement
         if (state.contains(CARGO_VIEW_TAG, Tag.TAG_COMPOUND)) {
             CompoundTag view = state.getCompound(CARGO_VIEW_TAG);
             long coreGen = view.getLong("CoreGen");
-            int layoutRev = view.getInt("LayoutRev");
             cargoBridge.applyClientState(view.getBoolean("CargoView"), view.getByte("CargoRow"),
-                    view.getInt("CargoCap"), coreGen, layoutRev);
+                    view.getInt("CargoCap"), coreGen);
             clientCoreGeneration = coreGen;
-            if (view.contains("ServerRevision", Tag.TAG_LONG)) {
-                syncedServerRevision = view.getLong("ServerRevision");
-            }
-            syncedServerHasJob = view.getBoolean("ServerHasJob");
-            if (view.getBoolean("AwaitingAck")) {
-                pendingLayoutAckRev = layoutRev;
-            }
-            if (view.contains("CommitOutcome", Tag.TAG_BYTE)) {
-                clientCommitSeq = view.getInt("CommitSeq");
-                clientCommitOutcome = view.getByte("CommitOutcome");
-            }
         }
         factory.loadWithComponents(state, viewer.registryAccess());
         browse = AmmunitionBrowseState.load(browser);
@@ -295,41 +190,31 @@ public final class AmmunitionFactoryMenu extends AbstractContainerMenu implement
     }
 
     @Override
-    protected void resetQuickCraft() {
-        super.resetQuickCraft();
-        clickGuard.resetDrag();
-    }
-
-    @Override
     public void clicked(int index, int button, ClickType type, Player player) {
-        if (clickGuard.interceptClicked(
-                this, cargoBridge, PLAYER_SLOTS_START, CARGO_SLOTS_START, CARGO_SLOTS_END,
-                index, button, type, player,
-                this::resetQuickCraft,
-                () -> {
-                    lastSyncedViewHash = Integer.MIN_VALUE;
-                    broadcastChanges();
-                },
-                super::clicked,
-                this::clicked)) {
-            return;
+        if (!player.level().isClientSide && cargoBridge.reconcileServerCore()) {
+            resetQuickCraft();
+            lastSyncedViewHash = Integer.MIN_VALUE;
+            broadcastChanges();
+            sendAllDataToRemote();
+            if (index >= CARGO_SLOTS_START && index < CARGO_SLOTS_END) return;
         }
+        if (index >= 0 && index < slots.size() && !slots.get(index).isActive()) return;
+        if (ShipCargoMenuBridge.tryHandleBundleRightClick(this, index, button, type, player)) return;
         super.clicked(index, button, type, player);
     }
 
     @Override
     public boolean canTakeItemForPickAll(ItemStack stack, Slot slot) {
-        return ShipCargoClickGuard.canTakeItemForPickAll(cargoBridge, slot) && super.canTakeItemForPickAll(stack, slot);
+        return slot.isActive() && super.canTakeItemForPickAll(stack, slot);
     }
 
     @Override
     public boolean canDragTo(Slot slot) {
-        return ShipCargoClickGuard.canDragTo(cargoBridge, slot) && super.canDragTo(slot);
+        return slot.isActive() && super.canDragTo(slot);
     }
 
     @Override
     public ItemStack quickMoveStack(Player p, int index) {
-        if (!p.level().isClientSide && cargoBridge.isAwaitingLayoutAck()) return ItemStack.EMPTY;
         if (index < 0 || index >= slots.size()) return ItemStack.EMPTY;
         Slot source = slots.get(index);
         if (!source.isActive()) return ItemStack.EMPTY;

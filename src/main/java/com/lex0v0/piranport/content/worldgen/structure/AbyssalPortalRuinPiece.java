@@ -152,7 +152,9 @@ public final class AbyssalPortalRuinPiece extends TemplateStructurePiece {
                     if (pickState.is(ModBlocks.ABYSSAL_PORTAL_FRAME.get())) {
                         AbyssalPortalFrameBlock.FrameShape shape = pickState.getValue(AbyssalPortalFrameBlock.SHAPE);
                         level.setBlock(pick, ModBlocks.CRACKED_ABYSSAL_PORTAL_FRAME.get().defaultBlockState()
-                                .setValue(AbyssalPortalFrameBlock.SHAPE, shape), Block.UPDATE_CLIENTS);
+                                .setValue(AbyssalPortalFrameBlock.SHAPE, shape)
+                                .setValue(AbyssalPortalFrameBlock.AXIS, pickState.getValue(AbyssalPortalFrameBlock.AXIS)),
+                                Block.UPDATE_CLIENTS);
                     }
                 }
             }

@@ -23,7 +23,10 @@ public final class RiggingClientEvents {
     }
     public static void applyTooltip(ItemStack stack, List<Component> lines, boolean shift) {
         if (!RiggingCoreRules.isCore(stack) || lines.isEmpty()) return;
-        lines.set(0, lines.getFirst().copy().withStyle(style -> style.withColor(RiggingCoreItem.NAME_COLOR)));
+        int titleColor = RiggingCoreRules.definition(stack)
+                .map(ship -> ship.tier().colorRgb())
+                .orElse(RiggingCoreItem.NAME_COLOR);
+        lines.set(0, lines.getFirst().copy().withStyle(style -> style.withColor(titleColor)));
         if (!shift) return;
         for (int i = 1; i < lines.size(); i++) {
             if (lines.get(i).getContents() instanceof TranslatableContents text && text.getKey().equals("item.piranport.rigging_core")) {

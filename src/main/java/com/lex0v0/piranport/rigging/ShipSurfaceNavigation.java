@@ -3,8 +3,10 @@ package com.lex0v0.piranport.rigging;
 import com.lex0v0.piranport.domain.combat.UnderwaterStealthPolicy;
 import com.lex0v0.piranport.domain.equipment.EquipmentSurvivalMath;
 import com.lex0v0.piranport.domain.rigging.RiggingFitEvaluator;
+import com.lex0v0.piranport.domain.ship.ShipSize;
 import com.lex0v0.piranport.domain.ship.ShipType;
 import com.lex0v0.piranport.registry.ModMobEffects;
+import com.lex0v0.piranport.rigging.npc.EngineeringAttributeApplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
@@ -38,6 +40,13 @@ public final class ShipSurfaceNavigation {
     // 预留「旱地行舟」附魔钩子，模块 3 默认关闭。
     public static boolean canNavigateOnLand(Player player) {
         return false;
+    }
+
+    // 结合工程局对应船型水面航速加成计算生效基础航速（受限于 EquipmentSurvivalMath 绝对硬上限）。
+    public static double effectiveWaterBaseSpeed(@Nullable Player player, @Nullable ShipSize shipSize, double baseSpeed) {
+        if (!Double.isFinite(baseSpeed) || baseSpeed <= 0.0 || player == null || shipSize == null) return baseSpeed;
+        double bonus = EngineeringAttributeApplier.bonusesFor(player, shipSize).effectValue("water_speed");
+        return baseSpeed * (1.0 + Math.max(0.0, bonus));
     }
 
     public static double targetBlocksPerSecond(double baseSpeed, CruiseGear gear) {

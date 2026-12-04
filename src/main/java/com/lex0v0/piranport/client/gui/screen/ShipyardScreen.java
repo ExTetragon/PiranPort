@@ -6,6 +6,7 @@ import com.lex0v0.piranport.content.blockentity.manufacturing.ShipyardFilter;
 import com.lex0v0.piranport.client.ClientConfig;
 import com.lex0v0.piranport.client.render.rigging.RiggingPreviewContext;
 import com.lex0v0.piranport.client.render.rigging.RiggingRenderState;
+import com.lex0v0.piranport.domain.NavalTier;
 import com.lex0v0.piranport.domain.ship.ShipDefinition;
 import com.lex0v0.piranport.domain.ship.ShipDefinitions;
 import com.lex0v0.piranport.content.item.rigging.RiggingCoreRules;
@@ -34,6 +35,7 @@ public final class ShipyardScreen extends ManufacturingScreen<ShipyardMenu, Ship
     @Override protected ShipDefinition entry(ResourceLocation id) { return ShipDefinitions.byId(id); }
     @Override protected ShipDefinition outputEntry() { return RiggingCoreRules.definition(menu.shipyard.stack(ShipyardBlockEntity.OUTPUT_SLOT)).orElse(null); }
     @Override protected String translationKey(ShipDefinition ship) { return ship.translationKey(); }
+    @Override protected NavalTier entryTier(ShipDefinition ship) { return ship.tier(); }
     @Override protected Component classification(ShipDefinition ship) { return ClassificationText.ship(ship); }
     @Override protected List<ShipDefinition> visible(ShipyardFilter filter) { return menu.visibleShips(filter); }
     @Override protected ShipyardFilter currentFilter() { return menu.browse.filter; }
@@ -84,7 +86,8 @@ public final class ShipyardScreen extends ManufacturingScreen<ShipyardMenu, Ship
         if (preview == null) {
             return;
         }
-        center(g, name(preview, "", 60), 38, 116, WHITE);
+        g.drawString(font, preview.tier().starString(), leftPos + 11, topPos + 27, preview.tier().colorRgb(), false);
+        center(g, name(preview, "", 60), 38, 116, preview.tier().colorRgb());
         center(g, Component.literal(shorten(ClassificationText.ship(preview).getString(), 64)), 38, 128, MUTED);
     }
 

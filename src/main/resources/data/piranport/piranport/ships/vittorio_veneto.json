@@ -1,6 +1,7 @@
 {
   "order": 30,
   "ship_type": "battleship",
+  "tier": "T3",
   "nationality": "i",
   "aliases": [
     "维托里奥·维内托",

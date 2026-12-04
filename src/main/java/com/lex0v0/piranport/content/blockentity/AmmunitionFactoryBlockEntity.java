@@ -3,6 +3,7 @@ package com.lex0v0.piranport.content.blockentity;
 import com.lex0v0.piranport.content.blockentity.manufacturing.AmmunitionBrowseState;
 import com.lex0v0.piranport.content.blockentity.manufacturing.AmmunitionJob;
 import com.lex0v0.piranport.content.blockentity.manufacturing.AmmunitionMaterials;
+import com.lex0v0.piranport.domain.npc.EngineeringTechMath;
 import com.lex0v0.piranport.util.ModLog;
 import com.lex0v0.piranport.content.menu.AmmunitionFactoryMenu;
 import com.lex0v0.piranport.content.recipe.AmmunitionFactoryRecipe;
@@ -89,6 +90,9 @@ public final class AmmunitionFactoryBlockEntity extends BlockEntity implements M
     public boolean canFit(AmmunitionFactoryRecipe recipe){return recipe!=null&&outputPlan(recipe.result())!=null;}
     public enum StartResult {STARTED,BUSY,NO_RECIPE,INVALID_QUANTITY,MISSING_RESOURCES,OUTPUT_FULL}
     public StartResult start(ResourceLocation target,int requested){
+        return start(target, requested, null);
+    }
+    public StartResult start(ResourceLocation target,int requested,@Nullable Player actor){
         if(!usable())return StartResult.NO_RECIPE;
         if(job!=null)return StartResult.BUSY;
         var recipe=recipe(target);if(recipe==null||!recipe.valid())return StartResult.NO_RECIPE;
@@ -96,9 +100,14 @@ public final class AmmunitionFactoryBlockEntity extends BlockEntity implements M
         int count=AmmunitionMaterials.normalize(requested,recipe.count(),maximum(recipe));
         if(count==0)return StartResult.MISSING_RESOURCES;
         if(!canFit(recipe))return StartResult.OUTPUT_FULL;
-        job=new AmmunitionJob(recipe,count/recipe.count());
+        double ticksDelta = actor instanceof net.minecraft.server.level.ServerPlayer sp
+                ? com.lex0v0.piranport.rigging.npc.EngineeringAttributeApplier.bonusesFor(sp, null)
+                        .effectValue("production_ticks")
+                : 0.0;
+        int batchTicks = EngineeringTechMath.applyProductionSpeedupDelta(recipe.ticks(), ticksDelta);
+        job=new AmmunitionJob(recipe,count/recipe.count(),batchTicks);
         if(!beginBatch()){job=null;return StartResult.MISSING_RESOURCES;}
-        ModLog.machine(ModLog.Event.JOB_START,this,"job",job.id,"target",target,"pieces",count,"runs",job.totalRuns);
+        ModLog.machine(ModLog.Event.JOB_START,this,"job",job.id,"target",target,"pieces",count,"runs",job.totalRuns,"batchTicks",batchTicks);
         changed();return StartResult.STARTED;
     }
     private boolean beginBatch(){
@@ -156,7 +165,7 @@ public final class AmmunitionFactoryBlockEntity extends BlockEntity implements M
         String status=factory.status();
         if(!status.equals(factory.loggedState))ModLog.machine(ModLog.Event.JOB_STATE,factory,"job",job.id,"state",status);
         factory.loggedState=status;
-        if(job.elapsed<job.recipe.ticks()){job.elapsed++;factory.changed();}
+        if(job.elapsed<job.batchTicks){job.elapsed++;factory.changed();}
         if(!job.finishedBatch())return;
         var output=factory.outputPlan(job.recipe.result());if(output==null)return;
         for(int i=0;i<output.size();i++)factory.inventory.setStackInSlot(OUTPUT_START+i,output.get(i));

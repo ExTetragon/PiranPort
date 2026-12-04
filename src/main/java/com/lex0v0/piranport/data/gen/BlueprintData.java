@@ -156,10 +156,11 @@ public final class BlueprintData implements DataProvider {
                 "table", table);
     }
 
-    // 末地城 T3 空油舰装核心低概率附加打捞表（8%）。
+    // 末地城空油舰装核心低概率附加打捞表（8%，显式名单与星级解绑）。
     private static JsonObject endCityCoreBonusTable() {
         JsonObject corePool = pool(array(object("type", "minecraft:item", "name", "piranport:rigging_core",
-                "functions", array(object("function", "piranport:set_random_rigging_core", "ship_tier", "T3")))));
+                "functions", array(object("function", "piranport:set_random_rigging_core",
+                        "ship_ids", stringArray("piranport:vittorio_veneto", "piranport:saratoga", "piranport:changchun"))))));
         corePool.add("conditions", array(object("condition", "minecraft:random_chance", "chance", 0.08)));
         return table(array(corePool));
     }

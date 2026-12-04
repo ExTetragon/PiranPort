@@ -1,6 +1,7 @@
 {
   "order": 10,
   "category": "main_gun",
+  "tier": "T4",
   "aliases": [
     "神秘武器",
     "Experimental Coilgun",

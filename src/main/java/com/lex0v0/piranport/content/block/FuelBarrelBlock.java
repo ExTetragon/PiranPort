@@ -68,8 +68,9 @@ public class FuelBarrelBlock extends BaseEntityBlock {
 
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
-        Direction.Axis axis = context.getClickedFace().getAxis() == Direction.Axis.Y
-                ? Direction.Axis.Y : context.getHorizontalDirection().getAxis();
+        Direction.Axis axis = context.isSecondaryUseActive()
+                ? context.getNearestLookingDirection().getAxis()
+                : context.getClickedFace().getAxis();
         return defaultBlockState().setValue(AXIS, axis);
     }
 
@@ -78,12 +79,6 @@ public class FuelBarrelBlock extends BaseEntityBlock {
 
     @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) { return new FuelBarrelBlockEntity(pos, state); }
-
-    // 低频复核走实体 ticker，计划刻只承担事件刷新，避免同位置去重吞掉即时请求。
-    @Override
-    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-        return level.isClientSide ? null : createTickerHelper(type, ModBlockEntities.FUEL_BARREL.get(), FuelBarrelBlockEntity::serverTick);
-    }
 
     @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {

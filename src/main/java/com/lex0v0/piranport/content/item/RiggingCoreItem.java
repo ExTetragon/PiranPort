@@ -33,12 +33,22 @@ public final class RiggingCoreItem extends Item {
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
     }
     @Override public Component getName(ItemStack stack) {
-        var name = RiggingCoreRules.definition(stack).map(ship -> Component.translatable(ship.translationKey()))
-                .orElseGet(() -> Component.translatable(RiggingCoreRules.status(stack) == RiggingCoreRules.IdentityStatus.MISSING
-                        ? "item.piranport.rigging_core.uninitialized" : "item.piranport.rigging_core.unknown"));
-        return name.withStyle(style -> style.withColor(NAME_COLOR));
+        var shipOpt = RiggingCoreRules.definition(stack);
+        if (shipOpt.isPresent()) {
+            var ship = shipOpt.get();
+            return Component.translatable(ship.translationKey()).withStyle(style -> style.withColor(ship.tier().colorRgb()));
+        }
+        return Component.translatable(RiggingCoreRules.status(stack) == RiggingCoreRules.IdentityStatus.MISSING
+                ? "item.piranport.rigging_core.uninitialized" : "item.piranport.rigging_core.unknown")
+                .withStyle(style -> style.withColor(NAME_COLOR));
     }
     @Override public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
+        RiggingCoreRules.definition(stack).ifPresent(ship -> {
+            var tier = ship.tier();
+            lines.add(Component.literal(tier.starString() + " ")
+                    .append(Component.translatable(tier.translationKey()))
+                    .withStyle(style -> style.withColor(tier.colorRgb())));
+        });
         lines.add(Component.translatable("item.piranport.rigging_core").withStyle(ChatFormatting.GRAY));
     }
     @Override public boolean canBeHurtBy(ItemStack stack, DamageSource source) {

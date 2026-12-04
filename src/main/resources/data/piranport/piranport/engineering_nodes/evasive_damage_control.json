@@ -1,0 +1,15 @@
+{
+  "branch": "small_ship",
+  "slot_index": 3,
+  "title_key": "engineering.piranport.node.evasive_damage_control",
+  "desc_key": "engineering.piranport.node.evasive_damage_control.desc",
+  "max_level": 3,
+  "level_costs": [1, 2, 3],
+  "prerequisites": ["piranport:submarine_ballast", "piranport:asw_torpedo_calibration"],
+  "min_branch_total_level": 4,
+  "effects": {
+    "transformed_health": [2.0, 4.0, 6.0],
+    "quick_repair_cooldown": [-0.06, -0.12, -0.18],
+    "flooding_decay": [0.10, 0.20, 0.30]
+  }
+}

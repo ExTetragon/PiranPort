@@ -31,7 +31,6 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
-import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
@@ -45,15 +44,6 @@ public final class NpcGameEvents {
     @SubscribeEvent
     public static void onVillagerTrades(VillagerTradesEvent event) {
         ModVillagers.onVillagerTrades(event);
-    }
-
-    // 在玩家右键已转职的港区炊事员/海港工匠前，如检测到历史空交易表则自动按现行数据目录补齐，避免旧存档村民摇头拒交易。
-    @SubscribeEvent
-    public static void onEntityInteract(PlayerInteractEvent.EntityInteract event) {
-        if (event.getLevel().isClientSide) return;
-        if (event.getTarget() instanceof Villager villager) {
-            ModVillagers.repairEmptyOffersIfNeeded(villager);
-        }
     }
 
     @SubscribeEvent

@@ -1,6 +1,7 @@
 {
   "order": 20,
   "ship_type": "aircraft_carrier",
+  "tier": "T3",
   "nationality": "u",
   "aliases": [
     "萨拉托加",

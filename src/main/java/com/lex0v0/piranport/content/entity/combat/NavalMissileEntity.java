@@ -238,11 +238,6 @@ public final class NavalMissileEntity extends Projectile {
     private void tickAntiShip(ServerLevel sl) {
         Vec3 start = position();
         Vec3 vel = getDeltaMovement();
-        if (sl.getChunkSource().getChunkNow(Mth.floor(start.x) >> 4, Mth.floor(start.z) >> 4) == null) {
-            terminateOnce(TerminationCause.UNLOADED);
-            return;
-        }
-
         byte stage = entityData.get(DATA_STAGE);
         Entity target = lockedTargetUuid != null ? sl.getEntity(lockedTargetUuid) : null;
         if (target != null && (!target.isAlive() || target.isSpectator() || target.level().dimension() != sl.dimension())) {
@@ -253,10 +248,6 @@ public final class NavalMissileEntity extends Projectile {
         // 1. 阶段前置检查：仅处理出水切换与已进入巡航期的俯冲接管（STAGE_CLIMB 完整走满 12 tick 后在 tick 末切换）
         if (stage == STAGE_UNDERWATER_ASCENT) {
             Vec3 rawNext = start.add(vel);
-            if (!NavalCombatDamage.areSegmentMarginChunksLoaded(sl, start, rawNext, 0.5)) {
-                terminateOnce(TerminationCause.UNLOADED);
-                return;
-            }
             if (!NavalCombatDamage.isWaterAt(sl, rawNext)) {
                 entityData.set(DATA_STAGE, STAGE_CLIMB);
                 stage = STAGE_CLIMB;
@@ -270,7 +261,7 @@ public final class NavalMissileEntity extends Projectile {
 
         vel = steerAntiShipVelocity(stage, start, vel, target);
         Vec3 next = start.add(vel);
-        if (!NavalCombatDamage.areSegmentMarginChunksLoaded(sl, start, next, 0.5)) {
+        if (!NavalCombatDamage.isSegmentLoaded(sl, start, next)) {
             terminateOnce(TerminationCause.UNLOADED);
             return;
         }
@@ -393,12 +384,6 @@ public final class NavalMissileEntity extends Projectile {
     private void tickAntiAir(ServerLevel sl) {
         Vec3 start = position();
         Vec3 vel = getDeltaMovement();
-        Vec3 rawNext = start.add(vel);
-        if (!NavalCombatDamage.areSegmentMarginChunksLoaded(sl, start, rawNext, 0.5)) {
-            terminateOnce(TerminationCause.UNLOADED);
-            return;
-        }
-
         byte stage = entityData.get(DATA_STAGE);
         Entity target = lockedTargetUuid != null ? sl.getEntity(lockedTargetUuid) : null;
         if (target == null) {
@@ -446,7 +431,7 @@ public final class NavalMissileEntity extends Projectile {
         }
 
         Vec3 next = start.add(nextVel);
-        if (!NavalCombatDamage.areSegmentMarginChunksLoaded(sl, start, next, 0.5)) {
+        if (!NavalCombatDamage.isSegmentLoaded(sl, start, next)) {
             terminateOnce(TerminationCause.UNLOADED);
             return;
         }
@@ -591,50 +576,11 @@ public final class NavalMissileEntity extends Projectile {
     }
 
     @Override
-    protected void addAdditionalSaveData(CompoundTag tag) {
-        super.addAdditionalSaveData(tag);
-        tag.putByte("Role", entityData.get(DATA_ROLE));
-        tag.putBoolean("Hostile", entityData.get(DATA_HOSTILE));
-        tag.putByte("Stage", entityData.get(DATA_STAGE));
-        tag.putFloat("BaseDamage", baseDamage);
-        tag.putFloat("ArmorIgnore", armorIgnore);
-        tag.putFloat("ProxRadius", proximityRadius);
-        tag.putFloat("DispersionMult", dispersionMultiplier);
-        tag.putInt("FlightTicks", flightTicks);
-        tag.putInt("MaxTicks", maxFlightTicks);
-        tag.putBoolean("AutoInterceptor", autoInterceptor);
-        tag.putBoolean("BreakTerrain", allowTerrainDestruction);
-        if (ownerUuidCached != null) tag.putUUID("OwnerCached", ownerUuidCached);
-        if (lockedTargetUuid != null) tag.putUUID("LockedTarget", lockedTargetUuid);
-        if (authorizedDummyUuid != null) tag.putUUID("AuthDummy", authorizedDummyUuid);
-        if (terminalJitterOffset != null) {
-            tag.putDouble("JitterX", terminalJitterOffset.x);
-            tag.putDouble("JitterY", terminalJitterOffset.y);
-            tag.putDouble("JitterZ", terminalJitterOffset.z);
-        }
-    }
+    public boolean shouldBeSaved() { return false; }
 
     @Override
-    protected void readAdditionalSaveData(CompoundTag tag) {
-        super.readAdditionalSaveData(tag);
-        entityData.set(DATA_ROLE, tag.getByte("Role"));
-        entityData.set(DATA_HOSTILE, tag.getBoolean("Hostile"));
-        entityData.set(DATA_STAGE, tag.getByte("Stage"));
-        baseDamage = tag.getFloat("BaseDamage");
-        armorIgnore = tag.getFloat("ArmorIgnore");
-        proximityRadius = tag.getFloat("ProxRadius");
-        dispersionMultiplier = tag.contains("DispersionMult") ? Math.max(1.0F, tag.getFloat("DispersionMult")) : 1.0F;
-        flightTicks = tag.getInt("FlightTicks");
-        maxFlightTicks = Math.max(1, tag.getInt("MaxTicks"));
-        autoInterceptor = tag.getBoolean("AutoInterceptor");
-        allowTerrainDestruction = tag.getBoolean("BreakTerrain");
-        ownerUuidCached = tag.hasUUID("OwnerCached") ? tag.getUUID("OwnerCached") : null;
-        lockedTargetUuid = tag.hasUUID("LockedTarget") ? tag.getUUID("LockedTarget") : null;
-        authorizedDummyUuid = tag.hasUUID("AuthDummy") ? tag.getUUID("AuthDummy") : null;
-        if (tag.contains("JitterX") && tag.contains("JitterY") && tag.contains("JitterZ")) {
-            terminalJitterOffset = new Vec3(tag.getDouble("JitterX"), tag.getDouble("JitterY"), tag.getDouble("JitterZ"));
-        } else {
-            terminalJitterOffset = null;
-        }
-    }
+    protected void addAdditionalSaveData(CompoundTag tag) {}
+
+    @Override
+    protected void readAdditionalSaveData(CompoundTag tag) {}
 }

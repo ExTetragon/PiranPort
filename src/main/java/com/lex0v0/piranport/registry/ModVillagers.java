@@ -92,47 +92,6 @@ public final class ModVillagers {
         }
     }
 
-    // 若旧存档中已有港区炊事员/海港工匠因历史空目录缓存而保存了空交易表，在交互前按当前等级无损补齐对应变种交易。
-    public static boolean repairEmptyOffersIfNeeded(Villager villager) {
-        VillagerProfession prof = villager.getVillagerData().getProfession();
-        ResourceLocation profId;
-        if (prof == PORT_CHEF.get()) {
-            profId = PORT_CHEF_ID;
-        } else if (prof == HARBOR_ARTISAN.get()) {
-            profId = HARBOR_ARTISAN_ID;
-        } else {
-            return false;
-        }
-        if (NpcCatalog.villagerPoolsFor(profId).isEmpty()) {
-            return false;
-        }
-        MerchantOffers offers = villager.getOffers();
-        if (!offers.isEmpty()) {
-            return false;
-        }
-        var byLevel = VillagerTrades.TRADES.get(prof);
-        if (byLevel == null || byLevel.isEmpty()) {
-            return false;
-        }
-        int maxLevel = Math.max(1, Math.min(5, villager.getVillagerData().getLevel()));
-        RandomSource random = villager.getRandom();
-        for (int lv = 1; lv <= maxLevel; lv++) {
-            VillagerTrades.ItemListing[] listings = byLevel.get(lv);
-            if (listings == null || listings.length == 0) continue;
-            List<VillagerTrades.ItemListing> pool = new ArrayList<>(List.of(listings));
-            int added = 0;
-            while (added < 2 && !pool.isEmpty()) {
-                VillagerTrades.ItemListing listing = pool.remove(random.nextInt(pool.size()));
-                MerchantOffer offer = listing.getOffer(villager, random);
-                if (offer != null) {
-                    offers.add(offer);
-                    added++;
-                }
-            }
-        }
-        return !offers.isEmpty();
-    }
-
     // 解析或首次锁定村民的变种 ID（如港区炊事员的 5 大菜系）；未成交退职时会重置以便重选。
     public static String resolveOrAssignVariant(Villager villager, ResourceLocation professionId) {
         List<VillagerTradePoolDefinition> pools = NpcCatalog.villagerPoolsFor(professionId);

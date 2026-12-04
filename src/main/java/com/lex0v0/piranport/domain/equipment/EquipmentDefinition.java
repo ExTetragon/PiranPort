@@ -1,5 +1,6 @@
 package com.lex0v0.piranport.domain.equipment;
 
+import com.lex0v0.piranport.domain.NavalTier;
 import com.lex0v0.piranport.domain.ship.ShipStats;
 import java.util.List;
 import java.util.Objects;
@@ -10,12 +11,13 @@ import net.minecraft.resources.ResourceLocation;
 public record EquipmentDefinition(ResourceLocation id, EquipmentCategory category,
         List<String> searchNames, int maxDurability, ShipStats modifiers, int fuelCapacity,
         Optional<GunClass> gunClass, Optional<TorpedoUse> torpedoUse, Optional<ArmorClass> armorClass,
-        Optional<MissileSpec> missileSpec) {
+        Optional<MissileSpec> missileSpec, NavalTier tier) {
     public EquipmentDefinition {
         Objects.requireNonNull(id); Objects.requireNonNull(category); Objects.requireNonNull(modifiers);
         searchNames = List.copyOf(searchNames).stream().distinct().toList();
         Objects.requireNonNull(gunClass); Objects.requireNonNull(torpedoUse); Objects.requireNonNull(armorClass);
         Objects.requireNonNull(missileSpec);
+        Objects.requireNonNull(tier);
         if (maxDurability <= 0 || fuelCapacity < 0
                 || (category.group() == EquipmentCategory.Group.AIRCRAFT) != (fuelCapacity > 0)
                 || (category == EquipmentCategory.MAIN_GUN) != gunClass.isPresent()
@@ -25,6 +27,14 @@ public record EquipmentDefinition(ResourceLocation id, EquipmentCategory categor
             throw new IllegalArgumentException("Invalid equipment definition: " + id);
         }
     }
+    public EquipmentDefinition(ResourceLocation id, EquipmentCategory category,
+            List<String> searchNames, int maxDurability, ShipStats modifiers, int fuelCapacity,
+            Optional<GunClass> gunClass, Optional<TorpedoUse> torpedoUse, Optional<ArmorClass> armorClass,
+            Optional<MissileSpec> missileSpec) {
+        this(id, category, searchNames, maxDurability, modifiers, fuelCapacity,
+                gunClass, torpedoUse, armorClass, missileSpec, NavalTier.T1);
+    }
+
     public String translationKey() { return "equipment.piranport." + id.getPath(); }
     public ResourceLocation texture() { return id.withPath("item/equipment/" + category.path() + "/" + id.getPath()); }
 }

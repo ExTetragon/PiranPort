@@ -1,6 +1,7 @@
 package com.lex0v0.piranport.domain.npc;
 
 import java.util.List;
+import java.util.Objects;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
 
@@ -19,10 +20,31 @@ public record NpcTradeOffer(
         int limitCount,
         @Nullable String exclusiveGroup,
         int minCommissionsCompleted,
-        int sortOrder) {
+        int sortOrder,
+        List<ItemCost> extraItemCosts) {
+
+    public record ItemCost(ResourceLocation itemId, int count) {
+        public ItemCost {
+            Objects.requireNonNull(itemId);
+            if (count < 1) throw new IllegalArgumentException("Invalid item cost: " + count);
+        }
+    }
+
+    public NpcTradeOffer(ResourceLocation id, ResourceLocation npcProfile, String category, String titleKey,
+            int costTrophy, RewardType rewardType, ResourceLocation rewardTarget, int rewardCount,
+            List<ResourceLocation> blueprintPermits, LimitType limitType, int limitCount,
+            @Nullable String exclusiveGroup, int minCommissionsCompleted, int sortOrder) {
+        this(id, npcProfile, category, titleKey, costTrophy, rewardType, rewardTarget, rewardCount,
+                blueprintPermits, limitType, limitCount, exclusiveGroup, minCommissionsCompleted, sortOrder, List.of());
+    }
+
+    public int costOfItem(ResourceLocation itemId) {
+        return extraItemCosts.stream().filter(cost -> cost.itemId().equals(itemId)).mapToInt(ItemCost::count).sum();
+    }
 
     public enum RewardType {
         ITEM,
+        EQUIPMENT,
         RIGGING_CORE,
         SHIP_BLUEPRINT,
         EQUIPMENT_BLUEPRINT,
@@ -57,7 +79,11 @@ public record NpcTradeOffer(
     public NpcTradeOffer {
         category = category == null ? "general" : category;
         titleKey = titleKey == null ? "" : titleKey;
-        costTrophy = Math.max(1, costTrophy);
+        costTrophy = Math.max(0, costTrophy);
+        extraItemCosts = List.copyOf(extraItemCosts);
+        if (costTrophy == 0 && extraItemCosts.isEmpty()) {
+            throw new IllegalArgumentException("NPC trade requires a cost: " + id);
+        }
         rewardType = rewardType == null ? RewardType.ITEM : rewardType;
         rewardCount = Math.max(1, rewardCount);
         blueprintPermits = blueprintPermits == null ? List.of() : List.copyOf(blueprintPermits);

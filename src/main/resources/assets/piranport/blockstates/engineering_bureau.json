@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "piranport:block/engineering_bureau" },
+    "facing=east":  { "model": "piranport:block/engineering_bureau", "y": 90 },
+    "facing=south": { "model": "piranport:block/engineering_bureau", "y": 180 },
+    "facing=west":  { "model": "piranport:block/engineering_bureau", "y": 270 }
+  }
+}

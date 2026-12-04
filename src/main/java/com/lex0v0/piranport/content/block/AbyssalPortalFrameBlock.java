@@ -19,8 +19,10 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.BlockHitResult;
 
@@ -46,13 +48,16 @@ public class AbyssalPortalFrameBlock extends Block {
     }
 
     public static final EnumProperty<FrameShape> SHAPE = EnumProperty.create("shape", FrameShape.class);
+    public static final EnumProperty<Direction.Axis> AXIS = BlockStateProperties.HORIZONTAL_AXIS;
 
     private final boolean cracked;
 
     public AbyssalPortalFrameBlock(Properties properties, boolean cracked) {
         super(properties);
         this.cracked = cracked;
-        registerDefaultState(stateDefinition.any().setValue(SHAPE, FrameShape.ISOLATED));
+        registerDefaultState(stateDefinition.any()
+                .setValue(SHAPE, FrameShape.ISOLATED)
+                .setValue(AXIS, Direction.Axis.X));
     }
 
     public boolean isCracked() {
@@ -61,18 +66,45 @@ public class AbyssalPortalFrameBlock extends Block {
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(SHAPE);
+        builder.add(SHAPE, AXIS);
     }
 
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
-        return defaultBlockState().setValue(SHAPE, computeShape(context.getLevel(), context.getClickedPos()));
+        Level level = context.getLevel();
+        BlockPos pos = context.getClickedPos();
+        Direction.Axis fallback = context.getHorizontalDirection().getClockWise().getAxis();
+        return defaultBlockState()
+                .setValue(SHAPE, computeShape(level, pos))
+                .setValue(AXIS, computeAxis(level, pos, fallback));
     }
 
     @Override
     protected BlockState updateShape(BlockState state, Direction direction, BlockState neighborState,
                                      LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
-        return state.setValue(SHAPE, computeShape(level, pos));
+        return state.setValue(SHAPE, computeShape(level, pos))
+                .setValue(AXIS, computeAxis(level, pos, state.getValue(AXIS)));
+    }
+
+    @Override
+    protected BlockState rotate(BlockState state, Rotation rotation) {
+        return switch (rotation) {
+            case CLOCKWISE_90, COUNTERCLOCKWISE_90 -> state.setValue(AXIS,
+                    state.getValue(AXIS) == Direction.Axis.X ? Direction.Axis.Z : Direction.Axis.X);
+            default -> state;
+        };
+    }
+
+    public static Direction.Axis computeAxis(LevelReader level, BlockPos pos, Direction.Axis fallback) {
+        boolean ew = isFrame(level.getBlockState(pos.east())) || isFrame(level.getBlockState(pos.west()));
+        boolean ns = isFrame(level.getBlockState(pos.north())) || isFrame(level.getBlockState(pos.south()));
+        if (ns && !ew) {
+            return Direction.Axis.Z;
+        }
+        if (ew && !ns) {
+            return Direction.Axis.X;
+        }
+        return fallback == Direction.Axis.Z ? Direction.Axis.Z : Direction.Axis.X;
     }
 
     public static FrameShape computeShape(LevelReader level, BlockPos pos) {

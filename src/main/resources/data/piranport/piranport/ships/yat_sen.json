@@ -1,6 +1,7 @@
 {
   "order": 70,
   "ship_type": "light_cruiser",
+  "tier": "T1",
   "nationality": "c",
   "aliases": [
     "逸仙",

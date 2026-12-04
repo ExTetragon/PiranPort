@@ -14,7 +14,11 @@
           "functions": [
             {
               "function": "piranport:set_random_rigging_core",
-              "ship_tier": "T3"
+              "ship_ids": [
+                "piranport:vittorio_veneto",
+                "piranport:saratoga",
+                "piranport:changchun"
+              ]
             }
           ],
           "name": "piranport:rigging_core"

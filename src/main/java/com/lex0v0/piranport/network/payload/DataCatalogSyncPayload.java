@@ -1,6 +1,7 @@
 package com.lex0v0.piranport.network.payload;
 
 import com.lex0v0.piranport.PiranPort;
+import com.lex0v0.piranport.domain.NavalTier;
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpec;
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpecCatalog;
 import com.lex0v0.piranport.domain.ammunition.AmmunitionType;
@@ -18,6 +19,8 @@ import com.lex0v0.piranport.domain.equipment.GunClass;
 import com.lex0v0.piranport.domain.equipment.MissileRole;
 import com.lex0v0.piranport.domain.equipment.MissileSpec;
 import com.lex0v0.piranport.domain.equipment.TorpedoUse;
+import com.lex0v0.piranport.domain.npc.EngineeringBranch;
+import com.lex0v0.piranport.domain.npc.EngineeringNodeDefinition;
 import com.lex0v0.piranport.domain.npc.NpcBriefingDefinition;
 import com.lex0v0.piranport.domain.npc.NpcCatalog;
 import com.lex0v0.piranport.domain.npc.NpcCommissionDefinition;
@@ -59,22 +62,11 @@ public record DataCatalogSyncPayload(
         List<NpcTradeOffer> npcTrades,
         List<NpcCommissionDefinition> npcCommissions,
         List<NpcBriefingDefinition> npcBriefings,
-        List<StarterPackDefinition> starterPacks) implements CustomPacketPayload {
+        List<StarterPackDefinition> starterPacks,
+        List<EngineeringNodeDefinition> engineeringNodes) implements CustomPacketPayload {
 
-    public static final int MAX_SHIPS = 4096;
-    public static final int MAX_EQUIPMENT = 4096;
-    public static final int MAX_WEAPONS = 4096;
-    public static final int MAX_AIRCRAFT = 4096;
-    public static final int MAX_MOUNT_SIZES = 16;
-    public static final int MAX_MOUNT_TYPES = 64;
-    public static final int MAX_MOUNT_SHIPS = 4096;
-    public static final int MAX_MOUNT_SLOTS = 64;
-    public static final int MAX_ABYSSAL_SHIPS = 4096;
-    public static final int MAX_FIT_EXCEPTIONS = 8192;
-    public static final int MAX_NPC_ENTRIES = 1024;
-    public static final int MAX_ALIASES = 64;
+    public static final int MAX_LIST_SIZE = 8192;
     public static final int MAX_STRING_LENGTH = 256;
-    public static final int MAX_TOTAL_ENTRIES = 32_768;
 
     public static final Type<DataCatalogSyncPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "data_catalog_sync"));
@@ -95,98 +87,23 @@ public record DataCatalogSyncPayload(
         npcCommissions = npcCommissions == null ? List.of() : List.copyOf(npcCommissions);
         npcBriefings = npcBriefings == null ? List.of() : List.copyOf(npcBriefings);
         starterPacks = starterPacks == null ? List.of() : List.copyOf(starterPacks);
-        validatePayloadBounds(ships, equipment, weapons, aircraft, mounts, abyssalShips, fitExceptions,
-                npcProfiles, npcTrades, npcCommissions, npcBriefings, starterPacks);
+        engineeringNodes = engineeringNodes == null ? List.of() : List.copyOf(engineeringNodes);
     }
 
-    public DataCatalogSyncPayload(
-            List<ShipDefinition> ships,
-            List<EquipmentDefinition> equipment,
-            List<WeaponCombatSpec> weapons,
-            List<AircraftCombatSpec> aircraft,
-            RiggingMountLayout.DataSnapshot mounts,
-            Map<ResourceLocation, AbyssalShipSpec> abyssalShips,
-            List<RiggingFitExceptions.Rule> fitExceptions) {
-        this(ships, equipment, weapons, aircraft, mounts, abyssalShips, fitExceptions,
-                NpcCatalog.revision(), List.of(), List.of(), List.of(), List.of(), List.of());
-    }
-
-    private static void validatePayloadBounds(
-            List<ShipDefinition> ships,
-            List<EquipmentDefinition> equipment,
-            List<WeaponCombatSpec> weapons,
-            List<AircraftCombatSpec> aircraft,
-            RiggingMountLayout.DataSnapshot mounts,
-            Map<ResourceLocation, AbyssalShipSpec> abyssalShips,
-            List<RiggingFitExceptions.Rule> fitExceptions,
-            List<NpcProfileDefinition> npcProfiles,
-            List<NpcTradeOffer> npcTrades,
-            List<NpcCommissionDefinition> npcCommissions,
-            List<NpcBriefingDefinition> npcBriefings,
-            List<StarterPackDefinition> starterPacks) {
-        requireCountInBounds("ships", ships.size(), MAX_SHIPS);
-        requireCountInBounds("equipment", equipment.size(), MAX_EQUIPMENT);
-        requireCountInBounds("weapons", weapons.size(), MAX_WEAPONS);
-        requireCountInBounds("aircraft", aircraft.size(), MAX_AIRCRAFT);
-        requireCountInBounds("mount_sizes", mounts.sizeLayouts().size(), MAX_MOUNT_SIZES);
-        requireCountInBounds("mount_types", mounts.typeLayouts().size(), MAX_MOUNT_TYPES);
-        requireCountInBounds("mount_ships", mounts.shipLayouts().size(), MAX_MOUNT_SHIPS);
-        requireCountInBounds("mount_scales", mounts.sizeScales().size(), MAX_MOUNT_SIZES);
-        requireCountInBounds("abyssal_ships", abyssalShips.size(), MAX_ABYSSAL_SHIPS);
-        requireCountInBounds("fit_exceptions", fitExceptions.size(), MAX_FIT_EXCEPTIONS);
-        requireCountInBounds("npc_profiles", npcProfiles.size(), MAX_NPC_ENTRIES);
-        requireCountInBounds("npc_trades", npcTrades.size(), MAX_NPC_ENTRIES);
-        requireCountInBounds("npc_commissions", npcCommissions.size(), MAX_NPC_ENTRIES);
-        requireCountInBounds("npc_briefings", npcBriefings.size(), MAX_NPC_ENTRIES);
-        requireCountInBounds("starter_packs", starterPacks.size(), MAX_NPC_ENTRIES);
-        long total = (long) ships.size() + equipment.size() + weapons.size() + aircraft.size()
-                + mounts.sizeLayouts().size() + mounts.typeLayouts().size() + mounts.shipLayouts().size()
-                + abyssalShips.size() + fitExceptions.size()
-                + npcProfiles.size() + npcTrades.size() + npcCommissions.size() + npcBriefings.size() + starterPacks.size();
-        if (total > MAX_TOTAL_ENTRIES) {
-            throw new IllegalArgumentException("Catalog sync total entries exceed limit: " + total + " > " + MAX_TOTAL_ENTRIES);
-        }
-    }
-
-    private static void requireCountInBounds(String field, int count, int maxAllowed) {
-        if (count < 0 || count > maxAllowed) {
-            throw new IllegalArgumentException("Invalid " + field + " count: " + count + " (max " + maxAllowed + ")");
-        }
-    }
-
-    private static int readBoundedCount(RegistryFriendlyByteBuf buf, String field, int maxAllowed, int minBytesPerItem) {
+    private static int readCount(RegistryFriendlyByteBuf buf, String field) {
         int count = buf.readVarInt();
-        requireCountInBounds(field, count, maxAllowed);
-        if (minBytesPerItem > 0 && (long) count * minBytesPerItem > buf.readableBytes()) {
-            throw new IllegalArgumentException("Truncated " + field + " list: count=" + count
-                    + ", readableBytes=" + buf.readableBytes());
+        if (count < 0 || count > MAX_LIST_SIZE) {
+            throw new IllegalArgumentException("Invalid " + field + " count: " + count);
         }
         return count;
     }
 
-    private static void writeBoundedUtf(RegistryFriendlyByteBuf buf, String value) {
-        if (value == null) {
-            buf.writeUtf("", MAX_STRING_LENGTH);
-            return;
-        }
-        if (value.length() > MAX_STRING_LENGTH) {
-            throw new IllegalArgumentException("Catalog sync string exceeds max length " + MAX_STRING_LENGTH);
-        }
-        buf.writeUtf(value, MAX_STRING_LENGTH);
+    private static void writeUtf(RegistryFriendlyByteBuf buf, String value) {
+        buf.writeUtf(value == null ? "" : value, MAX_STRING_LENGTH);
     }
 
-    private static String readBoundedUtf(RegistryFriendlyByteBuf buf) {
+    private static String readUtf(RegistryFriendlyByteBuf buf) {
         return buf.readUtf(MAX_STRING_LENGTH);
-    }
-
-    public DataCatalogSyncPayload(
-            List<ShipDefinition> ships,
-            List<EquipmentDefinition> equipment,
-            List<WeaponCombatSpec> weapons,
-            List<AircraftCombatSpec> aircraft,
-            RiggingMountLayout.DataSnapshot mounts) {
-        this(ships, equipment, weapons, aircraft, mounts,
-                AbyssalShipSpecCatalog.allMap(), RiggingFitExceptions.activeRules());
     }
 
     public static DataCatalogSyncPayload captureCurrent() {
@@ -204,7 +121,8 @@ public record DataCatalogSyncPayload(
                 List.copyOf(npc.trades().values()),
                 List.copyOf(npc.commissions().values()),
                 List.copyOf(npc.briefings().values()),
-                List.copyOf(npc.starterPacks().values()));
+                List.copyOf(npc.starterPacks().values()),
+                List.copyOf(npc.engineeringNodes().values()));
     }
 
     public void applyToLocalCatalogs() {
@@ -215,7 +133,8 @@ public record DataCatalogSyncPayload(
         RiggingMountLayout.replaceDataLayouts(mounts);
         AbyssalShipSpecCatalog.replaceAll(abyssalShips);
         RiggingFitExceptions.replaceAll(fitExceptions);
-        NpcCatalog.applySyncedClientCatalog(npcCatalogRevision, npcProfiles, npcTrades, npcCommissions, npcBriefings, starterPacks);
+        NpcCatalog.applySyncedClientCatalog(npcCatalogRevision, npcProfiles, npcTrades,
+                npcCommissions, npcBriefings, starterPacks, engineeringNodes);
     }
 
     @Override
@@ -247,19 +166,19 @@ public record DataCatalogSyncPayload(
     }
 
     private static DataCatalogSyncPayload decode(RegistryFriendlyByteBuf buf) {
-        int shipCount = readBoundedCount(buf, "ships", MAX_SHIPS, 28);
+        int shipCount = readCount(buf, "ships");
         List<ShipDefinition> ships = new ArrayList<>(shipCount);
         for (int i = 0; i < shipCount; i++) ships.add(decodeShip(buf));
 
-        int eqCount = readBoundedCount(buf, "equipment", MAX_EQUIPMENT, 32);
+        int eqCount = readCount(buf, "equipment");
         List<EquipmentDefinition> equipment = new ArrayList<>(eqCount);
         for (int i = 0; i < eqCount; i++) equipment.add(decodeEquipment(buf));
 
-        int weaponCount = readBoundedCount(buf, "weapons", MAX_WEAPONS, 56);
+        int weaponCount = readCount(buf, "weapons");
         List<WeaponCombatSpec> weapons = new ArrayList<>(weaponCount);
         for (int i = 0; i < weaponCount; i++) weapons.add(decodeWeapon(buf));
 
-        int airCount = readBoundedCount(buf, "aircraft", MAX_AIRCRAFT, 48);
+        int airCount = readCount(buf, "aircraft");
         List<AircraftCombatSpec> aircraft = new ArrayList<>(airCount);
         for (int i = 0; i < airCount; i++) aircraft.add(decodeAircraft(buf));
 
@@ -272,8 +191,9 @@ public record DataCatalogSyncPayload(
         List<NpcCommissionDefinition> npcCommissions = decodeNpcCommissions(buf);
         List<NpcBriefingDefinition> npcBriefings = decodeNpcBriefings(buf);
         List<StarterPackDefinition> starterPacks = decodeStarterPacks(buf);
+        List<EngineeringNodeDefinition> engineeringNodes = decodeEngineeringNodes(buf);
         return new DataCatalogSyncPayload(ships, equipment, weapons, aircraft, mounts, abyssalShips, fitExceptions,
-                npcRev, npcProfiles, npcTrades, npcCommissions, npcBriefings, starterPacks);
+                npcRev, npcProfiles, npcTrades, npcCommissions, npcBriefings, starterPacks, engineeringNodes);
     }
 
     private static void encodeShip(RegistryFriendlyByteBuf buf, ShipDefinition ship) {
@@ -282,6 +202,7 @@ public record DataCatalogSyncPayload(
         buf.writeEnum(ship.nationality());
         writeStringList(buf, ship.searchNames());
         writeStats(buf, ship.baseStats());
+        buf.writeEnum(ship.tier());
     }
 
     private static ShipDefinition decodeShip(RegistryFriendlyByteBuf buf) {
@@ -290,7 +211,8 @@ public record DataCatalogSyncPayload(
         ShipNationality nat = buf.readEnum(ShipNationality.class);
         List<String> aliases = readStringList(buf);
         ShipStats stats = readStats(buf);
-        return new ShipDefinition(id, type, nat, aliases, stats);
+        NavalTier tier = buf.readEnum(NavalTier.class);
+        return new ShipDefinition(id, type, nat, aliases, stats, tier);
     }
 
     private static void encodeEquipment(RegistryFriendlyByteBuf buf, EquipmentDefinition def) {
@@ -308,6 +230,7 @@ public record DataCatalogSyncPayload(
             buf.writeEnum(ms.role());
             buf.writeBoolean(ms.submarineCapable());
         });
+        buf.writeEnum(def.tier());
     }
 
     private static EquipmentDefinition decodeEquipment(RegistryFriendlyByteBuf buf) {
@@ -323,8 +246,9 @@ public record DataCatalogSyncPayload(
         Optional<MissileSpec> missileSpec = buf.readBoolean()
                 ? Optional.of(new MissileSpec(buf.readEnum(MissileRole.class), buf.readBoolean()))
                 : Optional.empty();
+        NavalTier tier = buf.readEnum(NavalTier.class);
         return new EquipmentDefinition(id, category, aliases, maxDamage, modifiers, fuelCapacity,
-                gunClass, torpedoUse, armorClass, missileSpec);
+                gunClass, torpedoUse, armorClass, missileSpec, tier);
     }
 
     private static void encodeWeapon(RegistryFriendlyByteBuf buf, WeaponCombatSpec spec) {
@@ -445,27 +369,27 @@ public record DataCatalogSyncPayload(
     }
 
     private static RiggingMountLayout.DataSnapshot decodeMounts(RegistryFriendlyByteBuf buf) {
-        int sizeCount = readBoundedCount(buf, "mount_sizes", MAX_MOUNT_SIZES, 2);
+        int sizeCount = readCount(buf, "mount_sizes");
         Map<ShipSize, List<RiggingMountSlot>> sizes = new EnumMap<>(ShipSize.class);
         for (int i = 0; i < sizeCount; i++) {
             sizes.put(buf.readEnum(ShipSize.class), decodeMountSlots(buf));
         }
-        int typeCount = readBoundedCount(buf, "mount_types", MAX_MOUNT_TYPES, 2);
+        int typeCount = readCount(buf, "mount_types");
         Map<ShipType, List<RiggingMountSlot>> types = new EnumMap<>(ShipType.class);
         for (int i = 0; i < typeCount; i++) {
             types.put(buf.readEnum(ShipType.class), decodeMountSlots(buf));
         }
-        int shipCount = readBoundedCount(buf, "mount_ships", MAX_MOUNT_SHIPS, 2);
+        int shipCount = readCount(buf, "mount_ships");
         Map<ResourceLocation, List<RiggingMountSlot>> ships = new LinkedHashMap<>(shipCount);
         for (int i = 0; i < shipCount; i++) {
             ships.put(buf.readResourceLocation(), decodeMountSlots(buf));
         }
-        int scaleCount = readBoundedCount(buf, "mount_scales", MAX_MOUNT_SIZES, 5);
+        int scaleCount = readCount(buf, "mount_scales");
         Map<ShipSize, Float> scales = new EnumMap<>(ShipSize.class);
         for (int i = 0; i < scaleCount; i++) {
             ShipSize size = buf.readEnum(ShipSize.class);
             float scale = buf.readFloat();
-            if (!Float.isFinite(scale) || scale <= 0.0F || scale > 16.0F) {
+            if (!Float.isFinite(scale) || scale <= 0.0F) {
                 throw new IllegalArgumentException("Invalid mount scale for " + size + ": " + scale);
             }
             scales.put(size, scale);
@@ -474,11 +398,10 @@ public record DataCatalogSyncPayload(
     }
 
     private static void encodeMountSlots(RegistryFriendlyByteBuf buf, List<RiggingMountSlot> slots) {
-        requireCountInBounds("mount_slots", slots.size(), MAX_MOUNT_SLOTS);
         buf.writeVarInt(slots.size());
         for (RiggingMountSlot s : slots) {
             buf.writeVarInt(s.slotIndex());
-            writeBoundedUtf(buf, s.boneName());
+            writeUtf(buf, s.boneName());
             buf.writeDouble(s.offsetX());
             buf.writeDouble(s.offsetY());
             buf.writeDouble(s.offsetZ());
@@ -493,11 +416,11 @@ public record DataCatalogSyncPayload(
     }
 
     private static List<RiggingMountSlot> decodeMountSlots(RegistryFriendlyByteBuf buf) {
-        int count = readBoundedCount(buf, "mount_slots", MAX_MOUNT_SLOTS, 56);
+        int count = readCount(buf, "mount_slots");
         List<RiggingMountSlot> list = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {
             list.add(new RiggingMountSlot(
-                    buf.readVarInt(), readBoundedUtf(buf),
+                    buf.readVarInt(), readUtf(buf),
                     buf.readDouble(), buf.readDouble(), buf.readDouble(),
                     buf.readFloat(), buf.readFloat(),
                     buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readFloat(),
@@ -507,15 +430,14 @@ public record DataCatalogSyncPayload(
     }
 
     private static void writeStringList(RegistryFriendlyByteBuf buf, List<String> list) {
-        requireCountInBounds("aliases", list.size(), MAX_ALIASES);
         buf.writeVarInt(list.size());
-        for (String s : list) writeBoundedUtf(buf, s);
+        for (String s : list) writeUtf(buf, s);
     }
 
     private static List<String> readStringList(RegistryFriendlyByteBuf buf) {
-        int n = readBoundedCount(buf, "aliases", MAX_ALIASES, 1);
+        int n = readCount(buf, "aliases");
         List<String> list = new ArrayList<>(n);
-        for (int i = 0; i < n; i++) list.add(readBoundedUtf(buf));
+        for (int i = 0; i < n; i++) list.add(readUtf(buf));
         return List.copyOf(list);
     }
 
@@ -539,12 +461,11 @@ public record DataCatalogSyncPayload(
     }
 
     private static void encodeAbyssalShips(RegistryFriendlyByteBuf buf, Map<ResourceLocation, AbyssalShipSpec> specs) {
-        requireCountInBounds("abyssal_ships", specs.size(), MAX_ABYSSAL_SHIPS);
         buf.writeVarInt(specs.size());
         for (var e : specs.entrySet()) {
             buf.writeResourceLocation(e.getKey());
             AbyssalShipSpec s = e.getValue();
-            writeBoundedUtf(buf, s.id());
+            writeUtf(buf, s.id());
             buf.writeDouble(s.maxHealth());
             buf.writeDouble(s.armor());
             buf.writeDouble(s.armorToughness());
@@ -564,12 +485,12 @@ public record DataCatalogSyncPayload(
     }
 
     private static Map<ResourceLocation, AbyssalShipSpec> decodeAbyssalShips(RegistryFriendlyByteBuf buf) {
-        int count = readBoundedCount(buf, "abyssal_ships", MAX_ABYSSAL_SHIPS, 76);
+        int count = readCount(buf, "abyssal_ships");
         Map<ResourceLocation, AbyssalShipSpec> map = new LinkedHashMap<>(count);
         for (int i = 0; i < count; i++) {
             ResourceLocation key = buf.readResourceLocation();
             AbyssalShipSpec spec = new AbyssalShipSpec(
-                    readBoundedUtf(buf),
+                    readUtf(buf),
                     buf.readDouble(), buf.readDouble(), buf.readDouble(), buf.readDouble(),
                     buf.readDouble(), buf.readDouble(), buf.readDouble(),
                     buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
@@ -580,7 +501,6 @@ public record DataCatalogSyncPayload(
     }
 
     private static void encodeFitExceptions(RegistryFriendlyByteBuf buf, List<RiggingFitExceptions.Rule> rules) {
-        requireCountInBounds("fit_exceptions", rules.size(), MAX_FIT_EXCEPTIONS);
         buf.writeVarInt(rules.size());
         for (RiggingFitExceptions.Rule r : rules) {
             buf.writeEnum(r.scope());
@@ -600,7 +520,7 @@ public record DataCatalogSyncPayload(
     }
 
     private static List<RiggingFitExceptions.Rule> decodeFitExceptions(RegistryFriendlyByteBuf buf) {
-        int count = readBoundedCount(buf, "fit_exceptions", MAX_FIT_EXCEPTIONS, 5);
+        int count = readCount(buf, "fit_exceptions");
         List<RiggingFitExceptions.Rule> list = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {
             RiggingFitExceptions.Scope scope = buf.readEnum(RiggingFitExceptions.Scope.class);
@@ -620,16 +540,16 @@ public record DataCatalogSyncPayload(
         buf.writeVarInt(p.npcProfiles.size());
         for (var pr : p.npcProfiles) {
             buf.writeResourceLocation(pr.id());
-            writeBoundedUtf(buf, pr.displayNameKey());
+            writeUtf(buf, pr.displayNameKey());
             buf.writeResourceLocation(pr.anchorBlock());
             buf.writeResourceLocation(pr.model());
             buf.writeResourceLocation(pr.texture());
             buf.writeResourceLocation(pr.animation());
             buf.writeVarInt(pr.greetingStages().size());
             for (var s : pr.greetingStages()) {
-                writeBoundedUtf(buf, s.id());
+                writeUtf(buf, s.id());
                 buf.writeVarInt(s.priority());
-                writeBoundedUtf(buf, s.textKey());
+                writeUtf(buf, s.textKey());
                 buf.writeByte(s.requireHasCore() == null ? 0 : (s.requireHasCore() ? 1 : 2));
                 buf.writeBoolean(s.requireItemId() != null);
                 if (s.requireItemId() != null) buf.writeResourceLocation(s.requireItemId());
@@ -642,19 +562,24 @@ public record DataCatalogSyncPayload(
         for (var t : p.npcTrades) {
             buf.writeResourceLocation(t.id());
             buf.writeResourceLocation(t.npcProfile());
-            writeBoundedUtf(buf, t.category());
-            writeBoundedUtf(buf, t.titleKey());
+            writeUtf(buf, t.category());
+            writeUtf(buf, t.titleKey());
             buf.writeVarInt(t.costTrophy());
             buf.writeEnum(t.rewardType());
             buf.writeResourceLocation(t.rewardTarget());
             buf.writeVarInt(t.rewardCount());
             buf.writeVarInt(t.blueprintPermits().size());
-            for (var bp : t.blueprintPermits()) buf.writeResourceLocation(bp);
+            for (var permit : t.blueprintPermits()) buf.writeResourceLocation(permit);
             buf.writeEnum(t.limitType());
             buf.writeVarInt(t.limitCount());
-            writeBoundedUtf(buf, t.exclusiveGroup() == null ? "" : t.exclusiveGroup());
+            writeUtf(buf, t.exclusiveGroup());
             buf.writeVarInt(t.minCommissionsCompleted());
             buf.writeVarInt(t.sortOrder());
+            buf.writeVarInt(t.extraItemCosts().size());
+            for (var ec : t.extraItemCosts()) {
+                buf.writeResourceLocation(ec.itemId());
+                buf.writeVarInt(ec.count());
+            }
         }
         buf.writeVarInt(p.npcCommissions.size());
         for (var c : p.npcCommissions) {
@@ -667,15 +592,15 @@ public record DataCatalogSyncPayload(
             buf.writeVarInt(c.requiredCount());
             buf.writeVarInt(c.rewardTrophy());
             buf.writeVarInt(c.weight());
-            writeBoundedUtf(buf, c.titleKey());
-            writeBoundedUtf(buf, c.descKey());
+            writeUtf(buf, c.titleKey());
+            writeUtf(buf, c.descKey());
             buf.writeBoolean(c.returnEmptyContainer());
         }
         buf.writeVarInt(p.npcBriefings.size());
         for (var b : p.npcBriefings) {
             buf.writeResourceLocation(b.id());
             buf.writeResourceLocation(b.npcProfile());
-            writeBoundedUtf(buf, b.titleKey());
+            writeUtf(buf, b.titleKey());
             buf.writeVarInt(b.autoUnlockStructures().size());
             for (var st : b.autoUnlockStructures()) buf.writeResourceLocation(st);
             writeStringList(buf, b.sectionKeys());
@@ -686,10 +611,10 @@ public record DataCatalogSyncPayload(
             buf.writeResourceLocation(sp.id());
             buf.writeVarInt(sp.options().size());
             for (var o : sp.options()) {
-                writeBoundedUtf(buf, o.optionId());
+                writeUtf(buf, o.optionId());
                 buf.writeResourceLocation(o.shipId());
-                writeBoundedUtf(buf, o.displayNameKey());
-                writeBoundedUtf(buf, o.descKey());
+                writeUtf(buf, o.displayNameKey());
+                writeUtf(buf, o.descKey());
                 buf.writeBoolean(o.enabled());
                 buf.writeFloat(o.fuelRatio());
                 buf.writeVarInt(o.weapons().size());
@@ -706,24 +631,44 @@ public record DataCatalogSyncPayload(
                 }
             }
         }
+        buf.writeVarInt(p.engineeringNodes.size());
+        for (var node : p.engineeringNodes) {
+            buf.writeResourceLocation(node.id());
+            buf.writeEnum(node.branch());
+            buf.writeVarInt(node.slotIndex());
+            writeUtf(buf, node.titleKey());
+            writeUtf(buf, node.descKey());
+            buf.writeVarInt(node.maxLevel());
+            buf.writeVarInt(node.levelCosts().size());
+            for (int c : node.levelCosts()) buf.writeVarInt(c);
+            buf.writeVarInt(node.prerequisiteNodes().size());
+            for (var pr : node.prerequisiteNodes()) buf.writeResourceLocation(pr);
+            buf.writeVarInt(node.minBranchTotalLevel());
+            buf.writeVarInt(node.effects().size());
+            for (var eff : node.effects().entrySet()) {
+                writeUtf(buf, eff.getKey());
+                buf.writeVarInt(eff.getValue().size());
+                for (double v : eff.getValue()) buf.writeDouble(v);
+            }
+        }
     }
 
     private static List<NpcProfileDefinition> decodeNpcProfiles(RegistryFriendlyByteBuf buf) {
-        int n = readBoundedCount(buf, "npc_profiles", MAX_NPC_ENTRIES, 4);
+        int n = readCount(buf, "npc_profiles");
         List<NpcProfileDefinition> list = new ArrayList<>(n);
         for (int i = 0; i < n; i++) {
             ResourceLocation id = buf.readResourceLocation();
-            String nameKey = readBoundedUtf(buf);
+            String nameKey = readUtf(buf);
             ResourceLocation anchor = buf.readResourceLocation();
             ResourceLocation model = buf.readResourceLocation();
             ResourceLocation tex = buf.readResourceLocation();
             ResourceLocation anim = buf.readResourceLocation();
-            int sn = readBoundedCount(buf, "npc_greeting_stages", 64, 1);
+            int sn = readCount(buf, "npc_greeting_stages");
             List<NpcProfileDefinition.GreetingStage> stages = new ArrayList<>(sn);
             for (int j = 0; j < sn; j++) {
-                String sid = readBoundedUtf(buf);
+                String sid = readUtf(buf);
                 int prio = buf.readVarInt();
-                String tk = readBoundedUtf(buf);
+                String tk = readUtf(buf);
                 byte coreFlag = buf.readByte();
                 Boolean reqCore = coreFlag == 0 ? null : (coreFlag == 1);
                 ResourceLocation reqItem = buf.readBoolean() ? buf.readResourceLocation() : null;
@@ -737,32 +682,37 @@ public record DataCatalogSyncPayload(
     }
 
     private static List<NpcTradeOffer> decodeNpcTrades(RegistryFriendlyByteBuf buf) {
-        int n = readBoundedCount(buf, "npc_trades", MAX_NPC_ENTRIES, 4);
+        int n = readCount(buf, "npc_trades");
         List<NpcTradeOffer> list = new ArrayList<>(n);
         for (int i = 0; i < n; i++) {
             ResourceLocation id = buf.readResourceLocation();
             ResourceLocation profile = buf.readResourceLocation();
-            String cat = readBoundedUtf(buf);
-            String title = readBoundedUtf(buf);
+            String cat = readUtf(buf);
+            String title = readUtf(buf);
             int cost = buf.readVarInt();
             NpcTradeOffer.RewardType rt = buf.readEnum(NpcTradeOffer.RewardType.class);
             ResourceLocation target = buf.readResourceLocation();
             int count = buf.readVarInt();
-            int pn = readBoundedCount(buf, "blueprint_permits", 64, 1);
+            int pn = readCount(buf, "blueprint_permits");
             List<ResourceLocation> permits = new ArrayList<>(pn);
             for (int j = 0; j < pn; j++) permits.add(buf.readResourceLocation());
             NpcTradeOffer.LimitType lt = buf.readEnum(NpcTradeOffer.LimitType.class);
             int lc = buf.readVarInt();
-            String ex = readBoundedUtf(buf);
+            String ex = readUtf(buf);
             int minComm = buf.readVarInt();
             int sort = buf.readVarInt();
-            list.add(new NpcTradeOffer(id, profile, cat, title, cost, rt, target, count, permits, lt, lc, ex, minComm, sort));
+            int ecn = readCount(buf, "extra_item_costs");
+            List<NpcTradeOffer.ItemCost> extraCosts = new ArrayList<>(ecn);
+            for (int j = 0; j < ecn; j++) {
+                extraCosts.add(new NpcTradeOffer.ItemCost(buf.readResourceLocation(), buf.readVarInt()));
+            }
+            list.add(new NpcTradeOffer(id, profile, cat, title, cost, rt, target, count, permits, lt, lc, ex, minComm, sort, extraCosts));
         }
         return List.copyOf(list);
     }
 
     private static List<NpcCommissionDefinition> decodeNpcCommissions(RegistryFriendlyByteBuf buf) {
-        int n = readBoundedCount(buf, "npc_commissions", MAX_NPC_ENTRIES, 4);
+        int n = readCount(buf, "npc_commissions");
         List<NpcCommissionDefinition> list = new ArrayList<>(n);
         for (int i = 0; i < n; i++) {
             list.add(new NpcCommissionDefinition(
@@ -775,21 +725,21 @@ public record DataCatalogSyncPayload(
                     buf.readVarInt(),
                     buf.readVarInt(),
                     buf.readVarInt(),
-                    readBoundedUtf(buf),
-                    readBoundedUtf(buf),
+                    readUtf(buf),
+                    readUtf(buf),
                     buf.readBoolean()));
         }
         return List.copyOf(list);
     }
 
     private static List<NpcBriefingDefinition> decodeNpcBriefings(RegistryFriendlyByteBuf buf) {
-        int n = readBoundedCount(buf, "npc_briefings", MAX_NPC_ENTRIES, 4);
+        int n = readCount(buf, "npc_briefings");
         List<NpcBriefingDefinition> list = new ArrayList<>(n);
         for (int i = 0; i < n; i++) {
             ResourceLocation id = buf.readResourceLocation();
             ResourceLocation profile = buf.readResourceLocation();
-            String title = readBoundedUtf(buf);
-            int sn = readBoundedCount(buf, "briefing_structures", 32, 1);
+            String title = readUtf(buf);
+            int sn = readCount(buf, "briefing_structures");
             List<ResourceLocation> structs = new ArrayList<>(sn);
             for (int j = 0; j < sn; j++) structs.add(buf.readResourceLocation());
             List<String> sections = readStringList(buf);
@@ -800,31 +750,63 @@ public record DataCatalogSyncPayload(
     }
 
     private static List<StarterPackDefinition> decodeStarterPacks(RegistryFriendlyByteBuf buf) {
-        int n = readBoundedCount(buf, "starter_packs", MAX_NPC_ENTRIES, 4);
+        int n = readCount(buf, "starter_packs");
         List<StarterPackDefinition> list = new ArrayList<>(n);
         for (int i = 0; i < n; i++) {
             ResourceLocation id = buf.readResourceLocation();
-            int on = readBoundedCount(buf, "starter_options", 32, 1);
+            int on = readCount(buf, "starter_options");
             List<StarterPackDefinition.Option> opts = new ArrayList<>(on);
             for (int j = 0; j < on; j++) {
-                String optId = readBoundedUtf(buf);
+                String optId = readUtf(buf);
                 ResourceLocation shipId = buf.readResourceLocation();
-                String nameKey = readBoundedUtf(buf);
-                String descKey = readBoundedUtf(buf);
+                String nameKey = readUtf(buf);
+                String descKey = readUtf(buf);
                 boolean enabled = buf.readBoolean();
                 float fuel = buf.readFloat();
-                int wn = readBoundedCount(buf, "starter_weapons", 16, 1);
+                int wn = readCount(buf, "starter_weapons");
                 List<StarterPackDefinition.EquipmentEntry> weapons = new ArrayList<>(wn);
                 for (int k = 0; k < wn; k++) weapons.add(new StarterPackDefinition.EquipmentEntry(buf.readResourceLocation()));
-                int en = readBoundedCount(buf, "starter_equipment", 16, 1);
+                int en = readCount(buf, "starter_equipment");
                 List<StarterPackDefinition.ItemEntry> equip = new ArrayList<>(en);
                 for (int k = 0; k < en; k++) equip.add(new StarterPackDefinition.ItemEntry(buf.readResourceLocation(), buf.readVarInt()));
-                int an = readBoundedCount(buf, "starter_ammo", 16, 1);
+                int an = readCount(buf, "starter_ammo");
                 List<StarterPackDefinition.ItemEntry> ammo = new ArrayList<>(an);
                 for (int k = 0; k < an; k++) ammo.add(new StarterPackDefinition.ItemEntry(buf.readResourceLocation(), buf.readVarInt()));
                 opts.add(new StarterPackDefinition.Option(optId, shipId, nameKey, descKey, enabled, fuel, weapons, equip, ammo));
             }
             list.add(new StarterPackDefinition(id, opts));
+        }
+        return List.copyOf(list);
+    }
+
+    private static List<EngineeringNodeDefinition> decodeEngineeringNodes(RegistryFriendlyByteBuf buf) {
+        int n = readCount(buf, "engineering_nodes");
+        List<EngineeringNodeDefinition> list = new ArrayList<>(n);
+        for (int i = 0; i < n; i++) {
+            ResourceLocation id = buf.readResourceLocation();
+            EngineeringBranch branch = buf.readEnum(EngineeringBranch.class);
+            int slotIndex = buf.readVarInt();
+            String titleKey = readUtf(buf);
+            String descKey = readUtf(buf);
+            int maxLevel = buf.readVarInt();
+            int cn = readCount(buf, "level_costs");
+            List<Integer> costs = new ArrayList<>(cn);
+            for (int j = 0; j < cn; j++) costs.add(buf.readVarInt());
+            int pn = readCount(buf, "prerequisites");
+            List<ResourceLocation> prereqs = new ArrayList<>(pn);
+            for (int j = 0; j < pn; j++) prereqs.add(buf.readResourceLocation());
+            int minTotal = buf.readVarInt();
+            int en = readCount(buf, "effects");
+            Map<String, List<Double>> effects = new LinkedHashMap<>();
+            for (int j = 0; j < en; j++) {
+                String ek = readUtf(buf);
+                int vn = readCount(buf, "effect_values");
+                List<Double> vals = new ArrayList<>(vn);
+                for (int k = 0; k < vn; k++) vals.add(buf.readDouble());
+                effects.put(ek, vals);
+            }
+            list.add(new EngineeringNodeDefinition(id, branch, slotIndex, titleKey, descKey,
+                    maxLevel, costs, prereqs, minTotal, effects));
         }
         return List.copyOf(list);
     }

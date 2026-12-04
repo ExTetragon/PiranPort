@@ -1,5 +1,6 @@
 package com.lex0v0.piranport.domain.equipment;
 
+import com.lex0v0.piranport.domain.NavalTier;
 import com.lex0v0.piranport.domain.combat.LockSensorProfile;
 import com.lex0v0.piranport.domain.ship.ShipType;
 
@@ -50,14 +51,8 @@ public final class EquipmentSurvivalMath {
     public static final int DEFAULT_RECIPE_ALUMINUM_INGOTS = 1;
     public static final double REPAIR_COST_RATIO = 0.50;
     public static final int MIN_REPAIR_FUEL_MB = 50;
-
-    // 预留非航空舰种独占防御机制接口（未来战列/战巡接入额外抗冲击点数）。
-    @FunctionalInterface
-    public interface ShipClassDefenseHook {
-        double bonusArmorPoints(ShipType shipType);
-    }
-
-    public static final ShipClassDefenseHook DEFAULT_CLASS_DEFENSE_HOOK = shipType -> 0.0;
+    public static final int MIN_DISCOUNTED_REPAIR_FUEL_MB = 35;
+    public static final int MAX_ENGINEERING_NODE_LEVEL = 3;
 
     public record RepairCost(int fuelMb, int steelNuggets, int aluminumNuggets) {
         public static final RepairCost ZERO = new RepairCost(0, 0, 0);
@@ -111,45 +106,36 @@ public final class EquipmentSurvivalMath {
 
     // 抗冲击减伤率：P_eff = P * (1 - armorIgnore)，双曲饱和并硬封顶 50%。
     public static double navalMitigation(double armorPoints, float armorIgnore) {
-        if (!Double.isFinite(armorPoints) || armorPoints <= 0.0) return 0.0;
-        double pen = Math.clamp(Float.isFinite(armorIgnore) ? armorIgnore : 0.0F, 0.0F, 1.0F);
-        double effectivePoints = armorPoints * (1.0 - pen);
-        if (effectivePoints <= 0.0) return 0.0;
-        return Math.min(NAVAL_MITIGATION_CAP, effectivePoints / (effectivePoints + NAVAL_MITIGATION_HALF_POINT));
+        if (armorPoints <= 0.0) return 0.0;
+        double effectivePoints = armorPoints * (1.0 - Math.clamp(armorIgnore, 0.0F, 1.0F));
+        return effectivePoints <= 0.0 ? 0.0 : Math.min(NAVAL_MITIGATION_CAP, effectivePoints / (effectivePoints + NAVAL_MITIGATION_HALF_POINT));
     }
 
     // 应用舰装抗冲击减伤：所有非零伤害保底不低于 min(原伤, 1.0F)。
     public static float applyNavalMitigation(float incomingDamage, double armorPoints, float armorIgnore) {
-        if (!Float.isFinite(incomingDamage) || incomingDamage <= 0.0F) return incomingDamage;
+        if (incomingDamage <= 0.0F) return incomingDamage;
         double mitigation = navalMitigation(armorPoints, armorIgnore);
         if (mitigation <= 0.0) return incomingDamage;
-        float reduced = (float) (incomingDamage * (1.0 - mitigation));
-        float floor = Math.min(incomingDamage, NAVAL_MITIGATION_MIN_DAMAGE);
-        return Math.max(floor, reduced);
+        return Math.max(Math.min(incomingDamage, NAVAL_MITIGATION_MIN_DAMAGE), (float) (incomingDamage * (1.0 - mitigation)));
     }
 
     // 快修自动触发血量阈值：缺血 >= 8 或血量 <= 50% 取高者，且必须实际缺血。
     public static boolean shouldAutoQuickRepair(float currentHealth, float maxHealth) {
-        if (!Float.isFinite(currentHealth) || !Float.isFinite(maxHealth) || currentHealth <= 0.0F || maxHealth <= 0.0F) {
-            return false;
-        }
-        if (currentHealth >= maxHealth) return false;
-        float threshold = Math.max(maxHealth - QUICK_REPAIR_HEAL, maxHealth * 0.5F);
-        return currentHealth <= threshold;
+        if (currentHealth <= 0.0F || maxHealth <= 0.0F || currentHealth >= maxHealth) return false;
+        return currentHealth <= Math.max(maxHealth - QUICK_REPAIR_HEAL, maxHealth * 0.5F);
     }
 
     // 变身 10s 整备恢复预算：首次/满血退变身/重生（savedTruncatedBonus < 0）享受完整上限增量，否则严格以截断值封顶，杜绝切态刷血。
     public static float computeTransformRegenBudget(float maxHealthIncrement, float savedTruncatedBonus) {
-        if (!Float.isFinite(maxHealthIncrement) || maxHealthIncrement <= 0.0F) return 0.0F;
-        if (!Float.isFinite(savedTruncatedBonus) || savedTruncatedBonus < 0.0F) return maxHealthIncrement;
-        return Math.min(maxHealthIncrement, Math.max(0.0F, savedTruncatedBonus));
+        if (maxHealthIncrement <= 0.0F) return 0.0F;
+        if (savedTruncatedBonus < 0.0F) return maxHealthIncrement;
+        return Math.min(maxHealthIncrement, savedTruncatedBonus);
     }
 
     // 水面巡航与冲刺速率（含硬上限与超重倍率）。
     public static double cappedWaterSpeed(double rawBaseSpeed, double gearMultiplier, double overweightSpeedMultiplier) {
-        if (!Double.isFinite(rawBaseSpeed) || rawBaseSpeed <= 0.0 || gearMultiplier <= 0.0) return 0.0;
-        double cappedBase = Math.min(WATER_CRUISE_SPEED_CAP_BPS, rawBaseSpeed);
-        double geared = Math.min(WATER_SPRINT_SPEED_CAP_BPS, cappedBase * gearMultiplier);
+        if (rawBaseSpeed <= 0.0 || gearMultiplier <= 0.0) return 0.0;
+        double geared = Math.min(WATER_SPRINT_SPEED_CAP_BPS, Math.min(WATER_CRUISE_SPEED_CAP_BPS, rawBaseSpeed) * gearMultiplier);
         return Math.max(0.0, geared * Math.clamp(overweightSpeedMultiplier, 0.1, 1.0));
     }
 
@@ -193,17 +179,106 @@ public final class EquipmentSurvivalMath {
     // 单件装备维修费用（精确到钢粒/铝粒与 mB 燃油，1 锭 = 9 粒）。
     public static RepairCost computeRepairCost(int damage, int maxDamage, int recipeFuel,
                                                int recipeSteelIngots, int recipeAluminumIngots) {
+        return computeRepairCost(damage, maxDamage, recipeFuel, recipeSteelIngots, recipeAluminumIngots, 0);
+    }
+
+    public static RepairCost computeRepairCost(int damage, int maxDamage, int recipeFuel,
+                                               int recipeSteelIngots, int recipeAluminumIngots,
+                                               int precisionMaintenanceLevel) {
+        int level = Math.clamp(precisionMaintenanceLevel, 0, MAX_ENGINEERING_NODE_LEVEL);
+        return computeRepairCostWithDelta(damage, maxDamage, recipeFuel, recipeSteelIngots, recipeAluminumIngots,
+                -0.10 * level);
+    }
+
+    public static RepairCost computeRepairCostWithDelta(int damage, int maxDamage, int recipeFuel,
+                                                        int recipeSteelIngots, int recipeAluminumIngots,
+                                                        double repairCostDelta) {
         if (damage <= 0 || maxDamage <= 0) return RepairCost.ZERO;
+        double discount = Math.clamp(1.0 + repairCostDelta, 0.10, 10.0);
+        int minFuel = Math.max(MIN_DISCOUNTED_REPAIR_FUEL_MB, (int) Math.ceil(MIN_REPAIR_FUEL_MB * discount));
         double ratio = Math.min(1.0, (double) damage / maxDamage);
         int fuel = recipeFuel > 0
-                ? Math.max(MIN_REPAIR_FUEL_MB, (int) Math.ceil(recipeFuel * ratio * REPAIR_COST_RATIO))
+                ? Math.max(minFuel, (int) Math.ceil(recipeFuel * ratio * REPAIR_COST_RATIO * discount))
                 : 0;
         int steel = recipeSteelIngots > 0
-                ? Math.max(1, (int) Math.ceil(recipeSteelIngots * 9.0 * ratio * REPAIR_COST_RATIO))
+                ? Math.max(1, (int) Math.ceil(recipeSteelIngots * 9.0 * ratio * REPAIR_COST_RATIO * discount))
                 : 0;
         int aluminum = recipeAluminumIngots > 0
-                ? Math.max(1, (int) Math.ceil(recipeAluminumIngots * 9.0 * ratio * REPAIR_COST_RATIO))
+                ? Math.max(1, (int) Math.ceil(recipeAluminumIngots * 9.0 * ratio * REPAIR_COST_RATIO * discount))
                 : 0;
         return new RepairCost(fuel, steel, aluminum);
+    }
+
+    public record SalvageMetalYield(int steelNuggets, int aluminumNuggets) {
+        public static final SalvageMetalYield ZERO = new SalvageMetalYield(0, 0);
+
+        public SalvageMetalYield add(SalvageMetalYield other) {
+            return new SalvageMetalYield(steelNuggets + other.steelNuggets, aluminumNuggets + other.aluminumNuggets);
+        }
+
+        public boolean isZero() {
+            return steelNuggets == 0 && aluminumNuggets == 0;
+        }
+    }
+
+    public static SalvageMetalYield computeSalvageMetal(int damage, int maxDamage,
+            int recipeSteelIngots, int recipeAluminumIngots, int dismantlingLevel) {
+        return computeSalvageMetalWithBonus(damage, maxDamage, recipeSteelIngots, recipeAluminumIngots,
+                0.10 * Math.clamp(dismantlingLevel, 0, MAX_ENGINEERING_NODE_LEVEL));
+    }
+
+    public static SalvageMetalYield computeSalvageMetalWithBonus(int damage, int maxDamage,
+            int recipeSteelIngots, int recipeAluminumIngots, double salvageMetalBonus) {
+        double remaining = maxDamage <= 0 ? 0.0 : (double) (maxDamage - Math.clamp(damage, 0, maxDamage)) / maxDamage;
+        double factor = Math.max(0.0, (0.10 + 0.14 * remaining) * Math.max(0.0, 1.0 + salvageMetalBonus));
+        int steel = recipeSteelIngots > 0 ? (int) Math.floor(recipeSteelIngots * 9.0 * factor) : 0;
+        int aluminum = recipeAluminumIngots > 0 ? (int) Math.floor(recipeAluminumIngots * 9.0 * factor) : 0;
+        return new SalvageMetalYield(steel, aluminum);
+    }
+
+    public record BlueprintDropSpec(int guaranteedCount, double bonusChance) {
+        public double expectedCount() {
+            return guaranteedCount + bonusChance;
+        }
+
+        public int roll(double randomUnit) {
+            return guaranteedCount + (randomUnit >= 0.0 && randomUnit < bonusChance ? 1 : 0);
+        }
+    }
+
+    public static BlueprintDropSpec salvageBlueprintSpec(NavalTier tier, int dismantlingLevel) {
+        int level = Math.clamp(dismantlingLevel, 0, MAX_ENGINEERING_NODE_LEVEL);
+        double bonus = switch (tier) {
+            case T2 -> 0.10 * level;
+            case T3 -> level == 3 ? 0.50 : 0.15 * level;
+            case T4 -> 0.20 * level;
+            default -> 0.0;
+        };
+        return salvageBlueprintSpecWithBonus(tier, bonus);
+    }
+
+    public static BlueprintDropSpec salvageBlueprintSpecWithBonus(NavalTier tier, double tierBonus) {
+        if (tier == null || tier == NavalTier.COMMON_1 || tier == NavalTier.UNCOMMON_2 || tier == NavalTier.T1) {
+            return new BlueprintDropSpec(0, 0.0);
+        }
+        double baseExpected = switch (tier) {
+            case T2 -> 0.30;
+            case T3 -> 0.65;
+            case T4 -> 2.00;
+            default -> 0.0;
+        };
+        double bonus = Double.isFinite(tierBonus) ? Math.max(0.0, tierBonus) : 0.0;
+        long bps = Math.round((baseExpected + bonus) * 10000.0);
+        int guaranteed = (int) (bps / 10000L);
+        double frac = (bps % 10000L) / 10000.0;
+        return new BlueprintDropSpec(guaranteed, frac);
+    }
+
+    public static double expectedSalvageBlueprints(NavalTier tier, int dismantlingLevel) {
+        return salvageBlueprintSpec(tier, dismantlingLevel).expectedCount();
+    }
+
+    public static int rollSalvageBlueprints(NavalTier tier, int dismantlingLevel, double randomUnit) {
+        return salvageBlueprintSpec(tier, dismantlingLevel).roll(randomUnit);
     }
 }

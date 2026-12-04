@@ -1,6 +1,7 @@
 {
   "order": 100,
   "category": "missile_launcher",
+  "tier": "T2",
   "aliases": [
     "MK-10导弹发射器",
     "Mk.10 Missile Launcher",

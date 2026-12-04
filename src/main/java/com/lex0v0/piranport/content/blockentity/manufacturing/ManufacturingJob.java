@@ -18,26 +18,35 @@ public final class ManufacturingJob<R extends ManufacturingRecipe> {
     public final ItemStack blueprint;
     public final List<ItemStack> ammunition;
     public final FluidStack fuel;
+    public final int totalTicks;
     private int elapsed;
 
     public ManufacturingJob(R recipe, ItemStack blueprint, List<ItemStack> ammunition, FluidStack fuel) {
-        this(UUID.randomUUID(), recipe, blueprint, ammunition, fuel, 0);
+        this(UUID.randomUUID(), recipe, blueprint, ammunition, fuel, 0, recipe.ticks());
     }
 
-    private ManufacturingJob(UUID id, R recipe, ItemStack blueprint, List<ItemStack> ammunition, FluidStack fuel, int elapsed) {
+    public ManufacturingJob(R recipe, ItemStack blueprint, List<ItemStack> ammunition, FluidStack fuel, int totalTicks) {
+        this(UUID.randomUUID(), recipe, blueprint, ammunition, fuel, 0, totalTicks);
+    }
+
+    private ManufacturingJob(UUID id, R recipe, ItemStack blueprint, List<ItemStack> ammunition, FluidStack fuel, int elapsed, int totalTicks) {
         this.id = id; this.recipe = recipe; this.blueprint = blueprint.copyWithCount(1);
         this.ammunition = ammunition.stream().map(ItemStack::copy).toList(); this.fuel = fuel.copy();
-        this.elapsed = Math.clamp(elapsed, 0, recipe.ticks());
+        this.totalTicks = Math.max(1, totalTicks);
+        this.elapsed = Math.clamp(elapsed, 0, this.totalTicks);
     }
 
     public int elapsed() { return elapsed; }
-    public void tick() { if (elapsed < recipe.ticks()) elapsed++; }
-    public boolean finished() { return elapsed >= recipe.ticks(); }
+    public int totalTicks() { return totalTicks; }
+    public void tick() { if (elapsed < totalTicks) elapsed++; }
+    public boolean finished() { return elapsed >= totalTicks; }
 
     public CompoundTag save(HolderLookup.Provider registries) {
         CompoundTag tag = new CompoundTag();
         tag.putUUID("Job", id); recipe.writeSnapshot(tag);
-        tag.putInt("Elapsed", elapsed); tag.put("Blueprint", blueprint.saveOptional(registries));
+        tag.putInt("Elapsed", elapsed);
+        if (totalTicks != recipe.ticks()) tag.putInt("TotalTicks", totalTicks);
+        tag.put("Blueprint", blueprint.saveOptional(registries));
         tag.put("Fuel", fuel.saveOptional(registries));
         ListTag spent = new ListTag();
         for (ItemStack stack : ammunition) spent.add(stack.saveOptional(registries));
@@ -50,7 +59,8 @@ public final class ManufacturingJob<R extends ManufacturingRecipe> {
         if (recipe == null) return null;
         List<ItemStack> spent = tag.getList("SpentAmmo", Tag.TAG_COMPOUND).stream()
                 .map(entry -> ItemStack.parseOptional(registries, (CompoundTag) entry)).filter(stack -> !stack.isEmpty()).toList();
+        int totalTicks = tag.contains("TotalTicks", Tag.TAG_INT) ? Math.max(1, tag.getInt("TotalTicks")) : recipe.ticks();
         return new ManufacturingJob<>(tag.getUUID("Job"), recipe, ItemStack.parseOptional(registries, tag.getCompound("Blueprint")),
-                spent, FluidStack.parseOptional(registries, tag.getCompound("Fuel")), tag.getInt("Elapsed"));
+                spent, FluidStack.parseOptional(registries, tag.getCompound("Fuel")), tag.getInt("Elapsed"), totalTicks);
     }
 }

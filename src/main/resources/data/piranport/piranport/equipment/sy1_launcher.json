@@ -1,6 +1,7 @@
 {
   "order": 90,
   "category": "missile_launcher",
+  "tier": "T2",
   "aliases": [
     "上游-1发射器",
     "SY-1 Launcher",

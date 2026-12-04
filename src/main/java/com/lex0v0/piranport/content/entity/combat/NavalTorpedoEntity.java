@@ -256,7 +256,7 @@ public final class NavalTorpedoEntity extends Projectile {
         Vec3 start = position();
         Vec3 vel = getDeltaMovement();
         Vec3 next = start.add(vel);
-        if (!NavalCombatDamage.areSegmentMarginChunksLoaded(serverLevel, start, next, 0.25)) {
+        if (!NavalCombatDamage.isSegmentLoaded(serverLevel, start, next)) {
             discard();
             return;
         }
@@ -276,7 +276,7 @@ public final class NavalTorpedoEntity extends Projectile {
                     || serverLevel.getFluidState(BlockPos.containing(waterHit.getLocation())).is(FluidTags.WATER);
         }
 
-        // 同点碰撞（如含水楼梯/半砖实心面）必须由实心面优先裁定为哑弹；仅当水体交点严格早于实心交点且探针在已加载开阔水体内时才入水。
+        // 同点碰撞（如含水楼梯/半砖实心面）必须由实心面优先裁定为哑弹；仅当水体交点严格早于实心交点且探针在开阔水体内时才入水。
         boolean waterStrictlyBeforeSolid = hitWater && (solidHit.getType() == HitResult.Type.MISS
                 || start.distanceToSqr(waterHit.getLocation()) + 1.0E-6 < start.distanceToSqr(solidHit.getLocation()));
 
@@ -284,10 +284,6 @@ public final class NavalTorpedoEntity extends Projectile {
             Vec3 entryDir = vel.lengthSqr() > 1.0E-7 ? vel.normalize() : new Vec3(0.0, -1.0, 0.0);
             double maxNudge = Math.min(0.08, waterHit.getLocation().distanceTo(next));
             Vec3 nudged = waterHit.getLocation().add(entryDir.scale(maxNudge));
-            if (serverLevel.getChunkSource().getChunkNow(Mth.floor(nudged.x) >> 4, Mth.floor(nudged.z) >> 4) == null) {
-                discard();
-                return;
-            }
             if (isPointInOpenWater(serverLevel, nudged)) {
                 traveledDistance += start.distanceTo(waterHit.getLocation());
                 enterWaterAt(serverLevel, nudged, vel, !enteredWater);
@@ -364,10 +360,6 @@ public final class NavalTorpedoEntity extends Projectile {
         }
 
         Vec3 start = position();
-        if (!NavalCombatDamage.areSegmentMarginChunksLoaded(serverLevel, start, start, 0.25)) {
-            discard();
-            return;
-        }
         // 已离水飞至空中（如冲出瀑布/悬崖边缘）：不再允许直击、近炸或水下引爆，按空抛重力下坠直至再入水或撞陆地哑弹。
         if (!NavalCombatDamage.isWaterAt(serverLevel, start)) {
             entityData.set(DATA_IN_WATER_CRUISE, false);
@@ -434,28 +426,19 @@ public final class NavalTorpedoEntity extends Projectile {
         setDeltaMovement(vel);
 
         Vec3 next = start.add(stepMove);
-        if (!NavalCombatDamage.areSegmentMarginChunksLoaded(serverLevel, start, next, 0.25)) {
+        if (!NavalCombatDamage.isSegmentLoaded(serverLevel, start, next)) {
             discard();
             return;
         }
 
         // 先检测本步内实体直击（统一以碰撞点累计航程 >= 8.0 格解保且目标须在水中）与海底/水下山丘实心碰撞。
         HitResult hit = traceTorpedoImpact(serverLevel, start, stepMove);
-        Vec3 impactEnd = hit.getType() == HitResult.Type.MISS ? next : hit.getLocation();
-        // 同 tick 离水防线：若鱼雷在撞击点之前已脱离水体进入干空（非紧贴水侧岸壁），剩余段转入空抛/哑弹逻辑，绝不按水下弹炸陆地或干地生物。
-        Vec3 waterExit = findDryAirPointBefore(serverLevel, start, impactEnd, hit.getType() == HitResult.Type.BLOCK ? 0.08 : 0.0);
-        if (waterExit != null) {
-            traveledDistance += start.distanceTo(waterExit);
-            setPos(waterExit.x, waterExit.y, waterExit.z);
-            entityData.set(DATA_IN_WATER_CRUISE, false);
-            HitResult drySolid = serverLevel.clip(new ClipContext(
-                    waterExit, next, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this));
-            if (drySolid.getType() != HitResult.Type.MISS) {
-                triggerLandDud(serverLevel, drySolid.getLocation());
-                return;
-            }
-            traveledDistance += waterExit.distanceTo(next);
+        // 终点离水判定：冲出瀑布/悬崖边缘进入干空时转入空抛下坠；撞水侧岸壁仍按水下引爆。
+        if (hit.getType() == HitResult.Type.MISS && !NavalCombatDamage.isWaterAt(serverLevel, next)
+                && !serverLevel.getBlockState(BlockPos.containing(next)).blocksMotion()) {
+            traveledDistance += stepMove.length();
             setPos(next.x, next.y, next.z);
+            entityData.set(DATA_IN_WATER_CRUISE, false);
             setDeltaMovement(vel.x, vel.y - airGravity, vel.z);
             updateRotation();
             return;
@@ -494,25 +477,6 @@ public final class NavalTorpedoEntity extends Projectile {
         if (remainingWaterTicks <= 0) {
             discard();
         }
-    }
-
-    // 沿单 tick 扫掠线段查找是否在到达撞击点前已离开水体进入干空（blockStopMargin 保留从水侧直接撞岸壁的水下引爆）。
-    private static @Nullable Vec3 findDryAirPointBefore(ServerLevel level, Vec3 start, Vec3 end, double blockStopMargin) {
-        double total = start.distanceTo(end);
-        double checkDist = total - blockStopMargin;
-        if (checkDist <= 0.05) return null;
-        int steps = Math.max(4, Mth.ceil(checkDist / 0.12));
-        for (int i = 1; i <= steps; i++) {
-            double t = (checkDist * i) / (steps * total);
-            Vec3 sample = start.lerp(end, t);
-            if (!NavalCombatDamage.isWaterAt(level, sample)) {
-                BlockPos bp = BlockPos.containing(sample);
-                if (!level.getBlockState(bp).blocksMotion()) {
-                    return sample;
-                }
-            }
-        }
-        return null;
     }
 
     // 鱼雷扫掠碰撞：实心地形随时裁定；实体直击仅在真实交点累计航程 >= 8.0 格且目标处于水中/水线接触时生效。
@@ -593,7 +557,7 @@ public final class NavalTorpedoEntity extends Projectile {
             return null;
         }
         Vec3 center = living.getBoundingBox().getCenter();
-        if (!NavalCombatDamage.areSegmentMarginChunksLoaded(serverLevel, pos, center, 0.25)
+        if (!NavalCombatDamage.isSegmentLoaded(serverLevel, pos, center)
                 || !hasClearSolidLine(serverLevel, pos, center)) {
             lostTargetLosTicks++;
             if (lostTargetLosTicks > LOST_LOS_GRACE_TICKS) {
@@ -624,7 +588,7 @@ public final class NavalTorpedoEntity extends Projectile {
                     TorpedoBallisticsMath.GUIDED_SEARCH_HALF_ANGLE_DEG)) {
                 continue;
             }
-            if (!NavalCombatDamage.areSegmentMarginChunksLoaded(serverLevel, pos, center, 0.25)) continue;
+            if (!NavalCombatDamage.isSegmentLoaded(serverLevel, pos, center)) continue;
             if (!hasClearSolidLine(serverLevel, pos, center)) continue;
             best = cand;
             bestDistSqr = d2;
@@ -649,7 +613,6 @@ public final class NavalTorpedoEntity extends Projectile {
             double dist = NavalCombatDamage.distanceToHitbox(cand, pos);
             if (dist > bestDist) continue;
             Vec3 center = cand.getBoundingBox().getCenter();
-            if (!NavalCombatDamage.areSegmentMarginChunksLoaded(serverLevel, pos, center, 0.25)) continue;
             if (!hasClearSolidLine(serverLevel, pos, center)) continue;
             best = cand;
             bestDist = dist;
@@ -735,58 +698,11 @@ public final class NavalTorpedoEntity extends Projectile {
     }
 
     @Override
-    protected void addAdditionalSaveData(CompoundTag tag) {
-        super.addAdditionalSaveData(tag);
-        tag.putByte("TorpedoType", (byte) torpedoType.ordinal());
-        tag.putFloat("BaseDamage", baseDamage);
-        tag.putFloat("WaterSpeed", waterSpeed);
-        tag.putFloat("AirGravity", airGravity);
-        tag.putInt("RemainingWaterTicks", remainingWaterTicks);
-        tag.putInt("AirTicks", airTicks);
-        tag.putBoolean("EnteredWater", enteredWater);
-        tag.putBoolean("LaunchedUnderwater", launchedUnderwater);
-        tag.putBoolean("LevelSurfaceCruise", levelSurfaceCruise);
-        tag.putBoolean("AllowUnlockedAcquire", allowUnlockedAcquire);
-        tag.putBoolean("HomingDisabled", homingDisabled);
-        tag.putDouble("TraveledDistance", traveledDistance);
-        tag.putDouble("RemainingTurnBudgetDeg", remainingTurnBudgetDeg);
-        tag.putInt("LostTargetLosTicks", lostTargetLosTicks);
-        if (lockedTargetUuid != null) {
-            tag.putUUID("LockedTargetUuid", lockedTargetUuid);
-        }
-        if (authorizedDummyUuid != null) {
-            tag.putUUID("AuthorizedDummyUuid", authorizedDummyUuid);
-        }
-        tag.putBoolean("LockedWasExplicit", lockedWasExplicit);
-        tag.putBoolean("Detonated", detonated);
-        tag.putBoolean("Hostile", hostile);
-    }
+    public boolean shouldBeSaved() { return false; }
 
     @Override
-    protected void readAdditionalSaveData(CompoundTag tag) {
-        super.readAdditionalSaveData(tag);
-        torpedoType = TorpedoType.fromOrdinal(tag.getByte("TorpedoType"));
-        if (tag.contains("BaseDamage")) baseDamage = Math.max(0.0F, tag.getFloat("BaseDamage"));
-        if (tag.contains("WaterSpeed")) waterSpeed = Math.max(0.1F, tag.getFloat("WaterSpeed"));
-        if (tag.contains("AirGravity")) airGravity = Math.max(0.005F, tag.getFloat("AirGravity"));
-        if (tag.contains("RemainingWaterTicks")) remainingWaterTicks = Math.max(0, tag.getInt("RemainingWaterTicks"));
-        airTicks = Math.max(0, tag.getInt("AirTicks"));
-        enteredWater = tag.getBoolean("EnteredWater");
-        launchedUnderwater = tag.getBoolean("LaunchedUnderwater");
-        levelSurfaceCruise = tag.getBoolean("LevelSurfaceCruise");
-        allowUnlockedAcquire = tag.getBoolean("AllowUnlockedAcquire");
-        homingDisabled = tag.getBoolean("HomingDisabled");
-        traveledDistance = Math.max(0.0, tag.getDouble("TraveledDistance"));
-        remainingTurnBudgetDeg = tag.contains("RemainingTurnBudgetDeg")
-                ? Math.clamp(tag.getDouble("RemainingTurnBudgetDeg"), 0.0, TorpedoBallisticsMath.MAX_CUMULATIVE_TURN_DEG)
-                : TorpedoBallisticsMath.MAX_CUMULATIVE_TURN_DEG;
-        lostTargetLosTicks = Math.max(0, tag.getInt("LostTargetLosTicks"));
-        lockedTargetUuid = tag.hasUUID("LockedTargetUuid") ? tag.getUUID("LockedTargetUuid") : null;
-        authorizedDummyUuid = tag.hasUUID("AuthorizedDummyUuid") ? tag.getUUID("AuthorizedDummyUuid") : null;
-        lockedWasExplicit = tag.getBoolean("LockedWasExplicit");
-        detonated = tag.getBoolean("Detonated");
-        hostile = tag.getBoolean("Hostile");
-        entityData.set(DATA_GUIDED, torpedoType.isGuided());
-        entityData.set(DATA_IN_WATER_CRUISE, enteredWater);
-    }
+    protected void addAdditionalSaveData(CompoundTag tag) {}
+
+    @Override
+    protected void readAdditionalSaveData(CompoundTag tag) {}
 }

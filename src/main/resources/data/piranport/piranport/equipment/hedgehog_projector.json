@@ -1,6 +1,7 @@
 {
   "order": 80,
   "category": "depth_charge_projector",
+  "tier": "T2",
   "aliases": [
     "刺猬弹深弹投射器",
     "Hedgehog Projector",

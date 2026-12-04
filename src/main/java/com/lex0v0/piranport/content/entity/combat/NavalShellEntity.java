@@ -48,6 +48,10 @@ public final class NavalShellEntity extends Projectile {
     private boolean weaponsFree;
     private boolean allowTerrainDestruction = true;
 
+    public float aaProximityRadius() {
+        return aaProximityRadius;
+    }
+
     public void setWeaponsFree(boolean weaponsFree) {
         this.weaponsFree = weaponsFree;
     }
@@ -82,7 +86,10 @@ public final class NavalShellEntity extends Projectile {
         shell.baseDamage = spec.baseDamage();
         shell.heSplashRadius = spec.heSplashRadius();
         shell.apArmorIgnore = spec.apArmorIgnore();
-        shell.aaProximityRadius = spec.aaProximityRadius();
+        double aaRadiusBonus = shooter instanceof net.minecraft.world.entity.player.Player p
+                ? com.lex0v0.piranport.rigging.npc.EngineeringAttributeApplier.bonusesFor(p).effectValue("aa_proximity_radius")
+                : 0.0;
+        shell.aaProximityRadius = (float) (spec.aaProximityRadius() * (1.0 + Math.max(0.0, aaRadiusBonus)));
         shell.secondaryAutoFire = spec.isSecondary();
         shell.weaponsFree = !spec.isSecondary() && shooter instanceof net.minecraft.world.entity.player.Player p
                 && com.lex0v0.piranport.rigging.PlayerRiggingRules.isWeaponsFreeMode(p);
@@ -405,37 +412,11 @@ public final class NavalShellEntity extends Projectile {
     }
 
     @Override
-    protected void addAdditionalSaveData(CompoundTag tag) {
-        super.addAdditionalSaveData(tag);
-        tag.putByte("ShellType", (byte) shellType().ordinal());
-        tag.putFloat("Gravity", gravityValue());
-        tag.putFloat("VisualScale", visualScale());
-        tag.putBoolean("Hostile", isHostile());
-        tag.putBoolean("AllowTerrainDestruction", allowTerrainDestruction);
-        tag.putFloat("BaseDamage", baseDamage);
-        tag.putFloat("HeSplashRadius", heSplashRadius);
-        tag.putFloat("ApArmorIgnore", apArmorIgnore);
-        tag.putFloat("AaProximityRadius", aaProximityRadius);
-        tag.putBoolean("SecondaryAutoFire", secondaryAutoFire);
-        tag.putInt("UnderwaterTicks", underwaterTicks);
-        tag.putBoolean("Detonated", detonated);
-    }
+    public boolean shouldBeSaved() { return false; }
 
     @Override
-    protected void readAdditionalSaveData(CompoundTag tag) {
-        super.readAdditionalSaveData(tag);
-        setShellType(ShellType.fromOrdinal(tag.getByte("ShellType")));
-        setGravityValue(tag.getFloat("Gravity"));
-        if (tag.contains("VisualScale")) setVisualScale(tag.getFloat("VisualScale"));
-        boolean hostile = tag.getBoolean("Hostile");
-        setHostile(hostile);
-        allowTerrainDestruction = !hostile && (!tag.contains("AllowTerrainDestruction") || tag.getBoolean("AllowTerrainDestruction"));
-        if (tag.contains("BaseDamage")) baseDamage = Math.max(0.0F, tag.getFloat("BaseDamage"));
-        if (tag.contains("HeSplashRadius")) heSplashRadius = Math.max(0.5F, tag.getFloat("HeSplashRadius"));
-        if (tag.contains("ApArmorIgnore")) apArmorIgnore = Math.clamp(tag.getFloat("ApArmorIgnore"), 0.0F, 1.0F);
-        if (tag.contains("AaProximityRadius")) aaProximityRadius = Math.max(0.5F, tag.getFloat("AaProximityRadius"));
-        secondaryAutoFire = tag.getBoolean("SecondaryAutoFire");
-        underwaterTicks = Math.max(0, tag.getInt("UnderwaterTicks"));
-        detonated = tag.getBoolean("Detonated");
-    }
+    protected void addAdditionalSaveData(CompoundTag tag) {}
+
+    @Override
+    protected void readAdditionalSaveData(CompoundTag tag) {}
 }

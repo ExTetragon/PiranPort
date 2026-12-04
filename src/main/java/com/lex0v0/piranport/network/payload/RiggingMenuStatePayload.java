@@ -15,7 +15,6 @@ import net.minecraft.resources.ResourceLocation;
 public record RiggingMenuStatePayload(
         int containerId,
         int coreRevision,
-        boolean awaitingCoreAck,
         byte activeTab,
         boolean canReplaceOrExtractCore,
         byte regionWritableMask,
@@ -34,10 +33,10 @@ public record RiggingMenuStatePayload(
         aircraftRefuelReserveMb = Math.max(0, aircraftRefuelReserveMb);
     }
 
-    public RiggingMenuStatePayload(int containerId, int coreRevision, boolean awaitingCoreAck, byte activeTab,
+    public RiggingMenuStatePayload(int containerId, int coreRevision, byte activeTab,
                                    boolean canReplaceOrExtractCore, byte regionWritableMask, boolean canDrainFuel,
                                    PlayerRiggingSummary.SelfSummary summary) {
-        this(containerId, coreRevision, awaitingCoreAck, activeTab, canReplaceOrExtractCore, regionWritableMask,
+        this(containerId, coreRevision, activeTab, canReplaceOrExtractCore, regionWritableMask,
                 canDrainFuel, summary, ZERO_WARMUPS, 100, 80, 0);
     }
 
@@ -55,7 +54,6 @@ public record RiggingMenuStatePayload(
         if (other == null) return false;
         if (containerId != other.containerId
                 || coreRevision != other.coreRevision
-                || awaitingCoreAck != other.awaitingCoreAck
                 || activeTab != other.activeTab
                 || canReplaceOrExtractCore != other.canReplaceOrExtractCore
                 || regionWritableMask != other.regionWritableMask
@@ -87,17 +85,6 @@ public record RiggingMenuStatePayload(
 
     private static List<Long> normalizeWarmups(List<Long> input) {
         if (input == null || input.isEmpty() || input == ZERO_WARMUPS) return ZERO_WARMUPS;
-        if (input.size() == PlayerRiggingData.TOTAL_WARMUP_SLOTS) {
-            boolean allClean = true;
-            for (int i = 0; i < PlayerRiggingData.TOTAL_WARMUP_SLOTS; i++) {
-                Long v = input.get(i);
-                if (v == null || v < 0L) {
-                    allClean = false;
-                    break;
-                }
-            }
-            if (allClean) return List.copyOf(input);
-        }
         List<Long> list = new ArrayList<>(PlayerRiggingData.TOTAL_WARMUP_SLOTS);
         for (int i = 0; i < PlayerRiggingData.TOTAL_WARMUP_SLOTS; i++) {
             Long v = i < input.size() ? input.get(i) : 0L;
@@ -114,7 +101,6 @@ public record RiggingMenuStatePayload(
         public RiggingMenuStatePayload decode(RegistryFriendlyByteBuf buf) {
             int containerId = buf.readVarInt();
             int coreRevision = buf.readVarInt();
-            boolean awaitingAck = buf.readBoolean();
             byte activeTab = buf.readByte();
             boolean canModifyCore = buf.readBoolean();
             byte regionMask = buf.readByte();
@@ -127,7 +113,7 @@ public record RiggingMenuStatePayload(
             int minFuel = buf.readVarInt();
             int warmupTicks = buf.readVarInt();
             int reserveMb = buf.readVarInt();
-            return new RiggingMenuStatePayload(containerId, coreRevision, awaitingAck, activeTab,
+            return new RiggingMenuStatePayload(containerId, coreRevision, activeTab,
                     canModifyCore, regionMask, canDrain, summary, warmups, minFuel, warmupTicks, reserveMb);
         }
 
@@ -135,7 +121,6 @@ public record RiggingMenuStatePayload(
         public void encode(RegistryFriendlyByteBuf buf, RiggingMenuStatePayload payload) {
             buf.writeVarInt(payload.containerId);
             buf.writeVarInt(payload.coreRevision);
-            buf.writeBoolean(payload.awaitingCoreAck);
             buf.writeByte(payload.activeTab);
             buf.writeBoolean(payload.canReplaceOrExtractCore);
             buf.writeByte(payload.regionWritableMask);

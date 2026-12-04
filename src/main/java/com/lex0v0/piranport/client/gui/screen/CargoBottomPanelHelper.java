@@ -39,75 +39,18 @@ final class CargoBottomPanelHelper {
 
     private final Geometry geo;
     private final CargoScrollbarDrag scrollbar = new CargoScrollbarDrag();
-    private boolean dragGestureActive;
-    private int dragGestureLayoutKey = Integer.MIN_VALUE;
-    private boolean swallowNextRelease;
 
     CargoBottomPanelHelper(Geometry geo) {
         this.geo = geo;
     }
 
-    Geometry geometry() {
-        return geo;
-    }
+    boolean isDraggingScrollbar() { return scrollbar.isDragging(); }
 
-    boolean isDraggingScrollbar() {
-        return scrollbar.isDragging();
-    }
-
-    boolean isSwallowNextRelease() {
-        return swallowNextRelease;
-    }
-
-    void clearSwallowNextRelease() {
-        swallowNextRelease = false;
-    }
-
-    void setSwallowNextRelease() {
-        swallowNextRelease = true;
-    }
-
-    boolean isDragGestureActive() {
-        return dragGestureActive;
-    }
-
-    int dragGestureLayoutKey() {
-        return dragGestureLayoutKey;
-    }
-
-    void markDragGesture(int layoutKey) {
-        this.dragGestureActive = true;
-        this.dragGestureLayoutKey = layoutKey;
-    }
-
-    void clearDragGestureTracking() {
-        this.dragGestureActive = false;
-        this.dragGestureLayoutKey = Integer.MIN_VALUE;
-    }
-
-    boolean blockButtonWhileDragging(int button) {
-        return scrollbar.blockButtonWhileDragging(button);
-    }
-
-    boolean isButtonBlocked(int button) {
-        return scrollbar.isButtonBlocked(button);
-    }
-
-    boolean consumeBlockedButtonRelease(int button) {
-        return scrollbar.consumeBlockedButtonRelease(button);
-    }
-
-    boolean cancelScrollbar() {
-        return scrollbar.cancel();
-    }
-
-    boolean cancelScrollbarIfInvalid(CargoBridgeHost host) {
+    void cancelScrollbarIfInvalid(CargoBridgeHost host) {
         ShipCargoMenuBridge bridge = host.cargoBridge();
-        if (scrollbar.cancelIfContextInvalid(bridge.cargoViewActive(), bridge.maxRowOffset(), host.observedCoreGeneration())) {
-            swallowNextRelease = true;
-            return true;
+        if (scrollbar.isDragging() && (!bridge.cargoViewActive() || bridge.maxRowOffset() <= 0)) {
+            scrollbar.cancel();
         }
-        return false;
     }
 
     void render(GuiGraphics g, Font font, int leftPos, int topPos, int mouseX, int mouseY,
@@ -160,12 +103,11 @@ final class CargoBottomPanelHelper {
     // 处理 [物品栏|舰仓] 切换点击与右侧 5px 滚动条按下；返回 true 表示已消费点击。
     boolean handleMouseClicked(double scaledX, double scaledY, int button, int leftPos, int topPos,
                                CargoBridgeHost host, Runnable onBeforeSwitchToCargo,
-                               Runnable cancelItemDrag, Runnable cancelAllDrag,
                                BiConsumer<Integer, CompoundTag> sendAction) {
         if (button != 0) return false;
         if (inside(scaledX, scaledY, leftPos + geo.toggleX, topPos + geo.toggleY, TOGGLE_HALF_W, TOGGLE_H)) {
             if (host.cargoBridge().cargoViewActive()) {
-                cancelAllDrag.run();
+                scrollbar.cancel();
                 sendCargoView(false, sendAction);
                 playClickSound();
             }
@@ -174,7 +116,7 @@ final class CargoBottomPanelHelper {
         if (inside(scaledX, scaledY, leftPos + geo.toggleX + TOGGLE_HALF_W, topPos + geo.toggleY, TOGGLE_HALF_W, TOGGLE_H)) {
             if (host.cargoBridge().canUseCargoView() && !host.cargoBridge().cargoViewActive()) {
                 if (onBeforeSwitchToCargo != null) onBeforeSwitchToCargo.run();
-                cancelAllDrag.run();
+                scrollbar.cancel();
                 sendCargoView(true, sendAction);
                 playClickSound();
             }
@@ -183,9 +125,8 @@ final class CargoBottomPanelHelper {
         ShipCargoMenuBridge bridge = host.cargoBridge();
         if (bridge.cargoViewActive() && bridge.maxRowOffset() > 0
                 && inside(scaledX, scaledY, leftPos + geo.scrollbarX - 1, topPos + geo.gridY, 7, CargoScrollbarDrag.TRACK_HEIGHT)) {
-            cancelItemDrag.run();
             int next = scrollbar.beginPress(scaledY - (topPos + geo.gridY), bridge.rowOffset(),
-                    bridge.cargoCapacity(), bridge.maxRowOffset(), host.observedCoreGeneration());
+                    bridge.cargoCapacity(), bridge.maxRowOffset());
             if (next >= 0) {
                 sendCargoRow(next, sendAction);
                 playClickSound();
@@ -196,16 +137,12 @@ final class CargoBottomPanelHelper {
     }
 
     boolean handleMouseDragged(double scaledY, int button, int topPos, CargoBridgeHost host,
-                               Runnable cancelItemDrag, BiConsumer<Integer, CompoundTag> sendAction) {
+                               BiConsumer<Integer, CompoundTag> sendAction) {
         if (!scrollbar.isDragging()) return false;
         if (button == 0) {
             ShipCargoMenuBridge bridge = host.cargoBridge();
-            if (cancelScrollbarIfInvalid(host)) {
-                return true;
-            }
             int next = scrollbar.dragTo(scaledY - (topPos + geo.gridY), bridge.cargoCapacity(), bridge.maxRowOffset());
             if (next >= 0) {
-                cancelItemDrag.run();
                 sendCargoRow(next, sendAction);
             }
         }
@@ -213,31 +150,24 @@ final class CargoBottomPanelHelper {
     }
 
     boolean handleMouseReleased(double scaledY, int button, int topPos, CargoBridgeHost host,
-                                Runnable cancelItemDrag, BiConsumer<Integer, CompoundTag> sendAction) {
-        if (scrollbar.consumeBlockedButtonRelease(button)) return true;
+                                BiConsumer<Integer, CompoundTag> sendAction) {
         if (!scrollbar.isDragging()) return false;
         if (button != 0) return true;
         ShipCargoMenuBridge bridge = host.cargoBridge();
-        if (scrollbar.cancelIfContextInvalid(bridge.cargoViewActive(), bridge.maxRowOffset(), host.observedCoreGeneration())) {
-            return true;
-        }
         int finalRow = scrollbar.finish(scaledY - (topPos + geo.gridY), bridge.cargoCapacity(), bridge.maxRowOffset());
         if (finalRow >= 0) {
-            cancelItemDrag.run();
             sendCargoRow(finalRow, sendAction);
         }
         return true;
     }
 
     boolean handleMouseScrolled(double scaledX, double scaledY, double vertical, int leftPos, int topPos,
-                                CargoBridgeHost host, Runnable cancelItemDrag,
-                                BiConsumer<Integer, CompoundTag> sendAction) {
+                                CargoBridgeHost host, BiConsumer<Integer, CompoundTag> sendAction) {
         ShipCargoMenuBridge bridge = host.cargoBridge();
         if (bridge.cargoViewActive() && bridge.maxRowOffset() > 0
                 && inside(scaledX, scaledY, leftPos + geo.gridX, topPos + geo.gridY, geo.scrollAreaW, CargoScrollbarDrag.TRACK_HEIGHT)) {
             int next = Math.clamp(bridge.rowOffset() + (vertical < 0 ? 1 : -1), 0, bridge.maxRowOffset());
             if (next != bridge.rowOffset()) {
-                cancelItemDrag.run();
                 sendCargoRow(next, sendAction);
                 playClickSound();
             }

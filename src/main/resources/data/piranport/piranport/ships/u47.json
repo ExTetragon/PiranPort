@@ -1,6 +1,7 @@
 {
   "order": 100,
   "ship_type": "submarine",
+  "tier": "T2",
   "nationality": "g",
   "aliases": [
     "U-47"

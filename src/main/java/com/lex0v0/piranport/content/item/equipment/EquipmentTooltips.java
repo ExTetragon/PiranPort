@@ -18,6 +18,12 @@ public final class EquipmentTooltips {
         var result = new ArrayList<Component>();
         if (!(stack.getItem() instanceof EquipmentItem item)) return result;
         var definition = EquipmentRules.definition(stack);
+        if (definition.isPresent()) {
+            var tier = definition.get().tier();
+            result.add(Component.literal(tier.starString() + " ")
+                    .append(Component.translatable(tier.translationKey()))
+                    .withStyle(style -> style.withColor(tier.colorRgb())));
+        }
         result.add(line("classification", definition.map(ClassificationText::equipment).orElseGet(() -> ClassificationText.equipment(item.category()))));
         if (definition.isEmpty()) return result;
         var value = definition.get();

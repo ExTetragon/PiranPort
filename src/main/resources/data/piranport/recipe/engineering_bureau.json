@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "RAR",
+    "SWS",
+    "SSS"
+  ],
+  "key": {
+    "R": { "item": "minecraft:redstone" },
+    "A": { "item": "piranport:aluminum_ingot" },
+    "S": { "item": "piranport:steel_ingot" },
+    "W": { "item": "minecraft:crafting_table" }
+  },
+  "result": {
+    "id": "piranport:engineering_bureau",
+    "count": 1
+  }
+}

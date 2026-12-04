@@ -1,6 +1,7 @@
 {
   "order": 190,
   "category": "radar",
+  "tier": "T2",
   "aliases": [
     "先进型雷达",
     "Advanced Radar",

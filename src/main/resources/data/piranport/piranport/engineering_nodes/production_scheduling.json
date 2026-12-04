@@ -1,0 +1,13 @@
+{
+  "branch": "port_logistics",
+  "slot_index": 0,
+  "title_key": "engineering.piranport.node.production_scheduling",
+  "desc_key": "engineering.piranport.node.production_scheduling.desc",
+  "max_level": 3,
+  "level_costs": [1, 2, 3],
+  "prerequisites": [],
+  "min_branch_total_level": 0,
+  "effects": {
+    "production_ticks": [-0.10, -0.20, -0.30]
+  }
+}

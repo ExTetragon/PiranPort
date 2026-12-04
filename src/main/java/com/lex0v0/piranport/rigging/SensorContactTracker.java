@@ -74,7 +74,6 @@ public final class SensorContactTracker {
         long lastAuxScanTick = Long.MIN_VALUE;
         long lastBvrSyncTick = Long.MIN_VALUE;
         long lastSyncTick = Long.MIN_VALUE;
-        long lastWearTick = Long.MIN_VALUE;
         int roundRobinCursor;
         int lastRadarCount = -1;
         int lastSonarCount = -1;
@@ -83,8 +82,7 @@ public final class SensorContactTracker {
         final Map<UUID, VerifiedEntry> verified = new HashMap<>();
         final Map<UUID, VerifiedEntry> auxVerified = new HashMap<>();
         List<PassiveContact> cachedContacts = List.of();
-        @Nullable BvrLockSnapshot lastBvrLock;
-        @Nullable BvrLockSnapshot publishedBvrLock;
+        @Nullable BvrLockSnapshot bvrLock;
         long publishedBvrTick = 0L;
         @Nullable RiggingSensorSnapshotPayload lastSentPayload;
     }
@@ -95,21 +93,13 @@ public final class SensorContactTracker {
         return visibilityPolicy;
     }
 
-    public static void setVisibilityPolicy(@Nullable SensorContactVisibilityPolicy policy) {
-        visibilityPolicy = policy == null ? SensorContactVisibilityPolicy.SELF_ONLY : policy;
-    }
-
     public static boolean canObserveContact(UUID viewerId, UUID detectorId, int targetEntityId) {
         return visibilityPolicy.canObserveContact(viewerId, detectorId, targetEntityId);
     }
 
-    // 精确 2D 区块网格 DDA 非加载预检：确保射线经过的每个区块（含斜穿区块角）均已实际加载为 LevelChunk，绝不触发补加载。
+    // 精确 2D 区块网格 DDA 非加载预检：复用 NavalCombatDamage 统一入口，绝不触发补加载。
     public static boolean isSegmentChunksLoaded(ServerLevel level, Vec3 start, Vec3 end) {
-        if (level == null || start == null || end == null) return false;
-        var source = level.getChunkSource();
-        return ZoomBallisticsMath.allTraversedChunksMatch(
-                start.x, start.z, end.x, end.z,
-                (cx, cz) -> source.getChunkNow(cx, cz) != null);
+        return level != null && start != null && end != null && NavalCombatDamage.isSegmentLoaded(level, start, end);
     }
 
     // 穿水不穿实心墙：雷达与声呐被动接触均绝不穿透实心方块，水体对声呐完全透明。
@@ -153,15 +143,14 @@ public final class SensorContactTracker {
             state.lastAuxScanTick = Long.MIN_VALUE;
             state.lastBvrSyncTick = Long.MIN_VALUE;
             state.lastSyncTick = Long.MIN_VALUE;
-            state.lastBvrLock = null;
-            state.publishedBvrLock = null;
+            state.bvrLock = null;
             state.publishedBvrTick = 0L;
         }
 
         RiggingStatsSnapshot stats = data.effectiveSnapshot(now);
         int radars = stats.activeRadarCount();
         int sonars = stats.activeSonarCount();
-        LockSensorProfile sensor = stats.sensorProfile();
+        LockSensorProfile sensor = PlayerRiggingCombatController.sensorProfile(player);
         boolean sensorChanged = radars != state.lastRadarCount || sonars != state.lastSonarCount;
         state.lastRadarCount = radars;
         state.lastSonarCount = sonars;
@@ -207,7 +196,7 @@ public final class SensorContactTracker {
                 : !state.verified.isEmpty();
 
         // BVR 锁定快照：仅结构变更（换锁/状态变化/清零）即时下发，同目标坐标移动严格遵守 5 tick 限频。
-        BvrLockSnapshot prevBvr = state.lastBvrLock;
+        BvrLockSnapshot prevBvr = state.bvrLock;
         UUID currentLockUuid = data.fireControlActive() && data.lockState().hasLock()
                 ? data.lockState().targetUuid() : null;
         LockStatus currentLockStatus = data.fireControlActive() && data.lockState().hasLock()
@@ -229,23 +218,17 @@ public final class SensorContactTracker {
         boolean bvrStructuralChange = isBvrStructuralChange(prevBvr, nextBvr);
         state.lastLockedTargetUuid = currentLockUuid;
         state.lastLockStatus = currentLockStatus;
-        state.lastBvrLock = nextBvr;
 
-        // 去重传感器磨损结算（每游戏刻至多执行一次，绝不因同刻锁切换二次计耗）：
-        // 1) 雷达仅在火控有效锁定时累计 400t；
-        // 2) 声呐在存在有效水下接触 OR 有效水下火控锁定时每 tick 至多 +1（空扫零耗、同刻绝不双倍）。
-        if (state.lastWearTick != now) {
-            state.lastWearTick = now;
-            boolean radarLockActive = data.fireControlActive() && data.lockState().lineOfSightValid();
-            boolean lockedTargetUnderwater = false;
-            if (radarLockActive && currentLockUuid != null) {
-                Entity locked = level.getEntity(currentLockUuid);
-                lockedTargetUnderwater = locked instanceof LivingEntity living && living.isAlive() && isUnderwaterTarget(living);
-            }
-            boolean hasUnderwaterPassive = sonars > 0 && hasValidUnderwaterContact(state, now);
-            boolean sonarWorking = sonars > 0 && (hasUnderwaterPassive || lockedTargetUnderwater);
-            PlayerRiggingSurvivalController.tickSensorWearDeduplicated(player, data, radarLockActive, sonarWorking, now);
+        // 去重传感器磨损结算：雷达仅火控有效锁定时累计 400t；声呐存在有效水下接触或水下锁定时每 tick 至多 +1。
+        boolean radarLockActive = data.fireControlActive() && data.lockState().lineOfSightValid();
+        boolean lockedTargetUnderwater = false;
+        if (radarLockActive && currentLockUuid != null) {
+            Entity locked = level.getEntity(currentLockUuid);
+            lockedTargetUnderwater = locked instanceof LivingEntity living && living.isAlive() && isUnderwaterTarget(living);
         }
+        boolean hasUnderwaterPassive = sonars > 0 && hasValidUnderwaterContact(state, now);
+        boolean sonarWorking = sonars > 0 && (hasUnderwaterPassive || lockedTargetUnderwater);
+        PlayerRiggingSurvivalController.tickSensorWearDeduplicated(player, data, radarLockActive, sonarWorking, now);
 
         DetectionAlertState prevSelfAlert = LAST_SENT_ALERTS.getOrDefault(playerId, DetectionAlertState.NONE);
         DetectionAlertState selfAlert = (dueScan || sensorChanged || state.lastSyncTick == Long.MIN_VALUE)
@@ -255,7 +238,7 @@ public final class SensorContactTracker {
 
         boolean bvrHeartbeatDue = nextBvr != null && bvrHeartbeatIntervalDue;
         if (bvrStructuralChange || bvrHeartbeatDue) {
-            state.publishedBvrLock = nextBvr;
+            state.bvrLock = nextBvr;
             state.publishedBvrTick = nextBvr != null ? now : 0L;
             state.lastBvrSyncTick = now;
         }
@@ -263,9 +246,9 @@ public final class SensorContactTracker {
                 || bvrHeartbeatDue || state.lastSyncTick == Long.MIN_VALUE) {
             state.lastSyncTick = now;
             LAST_SENT_ALERTS.put(playerId, selfAlert);
-            // 严格发送已发布 BVR 样本与其发布刻：被动接触或件数变化附带旧 publishedBvrLock 时不推进 publishedBvrTick，绝不绕过 5t 限频或续命客户端 TTL。
+            // 严格发送已发布 BVR 样本与其发布刻：被动接触或件数变化附带旧 bvrLock 时不推进 publishedBvrTick，绝不绕过 5t 限频或续命客户端 TTL。
             RiggingSensorSnapshotPayload payload = new RiggingSensorSnapshotPayload(
-                    state.publishedBvrTick, radars, sonars, selfAlert, state.publishedBvrLock, state.cachedContacts);
+                    state.publishedBvrTick, radars, sonars, selfAlert, state.bvrLock, state.cachedContacts);
             state.lastSentPayload = payload;
             PlayerRiggingNetworking.syncSensorSnapshot(player, payload);
         }
@@ -324,8 +307,7 @@ public final class SensorContactTracker {
         state.lastLockStatus = currentLockStatus;
 
         BvrLockSnapshot nextBvr = buildBvrLockSnapshot(player, data, level);
-        state.lastBvrLock = nextBvr;
-        state.publishedBvrLock = nextBvr;
+        state.bvrLock = nextBvr;
         state.publishedBvrTick = nextBvr != null ? now : 0L;
         state.lastSyncTick = now;
         state.lastBvrSyncTick = now;
@@ -333,7 +315,7 @@ public final class SensorContactTracker {
         DetectionAlertState selfAlert = computeAlertStateFor(playerId);
         LAST_SENT_ALERTS.put(playerId, selfAlert);
         RiggingSensorSnapshotPayload payload = new RiggingSensorSnapshotPayload(
-                state.publishedBvrTick, state.lastRadarCount, state.lastSonarCount, selfAlert, state.publishedBvrLock, state.cachedContacts);
+                state.publishedBvrTick, state.lastRadarCount, state.lastSonarCount, selfAlert, state.bvrLock, state.cachedContacts);
         state.lastSentPayload = payload;
         PlayerRiggingNetworking.syncSensorSnapshot(player, payload);
 
@@ -370,7 +352,6 @@ public final class SensorContactTracker {
         DetectorState removed = DETECTORS.remove(playerId);
 
         if (purgeAsTarget) {
-            Set<UUID> modifiedObservers = new HashSet<>();
             for (var entry : DETECTORS.entrySet()) {
                 DetectorState other = entry.getValue();
                 boolean changed = false;
@@ -381,32 +362,22 @@ public final class SensorContactTracker {
                 if (playerId.equals(other.lastLockedTargetUuid)) {
                     other.lastLockedTargetUuid = null;
                     other.lastLockStatus = null;
-                    other.lastBvrLock = null;
-                    other.publishedBvrLock = null;
+                    other.bvrLock = null;
                     other.publishedBvrTick = 0L;
                     changed = true;
                 }
                 if (changed) {
-                    modifiedObservers.add(entry.getKey());
-                }
-            }
-            // 目标死亡/跨维清理关系后，立刻向所有受影响观察者重发最新接触表，杜绝同实体 ID 重生后客户端残框复现。
-            if (server != null) {
-                long now = server.overworld().getGameTime();
-                for (UUID observerId : modifiedObservers) {
-                    DetectorState obsState = DETECTORS.get(observerId);
-                    if (obsState == null) continue;
-                    obsState.lastSyncTick = Long.MIN_VALUE;
-                    ServerPlayer obsPlayer = server.getPlayerList().getPlayer(observerId);
-                    if (obsPlayer != null && obsPlayer.isAlive()) {
-                        DetectionAlertState obsAlert = computeAlertStateFor(observerId);
-                        LAST_SENT_ALERTS.put(observerId, obsAlert);
-                        RiggingSensorSnapshotPayload obsPayload = new RiggingSensorSnapshotPayload(
-                                obsState.publishedBvrTick, Math.max(0, obsState.lastRadarCount), Math.max(0, obsState.lastSonarCount),
-                                obsAlert, obsState.publishedBvrLock, obsState.cachedContacts);
-                        obsState.lastSentPayload = obsPayload;
-                        obsState.lastSyncTick = now;
-                        PlayerRiggingNetworking.syncSensorSnapshot(obsPlayer, obsPayload);
+                    other.lastSyncTick = Long.MIN_VALUE;
+                    if (server != null) {
+                        ServerPlayer observer = server.getPlayerList().getPlayer(entry.getKey());
+                        if (observer != null && observer.isAlive()) {
+                            DetectionAlertState obsAlert = LAST_SENT_ALERTS.getOrDefault(entry.getKey(), DetectionAlertState.NONE);
+                            RiggingSensorSnapshotPayload payload = new RiggingSensorSnapshotPayload(
+                                    other.publishedBvrTick, other.lastRadarCount, other.lastSonarCount,
+                                    obsAlert, other.bvrLock, other.cachedContacts);
+                            other.lastSentPayload = payload;
+                            PlayerRiggingNetworking.syncSensorSnapshot(observer, payload);
+                        }
                     }
                 }
             }
@@ -465,7 +436,7 @@ public final class SensorContactTracker {
     public static @Nullable BvrLockSnapshot activeBvrLockFor(UUID playerId) {
         if (playerId == null) return null;
         DetectorState st = DETECTORS.get(playerId);
-        return st != null ? st.lastBvrLock : null;
+        return st != null ? st.bvrLock : null;
     }
 
     public static @Nullable RiggingSensorSnapshotPayload lastSentPayloadFor(UUID playerId) {
@@ -831,7 +802,7 @@ public final class SensorContactTracker {
         int sonars = own != null ? Math.max(0, own.lastSonarCount) : 0;
         List<PassiveContact> contacts = own != null ? own.cachedContacts : List.of();
         // 复用已发布的 BVR 样本与已发布刻（绝不夹带未节流的候选坐标或推进 publishedBvrTick），防止告警跃迁包续命客户端 TTL。
-        BvrLockSnapshot ownBvr = own != null ? own.publishedBvrLock : null;
+        BvrLockSnapshot ownBvr = own != null ? own.bvrLock : null;
         long ownBvrTick = own != null ? own.publishedBvrTick : 0L;
         RiggingSensorSnapshotPayload payload = new RiggingSensorSnapshotPayload(
                 ownBvrTick, radars, sonars, next, ownBvr, contacts);

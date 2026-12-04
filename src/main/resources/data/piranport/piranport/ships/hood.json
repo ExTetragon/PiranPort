@@ -1,6 +1,7 @@
 {
   "order": 40,
   "ship_type": "battlecruiser",
+  "tier": "T2",
   "nationality": "e",
   "aliases": [
     "胡德",

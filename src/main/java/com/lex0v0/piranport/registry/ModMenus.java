@@ -20,6 +20,7 @@ public final class ModMenus {
     public static final DeferredHolder<MenuType<?>, MenuType<RiggingMenu>> RIGGING = MENUS.register("rigging", () -> new MenuType<>(RiggingMenu::clientMenu, FeatureFlags.VANILLA_SET));
     public static final DeferredHolder<MenuType<?>, MenuType<com.lex0v0.piranport.content.menu.TargetBeaconMenu>> TARGET_BEACON = MENUS.register("target_beacon", () -> IMenuTypeExtension.create(com.lex0v0.piranport.content.menu.TargetBeaconMenu::new));
     public static final DeferredHolder<MenuType<?>, MenuType<com.lex0v0.piranport.content.menu.PortNpcMenu>> PORT_NPC = MENUS.register("port_npc", () -> IMenuTypeExtension.create(com.lex0v0.piranport.content.menu.PortNpcMenu::new));
+    public static final DeferredHolder<MenuType<?>, MenuType<com.lex0v0.piranport.content.menu.EngineeringBureauMenu>> ENGINEERING_BUREAU = MENUS.register("engineering_bureau", () -> IMenuTypeExtension.create(com.lex0v0.piranport.content.menu.EngineeringBureauMenu::new));
     public static final DeferredHolder<MenuType<?>, MenuType<com.lex0v0.piranport.content.menu.StarterShipPackMenu>> STARTER_SHIP_PACK = MENUS.register("starter_ship_pack", () -> IMenuTypeExtension.create(com.lex0v0.piranport.content.menu.StarterShipPackMenu::new));
     private ModMenus() {}
     public static void register(IEventBus bus) { MENUS.register(bus); }

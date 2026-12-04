@@ -365,7 +365,32 @@
           "functions": [
             {
               "function": "piranport:set_random_rigging_core",
-              "ship_tier": "T3"
+              "ship_ids": [
+                "piranport:vittorio_veneto",
+                "piranport:saratoga",
+                "piranport:changchun"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "minecraft:random_chance",
+          "chance": 0.80
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "piranport:outfitting_blueprint",
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": { "type": "minecraft:uniform", "min": 2, "max": 4 }
             }
           ]
         }

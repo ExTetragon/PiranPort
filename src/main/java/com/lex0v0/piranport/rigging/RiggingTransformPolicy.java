@@ -5,7 +5,10 @@ import com.lex0v0.piranport.domain.rigging.RiggingFitEvaluator;
 import com.lex0v0.piranport.domain.ship.ShipStats;
 import com.lex0v0.piranport.content.item.rigging.RiggingCoreRules;
 import com.lex0v0.piranport.content.item.rigging.RiggingRegion;
+import com.lex0v0.piranport.domain.ship.ShipDefinition;
+import com.lex0v0.piranport.domain.ship.ShipSize;
 import com.lex0v0.piranport.registry.ModMobEffects;
+import com.lex0v0.piranport.rigging.npc.EngineeringAttributeApplier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.player.Player;
@@ -58,6 +61,13 @@ public final class RiggingTransformPolicy implements RiggingAccessPolicy {
             double toughness = snapshot.armorToughnessBonus();
             RiggingFitEvaluator.OverweightLevel overweight = snapshot.fitReport().overweightLevel();
             PlayerRiggingRules.applyTransientModifiers(player, true, stats.durability(), stats.armor(), toughness);
+            ShipSize activeSize = data.hasCore()
+                    ? RiggingCoreRules.definition(data.internalCore()).map(ShipDefinition::size).orElse(null)
+                    : null;
+            double engTransformedHealth = activeSize != null
+                    ? EngineeringAttributeApplier.bonusesFor(player, activeSize).effectValue("transformed_health")
+                    : 0.0;
+            EngineeringAttributeApplier.applyTransformedHealth(player, engTransformedHealth);
             syncOverweightEffect(player, overweight);
             data.setAppliedAttributeStats(stats);
             data.setAppliedToughnessBonus(toughness);

@@ -172,8 +172,8 @@ public final class StarterShipPackItem extends Item {
         return remaining;
     }
 
-    public static void giveOrDrop(ServerPlayer player, ItemStack stack) {
-        if (stack.isEmpty()) return;
+    public static void giveOrDrop(Player player, ItemStack stack) {
+        if (player == null || stack == null || stack.isEmpty()) return;
         ItemStack copy = stack.copy();
         if (!player.getInventory().add(copy) && !copy.isEmpty()) {
             player.drop(copy, false);

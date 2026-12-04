@@ -465,7 +465,48 @@
           "functions": [
             {
               "function": "piranport:set_random_rigging_core",
-              "ship_tier": "T2"
+              "ship_ids": [
+                "piranport:quincy",
+                "piranport:prinz_eugen",
+                "piranport:hood",
+                "piranport:lexington_cv2"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "minecraft:random_chance",
+          "chance": 0.30
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "piranport:abyssal_combat_archive"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "minecraft:random_chance",
+          "chance": 0.60
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "piranport:outfitting_blueprint",
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": { "type": "minecraft:uniform", "min": 1, "max": 2 }
             }
           ]
         }

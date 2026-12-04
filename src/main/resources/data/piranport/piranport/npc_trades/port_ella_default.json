@@ -143,6 +143,18 @@
       "sort_order": 31
     },
     {
+      "id": "piranport:ella_weekly_outfitting_blueprint",
+      "category": "emergency",
+      "title_key": "npc.piranport.ella.offer.outfitting_blueprint",
+      "cost_trophy": 2,
+      "reward_type": "ITEM",
+      "reward_target": "piranport:outfitting_blueprint",
+      "reward_count": 2,
+      "limit_type": "PER_WEEKLY",
+      "limit_count": 2,
+      "sort_order": 32
+    },
+    {
       "id": "piranport:ella_sea_chart",
       "category": "exploration",
       "title_key": "npc.piranport.ella.offer.sea_chart",

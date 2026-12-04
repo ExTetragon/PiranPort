@@ -1,17 +1,12 @@
 package com.lex0v0.piranport.network;
 
-import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.content.menu.AmmunitionFactoryMenu;
-import com.lex0v0.piranport.content.menu.CargoBridgeHost;
 import com.lex0v0.piranport.network.payload.AmmunitionFactoryActionPayload;
 import com.lex0v0.piranport.network.payload.AmmunitionFactorySyncPayload;
-import net.minecraft.nbt.CompoundTag;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
-// 弹药生产线独立通道（由 PiranPort 在 Mod 总线显式注册）：复用 CargoBridgeHost 布局版本确认契约，不污染舰装协议。
+// 弹药生产线独立通道（由 PiranPort 在 Mod 总线显式注册）。
 public final class AmmunitionFactoryNetworking {
     public static final String PROTOCOL_VERSION = "2";
     private AmmunitionFactoryNetworking() {}
@@ -25,13 +20,6 @@ public final class AmmunitionFactoryNetworking {
         r.playToClient(AmmunitionFactorySyncPayload.TYPE, AmmunitionFactorySyncPayload.STREAM_CODEC, (p, c) -> c.enqueueWork(() -> {
             if (c.player().containerMenu instanceof AmmunitionFactoryMenu m && m.containerId == p.containerId()) {
                 m.receiveState(p.state(), p.browse());
-                int ackRev = m.pollPendingLayoutAckRevision();
-                if (ackRev >= 0) {
-                    CompoundTag ack = new CompoundTag();
-                    ack.putInt("LayoutRev", ackRev);
-                    PacketDistributor.sendToServer(new AmmunitionFactoryActionPayload(
-                            p.containerId(), CargoBridgeHost.ACTION_ACK_LAYOUT, ack));
-                }
             }
         }));
     }

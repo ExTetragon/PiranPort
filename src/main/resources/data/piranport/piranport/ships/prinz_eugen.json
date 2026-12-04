@@ -1,6 +1,7 @@
 {
   "order": 60,
   "ship_type": "heavy_cruiser",
+  "tier": "T2",
   "nationality": "g",
   "aliases": [
     "欧根亲王",

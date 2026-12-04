@@ -16,11 +16,15 @@ import com.lex0v0.piranport.content.item.NavalTrophyItem;
 import com.lex0v0.piranport.content.item.SeaChartLocatorItem;
 import com.lex0v0.piranport.domain.ammunition.AmmunitionType;
 
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.UseAnim;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.DeferredSpawnEggItem;
 import net.neoforged.neoforge.registries.DeferredItem;
@@ -132,7 +136,7 @@ public final class ModItems {
             registerFood("borscht", FoodValues.BORSCHT);
 
     public static final DeferredItem<Item> KVASS =
-            registerFood("kvass", FoodValues.KVASS);
+            registerDrink("kvass", FoodValues.KVASS);
 
     public static final DeferredItem<Item> PLATED_ROYAL_NAVAL_SALTED_BEEF =
             registerFood("plated_royal_naval_salted_beef", FoodValues.PLATED_ROYAL_NAVAL_SALTED_BEEF);
@@ -174,7 +178,7 @@ public final class ModItems {
             registerFood("apple_pie", FoodValues.APPLE_PIE);
 
     public static final DeferredItem<Item> TORPEDO_JUICE =
-            registerFood("torpedo_juice", FoodValues.TORPEDO_JUICE);
+            registerDrink("torpedo_juice", FoodValues.TORPEDO_JUICE);
 
     public static final DeferredItem<Item> SALAMI_PIZZA =
             registerFood("salami_pizza", FoodValues.SALAMI_PIZZA);
@@ -189,7 +193,7 @@ public final class ModItems {
             registerFood("mussolinis_oo", FoodValues.MUSSOLINIS_OO);
 
     public static final DeferredItem<Item> THURINGIAN_ROSTBRATWURST_WITH_BEER =
-            registerFood("thuringian_rostbratwurst_with_beer", FoodValues.THURINGIAN_ROSTBRATWURST_WITH_BEER);
+            registerDrink("thuringian_rostbratwurst_with_beer", FoodValues.THURINGIAN_ROSTBRATWURST_WITH_BEER);
 
     public static final DeferredItem<Item> THURINGIAN_ROSTBRATWURST =
             registerFood("thuringian_rostbratwurst", FoodValues.THURINGIAN_ROSTBRATWURST);
@@ -315,8 +319,6 @@ public final class ModItems {
     // 2.2.5 深海测试标靶与原型深海舰（演习靶场信标方块物品）
     public static final DeferredItem<NavalTargetBuoyItem> NAVAL_TARGET_BUOY = ITEMS.register("naval_target_buoy",
             () -> new NavalTargetBuoyItem(ModBlocks.TARGET_BEACON.get(), new Item.Properties().stacksTo(16)));
-    public static final DeferredItem<DeferredSpawnEggItem> NAVAL_TARGET_DUMMY_SPAWN_EGG = ITEMS.register("naval_target_dummy_spawn_egg",
-            () -> new DeferredSpawnEggItem(ModEntityTypes.NAVAL_TARGET_DUMMY, 0x2F5F8F, 0xE6EEF5, new Item.Properties()));
     public static final DeferredItem<DeferredSpawnEggItem> ABYSSAL_CRUISER_SPAWN_EGG = ITEMS.register("abyssal_cruiser_spawn_egg",
             () -> new DeferredSpawnEggItem(ModEntityTypes.ABYSSAL_CRUISER, 0x1F2430, 0xC82838, new Item.Properties()));
     public static final DeferredItem<DeferredSpawnEggItem> ABYSSAL_LIGHT_CARRIER_SPAWN_EGG = ITEMS.register("abyssal_light_carrier_spawn_egg",
@@ -442,6 +444,13 @@ public final class ModItems {
     public static final DeferredItem<BlockItem> HARBOR_LIAISON_DESK_ITEM =
             ITEMS.registerSimpleBlockItem(ModBlocks.HARBOR_LIAISON_DESK);
 
+    // 4.1.2 舾装图纸与夕张工程局工作台物品（0.3.6）
+    public static final DeferredItem<com.lex0v0.piranport.content.item.OutfittingBlueprintItem> OUTFITTING_BLUEPRINT =
+            ITEMS.register("outfitting_blueprint",
+                    () -> new com.lex0v0.piranport.content.item.OutfittingBlueprintItem(new Item.Properties().stacksTo(64)));
+    public static final DeferredItem<BlockItem> ENGINEERING_BUREAU_ITEM =
+            ITEMS.registerSimpleBlockItem(ModBlocks.ENGINEERING_BUREAU);
+
     public static Item equipment(EquipmentCategory category) {
         return switch (category) {
             case MAIN_GUN -> MAIN_GUN.get();
@@ -471,5 +480,19 @@ public final class ModItems {
 
     private static DeferredItem<Item> registerFood(String name, FoodProperties food) {
         return ITEMS.registerSimpleItem(name, new Item.Properties().stacksTo(16).food(food));
+    }
+
+    private static DeferredItem<Item> registerDrink(String name, FoodProperties food) {
+        return ITEMS.register(name, () -> new Item(new Item.Properties().stacksTo(16).food(food)) {
+            @Override
+            public UseAnim getUseAnimation(ItemStack stack) {
+                return UseAnim.DRINK;
+            }
+
+            @Override
+            public SoundEvent getEatingSound() {
+                return SoundEvents.GENERIC_DRINK;
+            }
+        });
     }
 }

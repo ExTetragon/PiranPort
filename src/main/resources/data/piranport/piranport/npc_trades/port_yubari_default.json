@@ -1,0 +1,230 @@
+{
+  "npc_profile": "piranport:port_yubari",
+  "offers": [
+    {
+      "id": "piranport:yubari_british_twin_mkn5_6in",
+      "category": "requisition_t2",
+      "title_key": "equipment.piranport.british_twin_mkn5_6in",
+      "cost_trophy": 2,
+      "extra_costs": [{ "item": "piranport:outfitting_blueprint", "count": 3 }],
+      "reward_type": "EQUIPMENT",
+      "reward_target": "piranport:british_twin_mkn5_6in",
+      "reward_count": 1,
+      "limit_type": "NONE",
+      "sort_order": 10
+    },
+    {
+      "id": "piranport:yubari_hedgehog_projector",
+      "category": "requisition_t2",
+      "title_key": "equipment.piranport.hedgehog_projector",
+      "cost_trophy": 2,
+      "extra_costs": [{ "item": "piranport:outfitting_blueprint", "count": 3 }],
+      "reward_type": "EQUIPMENT",
+      "reward_target": "piranport:hedgehog_projector",
+      "reward_count": 1,
+      "limit_type": "NONE",
+      "sort_order": 20
+    },
+    {
+      "id": "piranport:yubari_us_twin_3in_secondary",
+      "category": "requisition_t2",
+      "title_key": "equipment.piranport.us_twin_3in_secondary",
+      "cost_trophy": 2,
+      "extra_costs": [{ "item": "piranport:outfitting_blueprint", "count": 3 }],
+      "reward_type": "EQUIPMENT",
+      "reward_target": "piranport:us_twin_3in_secondary",
+      "reward_count": 1,
+      "limit_type": "NONE",
+      "sort_order": 30
+    },
+    {
+      "id": "piranport:yubari_additional_armor_large",
+      "category": "requisition_t2",
+      "title_key": "equipment.piranport.additional_armor_large",
+      "cost_trophy": 2,
+      "extra_costs": [{ "item": "piranport:outfitting_blueprint", "count": 3 }],
+      "reward_type": "EQUIPMENT",
+      "reward_target": "piranport:additional_armor_large",
+      "reward_count": 1,
+      "limit_type": "NONE",
+      "sort_order": 40
+    },
+    {
+      "id": "piranport:yubari_advanced_propulsion",
+      "category": "requisition_t2",
+      "title_key": "equipment.piranport.advanced_propulsion",
+      "cost_trophy": 2,
+      "extra_costs": [{ "item": "piranport:outfitting_blueprint", "count": 3 }],
+      "reward_type": "EQUIPMENT",
+      "reward_target": "piranport:advanced_propulsion",
+      "reward_count": 1,
+      "limit_type": "NONE",
+      "sort_order": 50
+    },
+    {
+      "id": "piranport:yubari_advanced_radar",
+      "category": "requisition_t2",
+      "title_key": "equipment.piranport.advanced_radar",
+      "cost_trophy": 2,
+      "extra_costs": [{ "item": "piranport:outfitting_blueprint", "count": 3 }],
+      "reward_type": "EQUIPMENT",
+      "reward_target": "piranport:advanced_radar",
+      "reward_count": 1,
+      "limit_type": "NONE",
+      "sort_order": 60
+    },
+    {
+      "id": "piranport:yubari_advanced_sonar",
+      "category": "requisition_t2",
+      "title_key": "equipment.piranport.advanced_sonar",
+      "cost_trophy": 2,
+      "extra_costs": [{ "item": "piranport:outfitting_blueprint", "count": 3 }],
+      "reward_type": "EQUIPMENT",
+      "reward_target": "piranport:advanced_sonar",
+      "reward_count": 1,
+      "limit_type": "NONE",
+      "sort_order": 70
+    },
+    {
+      "id": "piranport:yubari_sy1_launcher",
+      "category": "requisition_t2",
+      "title_key": "equipment.piranport.sy1_launcher",
+      "cost_trophy": 3,
+      "extra_costs": [
+        { "item": "piranport:outfitting_blueprint", "count": 4 },
+        { "item": "piranport:abyssal_combat_archive", "count": 1 }
+      ],
+      "reward_type": "EQUIPMENT",
+      "reward_target": "piranport:sy1_launcher",
+      "reward_count": 1,
+      "limit_type": "NONE",
+      "sort_order": 80
+    },
+    {
+      "id": "piranport:yubari_mk10_launcher",
+      "category": "requisition_t2",
+      "title_key": "equipment.piranport.mk10_launcher",
+      "cost_trophy": 3,
+      "extra_costs": [
+        { "item": "piranport:outfitting_blueprint", "count": 4 },
+        { "item": "piranport:abyssal_combat_archive", "count": 1 }
+      ],
+      "reward_type": "EQUIPMENT",
+      "reward_target": "piranport:mk10_launcher",
+      "reward_count": 1,
+      "limit_type": "NONE",
+      "sort_order": 90
+    },
+    {
+      "id": "piranport:yubari_us_triple_mk16_8in",
+      "category": "requisition_t3",
+      "title_key": "equipment.piranport.us_triple_mk16_8in",
+      "cost_trophy": 2,
+      "extra_costs": [{ "item": "piranport:outfitting_blueprint", "count": 4 }],
+      "reward_type": "EQUIPMENT",
+      "reward_target": "piranport:us_triple_mk16_8in",
+      "reward_count": 1,
+      "limit_type": "NONE",
+      "sort_order": 100
+    },
+    {
+      "id": "piranport:yubari_us_triple_mk6_16in",
+      "category": "requisition_t3",
+      "title_key": "equipment.piranport.us_triple_mk6_16in",
+      "cost_trophy": 2,
+      "extra_costs": [{ "item": "piranport:outfitting_blueprint", "count": 4 }],
+      "reward_type": "EQUIPMENT",
+      "reward_target": "piranport:us_triple_mk6_16in",
+      "reward_count": 1,
+      "limit_type": "NONE",
+      "sort_order": 110
+    },
+    {
+      "id": "piranport:yubari_italian_triple_381mm",
+      "category": "requisition_t3",
+      "title_key": "equipment.piranport.italian_triple_381mm",
+      "cost_trophy": 2,
+      "extra_costs": [{ "item": "piranport:outfitting_blueprint", "count": 4 }],
+      "reward_type": "EQUIPMENT",
+      "reward_target": "piranport:italian_triple_381mm",
+      "reward_count": 1,
+      "limit_type": "NONE",
+      "sort_order": 120
+    },
+    {
+      "id": "piranport:yubari_japanese_sextuple_610mm",
+      "category": "requisition_t3",
+      "title_key": "equipment.piranport.japanese_sextuple_610mm",
+      "cost_trophy": 2,
+      "extra_costs": [{ "item": "piranport:outfitting_blueprint", "count": 4 }],
+      "reward_type": "EQUIPMENT",
+      "reward_target": "piranport:japanese_sextuple_610mm",
+      "reward_count": 1,
+      "limit_type": "NONE",
+      "sort_order": 130
+    },
+    {
+      "id": "piranport:yubari_phantom_fg1",
+      "category": "requisition_t3",
+      "title_key": "equipment.piranport.phantom_fg1",
+      "cost_trophy": 2,
+      "extra_costs": [{ "item": "piranport:outfitting_blueprint", "count": 4 }],
+      "reward_type": "EQUIPMENT",
+      "reward_target": "piranport:phantom_fg1",
+      "reward_count": 1,
+      "limit_type": "NONE",
+      "sort_order": 140
+    },
+    {
+      "id": "piranport:yubari_b25_doolittle",
+      "category": "requisition_t3",
+      "title_key": "equipment.piranport.b25_doolittle",
+      "cost_trophy": 2,
+      "extra_costs": [{ "item": "piranport:outfitting_blueprint", "count": 4 }],
+      "reward_type": "EQUIPMENT",
+      "reward_target": "piranport:b25_doolittle",
+      "reward_count": 1,
+      "limit_type": "NONE",
+      "sort_order": 150
+    },
+    {
+      "id": "piranport:yubari_tu91",
+      "category": "requisition_t3",
+      "title_key": "equipment.piranport.tu91",
+      "cost_trophy": 2,
+      "extra_costs": [{ "item": "piranport:outfitting_blueprint", "count": 4 }],
+      "reward_type": "EQUIPMENT",
+      "reward_target": "piranport:tu91",
+      "reward_count": 1,
+      "limit_type": "NONE",
+      "sort_order": 160
+    },
+    {
+      "id": "piranport:yubari_c6n_saiun",
+      "category": "requisition_t3",
+      "title_key": "equipment.piranport.c6n_saiun",
+      "cost_trophy": 2,
+      "extra_costs": [{ "item": "piranport:outfitting_blueprint", "count": 4 }],
+      "reward_type": "EQUIPMENT",
+      "reward_target": "piranport:c6n_saiun",
+      "reward_count": 1,
+      "limit_type": "NONE",
+      "sort_order": 170
+    },
+    {
+      "id": "piranport:yubari_g7e_t10_submarine",
+      "category": "requisition_t3",
+      "title_key": "equipment.piranport.g7e_t10_submarine",
+      "cost_trophy": 3,
+      "extra_costs": [
+        { "item": "piranport:outfitting_blueprint", "count": 5 },
+        { "item": "piranport:abyssal_combat_archive", "count": 1 }
+      ],
+      "reward_type": "EQUIPMENT",
+      "reward_target": "piranport:g7e_t10_submarine",
+      "reward_count": 1,
+      "limit_type": "NONE",
+      "sort_order": 180
+    }
+  ]
+}

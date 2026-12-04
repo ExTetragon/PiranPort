@@ -26,6 +26,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
@@ -115,7 +116,13 @@ public final class TargetBeaconBlockEntity extends BlockEntity implements MenuPr
             case 3 -> {
                 cruising = !cruising;
                 changed = true;
-                applyConfigToExistingTarget(sl);
+                Entity existing = getManagedTarget();
+                if (existing instanceof NavalTargetDummyEntity naval
+                        && (naval.isInWall() || !naval.isSurfaceFloating())) {
+                    respawnNeeded = true;
+                } else {
+                    applyConfigToExistingTarget(sl);
+                }
             }
             case 4 -> {
                 if (armorTier != TargetBeaconConfig.ArmorTier.NONE) {
@@ -253,18 +260,98 @@ public final class TargetBeaconBlockEntity extends BlockEntity implements MenuPr
 
         NavalTargetDummyEntity dummy = ModEntityTypes.NAVAL_TARGET_DUMMY.get().create(sl);
         if (dummy == null) return;
-        double baseSurfaceY = resolveWaterOrSurfaceY(sl, worldPosition);
-        double spawnY = domain == TargetBeaconConfig.Domain.SUBMERGED
-                ? Math.max(sl.getMinBuildHeight() + 2.0, baseSurfaceY - TargetBeaconConfig.SUBMERGED_DEPTH)
-                : baseSurfaceY;
-        // 水面或陆地信标将靶体错开 2.5 格或置顶，避免与信标方块本身重叠挡视线。
-        double offsetZ = domain == TargetBeaconConfig.Domain.SUBMERGED ? 0.0 : 2.5;
-        dummy.moveTo(cx, spawnY, cz + offsetZ, 0.0F, 0.0F);
-        dummy.setAnchor(cx, cz);
-        dummy.configureFromBeacon(worldPosition, domain == TargetBeaconConfig.Domain.SUBMERGED, cruising, armorTier);
+        boolean submerged = domain == TargetBeaconConfig.Domain.SUBMERGED;
+        Vec3 spawn = resolveNavalSpawn(sl, worldPosition, submerged, dummy);
+        dummy.moveTo(spawn.x, spawn.y, spawn.z, 0.0F, 0.0F);
+        dummy.setAnchor(spawn.x, spawn.z);
+        dummy.configureFromBeacon(worldPosition, submerged, cruising, armorTier);
         if (sl.addFreshEntity(dummy)) {
             managedTargetUuid = dummy.getUUID();
         }
+    }
+
+    // 仅在已加载近邻水域内寻找无碰撞、满足水深的安全生成点，严禁把潜靶或水面靶硬刷进实心方块或陆地。
+    private static Vec3 resolveNavalSpawn(ServerLevel sl, BlockPos beaconPos, boolean submerged, NavalTargetDummyEntity dummy) {
+        final int maxRadius = 8;
+        final int targetDepth = (int) Math.ceil(TargetBeaconConfig.SUBMERGED_DEPTH) + 1;
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        Vec3 bestPos = null;
+        int bestScore = Integer.MIN_VALUE;
+        int bestDistSq = Integer.MAX_VALUE;
+
+        for (int dx = -maxRadius; dx <= maxRadius; dx++) {
+            for (int dz = -maxRadius; dz <= maxRadius; dz++) {
+                int distSq = dx * dx + dz * dz;
+                if (distSq > maxRadius * maxRadius) continue;
+                int cx = beaconPos.getX() + dx;
+                int cz = beaconPos.getZ() + dz;
+                cursor.set(cx, beaconPos.getY(), cz);
+                if (!sl.isLoaded(cursor)) continue;
+
+                int topWaterY = Integer.MIN_VALUE;
+                for (int dy = 1; dy >= -3; dy--) {
+                    int y = beaconPos.getY() - 1 + dy;
+                    cursor.set(cx, y, cz);
+                    if (!sl.getFluidState(cursor).is(FluidTags.WATER)) continue;
+                    cursor.set(cx, y + 1, cz);
+                    if (!sl.getFluidState(cursor).is(FluidTags.WATER) && !sl.getBlockState(cursor).blocksMotion()) {
+                        topWaterY = y;
+                        break;
+                    }
+                }
+                if (topWaterY == Integer.MIN_VALUE) continue;
+
+                int depth = 0;
+                for (int dy = 0; dy < 12; dy++) {
+                    cursor.set(cx, topWaterY - dy, cz);
+                    if (sl.getBlockState(cursor).blocksMotion() || !sl.getFluidState(cursor).is(FluidTags.WATER)) {
+                        break;
+                    }
+                    depth++;
+                }
+                if (depth <= 0) continue;
+
+                cursor.set(cx, topWaterY, cz);
+                double surfaceY = topWaterY + sl.getFluidState(cursor).getHeight(sl, cursor);
+                double floorTopY = (topWaterY - depth) + 1.0;
+                double spawnY;
+                if (submerged) {
+                    double desiredY = surfaceY - TargetBeaconConfig.SUBMERGED_DEPTH;
+                    double maxUnderSurface = surfaceY - Math.max(1.0, dummy.getBbHeight() * 0.75);
+                    double minAboveFloor = floorTopY + 1.0;
+                    if (minAboveFloor <= maxUnderSurface) {
+                        spawnY = net.minecraft.util.Mth.clamp(desiredY, minAboveFloor, maxUnderSurface);
+                    } else {
+                        spawnY = Math.max(floorTopY + 0.05, Math.min(surfaceY - 0.35, floorTopY + 0.25));
+                    }
+                } else {
+                    spawnY = surfaceY;
+                }
+
+                double px = cx + 0.5;
+                double pz = cz + 0.5;
+                AABB box = dummy.getType().getDimensions().makeBoundingBox(px, spawnY, pz);
+                if (!sl.noCollision(box)) continue;
+
+                int score;
+                if (submerged) {
+                    // 水深优先，同水深下优先距信标 >= 2 格，避免靶体上浮时头顶擦碰信标方块底面。
+                    score = Math.min(depth, targetDepth) * 2 + (distSq >= 4 ? 1 : 0);
+                } else {
+                    // 水面靶优先与信标拉开 >= 2 格避免遮挡，找不到时再退回紧邻水格。
+                    score = distSq >= 4 ? 2 : (distSq >= 1 ? 1 : 0);
+                }
+                if (score > bestScore || (score == bestScore && distSq < bestDistSq)) {
+                    bestScore = score;
+                    bestDistSq = distSq;
+                    bestPos = new Vec3(px, spawnY, pz);
+                }
+            }
+        }
+        if (bestPos != null) {
+            return bestPos;
+        }
+        return new Vec3(beaconPos.getX() + 0.5, resolveWaterOrSurfaceY(sl, beaconPos), beaconPos.getZ() + 0.5);
     }
 
     private static double resolveWaterOrSurfaceY(ServerLevel sl, BlockPos beaconPos) {

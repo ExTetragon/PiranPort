@@ -13,6 +13,7 @@ import com.lex0v0.piranport.content.menu.ManufacturingMenu;
 import com.lex0v0.piranport.content.menu.ShipCargoMenuBridge;
 import com.lex0v0.piranport.network.payload.ManufacturingActionPayload;
 import com.lex0v0.piranport.content.recipe.ManufacturingRecipe;
+import com.lex0v0.piranport.domain.NavalTier;
 import com.lex0v0.piranport.util.ManufacturingText;
 import java.util.ArrayList;
 import java.util.List;
@@ -36,7 +37,7 @@ import org.lwjgl.glfw.GLFW;
 
 // 船坞与开发工厂共用舰R定稿布局；工厂整体右移36像素，默认字体随整体GUI等比适配小窗口。
 public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, E, F extends ManufacturingFilter, D extends ManufacturingFilterDialog<F>>
-        extends AbstractContainerScreen<M> {
+        extends ScaledContainerScreen<M> {
     protected static final int WHITE = ManufacturingGuiStyle.TEXT, MUTED = ManufacturingGuiStyle.MUTED, ORANGE = 0xffedb05d, GREEN = 0xff8acb98;
     // 两台设施的差异项：右移量、标签页、预览区高度、需求数值可用宽度（0为固定94）和预览悬浮高度。
     protected record Layout(int offset, List<String> tabs, int previewHeight, int countsSpan, int modelHoverHeight) {}
@@ -48,8 +49,6 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
     private D filterDialog;
     private UUID confirmation;
     private int confirmationWidth, confirmationButtonY;
-    private float screenScale = 1;
-    private int rawMouseX, rawMouseY;
     private boolean draggingScrollbar;
     private boolean focusReturnOnNextTick;
 
@@ -66,6 +65,7 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
     // 产物槽中的完成品对应的条目，用于待取状态与预览。
     protected abstract E outputEntry();
     protected abstract String translationKey(E entry);
+    protected @org.jetbrains.annotations.Nullable NavalTier entryTier(E entry) { return null; }
     protected abstract Component classification(E entry);
     protected abstract List<E> visible(F filter);
     protected abstract F currentFilter();
@@ -108,27 +108,7 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
     protected void drawCustomTooltips(GuiGraphics g, int mx, int my, int screenX, int screenY) {}
     protected boolean hasCustomHoverTooltip(int mx, int my) { return false; }
 
-    protected int currentLayoutKey() {
-        ShipCargoMenuBridge bridge = menu.cargoBridge();
-        return Objects.hash(activeTabIndex(), bridge.cargoViewActive(), bridge.rowOffset(),
-                bridge.layoutRevision(), menu.observedCoreGeneration());
-    }
-
-    // 布局/页签/舰仓行变更立即作废在途客户端拖拽手势，并吞掉对应松手事件，防止释放时整组发包写入新行。
-    protected final void cancelClientDragGesture(boolean swallowReleaseIfActive) {
-        boolean wasBar = cargoPanel.cancelScrollbar();
-        if (swallowReleaseIfActive && wasBar) cargoPanel.setSwallowNextRelease();
-        cancelItemSlotDrag(swallowReleaseIfActive);
-    }
-
-    protected final void cancelItemSlotDrag(boolean swallowReleaseIfActive) {
-        boolean active = cargoPanel.isDragGestureActive() || this.isQuickCrafting || !this.quickCraftSlots.isEmpty();
-        this.isQuickCrafting = false;
-        this.quickCraftSlots.clear();
-        clearDraggingState();
-        cargoPanel.clearDragGestureTracking();
-        if (swallowReleaseIfActive && active) cargoPanel.setSwallowNextRelease();
-    }
+    @Override protected boolean blocksExternalHover() { return filterDialog != null || confirmation != null; }
 
     @Override protected List<Component> getTooltipFromContainerItem(ItemStack stack) {
         var lines = super.getTooltipFromContainerItem(stack);
@@ -140,9 +120,7 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
     @Override protected void init() {
         F draft = filterDialog == null ? null : filterDialog.value();
         filterDialog = null;
-        screenScale = Math.min(1, Math.min((width - 12) / (float) imageWidth, (height - 12) / 280f));
-        screenScale = Math.max(.25f, screenScale);
-        width = (int) (width / screenScale); height = (int) (height / screenScale);
+        initScale(imageWidth, 280);
         super.init(); topPos = Math.max(25, topPos);
         tabs.clear();
         for (int i = 0; i < layout.tabs().size(); i++) {
@@ -215,9 +193,6 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
         refreshButtons();
         if (focusReturnOnNextTick && confirmation != null) { setFocused(back); focusReturnOnNextTick = false; }
         cargoPanel.cancelScrollbarIfInvalid(menu);
-        if (cargoPanel.isDragGestureActive() && currentLayoutKey() != cargoPanel.dragGestureLayoutKey()) {
-            cancelItemSlotDrag(true);
-        }
     }
 
     @Override protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
@@ -282,7 +257,9 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
             boolean available = machine().permitted(id(entry)) && machine().affordable(id(entry));
             ManufacturingGuiStyle.listRow(g, x, y, available, id(entry).equals(menu.browse.selected));
             drawListIcon(g, entry, x, y, available);
-            g.drawString(font, name(entry, stateFor(entry), 96), x + 19, y + 3, available ? WHITE : MUTED, false);
+            NavalTier tier = entryTier(entry);
+            int nameColor = available ? (tier != null ? tier.colorRgb() : WHITE) : MUTED;
+            g.drawString(font, name(entry, stateFor(entry), 96), x + 19, y + 3, nameColor, false);
             var recipe = machine().recipe(id(entry)); String time = recipe == null ? "--:--" : time(recipe.ticks());
             g.drawString(font, shorten(classification(entry).getString(), 92 - font.width(time)), x + 19, y + 13, MUTED, false);
             g.drawString(font, time, x + 115 - font.width(time), y + 13, MUTED, false);
@@ -318,7 +295,7 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
 
     private void drawProgress(GuiGraphics g) {
         int x = leftPos + dx(236), y = topPos + 124;
-        int fill = job() == null ? 0 : (int) (68L * job().elapsed() / job().recipe.ticks());
+        int fill = job() == null ? 0 : (int) (68L * job().elapsed() / Math.max(1, job().totalTicks()));
         g.fill(x, y + 4, x + 69, y + 9, 0xff1b425d);
         if (fill > 0) g.fillGradient(x, y + 4, x + fill, y + 9, 0xff4bd2ef, 0xff158fbd);
         g.fill(x, y + 3, x + 69, y + 4, ManufacturingGuiStyle.SELECTED); g.fill(x, y + 9, x + 69, y + 10, ManufacturingGuiStyle.SELECTED);
@@ -331,16 +308,12 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
         if (task != null) center(g, name(task, job() != null ? "building" : "pending", 128), dx(276), 110, WHITE);
     }
 
-    protected final float screenScale() { return screenScale; }
-    protected final int rawMouseX() { return rawMouseX; }
-    protected final int rawMouseY() { return rawMouseY; }
-
     @Override public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         this.rawMouseX = mouseX;
         this.rawMouseY = mouseY;
         int mx = (int) (mouseX / screenScale), my = (int) (mouseY / screenScale);
         g.pose().pushPose(); g.pose().scale(screenScale, screenScale, 1);
-        super.render(g, mx, my, partialTick);
+        superRenderScaled(g, mx, my, partialTick);
         if (confirmation != null) {
             g.pose().pushPose(); g.pose().translate(0, 0, 400);
             drawConfirmation(g, mx, my, partialTick); g.pose().popPose();
@@ -386,7 +359,7 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
         } else if (inside(x, y, dx(236), 122, 80, 18) && job() != null) {
             var task = job(); var entry = entry(task.recipe.target());
             if (entry != null) { lines.add(Component.translatable(translationKey(entry)).append(tr("building"))); lines.add(classification(entry)); }
-            lines.add(tr("progress", time(task.elapsed()), time(task.recipe.ticks()), time(task.recipe.ticks() - task.elapsed())));
+            lines.add(tr("progress", time(task.elapsed()), time(task.totalTicks()), time(Math.max(0, task.totalTicks() - task.elapsed()))));
             lines.add(tr("spent")); lines.add(tr("refund_metals", task.recipe.steel(), task.recipe.aluminum()));
             lines.add(Component.literal(task.fuel.getAmount() + " mB"));
             task.ammunition.forEach(stack -> lines.add(stack.getHoverName().copy().append(" ×" + stack.getCount())));
@@ -454,8 +427,6 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
     }
 
     @Override public boolean mouseClicked(double x, double y, int button) {
-        if (cargoPanel.blockButtonWhileDragging(button)) return true;
-        cargoPanel.clearSwallowNextRelease();
         x /= screenScale; y /= screenScale;
         if (filterDialog != null) {
             for (AbstractWidget widget : filterDialog.widgets()) if (widget.mouseClicked(x, y, button)) {
@@ -468,8 +439,7 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
         if ((button == 0 || button == 1) && inside(x, y, 29 + layout.offset() / 2, 164, 14, 54) && !menu.getCarried().isEmpty()) {
             CompoundTag data = new CompoundTag(); data.putBoolean("Inject", button == 0); action(3, data); return true;
         }
-        if (cargoPanel.handleMouseClicked(x, y, button, leftPos, topPos, menu,
-                null, () -> cancelItemSlotDrag(true), () -> cancelClientDragGesture(true), this::action)) {
+        if (cargoPanel.handleMouseClicked(x, y, button, leftPos, topPos, menu, null, this::action)) {
             return true;
         }
         if (handleCustomMouseClicked(x, y, button)) return true;
@@ -488,56 +458,32 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
                 return true;
             }
         }
-        boolean handled = super.mouseClicked(x, y, button);
-        // 点击搜索按钮打开弹窗后，默认处理会把焦点设回按钮，需要交还输入框。
+        boolean handled = superMouseClickedScaled(x, y, button);
         if (filterDialog != null) setFocused(filterDialog.input);
-        if (this.isQuickCrafting || !this.quickCraftSlots.isEmpty()) {
-            cargoPanel.markDragGesture(currentLayoutKey());
-        }
         return handled;
     }
 
     private void scrollTo(double y) { int max = Math.max(0, visible(currentFilter()).size() - 4); menu.browse.scroll = Math.clamp((int) Math.round((y - topPos - 38) / 96 * max), 0, max); browseChanged(); }
     @Override public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
-        if (cargoPanel.handleMouseDragged(y / screenScale, button, topPos, menu, () -> cancelItemSlotDrag(true), this::action)) {
-            return true;
-        }
-        if (cargoPanel.isButtonBlocked(button) || cargoPanel.isSwallowNextRelease()) return true;
-        if (cargoPanel.isDragGestureActive() && currentLayoutKey() != cargoPanel.dragGestureLayoutKey()) {
-            cancelItemSlotDrag(true);
-            return true;
-        }
+        if (cargoPanel.handleMouseDragged(y / screenScale, button, topPos, menu, this::action)) return true;
         if (filterDialog != null) { filterDialog.input.mouseDragged(x / screenScale, y / screenScale, button, dx / screenScale, dy / screenScale); return true; }
         if (confirmation != null) return true;
         if (draggingScrollbar) { scrollTo(y / screenScale); return true; }
-        boolean handled = super.mouseDragged(x / screenScale, y / screenScale, button, dx / screenScale, dy / screenScale);
-        if (this.isQuickCrafting && !cargoPanel.isDragGestureActive()) {
-            cargoPanel.markDragGesture(currentLayoutKey());
-        }
-        return handled;
+        return superMouseDraggedScaled(x / screenScale, y / screenScale, button, dx / screenScale, dy / screenScale);
     }
     @Override public boolean mouseReleased(double x, double y, int button) {
         draggingScrollbar = false;
-        if (cargoPanel.handleMouseReleased(y / screenScale, button, topPos, menu, () -> cancelItemSlotDrag(true), this::action)) {
-            return true;
-        }
-        if (cargoPanel.isSwallowNextRelease()
-                || (cargoPanel.isDragGestureActive() && currentLayoutKey() != cargoPanel.dragGestureLayoutKey())) {
-            cancelItemSlotDrag(false);
-            cargoPanel.clearSwallowNextRelease();
-            return true;
-        }
-        boolean handled = filterDialog != null || confirmation != null || super.mouseReleased(x / screenScale, y / screenScale, button);
-        cargoPanel.clearDragGestureTracking();
-        return handled;
+        if (cargoPanel.handleMouseReleased(y / screenScale, button, topPos, menu, this::action)) return true;
+        if (filterDialog != null || confirmation != null) return true;
+        return superMouseReleasedScaled(x / screenScale, y / screenScale, button);
     }
     @Override public boolean mouseScrolled(double x, double y, double horizontal, double vertical) {
         if (filterDialog != null || confirmation != null) return true;
         double lx = x / screenScale, ly = y / screenScale;
-        if (cargoPanel.handleMouseScrolled(lx, ly, vertical, leftPos, topPos, menu, () -> cancelItemSlotDrag(true), this::action)) return true;
+        if (cargoPanel.handleMouseScrolled(lx, ly, vertical, leftPos, topPos, menu, this::action)) return true;
         if (handleCustomMouseScrolled(lx, ly, vertical)) return true;
         if (isBuildPageActive() && inside(lx, ly, dx(76), 24, 128, 112)) { int max = Math.max(0, visible(currentFilter()).size() - 4); menu.browse.scroll = Math.clamp(menu.browse.scroll - (int) Math.signum(vertical), 0, max); browseChanged(); return true; }
-        return super.mouseScrolled(x / screenScale, y / screenScale, horizontal, vertical);
+        return superMouseScrolledScaled(lx, ly, horizontal, vertical);
     }
     @Override public boolean keyPressed(int key, int scan, int modifiers) {
         if (filterDialog != null) {

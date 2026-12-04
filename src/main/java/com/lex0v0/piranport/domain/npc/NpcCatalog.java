@@ -11,6 +11,7 @@ import net.minecraft.resources.ResourceLocation;
 
 // NPC、初始舰礼包与村民交易全数据化不可变目录，支持 /reload 原子切换与修订号校验。
 public final class NpcCatalog {
+    public static final ResourceLocation YUBARI_PROFILE_ID = ResourceLocation.fromNamespaceAndPath("piranport", "port_yubari");
     public static final ResourceLocation ELLA_PROFILE_ID = ResourceLocation.fromNamespaceAndPath("piranport", "port_ella");
     public static final ResourceLocation DEFAULT_STARTER_PACK_ID = ResourceLocation.fromNamespaceAndPath("piranport", "default_starter_pack");
 
@@ -28,10 +29,12 @@ public final class NpcCatalog {
             Map<ResourceLocation, NpcCommissionDefinition> commissions,
             Map<ResourceLocation, NpcBriefingDefinition> briefings,
             Map<ResourceLocation, StarterPackDefinition> starterPacks,
-            Map<ResourceLocation, VillagerTradePoolDefinition> villagerPools) {
+            Map<ResourceLocation, VillagerTradePoolDefinition> villagerPools,
+            Map<ResourceLocation, EngineeringNodeDefinition> engineeringNodes,
+            boolean engineeringNodesLoaded) {
 
         public static final Snapshot EMPTY = new Snapshot(
-                1L, Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of());
+                1L, Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), false);
 
         public Snapshot {
             profiles = Map.copyOf(profiles);
@@ -40,6 +43,7 @@ public final class NpcCatalog {
             briefings = Map.copyOf(briefings);
             starterPacks = Map.copyOf(starterPacks);
             villagerPools = Map.copyOf(villagerPools);
+            engineeringNodes = Map.copyOf(engineeringNodes);
         }
     }
 
@@ -56,8 +60,9 @@ public final class NpcCatalog {
         synchronized (WRITE_LOCK) {
             Snapshot prev = active;
             active = new Snapshot(REVISION_SEQ.incrementAndGet(),
-                    new LinkedHashMap<>(profiles), prev.trades(), prev.commissions(),
-                    prev.briefings(), prev.starterPacks(), prev.villagerPools());
+                    profiles, prev.trades(), prev.commissions(),
+                    prev.briefings(), prev.starterPacks(), prev.villagerPools(), prev.engineeringNodes(),
+                    prev.engineeringNodesLoaded());
         }
     }
 
@@ -65,8 +70,9 @@ public final class NpcCatalog {
         synchronized (WRITE_LOCK) {
             Snapshot prev = active;
             active = new Snapshot(REVISION_SEQ.incrementAndGet(),
-                    prev.profiles(), new LinkedHashMap<>(trades), prev.commissions(),
-                    prev.briefings(), prev.starterPacks(), prev.villagerPools());
+                    prev.profiles(), trades, prev.commissions(),
+                    prev.briefings(), prev.starterPacks(), prev.villagerPools(), prev.engineeringNodes(),
+                    prev.engineeringNodesLoaded());
         }
     }
 
@@ -74,8 +80,9 @@ public final class NpcCatalog {
         synchronized (WRITE_LOCK) {
             Snapshot prev = active;
             active = new Snapshot(REVISION_SEQ.incrementAndGet(),
-                    prev.profiles(), prev.trades(), new LinkedHashMap<>(commissions),
-                    prev.briefings(), prev.starterPacks(), prev.villagerPools());
+                    prev.profiles(), prev.trades(), commissions,
+                    prev.briefings(), prev.starterPacks(), prev.villagerPools(), prev.engineeringNodes(),
+                    prev.engineeringNodesLoaded());
         }
     }
 
@@ -84,7 +91,8 @@ public final class NpcCatalog {
             Snapshot prev = active;
             active = new Snapshot(REVISION_SEQ.incrementAndGet(),
                     prev.profiles(), prev.trades(), prev.commissions(),
-                    new LinkedHashMap<>(briefings), prev.starterPacks(), prev.villagerPools());
+                    briefings, prev.starterPacks(), prev.villagerPools(), prev.engineeringNodes(),
+                    prev.engineeringNodesLoaded());
         }
     }
 
@@ -93,7 +101,8 @@ public final class NpcCatalog {
             Snapshot prev = active;
             active = new Snapshot(REVISION_SEQ.incrementAndGet(),
                     prev.profiles(), prev.trades(), prev.commissions(),
-                    prev.briefings(), new LinkedHashMap<>(starterPacks), prev.villagerPools());
+                    prev.briefings(), starterPacks, prev.villagerPools(), prev.engineeringNodes(),
+                    prev.engineeringNodesLoaded());
         }
     }
 
@@ -102,7 +111,8 @@ public final class NpcCatalog {
             Snapshot prev = active;
             active = new Snapshot(REVISION_SEQ.incrementAndGet(),
                     prev.profiles(), prev.trades(), prev.commissions(),
-                    prev.briefings(), prev.starterPacks(), new LinkedHashMap<>(villagerPools));
+                    prev.briefings(), prev.starterPacks(), villagerPools, prev.engineeringNodes(),
+                    prev.engineeringNodesLoaded());
         }
     }
 
@@ -113,7 +123,8 @@ public final class NpcCatalog {
             List<NpcTradeOffer> trades,
             List<NpcCommissionDefinition> commissions,
             List<NpcBriefingDefinition> briefings,
-            List<StarterPackDefinition> starterPacks) {
+            List<StarterPackDefinition> starterPacks,
+            List<EngineeringNodeDefinition> engineeringNodes) {
         synchronized (WRITE_LOCK) {
             Map<ResourceLocation, NpcProfileDefinition> pMap = new LinkedHashMap<>();
             for (var p : profiles) pMap.put(p.id(), p);
@@ -125,8 +136,43 @@ public final class NpcCatalog {
             for (var b : briefings) bMap.put(b.id(), b);
             Map<ResourceLocation, StarterPackDefinition> sMap = new LinkedHashMap<>();
             for (var s : starterPacks) sMap.put(s.id(), s);
-            active = new Snapshot(revision, pMap, tMap, cMap, bMap, sMap, active.villagerPools());
+            Map<ResourceLocation, EngineeringNodeDefinition> eMap = new LinkedHashMap<>();
+            for (var node : engineeringNodes) eMap.put(node.id(), node);
+            active = new Snapshot(revision, pMap, tMap, cMap, bMap, sMap, active.villagerPools(), eMap, true);
         }
+    }
+
+    public static void replaceEngineeringNodes(Map<ResourceLocation, EngineeringNodeDefinition> engineeringNodes) {
+        synchronized (WRITE_LOCK) {
+            Snapshot prev = active;
+            active = new Snapshot(REVISION_SEQ.incrementAndGet(), prev.profiles(), prev.trades(), prev.commissions(),
+                    prev.briefings(), prev.starterPacks(), prev.villagerPools(), engineeringNodes, true);
+        }
+    }
+
+    // 区分“尚未加载数据包（沿用内置默认）”与“重载后显式为空目录（全部节点休眠，绝不复活内置节点）”。
+    public static boolean isEngineeringNodesLoaded() {
+        return active.engineeringNodesLoaded();
+    }
+
+    public static List<EngineeringNodeDefinition> effectiveEngineeringNodes() {
+        return active.engineeringNodesLoaded() ? allEngineeringNodes() : EngineeringTechMath.BUILTIN_NODES;
+    }
+
+    public static Optional<EngineeringNodeDefinition> engineeringNode(ResourceLocation id) {
+        return Optional.ofNullable(active.engineeringNodes().get(id));
+    }
+
+    public static List<EngineeringNodeDefinition> engineeringNodesForBranch(EngineeringBranch branch) {
+        return allEngineeringNodes().stream().filter(node -> node.branch() == branch).toList();
+    }
+
+    public static List<EngineeringNodeDefinition> allEngineeringNodes() {
+        return active.engineeringNodes().values().stream()
+                .sorted(Comparator.comparing(EngineeringNodeDefinition::branch)
+                        .thenComparingInt(EngineeringNodeDefinition::slotIndex)
+                        .thenComparing(EngineeringNodeDefinition::id))
+                .toList();
     }
 
     public static void reset() {

@@ -77,22 +77,6 @@ public final class AbyssalShipDataLoader extends SimpleJsonResourceReloadListene
             float shellSpeed = GsonHelper.getAsFloat(obj, "shell_speed", 0.0F);
             float shellGravity = GsonHelper.getAsFloat(obj, "shell_gravity", 0.0F);
             float shellSplashRadius = GsonHelper.getAsFloat(obj, "shell_splash_radius", 0.0F);
-
-            if (!Double.isFinite(maxHealth) || maxHealth <= 0.0
-                    || !Double.isFinite(armor) || armor < 0.0
-                    || !Double.isFinite(armorToughness) || armorToughness < 0.0
-                    || !Double.isFinite(cruiseSpeed) || cruiseSpeed < 0.0
-                    || !Double.isFinite(sightRange) || sightRange < 0.0
-                    || !Double.isFinite(minEngageRange) || minEngageRange < 0.0
-                    || !Double.isFinite(maxEngageRange) || maxEngageRange < minEngageRange
-                    || fireIntervalTicks < 0 || telegraphTicks < 0 || volleySize < 0 || volleyStaggerTicks < 0
-                    || !Float.isFinite(shellDamage) || shellDamage < 0.0F
-                    || !Float.isFinite(shellSpeed) || shellSpeed < 0.0F
-                    || !Float.isFinite(shellGravity) || shellGravity < 0.0F
-                    || !Float.isFinite(shellSplashRadius) || shellSplashRadius < 0.0F) {
-                ModLog.warn(ModLog.Event.DATA_CATALOG, "abyssal_ship", id, "reason", "out-of-range numeric fields");
-                return null;
-            }
             String specKey = GsonHelper.getAsString(obj, "id", id.getPath());
             return new AbyssalShipSpec(specKey, maxHealth, armor, armorToughness, cruiseSpeed,
                     sightRange, minEngageRange, maxEngageRange,

@@ -1,0 +1,13 @@
+{
+  "branch": "port_logistics",
+  "slot_index": 1,
+  "title_key": "engineering.piranport.node.precision_maintenance",
+  "desc_key": "engineering.piranport.node.precision_maintenance.desc",
+  "max_level": 3,
+  "level_costs": [1, 2, 3],
+  "prerequisites": ["piranport:production_scheduling"],
+  "min_branch_total_level": 0,
+  "effects": {
+    "repair_cost": [-0.10, -0.20, -0.30]
+  }
+}

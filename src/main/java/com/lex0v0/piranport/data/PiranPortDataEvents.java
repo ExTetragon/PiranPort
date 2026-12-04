@@ -2,6 +2,7 @@ package com.lex0v0.piranport.data;
 
 import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.network.DataCatalogNetworking;
+import com.lex0v0.piranport.rigging.npc.EngineeringAttributeApplier;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -22,6 +23,7 @@ public final class PiranPortDataEvents {
         event.addListener(new AbyssalShipDataLoader());
         event.addListener(new RiggingFitExceptionDataLoader());
         event.addListener(new NpcProfileDataLoader());
+        event.addListener(new EngineeringNodeDataLoader());
         event.addListener(new NpcTradeDataLoader());
         event.addListener(new NpcCommissionDataLoader());
         event.addListener(new NpcBriefingDataLoader());
@@ -33,8 +35,12 @@ public final class PiranPortDataEvents {
     public static void onDatapackSync(OnDatapackSyncEvent event) {
         if (event.getPlayer() != null) {
             DataCatalogNetworking.syncToPlayer(event.getPlayer());
+            EngineeringAttributeApplier.reapply(event.getPlayer());
         } else if (event.getPlayerList() != null) {
             DataCatalogNetworking.syncToAll(event.getPlayerList().getServer());
+            for (var sp : event.getPlayerList().getPlayers()) {
+                EngineeringAttributeApplier.reapply(sp);
+            }
         }
     }
 

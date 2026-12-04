@@ -6,10 +6,15 @@ import com.lex0v0.piranport.rigging.RiggingTransformRules;
 import com.lex0v0.piranport.domain.food.FoodBonusData;
 import com.lex0v0.piranport.registry.ModAttachments;
 import com.lex0v0.piranport.registry.ModDataMaps;
+import com.lex0v0.piranport.rigging.npc.EngineeringAttributeApplier;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -18,6 +23,9 @@ import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent;
 // 数据驱动食物效果与舰娘续航增益结算钩子：仅服务端在物品食用完成时按 ModDataMaps.FOOD_EFFECTS 生效。
 @EventBusSubscriber(modid = PiranPort.MODID)
 public final class FoodBonusEvents {
+    private static final TagKey<Item> FEAST_TAG = TagKey.create(
+            Registries.ITEM, ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "feast"));
+
     private FoodBonusEvents() {}
 
     @SubscribeEvent
@@ -31,21 +39,40 @@ public final class FoodBonusEvents {
         if (entity == null || entity.level().isClientSide() || stack == null || stack.isEmpty()) {
             return false;
         }
+        ServerPlayer sp = entity instanceof ServerPlayer serverPlayer ? serverPlayer : null;
+        boolean isFeast = stack.is(FEAST_TAG);
+        boolean applied = false;
+        double durationMultiplier = 1.0;
+
+        if (sp != null && isFeast) {
+            var eng = EngineeringAttributeApplier.bonusesFor(sp, null);
+            double extraSaturation = eng.effectValue("food_saturation");
+            if (extraSaturation > 0.0) {
+                var foodData = sp.getFoodData();
+                float targetSat = Math.min((float) foodData.getFoodLevel(),
+                        foodData.getSaturationLevel() + (float) extraSaturation);
+                if (targetSat > foodData.getSaturationLevel()) {
+                    foodData.setSaturation(targetSat);
+                    applied = true;
+                }
+            }
+            durationMultiplier = 1.0 + Math.max(0.0, eng.effectValue("food_effect_duration"));
+        }
+
         FoodBonusData bonus = stack.getItemHolder().getData(ModDataMaps.FOOD_EFFECTS);
         if (bonus == null || bonus.isEmpty()) {
-            return false;
+            return applied;
         }
-        ServerPlayer sp = entity instanceof ServerPlayer serverPlayer ? serverPlayer : null;
         boolean transformed = sp != null && PlayerRiggingRules.hasData(sp)
                 && sp.getData(ModAttachments.PLAYER_RIGGING).transformed();
-        boolean applied = false;
 
         for (FoodBonusData.EffectEntry entry : bonus.effects()) {
             if (entry.transformedOnly() && !transformed) continue;
             if (entry.probability() < 1.0F && entity.getRandom().nextFloat() >= entry.probability()) continue;
             var holder = BuiltInRegistries.MOB_EFFECT.getHolder(entry.effectId());
             if (holder.isPresent()) {
-                entity.addEffect(new MobEffectInstance(holder.get(), entry.durationTicks(), entry.amplifier()));
+                int scaledDuration = Math.max(1, (int) Math.round(entry.durationTicks() * durationMultiplier));
+                entity.addEffect(new MobEffectInstance(holder.get(), scaledDuration, entry.amplifier()));
                 applied = true;
             }
         }

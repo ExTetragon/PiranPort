@@ -2,6 +2,8 @@ package com.lex0v0.piranport.content.blockentity.manufacturing;
 
 import com.lex0v0.piranport.content.item.blueprint.BlueprintRules;
 import com.lex0v0.piranport.content.item.equipment.EquipmentRules;
+import com.lex0v0.piranport.domain.npc.EngineeringTechMath;
+import com.lex0v0.piranport.registry.ModAttachments;
 import com.lex0v0.piranport.util.ModLog;
 import com.lex0v0.piranport.content.recipe.ManufacturingRecipe;
 import com.lex0v0.piranport.registry.ModFluids;
@@ -188,15 +190,20 @@ public abstract class ManufacturingBlockEntity<R extends Recipe<SingleRecipeInpu
                 || recipe.fuel() > 0 && !tank.getFluid().is(ModFluids.FUEL_OIL.get())) return StartResult.MISSING_RESOURCES;
         FluidStack paid = tank.drain(recipe.fuel(), IFluidHandler.FluidAction.SIMULATE);
         if (paid.getAmount() != recipe.fuel()) return StartResult.MISSING_RESOURCES;
-        // 规划全部成功后再提交，找零空间不足不会回滚或阻止开工。
-        job = new ManufacturingJob<>(recipe, inventory.getStackInSlot(BLUEPRINT_SLOT), plan.ammunition(), paid);
+        // 规划全部成功后再提交，找零空间不足不会回滚或阻止开工；将操作人当前产线提速效果值折算工期冻结进 Job。
+        double ticksDelta = actor instanceof net.minecraft.server.level.ServerPlayer sp
+                ? com.lex0v0.piranport.rigging.npc.EngineeringAttributeApplier.bonusesFor(sp, null)
+                        .effectValue("production_ticks")
+                : 0.0;
+        int effectiveTicks = EngineeringTechMath.applyProductionSpeedupDelta(recipe.ticks(), ticksDelta);
+        job = new ManufacturingJob<>(recipe, inventory.getStackInSlot(BLUEPRINT_SLOT), plan.ammunition(), paid, effectiveTicks);
         loggedJobState = null;
         for (int i = 0; i < ManufacturingMaterials.SLOTS; i++) inventory.setStackInSlot(CACHE_START + i, plan.remaining().get(i));
         tank.drain(recipe.fuel(), IFluidHandler.FluidAction.EXECUTE);
         for (ItemStack change : plan.change()) returnItem(change, actor);
         ModLog.machine(ModLog.Event.JOB_START, this, "job", job.id, "target", recipe.target(),
                 "fuel", recipe.fuel(), "ammunition", recipe.ammunition(), "steel", recipe.steel(),
-                "aluminum", recipe.aluminum(), "seconds", recipe.seconds());
+                "aluminum", recipe.aluminum(), "seconds", recipe.seconds(), "effectiveTicks", effectiveTicks);
         changed(); return StartResult.STARTED;
     }
 
@@ -234,7 +241,7 @@ public abstract class ManufacturingBlockEntity<R extends Recipe<SingleRecipeInpu
         tank.setFluid(FluidStack.EMPTY);
     }
 
-    private void returnItem(ItemStack source, @Nullable Player actor) {
+    protected void returnItem(ItemStack source, @Nullable Player actor) {
         ItemStack remainder = source.copy();
         for (int pass = 0; pass < 2; pass++) {
             for (int slot = CACHE_START; slot < TOTAL_SLOTS && !remainder.isEmpty(); slot++) {
@@ -244,7 +251,9 @@ public abstract class ManufacturingBlockEntity<R extends Recipe<SingleRecipeInpu
             }
         }
         int outsideCache = remainder.getCount();
-        if (actor != null && !remainder.isEmpty()) actor.getInventory().add(remainder);
+        if (actor != null && !remainder.isEmpty()) {
+            actor.getInventory().add(remainder);
+        }
         ModLog.machine(ModLog.Event.REFUND, this, "item", BuiltInRegistries.ITEM.getKey(source.getItem()),
                 "cache", source.getCount() - outsideCache, "inventory", outsideCache - remainder.getCount(), "dropped", remainder.getCount());
         if (!remainder.isEmpty() && level != null) {

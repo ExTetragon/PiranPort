@@ -2,18 +2,15 @@ package com.lex0v0.piranport.event;
 
 import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.rigging.PlayerRiggingAircraftController;
-import com.lex0v0.piranport.rigging.PlayerRiggingData;
 import com.lex0v0.piranport.rigging.PlayerRiggingRules;
 import com.lex0v0.piranport.rigging.PlayerRiggingSurvivalController;
-import com.lex0v0.piranport.rigging.RiggingTransformPolicy;
 import com.lex0v0.piranport.rigging.RiggingTransformRules;
 import com.lex0v0.piranport.rigging.SensorContactTracker;
+import com.lex0v0.piranport.rigging.npc.EngineeringAttributeApplier;
 import com.lex0v0.piranport.domain.combat.UnderwaterStealthPolicy;
-import com.lex0v0.piranport.domain.rigging.RiggingFitEvaluator;
 import com.lex0v0.piranport.content.entity.combat.NavalCombatDamage;
 import com.lex0v0.piranport.util.ModLog;
 import com.lex0v0.piranport.network.PlayerRiggingNetworking;
-import com.lex0v0.piranport.registry.ModMobEffects;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
@@ -132,7 +129,14 @@ public final class PlayerRiggingEvents {
     public static void onPlayerClone(PlayerEvent.Clone event) {
         if (!(event.getOriginal() instanceof ServerPlayer original) || !(event.getEntity() instanceof ServerPlayer next)) return;
         if (!PlayerRiggingRules.isEligiblePlayer(original) || !PlayerRiggingRules.isEligiblePlayer(next)) return;
-        if (!PlayerRiggingRules.hasData(original)) return;
+        if (!PlayerRiggingRules.hasData(original)) {
+            float oldHealth = original.getHealth();
+            EngineeringAttributeApplier.reapply(next);
+            if (!event.isWasDeath() && next.isAlive() && Float.isFinite(oldHealth) && oldHealth > next.getHealth()) {
+                next.setHealth(Math.min(oldHealth, next.getMaxHealth()));
+            }
+            return;
+        }
 
         long now = PlayerRiggingRules.overworldGameTime(next);
         if (event.isWasDeath()) {
@@ -142,6 +146,7 @@ public final class PlayerRiggingEvents {
                     PlayerRiggingRules.clampCooldown(nextCooldown, now, PlayerRiggingRules.policy().maxCooldownTicks()),
                     null);
             PlayerRiggingRules.applyTransientModifiers(next, false, 0.0, 0.0);
+            EngineeringAttributeApplier.reapply(next);
             ModLog.debug(ModLog.Event.PLAYER_RIGGING_LIFECYCLE, "player", next.getUUID(), "event", "clone_death", "keptCore", !carried.isEmpty());
             return;
         }
@@ -153,7 +158,10 @@ public final class PlayerRiggingEvents {
         float oldHealth = original.getHealth();
         PlayerRiggingRules.writeClonedData(next, carried, wasTransformed, oldCooldown, oldWarmups, oldDcCooldown);
         PlayerRiggingRules.copyNonDeathTransientCooldowns(original, next, now);
-        PlayerRiggingRules.reconcilePlayerState(next, true, false, true, oldHealth);
+        PlayerRiggingRules.reconcilePlayerState(next, true, false);
+        if (next.isAlive() && Float.isFinite(oldHealth) && oldHealth > next.getHealth()) {
+            next.setHealth(Math.min(oldHealth, next.getMaxHealth()));
+        }
         ModLog.debug(ModLog.Event.PLAYER_RIGGING_LIFECYCLE, "player", next.getUUID(), "event", "clone_end_return",
                 "transformed", PlayerRiggingRules.isTransformed(next), "health", next.getHealth());
     }
@@ -164,7 +172,6 @@ public final class PlayerRiggingEvents {
         NavalCombatDamage.recordPostDamage(event.getEntity(), event.getSource(), event.getNewDamage());
         if (event.getEntity() instanceof ServerPlayer player && PlayerRiggingRules.isEligiblePlayer(player)) {
             PlayerRiggingSurvivalController.onLivingDamagePost(event);
-            PlayerRiggingRules.snapshotTransformedHealth(player);
         }
     }
 
@@ -182,42 +189,25 @@ public final class PlayerRiggingEvents {
             PlayerRiggingSurvivalController.syncSubmarinePoseLock(player);
             if (PlayerRiggingRules.isTransformed(player)) {
                 RiggingTransformRules.serverTickPlayer(player);
-            } else if ((player.tickCount % 20) == 0) {
-                // 低频兜底外部直接移除整个 Attachment 后残留的瞬态属性修饰符与超重效果（登录/重生/切维已立即对齐）。
-                var maxHealth = player.getAttribute(Attributes.MAX_HEALTH);
-                var armor = player.getAttribute(Attributes.ARMOR);
-                var toughness = player.getAttribute(Attributes.ARMOR_TOUGHNESS);
-                var stepHeight = player.getAttribute(Attributes.STEP_HEIGHT);
-                boolean hasOverweight = player.hasEffect(ModMobEffects.OVERWEIGHT);
-                if ((maxHealth != null && maxHealth.hasModifier(PlayerRiggingRules.HEALTH_MODIFIER_ID))
-                        || (armor != null && armor.hasModifier(PlayerRiggingRules.ARMOR_MODIFIER_ID))
-                        || (toughness != null && toughness.hasModifier(PlayerRiggingRules.ARMOR_TOUGHNESS_MODIFIER_ID))
-                        || (stepHeight != null && stepHeight.hasModifier(PlayerRiggingRules.SURFACE_STEP_HEIGHT_MODIFIER_ID))
-                        || hasOverweight) {
-                    PlayerRiggingRules.applyTransientModifiers(player, false, 0.0, 0.0, 0.0);
-                    RiggingTransformPolicy.syncOverweightEffect(player, RiggingFitEvaluator.OverweightLevel.NONE);
-                    PlayerRiggingNetworking.syncSelfImmediate(player);
-                    PlayerRiggingNetworking.syncAppearanceToTracking(player);
-                }
             }
         }
     }
 
-    // 登录读档路径允许用持久化血量快照恢复被原版先截断的变身血量；若存在无在线实体的残留出击记录立刻安全清算解锁。
+    // 登录读档路径核验状态；若存在无在线实体的残留出击记录立刻安全清算解锁。
     @SubscribeEvent
     public static void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer player && PlayerRiggingRules.isEligiblePlayer(player)) {
             PlayerRiggingAircraftController.settleAllSortiesOnBoundary(player, "login_reconcile");
-            PlayerRiggingRules.reconcilePlayerState(player, true, true, true, PlayerRiggingData.NO_SAVED_HEALTH);
+            PlayerRiggingRules.reconcilePlayerState(player, true, true);
         }
     }
 
-    // 重生与普通跨维度不从旧血量快照回填，严格保留玩家当前真实血量；同时双向清除其作为探测者与被探测者的旧关系。
+    // 重生与普通跨维度核验状态，同时双向清除其作为探测者与被探测者的旧关系。
     @SubscribeEvent
     public static void onPlayerRespawn(PlayerEvent.PlayerRespawnEvent event) {
         if (event.getEntity() instanceof ServerPlayer player && PlayerRiggingRules.isEligiblePlayer(player)) {
             SensorContactTracker.clearPlayerAndTargetRelations(player, true);
-            PlayerRiggingRules.reconcilePlayerState(player, true, true, false, PlayerRiggingData.NO_SAVED_HEALTH);
+            PlayerRiggingRules.reconcilePlayerState(player, true, true);
         }
     }
 
@@ -226,11 +216,11 @@ public final class PlayerRiggingEvents {
         if (event.getEntity() instanceof ServerPlayer player && PlayerRiggingRules.isEligiblePlayer(player)) {
             PlayerRiggingAircraftController.settleAllSortiesOnBoundary(player, "dimension_change");
             SensorContactTracker.clearPlayerAndTargetRelations(player, true);
-            PlayerRiggingRules.reconcilePlayerState(player, true, true, false, PlayerRiggingData.NO_SAVED_HEALTH);
+            PlayerRiggingRules.reconcilePlayerState(player, true, true);
         }
     }
 
-    // 射控态服务端右键兜底拦截：方块交互、实体交互、主副手物品使用一律拒绝，防止客户端绕过。
+    // 射控态右键拦截：方块交互双端阻断，实体交互与主副手物品使用服务端兜底拒绝。
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onRightClickItem(PlayerInteractEvent.RightClickItem event) {
         if (event.getEntity() instanceof ServerPlayer player && PlayerRiggingRules.isFireControlActive(player)) {
@@ -241,9 +231,13 @@ public final class PlayerRiggingEvents {
 
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
-        if (event.getEntity() instanceof ServerPlayer player && PlayerRiggingRules.isFireControlActive(player)) {
+        var player = event.getEntity();
+        boolean fireControl = player.level().isClientSide
+                ? com.lex0v0.piranport.client.ClientRiggingCache.self().fireControlActive()
+                : PlayerRiggingRules.isFireControlActive(player);
+        if (fireControl) {
             event.setCanceled(true);
-            event.setCancellationResult(InteractionResult.FAIL);
+            event.setCancellationResult(player.level().isClientSide ? InteractionResult.CONSUME : InteractionResult.FAIL);
         }
     }
 
@@ -304,8 +298,6 @@ public final class PlayerRiggingEvents {
     public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer player && PlayerRiggingRules.isEligiblePlayer(player)) {
             PlayerRiggingAircraftController.settleAllSortiesOnBoundary(player, "logout");
-            PlayerRiggingRules.snapshotTransformedHealth(player);
-            PlayerRiggingSurvivalController.clearServerPoseLockTracking(player.getUUID());
             SensorContactTracker.clearPlayer(player.getUUID(), player.getServer(), null);
             PlayerRiggingNetworking.clearServerPlayer(player.getUUID());
         }

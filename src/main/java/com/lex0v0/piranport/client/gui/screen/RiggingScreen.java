@@ -44,7 +44,7 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 // 完整核心版舰装界面：364×228 本体加顶部 26×25 框外斜切图标页签，左栏常驻展示核心与燃油，右栏双页签共享固定背包。
-public final class RiggingScreen extends AbstractContainerScreen<RiggingMenu> {
+public final class RiggingScreen extends ScaledContainerScreen<RiggingMenu> {
     private static final int WHITE = ManufacturingGuiStyle.TEXT, MUTED = ManufacturingGuiStyle.MUTED;
     private static final int SUBTLE = 0xff7290a6, GREEN = 0xff8acb98, AMBER = 0xffedb05d;
     private static final int WARMUP_FILL = 0x88362208, WARMUP_EDGE = 0xffe4b949;
@@ -55,8 +55,6 @@ public final class RiggingScreen extends AbstractContainerScreen<RiggingMenu> {
     private static final int CORE_SLOT_X = 15, CORE_SLOT_Y = 137;
     private static final int FUEL_BAR_X = 15, FUEL_BAR_Y = 185, FUEL_BAR_W = 155, FUEL_BAR_H = 16;
 
-    private float screenScale = 1.0F;
-    private int rawMouseX, rawMouseY;
     private boolean customPointerCapture;
     private TabButton armamentTab;
     private TabButton cargoTab;
@@ -78,9 +76,7 @@ public final class RiggingScreen extends AbstractContainerScreen<RiggingMenu> {
 
     @Override
     protected void init() {
-        screenScale = Math.max(0.25F, Math.min(1.0F, Math.min((width - 12) / (float) WINDOW_WIDTH, (height - 12) / (float) VISUAL_TOTAL_HEIGHT)));
-        width = (int) (width / screenScale);
-        height = (int) (height / screenScale);
+        initScale(WINDOW_WIDTH, VISUAL_TOTAL_HEIGHT);
         super.init();
         topPos = Math.max(25, topPos);
         armamentTab = addRenderableWidget(new TabButton(leftPos + 8, topPos - 24, RiggingMenu.Tab.ARMAMENT));
@@ -436,7 +432,7 @@ public final class RiggingScreen extends AbstractContainerScreen<RiggingMenu> {
         int mx = (int) (mouseX / screenScale), my = (int) (mouseY / screenScale);
         g.pose().pushPose();
         g.pose().scale(screenScale, screenScale, 1.0F);
-        super.render(g, mx, my, partialTick);
+        superRenderScaled(g, mx, my, partialTick);
         g.pose().popPose();
 
         if (hoveredSlot != null && hoveredSlot.hasItem()) {
@@ -635,13 +631,13 @@ public final class RiggingScreen extends AbstractContainerScreen<RiggingMenu> {
             PacketDistributor.sendToServer(RiggingMenuActionPayload.fuelTransfer(menu.containerId, button == 0, menu.coreRevision()));
             return true;
         }
-        return super.mouseClicked(sx, sy, button);
+        return superMouseClickedScaled(sx, sy, button);
     }
 
     @Override
     public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
         if (customPointerCapture) return true;
-        return super.mouseDragged(x / screenScale, y / screenScale, button, dx / screenScale, dy / screenScale);
+        return superMouseDraggedScaled(x / screenScale, y / screenScale, button, dx / screenScale, dy / screenScale);
     }
 
     @Override
@@ -650,7 +646,7 @@ public final class RiggingScreen extends AbstractContainerScreen<RiggingMenu> {
             customPointerCapture = false;
             return true;
         }
-        return super.mouseReleased(x / screenScale, y / screenScale, button);
+        return superMouseReleasedScaled(x / screenScale, y / screenScale, button);
     }
 
     @Override
@@ -720,7 +716,7 @@ public final class RiggingScreen extends AbstractContainerScreen<RiggingMenu> {
             boolean validCore = summary.hasCore() && summary.identityStatus() == RiggingCoreRules.IdentityStatus.VALID;
             boolean blockedByCd = !creative && remCd > 0L;
             boolean blockedByFuel = !summary.transformed() && !creative && summary.fuelAmount() < menu.minTransformFuelMb();
-            this.active = validCore && !blockedByCd && !blockedByFuel && !menu.awaitingCoreAck();
+            this.active = validCore && !blockedByCd && !blockedByFuel;
 
             Component labelComp = blockedByCd
                     ? tr("transform_cooldown", (int) Math.ceil(remCd / 20.0))
@@ -763,7 +759,7 @@ public final class RiggingScreen extends AbstractContainerScreen<RiggingMenu> {
         void syncState() {
             boolean show = menu.activeTab() == RiggingMenu.Tab.ARMAMENT && menu.summary().hasCore() && hasInstalledMk10Slot();
             this.visible = show;
-            this.active = show && !menu.awaitingCoreAck();
+            this.active = show;
         }
 
         @Override

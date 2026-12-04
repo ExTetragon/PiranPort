@@ -1,6 +1,7 @@
 {
   "order": 180,
   "category": "propulsion_system",
+  "tier": "T2",
   "aliases": [
     "先进型动力系统",
     "Advanced Propulsion System",

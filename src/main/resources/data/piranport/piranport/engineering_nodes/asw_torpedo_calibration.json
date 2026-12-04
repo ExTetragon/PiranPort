@@ -1,0 +1,14 @@
+{
+  "branch": "small_ship",
+  "slot_index": 2,
+  "title_key": "engineering.piranport.node.asw_torpedo_calibration",
+  "desc_key": "engineering.piranport.node.asw_torpedo_calibration.desc",
+  "max_level": 3,
+  "level_costs": [1, 2, 3],
+  "prerequisites": ["piranport:small_propulsion_tuning"],
+  "min_branch_total_level": 0,
+  "effects": {
+    "asw_reload": [-0.05, -0.10, -0.15],
+    "asw_dispersion": [-0.06, -0.12, -0.18]
+  }
+}

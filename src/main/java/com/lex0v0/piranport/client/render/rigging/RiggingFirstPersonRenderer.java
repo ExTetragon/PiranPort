@@ -155,23 +155,13 @@ public final class RiggingFirstPersonRenderer {
                                                Vec3 bodyForward, Vec3 wingForward,
                                                RiggingAssetRegistry.FirstPersonVisualDef fp, float entityScale) {
         double sideReach = WING_SIDE_REACH * fp.scale() * entityScale;
-        double rootDown = (fp.offsetY() + 0.12) * entityScale;
-        double weaponDown = Math.max(0.08 * entityScale, rootDown - 0.28 * fp.scale() * entityScale);
-        Vec3 sideVec = sideDir.scale(sideReach);
-        Vec3 offsetFwd = bodyForward.scale(-fp.offsetZ() * entityScale);
-        Vec3 tipFwd = wingForward.scale(WING_FORWARD_TIP * fp.scale() * entityScale);
-
-        Vec3 flankPoint = camPos.add(sideVec).add(0.0, -WALL_PROBE_DOWN * entityScale, 0.0);
-        Vec3 wingBase = camPos.add(offsetFwd).add(sideVec).add(0.0, -rootDown, 0.0);
-        Vec3 wingTip = camPos.add(offsetFwd).add(tipFwd).add(sideVec).add(0.0, -weaponDown, 0.0);
-        return isWallBetween(player, camPos, flankPoint)
-                || isWallBetween(player, camPos, wingBase)
-                || isWallBetween(player, camPos, wingTip)
-                || isWallBetween(player, wingBase, wingTip);
-    }
-
-    private static boolean isWallBetween(LocalPlayer player, Vec3 start, Vec3 end) {
-        return player.level().clip(new ClipContext(start, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player))
+        double weaponDown = Math.max(0.08 * entityScale, (fp.offsetY() + 0.12 - 0.28 * fp.scale()) * entityScale);
+        Vec3 wingTip = camPos
+                .add(bodyForward.scale(-fp.offsetZ() * entityScale))
+                .add(wingForward.scale(WING_FORWARD_TIP * fp.scale() * entityScale))
+                .add(sideDir.scale(sideReach))
+                .add(0.0, -weaponDown, 0.0);
+        return player.level().clip(new ClipContext(camPos, wingTip, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player))
                 .getType() == HitResult.Type.BLOCK;
     }
 }

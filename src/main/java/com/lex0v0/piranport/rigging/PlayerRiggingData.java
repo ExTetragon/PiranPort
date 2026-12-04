@@ -29,9 +29,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
-// 玩家舰装数据容器：持久化核心、变身态、冷却截止刻、血量快照与热换装预热截止刻，射控与运行态保持瞬态。
+// 玩家舰装数据容器：持久化核心、变身态、冷却截止刻与热换装预热截止刻，射控与运行态保持瞬态。
 public final class PlayerRiggingData {
-    public static final float NO_SAVED_HEALTH = -1.0F;
     public static final float UNSET_TRUNCATED_BONUS = -1.0F;
     public static final int WEAPON_WARMUP_SLOTS = 6;
     public static final int EQUIPMENT_WARMUP_SLOTS = 4;
@@ -79,31 +78,13 @@ public final class PlayerRiggingData {
         }
     }
 
-    private record PendingRepairPersist(
-            int weaponMask,
-            int equipmentMask,
-            List<Long> warmupEnds,
-            List<Long> reloadEnds,
-            List<Integer> reloadDurations) {
-        static final PendingRepairPersist EMPTY = new PendingRepairPersist(0, 0, List.of(), List.of(), List.of());
-        static final Codec<PendingRepairPersist> CODEC = RecordCodecBuilder.create(inst -> inst.group(
-                Codec.INT.optionalFieldOf("weapon_mask", 0).forGetter(PendingRepairPersist::weaponMask),
-                Codec.INT.optionalFieldOf("equipment_mask", 0).forGetter(PendingRepairPersist::equipmentMask),
-                Codec.LONG.listOf().optionalFieldOf("warmup_ends", List.of()).forGetter(PendingRepairPersist::warmupEnds),
-                Codec.LONG.listOf().optionalFieldOf("reload_ends", List.of()).forGetter(PendingRepairPersist::reloadEnds),
-                Codec.INT.listOf().optionalFieldOf("reload_durations", List.of()).forGetter(PendingRepairPersist::reloadDurations)
-        ).apply(inst, PendingRepairPersist::new));
-    }
-
     public static final Codec<PlayerRiggingData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             ItemStack.OPTIONAL_CODEC.optionalFieldOf("core", ItemStack.EMPTY).forGetter(data -> data.core.copy()),
             Codec.BOOL.optionalFieldOf("transformed", false).forGetter(PlayerRiggingData::transformed),
             Codec.LONG.optionalFieldOf("cooldown_end_tick", 0L).forGetter(PlayerRiggingData::cooldownEndTick),
-            Codec.FLOAT.optionalFieldOf("saved_health", NO_SAVED_HEALTH).forGetter(PlayerRiggingData::savedHealth),
             Codec.LONG.listOf().optionalFieldOf("weapon_warmups", List.of()).forGetter(data -> toList(data.weaponWarmupEndTicks)),
             Codec.LONG.listOf().optionalFieldOf("equipment_warmups", List.of()).forGetter(data -> toList(data.equipmentWarmupEndTicks)),
             Codec.LONG.optionalFieldOf("damage_control_cooldown_end_tick", 0L).forGetter(PlayerRiggingData::damageControlCooldownEndTick),
-            PendingRepairPersist.CODEC.optionalFieldOf("pending_repairs", PendingRepairPersist.EMPTY).forGetter(PlayerRiggingData::exportPendingRepairs),
             Codec.INT.optionalFieldOf("dive_ticks_remaining", UNINITIALIZED_DIVE_TICKS).forGetter(PlayerRiggingData::diveTicksRemainingRaw),
             Codec.LONG.optionalFieldOf("dive_last_update_tick", 0L).forGetter(PlayerRiggingData::diveLastUpdateTick),
             Codec.BYTE.optionalFieldOf("selected_torpedo", (byte) 0).forGetter(PlayerRiggingData::encodeTorpedoAndGuardFlags),
@@ -114,15 +95,9 @@ public final class PlayerRiggingData {
     private ItemStack core;
     private boolean transformed;
     private long cooldownEndTick;
-    private float savedHealth;
     private final long[] weaponWarmupEndTicks = new long[WEAPON_WARMUP_SLOTS];
     private final long[] equipmentWarmupEndTicks = new long[EQUIPMENT_WARMUP_SLOTS];
     private long damageControlCooldownEndTick;
-    private int pendingRepairWeaponMask;
-    private int pendingRepairEquipmentMask;
-    private final long[] repairWarmupEndTicks = new long[TOTAL_WARMUP_SLOTS];
-    private final long[] repairReloadEndTicks = new long[TOTAL_WARMUP_SLOTS];
-    private final int[] repairReloadDurations = new int[TOTAL_WARMUP_SLOTS];
     private int diveTicksRemaining = UNINITIALIZED_DIVE_TICKS;
     private long diveLastUpdateTick;
     private float savedTruncatedHealthBonus = UNSET_TRUNCATED_BONUS;
@@ -185,48 +160,32 @@ public final class PlayerRiggingData {
     private final long[] weaponReloadEndTicks = new long[WEAPON_WARMUP_SLOTS];
     private final int[] weaponReloadDurationTicks = new int[WEAPON_WARMUP_SLOTS];
     private final boolean[] weaponAwaitingAmmoReload = new boolean[WEAPON_WARMUP_SLOTS];
-    private final int[] weaponSlotRevisions = new int[WEAPON_WARMUP_SLOTS];
     private final long[] secondaryReloadEndTicks = new long[EQUIPMENT_WARMUP_SLOTS];
     private final int[] secondaryReloadDurationTicks = new int[EQUIPMENT_WARMUP_SLOTS];
     private int secondaryScanCounter;
-    private long nextSalvoId = 1L;
     private final Deque<QueuedSalvoShot> pendingSalvoShots = new ArrayDeque<>();
     private final FireControlLockState lockState = new FireControlLockState();
 
     public record MawsThreatSnapshot(int missileEntityId, double x, double y, double z, int distanceMeters) {}
 
-    public enum LockSource {
-        NONE,
-        FIRE_CONTROL
-    }
-
-    record QueuedSalvoShot(long fireAtTick, long salvoId, int slotIndex, CombatWeaponChannel channel,
+    record QueuedSalvoShot(long fireAtTick, int slotIndex, CombatWeaponChannel channel,
                            ShellType shellType, TorpedoType torpedoType,
-                           @Nullable Vec3 fallbackAimPoint, boolean allowFcsLock, boolean reportFcsWear,
-                           long snapshotCoreGen, int snapshotSlotRevision,
-                           @Nullable ResourceLocation snapshotEquipId, @Nullable UUID snapshotTargetUuid,
-                           LockSource snapshotLockSource) {}
+                           @Nullable Vec3 fallbackAimPoint, boolean allowFcsLock,
+                           @Nullable UUID targetUuid) {}
 
-    private PlayerRiggingData(ItemStack core, boolean transformed, long cooldownEndTick, float savedHealth,
+    private PlayerRiggingData(ItemStack core, boolean transformed, long cooldownEndTick,
                               List<Long> weaponWarmups, List<Long> equipmentWarmups,
-                              long damageControlCooldownEndTick, PendingRepairPersist pendingRepairs,
+                              long damageControlCooldownEndTick,
                               int diveTicksRemaining, long diveLastUpdateTick, byte torpedoAndGuardFlags,
                               List<ActiveSortieRecord> persistedSorties, float savedTruncatedHealthBonus) {
         this.core = core == null || core.isEmpty() ? ItemStack.EMPTY : core.copy();
         this.transformed = transformed;
         this.cooldownEndTick = Math.max(0L, cooldownEndTick);
-        this.savedHealth = transformed && Float.isFinite(savedHealth) && savedHealth > 0.0F ? savedHealth : NO_SAVED_HEALTH;
         this.savedTruncatedHealthBonus = Float.isFinite(savedTruncatedHealthBonus) && savedTruncatedHealthBonus >= 0.0F
                 ? savedTruncatedHealthBonus : UNSET_TRUNCATED_BONUS;
         copyFromList(weaponWarmups, this.weaponWarmupEndTicks);
         copyFromList(equipmentWarmups, this.equipmentWarmupEndTicks);
         this.damageControlCooldownEndTick = Math.max(0L, damageControlCooldownEndTick);
-        PendingRepairPersist pr = pendingRepairs == null ? PendingRepairPersist.EMPTY : pendingRepairs;
-        this.pendingRepairWeaponMask = pr.weaponMask() & ((1 << WEAPON_WARMUP_SLOTS) - 1);
-        this.pendingRepairEquipmentMask = pr.equipmentMask() & ((1 << EQUIPMENT_WARMUP_SLOTS) - 1);
-        copyFromList(pr.warmupEnds(), this.repairWarmupEndTicks);
-        copyFromList(pr.reloadEnds(), this.repairReloadEndTicks);
-        copyFromIntList(pr.reloadDurations(), this.repairReloadDurations);
         this.diveTicksRemaining = diveTicksRemaining < 0 ? UNINITIALIZED_DIVE_TICKS : diveTicksRemaining;
         this.diveLastUpdateTick = Math.max(0L, diveLastUpdateTick);
         this.selectedTorpedoType = TorpedoType.fromOrdinal(torpedoAndGuardFlags & 0x0F);
@@ -249,15 +208,6 @@ public final class PlayerRiggingData {
         }
     }
 
-    private PendingRepairPersist exportPendingRepairs() {
-        return new PendingRepairPersist(
-                pendingRepairWeaponMask,
-                pendingRepairEquipmentMask,
-                toList(repairWarmupEndTicks),
-                toList(repairReloadEndTicks),
-                toIntList(repairReloadDurations));
-    }
-
     private List<ActiveSortieRecord> exportActiveSorties() {
         return activeSorties.isEmpty() ? List.of() : List.copyOf(activeSorties.values());
     }
@@ -269,15 +219,14 @@ public final class PlayerRiggingData {
     }
 
     public static PlayerRiggingData empty() {
-        return new PlayerRiggingData(ItemStack.EMPTY, false, 0L, NO_SAVED_HEALTH, List.of(), List.of(),
-                0L, PendingRepairPersist.EMPTY, UNINITIALIZED_DIVE_TICKS, 0L, (byte) 0, List.of(), UNSET_TRUNCATED_BONUS);
+        return new PlayerRiggingData(ItemStack.EMPTY, false, 0L, List.of(), List.of(),
+                0L, UNINITIALIZED_DIVE_TICKS, 0L, (byte) 0, List.of(), UNSET_TRUNCATED_BONUS);
     }
 
     public boolean hasCore() { return !core.isEmpty(); }
     public ItemStack coreCopy() { return core.isEmpty() ? ItemStack.EMPTY : core.copy(); }
     public boolean transformed() { return transformed; }
     public long cooldownEndTick() { return cooldownEndTick; }
-    public float savedHealth() { return savedHealth; }
     public boolean fireControlActive() { return fireControlActive; }
     public boolean surfaceSprinting() { return surfaceSprinting; }
     public byte submarineInputMask() { return submarineInputMask; }
@@ -367,84 +316,6 @@ public final class PlayerRiggingData {
         missileAutoGuardEnabled = source.missileAutoGuardEnabled;
         missileFireMode = source.missileFireMode;
     }
-    int pendingRepairWeaponMask() { return pendingRepairWeaponMask; }
-    int pendingRepairEquipmentMask() { return pendingRepairEquipmentMask; }
-    void setPendingRepairMasks(int weaponMask, int equipmentMask) {
-        this.pendingRepairWeaponMask = weaponMask & ((1 << WEAPON_WARMUP_SLOTS) - 1);
-        this.pendingRepairEquipmentMask = equipmentMask & ((1 << EQUIPMENT_WARMUP_SLOTS) - 1);
-    }
-    void markPendingRepair(RiggingRegion region, int slot) {
-        if (region == RiggingRegion.WEAPONS && slot >= 0 && slot < WEAPON_WARMUP_SLOTS) {
-            pendingRepairWeaponMask |= (1 << slot);
-        } else if (region == RiggingRegion.EQUIPMENT && slot >= 0 && slot < EQUIPMENT_WARMUP_SLOTS) {
-            pendingRepairEquipmentMask |= (1 << slot);
-        }
-    }
-    void clearPendingRepair(RiggingRegion region, int slot) {
-        if (region == RiggingRegion.WEAPONS && slot >= 0 && slot < WEAPON_WARMUP_SLOTS) {
-            pendingRepairWeaponMask &= ~(1 << slot);
-        } else if (region == RiggingRegion.EQUIPMENT && slot >= 0 && slot < EQUIPMENT_WARMUP_SLOTS) {
-            pendingRepairEquipmentMask &= ~(1 << slot);
-        }
-    }
-    void clearAllPendingRepairs() {
-        pendingRepairWeaponMask = 0;
-        pendingRepairEquipmentMask = 0;
-    }
-
-    private static int repairSlotFlatIndex(RiggingRegion region, int slot) {
-        if (region == RiggingRegion.WEAPONS && slot >= 0 && slot < WEAPON_WARMUP_SLOTS) return slot;
-        if (region == RiggingRegion.EQUIPMENT && slot >= 0 && slot < EQUIPMENT_WARMUP_SLOTS) return WEAPON_WARMUP_SLOTS + slot;
-        return -1;
-    }
-
-    void recordRepairSchedule(RiggingRegion region, int slot, long warmupEnd, long reloadEnd, int reloadDuration) {
-        int idx = repairSlotFlatIndex(region, slot);
-        if (idx < 0) return;
-        repairWarmupEndTicks[idx] = Math.max(0L, warmupEnd);
-        repairReloadEndTicks[idx] = Math.max(0L, reloadEnd);
-        repairReloadDurations[idx] = reloadEnd > 0L ? Math.max(1, reloadDuration) : 0;
-    }
-
-    long repairWarmupEndTick(RiggingRegion region, int slot) {
-        int idx = repairSlotFlatIndex(region, slot);
-        return idx >= 0 ? repairWarmupEndTicks[idx] : 0L;
-    }
-
-    long repairReloadEndTick(RiggingRegion region, int slot) {
-        int idx = repairSlotFlatIndex(region, slot);
-        return idx >= 0 ? repairReloadEndTicks[idx] : 0L;
-    }
-
-    int repairReloadDurationTicks(RiggingRegion region, int slot) {
-        int idx = repairSlotFlatIndex(region, slot);
-        return idx >= 0 ? repairReloadDurations[idx] : 0;
-    }
-
-    void clearRepairScheduleSlot(RiggingRegion region, int slot) {
-        int idx = repairSlotFlatIndex(region, slot);
-        if (idx < 0) return;
-        repairWarmupEndTicks[idx] = 0L;
-        repairReloadEndTicks[idx] = 0L;
-        repairReloadDurations[idx] = 0;
-    }
-
-    void clearAllRepairSchedules() {
-        Arrays.fill(repairWarmupEndTicks, 0L);
-        Arrays.fill(repairReloadEndTicks, 0L);
-        Arrays.fill(repairReloadDurations, 0);
-    }
-
-    void copyActiveRepairSchedulesFrom(PlayerRiggingData source, long now) {
-        if (source == null) return;
-        for (int i = 0; i < TOTAL_WARMUP_SLOTS; i++) {
-            boolean keepWarmup = source.repairWarmupEndTicks[i] > now;
-            boolean keepReload = source.repairReloadEndTicks[i] > now;
-            repairWarmupEndTicks[i] = keepWarmup ? source.repairWarmupEndTicks[i] : 0L;
-            repairReloadEndTicks[i] = keepReload ? source.repairReloadEndTicks[i] : 0L;
-            repairReloadDurations[i] = keepReload ? source.repairReloadDurations[i] : 0;
-        }
-    }
     void setSelectedWeaponSlot(int slot) {
         this.selectedWeaponSlot = Math.clamp(slot, 0, WEAPON_WARMUP_SLOTS - 1);
     }
@@ -457,7 +328,6 @@ public final class PlayerRiggingData {
     void setSubmarineInputMask(byte mask) {
         this.submarineInputMask = this.transformed ? mask : 0;
     }
-    long allocateSalvoId() { return nextSalvoId++; }
     void enqueueSalvoShot(QueuedSalvoShot shot) {
         if (shot == null) return;
         if (pendingSalvoShots.isEmpty() || pendingSalvoShots.peekLast().fireAtTick() <= shot.fireAtTick()) {
@@ -465,15 +335,9 @@ public final class PlayerRiggingData {
             return;
         }
         List<QueuedSalvoShot> ordered = new ArrayList<>(pendingSalvoShots.size() + 1);
-        boolean inserted = false;
-        for (QueuedSalvoShot existing : pendingSalvoShots) {
-            if (!inserted && shot.fireAtTick() < existing.fireAtTick()) {
-                ordered.add(shot);
-                inserted = true;
-            }
-            ordered.add(existing);
-        }
-        if (!inserted) ordered.add(shot);
+        ordered.addAll(pendingSalvoShots);
+        ordered.add(shot);
+        ordered.sort(java.util.Comparator.comparingLong(QueuedSalvoShot::fireAtTick));
         pendingSalvoShots.clear();
         pendingSalvoShots.addAll(ordered);
     }
@@ -651,19 +515,6 @@ public final class PlayerRiggingData {
     void setSlotBlockedMask(byte mask) {
         this.slotBlockedMask = mask;
     }
-    int weaponSlotRevision(int slot) {
-        return slot >= 0 && slot < WEAPON_WARMUP_SLOTS ? weaponSlotRevisions[slot] : 0;
-    }
-    void bumpWeaponSlotRevision(int slot) {
-        if (slot >= 0 && slot < WEAPON_WARMUP_SLOTS) {
-            weaponSlotRevisions[slot]++;
-        }
-    }
-    void bumpAllWeaponSlotRevisions() {
-        for (int i = 0; i < WEAPON_WARMUP_SLOTS; i++) {
-            weaponSlotRevisions[i]++;
-        }
-    }
     int secondaryScanCounter() { return secondaryScanCounter; }
     void setSecondaryScanCounter(int counter) { this.secondaryScanCounter = Math.max(0, counter); }
     Deque<QueuedSalvoShot> pendingSalvoShots() { return pendingSalvoShots; }
@@ -812,12 +663,10 @@ public final class PlayerRiggingData {
     void setSonarTrackingWearCounter(int counter) { this.sonarTrackingWearCounter = Math.max(0, counter); }
 
     public boolean isDefaultEmpty() {
-        return core.isEmpty() && !transformed && cooldownEndTick == 0L && savedHealth <= 0.0F
+        return core.isEmpty() && !transformed && cooldownEndTick == 0L
                 && !fireControlActive && allZero(weaponWarmupEndTicks) && allZero(equipmentWarmupEndTicks)
                 && damageControlCooldownEndTick == 0L
                 && quickRepairCooldownEndTick == 0L
-                && pendingRepairWeaponMask == 0 && pendingRepairEquipmentMask == 0
-                && allZero(repairWarmupEndTicks) && allZero(repairReloadEndTicks)
                 && diveTicksRemaining == UNINITIALIZED_DIVE_TICKS
                 && selectedTorpedoType == TorpedoType.STRAIGHT
                 && !missileAutoGuardEnabled
@@ -832,8 +681,6 @@ public final class PlayerRiggingData {
         this.core = stack == null || stack.isEmpty() ? ItemStack.EMPTY : stack;
         this.coreGeneration = CORE_GENERATION_SEQ.incrementAndGet();
         this.statsSnapshot = null;
-        clearAllPendingRepairs();
-        clearAllRepairSchedules();
         Arrays.fill(this.aircraftTacticalModes, AircraftTacticalMode.CAP);
     }
 
@@ -845,7 +692,6 @@ public final class PlayerRiggingData {
             this.surfaceSprinting = false;
             this.submarineInputMask = 0;
             this.stealthBrokenEndTick = 0L;
-            this.savedHealth = NO_SAVED_HEALTH;
             this.fuelSubRemainder = 0;
             this.cruiseGear = CruiseGear.IDLE;
             this.aircraftRefuelTickCounter = 0;
@@ -867,10 +713,6 @@ public final class PlayerRiggingData {
 
     void setCooldownEndTick(long cooldownEndTick) {
         this.cooldownEndTick = Math.max(0L, cooldownEndTick);
-    }
-
-    void setSavedHealth(float health) {
-        this.savedHealth = this.transformed && Float.isFinite(health) && health > 0.0F ? health : NO_SAVED_HEALTH;
     }
 
     void setFireControlActive(boolean active) {
@@ -992,30 +834,6 @@ public final class PlayerRiggingData {
         for (int i = 0; i < len; i++) {
             Long v = source.get(i);
             target[i] = v != null && v > 0L ? v : 0L;
-        }
-    }
-
-    private static List<Integer> toIntList(int[] array) {
-        boolean any = false;
-        for (int v : array) {
-            if (v != 0) {
-                any = true;
-                break;
-            }
-        }
-        if (!any) return List.of();
-        List<Integer> list = new ArrayList<>(array.length);
-        for (int v : array) list.add(v);
-        return list;
-    }
-
-    private static void copyFromIntList(List<Integer> source, int[] target) {
-        Arrays.fill(target, 0);
-        if (source == null) return;
-        int len = Math.min(source.size(), target.length);
-        for (int i = 0; i < len; i++) {
-            Integer v = source.get(i);
-            target[i] = v != null && v > 0 ? v : 0;
         }
     }
 

@@ -25,13 +25,17 @@ import com.lex0v0.piranport.client.render.rigging.RiggingAssetRegistry;
 
 import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.client.render.item.DynamicIdentityItemModel;
+import com.lex0v0.piranport.content.item.FuelBarrelItem;
+import com.lex0v0.piranport.registry.ModDataComponents;
 import com.lex0v0.piranport.registry.ModEntityTypes;
 import com.lex0v0.piranport.registry.ModFluids;
+import com.lex0v0.piranport.registry.ModItems;
 import com.mojang.blaze3d.platform.InputConstants;
 import java.util.List;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
+import net.minecraft.client.renderer.item.ItemProperties;
 import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.client.resources.model.ModelResourceLocation;
 import net.minecraft.core.particles.ParticleTypes;
@@ -40,11 +44,14 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.client.renderer.ItemBlockRenderTypes;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.material.Fluids;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.ModelEvent;
 import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
+import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
@@ -132,6 +139,8 @@ public final class ModClientEvents {
                 com.lex0v0.piranport.client.render.combat.NavalAircraftRenderer::new);
         event.registerEntityRenderer(ModEntityTypes.PORT_ELLA.get(),
                 com.lex0v0.piranport.client.render.npc.PortNpcRenderer::new);
+        event.registerEntityRenderer(ModEntityTypes.PORT_YUBARI.get(),
+                com.lex0v0.piranport.client.render.npc.PortNpcRenderer::new);
     }
 
     @SubscribeEvent
@@ -175,6 +184,7 @@ public final class ModClientEvents {
         event.register(ModMenus.RIGGING.get(), RiggingScreen::new);
         event.register(ModMenus.TARGET_BEACON.get(), TargetBeaconScreen::new);
         event.register(ModMenus.PORT_NPC.get(), com.lex0v0.piranport.client.gui.screen.PortNpcScreen::new);
+        event.register(ModMenus.ENGINEERING_BUREAU.get(), com.lex0v0.piranport.client.gui.screen.EngineeringBureauScreen::new);
         event.register(ModMenus.STARTER_SHIP_PACK.get(), com.lex0v0.piranport.client.gui.screen.StarterShipPackScreen::new);
     }
 
@@ -209,6 +219,9 @@ public final class ModClientEvents {
             ClientRiggingCache.setHitFeedbackHandler(ModClientEvents::handleClientHitFeedback);
             TargetBeaconConfig.setClientGlowingSupplier(() -> ClientConfig.SHOW_TARGET_BEACON_VISUALS.get());
             RiggingZoomController.ensureRegistered();
+            ItemProperties.register(ModItems.FUEL_BARREL_ITEM.get(),
+                    ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "fill_level"),
+                    (stack, level, entity, seed) -> FuelBarrelItem.fillTier(stack));
         });
     }
 
@@ -253,5 +266,26 @@ public final class ModClientEvents {
     public static void registerFluidExtensions(RegisterClientExtensionsEvent event) {
         event.registerFluidType(CRUDE_OIL, ModFluids.CRUDE_OIL_TYPE.get());
         event.registerFluidType(FUEL_OIL, ModFluids.FUEL_OIL_TYPE.get());
+    }
+
+    @SubscribeEvent
+    public static void registerItemColors(RegisterColorHandlersEvent.Item event) {
+        event.register((stack, tintIndex) -> tintIndex == 0 ? fuelBarrelLiquidTint(stack) : 0xFFFFFFFF,
+                ModItems.FUEL_BARREL_ITEM.get());
+    }
+
+    private static int fuelBarrelLiquidTint(ItemStack stack) {
+        var content = stack.get(ModDataComponents.FLUID_CONTENT.get());
+        if (content == null || content.isEmpty()) return 0xFFFFFFFF;
+        var fluidStack = content.copy();
+        if (fluidStack.is(ModFluids.FUEL_OIL.get())) return 0xFFFFDE7A;
+        if (fluidStack.is(ModFluids.CRUDE_OIL.get())) return 0xFF343432;
+        if (fluidStack.is(Fluids.LAVA)) return 0xFFFF6A1A;
+        if (fluidStack.is(Fluids.WATER)) return 0xFF3F76E4;
+        int extTint = IClientFluidTypeExtensions.of(fluidStack.getFluid()).getTintColor(fluidStack);
+        if ((extTint & 0x00FFFFFF) != 0x00FFFFFF) {
+            return 0xFF000000 | (extTint & 0x00FFFFFF);
+        }
+        return 0xFF7FA8C4;
     }
 }

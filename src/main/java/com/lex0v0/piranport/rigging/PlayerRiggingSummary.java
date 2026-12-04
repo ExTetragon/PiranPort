@@ -724,7 +724,10 @@ public final class PlayerRiggingSummary {
                     ModItems.DAMAGE_CONTROL.get(), Config.ALLOW_DAMAGE_CONTROL_FROM_PLAYER_INVENTORY.get());
             int quickRepairs = (int) (packedConsumables >>> 32);
             int damageControls = (int) packedConsumables;
-            int qrCooldownTicks = Math.max(10, Config.QUICK_REPAIR_COOLDOWN_TICKS.get());
+            net.minecraft.server.level.ServerPlayer sp = playerInventory != null
+                    && playerInventory.player instanceof net.minecraft.server.level.ServerPlayer serverPlayer
+                    ? serverPlayer : null;
+            int qrCooldownTicks = PlayerRiggingSurvivalController.effectiveQuickRepairCooldownTicks(sp);
             long qrEnd = data.quickRepairCooldownEndTick() > now ? data.quickRepairCooldownEndTick() : 0L;
             List<Long> secReloads = new ArrayList<>(PlayerRiggingData.EQUIPMENT_WARMUP_SLOTS);
             List<Integer> secDurations = new ArrayList<>(PlayerRiggingData.EQUIPMENT_WARMUP_SLOTS);
@@ -738,7 +741,7 @@ public final class PlayerRiggingSummary {
                     secDurations.add(0);
                 }
             }
-            int maxDiveTicks = Math.max(20, Config.SUBMARINE_MAX_DIVE_SECONDS.get() * 20);
+            int maxDiveTicks = PlayerRiggingSurvivalController.maxSubmarineDiveTicks(sp);
             int diveRemaining = data.resolvedDiveTicksRemaining(maxDiveTicks);
             long stealthBrokenEnd = data.stealthBrokenEndTick() > now ? data.stealthBrokenEndTick() : 0L;
             if (core.isEmpty()) {
@@ -772,6 +775,24 @@ public final class PlayerRiggingSummary {
                     : RiggingStatsCalculator.calculate(core).orElse(ShipStats.ZERO);
             boolean creative = playerInventory != null && playerInventory.player.getAbilities().instabuild;
             CombatSnapshot combat = CombatSnapshot.from(data, core, now, creative, snapshot);
+            if (sp != null) {
+                float engConv = PlayerRiggingCombatController.applyEngineeringSensorBonuses(sp, snapshot.sensorProfile())
+                        .convergeSpeedMultiplier();
+                if (Float.compare(engConv, combat.sensorConvergeMultiplier()) != 0) {
+                    combat = new CombatSnapshot(
+                            combat.selectedSlot(), combat.selectedShell(), combat.selectedTorpedo(),
+                            combat.fireMode(), combat.sentryEnabled(), combat.fireControlSecondaryPaused(),
+                            combat.slotBlockedMask(), combat.slotNoAmmoMask(), combat.selectedAmmoCount(),
+                            combat.readySalvoCount(), combat.totalChannelCount(),
+                            combat.weaponReloadEndTicks(), combat.weaponReloadDurations(),
+                            combat.lockedEntityId(), combat.accumulatedLockTicks(), combat.lockStatus(),
+                            engConv, combat.missileFireMode(), combat.missileAutoGuardEnabled(),
+                            combat.mk10ThreatEntityId(), combat.mk10AutoGuardCooldownEndTick(),
+                            combat.lockedAircraftSlotMask(), combat.aircraftTacticalModes(),
+                            combat.aircraftFlightStates(), combat.aircraftLiveFuelMb(), combat.aircraftLiveAmmo(),
+                            combat.hasSecondaryGun(), combat.weaponsFreeMode());
+                }
+            }
             return new SelfSummary(true, status, shipId, shipSize, shipType, proficiency, fuelAmount, fuelCapacity,
                     data.transformed(), data.fireControlActive(), data.cooldownEndTick(),
                     weapons, equipment, ammo, cargo, stats, data.cruiseGear(), combat, now,

@@ -40,8 +40,12 @@ public final class NpcTradeDataLoader extends SimpleJsonResourceReloadListener {
                     for (JsonElement el : GsonHelper.getAsJsonArray(root, "offers")) {
                         JsonObject row = el.getAsJsonObject();
                         ResourceLocation offerId = ResourceLocation.parse(GsonHelper.getAsString(row, "id"));
-                        NpcTradeOffer offer = parseOffer(offerId, row, defaultProfile);
-                        parsed.put(offer.id(), offer);
+                        try {
+                            NpcTradeOffer offer = parseOffer(offerId, row, defaultProfile);
+                            parsed.put(offer.id(), offer);
+                        } catch (Exception rowEx) {
+                            ModLog.warn(ModLog.Event.DATA_CATALOG, "Skipping invalid NPC trade {} in {}: {}", offerId, fileId, rowEx.getMessage());
+                        }
                     }
                 } else {
                     NpcTradeOffer offer = parseOffer(fileId, root, NpcCatalog.ELLA_PROFILE_ID);
@@ -61,9 +65,21 @@ public final class NpcTradeDataLoader extends SimpleJsonResourceReloadListener {
                 : defaultProfile;
         String category = GsonHelper.getAsString(obj, "category", "general");
         String titleKey = GsonHelper.getAsString(obj, "title_key", "");
-        int costTrophy = GsonHelper.getAsInt(obj, "cost_trophy");
-        if (costTrophy < 1) {
-            throw new IllegalArgumentException("cost_trophy must be >= 1");
+        int costTrophy = GsonHelper.getAsInt(obj, "cost_trophy", 0);
+        List<NpcTradeOffer.ItemCost> extraCosts = new ArrayList<>();
+        if (obj.has("extra_costs")) {
+            for (JsonElement el : GsonHelper.getAsJsonArray(obj, "extra_costs")) {
+                JsonObject c = el.getAsJsonObject();
+                ResourceLocation itemId = ResourceLocation.parse(GsonHelper.getAsString(c, "item"));
+                int count = GsonHelper.getAsInt(c, "count", 1);
+                if (count < 1) {
+                    throw new IllegalArgumentException("extra_costs count must be >= 1");
+                }
+                extraCosts.add(new NpcTradeOffer.ItemCost(itemId, count));
+            }
+        }
+        if (costTrophy < 0 || (costTrophy == 0 && extraCosts.isEmpty())) {
+            throw new IllegalArgumentException("trade offer requires cost_trophy > 0 or non-empty extra_costs");
         }
         NpcTradeOffer.RewardType rewardType = NpcTradeOffer.RewardType.parse(GsonHelper.getAsString(obj, "reward_type", "ITEM"));
         ResourceLocation rewardTarget = ResourceLocation.parse(GsonHelper.getAsString(obj, "reward_target"));
@@ -82,6 +98,6 @@ public final class NpcTradeDataLoader extends SimpleJsonResourceReloadListener {
         return new NpcTradeOffer(
                 id, profile, category, titleKey, costTrophy,
                 rewardType, rewardTarget, rewardCount, permits,
-                limitType, limitCount, exclusiveGroup, minComm, sortOrder);
+                limitType, limitCount, exclusiveGroup, minComm, sortOrder, extraCosts);
     }
 }

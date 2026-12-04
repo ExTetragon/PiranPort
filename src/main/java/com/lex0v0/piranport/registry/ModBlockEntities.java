@@ -33,6 +33,8 @@ public final class ModBlockEntities {
             BLOCK_ENTITIES.register("target_beacon", () -> BlockEntityType.Builder.of(com.lex0v0.piranport.content.blockentity.TargetBeaconBlockEntity::new, ModBlocks.TARGET_BEACON.get()).build(null));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.lex0v0.piranport.content.blockentity.HarborLiaisonBlockEntity>> HARBOR_LIAISON_DESK =
             BLOCK_ENTITIES.register("harbor_liaison_desk", () -> BlockEntityType.Builder.of(com.lex0v0.piranport.content.blockentity.HarborLiaisonBlockEntity::new, ModBlocks.HARBOR_LIAISON_DESK.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.lex0v0.piranport.content.blockentity.EngineeringBureauBlockEntity>> ENGINEERING_BUREAU =
+            BLOCK_ENTITIES.register("engineering_bureau", () -> BlockEntityType.Builder.of(com.lex0v0.piranport.content.blockentity.EngineeringBureauBlockEntity::new, ModBlocks.ENGINEERING_BUREAU.get()).build(null));
 
     public static void register(IEventBus modEventBus) {
         BLOCK_ENTITIES.register(modEventBus);

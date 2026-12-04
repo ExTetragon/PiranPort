@@ -1,19 +1,14 @@
 package com.lex0v0.piranport.network;
 
-import com.lex0v0.piranport.PiranPort;
-import com.lex0v0.piranport.content.menu.CargoBridgeHost;
 import com.lex0v0.piranport.content.menu.ManufacturingMenu;
 import com.lex0v0.piranport.network.payload.ManufacturingActionPayload;
 import com.lex0v0.piranport.network.payload.ManufacturingSyncPayload;
-import net.minecraft.nbt.CompoundTag;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
-// 船坞与开发工厂共用载荷（由 PiranPort 在 Mod 总线显式注册），按窗口编号分发到当前菜单；统一回发舰仓布局版本确认。
+// 船坞与开发工厂共用载荷（由 PiranPort 在 Mod 总线显式注册），按窗口编号分发到当前菜单。
 public final class ManufacturingNetworking {
-    public static final String PROTOCOL_VERSION = "2";
+    public static final String PROTOCOL_VERSION = "3";
     private ManufacturingNetworking() {}
     @SubscribeEvent public static void register(RegisterPayloadHandlersEvent event) {
         var registrar = event.registrar(PROTOCOL_VERSION);
@@ -23,15 +18,6 @@ public final class ManufacturingNetworking {
         registrar.playToClient(ManufacturingSyncPayload.TYPE, ManufacturingSyncPayload.STREAM_CODEC, (payload, context) -> context.enqueueWork(() -> {
             if (context.player().containerMenu instanceof ManufacturingMenu<?, ?, ?> menu && menu.containerId == payload.containerId()) {
                 menu.receiveState(payload.data());
-                if (menu instanceof CargoBridgeHost host) {
-                    int ackRev = host.pollPendingLayoutAckRevision();
-                    if (ackRev >= 0) {
-                        CompoundTag ack = new CompoundTag();
-                        ack.putInt("LayoutRev", ackRev);
-                        PacketDistributor.sendToServer(new ManufacturingActionPayload(
-                                payload.containerId(), CargoBridgeHost.ACTION_ACK_LAYOUT, ack));
-                    }
-                }
             }
         }));
     }

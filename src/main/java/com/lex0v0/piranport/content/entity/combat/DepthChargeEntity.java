@@ -135,7 +135,7 @@ public final class DepthChargeEntity extends Projectile {
         Vec3 start = position();
         Vec3 vel = getDeltaMovement();
         Vec3 next = start.add(vel);
-        if (!NavalCombatDamage.areSegmentMarginChunksLoaded(serverLevel, start, next, 0.25)) {
+        if (!NavalCombatDamage.isSegmentLoaded(serverLevel, start, next)) {
             discard();
             return;
         }
@@ -170,9 +170,9 @@ public final class DepthChargeEntity extends Projectile {
         entrySurfaceY = entryPoint.y;
         Vec3 submergedPos = entryPoint;
         Vec3 nudged = new Vec3(entryPoint.x, entryPoint.y - 0.12, entryPoint.z);
-        if (serverLevel.getChunkSource().getChunkNow(Mth.floor(nudged.x) >> 4, Mth.floor(nudged.z) >> 4) != null
-                && NavalCombatDamage.isWaterAt(serverLevel, nudged)
-                && serverLevel.getBlockState(BlockPos.containing(nudged)).getCollisionShape(serverLevel, BlockPos.containing(nudged)).isEmpty()) {
+        BlockPos nudgedBlock = BlockPos.containing(nudged);
+        if (NavalCombatDamage.isWaterAt(serverLevel, nudged)
+                && serverLevel.getBlockState(nudgedBlock).getCollisionShape(serverLevel, nudgedBlock).isEmpty()) {
             submergedPos = nudged;
         }
         setPos(submergedPos.x, submergedPos.y, submergedPos.z);
@@ -194,7 +194,7 @@ public final class DepthChargeEntity extends Projectile {
         Vec3 start = position();
         Vec3 vel = new Vec3(getDeltaMovement().x * 0.65, -UNDERWATER_SINK_SPEED, getDeltaMovement().z * 0.65);
         Vec3 next = start.add(vel);
-        if (!NavalCombatDamage.areSegmentMarginChunksLoaded(serverLevel, start, next, 0.25)) {
+        if (!NavalCombatDamage.isSegmentLoaded(serverLevel, start, next)) {
             discard();
             return;
         }
@@ -242,7 +242,6 @@ public final class DepthChargeEntity extends Projectile {
             Vec3 closest = closestPointOnSegment(start, end, center);
             double distSqr = closest.distanceToSqr(center);
             if (distSqr > maxDistSqr && !cand.getBoundingBox().contains(closest)) continue;
-            if (!NavalCombatDamage.areSegmentMarginChunksLoaded(level, closest, center, 0.25)) continue;
             HitResult wall = level.clip(new ClipContext(closest, center,
                     ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this));
             if (wall.getType() == HitResult.Type.MISS) {
@@ -284,33 +283,11 @@ public final class DepthChargeEntity extends Projectile {
     }
 
     @Override
-    protected void addAdditionalSaveData(CompoundTag tag) {
-        super.addAdditionalSaveData(tag);
-        tag.putFloat("LandDamage", landDamage);
-        tag.putFloat("UnderwaterDamage", underwaterDamage);
-        tag.putFloat("LandRadius", landRadius);
-        tag.putFloat("UnderwaterRadius", underwaterRadius);
-        tag.putFloat("Gravity", gravity);
-        tag.putBoolean("Submerged", submerged);
-        tag.putInt("SubmergedTicks", submergedTicks);
-        if (Double.isFinite(entrySurfaceY)) tag.putDouble("EntrySurfaceY", entrySurfaceY);
-        if (Double.isFinite(targetFuseY)) tag.putDouble("TargetFuseY", targetFuseY);
-        tag.putBoolean("Detonated", detonated);
-    }
+    public boolean shouldBeSaved() { return false; }
 
     @Override
-    protected void readAdditionalSaveData(CompoundTag tag) {
-        super.readAdditionalSaveData(tag);
-        if (tag.contains("LandDamage")) landDamage = Math.max(0.0F, tag.getFloat("LandDamage"));
-        if (tag.contains("UnderwaterDamage")) underwaterDamage = Math.max(0.0F, tag.getFloat("UnderwaterDamage"));
-        if (tag.contains("LandRadius")) landRadius = Math.max(0.5F, tag.getFloat("LandRadius"));
-        if (tag.contains("UnderwaterRadius")) underwaterRadius = Math.max(0.5F, tag.getFloat("UnderwaterRadius"));
-        if (tag.contains("Gravity")) gravity = Math.max(0.005F, tag.getFloat("Gravity"));
-        submerged = tag.getBoolean("Submerged");
-        entityData.set(DATA_SUBMERGED, submerged);
-        submergedTicks = Math.max(0, tag.getInt("SubmergedTicks"));
-        entrySurfaceY = tag.contains("EntrySurfaceY") ? tag.getDouble("EntrySurfaceY") : Double.NaN;
-        targetFuseY = tag.contains("TargetFuseY") ? tag.getDouble("TargetFuseY") : Double.NaN;
-        detonated = tag.getBoolean("Detonated");
-    }
+    protected void addAdditionalSaveData(CompoundTag tag) {}
+
+    @Override
+    protected void readAdditionalSaveData(CompoundTag tag) {}
 }

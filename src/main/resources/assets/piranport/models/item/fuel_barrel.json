@@ -1,3 +1,9 @@
 {
-  "parent": "piranport:block/fuel_barrel"
+  "parent": "piranport:block/fuel_barrel",
+  "overrides": [
+    { "predicate": { "piranport:fill_level": 0.25 }, "model": "piranport:item/fuel_barrel_fill_1" },
+    { "predicate": { "piranport:fill_level": 0.50 }, "model": "piranport:item/fuel_barrel_fill_2" },
+    { "predicate": { "piranport:fill_level": 0.75 }, "model": "piranport:item/fuel_barrel_fill_3" },
+    { "predicate": { "piranport:fill_level": 1.00 }, "model": "piranport:item/fuel_barrel_fill_4" }
+  ]
 }

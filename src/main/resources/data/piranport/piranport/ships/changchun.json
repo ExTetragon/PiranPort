@@ -1,6 +1,7 @@
 {
   "order": 90,
   "ship_type": "destroyer",
+  "tier": "T3",
   "nationality": "c",
   "aliases": [
     "长春",

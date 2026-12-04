@@ -189,6 +189,16 @@ public final class ModEntityTypes {
                     .updateInterval(2)
                     .build("piranport:port_ella"));
 
+    // 4.1.2 工程局首席技师「夕张」派生不落盘实体（1.0×1.95 Slim 人形骨架）
+    public static final DeferredHolder<EntityType<?>, EntityType<com.lex0v0.piranport.content.entity.npc.PortYubariEntity>> PORT_YUBARI = ENTITIES.register(
+            "port_yubari",
+            () -> EntityType.Builder.of(com.lex0v0.piranport.content.entity.npc.PortYubariEntity::new, MobCategory.MISC)
+                    .sized(1.0F, 1.95F)
+                    .eyeHeight(1.62F)
+                    .clientTrackingRange(10)
+                    .updateInterval(2)
+                    .build("piranport:port_yubari"));
+
     private ModEntityTypes() {}
 
     public static void register(IEventBus bus) {

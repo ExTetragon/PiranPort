@@ -1,5 +1,6 @@
 {
   "credit": "PiranPort shipyard",
+  "parent": "minecraft:block/block",
   "ambientocclusion": true,
   "textures": {
     "0": "piranport:block/shipyard_atlas",

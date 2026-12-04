@@ -17,6 +17,11 @@ import net.minecraft.resources.ResourceLocation;
 
 // 服务端 → 客户端：按需同步当前玩家的港务权益账本快照与锚点冷却/实例 UUID（绝不每 tick 轮询）。
 public record PortNpcLedgerSyncPayload(PlayerNpcLedgerData.Snapshot snapshot) implements CustomPacketPayload {
+    public static final int MAX_MAP_ENTRIES = 1024;
+    public static final int MAX_STRING_SET = 256;
+    public static final int MAX_ID_SET = 256;
+    public static final int MAX_COMMISSIONS = 64;
+
     public static final Type<PortNpcLedgerSyncPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "port_npc_ledger_sync"));
 
@@ -42,12 +47,14 @@ public record PortNpcLedgerSyncPayload(PlayerNpcLedgerData.Snapshot snapshot) im
         buf.writeBoolean(s.npcAlive());
         UUIDUtil.STREAM_CODEC.encode(buf, s.npcInstanceUuid() == null ? new UUID(0L, 0L) : s.npcInstanceUuid());
         buf.writeVarLong(s.catalogRevision());
+        writeIntMap(buf, s.engineeringLevels());
+        buf.writeResourceLocation(s.anchorProfileId());
     }
 
     private static PortNpcLedgerSyncPayload decode(FriendlyByteBuf buf) {
         boolean starterGranted = buf.readBoolean();
         Map<ResourceLocation, Integer> lifetime = readIntMap(buf);
-        int groupCount = Math.min(256, Math.max(0, buf.readVarInt()));
+        int groupCount = readExactBoundedCount(buf, "claimed_exclusive_groups", MAX_STRING_SET);
         Set<String> groups = new LinkedHashSet<>();
         for (int i = 0; i < groupCount; i++) groups.add(buf.readUtf(128));
         long dailyIdx = buf.readVarLong();
@@ -57,18 +64,28 @@ public record PortNpcLedgerSyncPayload(PlayerNpcLedgerData.Snapshot snapshot) im
         Map<ResourceLocation, Integer> weeklyTrades = readIntMap(buf);
         List<PlayerNpcLedgerData.CommissionSlotState> weeklyComm = readCommissionList(buf);
         int totalComm = buf.readVarInt();
-        int briefCount = Math.min(256, Math.max(0, buf.readVarInt()));
+        int briefCount = readExactBoundedCount(buf, "unlocked_briefings", MAX_ID_SET);
         Set<ResourceLocation> briefings = new LinkedHashSet<>();
         for (int i = 0; i < briefCount; i++) briefings.add(buf.readResourceLocation());
         int cdSec = buf.readVarInt();
         boolean npcAlive = buf.readBoolean();
         UUID npcUuid = UUIDUtil.STREAM_CODEC.decode(buf);
         long rev = buf.readVarLong();
+        Map<ResourceLocation, Integer> engLevels = readIntMap(buf);
+        ResourceLocation anchorProfileId = buf.readResourceLocation();
         return new PortNpcLedgerSyncPayload(new PlayerNpcLedgerData.Snapshot(
                 starterGranted, lifetime, groups,
                 dailyIdx, dailyTrades, dailyComm,
                 weeklyIdx, weeklyTrades, weeklyComm,
-                totalComm, briefings, cdSec, npcAlive, npcUuid, rev));
+                totalComm, briefings, cdSec, npcAlive, npcUuid, rev, engLevels, anchorProfileId));
+    }
+
+    private static int readExactBoundedCount(FriendlyByteBuf buf, String field, int max) {
+        int n = buf.readVarInt();
+        if (n < 0 || n > max) {
+            throw new IllegalArgumentException("Invalid " + field + " count: " + n + " (max " + max + ")");
+        }
+        return n;
     }
 
     private static void writeIntMap(FriendlyByteBuf buf, Map<ResourceLocation, Integer> map) {
@@ -80,7 +97,7 @@ public record PortNpcLedgerSyncPayload(PlayerNpcLedgerData.Snapshot snapshot) im
     }
 
     private static Map<ResourceLocation, Integer> readIntMap(FriendlyByteBuf buf) {
-        int n = Math.min(512, Math.max(0, buf.readVarInt()));
+        int n = readExactBoundedCount(buf, "int_map", MAX_MAP_ENTRIES);
         Map<ResourceLocation, Integer> map = new LinkedHashMap<>();
         for (int i = 0; i < n; i++) {
             map.put(buf.readResourceLocation(), buf.readVarInt());
@@ -90,13 +107,13 @@ public record PortNpcLedgerSyncPayload(PlayerNpcLedgerData.Snapshot snapshot) im
 
     private static void writeCommissionList(FriendlyByteBuf buf, List<PlayerNpcLedgerData.CommissionSlotState> list) {
         buf.writeVarInt(list.size());
-        for (var s : list) {
-            PlayerNpcLedgerData.CommissionSlotState.STREAM_CODEC.encode(buf, s);
+        for (var state : list) {
+            PlayerNpcLedgerData.CommissionSlotState.STREAM_CODEC.encode(buf, state);
         }
     }
 
     private static List<PlayerNpcLedgerData.CommissionSlotState> readCommissionList(FriendlyByteBuf buf) {
-        int n = Math.min(64, Math.max(0, buf.readVarInt()));
+        int n = readExactBoundedCount(buf, "commissions", MAX_COMMISSIONS);
         List<PlayerNpcLedgerData.CommissionSlotState> list = new ArrayList<>(n);
         for (int i = 0; i < n; i++) {
             list.add(PlayerNpcLedgerData.CommissionSlotState.STREAM_CODEC.decode(buf));

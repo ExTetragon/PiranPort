@@ -1,15 +1,28 @@
 {
   "variants": {
-    "shape=isolated": {
+    "shape=isolated,axis=x": {
       "model": "piranport:block/cracked_abyssal_portal_frame"
     },
-    "shape=vertical": {
+    "shape=isolated,axis=z": {
+      "model": "piranport:block/cracked_abyssal_portal_frame"
+    },
+    "shape=vertical,axis=x": {
       "model": "piranport:block/cracked_abyssal_portal_frame_vertical"
     },
-    "shape=horizontal": {
+    "shape=vertical,axis=z": {
+      "model": "piranport:block/cracked_abyssal_portal_frame_vertical"
+    },
+    "shape=horizontal,axis=x": {
       "model": "piranport:block/cracked_abyssal_portal_frame_horizontal"
     },
-    "shape=corner": {
+    "shape=horizontal,axis=z": {
+      "model": "piranport:block/cracked_abyssal_portal_frame_horizontal",
+      "y": 90
+    },
+    "shape=corner,axis=x": {
+      "model": "piranport:block/cracked_abyssal_portal_frame_corner"
+    },
+    "shape=corner,axis=z": {
       "model": "piranport:block/cracked_abyssal_portal_frame_corner"
     }
   }

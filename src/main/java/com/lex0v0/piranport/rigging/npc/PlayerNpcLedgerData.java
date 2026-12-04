@@ -58,7 +58,9 @@ public final class PlayerNpcLedgerData {
                     .forGetter(d -> List.copyOf(d.weeklyCommissions)),
             Codec.INT.optionalFieldOf("total_commissions_completed", 0).forGetter(PlayerNpcLedgerData::totalCommissionsCompleted),
             ResourceLocation.CODEC.listOf().optionalFieldOf("unlocked_briefings", List.of())
-                    .forGetter(d -> List.copyOf(d.unlockedBriefings))
+                    .forGetter(d -> List.copyOf(d.unlockedBriefings)),
+            Codec.unboundedMap(ResourceLocation.CODEC, Codec.INT).optionalFieldOf("engineering_levels", Map.of())
+                    .forGetter(d -> d.engineeringLevels)
     ).apply(instance, PlayerNpcLedgerData::fromCodec));
 
     private boolean starterPackGranted;
@@ -72,6 +74,7 @@ public final class PlayerNpcLedgerData {
     private final List<CommissionSlotState> weeklyCommissions = new ArrayList<>();
     private int totalCommissionsCompleted;
     private final Set<ResourceLocation> unlockedBriefings = new LinkedHashSet<>();
+    private final Map<ResourceLocation, Integer> engineeringLevels = new LinkedHashMap<>();
 
     public static PlayerNpcLedgerData empty() {
         return new PlayerNpcLedgerData();
@@ -88,7 +91,8 @@ public final class PlayerNpcLedgerData {
             Map<ResourceLocation, Integer> weeklyTradeCounts,
             List<CommissionSlotState> weeklyCommissions,
             int totalCommissionsCompleted,
-            List<ResourceLocation> unlockedBriefings) {
+            List<ResourceLocation> unlockedBriefings,
+            Map<ResourceLocation, Integer> engineeringLevels) {
         PlayerNpcLedgerData data = new PlayerNpcLedgerData();
         data.starterPackGranted = starterPackGranted;
         data.lifetimeCounts.putAll(lifetimeCounts);
@@ -101,6 +105,13 @@ public final class PlayerNpcLedgerData {
         data.weeklyCommissions.addAll(weeklyCommissions);
         data.totalCommissionsCompleted = Math.max(0, totalCommissionsCompleted);
         data.unlockedBriefings.addAll(unlockedBriefings);
+        if (engineeringLevels != null) {
+            engineeringLevels.forEach((k, v) -> {
+                if (k != null && v != null && v > 0) {
+                    data.engineeringLevels.put(k, v);
+                }
+            });
+        }
         return data;
     }
 
@@ -116,7 +127,8 @@ public final class PlayerNpcLedgerData {
                 weeklyTradeCounts,
                 List.copyOf(weeklyCommissions),
                 totalCommissionsCompleted,
-                List.copyOf(unlockedBriefings));
+                List.copyOf(unlockedBriefings),
+                engineeringLevels);
     }
 
     public boolean starterPackGranted() { return starterPackGranted; }
@@ -132,6 +144,21 @@ public final class PlayerNpcLedgerData {
     public List<CommissionSlotState> weeklyCommissions() { return List.copyOf(weeklyCommissions); }
     public int totalCommissionsCompleted() { return totalCommissionsCompleted; }
     public Set<ResourceLocation> unlockedBriefings() { return Set.copyOf(unlockedBriefings); }
+    public Map<ResourceLocation, Integer> engineeringLevels() { return Map.copyOf(engineeringLevels); }
+
+    public int engineeringLevel(ResourceLocation nodeId) {
+        if (nodeId == null) return 0;
+        return Math.max(0, engineeringLevels.getOrDefault(nodeId, 0));
+    }
+
+    public void setEngineeringLevel(ResourceLocation nodeId, int level) {
+        if (nodeId == null) return;
+        if (level <= 0) {
+            engineeringLevels.remove(nodeId);
+        } else {
+            engineeringLevels.put(nodeId, level);
+        }
+    }
 
     public boolean isBriefingUnlocked(ResourceLocation briefingId) {
         return unlockedBriefings.contains(briefingId);
@@ -270,14 +297,31 @@ public final class PlayerNpcLedgerData {
             int anchorCooldownSeconds,
             boolean npcAlive,
             UUID npcInstanceUuid,
-            long catalogRevision) {
+            long catalogRevision,
+            Map<ResourceLocation, Integer> engineeringLevels,
+            ResourceLocation anchorProfileId) {
+
+        public Snapshot {
+            engineeringLevels = engineeringLevels == null ? Map.of() : Map.copyOf(engineeringLevels);
+            anchorProfileId = anchorProfileId == null ? NpcCatalog.ELLA_PROFILE_ID : anchorProfileId;
+        }
 
         public static final Snapshot EMPTY = new Snapshot(
                 false, Map.of(), Set.of(), 0L, Map.of(), List.of(),
-                0L, Map.of(), List.of(), 0, Set.of(), 0, false, new UUID(0L, 0L), 1L);
+                0L, Map.of(), List.of(), 0, Set.of(), 0, false, new UUID(0L, 0L), 1L,
+                Map.of(), NpcCatalog.ELLA_PROFILE_ID);
+
+        public int engineeringLevel(ResourceLocation nodeId) {
+            return nodeId == null ? 0 : Math.max(0, engineeringLevels.getOrDefault(nodeId, 0));
+        }
     }
 
     public Snapshot toSnapshot(int anchorCooldownSeconds, boolean npcAlive, UUID npcInstanceUuid, long catalogRevision) {
+        return toSnapshot(anchorCooldownSeconds, npcAlive, npcInstanceUuid, catalogRevision, NpcCatalog.ELLA_PROFILE_ID);
+    }
+
+    public Snapshot toSnapshot(int anchorCooldownSeconds, boolean npcAlive, UUID npcInstanceUuid,
+                               long catalogRevision, ResourceLocation anchorProfileId) {
         return new Snapshot(
                 starterPackGranted,
                 lifetimeCounts(),
@@ -293,6 +337,8 @@ public final class PlayerNpcLedgerData {
                 Math.max(0, anchorCooldownSeconds),
                 npcAlive,
                 npcInstanceUuid == null ? new UUID(0L, 0L) : npcInstanceUuid,
-                catalogRevision);
+                catalogRevision,
+                engineeringLevels(),
+                anchorProfileId);
     }
 }

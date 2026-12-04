@@ -12,6 +12,6 @@ import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 public final class RiggingItemEvents {
     private RiggingItemEvents() {}
     @SubscribeEvent public static void join(EntityJoinLevelEvent event) {
-        if (event.getEntity() instanceof ItemEntity item && RiggingCoreRules.isCore(item.getItem())) item.setUnlimitedLifetime();
+        if (!event.getLevel().isClientSide && event.getEntity() instanceof ItemEntity item && RiggingCoreRules.isCore(item.getItem())) item.setUnlimitedLifetime();
     }
 }

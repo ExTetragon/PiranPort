@@ -36,6 +36,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.BundleItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.capabilities.Capabilities;
@@ -75,7 +76,6 @@ public final class RiggingMenu extends AbstractContainerMenu {
     private final SimpleContainer clientMirror = new SimpleContainer(RIGGING_SLOT_COUNT);
     private Tab activeTab;
     private int coreRevision;
-    private boolean awaitingCoreAck;
     private boolean canReplaceOrExtractCore;
     private byte regionWritableMask;
     private boolean canDrainFuel;
@@ -89,9 +89,6 @@ public final class RiggingMenu extends AbstractContainerMenu {
     private RiggingMenuStatePayload lastSentState;
     private boolean ammoChangedDuringSession;
     private boolean fuelIncreasedDuringSession;
-    private int serverDragType = -1;
-    private int serverDragStatus = 0;
-    private final Set<Slot> serverDragSlots = new LinkedHashSet<>();
 
     private record CoreSignature(boolean hasCore, RiggingCoreRules.IdentityStatus status, Optional<ResourceLocation> shipId) {}
 
@@ -127,7 +124,6 @@ public final class RiggingMenu extends AbstractContainerMenu {
         this.openedDimension = viewer.level().dimension();
         this.activeTab = initialTab == null ? Tab.ARMAMENT : initialTab;
         this.coreRevision = 0;
-        this.awaitingCoreAck = false;
         refreshServerControlState();
         this.observedCoreGeneration = PlayerRiggingRules.coreGeneration(viewer);
         this.lastCoreSignature = signatureOf(this.summary);
@@ -146,7 +142,6 @@ public final class RiggingMenu extends AbstractContainerMenu {
         this.openedDimension = viewer.level().dimension();
         this.activeTab = Tab.fromOrdinal(ClientRiggingCache.lastMenuTab());
         this.coreRevision = 0;
-        this.awaitingCoreAck = false;
         this.summary = ClientRiggingCache.self();
         this.canReplaceOrExtractCore = !this.summary.transformed();
         this.regionWritableMask = (byte) (isCoreValid() ? 0x0F : 0);
@@ -184,7 +179,6 @@ public final class RiggingMenu extends AbstractContainerMenu {
 
     public Tab activeTab() { return activeTab; }
     public int coreRevision() { return coreRevision; }
-    public boolean awaitingCoreAck() { return awaitingCoreAck; }
     public boolean canReplaceOrExtractCore() { return canReplaceOrExtractCore; }
     public byte regionWritableMask() { return regionWritableMask; }
     public boolean canDrainFuel() { return canDrainFuel; }
@@ -242,11 +236,8 @@ public final class RiggingMenu extends AbstractContainerMenu {
         return aircraftRefuelReserveMb;
     }
 
-    // 应用服务端下发控制态；若服务端正等待当前世代确认则返回 true，由网络层立即回发 ACK。
-    public boolean applyClientState(RiggingMenuStatePayload state) {
-        boolean needsAck = state.awaitingCoreAck();
+    public void applyClientState(RiggingMenuStatePayload state) {
         this.coreRevision = state.coreRevision();
-        this.awaitingCoreAck = state.awaitingCoreAck();
         this.activeTab = Tab.fromOrdinal(state.activeTab());
         this.canReplaceOrExtractCore = state.canReplaceOrExtractCore();
         this.regionWritableMask = state.regionWritableMask();
@@ -256,10 +247,9 @@ public final class RiggingMenu extends AbstractContainerMenu {
         this.minTransformFuelMb = state.minTransformFuelMb();
         this.hotSwapWarmupTicks = state.hotSwapWarmupTicks();
         this.aircraftRefuelReserveMb = state.aircraftRefuelReserveMb();
-        return needsAck;
     }
 
-    // 每次服务端操作前实时同步核心世代与策略；若检测到外部换核或状态突变则立即锁门并推送全量校准。
+    // 每次服务端操作前实时同步核心世代与策略；若检测到外部换核或状态突变则立即递增世代并推送全量校准。
     private boolean detectExternalCoreChange(ServerPlayer player) {
         refreshServerControlState();
         long currentGen = PlayerRiggingRules.coreGeneration(player);
@@ -268,7 +258,6 @@ public final class RiggingMenu extends AbstractContainerMenu {
             this.observedCoreGeneration = currentGen;
             this.lastCoreSignature = currentSig;
             this.coreRevision++;
-            this.awaitingCoreAck = true;
             resetQuickCraft();
             pushStateAndBroadcast(player, true);
             return true;
@@ -276,7 +265,7 @@ public final class RiggingMenu extends AbstractContainerMenu {
         return false;
     }
 
-    // 服务端动作包统一入口：严格校验存活/维度/世代号、页签与门禁。
+    // 服务端动作包统一入口：校验存活/维度/世代号、页签与门禁。
     public void handleAction(RiggingMenuActionPayload payload) {
         if (!(viewer instanceof ServerPlayer serverPlayer) || !stillValid(serverPlayer)) return;
         if (detectExternalCoreChange(serverPlayer)) {
@@ -291,12 +280,6 @@ public final class RiggingMenu extends AbstractContainerMenu {
                     ModLog.debug(ModLog.Event.RIGGING_GUI, "player", serverPlayer.getUUID(), "action", "set_tab", "tab", next);
                 }
                 pushStateAndBroadcast(serverPlayer, false);
-            }
-            case RiggingMenuActionPayload.ACTION_ACK_CORE_REVISION -> {
-                if (this.awaitingCoreAck && payload.revision() == this.coreRevision) {
-                    this.awaitingCoreAck = false;
-                    pushStateAndBroadcast(serverPlayer, false);
-                }
             }
             case RiggingMenuActionPayload.ACTION_CORE_SWAP_CARRIED -> {
                 if (rejectStaleRevision(serverPlayer, payload.revision())) return;
@@ -330,7 +313,7 @@ public final class RiggingMenu extends AbstractContainerMenu {
     }
 
     private boolean rejectStaleRevision(ServerPlayer player, int expectedRevision) {
-        if (this.awaitingCoreAck || expectedRevision != this.coreRevision) {
+        if (expectedRevision != this.coreRevision) {
             pushStateAndBroadcast(player, true);
             return true;
         }
@@ -383,7 +366,6 @@ public final class RiggingMenu extends AbstractContainerMenu {
 
     private void onCoreMutated(ServerPlayer player, String action) {
         this.coreRevision++;
-        this.awaitingCoreAck = true;
         resetQuickCraft();
         refreshServerControlState();
         this.observedCoreGeneration = PlayerRiggingRules.coreGeneration(player);
@@ -393,43 +375,37 @@ public final class RiggingMenu extends AbstractContainerMenu {
         pushStateAndBroadcast(player, true);
     }
 
-        // 燃油箱容器交互：先在临时储罐与容器副本上试算并核对双端增减守恒，再落地真实核心与光标。
+    // 燃油箱容器交互：通过核心流体代理直连 FluidUtil，复用 NeoForge 模拟与提交机制。
     private void handleFuelTransfer(ServerPlayer player, boolean inject) {
         ItemStack carried = getCarried();
-        if (carried.isEmpty() || isAircraftItem(carried) || !isCoreValid()
-                || (!inject && !this.canDrainFuel)) {
+        if (carried.isEmpty() || isAircraftItem(carried) || !isCoreValid() || (!inject && !this.canDrainFuel)) {
             pushStateAndBroadcast(player, false);
             return;
         }
         int beforeFuel = this.summary.fuelAmount();
-        int capacity = this.summary.fuelCapacity();
-
-        FluidTank scratchTank = new FluidTank(capacity, s -> s.is(ModFluids.FUEL_OIL.get()));
-        if (beforeFuel > 0) {
-            scratchTank.setFluid(new FluidStack(ModFluids.FUEL_OIL.get(), Math.min(beforeFuel, capacity)));
-        }
-        ItemStack singleCopy = carried.copyWithCount(1);
-        int containerBefore = fuelOilAmountInContainer(singleCopy);
-        if (containerBefore < 0) {
-            pushStateAndBroadcast(player, false);
-            return;
-        }
-        FluidActionResult scratchResult = inject
-                ? FluidUtil.tryEmptyContainer(singleCopy, scratchTank, Integer.MAX_VALUE, null, true)
-                : FluidUtil.tryFillContainer(singleCopy, scratchTank, Integer.MAX_VALUE, null, true);
-        int delta = scratchTank.getFluidAmount() - beforeFuel;
-        int containerAfter = scratchResult.isSuccess() ? fuelOilAmountInContainer(scratchResult.getResult()) : -1;
-        int containerDelta = containerAfter >= 0 ? containerAfter - containerBefore : 0;
-        if (!scratchResult.isSuccess() || containerAfter < 0 || delta == 0 || delta != -containerDelta) {
-            pushStateAndBroadcast(player, false);
-            return;
-        }
-
-        // 落地真实核心（禁用底层即时发包，双端提交完成后再统一通知与播音）。
-        boolean committed = inject
-                ? PlayerRiggingRules.fillFuel(player, new FluidStack(ModFluids.FUEL_OIL.get(), delta), FluidAction.EXECUTE, false) == delta
-                : PlayerRiggingRules.drainFuel(player, -delta, FluidAction.EXECUTE, false).getAmount() == -delta;
-        if (!committed) {
+        IFluidHandler coreTank = new IFluidHandler() {
+            @Override public int getTanks() { return 1; }
+            @Override public FluidStack getFluidInTank(int tank) {
+                int amount = summary.fuelAmount();
+                return amount > 0 ? new FluidStack(ModFluids.FUEL_OIL.get(), amount) : FluidStack.EMPTY;
+            }
+            @Override public int getTankCapacity(int tank) { return summary.fuelCapacity(); }
+            @Override public boolean isFluidValid(int tank, FluidStack stack) { return stack.is(ModFluids.FUEL_OIL.get()); }
+            @Override public int fill(FluidStack resource, FluidAction action) {
+                return PlayerRiggingRules.fillFuel(player, resource, action, false);
+            }
+            @Override public FluidStack drain(FluidStack resource, FluidAction action) {
+                if (resource.isEmpty() || !resource.is(ModFluids.FUEL_OIL.get())) return FluidStack.EMPTY;
+                return PlayerRiggingRules.drainFuel(player, resource.getAmount(), action, false);
+            }
+            @Override public FluidStack drain(int maxDrain, FluidAction action) {
+                return PlayerRiggingRules.drainFuel(player, maxDrain, action, false);
+            }
+        };
+        FluidActionResult result = inject
+                ? FluidUtil.tryEmptyContainer(carried.copyWithCount(1), coreTank, Integer.MAX_VALUE, null, true)
+                : FluidUtil.tryFillContainer(carried.copyWithCount(1), coreTank, Integer.MAX_VALUE, null, true);
+        if (!result.isSuccess()) {
             pushStateAndBroadcast(player, false);
             return;
         }
@@ -437,14 +413,13 @@ public final class RiggingMenu extends AbstractContainerMenu {
             this.fuelIncreasedDuringSession = true;
             RiggingTransformRules.applyFlammableIfInCombat(player);
         }
-
         if (carried.getCount() == 1) {
-            setCarried(scratchResult.getResult());
+            setCarried(result.getResult());
         } else {
             ItemStack remaining = carried.copy();
             remaining.shrink(1);
             setCarried(remaining);
-            ItemStack converted = scratchResult.getResult().copy();
+            ItemStack converted = result.getResult().copy();
             if (!converted.isEmpty() && !player.getInventory().add(converted)) {
                 player.drop(converted, false);
             }
@@ -453,352 +428,38 @@ public final class RiggingMenu extends AbstractContainerMenu {
         player.level().playSound(null, player.blockPosition(),
                 inject ? SoundEvents.BUCKET_EMPTY : SoundEvents.BUCKET_FILL, SoundSource.PLAYERS, 0.7F, 1.0F);
         ModLog.debug(ModLog.Event.RIGGING_GUI, "player", player.getUUID(), "action", "fuel_transfer",
-                "inject", inject, "delta", delta);
+                "inject", inject, "delta", PlayerRiggingRules.selfSummary(player).fuelAmount() - beforeFuel);
         pushStateAndBroadcast(player, false);
-    }
-
-    // 统计流体容器内本模组燃油总量（mB）；容器不具备流体能力时返回 -1 供调用方安全拒绝。
-    public static int fuelOilAmountInContainer(ItemStack stack) {
-        if (stack == null || stack.isEmpty()) return 0;
-        IFluidHandler handler = stack.getCapability(Capabilities.FluidHandler.ITEM);
-        if (handler == null) return -1;
-        long total = 0L;
-        for (int t = 0; t < handler.getTanks(); t++) {
-            FluidStack fluid = handler.getFluidInTank(t);
-            if (fluid.is(ModFluids.FUEL_OIL.get())) {
-                total += fluid.getAmount();
-            }
-        }
-        return total > Integer.MAX_VALUE ? -1 : (int) total;
     }
 
     @Override
     public void clicked(int slotId, int button, ClickType clickType, Player player) {
         if (!stillValid(player)) return;
-        if (player instanceof ServerPlayer serverPlayer) {
-            if (detectExternalCoreChange(serverPlayer)) {
-                return;
-            }
-            if (clickType == ClickType.QUICK_CRAFT) {
-                handleServerQuickCraft(serverPlayer, slotId, button);
-                return;
-            }
-            if (serverDragStatus != 0) {
-                resetQuickCraft();
-            }
-            if (clickType == ClickType.PICKUP_ALL) {
-                handleServerPickupAll(serverPlayer, slotId, button);
-                return;
-            }
-            if (slotId >= 0 && slotId < RIGGING_SLOT_COUNT) {
-                RiggingRegionSlot slot = (RiggingRegionSlot) this.slots.get(slotId);
-                if (!slot.canInteractNow()) {
-                    pushStateAndBroadcast(serverPlayer, true);
-                    return;
-                }
-                // 服务端直接以双端守恒事务处理舰装槽 PICKUP/SWAP/THROW，阻断收纳袋副本原地修改与策略切换半提交。
-                if (clickType == ClickType.PICKUP) {
-                    handleServerRiggingPickup(serverPlayer, slot, button);
-                    return;
-                }
-                if (clickType == ClickType.SWAP) {
-                    handleServerRiggingSwap(serverPlayer, slot, button);
-                    return;
-                }
-                if (clickType == ClickType.THROW) {
-                    handleServerRiggingThrow(serverPlayer, slot, button);
-                    return;
-                }
-            }
-        } else if (slotId >= 0 && slotId < RIGGING_SLOT_COUNT) {
+        if (player instanceof ServerPlayer serverPlayer && detectExternalCoreChange(serverPlayer)) {
+            return;
+        }
+        if (slotId >= 0 && slotId < RIGGING_SLOT_COUNT) {
             RiggingRegionSlot slot = (RiggingRegionSlot) this.slots.get(slotId);
-            if (!slot.canInteractNow()) return;
+            if (!slot.canInteractNow()) {
+                if (player instanceof ServerPlayer serverPlayer) {
+                    pushStateAndBroadcast(serverPlayer, true);
+                }
+                return;
+            }
+            if (clickType == ClickType.PICKUP && button == 1
+                    && (slot.getItem().getItem() instanceof BundleItem || getCarried().getItem() instanceof BundleItem)) {
+                if (getCarried().isEmpty() && slot.getItem().getItem() instanceof BundleItem) {
+                    setCarried(slot.remove(slot.getItem().getCount()));
+                }
+                return;
+            }
         }
+        ItemStack creativeCloneCarried = (clickType == ClickType.QUICK_CRAFT
+                && getQuickcraftHeader(button) == 2 && getQuickcraftType(button) == 2
+                && player.hasInfiniteMaterials()) ? getCarried().copy() : ItemStack.EMPTY;
         super.clicked(slotId, button, clickType, player);
-    }
-
-    @Override
-    protected void resetQuickCraft() {
-        super.resetQuickCraft();
-        this.serverDragStatus = 0;
-        this.serverDragSlots.clear();
-    }
-
-    // 服务端受控拖拽分堆：单槽委托受控 PICKUP，多槽逐格按实际成功写入量扣光标，中途策略拒写严格零丢失。
-    private void handleServerQuickCraft(ServerPlayer player, int slotId, int button) {
-        int prevStatus = this.serverDragStatus;
-        this.serverDragStatus = getQuickcraftHeader(button);
-        if ((prevStatus != 1 || this.serverDragStatus != 2) && prevStatus != this.serverDragStatus) {
-            resetQuickCraft();
-            return;
-        }
-        ItemStack carried = getCarried();
-        if (carried.isEmpty()) {
-            resetQuickCraft();
-            return;
-        }
-        if (this.serverDragStatus == 0) {
-            this.serverDragType = getQuickcraftType(button);
-            if (isValidQuickcraftType(this.serverDragType, player)) {
-                this.serverDragStatus = 1;
-                this.serverDragSlots.clear();
-            } else {
-                resetQuickCraft();
-            }
-            return;
-        }
-        if (this.serverDragStatus == 1) {
-            if (slotId >= 0 && slotId < TOTAL_SLOTS) {
-                Slot slot = this.slots.get(slotId);
-                if (canDragTo(slot) && slot.mayPlace(carried) && canItemQuickReplace(slot, carried, true)
-                        && (this.serverDragType == 2 || carried.getCount() > this.serverDragSlots.size())) {
-                    this.serverDragSlots.add(slot);
-                }
-            }
-            return;
-        }
-        if (this.serverDragStatus == 2) {
-            if (!this.serverDragSlots.isEmpty()) {
-                if (this.serverDragSlots.size() == 1) {
-                    int singleId = this.serverDragSlots.iterator().next().index;
-                    int singleButton = this.serverDragType;
-                    resetQuickCraft();
-                    clicked(singleId, singleButton, ClickType.PICKUP, player);
-                    return;
-                }
-                ItemStack working = carried.copy();
-                boolean creativeClone = this.serverDragType == 2 && player.hasInfiniteMaterials();
-                int share = creativeClone ? working.getMaxStackSize()
-                        : getQuickCraftPlaceCount(this.serverDragSlots, this.serverDragType, working);
-                int remaining = working.getCount();
-                boolean hadRejected = false;
-                boolean touchedWeapons = false;
-                boolean touchedAnyRigging = false;
-                for (Slot slot : this.serverDragSlots) {
-                    if (!creativeClone && remaining <= 0) break;
-                    if (slot instanceof RiggingRegionSlot rSlot) {
-                        if (!rSlot.mayPlace(working)) {
-                            hadRejected = true;
-                            continue;
-                        }
-                        ItemStack existing = rSlot.getItem();
-                        if (!existing.isEmpty() && !ItemStack.isSameItemSameComponents(existing, working)) {
-                            hadRejected = true;
-                            continue;
-                        }
-                        int room = rSlot.getMaxStackSize(working) - existing.getCount();
-                        int want = creativeClone ? Math.min(share, room) : Math.min(remaining, Math.min(share, room));
-                        if (want <= 0) continue;
-                        ItemStack left = PlayerRiggingRules.insertRegionItem(player, rSlot.region, rSlot.localSlot,
-                                working.copyWithCount(want), false, false);
-                        int inserted = want - left.getCount();
-                        if (inserted > 0) {
-                            touchedAnyRigging = true;
-                            if (rSlot.region == RiggingRegion.WEAPONS) touchedWeapons = true;
-                            if (rSlot.region == RiggingRegion.AMMUNITION) ammoChangedDuringSession = true;
-                            if (!creativeClone) remaining -= inserted;
-                            rSlot.setChanged();
-                        } else {
-                            hadRejected = true;
-                        }
-                    } else if (canItemQuickReplace(slot, working, true) && slot.mayPlace(working)) {
-                        ItemStack existing = slot.getItem();
-                        int base = existing.isEmpty() ? 0 : existing.getCount();
-                        int max = Math.min(working.getMaxStackSize(), slot.getMaxStackSize(working));
-                        int want = creativeClone ? Math.min(share, max - base) : Math.min(remaining, Math.min(share, max - base));
-                        if (want <= 0) continue;
-                        slot.setByPlayer(working.copyWithCount(base + want));
-                        if (!creativeClone) remaining -= want;
-                    }
-                }
-                if (!creativeClone) {
-                    working.setCount(remaining);
-                    setCarried(working.isEmpty() ? ItemStack.EMPTY : working);
-                }
-                if (touchedAnyRigging) {
-                    PlayerRiggingRules.notifyAfterRegionChange(player, touchedWeapons ? RiggingRegion.WEAPONS : RiggingRegion.CARGO);
-                }
-                if (hadRejected) {
-                    pushStateAndBroadcast(player, true);
-                }
-            }
-            resetQuickCraft();
-            return;
-        }
-        resetQuickCraft();
-    }
-
-    // 服务端受控双击收拢：支持从可见解锁舰装槽按剩余需求部分抽取，同时保持 allowModification=false 阻断收纳袋原地修改。
-    private void handleServerPickupAll(ServerPlayer player, int slotId, int button) {
-        if (slotId < 0 || slotId >= TOTAL_SLOTS) return;
-        ItemStack carried = getCarried();
-        if (carried.isEmpty()) return;
-        Slot clickedSlot = this.slots.get(slotId);
-        if (clickedSlot.hasItem() && clickedSlot.mayPickup(player)) return;
-        int start = button == 0 ? 0 : TOTAL_SLOTS - 1;
-        int step = button == 0 ? 1 : -1;
-        boolean touchedAnyRigging = false;
-        boolean touchedWeapons = false;
-        for (int pass = 0; pass < 2 && carried.getCount() < carried.getMaxStackSize(); pass++) {
-            for (int idx = start; idx >= 0 && idx < TOTAL_SLOTS && carried.getCount() < carried.getMaxStackSize(); idx += step) {
-                Slot slot = this.slots.get(idx);
-                if (!slot.hasItem() || !canTakeItemForPickAll(carried, slot)) continue;
-                ItemStack existing = slot.getItem();
-                if (!ItemStack.isSameItemSameComponents(existing, carried)) continue;
-                if (pass == 0 && existing.getCount() >= existing.getMaxStackSize()) continue;
-                int need = Math.min(carried.getMaxStackSize() - carried.getCount(), existing.getCount());
-                if (need <= 0) continue;
-                if (slot instanceof RiggingRegionSlot rSlot) {
-                    ItemStack taken = PlayerRiggingRules.extractRegionItem(player, rSlot.region, rSlot.localSlot, need, false, false);
-                    if (!taken.isEmpty()) {
-                        touchedAnyRigging = true;
-                        if (rSlot.region == RiggingRegion.WEAPONS) touchedWeapons = true;
-                        if (rSlot.region == RiggingRegion.AMMUNITION) ammoChangedDuringSession = true;
-                        carried.grow(taken.getCount());
-                        rSlot.setChanged();
-                    }
-                } else if (slot.mayPickup(player)) {
-                    ItemStack taken = slot.remove(need);
-                    if (!taken.isEmpty()) {
-                        carried.grow(taken.getCount());
-                        slot.onTake(player, taken);
-                    }
-                }
-            }
-        }
-        if (touchedAnyRigging) {
-            PlayerRiggingRules.notifyAfterRegionChange(player, touchedWeapons ? RiggingRegion.WEAPONS : RiggingRegion.CARGO);
-        }
-    }
-
-    private void handleServerRiggingPickup(ServerPlayer player, RiggingRegionSlot slot, int button) {
-        if (button != 0 && button != 1) return;
-        ItemStack carried = getCarried();
-        ItemStack existing = slot.getItem();
-        if (carried.isEmpty()) {
-            if (existing.isEmpty()) return;
-            int amount = button == 0 ? existing.getCount() : (existing.getCount() + 1) / 2;
-            ItemStack taken = PlayerRiggingRules.extractRegionItem(player, slot.region, slot.localSlot, amount, false, false);
-            if (!taken.isEmpty()) {
-                if (slot.region == RiggingRegion.AMMUNITION) ammoChangedDuringSession = true;
-                setCarried(taken);
-                slot.setChanged();
-                PlayerRiggingRules.notifyAfterRegionChange(player, slot.region);
-            } else {
-                pushStateAndBroadcast(player, true);
-            }
-            return;
-        }
-        if (existing.isEmpty() || ItemStack.isSameItemSameComponents(existing, carried)) {
-            int toTry = button == 0 ? carried.getCount() : 1;
-            ItemStack remainder = PlayerRiggingRules.insertRegionItem(player, slot.region, slot.localSlot, carried.copyWithCount(toTry), false, false);
-            int inserted = toTry - remainder.getCount();
-            if (inserted > 0) {
-                if (slot.region == RiggingRegion.AMMUNITION) ammoChangedDuringSession = true;
-                carried.shrink(inserted);
-                if (carried.isEmpty()) setCarried(ItemStack.EMPTY);
-                slot.setChanged();
-                PlayerRiggingRules.notifyAfterRegionChange(player, slot.region);
-            } else {
-                pushStateAndBroadcast(player, true);
-            }
-            return;
-        }
-        if (button == 0 && carried.getCount() <= slot.getMaxStackSize(carried)
-                && PlayerRiggingRules.setRegionItem(player, slot.region, slot.localSlot, carried, false)) {
-            if (slot.region == RiggingRegion.AMMUNITION) ammoChangedDuringSession = true;
-            setCarried(existing);
-            slot.setChanged();
-            PlayerRiggingRules.notifyAfterRegionChange(player, slot.region);
-        } else {
-            pushStateAndBroadcast(player, true);
-        }
-    }
-
-    private void handleServerRiggingSwap(ServerPlayer player, RiggingRegionSlot slot, int button) {
-        if ((button < 0 || button >= 9) && button != Inventory.SLOT_OFFHAND) return;
-        Inventory inv = player.getInventory();
-        ItemStack invItem = inv.getItem(button);
-        ItemStack slotItem = slot.getItem();
-        if (invItem.isEmpty() && slotItem.isEmpty()) return;
-
-        if (invItem.isEmpty()) {
-            ItemStack taken = PlayerRiggingRules.extractRegionItem(player, slot.region, slot.localSlot, slotItem.getCount(), false, false);
-            if (!taken.isEmpty()) {
-                if (slot.region == RiggingRegion.AMMUNITION) ammoChangedDuringSession = true;
-                inv.setItem(button, taken);
-                inv.setChanged();
-                slot.setChanged();
-                PlayerRiggingRules.notifyAfterRegionChange(player, slot.region);
-            } else {
-                pushStateAndBroadcast(player, true);
-            }
-            return;
-        }
-
-        if (!slot.mayPlace(invItem)) {
-            pushStateAndBroadcast(player, true);
-            return;
-        }
-        int limit = slot.getMaxStackSize(invItem);
-        if (slotItem.isEmpty()) {
-            int toPlace = Math.min(invItem.getCount(), limit);
-            ItemStack remainder = PlayerRiggingRules.insertRegionItem(player, slot.region, slot.localSlot, invItem.copyWithCount(toPlace), false, false);
-            int inserted = toPlace - remainder.getCount();
-            if (inserted > 0) {
-                if (slot.region == RiggingRegion.AMMUNITION) ammoChangedDuringSession = true;
-                invItem.shrink(inserted);
-                if (invItem.isEmpty()) inv.setItem(button, ItemStack.EMPTY);
-                inv.setChanged();
-                slot.setChanged();
-                PlayerRiggingRules.notifyAfterRegionChange(player, slot.region);
-            } else {
-                pushStateAndBroadcast(player, true);
-            }
-            return;
-        }
-
-        // 双端均有物品时先无通知提交核心，成功后才回写玩家槽位并统一通知，失败时两端严格不变。
-        if (invItem.getCount() <= limit) {
-            if (PlayerRiggingRules.setRegionItem(player, slot.region, slot.localSlot, invItem, false)) {
-                if (slot.region == RiggingRegion.AMMUNITION) ammoChangedDuringSession = true;
-                inv.setItem(button, slotItem);
-                inv.setChanged();
-                slot.setChanged();
-                PlayerRiggingRules.notifyAfterRegionChange(player, slot.region);
-            } else {
-                pushStateAndBroadcast(player, true);
-            }
-        } else {
-            ItemStack toPlace = invItem.copyWithCount(limit);
-            if (PlayerRiggingRules.setRegionItem(player, slot.region, slot.localSlot, toPlace, false)) {
-                if (slot.region == RiggingRegion.AMMUNITION) ammoChangedDuringSession = true;
-                invItem.shrink(limit);
-                inv.setChanged();
-                if (!inv.add(slotItem)) {
-                    player.drop(slotItem, true);
-                }
-                slot.setChanged();
-                PlayerRiggingRules.notifyAfterRegionChange(player, slot.region);
-            } else {
-                pushStateAndBroadcast(player, true);
-            }
-        }
-    }
-
-    private void handleServerRiggingThrow(ServerPlayer player, RiggingRegionSlot slot, int button) {
-        if (!getCarried().isEmpty()) return;
-        ItemStack existing = slot.getItem();
-        if (existing.isEmpty()) return;
-        int amount = button == 0 ? 1 : existing.getCount();
-        ItemStack taken = PlayerRiggingRules.extractRegionItem(player, slot.region, slot.localSlot, amount, false, false);
-        if (!taken.isEmpty()) {
-            if (slot.region == RiggingRegion.AMMUNITION) ammoChangedDuringSession = true;
-            slot.setChanged();
-            player.drop(taken, true);
-            PlayerRiggingRules.notifyAfterRegionChange(player, slot.region);
-        } else {
-            pushStateAndBroadcast(player, true);
+        if (!creativeCloneCarried.isEmpty()) {
+            setCarried(creativeCloneCarried);
         }
     }
 
@@ -858,7 +519,7 @@ public final class RiggingMenu extends AbstractContainerMenu {
 
         // 玩家背包（64..99）按当前页签分流：绝不跨隐藏页签盲投仓库，且绝不在此把核心塞入核心槽。
         boolean moved = false;
-        if (!awaitingCoreAck && isCoreValid()) {
+        if (isCoreValid()) {
             if (activeTab == Tab.ARMAMENT) {
                 if (RiggingSlotRules.accepts(RiggingRegion.WEAPONS, stack)) {
                     moved = mergeIntoRiggingRegion(stack, RiggingRegion.WEAPONS, WEAPONS_START, WEAPONS_COUNT);
@@ -967,7 +628,7 @@ public final class RiggingMenu extends AbstractContainerMenu {
     }
 
     private RiggingMenuStatePayload buildStatePayload() {
-        return new RiggingMenuStatePayload(containerId, coreRevision, awaitingCoreAck, (byte) activeTab.ordinal(),
+        return new RiggingMenuStatePayload(containerId, coreRevision, (byte) activeTab.ordinal(),
                 canReplaceOrExtractCore, regionWritableMask, canDrainFuel, summary, slotWarmupEndTicks,
                 minTransformFuelMb, hotSwapWarmupTicks, aircraftRefuelReserveMb);
     }
@@ -1017,7 +678,10 @@ public final class RiggingMenu extends AbstractContainerMenu {
         }
 
         public boolean canInteractNow() {
-            return !awaitingCoreAck && activeTab == owningTab() && isUnlockedByCore() && isRegionPolicyWritable(region)
+            boolean policyWritable = viewer instanceof ServerPlayer serverPlayer
+                    ? PlayerRiggingRules.canModifyRegion(serverPlayer, region)
+                    : isRegionPolicyWritable(region);
+            return activeTab == owningTab() && isUnlockedByCore() && policyWritable
                     && !RiggingTransformRules.isSlotLockedByDeployedAircraft(viewer, region, localSlot);
         }
 
@@ -1092,8 +756,7 @@ public final class RiggingMenu extends AbstractContainerMenu {
 
         @Override
         public boolean allowModification(Player player) {
-            // 服务端代理槽返回物品副本，显式禁止收纳袋等未经事务的原地槽内修改。
-            return !(viewer instanceof ServerPlayer) && canInteractNow();
+            return canInteractNow();
         }
 
         @Override

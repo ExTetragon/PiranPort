@@ -1,0 +1,48 @@
+{
+  "parent": "minecraft:block/block",
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "side": "piranport:block/fuel_barrel",
+    "end": "piranport:block/fuel_barrel_end",
+    "lining": "piranport:block/fuel_barrel_lining",
+    "liquid": "minecraft:block/water_still",
+    "particle": "#side"
+  },
+  "elements": [
+    {
+      "from": [0, 0, 0],
+      "to": [16, 16, 16],
+      "faces": {
+        "north": { "texture": "#side", "uv": [0, 0, 16, 16] },
+        "south": { "texture": "#side", "uv": [0, 0, 16, 16] },
+        "east": { "texture": "#side", "uv": [0, 0, 16, 16] },
+        "west": { "texture": "#side", "uv": [0, 0, 16, 16] },
+        "up": { "texture": "#end", "uv": [0, 0, 16, 16] },
+        "down": { "texture": "#end", "uv": [0, 0, 16, 16] }
+      }
+    },
+    {
+      "from": [0.3, 0.3, 0.3],
+      "to": [15.7, 15.7, 15.7],
+      "faces": {
+        "north": { "texture": "#lining", "uv": [0, 0, 16, 16] },
+        "south": { "texture": "#lining", "uv": [0, 0, 16, 16] },
+        "east": { "texture": "#lining", "uv": [0, 0, 16, 16] },
+        "west": { "texture": "#lining", "uv": [0, 0, 16, 16] },
+        "up": { "texture": "#lining", "uv": [0, 0, 16, 16] },
+        "down": { "texture": "#lining", "uv": [0, 0, 16, 16] }
+      }
+    },
+    {
+      "from": [0.15, 3.0, 0.15],
+      "to": [15.85, 10.5, 15.85],
+      "faces": {
+        "north": { "texture": "#liquid", "uv": [0, 5.5, 16, 13], "tintindex": 0 },
+        "south": { "texture": "#liquid", "uv": [0, 5.5, 16, 13], "tintindex": 0 },
+        "east": { "texture": "#liquid", "uv": [0, 5.5, 16, 13], "tintindex": 0 },
+        "west": { "texture": "#liquid", "uv": [0, 5.5, 16, 13], "tintindex": 0 },
+        "up": { "texture": "#liquid", "uv": [0, 0, 16, 16], "tintindex": 0 }
+      }
+    }
+  ]
+}

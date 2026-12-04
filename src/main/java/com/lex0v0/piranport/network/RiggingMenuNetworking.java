@@ -40,11 +40,7 @@ public final class RiggingMenuNetworking {
                             && menu.containerId == payload.containerId()) {
                         long localTick = player.level() != null ? player.level().getGameTime() : 0L;
                         ClientRiggingCache.updateSelfWithLocalClock(payload.summary(), localTick);
-                        boolean needsAck = menu.applyClientState(payload);
-                        if (needsAck) {
-                            PacketDistributor.sendToServer(
-                                    RiggingMenuActionPayload.ackCoreRevision(payload.containerId(), payload.coreRevision()));
-                        }
+                        menu.applyClientState(payload);
                     }
                 }));
     }

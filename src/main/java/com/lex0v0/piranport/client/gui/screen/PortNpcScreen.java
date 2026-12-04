@@ -354,7 +354,7 @@ public final class PortNpcScreen extends AbstractContainerScreen<PortNpcMenu> {
 
             if (inRect(mouseX, mouseY, x + imageWidth - 64, y + 3, 42, 14) && liveCooldownSec == 0) {
                 playClick();
-                NpcNetworking.sendAction(menu.anchorPos(), snap.npcInstanceUuid(), snap.catalogRevision(),
+                NpcNetworking.sendAction(menu.containerId,
                         PortNpcActionPayload.ActionType.SUMMON_NPC, NpcCatalog.ELLA_PROFILE_ID);
                 return true;
             }
@@ -385,7 +385,7 @@ public final class PortNpcScreen extends AbstractContainerScreen<PortNpcMenu> {
                     int ry = y + LIST_Y + i * (ROW_H + 1);
                     if (inRect(mouseX, mouseY, rx + LIST_W - 44, ry + 3, 40, 16)) {
                         playClick();
-                        NpcNetworking.sendAction(menu.anchorPos(), snap.npcInstanceUuid(), snap.catalogRevision(),
+                        NpcNetworking.sendAction(menu.containerId,
                                 PortNpcActionPayload.ActionType.BUY_OFFER, offers.get(idx).id());
                         return true;
                     }
@@ -399,7 +399,7 @@ public final class PortNpcScreen extends AbstractContainerScreen<PortNpcMenu> {
                     int ry = y + LIST_Y + i * (ROW_H + 1);
                     if (inRect(mouseX, mouseY, rx + LIST_W - 48, ry + 3, 44, 16)) {
                         playClick();
-                        NpcNetworking.sendAction(menu.anchorPos(), snap.npcInstanceUuid(), snap.catalogRevision(),
+                        NpcNetworking.sendAction(menu.containerId,
                                 PortNpcActionPayload.ActionType.CLAIM_COMMISSION, all.get(idx).commissionId());
                         return true;
                     }
@@ -510,6 +510,9 @@ public final class PortNpcScreen extends AbstractContainerScreen<PortNpcMenu> {
         return switch (offer.rewardType()) {
             case ITEM -> BuiltInRegistries.ITEM.getOptional(offer.rewardTarget())
                     .map(i -> new ItemStack(i, offer.rewardCount())).orElse(ItemStack.EMPTY);
+            case EQUIPMENT -> com.lex0v0.piranport.domain.equipment.EquipmentDefinitions.find(offer.rewardTarget()).isPresent()
+                    ? com.lex0v0.piranport.content.item.equipment.EquipmentRules.create(offer.rewardTarget())
+                    : ItemStack.EMPTY;
             case SHIP_BLUEPRINT, EQUIPMENT_BLUEPRINT -> {
                 List<BlueprintType> types = new ArrayList<>();
                 for (ResourceLocation p : offer.blueprintPermits()) {

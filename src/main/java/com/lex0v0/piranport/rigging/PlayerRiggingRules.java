@@ -33,8 +33,7 @@ public final class PlayerRiggingRules {
     public static final double SURFACE_STEP_HEIGHT_BONUS = 0.5;
     private static volatile RiggingAccessPolicy accessPolicy = RiggingTransformPolicy.INSTANCE;
 
-    public record EquippedRepairTarget(RiggingRegion region, int slotIndex, ResourceLocation expectedModelId,
-                                       int expectedDamage, ItemStack expectedSnapshot) {}
+    public record EquippedRepairTarget(RiggingRegion region, int slotIndex) {}
 
     private PlayerRiggingRules() {}
 
@@ -170,11 +169,7 @@ public final class PlayerRiggingRules {
             if (target.slotIndex() < 0 || target.slotIndex() >= cap) return false;
             var inv = RiggingCoreRules.inventory(core, target.region());
             ItemStack current = inv.getStackInSlot(target.slotIndex());
-            if (current.isEmpty() || current.getDamageValue() <= 0) return false;
-            var defOpt = EquipmentRules.definition(current);
-            if (defOpt.isEmpty() || !defOpt.get().id().equals(target.expectedModelId())) return false;
-            if (current.getDamageValue() != target.expectedDamage()) return false;
-            if (target.expectedSnapshot() == null || !ItemStack.matches(current, target.expectedSnapshot())) return false;
+            if (current.isEmpty() || current.getDamageValue() <= 0 || EquipmentRules.definition(current).isEmpty()) return false;
             ItemStack repaired = current.copy();
             repaired.set(net.minecraft.core.component.DataComponents.DAMAGE, 0);
             if (!inv.isItemValid(target.slotIndex(), repaired) || repaired.getCount() > inv.getSlotLimit(target.slotIndex())) {
@@ -192,20 +187,16 @@ public final class PlayerRiggingRules {
                 return false;
             }
         }
-        // 在装件维修后清理旧齐射队列；变身态立即重触发预热与装弹，未变身态记录待启标记并在下次进变身时兑现。
+        // 在装件维修后清理旧齐射队列；变身态直接写入既有预热与装弹冷却。
         long now = overworldGameTime(player);
         long warmup = data.transformed() ? RiggingTransformRules.hotSwapWarmupTicks() : 0L;
         var previewFit = data.transformed() ? RiggingStatsSnapshot.evaluatePreview(core).fitReport() : null;
         for (StagedSlot item : staged) {
             if (item.region() == RiggingRegion.WEAPONS) {
-                data.bumpWeaponSlotRevision(item.slotIndex());
                 data.pendingSalvoShots().removeIf(shot -> shot.slotIndex() == item.slotIndex());
             }
             if (data.transformed()) {
-                data.clearPendingRepair(item.region(), item.slotIndex());
                 scheduleRepairedSlotTimers(data, item.region(), item.slotIndex(), item.repaired(), now, warmup, previewFit);
-            } else {
-                data.markPendingRepair(item.region(), item.slotIndex());
             }
         }
         refreshEffectiveState(player);
@@ -215,95 +206,20 @@ public final class PlayerRiggingRules {
     private static void scheduleRepairedSlotTimers(PlayerRiggingData data, RiggingRegion region, int slot,
                                                    ItemStack stack, long now, long warmup,
                                                    @Nullable com.lex0v0.piranport.domain.rigging.RiggingFitEvaluator.FitReport fitReport) {
-        long warmupEnd = warmup > 0L ? now + warmup : 0L;
-        if (warmupEnd > 0L) {
-            data.setWarmupEndTick(region, slot, warmupEnd);
+        if (warmup > 0L) {
+            data.setWarmupEndTick(region, slot, now + warmup);
         }
         var specOpt = EquipmentRules.definition(stack)
                 .flatMap(def -> com.lex0v0.piranport.domain.combat.WeaponCombatCatalog.find(def.id()));
-        if (specOpt.isEmpty()) {
-            data.recordRepairSchedule(region, slot, warmupEnd, 0L, 0);
-            return;
-        }
+        if (specOpt.isEmpty()) return;
         var spec = specOpt.get();
         if (region == RiggingRegion.WEAPONS && (spec.isMainGun() || spec.isDepthCharge() || spec.isTorpedo())) {
             double mult = fitReport != null ? fitReport.weaponReloadMultiplier(slot, spec.isMainGun()) : 1.0;
             int effectiveReload = Math.max(1, (int) Math.round(spec.reloadTicks() * mult));
-            long reloadEnd = now + warmup + effectiveReload;
-            data.setWeaponReload(slot, reloadEnd, effectiveReload);
-            data.recordRepairSchedule(region, slot, warmupEnd, reloadEnd, effectiveReload);
+            data.setWeaponReload(slot, now + warmup + effectiveReload, effectiveReload);
         } else if (region == RiggingRegion.EQUIPMENT && spec.isSecondary()) {
             int reload = Math.max(1, spec.reloadTicks());
-            long reloadEnd = now + warmup + reload;
-            data.setSecondaryReload(slot, reloadEnd, reload);
-            data.recordRepairSchedule(region, slot, warmupEnd, reloadEnd, reload);
-        } else {
-            data.recordRepairSchedule(region, slot, warmupEnd, 0L, 0);
-        }
-    }
-
-    // 进入变身时：（1）兑现未变身期间维修在装件所挂起的预热与装弹；（2）恢复退变身前尚未到期的维修预热/装弹计时，防反复退变身跳过维修装填。
-    static void applyPendingRepairTimersOnTransform(PlayerRiggingData data, long now) {
-        ItemStack core = data.internalCore();
-        if (core.isEmpty()) {
-            data.clearAllPendingRepairs();
-            data.clearAllRepairSchedules();
-            return;
-        }
-        int weaponMask = data.pendingRepairWeaponMask();
-        int equipMask = data.pendingRepairEquipmentMask();
-        data.clearAllPendingRepairs();
-
-        long warmup = RiggingTransformRules.hotSwapWarmupTicks();
-        var fitReport = (weaponMask != 0 || equipMask != 0) ? RiggingStatsSnapshot.evaluatePreview(core).fitReport() : null;
-        var weaponInv = RiggingCoreRules.inventory(core, RiggingRegion.WEAPONS);
-        for (int i = 0; i < Math.min(PlayerRiggingData.WEAPON_WARMUP_SLOTS, weaponInv.getSlots()); i++) {
-            ItemStack stack = weaponInv.getStackInSlot(i);
-            if ((weaponMask & (1 << i)) != 0) {
-                if (!stack.isEmpty() && EquipmentRules.operational(stack)) {
-                    scheduleRepairedSlotTimers(data, RiggingRegion.WEAPONS, i, stack, now, warmup, fitReport);
-                } else {
-                    data.clearRepairScheduleSlot(RiggingRegion.WEAPONS, i);
-                }
-                continue;
-            }
-            restoreIncompleteRepairSlot(data, RiggingRegion.WEAPONS, i, stack, now);
-        }
-        var equipInv = RiggingCoreRules.inventory(core, RiggingRegion.EQUIPMENT);
-        for (int i = 0; i < Math.min(PlayerRiggingData.EQUIPMENT_WARMUP_SLOTS, equipInv.getSlots()); i++) {
-            ItemStack stack = equipInv.getStackInSlot(i);
-            if ((equipMask & (1 << i)) != 0) {
-                if (!stack.isEmpty() && EquipmentRules.operational(stack)) {
-                    scheduleRepairedSlotTimers(data, RiggingRegion.EQUIPMENT, i, stack, now, warmup, fitReport);
-                } else {
-                    data.clearRepairScheduleSlot(RiggingRegion.EQUIPMENT, i);
-                }
-                continue;
-            }
-            restoreIncompleteRepairSlot(data, RiggingRegion.EQUIPMENT, i, stack, now);
-        }
-    }
-
-    private static void restoreIncompleteRepairSlot(PlayerRiggingData data, RiggingRegion region, int slot, ItemStack stack, long now) {
-        long wEnd = data.repairWarmupEndTick(region, slot);
-        long rEnd = data.repairReloadEndTick(region, slot);
-        if ((wEnd <= now && rEnd <= now) || stack.isEmpty() || !EquipmentRules.operational(stack)) {
-            if (wEnd != 0L || rEnd != 0L) {
-                data.clearRepairScheduleSlot(region, slot);
-            }
-            return;
-        }
-        if (wEnd > now && wEnd > data.warmupEndTick(region, slot)) {
-            data.setWarmupEndTick(region, slot, wEnd);
-        }
-        if (rEnd > now) {
-            int dur = data.repairReloadDurationTicks(region, slot);
-            int safeDur = dur > 0 ? dur : (int) Math.max(1L, Math.min(Integer.MAX_VALUE, rEnd - now));
-            if (region == RiggingRegion.WEAPONS && rEnd > data.weaponReloadEndTick(slot)) {
-                data.setWeaponReload(slot, rEnd, safeDur);
-            } else if (region == RiggingRegion.EQUIPMENT && rEnd > data.secondaryReloadEndTick(slot)) {
-                data.setSecondaryReload(slot, rEnd, safeDur);
-            }
+            data.setSecondaryReload(slot, now + warmup + reload, reload);
         }
     }
 
@@ -322,91 +238,57 @@ public final class PlayerRiggingRules {
         return endTick;
     }
 
-    // 服务端单一事务：原子交换背包槽与舰装核心槽；发包与日志置于事务外，异常时无条件双端还原。
+    // 服务端单一事务：原子交换背包槽与舰装核心槽。
     public static boolean swapCoreWithInventorySlot(ServerPlayer player, int inventorySlot) {
         if (!isEligiblePlayer(player)) return false;
         var inventory = player.getInventory();
         if (inventorySlot < 0 || inventorySlot >= inventory.getContainerSize()) return false;
-        ItemStack sourceSnapshot = inventory.getItem(inventorySlot).copy();
-        boolean hadAttachment = hasData(player);
+        ItemStack source = inventory.getItem(inventorySlot);
         PlayerRiggingData current = currentOrEmpty(player);
-        if (sourceSnapshot.isEmpty() && !current.hasCore()) return true;
-        if (!sourceSnapshot.isEmpty() && !canInsertCore(sourceSnapshot)) return false;
+        if (source.isEmpty() && !current.hasCore()) return true;
+        if (!source.isEmpty() && !canInsertCore(source)) return false;
         if (!accessPolicy.canReplaceOrExtractCore(player, current)) return false;
 
-        ItemStack prevCore = current.coreCopy();
-        boolean prevTransformed = current.transformed();
-        boolean prevFireControl = current.fireControlActive();
-        long prevCooldown = current.cooldownEndTick();
-        float prevSavedHealth = current.savedHealth();
-
-        ItemStack takenSource = sourceSnapshot.isEmpty() ? ItemStack.EMPTY : inventory.removeItem(inventorySlot, 1);
-        if (!sourceSnapshot.isEmpty() && !canInsertCore(takenSource)) {
-            inventory.setItem(inventorySlot, sourceSnapshot);
-            return false;
+        ItemStack takenSource = source.isEmpty() ? ItemStack.EMPTY : inventory.removeItem(inventorySlot, 1);
+        PlayerRiggingData data = dataForWrite(player);
+        ItemStack previous = data.internalCore();
+        String action = takenSource.isEmpty() ? "extract_to_slot" : previous.isEmpty() ? "equip_from_slot" : "swap_slot";
+        data.setCore(takenSource);
+        if (!data.hasCore()) {
+            data.setTransformed(false);
+            data.setFireControlActive(false);
+            accessPolicy.syncTransientAttributes(player, data);
         }
-        String action;
-        try {
-            PlayerRiggingData data = dataForWrite(player);
-            ItemStack previous = data.internalCore();
-            action = takenSource.isEmpty() ? "extract_to_slot" : previous.isEmpty() ? "equip_from_slot" : "swap_slot";
-            data.setCore(takenSource);
-            if (!data.hasCore()) {
-                data.setTransformed(false);
-                data.setFireControlActive(false);
-                accessPolicy.syncTransientAttributes(player, data);
-            }
-            inventory.setItem(inventorySlot, previous);
-            inventory.setChanged();
-            player.setData(ModAttachments.PLAYER_RIGGING, data);
-        } catch (RuntimeException error) {
-            inventory.setItem(inventorySlot, sourceSnapshot);
-            inventory.setChanged();
-            rollbackAttachment(player, hadAttachment, prevCore, prevTransformed, prevFireControl, prevCooldown, prevSavedHealth);
-            throw error;
-        }
+        inventory.setItem(inventorySlot, previous);
+        inventory.setChanged();
+        player.setData(ModAttachments.PLAYER_RIGGING, data);
         PlayerRiggingNetworking.syncSelfImmediate(player);
         PlayerRiggingNetworking.syncAppearanceToTracking(player);
         ModLog.debug(ModLog.Event.PLAYER_RIGGING_SLOT, "player", player.getUUID(), "action", action, "slot", inventorySlot);
         return true;
     }
 
-    // 服务端单一事务：原子交换菜单光标携带物与舰装核心槽；发包与日志置于事务外，异常时无条件双端还原。
+    // 服务端单一事务：原子交换菜单光标携带物与舰装核心槽。
     public static boolean swapCoreWithCarried(ServerPlayer player, AbstractContainerMenu menu) {
         if (!isEligiblePlayer(player) || menu == null || player.containerMenu != menu) return false;
-        ItemStack carriedSnapshot = menu.getCarried().copy();
-        boolean hadAttachment = hasData(player);
+        ItemStack carried = menu.getCarried();
         PlayerRiggingData current = currentOrEmpty(player);
-        if (carriedSnapshot.isEmpty() && !current.hasCore()) return true;
-        if (!carriedSnapshot.isEmpty() && !canInsertCore(carriedSnapshot)) return false;
+        if (carried.isEmpty() && !current.hasCore()) return true;
+        if (!carried.isEmpty() && !canInsertCore(carried)) return false;
         if (!accessPolicy.canReplaceOrExtractCore(player, current)) return false;
 
-        ItemStack prevCore = current.coreCopy();
-        boolean prevTransformed = current.transformed();
-        boolean prevFireControl = current.fireControlActive();
-        long prevCooldown = current.cooldownEndTick();
-        float prevSavedHealth = current.savedHealth();
-
-        ItemStack takenCarried = carriedSnapshot.isEmpty() ? ItemStack.EMPTY : carriedSnapshot.copyWithCount(1);
-        menu.setCarried(ItemStack.EMPTY);
-        String action;
-        try {
-            PlayerRiggingData data = dataForWrite(player);
-            ItemStack previous = data.internalCore();
-            action = takenCarried.isEmpty() ? "extract_to_carried" : previous.isEmpty() ? "equip_from_carried" : "swap_carried";
-            data.setCore(takenCarried);
-            if (!data.hasCore()) {
-                data.setTransformed(false);
-                data.setFireControlActive(false);
-                accessPolicy.syncTransientAttributes(player, data);
-            }
-            menu.setCarried(previous);
-            player.setData(ModAttachments.PLAYER_RIGGING, data);
-        } catch (RuntimeException error) {
-            menu.setCarried(carriedSnapshot);
-            rollbackAttachment(player, hadAttachment, prevCore, prevTransformed, prevFireControl, prevCooldown, prevSavedHealth);
-            throw error;
+        ItemStack takenCarried = carried.isEmpty() ? ItemStack.EMPTY : carried.copyWithCount(1);
+        PlayerRiggingData data = dataForWrite(player);
+        ItemStack previous = data.internalCore();
+        String action = takenCarried.isEmpty() ? "extract_to_carried" : previous.isEmpty() ? "equip_from_carried" : "swap_carried";
+        data.setCore(takenCarried);
+        if (!data.hasCore()) {
+            data.setTransformed(false);
+            data.setFireControlActive(false);
+            accessPolicy.syncTransientAttributes(player, data);
         }
+        menu.setCarried(previous);
+        player.setData(ModAttachments.PLAYER_RIGGING, data);
         PlayerRiggingNetworking.syncSelfImmediate(player);
         PlayerRiggingNetworking.syncAppearanceToTracking(player);
         ModLog.debug(ModLog.Event.PLAYER_RIGGING_SLOT, "player", player.getUUID(), "action", action);
@@ -444,7 +326,7 @@ public final class PlayerRiggingRules {
             return;
         }
         PlayerRiggingData data = player.getData(ModAttachments.PLAYER_RIGGING);
-        boolean changed = data.transformed() || data.fireControlActive() || data.savedHealth() > 0.0F;
+        boolean changed = data.transformed() || data.fireControlActive();
         data.setTransformed(false);
         data.setFireControlActive(false);
         applyTransientModifiers(player, false, 0.0, 0.0);
@@ -520,10 +402,7 @@ public final class PlayerRiggingRules {
     // 变身期间对武器/设备槽实际写入新件时启动 4s 预热，清空则取消预热；同步清除旧槽残留装填冷却避免新件继承旧 CD。
     private static void onRegionSlotMutated(ServerPlayer player, PlayerRiggingData data, RiggingRegion region, int slot, boolean placedNewItem) {
         if (region != RiggingRegion.WEAPONS && region != RiggingRegion.EQUIPMENT) return;
-        data.clearPendingRepair(region, slot);
-        data.clearRepairScheduleSlot(region, slot);
         if (region == RiggingRegion.WEAPONS) {
-            data.bumpWeaponSlotRevision(slot);
             data.resetAircraftTacticalMode(slot);
             data.pendingSalvoShots().removeIf(shot -> shot.slotIndex() == slot);
             data.setWeaponReloadEndTick(slot, 0L);
@@ -639,12 +518,8 @@ public final class PlayerRiggingRules {
         return drained;
     }
 
-    // 双端事务完全提交后的延迟通知入口，防止发包在第二端提交前中断造成半提交。
     public static void notifyAfterRegionChange(ServerPlayer player, RiggingRegion region) {
         if (!isEligiblePlayer(player) || player.level().isClientSide) return;
-        if (region == RiggingRegion.WEAPONS && hasData(player)) {
-            player.getData(ModAttachments.PLAYER_RIGGING).bumpAllWeaponSlotRevisions();
-        }
         PlayerRiggingNetworking.syncSelfImmediate(player);
         if (region == RiggingRegion.WEAPONS) {
             PlayerRiggingNetworking.syncAppearanceToTracking(player);
@@ -681,7 +556,6 @@ public final class PlayerRiggingRules {
         PlayerRiggingData data = dataForWrite(player);
         data.setTransformed(transformed);
         accessPolicy.syncTransientAttributes(player, data);
-        if (transformed && player.isAlive()) data.setSavedHealth(player.getHealth());
         commit(player, data, true, true);
         ModLog.debug(ModLog.Event.PLAYER_RIGGING_STATE, "player", player.getUUID(), "transformed", transformed);
         return true;
@@ -708,17 +582,10 @@ public final class PlayerRiggingRules {
         commit(player, data, true, false);
     }
 
-    // 变身期间同步更新内存血量快照（零发包、零主动写盘），仅用于登录读档时恢复被原版先截断的血量。
-    public static void snapshotTransformedHealth(ServerPlayer player) {
-        if (!hasData(player) || !player.isAlive()) return;
-        PlayerRiggingData data = player.getData(ModAttachments.PLAYER_RIGGING);
-        if (data.transformed()) data.setSavedHealth(player.getHealth());
-    }
-
-    // 统一核验：仅在读档或末地克隆（restoreClampedHealth=true）时恢复被原版截断的血量，普通跨维度严格保留当前真实血量。
-    public static void reconcilePlayerState(ServerPlayer player, boolean forceClearFireControl, boolean syncClients,
-                                            boolean restoreClampedHealth, float preferredHealth) {
+    // 统一生命周期核验入口：同时重放工程局科技常驻属性与舰装属性，避免登录/重生/跨维双入口重复刷新。
+    public static void reconcilePlayerState(ServerPlayer player, boolean forceClearFireControl, boolean syncClients) {
         if (!isEligiblePlayer(player)) return;
+        com.lex0v0.piranport.rigging.npc.EngineeringAttributeApplier.reapply(player);
         if (!hasData(player)) {
             applyTransientModifiers(player, false, 0.0, 0.0);
             if (syncClients) PlayerRiggingNetworking.syncSelfImmediate(player);
@@ -737,26 +604,15 @@ public final class PlayerRiggingRules {
             data.setSubmarineInputMask((byte) 0);
             data.resetHorizontalBaseline();
         }
-        float restoreCandidate = restoreClampedHealth ? (preferredHealth > 0.0F ? preferredHealth : data.savedHealth()) : PlayerRiggingData.NO_SAVED_HEALTH;
         if (data.transformed() && (!meetsHardTransformRequirements(player, data) || !accessPolicy.canRestoreTransformed(player, data))) {
             data.setTransformed(false);
             ModLog.debug(ModLog.Event.PLAYER_RIGGING_STATE, "player", player.getUUID(), "transformed", false, "reason", "reconcile_invalid");
         }
         if (data.transformed()) {
             data.setActiveCoreShipId(RiggingCoreRules.definition(data.internalCore()).map(ShipDefinition::id).orElse(null));
-            // 保持变身重登或切维核验时，将持久化中尚未到期的维修预热与装填计时同步恢复到实际战斗槽。
-            applyPendingRepairTimersOnTransform(data, now);
         }
         accessPolicy.syncTransientAttributes(player, data);
-        if (restoreClampedHealth && data.transformed() && player.isAlive() && Float.isFinite(restoreCandidate) && restoreCandidate > player.getHealth()) {
-            player.setHealth(Math.min(restoreCandidate, player.getMaxHealth()));
-        }
-        if (data.transformed() && player.isAlive()) data.setSavedHealth(player.getHealth());
         commit(player, data, syncClients, syncClients);
-    }
-
-    public static void reconcilePlayerState(ServerPlayer player, boolean forceClearFireControl, boolean syncClients) {
-        reconcilePlayerState(player, forceClearFireControl, syncClients, false, PlayerRiggingData.NO_SAVED_HEALTH);
     }
 
     // 仅供生命周期复制（Clone）与测试场景使用：显式指定核心、变身态、冷却、预热与活跃演习标靶配额。
@@ -799,8 +655,6 @@ public final class PlayerRiggingRules {
             dst.copyTransformRegenFrom(src);
             dst.copyActiveReloadsFrom(src, now);
         }
-        dst.setPendingRepairMasks(src.pendingRepairWeaponMask(), src.pendingRepairEquipmentMask());
-        dst.copyActiveRepairSchedulesFrom(src, now);
         dst.setDiveTicksRemaining(src.diveTicksRemainingRaw());
         dst.setDiveLastUpdateTick(src.diveLastUpdateTick());
         dst.setSelectedTorpedoType(src.selectedTorpedoType());
@@ -819,10 +673,12 @@ public final class PlayerRiggingRules {
     public static void applyTransientModifiers(ServerPlayer player, boolean active, double healthBonus,
                                                double armorBonus, double armorToughnessBonus) {
         if (!isEligiblePlayer(player)) return;
-        updateTransientModifier(player.getAttribute(Attributes.MAX_HEALTH), HEALTH_MODIFIER_ID, active ? healthBonus : 0.0);
+        // 变身生命上限使用永久修饰符并在退变身/死亡时显式移除，确保原版读档加载 Health 时上限已就位、不再需要每 tick 血量快照。
+        updatePermanentModifier(player.getAttribute(Attributes.MAX_HEALTH), HEALTH_MODIFIER_ID, active ? healthBonus : 0.0);
         updateTransientModifier(player.getAttribute(Attributes.ARMOR), ARMOR_MODIFIER_ID, active ? armorBonus : 0.0);
         updateTransientModifier(player.getAttribute(Attributes.ARMOR_TOUGHNESS), ARMOR_TOUGHNESS_MODIFIER_ID, active ? armorToughnessBonus : 0.0);
         if (!active) {
+            com.lex0v0.piranport.rigging.npc.EngineeringAttributeApplier.clearTransformedHealth(player);
             updateSurfaceStepHeight(player, false);
         }
         if (player.getHealth() > player.getMaxHealth()) player.setHealth(player.getMaxHealth());
@@ -842,28 +698,20 @@ public final class PlayerRiggingRules {
         }
     }
 
+    private static void updatePermanentModifier(AttributeInstance attribute, ResourceLocation id, double amount) {
+        if (attribute == null) return;
+        attribute.removeModifier(id);
+        if (amount != 0.0 && Double.isFinite(amount)) {
+            attribute.addPermanentModifier(new AttributeModifier(id, amount, AttributeModifier.Operation.ADD_VALUE));
+        }
+    }
+
     private static void updateTransientModifier(AttributeInstance attribute, ResourceLocation id, double amount) {
         if (attribute == null) return;
         attribute.removeModifier(id);
         if (amount != 0.0 && Double.isFinite(amount)) {
             attribute.addTransientModifier(new AttributeModifier(id, amount, AttributeModifier.Operation.ADD_VALUE));
         }
-    }
-
-    private static void rollbackAttachment(ServerPlayer player, boolean hadAttachment, ItemStack prevCore,
-                                           boolean prevTransformed, boolean prevFireControl, long prevCooldown,
-                                           float prevSavedHealth) {
-        if (!hadAttachment) {
-            player.removeData(ModAttachments.PLAYER_RIGGING);
-            return;
-        }
-        PlayerRiggingData restored = PlayerRiggingData.empty();
-        restored.setCore(prevCore);
-        restored.setTransformed(prevTransformed);
-        restored.setFireControlActive(prevFireControl);
-        restored.setCooldownEndTick(prevCooldown);
-        restored.setSavedHealth(prevSavedHealth);
-        player.setData(ModAttachments.PLAYER_RIGGING, restored);
     }
 
     private static boolean meetsHardTransformRequirements(Player player, PlayerRiggingData data) {

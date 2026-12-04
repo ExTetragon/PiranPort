@@ -1,0 +1,13 @@
+{
+  "branch": "medium_ship",
+  "slot_index": 2,
+  "title_key": "engineering.piranport.node.wide_area_sensors",
+  "desc_key": "engineering.piranport.node.wide_area_sensors.desc",
+  "max_level": 3,
+  "level_costs": [1, 2, 3],
+  "prerequisites": ["piranport:medium_balanced_drive"],
+  "min_branch_total_level": 0,
+  "effects": {
+    "sensor_range": [0.06, 0.12, 0.18]
+  }
+}

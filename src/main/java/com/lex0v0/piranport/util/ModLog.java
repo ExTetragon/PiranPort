@@ -48,6 +48,7 @@ public final class ModLog {
         RIGGING_TRANSFORM("玩家舰娘变身与运行"), RIGGING_RENDER("舰装客户端渲染与资产"),
         RIGGING_COMBAT("舰装火炮与深弹战斗"), ABYSSAL_COMBAT("深海标靶与原型舰运行"),
         RIGGING_SURVIVAL("舰装生存与设备损耗"), FACTORY_REPAIR("开发工厂装备维修"),
+        FACTORY_DISMANTLE("开发工厂装备解体"), ENGINEERING_TECH("夕张工程局科技升级"),
         BLUEPRINT_CRAFT("图纸合成"), BLUEPRINT_LOGIN("图纸登录补判"),
         DATA_CATALOG("数据包目录加载与同步"),
         SEA_CHART("雷达海图扫描"),

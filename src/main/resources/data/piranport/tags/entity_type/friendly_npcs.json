@@ -4,6 +4,7 @@
     "minecraft:villager",
     "minecraft:wandering_trader",
     "minecraft:iron_golem",
-    "piranport:port_ella"
+    "piranport:port_ella",
+    "piranport:port_yubari"
   ]
 }

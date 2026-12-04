@@ -412,7 +412,11 @@
           "functions": [
             {
               "function": "piranport:set_random_rigging_core",
-              "ship_tier": "T1"
+              "ship_ids": [
+                "piranport:glowworm",
+                "piranport:u47",
+                "piranport:yat_sen"
+              ]
             }
           ]
         }

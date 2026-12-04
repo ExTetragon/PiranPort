@@ -7,6 +7,8 @@ import com.lex0v0.piranport.content.blockentity.DevelopmentFactoryBlockEntity;
 import com.lex0v0.piranport.content.blockentity.manufacturing.FactoryFilter;
 import com.lex0v0.piranport.content.blockentity.manufacturing.ManufacturingBlockEntity;
 import com.lex0v0.piranport.content.blockentity.manufacturing.ManufacturingMaterials;
+import com.lex0v0.piranport.domain.NavalTier;
+import com.lex0v0.piranport.domain.equipment.EquipmentDefinition;
 import com.lex0v0.piranport.domain.equipment.EquipmentDefinitions;
 import com.lex0v0.piranport.domain.equipment.EquipmentSurvivalMath;
 import com.lex0v0.piranport.domain.ship.ShipDefinition;
@@ -35,9 +37,9 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 
-// 开发工厂界面：支持「装备开发」与「装备维修」双页签（配装勾选镜像 + 3×4 手动维修槽）及底部「物品栏｜舰仓」切换。
+// 开发工厂界面：支持「装备开发」「装备维修」「装备解体」三页签及底部「物品栏｜舰仓」切换。
 public final class DevelopmentFactoryScreen extends ManufacturingScreen<DevelopmentFactoryMenu, FactoryEntry, FactoryFilter, FactoryFilterDialog> {
-    private static final Layout LAYOUT = new Layout(36, List.of("tab_build", "tab_repair"), 48, 114, 112);
+    private static final Layout LAYOUT = new Layout(36, List.of("tab_build", "tab_repair", "tab_dismantle"), 48, 114, 112);
     private static final int CYAN = 0xff78d8ff, GOLD = 0xfff5c445, RED = 0xffec6868, SUBTLE = 0xff7290a6;
 
     private final boolean[] selectedMirror = new boolean[DevelopmentFactoryMenu.MIRROR_TOTAL];
@@ -46,6 +48,7 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
     private int lastTrackedTab = -1;
     private RepairActionButton selectAllButton;
     private RepairActionButton repairButton;
+    private RepairActionButton dismantleButton;
 
     public DevelopmentFactoryScreen(DevelopmentFactoryMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, LAYOUT);
@@ -55,6 +58,9 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
     @Override protected FactoryEntry entry(ResourceLocation id) { return FactoryCatalog.byId(id); }
     @Override protected FactoryEntry outputEntry() { return FactoryCatalog.definition(menu.factory.stack(DevelopmentFactoryBlockEntity.OUTPUT_SLOT)).orElse(null); }
     @Override protected String translationKey(FactoryEntry entry) { return entry.translationKey(); }
+    @Override protected @org.jetbrains.annotations.Nullable NavalTier entryTier(FactoryEntry entry) {
+        return EquipmentDefinitions.find(entry.id()).map(EquipmentDefinition::tier).orElse(null);
+    }
     @Override protected Component classification(FactoryEntry entry) {
         return EquipmentDefinitions.find(entry.id()).map(ClassificationText::equipment)
                 .orElseGet(() -> ClassificationText.equipment(entry.category()));
@@ -68,18 +74,23 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
                 value -> menu.visibleEntries(value).size(), this::filterApplied, this::closeFilter);
     }
 
-    @Override protected boolean isTabUnlocked(int tabIndex) { return tabIndex == DevelopmentFactoryMenu.TAB_BUILD || tabIndex == DevelopmentFactoryMenu.TAB_REPAIR; }
+    @Override protected boolean isTabUnlocked(int tabIndex) {
+        return tabIndex == DevelopmentFactoryMenu.TAB_BUILD
+                || tabIndex == DevelopmentFactoryMenu.TAB_REPAIR
+                || tabIndex == DevelopmentFactoryMenu.TAB_DISMANTLE;
+    }
     @Override protected int activeTabIndex() { return menu.activeTab(); }
 
     @Override
     protected Component activeHeaderTitle() {
-        return menu.activeTab() == DevelopmentFactoryMenu.TAB_REPAIR ? tr("repair.title") : title;
+        if (menu.activeTab() == DevelopmentFactoryMenu.TAB_REPAIR) return tr("repair.title");
+        if (menu.activeTab() == DevelopmentFactoryMenu.TAB_DISMANTLE) return tr("dismantle.title");
+        return title;
     }
 
     @Override
     protected void onTabSelected(int tabIndex) {
         if (menu.activeTab() == tabIndex) return;
-        cancelClientDragGesture(true);
         CompoundTag data = new CompoundTag();
         data.putByte("Tab", (byte) tabIndex);
         action(DevelopmentFactoryMenu.ACTION_SET_TAB, data);
@@ -90,12 +101,14 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
     protected void initCustomWidgets() {
         selectAllButton = addRenderableWidget(new RepairActionButton(leftPos + 104, topPos + 27, 28, 11, tr("repair.select_all"), b -> toggleSelectAllEquipped(), false));
         repairButton = addRenderableWidget(new RepairActionButton(leftPos + 240, topPos + 92, 136, 18, tr("repair.action", 0), b -> submitRepair(), true));
+        dismantleButton = addRenderableWidget(new RepairActionButton(leftPos + 240, topPos + 92, 136, 18, tr("dismantle.action", 0), b -> submitDismantle(), true));
     }
 
     @Override
     protected void refreshCustomWidgets(boolean modal) {
         syncMirrorSelectionState();
         boolean repairTab = menu.activeTab() == DevelopmentFactoryMenu.TAB_REPAIR;
+        boolean dismantleTab = menu.activeTab() == DevelopmentFactoryMenu.TAB_DISMANTLE;
         if (selectAllButton != null) {
             int damaged = countDamagedEquipped();
             int selected = countSelectedEquipped();
@@ -111,6 +124,13 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
             repairButton.setMessage(tr("repair.action", summary.totalCount));
             repairButton.active = repairTab && !modal && minecraft != null && minecraft.player != null
                     && !minecraft.player.isSpectator() && summary.totalCount > 0 && affordable;
+        }
+        if (dismantleButton != null) {
+            DismantleSummary dSummary = computeDismantleSummary();
+            dismantleButton.visible = dismantleTab;
+            dismantleButton.setMessage(tr("dismantle.action", dSummary.count));
+            dismantleButton.active = dismantleTab && !modal && minecraft != null && minecraft.player != null
+                    && !minecraft.player.isSpectator() && dSummary.count > 0;
         }
     }
 
@@ -148,62 +168,88 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
 
     private void submitRepair() {
         CompoundTag payload = new CompoundTag();
-        payload.putLong("QuoteId", menu.clientRepairQuoteId());
         payload.putLong("CoreGen", menu.mirrorCoreGeneration());
         ListTag equippedList = new ListTag();
         for (int i = 0; i < DevelopmentFactoryMenu.MIRROR_TOTAL; i++) {
             if (!selectedMirror[i] || menu.isMirrorSlotLockedByAircraft(i)) continue;
             ItemStack stack = menu.mirrorStack(i);
             if (!DevelopmentFactoryMenu.isRepairableEquipment(stack)) continue;
-            var defOpt = EquipmentRules.definition(stack);
-            if (defOpt.isEmpty()) continue;
             CompoundTag item = new CompoundTag();
             boolean weapon = i < DevelopmentFactoryMenu.MIRROR_WEAPON_COUNT;
             item.putByte("Region", (byte) (weapon ? RiggingRegion.WEAPONS.ordinal() : RiggingRegion.EQUIPMENT.ordinal()));
             item.putByte("Slot", (byte) (weapon ? i : i - DevelopmentFactoryMenu.MIRROR_WEAPON_COUNT));
-            item.putString("Model", defOpt.get().id().toString());
-            item.putInt("Damage", stack.getDamageValue());
             equippedList.add(item);
         }
         payload.put("Equipped", equippedList);
 
-        ListTag manualList = new ListTag();
+        List<Integer> manualSlots = new ArrayList<>();
         for (int i = 0; i < DevelopmentFactoryMenu.MANUAL_REPAIR_COUNT; i++) {
-            ItemStack stack = menu.getSlot(DevelopmentFactoryMenu.MANUAL_SLOTS_START + i).getItem();
-            if (!DevelopmentFactoryMenu.isRepairableEquipment(stack)) continue;
-            var defOpt = EquipmentRules.definition(stack);
-            if (defOpt.isEmpty()) continue;
-            CompoundTag item = new CompoundTag();
-            item.putByte("Slot", (byte) i);
-            item.putString("Model", defOpt.get().id().toString());
-            item.putInt("Damage", stack.getDamageValue());
-            manualList.add(item);
+            if (DevelopmentFactoryMenu.isRepairableEquipment(menu.getSlot(DevelopmentFactoryMenu.MANUAL_SLOTS_START + i).getItem())) {
+                manualSlots.add(i);
+            }
         }
-        payload.put("Manual", manualList);
-        if (equippedList.isEmpty() && manualList.isEmpty()) return;
+        payload.putIntArray("ManualSlots", manualSlots.stream().mapToInt(Integer::intValue).toArray());
+        if (equippedList.isEmpty() && manualSlots.isEmpty()) return;
         action(DevelopmentFactoryMenu.ACTION_EXECUTE_REPAIR, payload);
         playClickSound();
     }
 
+    private void submitDismantle() {
+        List<Integer> manualSlots = new ArrayList<>();
+        for (int i = 0; i < DevelopmentFactoryMenu.MANUAL_REPAIR_COUNT; i++) {
+            if (DevelopmentFactoryMenu.isDismantlableEquipment(menu.getSlot(DevelopmentFactoryMenu.MANUAL_SLOTS_START + i).getItem())) {
+                manualSlots.add(i);
+            }
+        }
+        if (manualSlots.isEmpty()) return;
+        CompoundTag payload = new CompoundTag();
+        payload.putIntArray("ManualSlots", manualSlots.stream().mapToInt(Integer::intValue).toArray());
+        action(DevelopmentFactoryMenu.ACTION_EXECUTE_DISMANTLE, payload);
+        playClickSound();
+    }
+
     private record RepairSummary(int equippedCount, int manualCount, int totalCount, EquipmentSurvivalMath.RepairCost cost) {}
+    private record DismantleSummary(int count, EquipmentSurvivalMath.SalvageMetalYield metals, int guaranteedBlueprints, double expectedBlueprints) {}
+
+    private DismantleSummary computeDismantleSummary() {
+        int count = 0;
+        double metalBonus = menu.clientSalvageMetalBonus();
+        EquipmentSurvivalMath.SalvageMetalYield metals = EquipmentSurvivalMath.SalvageMetalYield.ZERO;
+        int guaranteed = 0;
+        double expected = 0.0;
+        for (int i = 0; i < DevelopmentFactoryMenu.MANUAL_REPAIR_COUNT; i++) {
+            ItemStack stack = menu.getSlot(DevelopmentFactoryMenu.MANUAL_SLOTS_START + i).getItem();
+            if (!DevelopmentFactoryMenu.isDismantlableEquipment(stack)) continue;
+            var defOpt = EquipmentRules.definition(stack);
+            if (defOpt.isEmpty()) continue;
+            count++;
+            metals = metals.add(menu.factory.salvageMetalForBonus(stack, metalBonus));
+            var tier = defOpt.get().tier();
+            var spec = EquipmentSurvivalMath.salvageBlueprintSpecWithBonus(tier, menu.clientSalvageBlueprintBonus(tier));
+            guaranteed += spec.guaranteedCount();
+            expected += spec.expectedCount();
+        }
+        return new DismantleSummary(count, metals, guaranteed, expected);
+    }
 
     private RepairSummary computeRepairSummary() {
         int eqCount = 0;
         int manCount = 0;
+        double repairCostDelta = menu.clientRepairCostDelta();
         EquipmentSurvivalMath.RepairCost total = EquipmentSurvivalMath.RepairCost.ZERO;
         for (int i = 0; i < DevelopmentFactoryMenu.MIRROR_TOTAL; i++) {
             if (!selectedMirror[i] || menu.isMirrorSlotLockedByAircraft(i)) continue;
             ItemStack stack = menu.mirrorStack(i);
             if (DevelopmentFactoryMenu.isRepairableEquipment(stack)) {
                 eqCount++;
-                total = total.add(menu.factory.repairCostFor(stack));
+                total = total.add(menu.factory.repairCostForDelta(stack, repairCostDelta));
             }
         }
         for (int i = 0; i < DevelopmentFactoryMenu.MANUAL_REPAIR_COUNT; i++) {
             ItemStack stack = menu.getSlot(DevelopmentFactoryMenu.MANUAL_SLOTS_START + i).getItem();
             if (DevelopmentFactoryMenu.isRepairableEquipment(stack)) {
                 manCount++;
-                total = total.add(menu.factory.repairCostFor(stack));
+                total = total.add(menu.factory.repairCostForDelta(stack, repairCostDelta));
             }
         }
         return new RepairSummary(eqCount, manCount, eqCount + manCount, total);
@@ -247,8 +293,10 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
         g.pose().scale(2, 2, 1);
         g.renderItem(preview.create(1), 0, 0);
         g.pose().popPose();
-        center(g, name(preview, "", 96), 56, 80, WHITE);
         var definition = EquipmentDefinitions.find(preview.id());
+        int titleColor = definition.map(d -> d.tier().colorRgb()).orElse(WHITE);
+        definition.ifPresent(d -> g.drawString(font, d.tier().starString(), leftPos + 11, topPos + 27, d.tier().colorRgb(), false));
+        center(g, name(preview, "", 96), 56, 80, titleColor);
         center(g, Component.literal(shorten(classification(preview).getString(), 96)), 56, 94, MUTED);
         var recipe = menu.factory.recipe(preview.id());
         if (definition.isPresent()) {
@@ -270,17 +318,29 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
     }
 
     @Override protected void drawCustomTab(GuiGraphics g, int tabIndex, int x, int y) {
-        if (tabIndex != DevelopmentFactoryMenu.TAB_REPAIR) return;
-        // 扳手图标：解锁后的装备维修页签。
-        g.fill(x + 10, y + 11, x + 14, y + 20, WHITE);
-        g.fill(x + 8, y + 6, x + 16, y + 11, WHITE);
-        g.fill(x + 10, y + 6, x + 14, y + 9, 0xff2474a8);
-        g.fill(x + 15, y + 15, x + 19, y + 19, CYAN);
+        if (tabIndex == DevelopmentFactoryMenu.TAB_REPAIR) {
+            // 扳手图标：装备维修页签。
+            g.fill(x + 10, y + 11, x + 14, y + 20, WHITE);
+            g.fill(x + 8, y + 6, x + 16, y + 11, WHITE);
+            g.fill(x + 10, y + 6, x + 14, y + 9, 0xff2474a8);
+            g.fill(x + 15, y + 15, x + 19, y + 19, CYAN);
+        } else if (tabIndex == DevelopmentFactoryMenu.TAB_DISMANTLE) {
+            // 拆解角符：装备解体页签（橙金折断与回流）。
+            g.fill(x + 6, y + 7, x + 12, y + 13, ORANGE);
+            g.fill(x + 14, y + 13, x + 20, y + 19, ORANGE);
+            g.fill(x + 14, y + 7, x + 19, y + 11, CYAN);
+            g.fill(x + 7, y + 15, x + 12, y + 19, CYAN);
+            g.fill(x + 11, y + 11, x + 15, y + 15, WHITE);
+        }
     }
 
-    // 维修页上半区三栏绘制（严格对齐 v3 预览：左 6+4 配装勾选镜像，中 3×4 手动槽，右总消耗与主按钮）。
+    // 维修/解体页上半区三栏绘制。
     @Override
     protected void renderCustomUpper(GuiGraphics g, float partialTick, int mouseX, int mouseY) {
+        if (menu.activeTab() == DevelopmentFactoryMenu.TAB_DISMANTLE) {
+            renderDismantleUpper(g);
+            return;
+        }
         syncMirrorSelectionState();
         // 1. 左栏：当前舰装核心格位（6 武器 + 4 设备）
         ManufacturingGuiStyle.frame(g, leftPos + 8, topPos + 24, 128, 114);
@@ -365,16 +425,91 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
         center(g, Component.literal(shorten(tr("repair.note_preserve").getString(), 128)), 308, 127, MUTED);
     }
 
+    private void renderDismantleUpper(GuiGraphics g) {
+        int dLv = menu.clientDismantleLevel();
+        DismantleSummary summary = computeDismantleSummary();
+
+        // 1. 左栏：当前解体掉率面板（随舰装解体回收等级实时变化）
+        ManufacturingGuiStyle.frame(g, leftPos + 8, topPos + 24, 128, 114);
+        g.drawString(font, tr("dismantle.rates_title"), leftPos + 14, topPos + 28, WHITE, false);
+        String lvStr = "Lv." + dLv;
+        g.drawString(font, lvStr, leftPos + 130 - font.width(lvStr), topPos + 28, dLv > 0 ? GOLD : MUTED, false);
+        g.fill(leftPos + 12, topPos + 40, leftPos + 132, topPos + 41, 0xff2b526d);
+
+        NavalTier[] displayTiers = {NavalTier.T1, NavalTier.T2, NavalTier.T3, NavalTier.T4};
+        for (int i = 0; i < displayTiers.length; i++) {
+            NavalTier tier = displayTiers[i];
+            int y = topPos + 46 + i * 14;
+            g.drawString(font, tier.starString(), leftPos + 14, y, tier.colorRgb(), false);
+            var spec = EquipmentSurvivalMath.salvageBlueprintSpecWithBonus(tier, menu.clientSalvageBlueprintBonus(tier));
+            String rateText = formatBlueprintSpec(spec);
+            g.drawString(font, rateText, leftPos + 130 - font.width(rateText), y, spec.expectedCount() > 0.0 ? WHITE : MUTED, false);
+        }
+        g.fill(leftPos + 12, topPos + 104, leftPos + 132, topPos + 105, 0xff23455d);
+        center(g, Component.literal(shorten(tr("dismantle.route_metal").getString(), 120)), 72, 110, SUBTLE);
+        center(g, Component.literal(shorten(tr("dismantle.route_bp").getString(), 120)), 72, 122, CYAN);
+
+        // 2. 中栏：3×4 瞬态待解体槽（12 格）
+        ManufacturingGuiStyle.frame(g, leftPos + 142, topPos + 24, 92, 114);
+        g.drawString(font, tr("dismantle.manual_title"), leftPos + 148, topPos + 28, WHITE, false);
+        String cntStr = summary.count + " / " + DevelopmentFactoryMenu.MANUAL_REPAIR_COUNT;
+        g.drawString(font, cntStr, leftPos + 228 - font.width(cntStr), topPos + 28, ORANGE, false);
+        g.fill(leftPos + 146, topPos + 40, leftPos + 230, topPos + 41, 0xff2b526d);
+        center(g, tr("dismantle.manual_hint_top"), 188, 43, MUTED);
+        for (int row = 0; row < 3; row++) {
+            for (int col = 0; col < 4; col++) {
+                ManufacturingGuiStyle.slot(g, leftPos + 152 + col * 18, topPos + 52 + row * 18);
+            }
+        }
+        g.fill(leftPos + 146, topPos + 109, leftPos + 230, topPos + 110, 0xff23455d);
+        center(g, tr("dismantle.manual_hint_any_dmg"), 188, 113, MUTED);
+        center(g, tr("repair.manual_hint_return"), 188, 124, SUBTLE);
+
+        // 3. 右栏：预计回收与高危提示
+        ManufacturingGuiStyle.frame(g, leftPos + 240, topPos + 24, 136, 64);
+        g.drawString(font, tr("dismantle.yield_title"), leftPos + 246, topPos + 28, WHITE, false);
+        String totalStr = tr("dismantle.total_count", summary.count).getString();
+        g.drawString(font, totalStr, leftPos + 370 - font.width(totalStr), topPos + 28, GOLD, false);
+        g.fill(leftPos + 244, topPos + 39, leftPos + 372, topPos + 40, 0xff2b526d);
+        int metalBonusPct = (int) Math.round(menu.clientSalvageMetalBonus() * 100.0);
+        String metalBonusStr = tr("dismantle.metal_bonus", metalBonusPct).getString();
+        g.drawString(font, metalBonusStr, leftPos + 246, topPos + 42, metalBonusPct > 0 ? GREEN : MUTED, false);
+
+        String ingotUnit = tr("unit_ingots").getString();
+        drawRepairCostRow(g, 53, tr("steel"), "+" + ManufacturingText.metal(summary.metals.steelNuggets()) + " " + ingotUnit, false);
+        drawRepairCostRow(g, 64, tr("aluminum"), "+" + ManufacturingText.metal(summary.metals.aluminumNuggets()) + " " + ingotUnit, false);
+        String bpText = summary.count == 0
+                ? "0"
+                : tr("dismantle.bp_preview", summary.guaranteedBlueprints, String.format(java.util.Locale.ROOT, "%.2f", summary.expectedBlueprints)).getString();
+        drawRepairCostRow(g, 75, tr("dismantle.bp_label"), bpText, false);
+
+        ManufacturingGuiStyle.frame(g, leftPos + 240, topPos + 114, 136, 24);
+        center(g, Component.literal(shorten(tr("dismantle.warn_irreversible").getString(), 128)), 308, 117, RED);
+        center(g, Component.literal(shorten(tr("dismantle.note_no_fuel").getString(), 128)), 308, 127, MUTED);
+    }
+
+    private String formatBlueprintSpec(EquipmentSurvivalMath.BlueprintDropSpec spec) {
+        int pct = (int) Math.round(spec.bonusChance() * 100.0);
+        if (spec.guaranteedCount() == 0) return pct + "%";
+        if (pct == 0) return spec.guaranteedCount() + " (100%)";
+        return spec.guaranteedCount() + " + " + pct + "%";
+    }
+
     @Override
     protected void renderCustomForeground(GuiGraphics g, int mouseX, int mouseY) {
-        if (menu.activeTab() != DevelopmentFactoryMenu.TAB_REPAIR) return;
-        // 在手动维修槽物品图标上方描青色细框，直观提示已纳入本次待修。
+        int tab = menu.activeTab();
+        if (tab != DevelopmentFactoryMenu.TAB_REPAIR && tab != DevelopmentFactoryMenu.TAB_DISMANTLE) return;
+        // 维修页描青框，解体页描橙框，直观区分待修与待解体。
+        int frameColor = tab == DevelopmentFactoryMenu.TAB_DISMANTLE ? ORANGE : ManufacturingGuiStyle.SELECTED;
         g.pose().pushPose();
         g.pose().translate(0, 0, 260);
         for (int i = 0; i < DevelopmentFactoryMenu.MANUAL_REPAIR_COUNT; i++) {
             var slot = menu.getSlot(DevelopmentFactoryMenu.MANUAL_SLOTS_START + i);
-            if (slot.isActive() && DevelopmentFactoryMenu.isRepairableEquipment(slot.getItem())) {
-                outline(g, slot.x - 1, slot.y - 1, 18, 18, ManufacturingGuiStyle.SELECTED);
+            boolean highlight = slot.isActive() && (tab == DevelopmentFactoryMenu.TAB_DISMANTLE
+                    ? DevelopmentFactoryMenu.isDismantlableEquipment(slot.getItem())
+                    : DevelopmentFactoryMenu.isRepairableEquipment(slot.getItem()));
+            if (highlight) {
+                outline(g, slot.x - 1, slot.y - 1, 18, 18, frameColor);
             }
         }
         g.pose().popPose();
@@ -465,12 +600,27 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
 
     @Override
     protected boolean hasCustomHoverTooltip(int mx, int my) {
+        if (menu.activeTab() == DevelopmentFactoryMenu.TAB_DISMANTLE) {
+            return inside(mx, my, 240, 114, 136, 24) || inside(mx, my, 8, 24, 128, 114);
+        }
         if (menu.activeTab() == DevelopmentFactoryMenu.TAB_REPAIR && inside(mx, my, 240, 114, 136, 24)) return true;
         return menu.activeTab() == DevelopmentFactoryMenu.TAB_REPAIR && hoveredMirrorSlot(mx, my) >= 0;
     }
 
     @Override
     protected void drawCustomTooltips(GuiGraphics g, int mx, int my, int screenX, int screenY) {
+        if (menu.activeTab() == DevelopmentFactoryMenu.TAB_DISMANTLE) {
+            if (inside(mx, my, 240, 114, 136, 24)) {
+                g.renderComponentTooltip(font, List.of(
+                        tr("dismantle.warn_irreversible").copy().withStyle(ChatFormatting.RED),
+                        tr("dismantle.note_no_fuel").copy().withStyle(ChatFormatting.GRAY)), screenX, screenY);
+            } else if (inside(mx, my, 8, 24, 128, 114)) {
+                g.renderComponentTooltip(font, List.of(
+                        tr("dismantle.rates_title").copy().withStyle(ChatFormatting.GOLD),
+                        tr("dismantle.rates_tooltip_hint", menu.clientDismantleLevel()).copy().withStyle(ChatFormatting.AQUA)), screenX, screenY);
+            }
+            return;
+        }
         if (menu.activeTab() != DevelopmentFactoryMenu.TAB_REPAIR) return;
         if (inside(mx, my, 240, 114, 136, 24)) {
             g.renderComponentTooltip(font, List.of(
@@ -491,7 +641,7 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
         if (stack.isEmpty()) return;
         List<Component> lines = new ArrayList<>(Screen.getTooltipFromItem(minecraft, stack));
         if (DevelopmentFactoryMenu.isRepairableEquipment(stack)) {
-            EquipmentSurvivalMath.RepairCost cost = menu.factory.repairCostFor(stack);
+            EquipmentSurvivalMath.RepairCost cost = menu.factory.repairCostFor(stack, menu.clientPrecisionLevel());
             lines.add(tr("repair.tooltip_cost", cost.fuelMb(), formatNuggets(cost.steelNuggets()), formatNuggets(cost.aluminumNuggets()))
                     .copy().withStyle(ChatFormatting.AQUA));
             lines.add(tr(selectedMirror[idx] ? "repair.tooltip_selected" : "repair.tooltip_unselected")

@@ -2,9 +2,9 @@ package com.lex0v0.piranport.content.loot;
 
 import com.lex0v0.piranport.Config;
 import com.lex0v0.piranport.content.item.rigging.RiggingCoreRules;
+import com.lex0v0.piranport.domain.NavalTier;
 import com.lex0v0.piranport.domain.ship.ShipDefinition;
 import com.lex0v0.piranport.domain.ship.ShipDefinitions;
-import com.lex0v0.piranport.domain.ship.ShipSize;
 import com.lex0v0.piranport.registry.ModLootFunctions;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
@@ -72,17 +72,10 @@ public final class SetRandomRiggingCoreFunction extends LootItemConditionalFunct
     }
 
     private static boolean matchesTier(ShipDefinition ship, String tier) {
-        return switch (tier) {
-            case "T1" -> ship.size() == ShipSize.SMALL && !ship.id().getPath().equals("changchun")
-                    || ship.id().getPath().equals("yat_sen");
-            case "T2" -> (ship.size() == ShipSize.MEDIUM && !ship.id().getPath().equals("yat_sen"))
-                    || ship.id().getPath().equals("hood")
-                    || ship.id().getPath().equals("lexington_cv2");
-            case "T3" -> ship.id().getPath().equals("vittorio_veneto")
-                    || ship.id().getPath().equals("saratoga")
-                    || ship.id().getPath().equals("changchun");
-            default -> true;
-        };
+        if (tier == null || tier.isBlank()) {
+            return true;
+        }
+        return NavalTier.tryParse(tier).map(expected -> ship.tier() == expected).orElse(true);
     }
 
     public static LootItemConditionalFunction.Builder<?> forTier(String tier) {

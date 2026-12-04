@@ -38,11 +38,9 @@ public abstract class ManufacturingMenu<M extends ManufacturingBlockEntity<?, B>
     public B browse;
     protected final Player viewer;
     protected ShipCargoMenuBridge cargoBridge;
-    protected final ShipCargoClickGuard clickGuard = new ShipCargoClickGuard();
     protected long sentRevision = Long.MIN_VALUE;
     protected int lastSyncedViewHash = Integer.MIN_VALUE;
     protected long clientCoreGeneration;
-    protected int pendingLayoutAckRev = -1;
 
     // 两台设施仅在水平偏移、条目来源和网络载荷上不同，槽位相对布局保持一致。
     protected ManufacturingMenu(MenuType<?> type, int id, Inventory inventory, M machine, int offsetX) {
@@ -78,13 +76,6 @@ public abstract class ManufacturingMenu<M extends ManufacturingBlockEntity<?, B>
     @Override
     public long observedCoreGeneration() {
         return viewer.level().isClientSide ? clientCoreGeneration : PlayerRiggingRules.coreGeneration(viewer);
-    }
-
-    @Override
-    public int pollPendingLayoutAckRevision() {
-        int rev = pendingLayoutAckRev;
-        pendingLayoutAckRev = -1;
-        return rev;
     }
 
     protected static <T> T clientEntity(Inventory inventory, RegistryFriendlyByteBuf buffer, Class<T> type) {
@@ -130,13 +121,6 @@ public abstract class ManufacturingMenu<M extends ManufacturingBlockEntity<?, B>
             if (changed) sendAllDataToRemote();
             return true;
         }
-        if (action == ACTION_ACK_LAYOUT) {
-            if (cargoBridge.acknowledgeLayout(data.getInt("LayoutRev"))) {
-                lastSyncedViewHash = Integer.MIN_VALUE;
-                broadcastChanges();
-            }
-            return true;
-        }
         return false;
     }
 
@@ -167,8 +151,7 @@ public abstract class ManufacturingMenu<M extends ManufacturingBlockEntity<?, B>
 
     protected int computeViewHash(ServerPlayer server) {
         return Objects.hash(cargoBridge.cargoViewActive(), cargoBridge.rowOffset(),
-                cargoBridge.cargoCapacity(), cargoBridge.layoutRevision(), cargoBridge.isAwaitingLayoutAck(),
-                PlayerRiggingRules.coreGeneration(server));
+                cargoBridge.cargoCapacity(), PlayerRiggingRules.coreGeneration(server));
     }
 
     protected boolean hasExtraDirtyState(ServerPlayer server) {
@@ -183,20 +166,14 @@ public abstract class ManufacturingMenu<M extends ManufacturingBlockEntity<?, B>
         view.putBoolean("CargoView", cargoBridge.cargoViewActive());
         view.putByte("CargoRow", (byte) cargoBridge.rowOffset());
         view.putInt("CargoCap", cargoBridge.cargoCapacity());
-        view.putInt("LayoutRev", cargoBridge.layoutRevision());
-        view.putBoolean("AwaitingAck", cargoBridge.isAwaitingLayoutAck());
         view.putLong("CoreGen", PlayerRiggingRules.coreGeneration(server));
     }
 
     protected final void applyBaseCargoViewFields(CompoundTag view) {
         long coreGen = view.getLong("CoreGen");
-        int layoutRev = view.getInt("LayoutRev");
         cargoBridge.applyClientState(view.getBoolean("CargoView"), view.getByte("CargoRow"),
-                view.getInt("CargoCap"), coreGen, layoutRev);
+                view.getInt("CargoCap"), coreGen);
         clientCoreGeneration = coreGen;
-        if (view.getBoolean("AwaitingAck")) {
-            pendingLayoutAckRev = layoutRev;
-        }
     }
 
     @Override
@@ -239,37 +216,28 @@ public abstract class ManufacturingMenu<M extends ManufacturingBlockEntity<?, B>
     }
 
     @Override
-    protected void resetQuickCraft() {
-        super.resetQuickCraft();
-        clickGuard.resetDrag();
-    }
-
-    @Override
     public void clicked(int index, int button, ClickType type, Player player) {
         if (index == ManufacturingBlockEntity.BLUEPRINT_SLOT && machine.job() != null && type == ClickType.SWAP) return;
-        if (clickGuard.interceptClicked(
-                this, cargoBridge, PLAYER_SLOTS_START, CARGO_SLOTS_START, CARGO_SLOTS_END,
-                index, button, type, player,
-                this::resetQuickCraft,
-                () -> {
-                    lastSyncedViewHash = Integer.MIN_VALUE;
-                    broadcastChanges();
-                },
-                super::clicked,
-                this::clicked)) {
-            return;
+        if (!player.level().isClientSide && cargoBridge.reconcileServerCore()) {
+            resetQuickCraft();
+            lastSyncedViewHash = Integer.MIN_VALUE;
+            broadcastChanges();
+            sendAllDataToRemote();
+            if (index >= CARGO_SLOTS_START && index < CARGO_SLOTS_END) return;
         }
+        if (index >= 0 && index < slots.size() && !slots.get(index).isActive()) return;
+        if (ShipCargoMenuBridge.tryHandleBundleRightClick(this, index, button, type, player)) return;
         super.clicked(index, button, type, player);
     }
 
     @Override
     public boolean canTakeItemForPickAll(ItemStack stack, Slot slot) {
-        return ShipCargoClickGuard.canTakeItemForPickAll(cargoBridge, slot) && super.canTakeItemForPickAll(stack, slot);
+        return slot.isActive() && super.canTakeItemForPickAll(stack, slot);
     }
 
     @Override
     public boolean canDragTo(Slot slot) {
-        return ShipCargoClickGuard.canDragTo(cargoBridge, slot) && super.canDragTo(slot);
+        return slot.isActive() && super.canDragTo(slot);
     }
 
     protected final boolean moveToVisibleBottomPanel(Player player, Slot source, ItemStack original, int count) {
@@ -292,7 +260,6 @@ public abstract class ManufacturingMenu<M extends ManufacturingBlockEntity<?, B>
 
     @Override
     public ItemStack quickMoveStack(Player player, int index) {
-        if (!player.level().isClientSide && cargoBridge.isAwaitingLayoutAck()) return ItemStack.EMPTY;
         if (index < 0 || index >= slots.size()) return ItemStack.EMPTY;
         Slot source = slots.get(index);
         if (!source.isActive()) return ItemStack.EMPTY;

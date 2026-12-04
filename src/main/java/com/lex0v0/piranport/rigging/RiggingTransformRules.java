@@ -160,7 +160,6 @@ public final class RiggingTransformRules {
 
         data.setTransformed(true);
         data.clearWarmups();
-        PlayerRiggingRules.applyPendingRepairTimersOnTransform(data, now);
         if (!creative) {
             long cd = cooldownDurationTicks();
             data.setCooldownEndTick(cd > 0L ? now + cd : 0L);
@@ -183,7 +182,6 @@ public final class RiggingTransformRules {
         } else {
             data.clearTransformRegen();
         }
-        data.setSavedHealth(player.getHealth());
         cleanseMilkCurableHarmfulEffects(player);
 
         player.setData(ModAttachments.PLAYER_RIGGING, data);
@@ -349,10 +347,6 @@ public final class RiggingTransformRules {
             exitTransformed(player, ExitReason.SPECTATOR);
             return;
         }
-        // 兜底外部指令或模组强行将变身态舰娘放入船只的情况。
-        if (player.getVehicle() instanceof Boat) {
-            player.stopRiding();
-        }
         var ship = verifyAndResolveActiveShip(player, data);
         if (ship == null) return;
 
@@ -378,7 +372,7 @@ public final class RiggingTransformRules {
         PlayerRiggingRules.updateSurfaceStepHeight(player, navigable && !subSubmerged);
         CruiseGear nextGear;
         if (subSubmerged) {
-            int maxDive = Math.max(20, Config.SUBMARINE_MAX_DIVE_SECONDS.get() * 20);
+            int maxDive = PlayerRiggingSurvivalController.maxSubmarineDiveTicks(player);
             int diveRem = data.resolvedDiveTicksRemaining(maxDive);
             nextGear = ShipSurfaceNavigation.determineSubmarineGear(player, subMask, diveRem, dispSqr);
         } else if (!navigable) {
@@ -402,8 +396,10 @@ public final class RiggingTransformRules {
                     && !data.fireControlActive()
                     && !data.hasAnyActiveSortie()
                     && !data.lockState().hasLock();
+            double engFuelMult = com.lex0v0.piranport.rigging.npc.EngineeringAttributeApplier
+                    .bonusesFor(player, ship.size()).fuelMultiplier();
             int ratePerSecond = landIdleZeroDrain ? 0
-                    : (int) Math.round(nextGear.fuelPerSecond(ship.size()) * overweight.fuelMultiplier());
+                    : (int) Math.round(nextGear.fuelPerSecond(ship.size()) * overweight.fuelMultiplier() * engFuelMult);
             int acc = data.fuelSubRemainder() + ratePerSecond;
             int toDrain = acc / 20;
             data.setFuelSubRemainder(acc % 20);
@@ -439,7 +435,6 @@ public final class RiggingTransformRules {
         }
         PlayerRiggingAircraftController.serverTickPlayerAircraft(player, data, now);
         PlayerRiggingCombatController.serverTickCombat(player, data, ship, now);
-        PlayerRiggingRules.snapshotTransformedHealth(player);
     }
 
     // 为处于变身态的舰娘补充独立潜航值（单位 tick，封顶当前配置上限），返回实际补充量。
@@ -451,7 +446,7 @@ public final class RiggingTransformRules {
         if (!data.transformed()) {
             return 0;
         }
-        int maxTicks = Math.max(20, Config.SUBMARINE_MAX_DIVE_SECONDS.get() * 20);
+        int maxTicks = PlayerRiggingSurvivalController.maxSubmarineDiveTicks(player);
         int before = data.resolvedDiveTicksRemaining(maxTicks);
         int after = Math.min(maxTicks, before + deltaTicks);
         int added = Math.max(0, after - before);

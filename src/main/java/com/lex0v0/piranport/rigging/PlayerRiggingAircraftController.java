@@ -336,6 +336,9 @@ public final class PlayerRiggingAircraftController {
                                 .map(AircraftCombatSpec::turnAroundCooldownTicks)
                                 .orElse(AircraftCombatSpec.DEFAULT_TURNAROUND_TICKS);
                         int cd = AircraftBallisticsMath.computeTurnaroundTicks(baseTurnaround, fit.isWeaponUnfit(slot));
+                        double readyBonus = com.lex0v0.piranport.rigging.npc.EngineeringAttributeApplier
+                                .bonusesFor(player).effectValue("aircraft_ready_cooldown");
+                        cd = Math.max(10, (int) Math.round(cd * (1.0 + readyBonus)));
                         data.setWeaponReload(slot, now + cd, cd);
                     }
                 }
@@ -462,7 +465,7 @@ public final class PlayerRiggingAircraftController {
         Vec3 eye = player.getEyePosition();
         Vec3 look = player.getLookAngle();
         Vec3 maxEnd = eye.add(look.scale(AircraftBallisticsMath.RECON_RELAY_MAX_RANGE));
-        if (NavalCombatDamage.areSegmentMarginChunksLoaded(level, eye, maxEnd, 0.5)) {
+        if (NavalCombatDamage.isSegmentLoaded(level, eye, maxEnd)) {
             HitResult hit = level.clip(new ClipContext(eye, maxEnd, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
             if (hit instanceof net.minecraft.world.phys.BlockHitResult bhr
                     && hit.getType() == HitResult.Type.BLOCK

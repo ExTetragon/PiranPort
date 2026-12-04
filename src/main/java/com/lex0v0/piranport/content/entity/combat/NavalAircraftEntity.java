@@ -90,6 +90,7 @@ public final class NavalAircraftEntity extends Entity {
     private boolean terminated;
     private int remainingAmmo;
     private int fuelMb;
+    private double fuelDrainRemainder;
     private float battleHp = 24.0F;
     private float maxBattleHp = 24.0F;
     private long lastDamagedTick;
@@ -610,14 +611,22 @@ public final class NavalAircraftEntity extends Entity {
         AircraftCombatSpec spec = AircraftCombatCatalog.find(equipmentId).orElse(AircraftCombatCatalog.PHANTOM_FG1);
         updateOwnerVelocity(owner.position());
 
-        // 耗油结算：RTB 阶段保底飞回不因耗干悬空；非 RTB 低于 400 mB 自动强制 RTB，彻底耗干迫降。
+        // 耗油结算：RTB 阶段保底飞回不因耗干悬空；非 RTB 低于 400 mB 自动强制 RTB，彻底耗干迫降；接入大型船航空整备节油。
         AircraftFlightState state = flightState();
         boolean inCombatOrBoost = state == AircraftFlightState.ATTACK || state == AircraftFlightState.RTB;
-        int drain = inCombatOrBoost ? AircraftCombatSpec.COMBAT_FUEL_MB_PER_TICK : AircraftCombatSpec.CRUISE_FUEL_MB_PER_TICK;
+        int baseDrain = inCombatOrBoost ? AircraftCombatSpec.COMBAT_FUEL_MB_PER_TICK : AircraftCombatSpec.CRUISE_FUEL_MB_PER_TICK;
+        double engFuelBonus = com.lex0v0.piranport.rigging.npc.EngineeringAttributeApplier
+                .bonusesFor(owner).effectValue("aircraft_fuel");
+        double drainMult = Math.max(0.25, 1.0 + engFuelBonus);
         if (!owner.isCreative()) {
             if (state != AircraftFlightState.RTB) {
-                fuelMb = Math.max(0, fuelMb - drain);
-                entityData.set(DATA_FUEL_MB, fuelMb);
+                fuelDrainRemainder += baseDrain * drainMult;
+                int drain = (int) Math.floor(fuelDrainRemainder);
+                fuelDrainRemainder -= drain;
+                if (drain > 0) {
+                    fuelMb = Math.max(0, fuelMb - drain);
+                    entityData.set(DATA_FUEL_MB, fuelMb);
+                }
                 if (fuelMb <= 0) {
                     terminateOnce(TerminationCause.OUT_OF_FUEL);
                     return;
@@ -627,8 +636,13 @@ public final class NavalAircraftEntity extends Entity {
                     state = AircraftFlightState.RTB;
                 }
             } else if (fuelMb > 1) {
-                fuelMb = Math.max(1, fuelMb - AircraftCombatSpec.CRUISE_FUEL_MB_PER_TICK);
-                entityData.set(DATA_FUEL_MB, fuelMb);
+                fuelDrainRemainder += AircraftCombatSpec.CRUISE_FUEL_MB_PER_TICK * drainMult;
+                int rtbDrain = (int) Math.floor(fuelDrainRemainder);
+                fuelDrainRemainder -= rtbDrain;
+                if (rtbDrain > 0) {
+                    fuelMb = Math.max(1, fuelMb - rtbDrain);
+                    entityData.set(DATA_FUEL_MB, fuelMb);
+                }
             }
         }
 
@@ -1355,7 +1369,7 @@ public final class NavalAircraftEntity extends Entity {
     private Vec3 resolveBombGroundImpact(ServerLevel sl, Vec3 targetXZ, double dropY) {
         Vec3 top = new Vec3(targetXZ.x, dropY, targetXZ.z);
         Vec3 bottom = new Vec3(targetXZ.x, Math.max(sl.getMinBuildHeight() + 1.0, targetXZ.y - 6.0), targetXZ.z);
-        if (!NavalCombatDamage.areSegmentMarginChunksLoaded(sl, top, bottom, 0.5)) {
+        if (!NavalCombatDamage.isChunkLoaded(sl, targetXZ.x, targetXZ.z)) {
             return targetXZ.add(0.0, 0.20, 0.0);
         }
         HitResult clip = sl.clip(new ClipContext(top, bottom, ClipContext.Block.COLLIDER, ClipContext.Fluid.SOURCE_ONLY, this));

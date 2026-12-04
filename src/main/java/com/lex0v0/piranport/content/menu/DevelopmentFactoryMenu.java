@@ -11,7 +11,11 @@ import com.lex0v0.piranport.content.item.equipment.EquipmentRules;
 import com.lex0v0.piranport.content.item.rigging.RiggingCoreRules;
 import com.lex0v0.piranport.content.item.rigging.RiggingRegion;
 import com.lex0v0.piranport.content.item.rigging.RiggingSlotRules;
+import com.lex0v0.piranport.domain.NavalTier;
+import com.lex0v0.piranport.domain.npc.EngineeringTechMath;
+import com.lex0v0.piranport.domain.npc.NpcCatalog;
 import com.lex0v0.piranport.network.payload.ManufacturingSyncPayload;
+import com.lex0v0.piranport.rigging.npc.EngineeringAttributeApplier;
 import com.lex0v0.piranport.content.recipe.FactoryCatalog;
 import com.lex0v0.piranport.content.recipe.FactoryEntry;
 import com.lex0v0.piranport.registry.ModMenus;
@@ -36,15 +40,16 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
-// 开发工厂菜单：双页签（装备开发 + 纯瞬态装备维修），挂载 3×4 手动维修槽与共享底部「物品栏｜舰仓」桥接。
+// 开发工厂菜单：三页签（装备开发 + 瞬态装备维修 + 瞬态装备解体），挂载 3×4 瞬态装备槽与共享底部「物品栏｜舰仓」桥接。
 public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentFactoryBlockEntity, FactoryBrowseState, FactoryEntry> {
     public static final int TAB_BUILD = 0;
     public static final int TAB_REPAIR = 1;
+    public static final int TAB_DISMANTLE = 2;
     public static final int ACTION_SET_TAB = 10;
     public static final int ACTION_SET_CARGO_VIEW = CargoBridgeHost.ACTION_SET_CARGO_VIEW;
     public static final int ACTION_SET_CARGO_ROW = CargoBridgeHost.ACTION_SET_CARGO_ROW;
     public static final int ACTION_EXECUTE_REPAIR = 13;
-    public static final int ACTION_ACK_LAYOUT = CargoBridgeHost.ACTION_ACK_LAYOUT;
+    public static final int ACTION_EXECUTE_DISMANTLE = 15;
 
     public static final int MANUAL_REPAIR_COUNT = 12;
     public static final int MANUAL_SLOTS_START = CARGO_SLOTS_END;
@@ -55,30 +60,24 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
     public static final int MIRROR_TOTAL = MIRROR_WEAPON_COUNT + MIRROR_EQUIP_COUNT;
 
     private static final String REPAIR_VIEW_TAG = "PiranRepairView";
-    private static final int MAX_ISSUED_QUOTES = 8;
-
-    private record RepairQuoteSnapshot(long coreGen, ItemStack[] equipped, ItemStack[] manual) {}
 
     public final DevelopmentFactoryBlockEntity factory;
     private SimpleContainer manualRepairContainer;
     private int activeTab = TAB_BUILD;
 
-    // 服务端报价令牌快照池（跨 JVM 无哈希依赖）：记录最近下发的在装与手动槽完整 ItemStack 快照，按 QuoteId 精确验签。
-    private final ItemStack[] lastSentMirrorStacks = new ItemStack[MIRROR_TOTAL];
-    private final ItemStack[] lastSentManualStacks = new ItemStack[MANUAL_REPAIR_COUNT];
-    private long lastSentMirrorGen = Long.MIN_VALUE;
-    private @Nullable ItemStack[] cachedLiveMirrorThisTick;
-    private long quoteSeq = 0L;
-    private long lastIssuedQuoteId = 0L;
-    private final LinkedHashMap<Long, RepairQuoteSnapshot> issuedQuotes = new LinkedHashMap<>();
-
-    // 客户端镜像缓存（只读展示身上 6 武器 + 4 设备，绝不直接写入核心）、报价令牌与待回执布局版本。
+    // 客户端镜像缓存（只读展示身上 6 武器 + 4 设备，绝不直接写入核心）与现行工程效果快照。
     private final ItemStack[] mirrorStacks = new ItemStack[MIRROR_TOTAL];
-    private long clientRepairQuoteId;
     private @Nullable ResourceLocation clientShipId;
     private int clientWeaponCapacity;
     private int clientEquipCapacity;
     private byte clientLockedAircraftMask;
+    private int clientPrecisionLevel;
+    private int clientDismantleLevel;
+    private double clientRepairCostDelta;
+    private double clientSalvageMetalBonus;
+    private double clientSalvageBpT2;
+    private double clientSalvageBpT3;
+    private double clientSalvageBpT4;
 
     public DevelopmentFactoryMenu(int id, Inventory inventory, RegistryFriendlyByteBuf buffer) {
         this(id, inventory, clientEntity(inventory, buffer, DevelopmentFactoryBlockEntity.class));
@@ -89,8 +88,6 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
         super(ModMenus.DEVELOPMENT_FACTORY.get(), id, inventory, factory, 36);
         this.factory = factory;
         Arrays.fill(this.mirrorStacks, ItemStack.EMPTY);
-        Arrays.fill(this.lastSentMirrorStacks, ItemStack.EMPTY);
-        Arrays.fill(this.lastSentManualStacks, ItemStack.EMPTY);
         normalizeBrowse();
     }
 
@@ -114,10 +111,22 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
     public int activeTab() { return activeTab; }
     public SimpleContainer manualRepairContainer() { return manualRepairContainer; }
     public long mirrorCoreGeneration() { return observedCoreGeneration(); }
-    public long clientRepairQuoteId() { return viewer.level().isClientSide ? clientRepairQuoteId : lastIssuedQuoteId; }
     public @Nullable ResourceLocation mirrorShipId() { return clientShipId; }
     public int mirrorWeaponCapacity() { return clientWeaponCapacity; }
     public int mirrorEquipCapacity() { return clientEquipCapacity; }
+    public int clientPrecisionLevel() { return clientPrecisionLevel; }
+    public int clientDismantleLevel() { return clientDismantleLevel; }
+    public double clientRepairCostDelta() { return clientRepairCostDelta; }
+    public double clientSalvageMetalBonus() { return clientSalvageMetalBonus; }
+    public double clientSalvageBlueprintBonus(NavalTier tier) {
+        if (tier == null) return 0.0;
+        return switch (tier) {
+            case T2 -> clientSalvageBpT2;
+            case T3 -> clientSalvageBpT3;
+            case T4 -> clientSalvageBpT4;
+            default -> 0.0;
+        };
+    }
 
     public ItemStack mirrorStack(int mirrorIndex) {
         if (mirrorIndex < 0 || mirrorIndex >= MIRROR_TOTAL) return ItemStack.EMPTY;
@@ -143,6 +152,12 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
                 && EquipmentRules.definition(stack).isPresent()
                 && stack.getMaxDamage() > 0
                 && stack.getDamageValue() > 0;
+    }
+
+    public static boolean isDismantlableEquipment(ItemStack stack) {
+        return stack != null && !stack.isEmpty()
+                && EquipmentRules.definition(stack).isPresent()
+                && stack.getMaxDamage() > 0;
     }
 
     public boolean isMirrorSlotLockedByAircraft(int mirrorIndex) {
@@ -171,21 +186,18 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
         return live;
     }
 
-    private ItemStack[] readLiveManualStacks() {
-        ItemStack[] live = new ItemStack[MANUAL_REPAIR_COUNT];
-        for (int i = 0; i < MANUAL_REPAIR_COUNT; i++) {
-            live[i] = manualRepairContainer.getItem(i).copy();
-        }
-        return live;
-    }
-
-    private CompoundTag buildViewSyncTag(ServerPlayer serverPlayer, ItemStack[] liveMirror, long quoteId) {
+    private CompoundTag buildViewSyncTag(ServerPlayer serverPlayer, ItemStack[] liveMirror) {
         CompoundTag tag = new CompoundTag();
         tag.putByte("Tab", (byte) activeTab);
         writeBaseCargoViewFields(tag, serverPlayer);
-        if (activeTab == TAB_REPAIR && quoteId > 0L) {
-            tag.putLong("QuoteId", quoteId);
-        }
+        var bonuses = EngineeringAttributeApplier.bonusesFor(serverPlayer, null);
+        tag.putByte("PrecisionLv", (byte) bonuses.level(EngineeringTechMath.PRECISION_MAINTENANCE));
+        tag.putByte("DismantleLv", (byte) bonuses.level(EngineeringTechMath.RIGGING_DISMANTLING));
+        tag.putDouble("RepairCostDelta", bonuses.effectValue("repair_cost"));
+        tag.putDouble("SalvageMetalBonus", bonuses.effectValue("salvage_metal"));
+        tag.putDouble("SalvageBpT2", bonuses.salvageBlueprintBonus(NavalTier.T2));
+        tag.putDouble("SalvageBpT3", bonuses.salvageBlueprintBonus(NavalTier.T3));
+        tag.putDouble("SalvageBpT4", bonuses.salvageBlueprintBonus(NavalTier.T4));
         ItemStack core = PlayerRiggingRules.coreCopy(serverPlayer);
         var shipOpt = !core.isEmpty() && RiggingCoreRules.status(core) == RiggingCoreRules.IdentityStatus.VALID
                 ? RiggingCoreRules.definition(core) : java.util.Optional.<com.lex0v0.piranport.domain.ship.ShipDefinition>empty();
@@ -202,7 +214,7 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
                 }
             }
             tag.putByte("LockedMask", lockedMask);
-            if (activeTab == TAB_REPAIR) {
+            if (activeTab == TAB_REPAIR && liveMirror != null) {
                 ListTag list = new ListTag();
                 for (int i = 0; i < MIRROR_TOTAL; i++) {
                     ItemStack stack = liveMirror[i];
@@ -228,61 +240,28 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
                 lockedMask |= (byte) (1 << i);
             }
         }
-        return Objects.hash(activeTab, super.computeViewHash(serverPlayer), lockedMask);
+        var bonuses = EngineeringAttributeApplier.bonusesFor(serverPlayer, null);
+        return Objects.hash(activeTab, super.computeViewHash(serverPlayer), lockedMask,
+                NpcCatalog.revision(),
+                bonuses.level(EngineeringTechMath.PRECISION_MAINTENANCE),
+                bonuses.level(EngineeringTechMath.RIGGING_DISMANTLING),
+                Double.hashCode(bonuses.effectValue("repair_cost")),
+                Double.hashCode(bonuses.effectValue("salvage_metal")),
+                Double.hashCode(bonuses.salvageBlueprintBonus(NavalTier.T2)),
+                Double.hashCode(bonuses.salvageBlueprintBonus(NavalTier.T3)),
+                Double.hashCode(bonuses.salvageBlueprintBonus(NavalTier.T4)));
     }
 
     @Override
     protected boolean hasExtraDirtyState(ServerPlayer serverPlayer) {
-        cachedLiveMirrorThisTick = null;
-        if (activeTab != TAB_REPAIR) return false;
-        if (PlayerRiggingRules.coreGeneration(serverPlayer) != lastSentMirrorGen) return true;
-        ItemStack[] live = readLiveMirrorStacks(serverPlayer);
-        cachedLiveMirrorThisTick = live;
-        for (int i = 0; i < MIRROR_TOTAL; i++) {
-            if (!ItemStack.matches(live[i], lastSentMirrorStacks[i])) return true;
-        }
-        for (int i = 0; i < MANUAL_REPAIR_COUNT; i++) {
-            if (!ItemStack.matches(manualRepairContainer.getItem(i), lastSentManualStacks[i])) return true;
-        }
-        return false;
+        return activeTab == TAB_REPAIR && serverPlayer.tickCount % 5 == 0;
     }
 
     @Override
     protected CompoundTag buildSyncTag(ServerPlayer server) {
-        ItemStack[] liveMirror = null;
-        if (activeTab == TAB_REPAIR) {
-            liveMirror = cachedLiveMirrorThisTick != null ? cachedLiveMirrorThisTick : readLiveMirrorStacks(server);
-        }
-        cachedLiveMirrorThisTick = null;
-        long issuedId = 0L;
-        if (liveMirror != null) {
-            long liveGen = PlayerRiggingRules.coreGeneration(server);
-            ItemStack[] liveManual = readLiveManualStacks();
-            ItemStack[] mirrorCopies = new ItemStack[MIRROR_TOTAL];
-            for (int i = 0; i < MIRROR_TOTAL; i++) {
-                mirrorCopies[i] = liveMirror[i].copy();
-                lastSentMirrorStacks[i] = liveMirror[i].copy();
-            }
-            for (int i = 0; i < MANUAL_REPAIR_COUNT; i++) {
-                lastSentManualStacks[i] = liveManual[i].copy();
-            }
-            lastSentMirrorGen = liveGen;
-            issuedId = ++quoteSeq;
-            lastIssuedQuoteId = issuedId;
-            issuedQuotes.put(issuedId, new RepairQuoteSnapshot(liveGen, mirrorCopies, liveManual));
-            while (issuedQuotes.size() > MAX_ISSUED_QUOTES) {
-                var oldest = issuedQuotes.keySet().iterator().next();
-                issuedQuotes.remove(oldest);
-            }
-        } else {
-            lastSentMirrorGen = Long.MIN_VALUE;
-            lastIssuedQuoteId = 0L;
-            issuedQuotes.clear();
-            Arrays.fill(lastSentMirrorStacks, ItemStack.EMPTY);
-            Arrays.fill(lastSentManualStacks, ItemStack.EMPTY);
-        }
+        ItemStack[] liveMirror = activeTab == TAB_REPAIR ? readLiveMirrorStacks(server) : null;
         CompoundTag data = super.buildSyncTag(server);
-        data.put(REPAIR_VIEW_TAG, buildViewSyncTag(server, liveMirror == null ? new ItemStack[MIRROR_TOTAL] : liveMirror, issuedId));
+        data.put(REPAIR_VIEW_TAG, buildViewSyncTag(server, liveMirror));
         return data;
     }
 
@@ -291,9 +270,16 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
         super.receiveState(data);
         if (!data.contains(REPAIR_VIEW_TAG, Tag.TAG_COMPOUND)) return;
         CompoundTag view = data.getCompound(REPAIR_VIEW_TAG);
-        this.activeTab = view.getByte("Tab") == TAB_REPAIR ? TAB_REPAIR : TAB_BUILD;
+        int rawTab = view.getByte("Tab");
+        this.activeTab = (rawTab == TAB_REPAIR || rawTab == TAB_DISMANTLE) ? rawTab : TAB_BUILD;
         applyBaseCargoViewFields(view);
-        this.clientRepairQuoteId = view.contains("QuoteId", Tag.TAG_LONG) ? view.getLong("QuoteId") : 0L;
+        this.clientPrecisionLevel = view.contains("PrecisionLv", Tag.TAG_BYTE) ? Math.clamp(view.getByte("PrecisionLv"), 0, 3) : 0;
+        this.clientDismantleLevel = view.contains("DismantleLv", Tag.TAG_BYTE) ? Math.clamp(view.getByte("DismantleLv"), 0, 3) : 0;
+        this.clientRepairCostDelta = view.contains("RepairCostDelta", Tag.TAG_DOUBLE) ? view.getDouble("RepairCostDelta") : -0.10 * this.clientPrecisionLevel;
+        this.clientSalvageMetalBonus = view.contains("SalvageMetalBonus", Tag.TAG_DOUBLE) ? view.getDouble("SalvageMetalBonus") : 0.10 * this.clientDismantleLevel;
+        this.clientSalvageBpT2 = view.contains("SalvageBpT2", Tag.TAG_DOUBLE) ? view.getDouble("SalvageBpT2") : 0.10 * this.clientDismantleLevel;
+        this.clientSalvageBpT3 = view.contains("SalvageBpT3", Tag.TAG_DOUBLE) ? view.getDouble("SalvageBpT3") : (this.clientDismantleLevel == 3 ? 0.50 : 0.15 * this.clientDismantleLevel);
+        this.clientSalvageBpT4 = view.contains("SalvageBpT4", Tag.TAG_DOUBLE) ? view.getDouble("SalvageBpT4") : 0.20 * this.clientDismantleLevel;
         this.clientShipId = view.contains("ShipId", Tag.TAG_STRING)
                 ? ResourceLocation.tryParse(view.getString("ShipId")) : null;
         this.clientWeaponCapacity = view.getInt("WeaponCap");
@@ -316,10 +302,10 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
     public void handleAction(int action, CompoundTag data) {
         if (!stillValid(viewer) || viewer.level().isClientSide) return;
         if (action == ACTION_SET_TAB) {
-            int nextTab = data.getByte("Tab") == TAB_REPAIR ? TAB_REPAIR : TAB_BUILD;
+            int rawTab = data.getByte("Tab");
+            int nextTab = (rawTab == TAB_REPAIR || rawTab == TAB_DISMANTLE) ? rawTab : TAB_BUILD;
             resetQuickCraft();
-            if (activeTab == TAB_REPAIR && nextTab == TAB_BUILD) {
-                // 离页与关窗统一走原版工作台退回保底：优先退背包，背包装不下原地掉落，绝不阻止切页。
+            if (nextTab != activeTab && (activeTab == TAB_REPAIR || activeTab == TAB_DISMANTLE)) {
                 clearContainer(viewer, manualRepairContainer);
             }
             activeTab = nextTab;
@@ -336,13 +322,19 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
             broadcastChanges();
             return;
         }
+        if (action == ACTION_EXECUTE_DISMANTLE) {
+            if (!viewer.isSpectator() && activeTab == TAB_DISMANTLE && viewer instanceof ServerPlayer serverPlayer) {
+                handleDismantleAction(serverPlayer, data);
+            }
+            lastSyncedViewHash = Integer.MIN_VALUE;
+            sentRevision = Long.MIN_VALUE;
+            broadcastChanges();
+            return;
+        }
         super.handleAction(action, data);
     }
 
     private void handleRepairAction(ServerPlayer player, CompoundTag data) {
-        long quoteId = data.getLong("QuoteId");
-        RepairQuoteSnapshot quote = issuedQuotes.get(quoteId);
-        if (quote == null) return;
         long expectedGen = data.getLong("CoreGen");
         List<PlayerRiggingRules.EquippedRepairTarget> eqTargets = new ArrayList<>();
         if (data.contains("Equipped", Tag.TAG_LIST)) {
@@ -353,34 +345,29 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
                 RiggingRegion region = regOrd == RiggingRegion.WEAPONS.ordinal() ? RiggingRegion.WEAPONS
                         : regOrd == RiggingRegion.EQUIPMENT.ordinal() ? RiggingRegion.EQUIPMENT : null;
                 int slotIdx = item.getByte("Slot") & 0xFF;
-                ResourceLocation modelId = ResourceLocation.tryParse(item.getString("Model"));
-                if (region == null || modelId == null) return;
-                int mirrorIdx = region == RiggingRegion.WEAPONS ? slotIdx : MIRROR_WEAPON_COUNT + slotIdx;
-                if (mirrorIdx < 0 || mirrorIdx >= MIRROR_TOTAL) return;
-                ItemStack quoted = quote.equipped()[mirrorIdx];
-                if (quoted == null || quoted.isEmpty()) return;
-                eqTargets.add(new PlayerRiggingRules.EquippedRepairTarget(
-                        region, slotIdx, modelId, item.getInt("Damage"), quoted));
+                if (region == null) return;
+                eqTargets.add(new PlayerRiggingRules.EquippedRepairTarget(region, slotIdx));
             }
         }
-        if (!eqTargets.isEmpty() && expectedGen != quote.coreGen()) return;
-        List<DevelopmentFactoryBlockEntity.ManualRepairTarget> manTargets = new ArrayList<>();
-        if (data.contains("Manual", Tag.TAG_LIST)) {
+        List<Integer> manSlots = readManualSlots(data);
+        factory.executeAtomicRepair(player, expectedGen, eqTargets, manualRepairContainer, manSlots);
+    }
+
+    private void handleDismantleAction(ServerPlayer player, CompoundTag data) {
+        factory.executeAtomicDismantle(player, manualRepairContainer, readManualSlots(data));
+    }
+
+    private static List<Integer> readManualSlots(CompoundTag data) {
+        List<Integer> slots = new ArrayList<>();
+        if (data.contains("ManualSlots", Tag.TAG_INT_ARRAY)) {
+            for (int idx : data.getIntArray("ManualSlots")) slots.add(idx);
+        } else if (data.contains("Manual", Tag.TAG_LIST)) {
             ListTag list = data.getList("Manual", Tag.TAG_COMPOUND);
             for (int i = 0; i < list.size(); i++) {
-                CompoundTag item = list.getCompound(i);
-                int slotIdx = item.getByte("Slot") & 0xFF;
-                ResourceLocation modelId = ResourceLocation.tryParse(item.getString("Model"));
-                if (modelId == null || slotIdx < 0 || slotIdx >= MANUAL_REPAIR_COUNT) return;
-                ItemStack quoted = quote.manual()[slotIdx];
-                if (quoted == null || quoted.isEmpty()) return;
-                manTargets.add(new DevelopmentFactoryBlockEntity.ManualRepairTarget(
-                        slotIdx, modelId, item.getInt("Damage"), quoted));
+                slots.add(list.getCompound(i).getByte("Slot") & 0xFF);
             }
         }
-        if (factory.executeAtomicRepair(player, expectedGen, eqTargets, manualRepairContainer, manTargets)) {
-            issuedQuotes.remove(quoteId);
-        }
+        return slots;
     }
 
     @Override
@@ -393,7 +380,6 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
 
     @Override
     public ItemStack quickMoveStack(Player player, int index) {
-        if (!player.level().isClientSide && cargoBridge.isAwaitingLayoutAck()) return ItemStack.EMPTY;
         if (index < 0 || index >= slots.size()) return ItemStack.EMPTY;
         Slot source = slots.get(index);
         if (!source.isActive()) return ItemStack.EMPTY;
@@ -412,6 +398,17 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
         ItemStack remaining = original.copy();
         if (activeTab == TAB_REPAIR) {
             if (isRepairableEquipment(remaining)) {
+                moveItemStackTo(remaining, MANUAL_SLOTS_START, MANUAL_SLOTS_END, false);
+            } else if (ManufacturingMaterials.accepts(remaining)) {
+                for (int i = ManufacturingBlockEntity.CACHE_START; i < MACHINE_SLOTS && !remaining.isEmpty(); i++) {
+                    remaining = machine.menuInventory().insertItem(i, remaining, false);
+                }
+            } else if (!fromCargo) {
+                if (index < PLAYER_SLOTS_START + 27) moveItemStackTo(remaining, PLAYER_SLOTS_START + 27, PLAYER_SLOTS_END, false);
+                else moveItemStackTo(remaining, PLAYER_SLOTS_START, PLAYER_SLOTS_START + 27, false);
+            }
+        } else if (activeTab == TAB_DISMANTLE) {
+            if (isDismantlableEquipment(remaining)) {
                 moveItemStackTo(remaining, MANUAL_SLOTS_START, MANUAL_SLOTS_END, false);
             } else if (ManufacturingMaterials.accepts(remaining)) {
                 for (int i = ManufacturingBlockEntity.CACHE_START; i < MACHINE_SLOTS && !remaining.isEmpty(); i++) {
@@ -441,7 +438,7 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
         return original;
     }
 
-    // 瞬态手动维修槽：仅在维修页签激活，且严格只接受不满耐久的合法装备。
+    // 瞬态装备槽：维修页只接受损耐久装备，解体页接受所有已初始化耐久装备（含满耐久与损毁）。
     private final class ManualRepairSlot extends Slot {
         ManualRepairSlot(SimpleContainer container, int index, int x, int y) {
             super(container, index, x, y);
@@ -449,12 +446,14 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
 
         @Override
         public boolean isActive() {
-            return activeTab == TAB_REPAIR;
+            return activeTab == TAB_REPAIR || activeTab == TAB_DISMANTLE;
         }
 
         @Override
         public boolean mayPlace(ItemStack stack) {
-            return activeTab == TAB_REPAIR && isRepairableEquipment(stack);
+            if (activeTab == TAB_REPAIR) return isRepairableEquipment(stack);
+            if (activeTab == TAB_DISMANTLE) return isDismantlableEquipment(stack);
+            return false;
         }
 
         @Override

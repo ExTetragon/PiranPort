@@ -1,8 +1,10 @@
 package com.lex0v0.piranport.network;
 
-import com.lex0v0.piranport.content.blockentity.HarborLiaisonBlockEntity;
+import com.lex0v0.piranport.content.blockentity.AbstractPortNpcAnchorBlockEntity;
 import com.lex0v0.piranport.content.entity.npc.NpcTransactionService;
 import com.lex0v0.piranport.content.item.StarterShipPackItem;
+import com.lex0v0.piranport.content.menu.EngineeringBureauMenu;
+import com.lex0v0.piranport.content.menu.PortNpcMenu;
 import com.lex0v0.piranport.domain.npc.NpcCatalog;
 import com.lex0v0.piranport.network.payload.PortNpcActionPayload;
 import com.lex0v0.piranport.network.payload.PortNpcLedgerSyncPayload;
@@ -20,9 +22,9 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import org.jetbrains.annotations.Nullable;
 
-// 港务 NPC 与初始舰礼包网络通道（协议 "1"，由 PiranPort 在 Mod 总线显式注册）。
+// 港务 NPC 与初始舰礼包网络通道（协议 "2"，由 PiranPort 在 Mod 总线显式注册）。
 public final class NpcNetworking {
-    public static final String PROTOCOL_VERSION = "1";
+    public static final String PROTOCOL_VERSION = "2";
 
     private static volatile PlayerNpcLedgerData.Snapshot clientSnapshot = PlayerNpcLedgerData.Snapshot.EMPTY;
     private static volatile long clientSnapshotReceivedMillis = 0L;
@@ -75,34 +77,46 @@ public final class NpcNetworking {
         });
     }
 
-    public static void syncLedgerTo(ServerPlayer player, @Nullable HarborLiaisonBlockEntity anchor) {
+    public static void syncLedgerTo(ServerPlayer player, @Nullable AbstractPortNpcAnchorBlockEntity anchor) {
         if (player == null || player.connection == null) return;
         if (player.connection.getConnection() == null || player.connection.getConnection().channel() == null) return;
         if (!player.connection.hasChannel(PortNpcLedgerSyncPayload.TYPE)) return;
+        AbstractPortNpcAnchorBlockEntity resolved = anchor;
+        if (resolved == null && player.level() instanceof ServerLevel sl) {
+            BlockPos openAnchor = null;
+            if (player.containerMenu instanceof PortNpcMenu pm) {
+                openAnchor = pm.anchorPos();
+            } else if (player.containerMenu instanceof EngineeringBureauMenu em) {
+                openAnchor = em.anchorPos();
+            }
+            if (openAnchor != null && sl.isLoaded(openAnchor)
+                    && sl.getBlockEntity(openAnchor) instanceof AbstractPortNpcAnchorBlockEntity openBe) {
+                resolved = openBe;
+            }
+        }
         PlayerNpcLedgerData ledger = player.getData(ModAttachments.PLAYER_NPC_LEDGER);
         int cdSec = 0;
         boolean alive = false;
         UUID uuid = new UUID(0L, 0L);
-        if (anchor != null && player.level() instanceof ServerLevel sl) {
-            cdSec = anchor.remainingCooldownSeconds(sl);
-            var npc = anchor.getManagedNpc();
+        ResourceLocation profileId = NpcCatalog.ELLA_PROFILE_ID;
+        if (resolved != null && player.level() instanceof ServerLevel sl) {
+            cdSec = resolved.remainingCooldownSeconds(sl);
+            var npc = resolved.getManagedNpc();
             alive = npc != null;
             if (npc != null) {
                 uuid = npc.getUUID();
             }
+            profileId = resolved.profileId();
         }
         PacketDistributor.sendToPlayer(player, new PortNpcLedgerSyncPayload(
-                ledger.toSnapshot(cdSec, alive, uuid, NpcCatalog.revision())));
+                ledger.toSnapshot(cdSec, alive, uuid, NpcCatalog.revision(), profileId)));
     }
 
     public static void sendAction(
-            BlockPos anchorPos,
-            UUID expectedInstanceUuid,
-            long expectedCatalogRevision,
+            int containerId,
             PortNpcActionPayload.ActionType action,
             ResourceLocation entryId) {
-        PacketDistributor.sendToServer(new PortNpcActionPayload(
-                anchorPos, expectedInstanceUuid, expectedCatalogRevision, action, entryId));
+        PacketDistributor.sendToServer(new PortNpcActionPayload(containerId, action, entryId));
     }
 
     public static void sendStarterPackSelect(InteractionHand hand, String optionId) {

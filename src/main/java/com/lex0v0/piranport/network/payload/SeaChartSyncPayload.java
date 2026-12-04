@@ -86,22 +86,14 @@ public record SeaChartSyncPayload(
 
         @Override
         public void encode(ByteBuf buf, SeaChartSyncPayload payload) {
-            String safeDim = (payload.dimensionId != null && ResourceLocation.tryParse(payload.dimensionId) != null)
-                    ? payload.dimensionId : "minecraft:overworld";
-            ByteBufCodecs.stringUtf8(128).encode(buf, safeDim);
+            ByteBufCodecs.stringUtf8(128).encode(buf, payload.dimensionId);
             ByteBufCodecs.VAR_INT.encode(buf, payload.centerX);
             ByteBufCodecs.VAR_INT.encode(buf, payload.centerZ);
-            ByteBufCodecs.VAR_INT.encode(buf, SeaChartSettings.normalizeScale(payload.scaleBlocks));
-            byte[] safeMask = payload.landBitmask.length == BITMASK_BYTES
-                    ? payload.landBitmask : new byte[BITMASK_BYTES];
-            ByteBufCodecs.byteArray(BITMASK_BYTES).encode(buf, safeMask);
-            int count = Math.min(64, payload.markers.size());
-            ByteBufCodecs.VAR_INT.encode(buf, count);
-            for (int i = 0; i < count; i++) {
-                MarkerEntry entry = payload.markers.get(i);
-                byte safeKind = (entry.kind() >= KIND_PORTAL_RUIN && entry.kind() <= KIND_OCEAN_MONUMENT)
-                        ? entry.kind() : KIND_PORTAL_RUIN;
-                MarkerEntry.STREAM_CODEC.encode(buf, new MarkerEntry(safeKind, entry.worldX(), entry.worldZ()));
+            ByteBufCodecs.VAR_INT.encode(buf, payload.scaleBlocks);
+            ByteBufCodecs.byteArray(BITMASK_BYTES).encode(buf, payload.landBitmask);
+            ByteBufCodecs.VAR_INT.encode(buf, payload.markers.size());
+            for (MarkerEntry entry : payload.markers) {
+                MarkerEntry.STREAM_CODEC.encode(buf, entry);
             }
         }
     };

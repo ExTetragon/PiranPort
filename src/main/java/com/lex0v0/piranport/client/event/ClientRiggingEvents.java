@@ -50,7 +50,6 @@ public final class ClientRiggingEvents {
     private static boolean lastSentSurfaceSprint;
     private static byte lastSentSubmarineMask;
     private static boolean needSubmarineMaskResync;
-    private static boolean clientSubmarinePoseLocked;
     private static boolean attackHeld;
     private static int holdFireTicks;
     private static int rKeyHoldTicks;
@@ -377,8 +376,7 @@ public final class ClientRiggingEvents {
         var self = ClientRiggingCache.self();
         ShipType shipType = self.transformed() ? self.shipType().orElse(null) : null;
         int diveRem = shipType == ShipType.SUBMARINE ? self.diveTicksRemaining() : 0;
-        clientSubmarinePoseLocked = PlayerRiggingSurvivalController.updateOwnedSubmarinePoseLock(
-                player, shipType, diveRem, clientSubmarinePoseLocked);
+        PlayerRiggingSurvivalController.syncSubmarinePoseLock(player, shipType, diveRem);
     }
 
     // 本地玩家水面航行与潜艇六向中性浮力推进：仅在输入状态变化沿或跨维首帧同步服务端，绝不每 tick 刷包。
@@ -390,8 +388,7 @@ public final class ClientRiggingEvents {
         if (mc.player != player) return;
         var self = ClientRiggingCache.self();
         if (!self.transformed() || self.shipType().isEmpty()) {
-            clientSubmarinePoseLocked = PlayerRiggingSurvivalController.updateOwnedSubmarinePoseLock(
-                    player, null, 0, clientSubmarinePoseLocked);
+            PlayerRiggingSurvivalController.syncSubmarinePoseLock(player, null, 0);
             lastSentSurfaceSprint = false;
             if (lastSentSubmarineMask != 0) {
                 lastSentSubmarineMask = 0;
@@ -400,10 +397,11 @@ public final class ClientRiggingEvents {
             return;
         }
         ShipType shipType = self.shipType().get();
+        double effectiveBaseSpeed = ShipSurfaceNavigation.effectiveWaterBaseSpeed(
+                player, self.shipSize().orElse(null), self.totalStats().speed());
         boolean sprintHeld = mc.options.keySprint.isDown() || player.isSprinting();
         if (shipType == ShipType.SUBMARINE) {
-            clientSubmarinePoseLocked = PlayerRiggingSurvivalController.updateOwnedSubmarinePoseLock(
-                    player, ShipType.SUBMARINE, self.diveTicksRemaining(), clientSubmarinePoseLocked);
+            PlayerRiggingSurvivalController.syncSubmarinePoseLock(player, ShipType.SUBMARINE, self.diveTicksRemaining());
             byte mask = mc.screen == null ? sampleSubmarineInputMask(mc, sprintHeld) : 0;
             if (needSubmarineMaskResync || mask != lastSentSubmarineMask) {
                 lastSentSubmarineMask = mask;
@@ -413,7 +411,7 @@ public final class ClientRiggingEvents {
             boolean wantDive = (mask & ShipSurfaceNavigation.SUB_INPUT_DIVE) != 0;
             if (ShipSurfaceNavigation.isSubmarineSubmergedNavigable(player, shipType, wantDive)) {
                 CruiseGear subGear = ShipSurfaceNavigation.applyLocalSubmarineUnderwaterMotion(
-                        player, self.totalStats().speed(), mask & 0xFF,
+                        player, effectiveBaseSpeed, mask & 0xFF,
                         self.diveTicksRemaining(), self.overweightLevel());
                 boolean nowSprinting = subGear == CruiseGear.SPRINT;
                 if (nowSprinting != lastSentSurfaceSprint) {
@@ -423,8 +421,7 @@ public final class ClientRiggingEvents {
                 return;
             }
         } else {
-            clientSubmarinePoseLocked = PlayerRiggingSurvivalController.updateOwnedSubmarinePoseLock(
-                    player, null, 0, clientSubmarinePoseLocked);
+            PlayerRiggingSurvivalController.syncSubmarinePoseLock(player, null, 0);
             if (lastSentSubmarineMask != 0 || needSubmarineMaskResync) {
                 lastSentSubmarineMask = 0;
                 needSubmarineMaskResync = false;
@@ -433,7 +430,7 @@ public final class ClientRiggingEvents {
         }
 
         CruiseGear localGear = ShipSurfaceNavigation.applyLocalPlayerSurfaceMotion(
-                player, shipType, self.totalStats().speed(), sprintHeld, self.overweightLevel(), self.fireControlActive());
+                player, shipType, effectiveBaseSpeed, sprintHeld, self.overweightLevel(), self.fireControlActive());
         boolean nowSprinting = localGear == CruiseGear.SPRINT;
         if (nowSprinting != lastSentSurfaceSprint) {
             lastSentSurfaceSprint = nowSprinting;
@@ -471,7 +468,6 @@ public final class ClientRiggingEvents {
             lastSentSurfaceSprint = false;
             lastSentSubmarineMask = 0;
             needSubmarineMaskResync = true;
-            clientSubmarinePoseLocked = false;
             attackHeld = false;
             holdFireTicks = 0;
             rKeyWasDown = false;
@@ -492,7 +488,6 @@ public final class ClientRiggingEvents {
         lastSentSurfaceSprint = false;
         lastSentSubmarineMask = 0;
         needSubmarineMaskResync = false;
-        clientSubmarinePoseLocked = false;
         attackHeld = false;
         holdFireTicks = 0;
         rKeyWasDown = false;

@@ -73,24 +73,14 @@ public final class RiggingZoomController {
     }
 
     public static void onFireControlExited(Minecraft mc) {
-        boolean down = isUseKeyPhysicallyDown(mc) || (mc != null && mc.options != null && mc.options.keyUse.isDown());
         wasFireControlActive = false;
-        resetImmediate(down);
+        resetImmediate(isUseKeyPhysicallyDown(mc));
     }
 
-    // 同一松手锁同时保护再次放大与退射控/开屏后的原版 UseItem：先核查退射控边沿，只要物理键未松开就持续拦住原版右键。
+    // 同一松手锁同时保护再次放大与退射控/开屏后的原版 UseItem：只要物理键未松开就持续拦住原版右键。
     public static boolean shouldBlockVanillaUseItem(Minecraft mc) {
-        boolean fcNow = ClientRiggingCache.self().fireControlActive();
-        boolean physicallyDown = isUseKeyPhysicallyDown(mc);
-        if (wasFireControlActive && !fcNow && physicallyDown) {
-            resetImmediate(true);
-        }
-        wasFireControlActive = fcNow;
-        if (!physicallyDown) {
-            requireReleaseLatch = false;
-            return false;
-        }
-        return requireReleaseLatch;
+        boolean physicallyDown = syncFireControlEdge(mc);
+        return physicallyDown && requireReleaseLatch;
     }
 
     // 水域择一统计对应有效传感器件数（水上仅雷达、水下仅声呐，绝不混加）。
@@ -112,22 +102,15 @@ public final class RiggingZoomController {
     }
 
     public static void clearAll() {
-        zoomProgress = 0.0;
-        activeMultiplier = 1.0;
+        resetImmediate(false);
         smoothedTargetMultiplier = 1.5;
         requireReleaseLatch = false;
         wasFireControlActive = false;
-        lastFrameNanos = -1L;
     }
 
     public static void onClientDimensionOrWorldReset(Minecraft mc) {
-        boolean down = isUseKeyPhysicallyDown(mc);
-        zoomProgress = 0.0;
-        activeMultiplier = 1.0;
-        smoothedTargetMultiplier = 1.5;
-        wasFireControlActive = false;
-        lastFrameNanos = -1L;
-        requireReleaseLatch = down;
+        clearAll();
+        requireReleaseLatch = isUseKeyPhysicallyDown(mc);
     }
 
     public static void tickSafety(Minecraft mc) {
@@ -143,39 +126,35 @@ public final class RiggingZoomController {
         double dt = lastFrameNanos < 0L ? 0.0 : Math.clamp((nowNanos - lastFrameNanos) * 1.0E-9, 0.0, 0.5);
         lastFrameNanos = nowNanos;
 
-        boolean physicallyDown = isUseKeyPhysicallyDown(mc);
-        boolean logicalDown = mc != null && mc.options != null && mc.options.keyUse.isDown();
-        boolean holding = physicallyDown && logicalDown && !requireReleaseLatch;
+        boolean holding = isUseKeyPhysicallyDown(mc) && mc != null && mc.options != null && mc.options.keyUse.isDown() && !requireReleaseLatch;
         if (holding) {
             double desired = targetMultiplier(mc);
-            if (zoomProgress <= 1.0E-4) {
-                smoothedTargetMultiplier = desired;
-            } else {
-                smoothedTargetMultiplier = ZoomBallisticsMath.glideTargetMultiplier(smoothedTargetMultiplier, desired, dt);
-            }
+            smoothedTargetMultiplier = zoomProgress <= 1.0E-4
+                    ? desired
+                    : ZoomBallisticsMath.glideTargetMultiplier(smoothedTargetMultiplier, desired, dt);
         }
         zoomProgress = ZoomBallisticsMath.advanceZoomProgress(zoomProgress, holding, dt);
         activeMultiplier = ZoomBallisticsMath.interpolatedMultiplier(zoomProgress, smoothedTargetMultiplier);
     }
 
-    private static boolean syncEdgeAndResetIfBlocked(Minecraft mc) {
+    private static boolean syncFireControlEdge(Minecraft mc) {
         boolean fcNow = ClientRiggingCache.self().fireControlActive();
         boolean physicallyDown = isUseKeyPhysicallyDown(mc);
-        boolean logicalDown = mc != null && mc.options != null && mc.options.keyUse.isDown();
-        boolean anyDown = physicallyDown || logicalDown;
-
-        if (wasFireControlActive && !fcNow && anyDown) {
+        if (wasFireControlActive && !fcNow && physicallyDown) {
             resetImmediate(true);
         }
         wasFireControlActive = fcNow;
-
         if (!physicallyDown) {
             requireReleaseLatch = false;
         }
+        return physicallyDown;
+    }
 
+    private static boolean syncEdgeAndResetIfBlocked(Minecraft mc) {
+        boolean physicallyDown = syncFireControlEdge(mc);
         if (!canZoom(mc)) {
-            if (zoomProgress > 0.0 || activeMultiplier > 1.0001 || (fcNow && anyDown)) {
-                resetImmediate(anyDown);
+            if (zoomProgress > 0.0 || activeMultiplier > 1.0001 || (wasFireControlActive && physicallyDown)) {
+                resetImmediate(physicallyDown);
             }
             return false;
         }

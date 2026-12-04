@@ -63,7 +63,7 @@ public record RiggingStatsSnapshot(
         var ship = shipOpt.get();
         ShipStats stats = ship.baseStats();
         double toughness = 0.0;
-        double armorPoints = EquipmentSurvivalMath.DEFAULT_CLASS_DEFENSE_HOOK.bonusArmorPoints(ship.type());
+        double armorPoints = 0.0;
         int radars = 0;
         int sonars = 0;
         int propulsions = 0;

@@ -43,7 +43,9 @@ public final class EquipmentItem extends Item implements RiggingEquipment, Equip
         return super.getBarColor(stack);
     }
     @Override public Component getName(ItemStack stack) {
-        return EquipmentRules.definition(stack).map(value -> Component.translatable(value.translationKey()))
+        return EquipmentRules.definition(stack).map(value ->
+                        (Component) Component.translatable(value.translationKey())
+                                .withStyle(style -> style.withColor(value.tier().colorRgb())))
                 .orElseGet(() -> Component.translatable("equipment.piranport." + (EquipmentRules.status(stack) == EquipmentRules.IdentityStatus.MISSING ? "uninitialized" : "invalid"),
                         Component.translatable(category.translationKey())));
     }

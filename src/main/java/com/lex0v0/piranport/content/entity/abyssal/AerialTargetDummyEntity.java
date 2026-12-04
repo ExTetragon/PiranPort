@@ -202,7 +202,7 @@ public final class AerialTargetDummyEntity extends PathfinderMob {
         }
         double vy = (anchorY - getY()) * 0.15;
         Vec3 step = new Vec3(vx, vy, vz);
-        if (!NavalCombatDamage.areSegmentMarginChunksLoaded(sl, position(), position().add(step), 0.5)) {
+        if (!NavalCombatDamage.isChunkLoaded(sl, getX() + vx, getZ() + vz)) {
             setDeltaMovement(Vec3.ZERO);
             return;
         }
@@ -214,12 +214,33 @@ public final class AerialTargetDummyEntity extends PathfinderMob {
         yHeadRot = targetYaw;
     }
 
+    private boolean hasActiveManagedBeacon() {
+        if (beaconPos == null || !(level() instanceof ServerLevel sl)) return false;
+        return sl.isLoaded(beaconPos)
+                && sl.getBlockEntity(beaconPos) instanceof TargetBeaconBlockEntity be
+                && be.isActive()
+                && getUUID().equals(be.managedTargetUuid());
+    }
+
+    @Override
+    public boolean isInvulnerableTo(DamageSource source) {
+        return source.is(net.minecraft.world.damagesource.DamageTypes.IN_WALL) || super.isInvulnerableTo(source);
+    }
+
     @Override
     public boolean hurt(DamageSource source, float amount) {
         if (source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) {
             return super.hurt(source, amount);
         }
-        if (level().isClientSide || !isAlive()) return false;
+        if (level().isClientSide || !isAlive() || isInvulnerableTo(source)) return false;
+        // 检测不到对应有效信标的游离靶机，受击一次直接消失。
+        if (!hasActiveManagedBeacon()) {
+            if (!Float.isNaN(amount) && amount > 0.0F) {
+                discard();
+                return true;
+            }
+            return false;
+        }
         Entity attacker = source.getEntity();
         if (attacker == null || Float.isNaN(amount) || amount <= 0.0F) return false;
         // 开放任意手动发射武器与玩家直接命中计伤；副炮哨戒、CAP 巡逻与 MK-10 自动反导已在选敌阶段严格排除演习标靶。
@@ -254,18 +275,11 @@ public final class AerialTargetDummyEntity extends PathfinderMob {
         if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
         if (level().isClientSide) return InteractionResult.SUCCESS;
         if (!(player instanceof ServerPlayer sp)) return InteractionResult.PASS;
-        if (beaconPos != null) {
-            StatsSummary summary = statsFor(sp.getUUID());
-            sp.displayClientMessage(Component.translatable(
-                    "message.piranport.aerial_dummy.stats",
-                    "0.0", summary.burstHits(), format1(summary.burstDamage()),
-                    format1(summary.windowDps()), summary.interceptCount()), true);
-            return InteractionResult.SUCCESS;
-        }
-        boolean nextOrbit = !isOrbiting();
-        setOrbiting(nextOrbit);
+        StatsSummary summary = statsFor(sp.getUUID());
         sp.displayClientMessage(Component.translatable(
-                nextOrbit ? "message.piranport.aerial_dummy.mode.orbit" : "message.piranport.aerial_dummy.mode.hover"), true);
+                "message.piranport.aerial_dummy.stats",
+                "0.0", summary.burstHits(), format1(summary.burstDamage()),
+                format1(summary.windowDps()), summary.interceptCount()), true);
         return InteractionResult.SUCCESS;
     }
 

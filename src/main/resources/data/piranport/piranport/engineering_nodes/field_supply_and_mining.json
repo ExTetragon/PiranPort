@@ -1,0 +1,17 @@
+{
+  "branch": "port_logistics",
+  "slot_index": 3,
+  "title_key": "engineering.piranport.node.field_supply_and_mining",
+  "desc_key": "engineering.piranport.node.field_supply_and_mining.desc",
+  "max_level": 3,
+  "level_costs": [1, 2, 3],
+  "prerequisites": ["piranport:precision_maintenance", "piranport:rigging_dismantling"],
+  "min_branch_total_level": 4,
+  "effects": {
+    "block_break_speed": [0.06, 0.12, 0.18],
+    "submerged_mining_speed": [0.25, 0.50, 0.75],
+    "food_saturation": [1.0, 2.0, 3.0],
+    "food_effect_duration": [0.15, 0.30, 0.45],
+    "general_fuel": [-0.04, -0.08, -0.12]
+  }
+}

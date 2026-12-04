@@ -289,11 +289,6 @@ public class FuelBarrelBlockEntity extends BlockEntity {
         if (level != null && !level.isClientSide) level.invalidateCapabilities(worldPosition);
     }
 
-    // 每20 tick低频复核配置降容与区块可用性，按坐标错开相位；未变化的显示快照不会发送网络更新。
-    public static void serverTick(Level level, BlockPos pos, BlockState state, FuelBarrelBlockEntity barrel) {
-        if (Math.floorMod(level.getGameTime() + pos.asLong(), 20L) == 0) barrel.refreshConnection();
-    }
-
     public void scheduleConnectionRefresh() {
         if (level != null && !level.isClientSide && !isRemoved()) {
             level.scheduleTick(worldPosition, getBlockState().getBlock(), 1);
@@ -350,7 +345,8 @@ public class FuelBarrelBlockEntity extends BlockEntity {
 
         @Override
         public FluidStack getFluidInTank(int index) {
-            if (!usable()) return FluidStack.EMPTY;
+            if (index != 0 || level == null || isRemoved()) return FluidStack.EMPTY;
+            if (level.isClientSide) return displayFluid.copy();
             FuelBarrelBlockEntity other = getPartner();
             FluidStack fluid = tank.getFluid();
             if (other == null) return fluid.copy();
@@ -360,6 +356,8 @@ public class FuelBarrelBlockEntity extends BlockEntity {
 
         @Override
         public int getTankCapacity(int index) {
+            if (index != 0) return 0;
+            if (level != null && level.isClientSide) return Math.max(displayCapacity, displayFluid.getAmount());
             // 配置降容后的超额存量允许抽出，灌入仍受正常容量限制。
             int capacity = Config.FUEL_BARREL_CAPACITY.get();
             return Math.max(getPartner() == null ? capacity : 2 * capacity,
@@ -402,6 +400,7 @@ public class FuelBarrelBlockEntity extends BlockEntity {
 
         @Override
         public FluidStack drain(int maxDrain, FluidAction action) {
+            if (!usable()) return FluidStack.EMPTY;
             FluidStack stored = getFluidInTank(0);
             int amount = Math.min(Math.max(0, maxDrain), stored.getAmount());
             if (amount == 0) return FluidStack.EMPTY;

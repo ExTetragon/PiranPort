@@ -1,6 +1,7 @@
 {
   "order": 80,
   "ship_type": "destroyer",
+  "tier": "T1",
   "nationality": "e",
   "aliases": [
     "萤火虫",

@@ -5,6 +5,7 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.lex0v0.piranport.domain.NavalTier;
 import com.lex0v0.piranport.domain.ship.ShipDefinition;
 import com.lex0v0.piranport.domain.ship.ShipDefinitions;
 import com.lex0v0.piranport.domain.ship.ShipNationality;
@@ -103,8 +104,17 @@ public final class ShipDataLoader extends SimpleJsonResourceReloadListener {
                 ModLog.warn(ModLog.Event.DATA_CATALOG, "Skipping ship {}: negative or non-finite stats", id);
                 return null;
             }
+            NavalTier tier = NavalTier.T1;
+            if (obj.has("tier")) {
+                var parsedTier = NavalTier.tryParse(GsonHelper.getAsString(obj, "tier"));
+                if (parsedTier.isEmpty()) {
+                    ModLog.warn(ModLog.Event.DATA_CATALOG, "Skipping ship {}: unknown tier", id);
+                    return null;
+                }
+                tier = parsedTier.get();
+            }
             int order = GsonHelper.getAsInt(obj, "order", Integer.MAX_VALUE);
-            return new OrderedShip(order, new ShipDefinition(id, type, nationality, aliases, new ShipStats(durability, armor, speed)));
+            return new OrderedShip(order, new ShipDefinition(id, type, nationality, aliases, new ShipStats(durability, armor, speed), tier));
         } catch (RuntimeException ex) {
             ModLog.warn(ModLog.Event.DATA_CATALOG, "Failed to parse ship {}: {}", id, ex.getMessage());
             return null;

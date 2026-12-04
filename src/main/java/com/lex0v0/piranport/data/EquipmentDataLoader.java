@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.lex0v0.piranport.domain.NavalTier;
 import com.lex0v0.piranport.domain.ammunition.AmmunitionType;
 import com.lex0v0.piranport.domain.combat.AircraftCombatCatalog;
 import com.lex0v0.piranport.domain.combat.AircraftCombatSpec;
@@ -129,9 +130,18 @@ public final class EquipmentDataLoader extends SimpleJsonResourceReloadListener 
                     : Optional.empty();
             Optional<MissileSpec> missileSpec = parseMissileSpec(obj);
 
+            NavalTier tier = NavalTier.T1;
+            if (obj.has("tier")) {
+                var parsedTier = NavalTier.tryParse(GsonHelper.getAsString(obj, "tier"));
+                if (parsedTier.isEmpty()) {
+                    ModLog.warn(ModLog.Event.DATA_CATALOG, "Skipping equipment {}: unknown tier", id);
+                    return null;
+                }
+                tier = parsedTier.get();
+            }
             EquipmentDefinition def = new EquipmentDefinition(
                     id, category, aliases, maxDamage, modifiers, fuelCapacity,
-                    gunClass, torpedoUse, armorClass, missileSpec);
+                    gunClass, torpedoUse, armorClass, missileSpec, tier);
 
             AircraftCombatSpec aircraftSpec = null;
             if (obj.has("aircraft") && obj.get("aircraft").isJsonObject()) {

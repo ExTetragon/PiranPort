@@ -1,0 +1,16 @@
+{
+  "branch": "port_logistics",
+  "slot_index": 2,
+  "title_key": "engineering.piranport.node.rigging_dismantling",
+  "desc_key": "engineering.piranport.node.rigging_dismantling.desc",
+  "max_level": 3,
+  "level_costs": [1, 2, 3],
+  "prerequisites": ["piranport:production_scheduling"],
+  "min_branch_total_level": 0,
+  "effects": {
+    "salvage_metal": [0.10, 0.20, 0.30],
+    "salvage_blueprints_t2": [0.10, 0.20, 0.30],
+    "salvage_blueprints_t3": [0.15, 0.30, 0.50],
+    "salvage_blueprints_t4": [0.20, 0.40, 0.60]
+  }
+}

@@ -119,7 +119,7 @@ public final class PlayerRiggingCombatController {
 
     private PlayerRiggingCombatController() {}
 
-    // 按当前有效雷达与声呐实时派生火控传感器档案；未变身或无有效核心时回退光学 48 格基准。
+    // 按当前有效雷达、声呐与工程局科技实时派生火控传感器档案；未变身或无有效核心时回退光学 48 格基准。
     public static LockSensorProfile sensorProfile(Player player) {
         if (!PlayerRiggingRules.hasData(player)) return LockSensorProfile.OPTICAL_DEFAULT;
         PlayerRiggingData data = player.getData(ModAttachments.PLAYER_RIGGING);
@@ -127,7 +127,63 @@ public final class PlayerRiggingCombatController {
         long now = player instanceof ServerPlayer serverPlayer
                 ? PlayerRiggingRules.overworldGameTime(serverPlayer)
                 : player.level() != null ? player.level().getGameTime() : 0L;
-        return data.effectiveSnapshot(now).sensorProfile();
+        return applyEngineeringSensorBonuses(player, data.effectiveSnapshot(now).sensorProfile());
+    }
+
+    public static LockSensorProfile applyEngineeringSensorBonuses(@Nullable Player player, LockSensorProfile base) {
+        if (player == null || base == null) return base == null ? LockSensorProfile.OPTICAL_DEFAULT : base;
+        var bonuses = com.lex0v0.piranport.rigging.npc.EngineeringAttributeApplier.bonusesFor(player);
+        double rangeMult = 1.0 + Math.max(0.0, bonuses.effectValue("sensor_range"));
+        double convMult = 1.0 + Math.max(0.0, bonuses.effectValue("fire_control_convergence"));
+        if (rangeMult <= 1.000001 && convMult <= 1.000001) return base;
+        return new LockSensorProfile(
+                base.maxLockRange() * rangeMult,
+                (float) (base.convergeSpeedMultiplier() * convMult),
+                base.canTrackUnderwater(),
+                base.maxUnderwaterLockRange() * rangeMult,
+                base.secondaryRange() * rangeMult);
+    }
+
+    private static boolean isHeavyMainGun(WeaponCombatSpec spec) {
+        if (spec == null || !spec.isMainGun()) return false;
+        return com.lex0v0.piranport.domain.equipment.EquipmentDefinitions.find(spec.equipmentId())
+                .flatMap(EquipmentDefinition::gunClass)
+                .map(gc -> gc == com.lex0v0.piranport.domain.equipment.GunClass.LARGE)
+                .orElse(false);
+    }
+
+    public static int computeEffectiveWeaponReloadTicks(@Nullable ServerPlayer player, WeaponCombatSpec spec, double fitMultiplier) {
+        double mult = fitMultiplier;
+        if (player != null && spec != null) {
+            var bonuses = com.lex0v0.piranport.rigging.npc.EngineeringAttributeApplier.bonusesFor(player);
+            if (spec.isTorpedo() || spec.isDepthCharge()) {
+                mult *= (1.0 + bonuses.effectValue("asw_reload"));
+            } else if (isHeavyMainGun(spec)) {
+                mult *= (1.0 + bonuses.effectValue("heavy_gun_reload"));
+            }
+        }
+        return Math.max(1, (int) Math.round(spec.reloadTicks() * Math.max(0.25, mult)));
+    }
+
+    public static float computeEffectiveWeaponDispersionMultiplier(@Nullable ServerPlayer player, WeaponCombatSpec spec, float fitPenalty) {
+        double mult = fitPenalty;
+        if (player != null && spec != null) {
+            var bonuses = com.lex0v0.piranport.rigging.npc.EngineeringAttributeApplier.bonusesFor(player);
+            if (spec.isTorpedo() || spec.isDepthCharge()) {
+                mult *= (1.0 + bonuses.effectValue("asw_dispersion"));
+            } else if (isHeavyMainGun(spec)) {
+                mult *= (1.0 + bonuses.effectValue("heavy_gun_dispersion"));
+            }
+        }
+        return (float) Math.max(0.25, mult);
+    }
+
+    public static int computeEffectiveSecondaryReloadTicks(@Nullable ServerPlayer player, WeaponCombatSpec spec) {
+        double mult = 1.0;
+        if (player != null && spec != null) {
+            mult += com.lex0v0.piranport.rigging.npc.EngineeringAttributeApplier.bonusesFor(player).effectValue("secondary_reload");
+        }
+        return Math.max(1, (int) Math.round(spec.reloadTicks() * Math.max(0.25, mult)));
     }
 
     // 变身态（含射控态与 Tab 战术轮盘开启时）数字键 1–6 直选可用手动武器槽。
@@ -203,7 +259,7 @@ public final class PlayerRiggingCombatController {
             }
             data.setSelectedTorpedoType(next);
             data.pendingSalvoShots().removeIf(shot -> shot.channel() == CombatWeaponChannel.TORPEDO);
-            resetChannelReloads(data, weaponInv, now, false, true, creative);
+            resetChannelReloads(player, data, weaponInv, now, false, true, creative);
             player.setData(ModAttachments.PLAYER_RIGGING, data);
             PlayerRiggingNetworking.syncSelfImmediate(player);
             player.displayClientMessage(Component.translatable("message.piranport.combat.torpedo_switched",
@@ -220,7 +276,7 @@ public final class PlayerRiggingCombatController {
         }
         data.setSelectedShellType(next);
         data.pendingSalvoShots().removeIf(shot -> shot.channel() == CombatWeaponChannel.MAIN_GUN);
-        resetChannelReloads(data, weaponInv, now, true, false, creative);
+        resetChannelReloads(player, data, weaponInv, now, true, false, creative);
         player.setData(ModAttachments.PLAYER_RIGGING, data);
         PlayerRiggingNetworking.syncSelfImmediate(player);
         player.displayClientMessage(Component.translatable("message.piranport.combat.shell_switched",
@@ -250,7 +306,8 @@ public final class PlayerRiggingCombatController {
         return spec.requiredAmmo(data.selectedShellType(), data.selectedTorpedoType());
     }
 
-    private static void resetChannelReloads(PlayerRiggingData data, RiggingItemHandler weaponInv, long now,
+    private static void resetChannelReloads(@Nullable ServerPlayer player, PlayerRiggingData data,
+                                            RiggingItemHandler weaponInv, long now,
                                             boolean resetMainGuns, boolean resetTorpedoes, boolean creative) {
         var activeFit = data.effectiveSnapshot(now).fitReport();
         var previewFit = RiggingStatsSnapshot.evaluatePreview(data.internalCore()).fitReport();
@@ -264,24 +321,16 @@ public final class PlayerRiggingCombatController {
             long warmupEnd = data.warmupEndTick(RiggingRegion.WEAPONS, i);
             boolean warming = warmupEnd > now;
             var fitReport = warming ? previewFit : activeFit;
-            int computedReload = Math.max(1, (int) Math.round(spec.reloadTicks() * fitReport.weaponReloadMultiplier(i, spec.isMainGun())));
+            int computedReload = computeEffectiveWeaponReloadTicks(player, spec, fitReport.weaponReloadMultiplier(i, spec.isMainGun()));
             long reloadStart = Math.max(now, warmupEnd);
             long finalEnd = reloadStart + computedReload;
             int finalDur = computedReload;
-            long repairEnd = data.repairReloadEndTick(RiggingRegion.WEAPONS, i);
-            if (repairEnd > now) {
-                if (repairEnd > finalEnd) {
-                    finalEnd = repairEnd;
-                    finalDur = Math.max(finalDur, data.repairReloadDurationTicks(RiggingRegion.WEAPONS, i));
-                }
-                data.recordRepairSchedule(RiggingRegion.WEAPONS, i,
-                        Math.max(warmupEnd, data.repairWarmupEndTick(RiggingRegion.WEAPONS, i)),
-                        finalEnd, finalDur);
-            } else if (!creative && countAmmo(core, requiredAmmoFor(spec, data)) < spec.ammoCostPerShot()) {
+            if (!creative && countAmmo(core, requiredAmmoFor(spec, data)) < spec.ammoCostPerShot()) {
                 data.setWeaponReload(i, 0L, 0);
                 data.setWeaponAwaitingAmmoReload(i, true);
                 continue;
-            } else if (warming && data.weaponReloadEndTick(i) > finalEnd) {
+            }
+            if (data.weaponReloadEndTick(i) > finalEnd) {
                 finalEnd = data.weaponReloadEndTick(i);
                 finalDur = Math.max(finalDur, data.weaponReloadDurationTicks(i));
             }
@@ -313,7 +362,7 @@ public final class PlayerRiggingCombatController {
             }
             if (countAmmo(core, requiredAmmoFor(spec, data)) >= spec.ammoCostPerShot()) {
                 long warmupEnd = data.warmupEndTick(RiggingRegion.WEAPONS, i);
-                int effectiveReload = Math.max(1, (int) Math.round(spec.reloadTicks() * fitReport.weaponReloadMultiplier(i, spec.isMainGun())));
+                int effectiveReload = computeEffectiveWeaponReloadTicks(player, spec, fitReport.weaponReloadMultiplier(i, spec.isMainGun()));
                 long reloadStart = Math.max(now, warmupEnd);
                 data.setWeaponReload(i, reloadStart + effectiveReload, effectiveReload);
                 data.setWeaponAwaitingAmmoReload(i, false);
@@ -382,7 +431,7 @@ public final class PlayerRiggingCombatController {
         }
         data.setSelectedShellType(target);
         data.pendingSalvoShots().removeIf(shot -> shot.channel() == CombatWeaponChannel.MAIN_GUN);
-        resetChannelReloads(data, weaponInv, now, true, false, creative);
+        resetChannelReloads(player, data, weaponInv, now, true, false, creative);
         player.setData(ModAttachments.PLAYER_RIGGING, data);
         PlayerRiggingNetworking.syncSelfImmediate(player);
         player.displayClientMessage(Component.translatable("message.piranport.combat.shell_switched",
@@ -412,7 +461,7 @@ public final class PlayerRiggingCombatController {
         }
         data.setSelectedTorpedoType(target);
         data.pendingSalvoShots().removeIf(shot -> shot.channel() == CombatWeaponChannel.TORPEDO);
-        resetChannelReloads(data, weaponInv, now, false, true, creative);
+        resetChannelReloads(player, data, weaponInv, now, false, true, creative);
         player.setData(ModAttachments.PLAYER_RIGGING, data);
         PlayerRiggingNetworking.syncSelfImmediate(player);
         player.displayClientMessage(Component.translatable("message.piranport.combat.torpedo_switched",
@@ -675,15 +724,11 @@ public final class PlayerRiggingCombatController {
                                      boolean allowFcs, boolean holdRepeat) {
         boolean firedAny = false;
         ShotOutcome primaryFailure = null;
-        boolean fcsWearPaid = false;
-        long salvoId = data.allocateSalvoId();
         int queueOffset = 0;
         int staggerTicks = channel == CombatWeaponChannel.TORPEDO
                 ? TORPEDO_SALVO_STAGGER_TICKS
                 : (channel == CombatWeaponChannel.ANTI_SHIP_MISSILE ? MISSILE_SALVO_STAGGER_TICKS : SALVO_STAGGER_TICKS);
-        var weaponInv = RiggingCoreRules.inventory(data.internalCore(), RiggingRegion.WEAPONS);
-        long snapshotCoreGen = data.coreGeneration();
-        java.util.UUID snapshotTargetUuid = allowFcs && data.lockState().hasLock() ? data.lockState().targetUuid() : null;
+        java.util.UUID lockedTargetUuid = allowFcs && data.lockState().hasLock() ? data.lockState().targetUuid() : null;
 
         for (int slot : channelSlots) {
             if (data.isSlotQueuedInSalvo(slot)) continue;
@@ -696,19 +741,14 @@ public final class PlayerRiggingCombatController {
                     queueOffset++;
                     if (outcome.usedFcs()) {
                         PlayerRiggingSurvivalController.onFcsLockedFire(player, data, outcome == ShotOutcome.FIRED_FCS_UNDERWATER, now);
-                        fcsWearPaid = true;
                     }
                 } else {
                     primaryFailure = ShotOutcome.pickMoreInformativeFailure(primaryFailure, outcome);
                 }
             } else {
-                net.minecraft.resources.ResourceLocation equipId = EquipmentRules.definition(weaponInv.getStackInSlot(slot))
-                        .map(EquipmentDefinition::id).orElse(null);
                 data.enqueueSalvoShot(new PlayerRiggingData.QueuedSalvoShot(
-                        now + (long) queueOffset * staggerTicks, salvoId, slot, channel, shellType, torpedoType,
-                        fallbackAim, allowFcs, allowFcs && !fcsWearPaid,
-                        snapshotCoreGen, data.weaponSlotRevision(slot), equipId, snapshotTargetUuid,
-                        allowFcs ? PlayerRiggingData.LockSource.FIRE_CONTROL : PlayerRiggingData.LockSource.NONE));
+                        now + (long) queueOffset * staggerTicks, slot, channel, shellType, torpedoType,
+                        fallbackAim, allowFcs, lockedTargetUuid));
                 queueOffset++;
                 firedAny = true;
             }
@@ -830,7 +870,7 @@ public final class PlayerRiggingCombatController {
                     lockImmediateSync = true;
                 }
             }
-            if ((now & 1L) == 0L) {
+            if ((now % 10L) == 0L) {
                 if (weaponInvTick == null) {
                     weaponInvTick = RiggingCoreRules.inventory(data.internalCore(), RiggingRegion.WEAPONS);
                 }
@@ -859,7 +899,6 @@ public final class PlayerRiggingCombatController {
         SensorContactTracker.tickPlayer(player, data, now);
 
         var queue = data.pendingSalvoShots();
-        java.util.Set<Long> paidSalvoIdsThisTick = null;
         while (!queue.isEmpty() && queue.peekFirst().fireAtTick() <= now) {
             var shot = queue.removeFirst();
             if (!data.fireControlActive() || player.containerMenu != player.inventoryMenu) {
@@ -869,30 +908,14 @@ public final class PlayerRiggingCombatController {
             if (weaponInvTick == null) {
                 weaponInvTick = RiggingCoreRules.inventory(data.internalCore(), RiggingRegion.WEAPONS);
             }
-            if (!isSalvoSnapshotValid(data, weaponInvTick, shot)) {
+            WeaponCombatSpec spec = operationalManualSpec(weaponInvTick, shot.slotIndex());
+            if (spec == null || spec.combatChannel() != shot.channel()) {
                 continue;
             }
             ShotOutcome outcome = executeSingleSlotShot(player, data, ship, now, shot.slotIndex(),
                     shot.shellType(), shot.torpedoType(), shot.fallbackAimPoint(),
-                    shot.allowFcsLock(), shot.snapshotTargetUuid());
+                    shot.allowFcsLock(), shot.channel().isMissile() ? shot.targetUuid() : null);
             if (outcome.isFired()) {
-                boolean alreadyPaid = paidSalvoIdsThisTick != null && paidSalvoIdsThisTick.contains(shot.salvoId());
-                if (shot.reportFcsWear() && !alreadyPaid && outcome.usedFcs()) {
-                    PlayerRiggingSurvivalController.onFcsLockedFire(player, data, outcome == ShotOutcome.FIRED_FCS_UNDERWATER, now);
-                    if (paidSalvoIdsThisTick == null) paidSalvoIdsThisTick = new java.util.HashSet<>(2);
-                    paidSalvoIdsThisTick.add(shot.salvoId());
-                    // 仅清除同轮次（salvoId 相同）剩余排队项的传感器扣损标记，绝不覆盖并发其他轮次。
-                    int remaining = queue.size();
-                    for (int k = 0; k < remaining; k++) {
-                        var next = queue.removeFirst();
-                        boolean keepWear = next.salvoId() == shot.salvoId() ? false : next.reportFcsWear();
-                        queue.addLast(new PlayerRiggingData.QueuedSalvoShot(
-                                next.fireAtTick(), next.salvoId(), next.slotIndex(), next.channel(), next.shellType(), next.torpedoType(),
-                                next.fallbackAimPoint(), next.allowFcsLock(), keepWear,
-                                next.snapshotCoreGen(), next.snapshotSlotRevision(), next.snapshotEquipId(),
-                                next.snapshotTargetUuid(), next.snapshotLockSource()));
-                    }
-                }
                 firedFromQueue = true;
                 dirty = true;
             }
@@ -952,7 +975,7 @@ public final class PlayerRiggingCombatController {
 
         var snapshot = data.effectiveSnapshot(now);
         var fitReport = snapshot.fitReport();
-        float dispersionPenalty = fitReport.weaponDispersionMultiplier(slot);
+        float dispersionPenalty = computeEffectiveWeaponDispersionMultiplier(player, spec, fitReport.weaponDispersionMultiplier(slot));
 
         if (spec.isAntiShipMissile()) {
             return executeAntiShipMissileShot(player, data, ship, now, slot, spec, requiredAmmo,
@@ -970,14 +993,14 @@ public final class PlayerRiggingCombatController {
 
         if (spec.isTorpedo()) {
             return executeTorpedoSlotShot(player, data, ship, now, slot, spec, torpedoType, requiredAmmo,
-                    weaponInv, snapshot, fitReport, basePose, sigmaDeg, allowFcsLock, creative);
+                    weaponInv, snapshot, fitReport, basePose, dispersionPenalty, allowFcsLock, creative);
         }
 
         boolean usedFcsLock = false;
         boolean fcsTargetUnderwater = false;
         if (spec.isMainGun() && allowFcsLock && data.lockState().hasLock() && data.lockState().lineOfSightValid()) {
             Entity locked = player.serverLevel().getEntity(data.lockState().targetUuid());
-            LockSensorProfile sensor = snapshot.sensorProfile();
+            LockSensorProfile sensor = sensorProfile(player);
             if (locked instanceof LivingEntity living
                     && living.isAlive()
                     && !NavalCombatDamage.isFriendlyOrImmune(living, player)
@@ -1049,7 +1072,7 @@ public final class PlayerRiggingCombatController {
             // 深弹接入声呐/火控锁定解算：锁定水下目标时按入水点+下沉提前量抛射并写入目标定深引信，否则回退视角轻微上仰自由投射。
             if (allowFcsLock && data.lockState().hasLock() && data.lockState().lineOfSightValid()) {
                 Entity locked = player.serverLevel().getEntity(data.lockState().targetUuid());
-                LockSensorProfile sensor = snapshot.sensorProfile();
+                LockSensorProfile sensor = sensorProfile(player);
                 if (locked instanceof LivingEntity living
                         && living.isAlive()
                         && !NavalCombatDamage.isFriendlyOrImmune(living, player)
@@ -1098,7 +1121,7 @@ public final class PlayerRiggingCombatController {
             return ShotOutcome.SKIPPED;
         }
 
-        consumeAmmoWearAndStartReload(data, core, weaponInv, slot, spec, requiredAmmo, fitReport, now, creative);
+        consumeAmmoWearAndStartReload(player, data, core, weaponInv, slot, spec, requiredAmmo, fitReport, now, creative);
 
         playFireSound(level, muzzlePos, spec);
         PlayerRiggingNetworking.broadcastFireEffect(player, slot, spec.barrels(), muzzlePos, spec.isDepthCharge());
@@ -1115,9 +1138,10 @@ public final class PlayerRiggingCombatController {
                                                       AmmunitionType requiredAmmo, RiggingItemHandler weaponInv,
                                                       RiggingStatsSnapshot snapshot,
                                                       RiggingFitEvaluator.FitReport fitReport,
-                                                      MuzzleResolver.MuzzlePose basePose, float sigmaDeg,
+                                                      MuzzleResolver.MuzzlePose basePose, float dispersionPenalty,
                                                       boolean allowFcsLock, boolean creative) {
         TorpedoType effectiveType = torpedoType == null ? TorpedoType.STRAIGHT : torpedoType;
+        float sigmaDeg = spec.freeSigmaDeg() * dispersionPenalty;
         boolean launchedUnderwater = player.isEyeInFluid(FluidTags.WATER);
         boolean isSubmarine = ship.type() == ShipType.SUBMARINE;
         boolean isG7e = "g7e_t10_submarine".equals(spec.equipmentId().getPath());
@@ -1134,7 +1158,7 @@ public final class PlayerRiggingCombatController {
         var slotOpt = com.lex0v0.piranport.domain.rigging.RiggingMountLayout.slotFor(ship, slot);
         if (allowFcsLock && data.lockState().hasLock() && data.lockState().lineOfSightValid()) {
             Entity locked = player.serverLevel().getEntity(data.lockState().targetUuid());
-            LockSensorProfile sensor = snapshot.sensorProfile();
+            LockSensorProfile sensor = sensorProfile(player);
             if (locked instanceof LivingEntity living
                     && living.isAlive()
                     && !NavalCombatDamage.isFriendlyOrImmune(living, player)
@@ -1159,7 +1183,7 @@ public final class PlayerRiggingCombatController {
                         }
                     }
                     sigmaDeg = spec.effectiveSigmaDeg(data.lockState().accumulatedLockTicks(), sensor,
-                            fitReport.weaponDispersionMultiplier(slot));
+                            dispersionPenalty);
                     explicitLockUuid = living.getUUID();
                     usedFcsLock = true;
                     fcsTargetUnderwater = living.isUnderWater();
@@ -1193,7 +1217,7 @@ public final class PlayerRiggingCombatController {
         }
 
         ItemStack core = data.internalCore();
-        consumeAmmoWearAndStartReload(data, core, weaponInv, slot, spec, requiredAmmo, fitReport, now, creative);
+        consumeAmmoWearAndStartReload(player, data, core, weaponInv, slot, spec, requiredAmmo, fitReport, now, creative);
 
         if (isSubmarine && launchedUnderwater) {
             data.setStealthBrokenEndTick(now + UnderwaterStealthPolicy.FIRE_REVEAL_DURATION_TICKS);
@@ -1214,34 +1238,7 @@ public final class PlayerRiggingCombatController {
 
     private record MawsTickResult(boolean dirty, boolean immediateSync) {}
 
-    private static boolean isSalvoSnapshotValid(PlayerRiggingData data, RiggingItemHandler weaponInv,
-                                                PlayerRiggingData.QueuedSalvoShot shot) {
-        if (shot.snapshotCoreGen() != data.coreGeneration()
-                || shot.snapshotSlotRevision() != data.weaponSlotRevision(shot.slotIndex())) {
-            return false;
-        }
-        WeaponCombatSpec spec = operationalManualSpec(weaponInv, shot.slotIndex());
-        if (spec == null || spec.combatChannel() != shot.channel()) return false;
-        net.minecraft.resources.ResourceLocation currentEquipId = EquipmentRules.definition(
-                weaponInv.getStackInSlot(shot.slotIndex())).map(EquipmentDefinition::id).orElse(null);
-        if (!java.util.Objects.equals(currentEquipId, shot.snapshotEquipId())) return false;
-        if (shot.channel().isMissile()) {
-            PlayerRiggingData.LockSource currentLockSource = (data.fireControlActive()
-                    && data.lockState().hasLock() && data.lockState().lineOfSightValid())
-                    ? PlayerRiggingData.LockSource.FIRE_CONTROL
-                    : PlayerRiggingData.LockSource.NONE;
-            if (!shot.allowFcsLock() || shot.snapshotTargetUuid() == null
-                    || shot.snapshotLockSource() != PlayerRiggingData.LockSource.FIRE_CONTROL
-                    || currentLockSource != shot.snapshotLockSource()) {
-                return false;
-            }
-            return shot.snapshotTargetUuid().equals(data.lockState().targetUuid());
-        }
-        // 非导弹（主炮/深弹/鱼雷）保留失锁/OCCLUDED 时的原有无锁自由直瞄回退语义。
-        return true;
-    }
-
-    private static void consumeAmmoWearAndStartReload(PlayerRiggingData data, ItemStack core,
+    private static void consumeAmmoWearAndStartReload(@Nullable ServerPlayer player, PlayerRiggingData data, ItemStack core,
                                                       RiggingItemHandler weaponInv, int slot, WeaponCombatSpec spec,
                                                       AmmunitionType requiredAmmo, RiggingFitEvaluator.FitReport fitReport,
                                                       long now, boolean creative) {
@@ -1260,7 +1257,7 @@ public final class PlayerRiggingCombatController {
             data.setWeaponReload(slot, 0L, 0);
             data.setWeaponAwaitingAmmoReload(slot, true);
         } else {
-            int effectiveReload = Math.max(1, (int) Math.round(spec.reloadTicks() * fitReport.weaponReloadMultiplier(slot, spec.isMainGun())));
+            int effectiveReload = computeEffectiveWeaponReloadTicks(player, spec, fitReport.weaponReloadMultiplier(slot, spec.isMainGun()));
             data.setWeaponReload(slot, now + effectiveReload, effectiveReload);
             data.setWeaponAwaitingAmmoReload(slot, false);
         }
@@ -1293,8 +1290,8 @@ public final class PlayerRiggingCombatController {
         boolean relaySight = locked instanceof LivingEntity livingLocked
                 && SensorContactTracker.isReconRelayTargetVisible(player, livingLocked);
         double sensorCap = relaySight
-                ? Math.max(snapshot.sensorProfile().effectiveRange(false), AircraftBallisticsMath.RECON_RELAY_MAX_RANGE)
-                : snapshot.sensorProfile().effectiveRange(false);
+                ? Math.max(sensorProfile(player).effectiveRange(false), AircraftBallisticsMath.RECON_RELAY_MAX_RANGE)
+                : sensorProfile(player).effectiveRange(false);
         double maxRange = Math.min(spec.effectiveRange(), sensorCap);
         if (maxRange <= 0.0 || player.getEyePosition().distanceToSqr(targetCenter) > maxRange * maxRange) {
             return requiredTargetUuid != null ? ShotOutcome.SKIPPED : ShotOutcome.MISSILE_OUT_OF_RANGE;
@@ -1321,7 +1318,7 @@ public final class PlayerRiggingCombatController {
             return ShotOutcome.SKIPPED;
         }
 
-        consumeAmmoWearAndStartReload(data, data.internalCore(), weaponInv, slot, spec, requiredAmmo, fitReport, now, creative);
+        consumeAmmoWearAndStartReload(player, data, data.internalCore(), weaponInv, slot, spec, requiredAmmo, fitReport, now, creative);
         if (startsUnderwater && ship.type() == ShipType.SUBMARINE && player.isEyeInFluid(FluidTags.WATER)) {
             data.setStealthBrokenEndTick(now + UnderwaterStealthPolicy.FIRE_REVEAL_DURATION_TICKS);
         }
@@ -1365,7 +1362,7 @@ public final class PlayerRiggingCombatController {
             return ShotOutcome.SKIPPED;
         }
 
-        consumeAmmoWearAndStartReload(data, data.internalCore(), weaponInv, slot, spec, requiredAmmo, fitReport, now, creative);
+        consumeAmmoWearAndStartReload(player, data, data.internalCore(), weaponInv, slot, spec, requiredAmmo, fitReport, now, creative);
         level.sendParticles(ParticleTypes.CLOUD, origin.x, origin.y, origin.z, 5, 0.12, 0.12, 0.12, 0.03);
         level.playSound(null, origin.x, origin.y, origin.z, SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.PLAYERS, 1.05F, 1.35F);
         PlayerRiggingNetworking.broadcastFireEffect(player, slot, spec.barrels(), origin, false);
@@ -1428,7 +1425,7 @@ public final class PlayerRiggingCombatController {
         if (target instanceof LivingEntity living) {
             return FireControlLockState.hasClearLineOfSight(player, eye, center, living);
         }
-        if (!NavalCombatDamage.areSegmentMarginChunksLoaded(player.serverLevel(), eye, center, 0.25)) {
+        if (!NavalCombatDamage.isSegmentLoaded(player.serverLevel(), eye, center)) {
             return false;
         }
         HitResult clip = player.level().clip(new ClipContext(
@@ -1439,16 +1436,13 @@ public final class PlayerRiggingCombatController {
     private static boolean isMissileMuzzleWet(ServerLevel level, MuzzleResolver.MissileLaunchPose pose) {
         Vec3 origin = pose.launchOrigin();
         Vec3 step = origin.add(pose.launchDirection().scale(MissileBallisticsMath.MUZZLE_WET_CHECK_STEP));
-        if (!NavalCombatDamage.areSegmentMarginChunksLoaded(level, origin, step, 0.25)) {
-            return true;
-        }
         return NavalCombatDamage.isWaterAt(level, origin) || NavalCombatDamage.isWaterAt(level, step);
     }
 
     private static boolean isMissileClearanceBlocked(ServerPlayer player, Vec3 origin, Vec3 dir) {
         ServerLevel level = player.serverLevel();
         Vec3 end = origin.add(dir.scale(MissileBallisticsMath.LAUNCH_CLEARANCE_LENGTH));
-        if (!NavalCombatDamage.areSegmentMarginChunksLoaded(level, origin, end, MissileBallisticsMath.LAUNCH_CLEARANCE_RADIUS)) {
+        if (!NavalCombatDamage.isSegmentLoaded(level, origin, end)) {
             return true;
         }
         double radius = MissileBallisticsMath.LAUNCH_CLEARANCE_RADIUS;
@@ -1625,7 +1619,7 @@ public final class PlayerRiggingCombatController {
             return false;
         }
 
-        consumeAmmoWearAndStartReload(data, core, weaponInv, chosenSlot, chosenSpec,
+        consumeAmmoWearAndStartReload(player, data, core, weaponInv, chosenSlot, chosenSpec,
                 AmmunitionType.ANTI_AIRCRAFT_MISSILE, fitReport, now, creative);
         int cooldown = Math.max(20, Config.MK10_AUTO_GUARD_COOLDOWN_TICKS.get());
         data.setMk10AutoGuardCooldownEndTick(now + cooldown);
@@ -1677,7 +1671,7 @@ public final class PlayerRiggingCombatController {
                             lockedLiving, player, lockedLiving.getUUID(), NavalCombatDamage.AirTargetContext.SY1_SURFACE_LOCK)) {
                         blocked = true;
                     } else {
-                        double maxRange = Math.min(spec.effectiveRange(), snapshot.sensorProfile().effectiveRange(false));
+                        double maxRange = Math.min(spec.effectiveRange(), sensorProfile(player).effectiveRange(false));
                         if (maxRange <= 0.0 || player.getEyePosition().distanceToSqr(targetCenter) > maxRange * maxRange) {
                             blocked = true;
                         }
@@ -1717,14 +1711,8 @@ public final class PlayerRiggingCombatController {
                             player.position(), player.yBodyRot, player.isCrouching(), solved.launchDirection(), slotOpt.get());
                     if (!check.withinTraverseLimits()) {
                         blocked = true;
-                    } else {
-                        muzzlePos = check.worldPos();
                     }
                 }
-            }
-            if (!blocked && isLowArcBlocked(player, muzzlePos, solved.aimPoint(), solved.launchDirection(),
-                    spec.muzzleSpeed(), spec.gravity(), solved.flightTicks())) {
-                blocked = true;
             }
             if (blocked) {
                 mask |= (1 << slot);
@@ -1751,7 +1739,7 @@ public final class PlayerRiggingCombatController {
         }
         if (readySecondaries.isEmpty()) return false;
 
-        double secondaryRange = data.effectiveSnapshot(now).sensorProfile().secondaryRange();
+        double secondaryRange = sensorProfile(player).secondaryRange();
         Entity target = findSecondaryTarget(player, secondaryRange);
         if (target == null) return false;
 
@@ -1792,7 +1780,8 @@ public final class PlayerRiggingCombatController {
                     equipInv.setStackInSlot(ready.slot(), updated);
                 }
             }
-            data.setSecondaryReload(ready.slot(), now + spec.reloadTicks(), spec.reloadTicks());
+            int effectiveSecReload = computeEffectiveSecondaryReloadTicks(player, spec);
+            data.setSecondaryReload(ready.slot(), now + effectiveSecReload, effectiveSecReload);
             level.sendParticles(ParticleTypes.FLAME, origin.x, origin.y, origin.z, 3, 0.08, 0.08, 0.08, 0.03);
             level.sendParticles(ParticleTypes.SMOKE, origin.x, origin.y, origin.z, 2, 0.08, 0.08, 0.08, 0.02);
             level.playSound(null, origin.x, origin.y, origin.z, SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.PLAYERS, 0.6F, 1.5F);

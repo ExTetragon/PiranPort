@@ -36,19 +36,6 @@ public final class RiggingTransformEvents {
         PlayerRiggingSurvivalController.onLivingIncomingDamage(event);
     }
 
-    // 射控态禁止一切方块右键交互（含打开开发工厂等容器）。
-    @SubscribeEvent
-    public static void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
-        var player = event.getEntity();
-        boolean fireControl = player.level().isClientSide
-                ? com.lex0v0.piranport.client.ClientRiggingCache.self().fireControlActive()
-                : PlayerRiggingRules.isFireControlActive(player);
-        if (fireControl) {
-            event.setCanceled(true);
-            event.setCancellationResult(InteractionResult.CONSUME);
-        }
-    }
-
     // 手持快修右键瞬时回血（受 allowManualQuickRepair 开关、非射控态与非满血校验控制）。
     @SubscribeEvent
     public static void onRightClickItem(PlayerInteractEvent.RightClickItem event) {

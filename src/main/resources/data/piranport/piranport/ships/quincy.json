@@ -1,6 +1,7 @@
 {
   "order": 50,
   "ship_type": "heavy_cruiser",
+  "tier": "T2",
   "nationality": "u",
   "aliases": [
     "昆西",

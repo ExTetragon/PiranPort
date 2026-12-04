@@ -238,6 +238,12 @@ public abstract class AbstractNavalSurfaceEntity extends PathfinderMob implement
             vy = 0.0;
         }
         double horizontal = Math.hypot(vx, vz);
+        if (horizontal > 0.0 && targetY > getY() + 0.15) {
+            // 驶向更浅海底坡面时先减速上浮，减少擦坡卡墙。
+            vx *= 0.4;
+            vz *= 0.4;
+            horizontal = Math.hypot(vx, vz);
+        }
         if (horizontal > 0.0 && (!hasLoadedFootprint(getBoundingBox().expandTowards(vx, 0.0, vz))
                 || (!hasDriveCommand && !hasClearSubmergedAhead(vx, vz, horizontal)))) {
             vx = 0.0;
@@ -307,25 +313,16 @@ public abstract class AbstractNavalSurfaceEntity extends PathfinderMob implement
         return Double.NaN;
     }
 
-    // 探测潜航前方水下通道是否通畅（已加载、无实心方块碰撞且包络中心处于水体中）。
+    // 探测潜航前方水下通道是否通畅（目标位置已加载、无实心碰撞且处于水体中）。
     protected boolean hasClearSubmergedAhead(double dirX, double dirZ, double distance) {
         double len = Math.sqrt(dirX * dirX + dirZ * dirZ);
         if (len < 1.0E-4) return false;
         double nx = dirX / len;
         double nz = dirZ / len;
-        int steps = Math.max(1, Mth.ceil(distance / 0.9));
-        BlockPos.MutableBlockPos centerPos = new BlockPos.MutableBlockPos();
-        for (int i = 1; i <= steps; i++) {
-            double step = distance * i / steps;
-            AABB hull = getBoundingBox().move(nx * step, 0.0, nz * step);
-            if (!hasLoadedFootprint(hull) || level().getBlockCollisions(this, hull).iterator().hasNext()) return false;
-            centerPos.set(
-                    Mth.floor((hull.minX + hull.maxX) * 0.5),
-                    Mth.floor((hull.minY + hull.maxY) * 0.5),
-                    Mth.floor((hull.minZ + hull.maxZ) * 0.5));
-            if (!level().getFluidState(centerPos).is(FluidTags.WATER)) return false;
-        }
-        return true;
+        AABB hull = getBoundingBox().move(nx * distance, 0.0, nz * distance);
+        if (!hasLoadedFootprint(hull) || level().getBlockCollisions(this, hull).iterator().hasNext()) return false;
+        BlockPos center = BlockPos.containing((hull.minX + hull.maxX) * 0.5, (hull.minY + hull.maxY) * 0.5, (hull.minZ + hull.maxZ) * 0.5);
+        return level().getFluidState(center).is(FluidTags.WATER);
     }
 
     // 沿船体前后采样水面高度，先检 isLoaded 严禁触发区块同步强载。
@@ -368,31 +365,21 @@ public abstract class AbstractNavalSurfaceEntity extends PathfinderMob implement
         return Double.NaN;
     }
 
-    // 探测前方水面是否可安全航行：要求区块已加载、无实心/冰面阻挡且存在有效水深。
+    // 探测前方水面是否可安全航行：要求区块已加载、无实心/冰面阻挡且前方中心存在有效水深。
     protected boolean hasClearSurfaceAhead(double dirX, double dirZ, double distance) {
         double len = Math.sqrt(dirX * dirX + dirZ * dirZ);
         if (len < 1.0E-4) return false;
         double nx = dirX / len;
         double nz = dirZ / len;
-        int steps = Math.max(1, Mth.ceil(distance / 0.9));
-        BlockPos.MutableBlockPos waterPos = new BlockPos.MutableBlockPos();
-        for (int i = 1; i <= steps; i++) {
-            double step = distance * i / steps;
-            AABB hull = getBoundingBox().move(nx * step, 0.0, nz * step);
-            if (!hasLoadedFootprint(hull) || level().getBlockCollisions(this, hull).iterator().hasNext()) return false;
-            for (int x = Mth.floor(hull.minX); x <= Mth.floor(Math.nextDown(hull.maxX)); x++) {
-                for (int z = Mth.floor(hull.minZ); z <= Mth.floor(Math.nextDown(hull.maxZ)); z++) {
-                    double surface = sampleWaterSurfaceAt(x + 0.5, getY(), z + 0.5);
-                    if (Double.isNaN(surface)) return false;
-                    int topY = Mth.ceil(surface) - 1;
-                    waterPos.set(x, topY, z);
-                    // 一个源水格算一格深；薄层流动水必须另有下层水支撑。
-                    if (!level().getFluidState(waterPos).isSource()) {
-                        waterPos.set(x, topY - 1, z);
-                        if (!level().getFluidState(waterPos).is(FluidTags.WATER)) return false;
-                    }
-                }
-            }
+        AABB hull = getBoundingBox().move(nx * distance, 0.0, nz * distance);
+        if (!hasLoadedFootprint(hull) || level().getBlockCollisions(this, hull).iterator().hasNext()) return false;
+        double cx = (hull.minX + hull.maxX) * 0.5;
+        double cz = (hull.minZ + hull.maxZ) * 0.5;
+        double surface = sampleWaterSurfaceAt(cx, getY(), cz);
+        if (Double.isNaN(surface)) return false;
+        BlockPos waterPos = new BlockPos(Mth.floor(cx), Mth.ceil(surface) - 1, Mth.floor(cz));
+        if (!level().getFluidState(waterPos).isSource()) {
+            return level().getFluidState(waterPos.below()).is(FluidTags.WATER);
         }
         return true;
     }
@@ -403,8 +390,7 @@ public abstract class AbstractNavalSurfaceEntity extends PathfinderMob implement
     }
 
     protected final boolean isLoadedSegment(Vec3 from, Vec3 to) {
-        return net.minecraft.world.level.BlockGetter.traverseBlocks(from, to, level(),
-                (level, pos) -> level.isLoaded(pos) ? null : Boolean.FALSE, level -> Boolean.TRUE);
+        return com.lex0v0.piranport.content.entity.combat.NavalCombatDamage.isSegmentLoaded(level(), from, to);
     }
 
     @Override
