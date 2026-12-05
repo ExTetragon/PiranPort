@@ -9,12 +9,10 @@
   "dishes": [
     { "id": "piranport:dish_yokan", "item": "piranport:yokan", "tier": 1, "cost_points": 2, "count": 2, "sort_order": 10 },
     { "id": "piranport:dish_instant_noodles", "item": "piranport:instant_noodles", "tier": 1, "cost_points": 2, "count": 2, "sort_order": 20 },
-    { "id": "piranport:dish_miso_soup", "item": "piranport:miso_soup", "tier": 1, "cost_points": 2, "count": 2, "sort_order": 30 },
-    { "id": "piranport:dish_soba_noodles", "item": "piranport:soba_noodles", "tier": 2, "cost_points": 5, "count": 2, "sort_order": 40 },
-    { "id": "piranport:dish_fish_tempura", "item": "piranport:fish_tempura", "tier": 2, "cost_points": 5, "count": 2, "sort_order": 50 },
-    { "id": "piranport:dish_chicken_tatsuta_age", "item": "piranport:chicken_tatsuta_age", "tier": 2, "cost_points": 5, "count": 2, "sort_order": 60 },
-    { "id": "piranport:dish_naval_curry", "item": "piranport:naval_curry", "tier": 3, "cost_points": 10, "count": 2, "sort_order": 70 },
-    { "id": "piranport:dish_grilled_fish_miso_soup", "item": "piranport:grilled_fish_miso_soup", "tier": 3, "cost_points": 10, "count": 2, "sort_order": 80 },
-    { "id": "piranport:dish_tempura_soba_noodles", "item": "piranport:tempura_soba_noodles", "tier": 3, "cost_points": 10, "count": 1, "sort_order": 90 }
+    { "id": "piranport:dish_shrimp_tempura", "item": "piranport:shrimp_tempura", "tier": 2, "cost_points": 5, "count": 2, "sort_order": 30 },
+    { "id": "piranport:dish_chicken_tatsuta_age", "item": "piranport:chicken_tatsuta_age", "tier": 2, "cost_points": 5, "count": 2, "sort_order": 40 },
+    { "id": "piranport:dish_naval_curry", "item": "piranport:naval_curry", "tier": 3, "cost_points": 10, "count": 2, "sort_order": 50 },
+    { "id": "piranport:dish_grilled_fish_miso_soup", "item": "piranport:grilled_fish_miso_soup", "tier": 3, "cost_points": 10, "count": 2, "sort_order": 60 },
+    { "id": "piranport:dish_tempura_soba_noodles", "item": "piranport:tempura_soba_noodles", "tier": 3, "cost_points": 10, "count": 1, "sort_order": 70 }
   ]
 }

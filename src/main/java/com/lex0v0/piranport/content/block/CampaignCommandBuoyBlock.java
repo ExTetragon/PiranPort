@@ -18,6 +18,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.ItemInteractionResult;
@@ -36,12 +37,15 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
-// 海上指挥浮标核心方块：零 GUI 双手统一右键交互、射控穿透、持物潜行只读查询及战中/待领奖爆炸保护。
+// 海域共鸣核心方块（星辉式悬空水晶）：零 GUI 双手统一右键交互、射控穿透、持物潜行只读查询及战中/待领奖爆炸保护。
 public final class CampaignCommandBuoyBlock extends BaseEntityBlock {
     public static final MapCodec<CampaignCommandBuoyBlock> CODEC = simpleCodec(CampaignCommandBuoyBlock::new);
     public static final EnumProperty<CampaignPhase> PHASE = EnumProperty.create("phase", CampaignPhase.class);
+    private static final VoxelShape SHAPE = Block.box(3.0, 1.0, 3.0, 13.0, 15.0, 13.0);
 
     public CampaignCommandBuoyBlock(BlockBehaviour.Properties properties) {
         super(properties);
@@ -60,7 +64,32 @@ public final class CampaignCommandBuoyBlock extends BaseEntityBlock {
 
     @Override
     public RenderShape getRenderShape(BlockState state) {
-        return RenderShape.MODEL;
+        return RenderShape.ENTITYBLOCK_ANIMATED;
+    }
+
+    @Override
+    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return SHAPE;
+    }
+
+    @Override
+    public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
+        CampaignPhase phase = state.getValue(PHASE);
+        int chance = phase.isActive() ? 2 : (phase == CampaignPhase.COOLDOWN ? 7 : 4);
+        if (random.nextInt(chance) == 0) {
+            double angle = random.nextDouble() * Math.PI * 2.0;
+            double radius = 0.25 + random.nextDouble() * 0.35;
+            double x = pos.getX() + 0.5 + Math.cos(angle) * radius;
+            double y = pos.getY() + 0.15 + random.nextDouble() * 0.75;
+            double z = pos.getZ() + 0.5 + Math.sin(angle) * radius;
+            var particle = switch (phase) {
+                case ACTIVE -> ParticleTypes.FLAME;
+                case ACTIVE_OMINOUS -> ParticleTypes.WITCH;
+                case COOLDOWN -> ParticleTypes.ENCHANT;
+                case IDLE -> ParticleTypes.END_ROD;
+            };
+            level.addParticle(particle, x, y, z, 0.0, 0.015, 0.0);
+        }
     }
 
     @Override

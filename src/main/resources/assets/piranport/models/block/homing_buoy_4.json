@@ -1,7 +1,405 @@
 {
-  "parent": "piranport:block/homing_buoy_0",
+  "parent": "minecraft:block/block",
   "textures": {
+    "top": "piranport:block/homing_buoy_top",
+    "bottom": "piranport:block/homing_buoy_bottom",
     "side": "piranport:block/homing_buoy_side_4",
     "particle": "piranport:block/homing_buoy_side_4"
-  }
+  },
+  "elements": [
+    {
+      "name": "lower_pontoon",
+      "from": [
+        1,
+        0,
+        1
+      ],
+      "to": [
+        15,
+        4,
+        15
+      ],
+      "faces": {
+        "down": {
+          "uv": [
+            1,
+            1,
+            15,
+            15
+          ],
+          "texture": "#bottom",
+          "cullface": "down"
+        },
+        "up": {
+          "uv": [
+            1,
+            1,
+            15,
+            15
+          ],
+          "texture": "#bottom"
+        },
+        "north": {
+          "uv": [
+            1,
+            12,
+            15,
+            16
+          ],
+          "texture": "#side"
+        },
+        "south": {
+          "uv": [
+            1,
+            12,
+            15,
+            16
+          ],
+          "texture": "#side"
+        },
+        "west": {
+          "uv": [
+            1,
+            12,
+            15,
+            16
+          ],
+          "texture": "#side"
+        },
+        "east": {
+          "uv": [
+            1,
+            12,
+            15,
+            16
+          ],
+          "texture": "#side"
+        }
+      }
+    },
+    {
+      "name": "charge_core",
+      "from": [
+        3,
+        4,
+        3
+      ],
+      "to": [
+        13,
+        10,
+        13
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            3,
+            6,
+            13,
+            12
+          ],
+          "texture": "#side"
+        },
+        "south": {
+          "uv": [
+            3,
+            6,
+            13,
+            12
+          ],
+          "texture": "#side"
+        },
+        "west": {
+          "uv": [
+            3,
+            6,
+            13,
+            12
+          ],
+          "texture": "#side"
+        },
+        "east": {
+          "uv": [
+            3,
+            6,
+            13,
+            12
+          ],
+          "texture": "#side"
+        }
+      }
+    },
+    {
+      "name": "corner_post_nw",
+      "from": [
+        1,
+        4,
+        1
+      ],
+      "to": [
+        3,
+        10,
+        3
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            1,
+            6,
+            3,
+            12
+          ],
+          "texture": "#side"
+        },
+        "south": {
+          "uv": [
+            13,
+            6,
+            15,
+            12
+          ],
+          "texture": "#side"
+        },
+        "west": {
+          "uv": [
+            1,
+            6,
+            3,
+            12
+          ],
+          "texture": "#side"
+        },
+        "east": {
+          "uv": [
+            13,
+            6,
+            15,
+            12
+          ],
+          "texture": "#side"
+        }
+      }
+    },
+    {
+      "name": "corner_post_ne",
+      "from": [
+        13,
+        4,
+        1
+      ],
+      "to": [
+        15,
+        10,
+        3
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            1,
+            6,
+            3,
+            12
+          ],
+          "texture": "#side"
+        },
+        "south": {
+          "uv": [
+            13,
+            6,
+            15,
+            12
+          ],
+          "texture": "#side"
+        },
+        "west": {
+          "uv": [
+            1,
+            6,
+            3,
+            12
+          ],
+          "texture": "#side"
+        },
+        "east": {
+          "uv": [
+            13,
+            6,
+            15,
+            12
+          ],
+          "texture": "#side"
+        }
+      }
+    },
+    {
+      "name": "corner_post_sw",
+      "from": [
+        1,
+        4,
+        13
+      ],
+      "to": [
+        3,
+        10,
+        15
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            1,
+            6,
+            3,
+            12
+          ],
+          "texture": "#side"
+        },
+        "south": {
+          "uv": [
+            13,
+            6,
+            15,
+            12
+          ],
+          "texture": "#side"
+        },
+        "west": {
+          "uv": [
+            1,
+            6,
+            3,
+            12
+          ],
+          "texture": "#side"
+        },
+        "east": {
+          "uv": [
+            13,
+            6,
+            15,
+            12
+          ],
+          "texture": "#side"
+        }
+      }
+    },
+    {
+      "name": "corner_post_se",
+      "from": [
+        13,
+        4,
+        13
+      ],
+      "to": [
+        15,
+        10,
+        15
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            1,
+            6,
+            3,
+            12
+          ],
+          "texture": "#side"
+        },
+        "south": {
+          "uv": [
+            13,
+            6,
+            15,
+            12
+          ],
+          "texture": "#side"
+        },
+        "west": {
+          "uv": [
+            1,
+            6,
+            3,
+            12
+          ],
+          "texture": "#side"
+        },
+        "east": {
+          "uv": [
+            13,
+            6,
+            15,
+            12
+          ],
+          "texture": "#side"
+        }
+      }
+    },
+    {
+      "name": "respawn_deck",
+      "from": [
+        1,
+        10,
+        1
+      ],
+      "to": [
+        15,
+        14,
+        15
+      ],
+      "faces": {
+        "down": {
+          "uv": [
+            1,
+            1,
+            15,
+            15
+          ],
+          "texture": "#bottom"
+        },
+        "up": {
+          "uv": [
+            1,
+            1,
+            15,
+            15
+          ],
+          "texture": "#top"
+        },
+        "north": {
+          "uv": [
+            1,
+            2,
+            15,
+            6
+          ],
+          "texture": "#side"
+        },
+        "south": {
+          "uv": [
+            1,
+            2,
+            15,
+            6
+          ],
+          "texture": "#side"
+        },
+        "west": {
+          "uv": [
+            1,
+            2,
+            15,
+            6
+          ],
+          "texture": "#side"
+        },
+        "east": {
+          "uv": [
+            1,
+            2,
+            15,
+            6
+          ],
+          "texture": "#side"
+        }
+      }
+    }
+  ]
 }

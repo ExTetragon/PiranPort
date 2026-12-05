@@ -42,12 +42,12 @@
         { "effect": "minecraft:haste", "duration_ticks": 600, "amplifier": 0, "probability": 1.0, "transformed_only": false }
       ]
     },
-    "piranport:triple_american_burger": {
+    "piranport:american_burger": {
       "effects": [
         { "effect": "minecraft:resistance", "duration_ticks": 600, "amplifier": 0, "probability": 1.0, "transformed_only": false }
       ]
     },
-    "piranport:plated_royal_naval_salted_beef": {
+    "piranport:royal_naval_salted_beef": {
       "effects": [
         { "effect": "minecraft:regeneration", "duration_ticks": 200, "amplifier": 0, "probability": 1.0, "transformed_only": false }
       ]

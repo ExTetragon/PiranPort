@@ -21,6 +21,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.ItemInteractionResult;
@@ -38,12 +39,15 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
-// 决战主岛中枢信标方块：仅战中或有未领宝库时保护本 1 格（周边普通方块全程自由拆建）；潜行查进度与副岛方位，右键领奖/开首克/投档案满配复战。
+// 深渊共鸣核心方块（决战主岛星辉式悬空主晶）：仅战中或有未领宝库时保护本 1 格（周边普通方块全程自由拆建）；潜行查进度与副岛方位，右键领奖/开首克/投档案满配复战。
 public final class DecisiveCommandBeaconBlock extends BaseEntityBlock {
     public static final MapCodec<DecisiveCommandBeaconBlock> CODEC = simpleCodec(DecisiveCommandBeaconBlock::new);
     public static final EnumProperty<DecisiveBeaconState> STATE = EnumProperty.create("state", DecisiveBeaconState.class);
+    private static final VoxelShape SHAPE = Block.box(2.0, 0.0, 2.0, 14.0, 16.0, 14.0);
 
     public DecisiveCommandBeaconBlock(BlockBehaviour.Properties properties) {
         super(properties);
@@ -62,7 +66,32 @@ public final class DecisiveCommandBeaconBlock extends BaseEntityBlock {
 
     @Override
     public RenderShape getRenderShape(BlockState state) {
-        return RenderShape.MODEL;
+        return RenderShape.ENTITYBLOCK_ANIMATED;
+    }
+
+    @Override
+    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return SHAPE;
+    }
+
+    @Override
+    public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
+        DecisiveBeaconState st = state.getValue(STATE);
+        int chance = st.isActive() ? 1 : 3;
+        if (random.nextInt(chance) == 0) {
+            double angle = random.nextDouble() * Math.PI * 2.0;
+            double radius = 0.35 + random.nextDouble() * 0.45;
+            double x = pos.getX() + 0.5 + Math.cos(angle) * radius;
+            double y = pos.getY() + 0.05 + random.nextDouble() * 0.95;
+            double z = pos.getZ() + 0.5 + Math.sin(angle) * radius;
+            var particle = switch (st) {
+                case ACTIVE -> ParticleTypes.FLAME;
+                case ACTIVE_REMATCH -> ParticleTypes.WITCH;
+                case CONQUERED -> ParticleTypes.END_ROD;
+                case IDLE -> ParticleTypes.PORTAL;
+            };
+            level.addParticle(particle, x, y, z, 0.0, 0.02, 0.0);
+        }
     }
 
     @Override

@@ -8,13 +8,12 @@
   "sort_order": 50,
   "dishes": [
     { "id": "piranport:dish_taptap_ice_cream", "item": "piranport:taptap_ice_cream", "tier": 1, "cost_points": 2, "count": 2, "sort_order": 10 },
-    { "id": "piranport:dish_salami_pizza_slices", "item": "piranport:salami_pizza_slices", "tier": 1, "cost_points": 2, "count": 2, "sort_order": 20 },
-    { "id": "piranport:dish_macaron", "item": "piranport:macaron", "tier": 1, "cost_points": 2, "count": 2, "sort_order": 30 },
-    { "id": "piranport:dish_tarte_tatin", "item": "piranport:tarte_tatin", "tier": 1, "cost_points": 2, "count": 2, "sort_order": 40 },
-    { "id": "piranport:dish_bolognese_linguine", "item": "piranport:bolognese_linguine", "tier": 2, "cost_points": 5, "count": 2, "sort_order": 50 },
-    { "id": "piranport:dish_venetian_cuttlefish_noodles", "item": "piranport:venetian_cuttlefish_noodles", "tier": 2, "cost_points": 5, "count": 2, "sort_order": 60 },
-    { "id": "piranport:dish_bouillabaisse", "item": "piranport:bouillabaisse", "tier": 3, "cost_points": 10, "count": 2, "sort_order": 70 },
-    { "id": "piranport:dish_mussolinis_oo", "item": "piranport:mussolinis_oo", "tier": 3, "cost_points": 10, "count": 2, "sort_order": 80 },
-    { "id": "piranport:dish_salami_pizza", "item": "piranport:salami_pizza", "tier": 3, "cost_points": 10, "count": 1, "sort_order": 90 }
+    { "id": "piranport:dish_macaron", "item": "piranport:macaron", "tier": 1, "cost_points": 2, "count": 2, "sort_order": 20 },
+    { "id": "piranport:dish_tarte_tatin", "item": "piranport:tarte_tatin", "tier": 1, "cost_points": 2, "count": 2, "sort_order": 30 },
+    { "id": "piranport:dish_bolognese_lasagna", "item": "piranport:bolognese_lasagna", "tier": 2, "cost_points": 5, "count": 2, "sort_order": 40 },
+    { "id": "piranport:dish_venetian_cuttlefish_noodles", "item": "piranport:venetian_cuttlefish_noodles", "tier": 2, "cost_points": 5, "count": 2, "sort_order": 50 },
+    { "id": "piranport:dish_bouillabaisse", "item": "piranport:bouillabaisse", "tier": 3, "cost_points": 10, "count": 2, "sort_order": 60 },
+    { "id": "piranport:dish_mussolinis_oo", "item": "piranport:mussolinis_oo", "tier": 3, "cost_points": 10, "count": 2, "sort_order": 70 },
+    { "id": "piranport:dish_salami_pizza", "item": "piranport:salami_pizza", "tier": 3, "cost_points": 10, "count": 1, "sort_order": 80 }
   ]
 }

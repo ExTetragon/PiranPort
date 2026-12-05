@@ -1,16 +1,56 @@
 {
   "variants": {
-    "axis=x": {
-      "model": "piranport:block/abyssal_stone_pillar_horizontal",
+    "axis=y,part=single": {
+      "model": "piranport:block/abyssal_stone_pillar"
+    },
+    "axis=y,part=top": {
+      "model": "piranport:block/abyssal_stone_pillar_top"
+    },
+    "axis=y,part=middle": {
+      "model": "piranport:block/abyssal_stone_pillar_middle"
+    },
+    "axis=y,part=bottom": {
+      "model": "piranport:block/abyssal_stone_pillar_bottom"
+    },
+    "axis=x,part=single": {
+      "model": "piranport:block/abyssal_stone_pillar",
       "x": 90,
       "y": 90
     },
-    "axis=y": {
-      "model": "piranport:block/abyssal_stone_pillar"
+    "axis=x,part=top": {
+      "model": "piranport:block/abyssal_stone_pillar_top",
+      "x": 90,
+      "y": 90
     },
-    "axis=z": {
-      "model": "piranport:block/abyssal_stone_pillar_horizontal",
-      "x": 90
+    "axis=x,part=middle": {
+      "model": "piranport:block/abyssal_stone_pillar_middle",
+      "x": 90,
+      "y": 90
+    },
+    "axis=x,part=bottom": {
+      "model": "piranport:block/abyssal_stone_pillar_bottom",
+      "x": 90,
+      "y": 90
+    },
+    "axis=z,part=single": {
+      "model": "piranport:block/abyssal_stone_pillar",
+      "x": 90,
+      "y": 180
+    },
+    "axis=z,part=top": {
+      "model": "piranport:block/abyssal_stone_pillar_top",
+      "x": 90,
+      "y": 180
+    },
+    "axis=z,part=middle": {
+      "model": "piranport:block/abyssal_stone_pillar_middle",
+      "x": 90,
+      "y": 180
+    },
+    "axis=z,part=bottom": {
+      "model": "piranport:block/abyssal_stone_pillar_bottom",
+      "x": 90,
+      "y": 180
     }
   }
 }

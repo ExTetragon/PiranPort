@@ -26,6 +26,7 @@ import com.lex0v0.piranport.client.render.rigging.RiggingAssetRegistry;
 
 import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.client.render.item.DynamicIdentityItemModel;
+import com.lex0v0.piranport.client.render.model.ConnectedTextureRegistry;
 import com.lex0v0.piranport.content.item.FuelBarrelItem;
 import com.lex0v0.piranport.registry.ModDataComponents;
 import com.lex0v0.piranport.registry.ModEntityTypes;
@@ -120,6 +121,8 @@ public final class ModClientEvents {
                 context -> new com.lex0v0.piranport.client.render.blockentity.FuelBarrelRenderer());
         event.registerBlockEntityRenderer(com.lex0v0.piranport.registry.ModBlockEntities.TARGET_BEACON.get(),
                 TargetBeaconBlockEntityRenderer::new);
+        event.registerBlockEntityRenderer(com.lex0v0.piranport.registry.ModBlockEntities.ADMIRALTY.get(),
+                com.lex0v0.piranport.client.render.blockentity.AdmiraltyBlockEntityRenderer::new);
         event.registerBlockEntityRenderer(com.lex0v0.piranport.registry.ModBlockEntities.CAMPAIGN_COMMAND_BUOY.get(),
                 com.lex0v0.piranport.client.render.blockentity.CampaignCommandBuoyBlockEntityRenderer::new);
         event.registerBlockEntityRenderer(com.lex0v0.piranport.registry.ModBlockEntities.DECISIVE_COMMAND_BEACON.get(),
@@ -187,6 +190,36 @@ public final class ModClientEvents {
     @SubscribeEvent
     public static void onModifyBakingResult(ModelEvent.ModifyBakingResult event) {
         DynamicIdentityItemModel.wrapBakedModels(event.getModels());
+        ConnectedTextureRegistry.wrapBakedModels(event.getModels());
+    }
+
+    private static volatile Boolean lastConnectedTexturesEnabled;
+
+    @SubscribeEvent
+    public static void onClientConfigReload(net.neoforged.fml.event.config.ModConfigEvent.Reloading event) {
+        if (event.getConfig().getSpec() != ClientConfig.SPEC) {
+            return;
+        }
+        boolean current = ClientConfig.ENABLE_CONNECTED_TEXTURES.get();
+        Boolean prev = lastConnectedTexturesEnabled;
+        lastConnectedTexturesEnabled = current;
+        if (prev != null && prev != current) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc != null) {
+                mc.execute(() -> {
+                    if (mc.levelRenderer != null) {
+                        mc.levelRenderer.allChanged();
+                    }
+                });
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onClientConfigLoad(net.neoforged.fml.event.config.ModConfigEvent.Loading event) {
+        if (event.getConfig().getSpec() == ClientConfig.SPEC) {
+            lastConnectedTexturesEnabled = ClientConfig.ENABLE_CONNECTED_TEXTURES.get();
+        }
     }
 
     @SubscribeEvent
@@ -282,12 +315,31 @@ public final class ModClientEvents {
     public static void registerFluidExtensions(RegisterClientExtensionsEvent event) {
         event.registerFluidType(CRUDE_OIL, ModFluids.CRUDE_OIL_TYPE.get());
         event.registerFluidType(FUEL_OIL, ModFluids.FUEL_OIL_TYPE.get());
+        event.registerItem(new net.neoforged.neoforge.client.extensions.common.IClientItemExtensions() {
+            private com.lex0v0.piranport.client.render.item.AdmiraltyItemRenderer admiraltyRenderer;
+
+            @Override
+            public net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer getCustomRenderer() {
+                if (admiraltyRenderer == null) {
+                    admiraltyRenderer = new com.lex0v0.piranport.client.render.item.AdmiraltyItemRenderer();
+                }
+                return admiraltyRenderer;
+            }
+        }, ModItems.ADMIRALTY_ITEM.get());
     }
 
     @SubscribeEvent
     public static void registerItemColors(RegisterColorHandlersEvent.Item event) {
         event.register((stack, tintIndex) -> tintIndex == 0 ? fuelBarrelLiquidTint(stack) : 0xFFFFFFFF,
                 ModItems.FUEL_BARREL_ITEM.get());
+        event.register((stack, tintIndex) -> tintIndex == 0 ? riggingCoreFrameTint(stack) : 0xFFFFFFFF,
+                ModItems.RIGGING_CORE.get());
+    }
+
+    private static int riggingCoreFrameTint(ItemStack stack) {
+        var ship = com.lex0v0.piranport.content.item.rigging.RiggingCoreRules.definition(stack).orElse(null);
+        return com.lex0v0.piranport.client.render.item.DynamicIdentityItemModel.riggingCoreFrameTintColor(
+                ship == null ? null : ship.tier());
     }
 
     private static int fuelBarrelLiquidTint(ItemStack stack) {

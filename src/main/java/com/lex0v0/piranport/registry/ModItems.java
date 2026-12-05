@@ -71,7 +71,7 @@ public final class ModItems {
     public static final DeferredItem<BlueprintItem> EQUIPMENT_BLUEPRINT = ITEMS.register("equipment_blueprint",
             () -> new BlueprintItem(BlueprintFamily.EQUIPMENT, new Item.Properties().stacksTo(64)));
 
-    // 舰R食物
+    // 舰R食物（48 道：46 餐厅官方菜谱 + 2 联动彩蛋，全部可食用）
     public static final DeferredItem<Item> TAPTAP_ICE_CREAM =
             registerFood("taptap_ice_cream", FoodValues.TAPTAP_ICE_CREAM);
 
@@ -123,9 +123,6 @@ public final class ModItems {
     public static final DeferredItem<Item> RYE_BREAD =
             registerFood("rye_bread", FoodValues.RYE_BREAD);
 
-    public static final DeferredItem<Item> FRESH_RYE_BREAD =
-            registerFood("fresh_rye_bread", FoodValues.FRESH_RYE_BREAD);
-
     public static final DeferredItem<Item> PELMENI =
             registerFood("pelmeni", FoodValues.PELMENI);
 
@@ -138,11 +135,8 @@ public final class ModItems {
     public static final DeferredItem<Item> KVASS =
             registerDrink("kvass", FoodValues.KVASS);
 
-    public static final DeferredItem<Item> PLATED_ROYAL_NAVAL_SALTED_BEEF =
-            registerFood("plated_royal_naval_salted_beef", FoodValues.PLATED_ROYAL_NAVAL_SALTED_BEEF);
-
     public static final DeferredItem<Item> ROYAL_NAVAL_SALTED_BEEF =
-            ITEMS.registerSimpleItem("royal_naval_salted_beef", new Item.Properties().stacksTo(16));
+            registerFood("royal_naval_salted_beef", FoodValues.ROYAL_NAVAL_SALTED_BEEF);
 
     public static final DeferredItem<Item> BLACK_TEA_SANDWICH =
             registerFood("black_tea_sandwich", FoodValues.BLACK_TEA_SANDWICH);
@@ -158,12 +152,6 @@ public final class ModItems {
 
     public static final DeferredItem<Item> AMERICAN_BURGER =
             registerFood("american_burger", FoodValues.AMERICAN_BURGER);
-
-    public static final DeferredItem<Item> DOUBLE_AMERICAN_BURGER =
-            registerFood("double_american_burger", FoodValues.DOUBLE_AMERICAN_BURGER);
-
-    public static final DeferredItem<Item> TRIPLE_AMERICAN_BURGER =
-            registerFood("triple_american_burger", FoodValues.TRIPLE_AMERICAN_BURGER);
 
     public static final DeferredItem<Item> EGGS_BENEDICT =
             registerFood("eggs_benedict", FoodValues.EGGS_BENEDICT);
@@ -183,20 +171,14 @@ public final class ModItems {
     public static final DeferredItem<Item> SALAMI_PIZZA =
             registerFood("salami_pizza", FoodValues.SALAMI_PIZZA);
 
-    public static final DeferredItem<Item> SALAMI_PIZZA_SLICES =
-            registerFood("salami_pizza_slices", FoodValues.SALAMI_PIZZA_SLICES);
-
-    public static final DeferredItem<Item> BOLOGNESE_LINGUINE =
-            registerFood("bolognese_linguine", FoodValues.BOLOGNESE_LINGUINE);
+    public static final DeferredItem<Item> BOLOGNESE_LASAGNA =
+            registerFood("bolognese_lasagna", FoodValues.BOLOGNESE_LASAGNA);
 
     public static final DeferredItem<Item> MUSSOLINIS_OO =
             registerFood("mussolinis_oo", FoodValues.MUSSOLINIS_OO);
 
     public static final DeferredItem<Item> THURINGIAN_ROSTBRATWURST_WITH_BEER =
             registerDrink("thuringian_rostbratwurst_with_beer", FoodValues.THURINGIAN_ROSTBRATWURST_WITH_BEER);
-
-    public static final DeferredItem<Item> THURINGIAN_ROSTBRATWURST =
-            registerFood("thuringian_rostbratwurst", FoodValues.THURINGIAN_ROSTBRATWURST);
 
     public static final DeferredItem<Item> SCHWEINSHAXE =
             registerFood("schweinshaxe", FoodValues.SCHWEINSHAXE);
@@ -225,26 +207,8 @@ public final class ModItems {
     public static final DeferredItem<Item> TEMPURA_SOBA_NOODLES =
             registerFood("tempura_soba_noodles", FoodValues.TEMPURA_SOBA_NOODLES);
 
-    public static final DeferredItem<Item> MISO_SOUP =
-            registerFood("miso_soup", FoodValues.MISO_SOUP);
-
-    public static final DeferredItem<Item> SOBA_NOODLES =
-            registerFood("soba_noodles", FoodValues.SOBA_NOODLES);
-
-    public static final DeferredItem<Item> FISH_TEMPURA =
-            registerFood("fish_tempura", FoodValues.FISH_TEMPURA);
-
-    public static final DeferredItem<Item> TOFU_WITH_SALTED_EGG =
-            registerFood("tofu_with_salted_egg", FoodValues.TOFU_WITH_SALTED_EGG);
-
-    public static final DeferredItem<Item> SCONE =
-            registerFood("scone", FoodValues.SCONE);
-
-    public static final DeferredItem<Item> EGG_SANDWICH =
-            registerFood("egg_sandwich", FoodValues.EGG_SANDWICH);
-
-    public static final DeferredItem<Item> BACON_SANDWICH =
-            registerFood("bacon_sandwich", FoodValues.BACON_SANDWICH);
+    public static final DeferredItem<Item> SHRIMP_TEMPURA =
+            registerFood("shrimp_tempura", FoodValues.SHRIMP_TEMPURA);
 
     public static final DeferredItem<Item> YORKSHIRE_PUDDING =
             registerFood("yorkshire_pudding", FoodValues.YORKSHIRE_PUDDING);

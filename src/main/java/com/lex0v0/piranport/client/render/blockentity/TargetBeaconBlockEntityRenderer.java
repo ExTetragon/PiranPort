@@ -24,9 +24,12 @@ public final class TargetBeaconBlockEntityRenderer implements BlockEntityRendere
             return;
         }
         long gameTime = be.getLevel() != null ? be.getLevel().getGameTime() : 0L;
+        poseStack.pushPose();
+        poseStack.translate(0.0, 0.75, 0.0);
         BeaconRenderer.renderBeaconBeam(
                 poseStack, buffer, BeaconRenderer.BEAM_LOCATION, partialTick,
-                1.0F, gameTime, 0, BEAM_HEIGHT, BEAM_COLOR_ACTIVE, 0.16F, 0.22F);
+                1.0F, gameTime, 0, BEAM_HEIGHT, BEAM_COLOR_ACTIVE, 0.14F, 0.20F);
+        poseStack.popPose();
     }
 
     @Override

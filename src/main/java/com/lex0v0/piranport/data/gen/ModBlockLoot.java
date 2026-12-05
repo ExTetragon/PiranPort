@@ -1,5 +1,6 @@
 package com.lex0v0.piranport.data.gen;
 
+import com.lex0v0.piranport.content.block.AdmiraltyBlock;
 import com.lex0v0.piranport.registry.ModBlocks;
 import com.lex0v0.piranport.registry.ModDataComponents;
 import com.lex0v0.piranport.registry.ModItems;
@@ -15,6 +16,7 @@ import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.storage.loot.LootPool;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.entries.LootItem;
@@ -85,7 +87,7 @@ public final class ModBlockLoot extends BlockLootSubProvider {
         add(ModBlocks.ABYSSAL_STEEL_DECK_SLAB.get(), this::createSlabItemTable);
         dropSelf(ModBlocks.HAZARD_STRIPE_BLOCK.get());
         dropSelf(ModBlocks.RUSTED_ABYSSAL_STEEL_DECK.get());
-        dropSelf(ModBlocks.ADMIRALTY.get());
+        add(ModBlocks.ADMIRALTY.get(), block -> createSinglePropConditionTable(block, AdmiraltyBlock.HALF, DoubleBlockHalf.LOWER));
         dropSelf(ModBlocks.HARBOR_SHOP.get());
         dropSelf(ModBlocks.HARBOR_CANTEEN.get());
         dropSelf(ModBlocks.ENGINEERING_BUREAU.get());

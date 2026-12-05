@@ -1,8 +1,12 @@
 {
   "variants": {
-    "facing=north": { "model": "piranport:block/admiralty" },
-    "facing=east":  { "model": "piranport:block/admiralty", "y": 90 },
-    "facing=south": { "model": "piranport:block/admiralty", "y": 180 },
-    "facing=west":  { "model": "piranport:block/admiralty", "y": 270 }
+    "facing=north,half=lower": { "model": "piranport:block/admiralty" },
+    "facing=east,half=lower":  { "model": "piranport:block/admiralty", "y": 90 },
+    "facing=south,half=lower": { "model": "piranport:block/admiralty", "y": 180 },
+    "facing=west,half=lower":  { "model": "piranport:block/admiralty", "y": 270 },
+    "facing=north,half=upper": { "model": "piranport:block/admiralty_upper" },
+    "facing=east,half=upper":  { "model": "piranport:block/admiralty_upper", "y": 90 },
+    "facing=south,half=upper": { "model": "piranport:block/admiralty_upper", "y": 180 },
+    "facing=west,half=upper":  { "model": "piranport:block/admiralty_upper", "y": 270 }
   }
 }

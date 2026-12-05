@@ -1,44 +1,762 @@
 {
   "parent": "minecraft:block/block",
   "textures": {
-    "all": "piranport:block/naval_target_buoy",
-    "particle": "piranport:block/naval_target_buoy"
+    "atlas": "piranport:block/naval_target_buoy",
+    "particle": "piranport:block/naval_target_buoy_particle"
   },
   "elements": [
     {
-      "from": [2, 0, 2],
-      "to": [14, 4, 14],
+      "name": "pontoon_body",
+      "from": [
+        2,
+        0,
+        2
+      ],
+      "to": [
+        14,
+        4,
+        14
+      ],
       "faces": {
-        "north": { "uv": [0, 12, 12, 16], "texture": "#all" },
-        "south": { "uv": [0, 12, 12, 16], "texture": "#all" },
-        "east":  { "uv": [0, 12, 12, 16], "texture": "#all" },
-        "west":  { "uv": [0, 12, 12, 16], "texture": "#all" },
-        "up":    { "uv": [2, 2, 14, 14], "texture": "#all" },
-        "down":  { "uv": [0, 12, 12, 16], "texture": "#all" }
+        "down": {
+          "uv": [
+            0.0,
+            0.0,
+            6.0,
+            6.0
+          ],
+          "texture": "#atlas",
+          "cullface": "down"
+        },
+        "up": {
+          "uv": [
+            0.0,
+            0.0,
+            6.0,
+            6.0
+          ],
+          "texture": "#atlas"
+        },
+        "north": {
+          "uv": [
+            0.0,
+            6.0,
+            6.0,
+            8.0
+          ],
+          "texture": "#atlas"
+        },
+        "south": {
+          "uv": [
+            0.0,
+            6.0,
+            6.0,
+            8.0
+          ],
+          "texture": "#atlas"
+        },
+        "west": {
+          "uv": [
+            0.0,
+            6.0,
+            6.0,
+            8.0
+          ],
+          "texture": "#atlas"
+        },
+        "east": {
+          "uv": [
+            0.0,
+            6.0,
+            6.0,
+            8.0
+          ],
+          "texture": "#atlas"
+        }
       }
     },
     {
-      "from": [4, 4, 4],
-      "to": [12, 10, 12],
+      "name": "fender_north",
+      "from": [
+        4,
+        1,
+        1
+      ],
+      "to": [
+        12,
+        3,
+        2
+      ],
       "faces": {
-        "north": { "uv": [4, 6, 12, 12], "texture": "#all" },
-        "south": { "uv": [4, 6, 12, 12], "texture": "#all" },
-        "east":  { "uv": [4, 6, 12, 12], "texture": "#all" },
-        "west":  { "uv": [4, 6, 12, 12], "texture": "#all" },
-        "up":    { "uv": [4, 4, 12, 12], "texture": "#all" },
-        "down":  { "uv": [4, 6, 12, 12], "texture": "#all" }
+        "down": {
+          "uv": [
+            6.0,
+            7.0,
+            10.0,
+            7.5
+          ],
+          "texture": "#atlas"
+        },
+        "up": {
+          "uv": [
+            6.0,
+            7.0,
+            10.0,
+            7.5
+          ],
+          "texture": "#atlas"
+        },
+        "north": {
+          "uv": [
+            6.0,
+            5.0,
+            10.0,
+            6.0
+          ],
+          "texture": "#atlas"
+        },
+        "west": {
+          "uv": [
+            6.0,
+            5.0,
+            6.5,
+            6.0
+          ],
+          "texture": "#atlas"
+        },
+        "east": {
+          "uv": [
+            9.5,
+            5.0,
+            10.0,
+            6.0
+          ],
+          "texture": "#atlas"
+        }
       }
     },
     {
-      "from": [5.5, 10, 5.5],
-      "to": [10.5, 14, 10.5],
+      "name": "fender_south",
+      "from": [
+        4,
+        1,
+        14
+      ],
+      "to": [
+        12,
+        3,
+        15
+      ],
       "faces": {
-        "north": { "uv": [5, 0, 11, 5], "texture": "#all" },
-        "south": { "uv": [5, 0, 11, 5], "texture": "#all" },
-        "east":  { "uv": [5, 0, 11, 5], "texture": "#all" },
-        "west":  { "uv": [5, 0, 11, 5], "texture": "#all" },
-        "up":    { "uv": [5, 0, 11, 5], "texture": "#all" },
-        "down":  { "uv": [5, 0, 11, 5], "texture": "#all" }
+        "down": {
+          "uv": [
+            6.0,
+            7.0,
+            10.0,
+            7.5
+          ],
+          "texture": "#atlas"
+        },
+        "up": {
+          "uv": [
+            6.0,
+            7.0,
+            10.0,
+            7.5
+          ],
+          "texture": "#atlas"
+        },
+        "south": {
+          "uv": [
+            6.0,
+            5.0,
+            10.0,
+            6.0
+          ],
+          "texture": "#atlas"
+        },
+        "west": {
+          "uv": [
+            6.0,
+            5.0,
+            6.5,
+            6.0
+          ],
+          "texture": "#atlas"
+        },
+        "east": {
+          "uv": [
+            9.5,
+            5.0,
+            10.0,
+            6.0
+          ],
+          "texture": "#atlas"
+        }
+      }
+    },
+    {
+      "name": "fender_west",
+      "from": [
+        1,
+        1,
+        4
+      ],
+      "to": [
+        2,
+        3,
+        12
+      ],
+      "faces": {
+        "down": {
+          "uv": [
+            10.0,
+            7.0,
+            10.5,
+            11.0
+          ],
+          "texture": "#atlas"
+        },
+        "up": {
+          "uv": [
+            10.0,
+            7.0,
+            10.5,
+            11.0
+          ],
+          "texture": "#atlas"
+        },
+        "west": {
+          "uv": [
+            6.0,
+            5.0,
+            10.0,
+            6.0
+          ],
+          "texture": "#atlas"
+        },
+        "north": {
+          "uv": [
+            6.0,
+            5.0,
+            6.5,
+            6.0
+          ],
+          "texture": "#atlas"
+        },
+        "south": {
+          "uv": [
+            9.5,
+            5.0,
+            10.0,
+            6.0
+          ],
+          "texture": "#atlas"
+        }
+      }
+    },
+    {
+      "name": "fender_east",
+      "from": [
+        14,
+        1,
+        4
+      ],
+      "to": [
+        15,
+        3,
+        12
+      ],
+      "faces": {
+        "down": {
+          "uv": [
+            10.0,
+            7.0,
+            10.5,
+            11.0
+          ],
+          "texture": "#atlas"
+        },
+        "up": {
+          "uv": [
+            10.0,
+            7.0,
+            10.5,
+            11.0
+          ],
+          "texture": "#atlas"
+        },
+        "east": {
+          "uv": [
+            6.0,
+            5.0,
+            10.0,
+            6.0
+          ],
+          "texture": "#atlas"
+        },
+        "north": {
+          "uv": [
+            6.0,
+            5.0,
+            6.5,
+            6.0
+          ],
+          "texture": "#atlas"
+        },
+        "south": {
+          "uv": [
+            9.5,
+            5.0,
+            10.0,
+            6.0
+          ],
+          "texture": "#atlas"
+        }
+      }
+    },
+    {
+      "name": "strut_nw",
+      "from": [
+        4,
+        4,
+        4
+      ],
+      "to": [
+        5,
+        11,
+        5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            13.0,
+            0.0,
+            13.5,
+            3.5
+          ],
+          "texture": "#atlas"
+        },
+        "south": {
+          "uv": [
+            13.0,
+            0.0,
+            13.5,
+            3.5
+          ],
+          "texture": "#atlas"
+        },
+        "west": {
+          "uv": [
+            13.0,
+            0.0,
+            13.5,
+            3.5
+          ],
+          "texture": "#atlas"
+        },
+        "east": {
+          "uv": [
+            13.0,
+            0.0,
+            13.5,
+            3.5
+          ],
+          "texture": "#atlas"
+        }
+      }
+    },
+    {
+      "name": "strut_ne",
+      "from": [
+        11,
+        4,
+        4
+      ],
+      "to": [
+        12,
+        11,
+        5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            13.0,
+            0.0,
+            13.5,
+            3.5
+          ],
+          "texture": "#atlas"
+        },
+        "south": {
+          "uv": [
+            13.0,
+            0.0,
+            13.5,
+            3.5
+          ],
+          "texture": "#atlas"
+        },
+        "west": {
+          "uv": [
+            13.0,
+            0.0,
+            13.5,
+            3.5
+          ],
+          "texture": "#atlas"
+        },
+        "east": {
+          "uv": [
+            13.0,
+            0.0,
+            13.5,
+            3.5
+          ],
+          "texture": "#atlas"
+        }
+      }
+    },
+    {
+      "name": "strut_sw",
+      "from": [
+        4,
+        4,
+        11
+      ],
+      "to": [
+        5,
+        11,
+        12
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            13.0,
+            0.0,
+            13.5,
+            3.5
+          ],
+          "texture": "#atlas"
+        },
+        "south": {
+          "uv": [
+            13.0,
+            0.0,
+            13.5,
+            3.5
+          ],
+          "texture": "#atlas"
+        },
+        "west": {
+          "uv": [
+            13.0,
+            0.0,
+            13.5,
+            3.5
+          ],
+          "texture": "#atlas"
+        },
+        "east": {
+          "uv": [
+            13.0,
+            0.0,
+            13.5,
+            3.5
+          ],
+          "texture": "#atlas"
+        }
+      }
+    },
+    {
+      "name": "strut_se",
+      "from": [
+        11,
+        4,
+        11
+      ],
+      "to": [
+        12,
+        11,
+        12
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            13.0,
+            0.0,
+            13.5,
+            3.5
+          ],
+          "texture": "#atlas"
+        },
+        "south": {
+          "uv": [
+            13.0,
+            0.0,
+            13.5,
+            3.5
+          ],
+          "texture": "#atlas"
+        },
+        "west": {
+          "uv": [
+            13.0,
+            0.0,
+            13.5,
+            3.5
+          ],
+          "texture": "#atlas"
+        },
+        "east": {
+          "uv": [
+            13.0,
+            0.0,
+            13.5,
+            3.5
+          ],
+          "texture": "#atlas"
+        }
+      }
+    },
+    {
+      "name": "lantern_core",
+      "from": [
+        5,
+        4,
+        5
+      ],
+      "to": [
+        11,
+        11,
+        11
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            10.0,
+            3.0,
+            13.0,
+            6.5
+          ],
+          "texture": "#atlas"
+        },
+        "south": {
+          "uv": [
+            10.0,
+            3.0,
+            13.0,
+            6.5
+          ],
+          "texture": "#atlas"
+        },
+        "west": {
+          "uv": [
+            10.0,
+            3.0,
+            13.0,
+            6.5
+          ],
+          "texture": "#atlas"
+        },
+        "east": {
+          "uv": [
+            10.0,
+            3.0,
+            13.0,
+            6.5
+          ],
+          "texture": "#atlas"
+        }
+      }
+    },
+    {
+      "name": "lantern_cap",
+      "from": [
+        4,
+        11,
+        4
+      ],
+      "to": [
+        12,
+        13,
+        12
+      ],
+      "faces": {
+        "down": {
+          "uv": [
+            6.0,
+            0.0,
+            10.0,
+            4.0
+          ],
+          "texture": "#atlas"
+        },
+        "up": {
+          "uv": [
+            6.0,
+            0.0,
+            10.0,
+            4.0
+          ],
+          "texture": "#atlas"
+        },
+        "north": {
+          "uv": [
+            6.0,
+            4.0,
+            10.0,
+            5.0
+          ],
+          "texture": "#atlas"
+        },
+        "south": {
+          "uv": [
+            6.0,
+            4.0,
+            10.0,
+            5.0
+          ],
+          "texture": "#atlas"
+        },
+        "west": {
+          "uv": [
+            6.0,
+            4.0,
+            10.0,
+            5.0
+          ],
+          "texture": "#atlas"
+        },
+        "east": {
+          "uv": [
+            6.0,
+            4.0,
+            10.0,
+            5.0
+          ],
+          "texture": "#atlas"
+        }
+      }
+    },
+    {
+      "name": "antenna_collar",
+      "from": [
+        6,
+        13,
+        6
+      ],
+      "to": [
+        10,
+        14,
+        10
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            10.0,
+            0.0,
+            12.0,
+            2.0
+          ],
+          "texture": "#atlas"
+        },
+        "north": {
+          "uv": [
+            10.0,
+            2.0,
+            12.0,
+            2.5
+          ],
+          "texture": "#atlas"
+        },
+        "south": {
+          "uv": [
+            10.0,
+            2.0,
+            12.0,
+            2.5
+          ],
+          "texture": "#atlas"
+        },
+        "west": {
+          "uv": [
+            10.0,
+            2.0,
+            12.0,
+            2.5
+          ],
+          "texture": "#atlas"
+        },
+        "east": {
+          "uv": [
+            10.0,
+            2.0,
+            12.0,
+            2.5
+          ],
+          "texture": "#atlas"
+        }
+      }
+    },
+    {
+      "name": "signal_mast",
+      "from": [
+        7,
+        14,
+        7
+      ],
+      "to": [
+        9,
+        16,
+        9
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            12.0,
+            0.0,
+            13.0,
+            1.0
+          ],
+          "texture": "#atlas"
+        },
+        "north": {
+          "uv": [
+            12.0,
+            1.0,
+            13.0,
+            2.0
+          ],
+          "texture": "#atlas"
+        },
+        "south": {
+          "uv": [
+            12.0,
+            1.0,
+            13.0,
+            2.0
+          ],
+          "texture": "#atlas"
+        },
+        "west": {
+          "uv": [
+            12.0,
+            1.0,
+            13.0,
+            2.0
+          ],
+          "texture": "#atlas"
+        },
+        "east": {
+          "uv": [
+            12.0,
+            1.0,
+            13.0,
+            2.0
+          ],
+          "texture": "#atlas"
+        }
       }
     }
   ]

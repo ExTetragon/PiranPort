@@ -317,8 +317,7 @@ public final class NpcTransactionService {
 
         Item item = BuiltInRegistries.ITEM.getOptional(dish.itemId()).orElse(Items.AIR);
         if (item == Items.AIR) return false;
-        if (!item.getDefaultInstance().has(net.minecraft.core.component.DataComponents.FOOD)
-                && !CanteenMath.ROYAL_NAVAL_SALTED_BEEF_ID.equals(dish.itemId())) {
+        if (!item.getDefaultInstance().has(net.minecraft.core.component.DataComponents.FOOD)) {
             return false;
         }
 

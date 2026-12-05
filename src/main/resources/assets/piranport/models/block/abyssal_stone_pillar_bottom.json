@@ -1,0 +1,36 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "end": "piranport:block/abyssal_stone_pillar_top",
+    "side": "piranport:block/abyssal_stone_pillar",
+    "shaft": "piranport:block/abyssal_stone_pillar_shaft",
+    "particle": "piranport:block/abyssal_stone_pillar"
+  },
+  "elements": [
+    {
+      "name": "base",
+      "from": [0, 0, 0],
+      "to": [16, 3, 16],
+      "faces": {
+        "down": { "uv": [0, 0, 16, 16], "texture": "#end", "cullface": "down" },
+        "up": { "uv": [0, 0, 16, 16], "texture": "#end" },
+        "north": { "uv": [0, 13, 16, 16], "texture": "#side", "cullface": "north" },
+        "south": { "uv": [0, 13, 16, 16], "texture": "#side", "cullface": "south" },
+        "west": { "uv": [0, 13, 16, 16], "texture": "#side", "cullface": "west" },
+        "east": { "uv": [0, 13, 16, 16], "texture": "#side", "cullface": "east" }
+      }
+    },
+    {
+      "name": "shaft",
+      "from": [1, 3, 1],
+      "to": [15, 16, 15],
+      "faces": {
+        "up": { "uv": [1, 1, 15, 15], "texture": "#end", "cullface": "up" },
+        "north": { "uv": [1, 0, 15, 13], "texture": "#shaft" },
+        "south": { "uv": [1, 0, 15, 13], "texture": "#shaft" },
+        "west": { "uv": [1, 0, 15, 13], "texture": "#shaft" },
+        "east": { "uv": [1, 0, 15, 13], "texture": "#shaft" }
+      }
+    }
+  ]
+}

@@ -684,10 +684,10 @@ public final class CampaignSiteTracker {
         return true;
     }
 
-    // 优先贴合浮标周边实际水面高度（兼容自然浮标塔、高海拔人造海与超平坦测试世界），找不到水则回退维度默认海平面。
+    // 优先贴合共鸣核心周边实际水面高度（兼容离地悬空浮台、高海拔人造海与超平坦测试世界），找不到水则回退维度默认海平面。
     private static int resolveEffectiveSeaLevel(ServerLevel sl, BlockPos buoyPos) {
         int[][] dirs = {{3, 0}, {-3, 0}, {0, 3}, {0, -3}, {5, 0}, {-5, 0}};
-        for (int dy = -1; dy >= -4; dy--) {
+        for (int dy = -1; dy >= -5; dy--) {
             int y = buoyPos.getY() + dy;
             for (int[] d : dirs) {
                 BlockPos probe = new BlockPos(buoyPos.getX() + d[0], y, buoyPos.getZ() + d[1]);

@@ -1,5 +1,6 @@
 package com.lex0v0.piranport.client.render.blockentity;
 
+import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.client.ClientConfig;
 import com.lex0v0.piranport.content.block.CampaignCommandBuoyBlock;
 import com.lex0v0.piranport.content.blockentity.CampaignCommandBuoyBlockEntity;
@@ -15,12 +16,13 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
-// 海上指挥浮标光柱与面向相机悬浮标签渲染器：待命渲染主题色光柱+科目状态字，开战渲染 128 格主柱与 4 方位 72 格境界光柱。
+// 海域共鸣核心渲染器：星辉式悬空旋转多面棱晶（常驻可见）+ 按客户端配置绘制冲天光柱、72 格境界光柱与近距悬浮科目标签。
 public final class CampaignCommandBuoyBlockEntityRenderer implements BlockEntityRenderer<CampaignCommandBuoyBlockEntity> {
     private static final double LABEL_MAX_DISTANCE_SQR = 56.0 * 56.0;
     private static final int IDLE_BEAM_HEIGHT = 36;
@@ -28,6 +30,15 @@ public final class CampaignCommandBuoyBlockEntityRenderer implements BlockEntity
     private static final int BOUNDARY_BEAM_HEIGHT = 48;
     private static final int COOLDOWN_BEAM_HEIGHT = 6;
     private static final int LABEL_BG_COLOR = 0xB0081628;
+
+    private static final ResourceLocation TEX_IDLE = ResourceLocation.fromNamespaceAndPath(
+            PiranPort.MODID, "textures/block/campaign_command_buoy_idle.png");
+    private static final ResourceLocation TEX_ACTIVE = ResourceLocation.fromNamespaceAndPath(
+            PiranPort.MODID, "textures/block/campaign_command_buoy_active.png");
+    private static final ResourceLocation TEX_OMINOUS = ResourceLocation.fromNamespaceAndPath(
+            PiranPort.MODID, "textures/block/campaign_command_buoy_active_ominous.png");
+    private static final ResourceLocation TEX_COOLDOWN = ResourceLocation.fromNamespaceAndPath(
+            PiranPort.MODID, "textures/block/campaign_command_buoy_cooldown.png");
 
     private final Font font;
 
@@ -38,26 +49,43 @@ public final class CampaignCommandBuoyBlockEntityRenderer implements BlockEntity
     @Override
     public void render(CampaignCommandBuoyBlockEntity be, float partialTick, PoseStack poseStack,
                        MultiBufferSource buffer, int packedLight, int packedOverlay) {
-        if (!ClientConfig.SHOW_TARGET_BEACON_VISUALS.get()) {
-            return;
-        }
         long gameTime = be.getLevel() != null ? be.getLevel().getGameTime() : 0L;
+        float timeTicks = (float) (gameTime % 24000L) + partialTick;
         CampaignPhase effectivePhase = be.phase();
         if (effectivePhase == CampaignPhase.COOLDOWN && gameTime >= be.cooldownUntilGameTime()) {
             effectivePhase = CampaignPhase.IDLE;
         }
         boolean victoryHighlight = gameTime < be.lastVictoryHighlightUntil();
+        BlockPos pos = be.getBlockPos();
+        float phaseOffset = ((pos.getX() * 31 + pos.getZ() * 17) & 63) * 0.1F;
 
-        // 1. 中心垂直光柱
+        // 0. 始终渲染星辉式悬空多面棱晶本体（不受光柱/标签开关影响）
+        ResourceLocation crystalTex = switch (effectivePhase) {
+            case ACTIVE -> TEX_ACTIVE;
+            case ACTIVE_OMINOUS -> TEX_OMINOUS;
+            case COOLDOWN -> TEX_COOLDOWN;
+            case IDLE -> TEX_IDLE;
+        };
+        FloatingCrystalRenderer.CrystalStyle style = buildStyle(effectivePhase, victoryHighlight, timeTicks, be.displayThemeColor());
+        FloatingCrystalRenderer.renderFloatingCrystal(poseStack, buffer, crystalTex, timeTicks, phaseOffset, style);
+
+        if (!ClientConfig.SHOW_TARGET_BEACON_VISUALS.get()) {
+            return;
+        }
+
+        // 1. 中心垂直光柱（从晶心 y=0.5 处自然射出，避免与悬空水晶断层）
         if (effectivePhase == CampaignPhase.ACTIVE || effectivePhase == CampaignPhase.ACTIVE_OMINOUS) {
             int activeColor = effectivePhase == CampaignPhase.ACTIVE_OMINOUS
-                    ? pulseOminousColor(gameTime + partialTick)
+                    ? pulseOminousColor(timeTicks)
                     : 0xFFFF3A4A;
-            float inner = effectivePhase == CampaignPhase.ACTIVE_OMINOUS ? 0.20F : 0.18F;
-            float outer = effectivePhase == CampaignPhase.ACTIVE_OMINOUS ? 0.28F : 0.25F;
+            float inner = effectivePhase == CampaignPhase.ACTIVE_OMINOUS ? 0.18F : 0.16F;
+            float outer = effectivePhase == CampaignPhase.ACTIVE_OMINOUS ? 0.25F : 0.22F;
+            poseStack.pushPose();
+            poseStack.translate(0.0, 0.5, 0.0);
             BeaconRenderer.renderBeaconBeam(
                     poseStack, buffer, BeaconRenderer.BEAM_LOCATION, partialTick,
-                    1.0F, gameTime, 1, ACTIVE_BEAM_HEIGHT, activeColor, inner, outer);
+                    1.0F, gameTime, 0, ACTIVE_BEAM_HEIGHT, activeColor, inner, outer);
+            poseStack.popPose();
 
             // 4 方位 72 格边界预警光柱（纯客户端渲染，零世界方块改写）。
             int boundaryColor = effectivePhase == CampaignPhase.ACTIVE_OMINOUS ? 0xC0C850FF : 0xB0FF5566;
@@ -65,7 +93,7 @@ public final class CampaignCommandBuoyBlockEntityRenderer implements BlockEntity
             int[][] offsets = {{r, 0}, {-r, 0}, {0, r}, {0, -r}};
             for (int[] off : offsets) {
                 poseStack.pushPose();
-                poseStack.translate(off[0], -1.0, off[1]);
+                poseStack.translate(off[0], -2.0, off[1]);
                 BeaconRenderer.renderBeaconBeam(
                         poseStack, buffer, BeaconRenderer.BEAM_LOCATION, partialTick,
                         1.0F, gameTime, 0, BOUNDARY_BEAM_HEIGHT, boundaryColor, 0.10F, 0.15F);
@@ -74,22 +102,27 @@ public final class CampaignCommandBuoyBlockEntityRenderer implements BlockEntity
         } else if (effectivePhase == CampaignPhase.COOLDOWN) {
             int color = victoryHighlight ? 0xFFFFD84A : 0xFF4A6680;
             int height = victoryHighlight ? 28 : COOLDOWN_BEAM_HEIGHT;
+            poseStack.pushPose();
+            poseStack.translate(0.0, 0.5, 0.0);
             BeaconRenderer.renderBeaconBeam(
                     poseStack, buffer, BeaconRenderer.BEAM_LOCATION, partialTick,
-                    1.0F, gameTime, 1, height, color, 0.09F, 0.13F);
+                    1.0F, gameTime, 0, height, color, 0.08F, 0.12F);
+            poseStack.popPose();
         } else {
             int color = victoryHighlight ? 0xFFFFD84A : (0xFF000000 | (be.displayThemeColor() & 0xFFFFFF));
+            poseStack.pushPose();
+            poseStack.translate(0.0, 0.5, 0.0);
             BeaconRenderer.renderBeaconBeam(
                     poseStack, buffer, BeaconRenderer.BEAM_LOCATION, partialTick,
-                    1.0F, gameTime, 1, IDLE_BEAM_HEIGHT, color, 0.12F, 0.17F);
+                    1.0F, gameTime, 0, IDLE_BEAM_HEIGHT, color, 0.10F, 0.15F);
+            poseStack.popPose();
         }
 
-        // 2. 近距面向相机两行悬浮科目/状态文字标签（<= 56 格可见，无需玩家死记光柱颜色）。
+        // 2. 近距面向相机两行悬浮科目/状态文字标签（<= 56 格可见，紧贴悬空晶尖上方）。
         Minecraft mc = Minecraft.getInstance();
         if (mc.gameRenderer == null) return;
         Vec3 camPos = mc.gameRenderer.getMainCamera().getPosition();
-        BlockPos pos = be.getBlockPos();
-        if (camPos.distanceToSqr(pos.getX() + 0.5, pos.getY() + 2.6, pos.getZ() + 0.5) > LABEL_MAX_DISTANCE_SQR) {
+        if (camPos.distanceToSqr(pos.getX() + 0.5, pos.getY() + 1.85, pos.getZ() + 0.5) > LABEL_MAX_DISTANCE_SQR) {
             return;
         }
 
@@ -123,7 +156,7 @@ public final class CampaignCommandBuoyBlockEntityRenderer implements BlockEntity
     private void renderFloatingLabel(PoseStack poseStack, MultiBufferSource buffer, Minecraft mc,
                                      Component line1, int color1, Component line2, int color2) {
         poseStack.pushPose();
-        poseStack.translate(0.5, 2.65, 0.5);
+        poseStack.translate(0.5, 1.85, 0.5);
         poseStack.mulPose(mc.getEntityRenderDispatcher().cameraOrientation());
         float scale = 0.028F;
         poseStack.scale(scale, -scale, scale);
@@ -136,6 +169,31 @@ public final class CampaignCommandBuoyBlockEntityRenderer implements BlockEntity
         font.drawInBatch(line2, w2, 1.0F, color2, false, mat, buffer,
                 Font.DisplayMode.NORMAL, LABEL_BG_COLOR, LightTexture.FULL_BRIGHT);
         poseStack.popPose();
+    }
+
+    private static FloatingCrystalRenderer.CrystalStyle buildStyle(
+            CampaignPhase phase, boolean victoryHighlight, float timeTicks, int themeRgb) {
+        return switch (phase) {
+            case ACTIVE -> new FloatingCrystalRenderer.CrystalStyle(
+                    0.54F, 0.22F, 0.24F, 0.095F, 2.15F, 0.43F, 1, 2, 0.45F,
+                    0xD0FFFFFF, 0xFFFFD8D0, 0xFFFF5A64);
+            case ACTIVE_OMINOUS -> {
+                int pulse = pulseOminousColor(timeTicks);
+                yield new FloatingCrystalRenderer.CrystalStyle(
+                        0.56F, 0.23F, 0.25F, 0.105F, 2.75F, 0.45F, 1, 2, 0.47F,
+                        0xD4FFFFFF, 0xFFFFF0B8, pulse);
+            }
+            case COOLDOWN -> new FloatingCrystalRenderer.CrystalStyle(
+                    0.50F, 0.20F, 0.22F, 0.055F, 0.55F, 0.39F, 1, 2, 0.41F,
+                    0xC8FFFFFF, victoryHighlight ? 0xFFFFE88A : 0xFF9AC0D4,
+                    victoryHighlight ? 0xFFFFD84A : 0xFF6B92A8);
+            case IDLE -> {
+                int ring = victoryHighlight ? 0xFFFFD84A : (0xFF000000 | (themeRgb & 0xFFFFFF));
+                yield new FloatingCrystalRenderer.CrystalStyle(
+                        0.54F, 0.22F, 0.24F, 0.085F, 0.95F, 0.42F, 1, 2, 0.44F,
+                        0xD0FFFFFF, victoryHighlight ? 0xFFFFF0A8 : 0xFFDCF8FF, ring);
+            }
+        };
     }
 
     private static int pulseOminousColor(float ticks) {

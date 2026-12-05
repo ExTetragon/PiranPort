@@ -4,21 +4,26 @@ import com.lex0v0.piranport.content.blockentity.HarborAcademyBlockEntity;
 import com.lex0v0.piranport.domain.npc.HarborFacilityType;
 import com.lex0v0.piranport.registry.ModBlockEntities;
 import com.mojang.serialization.MapCodec;
+import java.util.Map;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
-// 港区学院方块（0.3.8）：教官「胜利号」唯一驻守锚点，承载单核 0–200 熟练度与 10 门核心战术研修。
+// 港区学院方块：教官「胜利号」唯一驻守锚点（1:1 深海军蓝暖木阶梯讲台 + 单轴 22.5° 倾斜海战战术沙盘）。
 public final class HarborAcademyBlock extends AbstractPortNpcAnchorBlock {
     public static final MapCodec<HarborAcademyBlock> CODEC = simpleCodec(HarborAcademyBlock::new);
-    private static final VoxelShape SHAPE = Block.box(0.0D, 0.0D, 0.0D, 16.0D, 15.0D, 16.0D);
+    private static final Map<Direction, VoxelShape> SHAPES = Shapes4Way.buildHorizontalCache(Shapes.or(
+            Shapes4Way.boxPx(1, 0, 2, 15, 11, 15),   // 阶梯式讲台底座与黄铜锚徽
+            Shapes4Way.boxPx(1, 11, 3, 15, 15, 14)   // 22.5° 倾斜海战战术沙盘与书册
+    ));
 
     public HarborAcademyBlock(Properties properties) {
         super(properties);
@@ -35,8 +40,8 @@ public final class HarborAcademyBlock extends AbstractPortNpcAnchorBlock {
     }
 
     @Override
-    protected VoxelShape anchorShape() {
-        return SHAPE;
+    protected VoxelShape anchorShape(BlockState state) {
+        return SHAPES.getOrDefault(state.getValue(FACING), SHAPES.get(Direction.NORTH));
     }
 
     @Override

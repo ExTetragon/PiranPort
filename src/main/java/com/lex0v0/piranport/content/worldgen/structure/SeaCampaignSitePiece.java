@@ -1,6 +1,7 @@
 package com.lex0v0.piranport.content.worldgen.structure;
 
 import com.lex0v0.piranport.content.blockentity.CampaignCommandBuoyBlockEntity;
+import com.lex0v0.piranport.domain.decisive.DecisiveClusterMath;
 import com.lex0v0.piranport.registry.ModBlocks;
 import com.lex0v0.piranport.registry.ModStructurePieceTypes;
 import net.minecraft.core.BlockPos;
@@ -20,8 +21,9 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
 
-// 极简 5x5 海上指挥浮标塔结构片：吃水 3 格自然半潜漂浮、总高 7 格、顶部中心安置指挥浮标核心方块且四周留空。
+// 极简 5x5 海域共鸣核心浮台结构片：吃水 3 格自然半潜漂浮、总高 7 格，中心雕纹聚能座上方留空 1 格悬空安置海域共鸣核心。
 public final class SeaCampaignSitePiece extends StructurePiece {
+    public static final int CORE_HOVER_GAP = DecisiveClusterMath.SEA_CAMPAIGN_CORE_HOVER_GAP;
     private final BlockPos centerBase;
     private final ResourceLocation campaignId;
 
@@ -54,9 +56,9 @@ public final class SeaCampaignSitePiece extends StructurePiece {
         BlockState hull = ModBlocks.ABYSSAL_HULL_PLATE.get().defaultBlockState();
         BlockState deck = ModBlocks.ABYSSAL_STEEL_DECK.get().defaultBlockState();
         BlockState hazard = ModBlocks.HAZARD_STRIPE_BLOCK.get().defaultBlockState();
-        BlockState grate = ModBlocks.ABYSSAL_STEEL_GRATE.get().defaultBlockState();
         BlockState deckSlab = ModBlocks.ABYSSAL_STEEL_DECK_SLAB.get().defaultBlockState()
                 .setValue(SlabBlock.TYPE, SlabType.BOTTOM);
+        BlockState chiseled = ModBlocks.CHISELED_ABYSSAL_STONE.get().defaultBlockState();
         BlockState glow = ModBlocks.ABYSSAL_GLOW_STONE.get().defaultBlockState();
         BlockState bars = Blocks.IRON_BARS.defaultBlockState();
         BlockState air = Blocks.AIR.defaultBlockState();
@@ -96,7 +98,7 @@ public final class SeaCampaignSitePiece extends StructurePiece {
                 if (Math.abs(dx) == 2 && Math.abs(dz) == 2) continue;
                 int y = baseY + 3;
                 if (Math.abs(dx) <= 1 && Math.abs(dz) <= 1) {
-                    setIfInside(level, box, cx + dx, y, cz + dz, (dx == 0 && dz == 0) ? hull : deck);
+                    setIfInside(level, box, cx + dx, y, cz + dz, (dx == 0 && dz == 0) ? chiseled : deck);
                 } else if (dx == 0 || dz == 0) {
                     setIfInside(level, box, cx + dx, y, cz + dz, glow);
                 } else {
@@ -105,19 +107,11 @@ public final class SeaCampaignSitePiece extends StructurePiece {
             }
         }
 
-        // Layer 4 (seaLevel + 1): 中心指挥浮标核心方块 + 四斜角格栅天线基座。
+        // Layer 4 (seaLevel + 1): 中心留出 1 格悬空净空，四斜角立低矮护角杆不遮挡水晶。
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
                 int y = baseY + 4;
-                if (dx == 0 && dz == 0) {
-                    BlockPos buoyPos = new BlockPos(cx, y, cz);
-                    if (box.isInside(buoyPos)) {
-                        level.setBlock(buoyPos, ModBlocks.CAMPAIGN_COMMAND_BUOY.get().defaultBlockState(), Block.UPDATE_CLIENTS);
-                        if (level.getBlockEntity(buoyPos) instanceof CampaignCommandBuoyBlockEntity be) {
-                            be.setCampaignId(campaignId);
-                        }
-                    }
-                } else if (Math.abs(dx) == 1 && Math.abs(dz) == 1) {
+                if (Math.abs(dx) == 1 && Math.abs(dz) == 1) {
                     setIfInside(level, box, cx + dx, y, cz + dz, bars);
                 } else {
                     setIfInside(level, box, cx + dx, y, cz + dz, air);
@@ -125,12 +119,20 @@ public final class SeaCampaignSitePiece extends StructurePiece {
             }
         }
 
-        // Layer 5–6 (seaLevel + 2..3): 对角双天线柱，正中留空供光柱与标签穿出。
-        setIfInside(level, box, cx - 1, baseY + 5, cz - 1, bars);
-        setIfInside(level, box, cx + 1, baseY + 5, cz + 1, bars);
-        setIfInside(level, box, cx - 1, baseY + 6, cz - 1, grate);
-        setIfInside(level, box, cx, baseY + 5, cz, air);
-        setIfInside(level, box, cx, baseY + 6, cz, air);
+        // Layer 5 (seaLevel + 2，离地净空 1 格): 凌空安置海域共鸣核心，四周与顶格完全净空。
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                setIfInside(level, box, cx + dx, baseY + 5, cz + dz, air);
+                setIfInside(level, box, cx + dx, baseY + 6, cz + dz, air);
+            }
+        }
+        BlockPos buoyPos = new BlockPos(cx, baseY + 4 + CORE_HOVER_GAP, cz);
+        if (box.isInside(buoyPos)) {
+            level.setBlock(buoyPos, ModBlocks.CAMPAIGN_COMMAND_BUOY.get().defaultBlockState(), Block.UPDATE_CLIENTS);
+            if (level.getBlockEntity(buoyPos) instanceof CampaignCommandBuoyBlockEntity be) {
+                be.setCampaignId(campaignId);
+            }
+        }
     }
 
     private static void setIfInside(WorldGenLevel level, BoundingBox box, int x, int y, int z, BlockState state) {

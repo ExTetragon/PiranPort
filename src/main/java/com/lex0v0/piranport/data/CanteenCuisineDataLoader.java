@@ -68,8 +68,7 @@ public final class CanteenCuisineDataLoader extends SimpleJsonResourceReloadList
                             ModLog.warn(ModLog.Event.DATA_CATALOG, "Skipping unknown dish item {} in {}", itemId, fileId);
                             continue;
                         }
-                        if (!item.getDefaultInstance().has(DataComponents.FOOD)
-                                && !CanteenMath.ROYAL_NAVAL_SALTED_BEEF_ID.equals(itemId)) {
+                        if (!item.getDefaultInstance().has(DataComponents.FOOD)) {
                             ModLog.warn(ModLog.Event.DATA_CATALOG, "Rejecting non-food dish {} in {}", itemId, fileId);
                             continue;
                         }

@@ -1,33 +1,276 @@
 {
   "parent": "minecraft:block/block",
   "textures": {
-    "particle": "piranport:block/harbor_academy_front",
-    "front": "piranport:block/harbor_academy_front",
-    "side": "piranport:block/harbor_academy_side",
-    "top": "piranport:block/harbor_academy_top"
+    "atlas": "piranport:block/harbor_academy_atlas",
+    "particle": "piranport:block/harbor_academy_particle"
   },
   "elements": [
     {
-      "from": [1, 0, 1],
-      "to": [15, 11, 15],
+      "name": "lectern_base",
+      "from": [
+        1,
+        0,
+        2
+      ],
+      "to": [
+        15,
+        3,
+        15
+      ],
       "faces": {
-        "north": { "texture": "#front" },
-        "east": { "texture": "#side" },
-        "south": { "texture": "#side" },
-        "west": { "texture": "#side" },
-        "down": { "texture": "#side", "cullface": "down" }
+        "down": {
+          "uv": [
+            4.0,
+            0.0,
+            7.5,
+            3.25
+          ],
+          "texture": "#atlas",
+          "cullface": "down"
+        },
+        "up": {
+          "uv": [
+            4.0,
+            0.0,
+            7.5,
+            3.25
+          ],
+          "texture": "#atlas"
+        },
+        "north": {
+          "uv": [
+            4.0,
+            3.25,
+            7.5,
+            4.0
+          ],
+          "texture": "#atlas"
+        },
+        "south": {
+          "uv": [
+            4.0,
+            3.25,
+            7.5,
+            4.0
+          ],
+          "texture": "#atlas"
+        },
+        "west": {
+          "uv": [
+            4.0,
+            4.0,
+            7.25,
+            4.75
+          ],
+          "texture": "#atlas"
+        },
+        "east": {
+          "uv": [
+            4.0,
+            4.0,
+            7.25,
+            4.75
+          ],
+          "texture": "#atlas"
+        }
       }
     },
     {
-      "from": [0, 11, 0],
-      "to": [16, 15, 16],
+      "name": "lectern_column",
+      "from": [
+        2,
+        3,
+        3
+      ],
+      "to": [
+        14,
+        10,
+        14
+      ],
       "faces": {
-        "north": { "texture": "#front" },
-        "east": { "texture": "#side" },
-        "south": { "texture": "#side" },
-        "west": { "texture": "#side" },
-        "up": { "texture": "#top" },
-        "down": { "texture": "#side" }
+        "north": {
+          "uv": [
+            8.0,
+            0.0,
+            11.0,
+            1.75
+          ],
+          "texture": "#atlas"
+        },
+        "south": {
+          "uv": [
+            8.0,
+            2.0,
+            11.0,
+            3.75
+          ],
+          "texture": "#atlas"
+        },
+        "west": {
+          "uv": [
+            11.0,
+            0.0,
+            13.75,
+            1.75
+          ],
+          "texture": "#atlas"
+        },
+        "east": {
+          "uv": [
+            11.0,
+            0.0,
+            13.75,
+            1.75
+          ],
+          "texture": "#atlas"
+        }
+      }
+    },
+    {
+      "name": "lectern_ledge",
+      "from": [
+        2,
+        10,
+        2
+      ],
+      "to": [
+        14,
+        12,
+        15
+      ],
+      "faces": {
+        "down": {
+          "uv": [
+            4.0,
+            5.0,
+            7.0,
+            8.25
+          ],
+          "texture": "#atlas"
+        },
+        "up": {
+          "uv": [
+            4.0,
+            5.0,
+            7.0,
+            8.25
+          ],
+          "texture": "#atlas"
+        },
+        "north": {
+          "uv": [
+            11.0,
+            2.0,
+            14.0,
+            2.5
+          ],
+          "texture": "#atlas"
+        },
+        "south": {
+          "uv": [
+            11.0,
+            2.0,
+            14.0,
+            2.5
+          ],
+          "texture": "#atlas"
+        },
+        "west": {
+          "uv": [
+            11.0,
+            2.5,
+            14.25,
+            3.0
+          ],
+          "texture": "#atlas"
+        },
+        "east": {
+          "uv": [
+            11.0,
+            2.5,
+            14.25,
+            3.0
+          ],
+          "texture": "#atlas"
+        }
+      }
+    },
+    {
+      "name": "tactical_sand_table",
+      "from": [
+        1,
+        12,
+        3
+      ],
+      "to": [
+        15,
+        14,
+        14
+      ],
+      "rotation": {
+        "origin": [
+          8,
+          12,
+          8
+        ],
+        "axis": "x",
+        "angle": -22.5
+      },
+      "faces": {
+        "down": {
+          "uv": [
+            0.0,
+            4.0,
+            3.5,
+            6.75
+          ],
+          "texture": "#atlas"
+        },
+        "up": {
+          "uv": [
+            0.0,
+            0.0,
+            3.5,
+            2.75
+          ],
+          "texture": "#atlas"
+        },
+        "north": {
+          "uv": [
+            0.0,
+            2.75,
+            3.5,
+            3.25
+          ],
+          "texture": "#atlas"
+        },
+        "south": {
+          "uv": [
+            0.0,
+            2.75,
+            3.5,
+            3.25
+          ],
+          "texture": "#atlas"
+        },
+        "west": {
+          "uv": [
+            0.0,
+            3.25,
+            2.75,
+            3.75
+          ],
+          "texture": "#atlas"
+        },
+        "east": {
+          "uv": [
+            0.0,
+            3.25,
+            2.75,
+            3.75
+          ],
+          "texture": "#atlas"
+        }
       }
     }
   ]

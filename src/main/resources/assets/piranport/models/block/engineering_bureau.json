@@ -1,33 +1,545 @@
 {
   "parent": "minecraft:block/block",
   "textures": {
-    "particle": "piranport:block/engineering_bureau_front",
-    "front": "piranport:block/engineering_bureau_front",
-    "side": "piranport:block/engineering_bureau_side",
-    "top": "piranport:block/engineering_bureau_top"
+    "atlas": "piranport:block/engineering_bureau_atlas",
+    "particle": "piranport:block/engineering_bureau_particle"
   },
   "elements": [
     {
-      "from": [1, 0, 1],
-      "to": [15, 11, 15],
+      "name": "leg_left",
+      "from": [
+        1,
+        0,
+        2
+      ],
+      "to": [
+        3,
+        9,
+        15
+      ],
       "faces": {
-        "north": { "texture": "#front" },
-        "east": { "texture": "#side" },
-        "south": { "texture": "#side" },
-        "west": { "texture": "#side" },
-        "down": { "texture": "#side", "cullface": "down" }
+        "down": {
+          "uv": [
+            4.5,
+            2.25,
+            5.0,
+            5.5
+          ],
+          "texture": "#atlas",
+          "cullface": "down"
+        },
+        "north": {
+          "uv": [
+            4.0,
+            0.0,
+            4.5,
+            2.25
+          ],
+          "texture": "#atlas"
+        },
+        "south": {
+          "uv": [
+            4.0,
+            0.0,
+            4.5,
+            2.25
+          ],
+          "texture": "#atlas"
+        },
+        "west": {
+          "uv": [
+            4.5,
+            0.0,
+            7.75,
+            2.25
+          ],
+          "texture": "#atlas"
+        },
+        "east": {
+          "uv": [
+            4.5,
+            0.0,
+            7.75,
+            2.25
+          ],
+          "texture": "#atlas"
+        }
       }
     },
     {
-      "from": [0, 11, 0],
-      "to": [16, 15, 16],
+      "name": "leg_right",
+      "from": [
+        13,
+        0,
+        2
+      ],
+      "to": [
+        15,
+        9,
+        15
+      ],
       "faces": {
-        "north": { "texture": "#front" },
-        "east": { "texture": "#side" },
-        "south": { "texture": "#side" },
-        "west": { "texture": "#side" },
-        "up": { "texture": "#top" },
-        "down": { "texture": "#side" }
+        "down": {
+          "uv": [
+            4.5,
+            2.25,
+            5.0,
+            5.5
+          ],
+          "texture": "#atlas",
+          "cullface": "down"
+        },
+        "north": {
+          "uv": [
+            4.0,
+            0.0,
+            4.5,
+            2.25
+          ],
+          "texture": "#atlas"
+        },
+        "south": {
+          "uv": [
+            4.0,
+            0.0,
+            4.5,
+            2.25
+          ],
+          "texture": "#atlas"
+        },
+        "west": {
+          "uv": [
+            4.5,
+            0.0,
+            7.75,
+            2.25
+          ],
+          "texture": "#atlas"
+        },
+        "east": {
+          "uv": [
+            4.5,
+            0.0,
+            7.75,
+            2.25
+          ],
+          "texture": "#atlas"
+        }
+      }
+    },
+    {
+      "name": "lower_shelf",
+      "from": [
+        3,
+        2,
+        4
+      ],
+      "to": [
+        13,
+        4,
+        14
+      ],
+      "faces": {
+        "down": {
+          "uv": [
+            5.0,
+            2.25,
+            7.5,
+            4.75
+          ],
+          "texture": "#atlas"
+        },
+        "up": {
+          "uv": [
+            5.0,
+            2.25,
+            7.5,
+            4.75
+          ],
+          "texture": "#atlas"
+        },
+        "north": {
+          "uv": [
+            5.0,
+            4.75,
+            7.5,
+            5.25
+          ],
+          "texture": "#atlas"
+        },
+        "south": {
+          "uv": [
+            5.0,
+            4.75,
+            7.5,
+            5.25
+          ],
+          "texture": "#atlas"
+        }
+      }
+    },
+    {
+      "name": "tool_box",
+      "from": [
+        4,
+        4,
+        5
+      ],
+      "to": [
+        9,
+        7,
+        10
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            12.0,
+            0.0,
+            13.25,
+            1.25
+          ],
+          "texture": "#atlas"
+        },
+        "north": {
+          "uv": [
+            12.0,
+            1.25,
+            13.25,
+            2.0
+          ],
+          "texture": "#atlas"
+        },
+        "south": {
+          "uv": [
+            12.0,
+            1.25,
+            13.25,
+            2.0
+          ],
+          "texture": "#atlas"
+        },
+        "west": {
+          "uv": [
+            12.0,
+            1.25,
+            13.25,
+            2.0
+          ],
+          "texture": "#atlas"
+        },
+        "east": {
+          "uv": [
+            12.0,
+            1.25,
+            13.25,
+            2.0
+          ],
+          "texture": "#atlas"
+        }
+      }
+    },
+    {
+      "name": "workbench_top",
+      "from": [
+        0,
+        9,
+        1
+      ],
+      "to": [
+        16,
+        12,
+        15
+      ],
+      "faces": {
+        "down": {
+          "uv": [
+            0.0,
+            5.5,
+            4.0,
+            9.0
+          ],
+          "texture": "#atlas"
+        },
+        "up": {
+          "uv": [
+            0.0,
+            0.0,
+            4.0,
+            3.5
+          ],
+          "texture": "#atlas"
+        },
+        "north": {
+          "uv": [
+            0.0,
+            3.5,
+            4.0,
+            4.25
+          ],
+          "texture": "#atlas"
+        },
+        "south": {
+          "uv": [
+            0.0,
+            3.5,
+            4.0,
+            4.25
+          ],
+          "texture": "#atlas"
+        },
+        "west": {
+          "uv": [
+            0.0,
+            4.25,
+            3.5,
+            5.0
+          ],
+          "texture": "#atlas",
+          "cullface": "west"
+        },
+        "east": {
+          "uv": [
+            0.0,
+            4.25,
+            3.5,
+            5.0
+          ],
+          "texture": "#atlas",
+          "cullface": "east"
+        }
+      }
+    },
+    {
+      "name": "mini_vise",
+      "from": [
+        2,
+        12,
+        2
+      ],
+      "to": [
+        5,
+        14,
+        5
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            13.5,
+            1.5,
+            14.25,
+            2.25
+          ],
+          "texture": "#atlas"
+        },
+        "north": {
+          "uv": [
+            13.5,
+            2.25,
+            14.25,
+            2.75
+          ],
+          "texture": "#atlas"
+        },
+        "south": {
+          "uv": [
+            13.5,
+            2.25,
+            14.25,
+            2.75
+          ],
+          "texture": "#atlas"
+        },
+        "west": {
+          "uv": [
+            13.5,
+            2.25,
+            14.25,
+            2.75
+          ],
+          "texture": "#atlas"
+        },
+        "east": {
+          "uv": [
+            13.5,
+            2.25,
+            14.25,
+            2.75
+          ],
+          "texture": "#atlas"
+        }
+      }
+    },
+    {
+      "name": "parts_tray",
+      "from": [
+        10,
+        12,
+        3
+      ],
+      "to": [
+        15,
+        13,
+        8
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            13.5,
+            0.0,
+            14.75,
+            1.25
+          ],
+          "texture": "#atlas"
+        },
+        "north": {
+          "uv": [
+            13.5,
+            1.25,
+            14.75,
+            1.5
+          ],
+          "texture": "#atlas"
+        },
+        "south": {
+          "uv": [
+            13.5,
+            1.25,
+            14.75,
+            1.5
+          ],
+          "texture": "#atlas"
+        },
+        "west": {
+          "uv": [
+            13.5,
+            1.25,
+            14.75,
+            1.5
+          ],
+          "texture": "#atlas"
+        },
+        "east": {
+          "uv": [
+            13.5,
+            1.25,
+            14.75,
+            1.5
+          ],
+          "texture": "#atlas"
+        }
+      }
+    },
+    {
+      "name": "tool_pegboard",
+      "from": [
+        1,
+        12,
+        13
+      ],
+      "to": [
+        15,
+        16,
+        15
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            8.0,
+            2.0,
+            11.5,
+            2.5
+          ],
+          "texture": "#atlas",
+          "cullface": "up"
+        },
+        "north": {
+          "uv": [
+            8.0,
+            0.0,
+            11.5,
+            1.0
+          ],
+          "texture": "#atlas"
+        },
+        "south": {
+          "uv": [
+            8.0,
+            1.0,
+            11.5,
+            2.0
+          ],
+          "texture": "#atlas"
+        },
+        "west": {
+          "uv": [
+            11.5,
+            0.0,
+            12.0,
+            1.0
+          ],
+          "texture": "#atlas"
+        },
+        "east": {
+          "uv": [
+            11.5,
+            0.0,
+            12.0,
+            1.0
+          ],
+          "texture": "#atlas"
+        }
+      }
+    },
+    {
+      "name": "gauge_post",
+      "from": [
+        12,
+        12,
+        11
+      ],
+      "to": [
+        14,
+        16,
+        13
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            15.0,
+            1.0,
+            15.5,
+            1.5
+          ],
+          "texture": "#atlas",
+          "cullface": "up"
+        },
+        "north": {
+          "uv": [
+            15.0,
+            0.0,
+            15.5,
+            1.0
+          ],
+          "texture": "#atlas"
+        },
+        "west": {
+          "uv": [
+            15.0,
+            0.0,
+            15.5,
+            1.0
+          ],
+          "texture": "#atlas"
+        },
+        "east": {
+          "uv": [
+            15.0,
+            0.0,
+            15.5,
+            1.0
+          ],
+          "texture": "#atlas"
+        }
       }
     }
   ]

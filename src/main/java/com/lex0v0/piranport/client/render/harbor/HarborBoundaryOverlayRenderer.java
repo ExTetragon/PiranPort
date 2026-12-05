@@ -51,10 +51,10 @@ public final class HarborBoundaryOverlayRenderer {
             // 外轮廓 25×25×25 青蓝线框（#55CCFF）
             LevelRenderer.renderLineBox(poseStack, lines, minX, minY, minZ, maxX, maxY, maxZ,
                     0.333F, 0.800F, 1.000F, 0.82F);
-            // 中心提督府底座高亮角标（浅金色）
+            // 中心 1×2 提督府本体高亮角标（浅金色）
             LevelRenderer.renderLineBox(poseStack, lines,
                     center.getX() - 0.02D, center.getY() - 0.02D, center.getZ() - 0.02D,
-                    center.getX() + 1.02D, center.getY() + 1.02D, center.getZ() + 1.02D,
+                    center.getX() + 1.02D, center.getY() + 2.02D, center.getZ() + 1.02D,
                     0.949F, 0.784F, 0.357F, 0.95F);
         } finally {
             poseStack.popPose();

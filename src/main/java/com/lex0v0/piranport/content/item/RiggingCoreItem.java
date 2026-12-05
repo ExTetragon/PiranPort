@@ -36,10 +36,12 @@ public final class RiggingCoreItem extends Item {
             return InteractionResult.PASS;
         }
         Level level = context.getLevel();
-        BlockPos pos = context.getClickedPos();
-        if (!(level.getBlockState(pos).getBlock() instanceof AdmiraltyBlock)) {
+        BlockPos clickedPos = context.getClickedPos();
+        var clickedState = level.getBlockState(clickedPos);
+        if (!(clickedState.getBlock() instanceof AdmiraltyBlock)) {
             return InteractionResult.PASS;
         }
+        BlockPos pos = AdmiraltyBlock.resolveAnchorPos(clickedState, clickedPos);
         if (!level.isClientSide && level instanceof ServerLevel sl && player instanceof ServerPlayer sp) {
             ItemStack stack = context.getItemInHand();
             var defOpt = RiggingCoreRules.definition(stack);

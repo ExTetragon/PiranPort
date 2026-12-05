@@ -13,6 +13,7 @@ public final class ClientConfig {
     public static final ModConfigSpec.BooleanValue AUTO_ROTATE_SHIPYARD_PREVIEW;
     public static final ModConfigSpec.BooleanValue ENABLE_SHIPGIRL_BODY_MODEL;
     public static final ModConfigSpec.BooleanValue HIDE_ARMOR_ON_SHIPGIRL_BODY;
+    public static final ModConfigSpec.BooleanValue ENABLE_CONNECTED_TEXTURES;
 
     public static final ModConfigSpec.BooleanValue SHOW_SONAR_UNDERWATER_CONTACTS;
     public static final ModConfigSpec.BooleanValue SONAR_CONTACTS_REQUIRE_FIRE_CONTROL;
@@ -66,6 +67,11 @@ public final class ClientConfig {
                         "Hide vanilla armor layers while displaying a 3D shipgirl body model to prevent clipping.")
                 .translation("piranport.configuration.hideArmorOnShipgirlBody")
                 .define("hideArmorOnShipgirlBody", true);
+        ENABLE_CONNECTED_TEXTURES = BUILDER
+                .comment("是否启用建筑方块原生连接材质（CTM，纯客户端渲染，零外部前置；关闭后即时回退单块独立贴图）",
+                        "Enable built-in client-side Connected Textures (CTM) for architectural blocks without external mods.")
+                .translation("piranport.configuration.enableConnectedTextures")
+                .define("enableConnectedTextures", true);
         BUILDER.pop();
 
         BUILDER.comment("客户端传感器感知呈现与水下声呐显示配置（仅影响客户端渲染，不影响服务端探测与装备损耗）",

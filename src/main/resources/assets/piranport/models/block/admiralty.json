@@ -1,33 +1,502 @@
 {
   "parent": "minecraft:block/block",
   "textures": {
-    "particle": "piranport:block/admiralty_front",
-    "front": "piranport:block/admiralty_front",
-    "side": "piranport:block/admiralty_side",
-    "top": "piranport:block/admiralty_top"
+    "atlas": "piranport:block/admiralty_atlas",
+    "particle": "piranport:block/admiralty_particle"
   },
   "elements": [
     {
-      "from": [1, 0, 1],
-      "to": [15, 11, 15],
+      "name": "orrery_base",
+      "from": [
+        1,
+        0,
+        1
+      ],
+      "to": [
+        15,
+        2,
+        15
+      ],
       "faces": {
-        "north": { "texture": "#front" },
-        "east": { "texture": "#side" },
-        "south": { "texture": "#side" },
-        "west": { "texture": "#side" },
-        "down": { "texture": "#side", "cullface": "down" }
+        "down": {
+          "uv": [
+            0.0,
+            0.0,
+            3.5,
+            3.5
+          ],
+          "texture": "#atlas",
+          "cullface": "down"
+        },
+        "up": {
+          "uv": [
+            0.0,
+            0.0,
+            3.5,
+            3.5
+          ],
+          "texture": "#atlas"
+        },
+        "north": {
+          "uv": [
+            0.0,
+            3.5,
+            3.5,
+            4.0
+          ],
+          "texture": "#atlas"
+        },
+        "south": {
+          "uv": [
+            0.0,
+            3.5,
+            3.5,
+            4.0
+          ],
+          "texture": "#atlas"
+        },
+        "west": {
+          "uv": [
+            0.0,
+            3.5,
+            3.5,
+            4.0
+          ],
+          "texture": "#atlas"
+        },
+        "east": {
+          "uv": [
+            0.0,
+            3.5,
+            3.5,
+            4.0
+          ],
+          "texture": "#atlas"
+        }
       }
     },
     {
-      "from": [0, 11, 0],
-      "to": [16, 15, 16],
+      "name": "orrery_step",
+      "from": [
+        3,
+        2,
+        3
+      ],
+      "to": [
+        13,
+        4,
+        13
+      ],
       "faces": {
-        "north": { "texture": "#front" },
-        "east": { "texture": "#side" },
-        "south": { "texture": "#side" },
-        "west": { "texture": "#side" },
-        "up": { "texture": "#top" },
-        "down": { "texture": "#side" }
+        "up": {
+          "uv": [
+            0.0,
+            4.0,
+            2.5,
+            6.5
+          ],
+          "texture": "#atlas"
+        },
+        "north": {
+          "uv": [
+            0.0,
+            6.5,
+            2.5,
+            7.0
+          ],
+          "texture": "#atlas"
+        },
+        "south": {
+          "uv": [
+            0.0,
+            6.5,
+            2.5,
+            7.0
+          ],
+          "texture": "#atlas"
+        },
+        "west": {
+          "uv": [
+            0.0,
+            6.5,
+            2.5,
+            7.0
+          ],
+          "texture": "#atlas"
+        },
+        "east": {
+          "uv": [
+            0.0,
+            6.5,
+            2.5,
+            7.0
+          ],
+          "texture": "#atlas"
+        }
+      }
+    },
+    {
+      "name": "orrery_pedestal",
+      "from": [
+        4,
+        4,
+        4
+      ],
+      "to": [
+        12,
+        13,
+        12
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            4.0,
+            0.0,
+            6.0,
+            2.25
+          ],
+          "texture": "#atlas"
+        },
+        "south": {
+          "uv": [
+            4.0,
+            0.0,
+            6.0,
+            2.25
+          ],
+          "texture": "#atlas"
+        },
+        "west": {
+          "uv": [
+            6.0,
+            0.0,
+            8.0,
+            2.25
+          ],
+          "texture": "#atlas"
+        },
+        "east": {
+          "uv": [
+            6.0,
+            0.0,
+            8.0,
+            2.25
+          ],
+          "texture": "#atlas"
+        }
+      }
+    },
+    {
+      "name": "cradle_deck",
+      "from": [
+        2,
+        13,
+        2
+      ],
+      "to": [
+        14,
+        15,
+        14
+      ],
+      "faces": {
+        "down": {
+          "uv": [
+            0.0,
+            10.0,
+            3.0,
+            13.0
+          ],
+          "texture": "#atlas"
+        },
+        "up": {
+          "uv": [
+            0.0,
+            7.0,
+            3.0,
+            10.0
+          ],
+          "texture": "#atlas"
+        },
+        "north": {
+          "uv": [
+            0.0,
+            13.0,
+            3.0,
+            13.5
+          ],
+          "texture": "#atlas"
+        },
+        "south": {
+          "uv": [
+            0.0,
+            13.0,
+            3.0,
+            13.5
+          ],
+          "texture": "#atlas"
+        },
+        "west": {
+          "uv": [
+            0.0,
+            13.0,
+            3.0,
+            13.5
+          ],
+          "texture": "#atlas"
+        },
+        "east": {
+          "uv": [
+            0.0,
+            13.0,
+            3.0,
+            13.5
+          ],
+          "texture": "#atlas"
+        }
+      }
+    },
+    {
+      "name": "claw_nw",
+      "from": [
+        3,
+        15,
+        3
+      ],
+      "to": [
+        5,
+        16,
+        5
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            4.0,
+            2.5,
+            4.5,
+            3.0
+          ],
+          "texture": "#atlas",
+          "cullface": "up"
+        },
+        "north": {
+          "uv": [
+            4.5,
+            2.5,
+            5.0,
+            2.75
+          ],
+          "texture": "#atlas"
+        },
+        "south": {
+          "uv": [
+            4.5,
+            2.5,
+            5.0,
+            2.75
+          ],
+          "texture": "#atlas"
+        },
+        "west": {
+          "uv": [
+            4.5,
+            2.5,
+            5.0,
+            2.75
+          ],
+          "texture": "#atlas"
+        },
+        "east": {
+          "uv": [
+            4.5,
+            2.5,
+            5.0,
+            2.75
+          ],
+          "texture": "#atlas"
+        }
+      }
+    },
+    {
+      "name": "claw_ne",
+      "from": [
+        11,
+        15,
+        3
+      ],
+      "to": [
+        13,
+        16,
+        5
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            4.0,
+            2.5,
+            4.5,
+            3.0
+          ],
+          "texture": "#atlas",
+          "cullface": "up"
+        },
+        "north": {
+          "uv": [
+            4.5,
+            2.5,
+            5.0,
+            2.75
+          ],
+          "texture": "#atlas"
+        },
+        "south": {
+          "uv": [
+            4.5,
+            2.5,
+            5.0,
+            2.75
+          ],
+          "texture": "#atlas"
+        },
+        "west": {
+          "uv": [
+            4.5,
+            2.5,
+            5.0,
+            2.75
+          ],
+          "texture": "#atlas"
+        },
+        "east": {
+          "uv": [
+            4.5,
+            2.5,
+            5.0,
+            2.75
+          ],
+          "texture": "#atlas"
+        }
+      }
+    },
+    {
+      "name": "claw_sw",
+      "from": [
+        3,
+        15,
+        11
+      ],
+      "to": [
+        5,
+        16,
+        13
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            4.0,
+            2.5,
+            4.5,
+            3.0
+          ],
+          "texture": "#atlas",
+          "cullface": "up"
+        },
+        "north": {
+          "uv": [
+            4.5,
+            2.5,
+            5.0,
+            2.75
+          ],
+          "texture": "#atlas"
+        },
+        "south": {
+          "uv": [
+            4.5,
+            2.5,
+            5.0,
+            2.75
+          ],
+          "texture": "#atlas"
+        },
+        "west": {
+          "uv": [
+            4.5,
+            2.5,
+            5.0,
+            2.75
+          ],
+          "texture": "#atlas"
+        },
+        "east": {
+          "uv": [
+            4.5,
+            2.5,
+            5.0,
+            2.75
+          ],
+          "texture": "#atlas"
+        }
+      }
+    },
+    {
+      "name": "claw_se",
+      "from": [
+        11,
+        15,
+        11
+      ],
+      "to": [
+        13,
+        16,
+        13
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            4.0,
+            2.5,
+            4.5,
+            3.0
+          ],
+          "texture": "#atlas",
+          "cullface": "up"
+        },
+        "north": {
+          "uv": [
+            4.5,
+            2.5,
+            5.0,
+            2.75
+          ],
+          "texture": "#atlas"
+        },
+        "south": {
+          "uv": [
+            4.5,
+            2.5,
+            5.0,
+            2.75
+          ],
+          "texture": "#atlas"
+        },
+        "west": {
+          "uv": [
+            4.5,
+            2.5,
+            5.0,
+            2.75
+          ],
+          "texture": "#atlas"
+        },
+        "east": {
+          "uv": [
+            4.5,
+            2.5,
+            5.0,
+            2.75
+          ],
+          "texture": "#atlas"
+        }
       }
     }
   ]

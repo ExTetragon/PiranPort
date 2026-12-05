@@ -4,6 +4,7 @@ import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.content.block.AbyssalDeckLightBlock;
 import com.lex0v0.piranport.content.block.AbyssalPortalBlock;
 import com.lex0v0.piranport.content.block.AbyssalPortalFrameBlock;
+import com.lex0v0.piranport.content.block.AbyssalStonePillarBlock;
 import com.lex0v0.piranport.content.block.CampaignCommandBuoyBlock;
 import com.lex0v0.piranport.content.block.HomingBuoyBlock;
 import com.lex0v0.piranport.content.block.RunwayMarkingDeckBlock;
@@ -15,7 +16,6 @@ import com.lex0v0.piranport.content.block.DevelopmentFactoryBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LiquidBlock;
-import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.StairBlock;
@@ -191,8 +191,8 @@ public final class ModBlocks {
 
     public static final DeferredBlock<Block> CHISELED_ABYSSAL_STONE = BLOCKS.register("chiseled_abyssal_stone",
             () -> new Block(abyssalStoneBrickProperties()));
-    public static final DeferredBlock<RotatedPillarBlock> ABYSSAL_STONE_PILLAR = BLOCKS.register("abyssal_stone_pillar",
-            () -> new RotatedPillarBlock(abyssalStoneBrickProperties()));
+    public static final DeferredBlock<AbyssalStonePillarBlock> ABYSSAL_STONE_PILLAR = BLOCKS.register("abyssal_stone_pillar",
+            () -> new AbyssalStonePillarBlock(abyssalStoneBrickProperties().noOcclusion()));
     public static final DeferredBlock<Block> CRACKED_ABYSSAL_STONE_BRICKS = BLOCKS.register("cracked_abyssal_stone_bricks",
             () -> new Block(abyssalStoneBrickProperties()));
     public static final DeferredBlock<Block> BARNACLED_ABYSSAL_STONE_BRICKS = BLOCKS.register("barnacled_abyssal_stone_bricks",
@@ -329,22 +329,24 @@ public final class ModBlocks {
                             state.getValue(HomingBuoyBlock.CHARGES)))
                     .pushReaction(PushReaction.BLOCK)));
 
-    // 4.4 双维度海域战役海上指挥浮标核心方块（无掉落表、防活塞、战中/待领奖抗爆防拆）
+    // 4.4 双维度海域战役「海域共鸣核心」方块（星辉式悬空水晶，无掉落表、防活塞、战中/待领奖抗爆防拆）
     public static final DeferredBlock<CampaignCommandBuoyBlock> CAMPAIGN_COMMAND_BUOY = BLOCKS.register("campaign_command_buoy",
             () -> new CampaignCommandBuoyBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.COLOR_CYAN)
-                    .sound(SoundType.METAL)
+                    .noOcclusion()
+                    .sound(SoundType.AMETHYST)
                     .strength(25.0F, 1200.0F)
                     .lightLevel(state -> state.getValue(CampaignCommandBuoyBlock.PHASE).lightLevel())
                     .noLootTable()
                     .pushReaction(PushReaction.BLOCK)));
 
-    // 4.3.3 深海决战主岛中枢信标方块（战中/未领奖 1 格抗爆防拆，其余时间自由拆除）
+    // 4.3.3 深海决战主岛「深渊共鸣核心」方块（星辉式悬空主晶，战中/未领奖 1 格抗爆防拆，其余时间自由拆除）
     public static final DeferredBlock<com.lex0v0.piranport.content.block.DecisiveCommandBeaconBlock> DECISIVE_COMMAND_BEACON =
             BLOCKS.register("decisive_command_beacon",
                     () -> new com.lex0v0.piranport.content.block.DecisiveCommandBeaconBlock(BlockBehaviour.Properties.of()
                             .mapColor(MapColor.COLOR_PURPLE)
-                            .sound(SoundType.METAL)
+                            .noOcclusion()
+                            .sound(SoundType.AMETHYST)
                             .strength(25.0F, 1200.0F)
                             .lightLevel(state -> state.getValue(
                                     com.lex0v0.piranport.content.block.DecisiveCommandBeaconBlock.STATE).lightLevel())

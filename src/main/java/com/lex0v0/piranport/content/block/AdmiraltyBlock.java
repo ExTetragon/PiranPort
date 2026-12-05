@@ -4,24 +4,87 @@ import com.lex0v0.piranport.content.blockentity.AdmiraltyBlockEntity;
 import com.lex0v0.piranport.domain.npc.HarborFacilityType;
 import com.lex0v0.piranport.registry.ModBlockEntities;
 import com.mojang.serialization.MapCodec;
+import java.util.Map;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LevelEvent;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
-// 提督府方块：25×25×25（±12 格）港区中枢、秘书舰身份投影锚点、日常/周常委托与调查简报总控。
+// 提督府方块（C 类 1×2 竖向两格试点 · 方案 C 舰队经纬地球仪战略台）：LOWER 为罗盘玫瑰战略仪台主锚（唯一 BE、秘书舰投影与 ±12 格注册，兼作 1:1 物品栏主体）；UPPER 为黄铜经纬双环与深海蓝战略地球仪，交互与绑定均归一化至 LOWER。
 public final class AdmiraltyBlock extends AbstractPortNpcAnchorBlock {
     public static final MapCodec<AdmiraltyBlock> CODEC = simpleCodec(AdmiraltyBlock::new);
-    private static final VoxelShape SHAPE = Block.box(0.0D, 0.0D, 0.0D, 16.0D, 15.0D, 16.0D);
+    public static final EnumProperty<DoubleBlockHalf> HALF = BlockStateProperties.DOUBLE_BLOCK_HALF;
+
+    /** 零注册表依赖的 1×2 提督府主从契约与四向形状规则，供零 Bootstrap JUnit 5 直接单测。 */
+    public static final class MultiBlockRules {
+        private static final Map<Direction, VoxelShape> LOWER_SHAPES = Shapes4Way.buildHorizontalCache(Shapes.or(
+                Shapes4Way.boxPx(1, 0, 1, 15, 4, 15),    // 阶梯式罗盘玫瑰基座
+                Shapes4Way.boxPx(4, 4, 4, 12, 13, 12),   // 舰队锚徽与海图柱身
+                Shapes4Way.boxPx(2, 13, 2, 14, 16, 14)   // 黄铜四爪战略托台
+        ));
+        private static final Map<Direction, VoxelShape> UPPER_SHAPES = Shapes4Way.buildHorizontalCache(Shapes.or(
+                Shapes4Way.boxPx(7, 0, 7, 9, 16, 9),     // 极轴与北极星顶针
+                Shapes4Way.boxPx(1, 1, 1, 15, 15, 15)    // 黄铜经纬双环与深海蓝战略地球仪
+        ));
+
+        private MultiBlockRules() {}
+
+        public static boolean isPrimary(DoubleBlockHalf half) {
+            return half == DoubleBlockHalf.LOWER;
+        }
+
+        public static int partnerOffsetY(DoubleBlockHalf half) {
+            return half == DoubleBlockHalf.LOWER ? 1 : -1;
+        }
+
+        public static BlockPos anchorPosFor(DoubleBlockHalf half, BlockPos clickedPos) {
+            return half == DoubleBlockHalf.UPPER ? clickedPos.below() : clickedPos;
+        }
+
+        public static VoxelShape shapeFor(Direction facing, DoubleBlockHalf half) {
+            Map<Direction, VoxelShape> cache = half == DoubleBlockHalf.UPPER ? UPPER_SHAPES : LOWER_SHAPES;
+            return cache.getOrDefault(facing, cache.get(Direction.NORTH));
+        }
+    }
 
     public AdmiraltyBlock(Properties properties) {
         super(properties);
+        this.registerDefaultState(this.stateDefinition.any()
+                .setValue(FACING, Direction.NORTH)
+                .setValue(HALF, DoubleBlockHalf.LOWER));
+    }
+
+    /** 将玩家点击/绑定的提督府任意格位置归一化到持有 BE 的唯一主锚（LOWER）。 */
+    public static BlockPos resolveAnchorPos(BlockState state, BlockPos pos) {
+        if (state.getBlock() instanceof AdmiraltyBlock && state.hasProperty(HALF)) {
+            return MultiBlockRules.anchorPosFor(state.getValue(HALF), pos);
+        }
+        return pos;
+    }
+
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        super.createBlockStateDefinition(builder);
+        builder.add(HALF);
     }
 
     @Override
@@ -35,19 +98,79 @@ public final class AdmiraltyBlock extends AbstractPortNpcAnchorBlock {
     }
 
     @Override
-    protected VoxelShape anchorShape() {
-        return SHAPE;
+    protected boolean isAnchorPrimary(BlockState state) {
+        return MultiBlockRules.isPrimary(state.getValue(HALF));
     }
 
     @Override
-    public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
-        return new AdmiraltyBlockEntity(pos, state);
+    protected BlockPos resolvePrimaryAnchorPos(BlockState state, BlockPos pos) {
+        return MultiBlockRules.anchorPosFor(state.getValue(HALF), pos);
+    }
+
+    @Override
+    protected VoxelShape anchorShape(BlockState state) {
+        return MultiBlockRules.shapeFor(state.getValue(FACING), state.getValue(HALF));
+    }
+
+    @Override
+    public @Nullable BlockState getStateForPlacement(BlockPlaceContext context) {
+        BlockPos pos = context.getClickedPos();
+        Level level = context.getLevel();
+        if (pos.getY() >= level.getMaxBuildHeight() - 1 || !level.getBlockState(pos.above()).canBeReplaced(context)) {
+            return null;
+        }
+        return this.defaultBlockState()
+                .setValue(FACING, context.getHorizontalDirection().getOpposite())
+                .setValue(HALF, DoubleBlockHalf.LOWER);
+    }
+
+    @Override
+    public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
+        if (state.getValue(HALF) == DoubleBlockHalf.LOWER) {
+            level.setBlock(pos.above(), state.setValue(HALF, DoubleBlockHalf.UPPER), Block.UPDATE_ALL);
+        }
+    }
+
+    @Override
+    protected BlockState updateShape(BlockState state, Direction direction, BlockState neighborState,
+                                     LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
+        DoubleBlockHalf half = state.getValue(HALF);
+        Direction partnerDir = half == DoubleBlockHalf.LOWER ? Direction.UP : Direction.DOWN;
+        if (direction == partnerDir) {
+            DoubleBlockHalf expectedPartner = half == DoubleBlockHalf.LOWER ? DoubleBlockHalf.UPPER : DoubleBlockHalf.LOWER;
+            if (!neighborState.is(this)
+                    || neighborState.getValue(HALF) != expectedPartner
+                    || neighborState.getValue(FACING) != state.getValue(FACING)) {
+                return Blocks.AIR.defaultBlockState();
+            }
+        }
+        return super.updateShape(state, direction, neighborState, level, pos, neighborPos);
+    }
+
+    @Override
+    public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+        if (!level.isClientSide && player.isCreative() && state.getValue(HALF) == DoubleBlockHalf.UPPER) {
+            BlockPos lowerPos = pos.below();
+            BlockState lowerState = level.getBlockState(lowerPos);
+            if (lowerState.is(this) && lowerState.getValue(HALF) == DoubleBlockHalf.LOWER) {
+                level.setBlock(lowerPos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS);
+                level.levelEvent(player, LevelEvent.PARTICLES_DESTROY_BLOCK, lowerPos, Block.getId(lowerState));
+            }
+        }
+        return super.playerWillDestroy(level, pos, state, player);
+    }
+
+    @Override
+    public @Nullable BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+        return MultiBlockRules.isPrimary(state.getValue(HALF)) ? new AdmiraltyBlockEntity(pos, state) : null;
     }
 
     @Override
     public <T extends BlockEntity> @Nullable BlockEntityTicker<T> getTicker(
             Level level, BlockState state, BlockEntityType<T> type) {
-        return level.isClientSide ? null
-                : createTickerHelper(type, ModBlockEntities.ADMIRALTY.get(), AdmiraltyBlockEntity::serverTick);
+        if (level.isClientSide || !MultiBlockRules.isPrimary(state.getValue(HALF))) {
+            return null;
+        }
+        return createTickerHelper(type, ModBlockEntities.ADMIRALTY.get(), AdmiraltyBlockEntity::serverTick);
     }
 }

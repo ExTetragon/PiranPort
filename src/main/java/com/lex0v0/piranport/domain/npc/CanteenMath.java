@@ -11,10 +11,6 @@ public final class CanteenMath {
     public static final int MAX_DEPOSIT_BATCH = 64;
     public static final int MAX_ORDER_BATCH = 16;
 
-    // 显式允许作为特色原料进入餐厅菜单的非食用项（仅皇家海军咸牛肉，可与碗合成装盘）。
-    public static final ResourceLocation ROYAL_NAVAL_SALTED_BEEF_ID =
-            ResourceLocation.fromNamespaceAndPath("piranport", "royal_naval_salted_beef");
-
     // 严禁进入餐厅食材投料或菜品产出的军事/经济敏感物品集合。
     private static final Set<String> FORBIDDEN_MILITARY_PATHS = Set.of(
             "steel_ingot", "steel_nugget", "steel_block",

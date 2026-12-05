@@ -65,10 +65,12 @@ public final class AdmiraltyTerminalItem extends Item {
             return InteractionResult.PASS;
         }
         Level level = context.getLevel();
-        BlockPos pos = context.getClickedPos();
-        if (!(level.getBlockState(pos).getBlock() instanceof AdmiraltyBlock)) {
+        BlockPos clickedPos = context.getClickedPos();
+        var clickedState = level.getBlockState(clickedPos);
+        if (!(clickedState.getBlock() instanceof AdmiraltyBlock)) {
             return InteractionResult.PASS;
         }
+        BlockPos pos = AdmiraltyBlock.resolveAnchorPos(clickedState, clickedPos);
         if (level.dimension() != Level.OVERWORLD) {
             if (!level.isClientSide) {
                 player.displayClientMessage(Component.translatable("message.piranport.admiralty_terminal.overworld_only"), true);

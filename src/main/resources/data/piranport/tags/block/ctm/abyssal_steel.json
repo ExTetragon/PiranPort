@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "piranport:abyssal_steel_deck",
+    "piranport:rusted_abyssal_steel_deck",
+    "piranport:runway_marking_deck",
+    "piranport:runway_threshold_deck"
+  ]
+}

@@ -1,6 +1,7 @@
 package com.lex0v0.piranport.content.worldgen.structure;
 
 import com.lex0v0.piranport.content.blockentity.DecisiveCommandBeaconBlockEntity;
+import com.lex0v0.piranport.domain.decisive.DecisiveClusterMath;
 import com.lex0v0.piranport.registry.ModBlocks;
 import com.lex0v0.piranport.registry.ModStructurePieceTypes;
 import java.util.ArrayList;
@@ -23,7 +24,9 @@ import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSeriali
 
 // 深海决战主岛程序化结构片：partKind = -1 为中央 11×11 中枢信标台，0..3 为四斜角 22×22 弧形防波堤与空置炮台基座（IDLE 态零常驻敌对单位）。
 public final class DecisiveMainIslandPiece extends StructurePiece {
-    public static final int TURRET_RING_OFFSET = 27;
+    public static final int TURRET_RING_OFFSET = DecisiveClusterMath.MAIN_TURRET_RING_OFFSET;
+    /** 深渊共鸣核心相对中央广场地面（baseY + 3）留出的悬空净空格数：空 2 格 → 落于 baseY + 6（seaLevel + 3）。 */
+    public static final int CORE_HOVER_GAP = DecisiveClusterMath.MAIN_CORE_HOVER_GAP;
     private static final int[][] QUAD_SIGNS = {{1, 1}, {1, -1}, {-1, 1}, {-1, -1}};
     private static final int MAX_STILT_DEPTH = 112;
 
@@ -41,7 +44,7 @@ public final class DecisiveMainIslandPiece extends StructurePiece {
     public static DecisiveMainIslandPiece hub(BlockPos hubBase, long clusterKey) {
         BoundingBox box = new BoundingBox(
                 hubBase.getX() - 5, hubBase.getY(), hubBase.getZ() - 5,
-                hubBase.getX() + 5, hubBase.getY() + 8, hubBase.getZ() + 5);
+                hubBase.getX() + 5, hubBase.getY() + 9, hubBase.getZ() + 5);
         return new DecisiveMainIslandPiece(hubBase, clusterKey, -1, box);
     }
 
@@ -57,13 +60,18 @@ public final class DecisiveMainIslandPiece extends StructurePiece {
     }
 
     public static List<BlockPos> computeDefaultTurretMounts(BlockPos beaconPos) {
+        // 防波堤炮台基座顶面恒锁于 seaLevel + 2（baseY + 5），与深渊共鸣核心离地悬空高度彻底解耦。
+        int mountY = DecisiveClusterMath.turretMountYFromCoreY(beaconPos.getY());
+        return computeTurretMountsAtY(beaconPos.getX(), mountY, beaconPos.getZ());
+    }
+
+    public static List<BlockPos> computeTurretMountsAtY(int centerX, int mountY, int centerZ) {
         List<BlockPos> mounts = new ArrayList<>(4);
-        int mountY = beaconPos.getY() + 1; // 防波堤炮台基座顶面（seaLevel + 2）
         for (int[] s : QUAD_SIGNS) {
             mounts.add(new BlockPos(
-                    beaconPos.getX() + s[0] * TURRET_RING_OFFSET,
+                    centerX + s[0] * TURRET_RING_OFFSET,
                     mountY,
-                    beaconPos.getZ() + s[1] * TURRET_RING_OFFSET));
+                    centerZ + s[1] * TURRET_RING_OFFSET));
         }
         return List.copyOf(mounts);
     }
@@ -99,6 +107,7 @@ public final class DecisiveMainIslandPiece extends StructurePiece {
         BlockState deck = ModBlocks.ABYSSAL_STEEL_DECK.get().defaultBlockState();
         BlockState hazard = ModBlocks.HAZARD_STRIPE_BLOCK.get().defaultBlockState();
         BlockState stone = ModBlocks.POLISHED_ABYSSAL_STONE.get().defaultBlockState();
+        BlockState chiseled = ModBlocks.CHISELED_ABYSSAL_STONE.get().defaultBlockState();
         BlockState pillar = ModBlocks.ABYSSAL_STONE_PILLAR.get().defaultBlockState();
         BlockState glow = ModBlocks.ABYSSAL_GLOW_STONE.get().defaultBlockState();
         BlockState slab = ModBlocks.ABYSSAL_STEEL_DECK_SLAB.get().defaultBlockState()
@@ -120,14 +129,16 @@ public final class DecisiveMainIslandPiece extends StructurePiece {
                 setIfInside(level, box, cx + dx, baseY + 1, cz + dz, edge ? stone : hull);
                 setIfInside(level, box, cx + dx, baseY + 2, cz + dz, edge ? hazard : deck);
                 if (ax <= 3 && az <= 3) {
-                    setIfInside(level, box, cx + dx, baseY + 3, cz + dz,
-                            (ax == 0 && az == 0) ? hull : ((ax == 3 && az == 3) ? glow : deck));
+                    BlockState centerTile = (ax == 0 && az == 0) ? chiseled
+                            : ((ax + az == 1) ? stone
+                            : ((ax == 3 && az == 3) ? glow : deck));
+                    setIfInside(level, box, cx + dx, baseY + 3, cz + dz, centerTile);
                 } else if (edge) {
                     setIfInside(level, box, cx + dx, baseY + 3, cz + dz, slab);
                 } else {
                     setIfInside(level, box, cx + dx, baseY + 3, cz + dz, deck);
                 }
-                for (int y = baseY + 4; y <= baseY + 7; y++) {
+                for (int y = baseY + 4; y <= baseY + 8; y++) {
                     setIfInside(level, box, cx + dx, y, cz + dz, air);
                 }
             }
@@ -141,12 +152,12 @@ public final class DecisiveMainIslandPiece extends StructurePiece {
             setIfInside(level, box, px, baseY + 5, pz, ModBlocks.RED_ABYSSAL_DECK_LIGHT.get().defaultBlockState());
         }
 
-        // 中心决战主岛中枢信标（seaLevel + 1）
-        BlockPos beaconPos = new BlockPos(cx, baseY + 4, cz);
+        // 中心深渊共鸣核心：离中央广场地面（baseY + 3）悬空 2 格（baseY + 6 = seaLevel + 3），四炮座 Y 恒锁防波堤顶面 baseY + 5。
+        BlockPos beaconPos = new BlockPos(cx, baseY + 4 + CORE_HOVER_GAP, cz);
         if (box.isInside(beaconPos)) {
             level.setBlock(beaconPos, ModBlocks.DECISIVE_COMMAND_BEACON.get().defaultBlockState(), Block.UPDATE_CLIENTS);
             if (level.getBlockEntity(beaconPos) instanceof DecisiveCommandBeaconBlockEntity be) {
-                be.configureCluster(clusterKey, computeDefaultTurretMounts(beaconPos));
+                be.configureCluster(clusterKey, computeTurretMountsAtY(cx, baseY + 5, cz));
             }
         }
 

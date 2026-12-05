@@ -17,6 +17,12 @@ public final class DecisiveClusterMath {
     public static final double MIN_DENSITY = 0.25;
     public static final double MAX_DENSITY = 2.0;
     public static final double MIN_PAIRWISE_ANGLE_DEG = 90.0;
+    /** 决战主岛四防波堤炮台基座距主岛中轴偏移。 */
+    public static final int MAIN_TURRET_RING_OFFSET = 27;
+    /** 海域共鸣核心相对 5×5 浮台甲板的悬空净空格数（1 格）。 */
+    public static final int SEA_CAMPAIGN_CORE_HOVER_GAP = 1;
+    /** 深渊共鸣核心相对 11×11 决战主岛广场甲板的悬空净空格数（2 格）。 */
+    public static final int MAIN_CORE_HOVER_GAP = 2;
 
     private static final double MAX_ANGLE_JITTER_DEG = 8.0;
     private static final double ROUNDING_MARGIN = Math.sqrt(0.5);
@@ -28,6 +34,11 @@ public final class DecisiveClusterMath {
 
     public static long packClusterKey(int mainChunkX, int mainChunkZ) {
         return (mainChunkX & 0xFFFFFFFFL) | ((long) mainChunkZ << 32);
+    }
+
+    /** 由悬空深渊共鸣核心 Y 反推防波堤炮台基座顶面 Y（恒锁 seaLevel + 2，与核心离地净空彻底解耦）。 */
+    public static int turretMountYFromCoreY(int coreY) {
+        return coreY - MAIN_CORE_HOVER_GAP + 1;
     }
 
     public static int unpackMainChunkX(long clusterKey) {

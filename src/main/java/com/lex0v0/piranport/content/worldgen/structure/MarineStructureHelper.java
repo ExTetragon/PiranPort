@@ -1,5 +1,6 @@
 package com.lex0v0.piranport.content.worldgen.structure;
 
+import com.lex0v0.piranport.content.block.AbyssalStonePillarBlock;
 import com.lex0v0.piranport.content.blockentity.FuelBarrelBlockEntity;
 import com.lex0v0.piranport.content.worldgen.biome.AbyssalBiomeInjection;
 import com.lex0v0.piranport.registry.ModBlocks;
@@ -521,8 +522,27 @@ public final class MarineStructureHelper {
             if (!isReplaceableWaterOrAir(existing)) {
                 break;
             }
-            level.setBlock(cursor, chooseUnderwaterPillarBlock(random, era, anchor), Block.UPDATE_CLIENTS);
+            BlockState placed = chooseUnderwaterPillarBlock(random, era, anchor);
+            if (placed.hasProperty(AbyssalStonePillarBlock.WATERLOGGED)) {
+                placed = placed.setValue(AbyssalStonePillarBlock.WATERLOGGED, existing.getFluidState().is(FluidTags.WATER));
+            }
+            level.setBlock(cursor, placed, Block.UPDATE_CLIENTS);
             bottomY = y;
+        }
+        // 若锚点或水下延伸段包含三维瘦身深海石柱，统一重算该竖列各节的 part（single/top/middle/bottom），避免生成一串独立单节。
+        if (bottomY < baseY) {
+            AbyssalStonePillarBlock pillarBlock = ModBlocks.ABYSSAL_STONE_PILLAR.get();
+            for (int y = bottomY; y <= baseY; y++) {
+                cursor.set(x, y, z);
+                BlockState state = level.getBlockState(cursor);
+                if (state.is(pillarBlock) && state.getValue(AbyssalStonePillarBlock.AXIS) == Direction.Axis.Y) {
+                    BlockState resolved = pillarBlock.resolveStateInWorld(
+                            level, cursor, Direction.Axis.Y, state.getValue(AbyssalStonePillarBlock.WATERLOGGED));
+                    if (resolved != state) {
+                        level.setBlock(cursor, resolved, Block.UPDATE_CLIENTS);
+                    }
+                }
+            }
         }
         if (bottomY < baseY) {
             for (Direction d : Direction.Plane.HORIZONTAL) {
