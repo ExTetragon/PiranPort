@@ -26,6 +26,7 @@ public final class CanteenMath {
             "ship_blueprint", "equipment_blueprint", "outfitting_blueprint",
             "rigging_core", "naval_trophy", "abyssal_resonance_core", "chaotic_will_shard",
             "abyssal_tuning_key", "abyssal_combat_archive", "abyssal_portal_fragment",
+            "requisition_ticket", "dimensional_relay_core",
             "main_gun", "torpedo_launcher", "missile_launcher", "depth_charge_projector",
             "fighter", "bomber", "torpedo_bomber", "reconnaissance_aircraft",
             "armor", "propulsion_system", "radar", "sonar", "quick_repair", "damage_control", "secondary_gun",

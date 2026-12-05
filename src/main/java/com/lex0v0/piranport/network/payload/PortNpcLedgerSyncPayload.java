@@ -67,6 +67,7 @@ public record PortNpcLedgerSyncPayload(PlayerNpcLedgerData.Snapshot snapshot) im
         }
         buf.writeUtf(hub.activeCuisineId(), 64);
         buf.writeBoolean(hub.remoteMode());
+        buf.writeBoolean(s.abyssalCampaignRelayClaimed());
     }
 
     private static PortNpcLedgerSyncPayload decode(FriendlyByteBuf buf) {
@@ -103,13 +104,14 @@ public record PortNpcLedgerSyncPayload(PlayerNpcLedgerData.Snapshot snapshot) im
         ResourceLocation secShip = buf.readBoolean() ? buf.readResourceLocation() : null;
         String activeCuisine = buf.readUtf(64);
         boolean remote = buf.readBoolean();
+        boolean abyssalCampaignRelayClaimed = buf.readBoolean();
         HarborHubSnapshot hub = new HarborHubSnapshot(hasAdm, admPos, mask, secShip, activeCuisine, remote);
         return new PortNpcLedgerSyncPayload(new PlayerNpcLedgerData.Snapshot(
                 starterGranted, lifetime, groups,
                 dailyIdx, dailyTrades, dailyComm,
                 weeklyIdx, weeklyTrades, weeklyComm,
                 totalComm, briefings, cdSec, npcAlive, npcUuid, rev, engLevels, anchorProfileId,
-                supplyPoints, cuisineXp, hub));
+                supplyPoints, cuisineXp, hub, abyssalCampaignRelayClaimed));
     }
 
     private static int readExactBoundedCount(FriendlyByteBuf buf, String field, int max) {

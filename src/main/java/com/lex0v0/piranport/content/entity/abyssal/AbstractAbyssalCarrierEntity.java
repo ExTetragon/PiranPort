@@ -204,6 +204,9 @@ public abstract class AbstractAbyssalCarrierEntity extends AbstractAbyssalShipEn
         if (combatTarget == null) {
             clearAllMissionAircraft();
             if (isSurfaceFloating()) {
+                if (driveCampaignReturnIfFar(spec)) {
+                    return;
+                }
                 if (squad != null && squad.state() == AbyssalSquadState.ACTIVE && !getUUID().equals(squad.activeFlagshipUuid())) {
                     AbyssalDoctrineSteering.SteeringResult idle = AbyssalDoctrineSteering.computeIdleSquadDrive(sl, this, squad, spec, false);
                     if (Math.abs(idle.vx()) > 1.0E-5 || Math.abs(idle.vz()) > 1.0E-5) {
@@ -235,7 +238,9 @@ public abstract class AbstractAbyssalCarrierEntity extends AbstractAbyssalShipEn
         this.yBodyRot = getYRot();
         this.yHeadRot = getYRot();
 
-        steerCarrierPosition(sl, spec, toTarget, horizDist, squad);
+        if (!isSurfaceFloating() || !driveCampaignReturnIfFar(spec)) {
+            steerCarrierPosition(sl, spec, toTarget, horizDist, squad);
+        }
 
         // 护航反潜轻母（如 Ο 级）对逼近水下潜艇投掷反潜深弹。
         weaponRuntime.tickDepthCharge(sl, this, combatTarget, Vec3.ZERO, spec.weapons().aswSuite());

@@ -1,0 +1,31 @@
+{
+  "id": "piranport:overworld_asw_hunt",
+  "title_key": "campaign.piranport.asw_hunt",
+  "dimension_scope": "OVERWORLD",
+  "theme_color": 11893759,
+  "ominous_affix": "SILENT_WOLFPACK",
+  "base_tickets_min": 3,
+  "base_tickets_max": 4,
+  "first_clear_bonus_tickets": 2,
+  "ominous_ticket_multiplier": 2.0,
+  "waves": [
+    {
+      "wave_index": 1,
+      "formation": "LINE_ABREAST",
+      "allow_flagship_handover": false,
+      "normal_specs": ["piranport:cl_eta_ii", "piranport:ss_phi_ii", "piranport:ss_phi_ii"],
+      "ominous_specs": ["piranport:cl_theta_iii", "piranport:ss_chi_iii", "piranport:ss_chi_iii", "piranport:dd_tau_iii"],
+      "spawn_radius_min": 32,
+      "spawn_radius_max": 52
+    },
+    {
+      "wave_index": 2,
+      "formation": "LINE_ABREAST",
+      "allow_flagship_handover": true,
+      "normal_specs": ["piranport:dd_tau_iii", "piranport:ss_chi_iii", "piranport:ss_phi_ii"],
+      "ominous_specs": ["piranport:ss_chi_iv", "piranport:ss_chi_iii", "piranport:ss_chi_iii", "piranport:cl_theta_iii"],
+      "spawn_radius_min": 34,
+      "spawn_radius_max": 54
+    }
+  ]
+}

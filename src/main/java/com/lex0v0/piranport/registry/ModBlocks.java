@@ -4,6 +4,7 @@ import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.content.block.AbyssalDeckLightBlock;
 import com.lex0v0.piranport.content.block.AbyssalPortalBlock;
 import com.lex0v0.piranport.content.block.AbyssalPortalFrameBlock;
+import com.lex0v0.piranport.content.block.CampaignCommandBuoyBlock;
 import com.lex0v0.piranport.content.block.HomingBuoyBlock;
 import com.lex0v0.piranport.content.block.RunwayMarkingDeckBlock;
 import com.lex0v0.piranport.content.block.FuelBarrelBlock;
@@ -326,6 +327,16 @@ public final class ModBlocks {
                     .strength(8.0F, 600.0F)
                     .lightLevel(state -> com.lex0v0.piranport.domain.world.AbyssalDimensionConstants.homingBuoyLightLevel(
                             state.getValue(HomingBuoyBlock.CHARGES)))
+                    .pushReaction(PushReaction.BLOCK)));
+
+    // 4.4 双维度海域战役海上指挥浮标核心方块（无掉落表、防活塞、战中/待领奖抗爆防拆）
+    public static final DeferredBlock<CampaignCommandBuoyBlock> CAMPAIGN_COMMAND_BUOY = BLOCKS.register("campaign_command_buoy",
+            () -> new CampaignCommandBuoyBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_CYAN)
+                    .sound(SoundType.METAL)
+                    .strength(25.0F, 1200.0F)
+                    .lightLevel(state -> state.getValue(CampaignCommandBuoyBlock.PHASE).lightLevel())
+                    .noLootTable()
                     .pushReaction(PushReaction.BLOCK)));
 
     // 流体方块

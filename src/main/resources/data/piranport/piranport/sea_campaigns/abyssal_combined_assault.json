@@ -1,0 +1,40 @@
+{
+  "id": "piranport:abyssal_combined_assault",
+  "title_key": "campaign.piranport.combined_assault",
+  "dimension_scope": "ABYSSAL_WILL",
+  "theme_color": 16727406,
+  "ominous_affix": "ABYSSAL_OFFENSIVE",
+  "base_tickets_min": 7,
+  "base_tickets_max": 8,
+  "first_clear_bonus_tickets": 4,
+  "ominous_ticket_multiplier": 2.0,
+  "waves": [
+    {
+      "wave_index": 1,
+      "formation": "ECHELON",
+      "allow_flagship_handover": false,
+      "normal_specs": ["piranport:cl_theta_iv", "piranport:dd_tau_iv", "piranport:dd_tau_iv"],
+      "ominous_specs": ["piranport:cl_theta_iv", "piranport:dd_tau_iv", "piranport:dd_tau_iv", "piranport:ss_chi_iv"],
+      "spawn_radius_min": 34,
+      "spawn_radius_max": 52
+    },
+    {
+      "wave_index": 2,
+      "formation": "DOUBLE_LINE",
+      "allow_flagship_handover": true,
+      "normal_specs": ["piranport:ca_kappa_iv", "piranport:bc_mu_iv", "piranport:ss_chi_iv"],
+      "ominous_specs": ["piranport:bc_mu_iv", "piranport:ca_kappa_iv", "piranport:cvl_pi_iv", "piranport:ss_chi_iv"],
+      "spawn_radius_min": 36,
+      "spawn_radius_max": 54
+    },
+    {
+      "wave_index": 3,
+      "formation": "DIAMOND",
+      "allow_flagship_handover": true,
+      "normal_specs": ["piranport:bb_xi_iv", "piranport:cv_sigma_iv", "piranport:ca_kappa_iv", "piranport:cl_theta_iv"],
+      "ominous_specs": ["piranport:bb_xi_iv", "piranport:cv_sigma_iv", "piranport:bc_mu_iv", "piranport:cl_theta_iv"],
+      "spawn_radius_min": 38,
+      "spawn_radius_max": 56
+    }
+  ]
+}

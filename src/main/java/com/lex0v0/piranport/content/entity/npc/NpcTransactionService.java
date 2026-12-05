@@ -351,6 +351,15 @@ public final class NpcTransactionService {
         return true;
     }
 
+    public static @Nullable Item resolveCurrencyItem(NpcTradeOffer.CurrencyType currencyType) {
+        if (currencyType == null) return null;
+        return switch (currencyType) {
+            case TROPHY -> ModItems.NAVAL_TROPHY.get();
+            case REQUISITION_TICKET -> ModItems.REQUISITION_TICKET.get();
+            case MERIT -> null;
+        };
+    }
+
     private static boolean executeBuyOffer(
             ServerPlayer player, PlayerNpcLedgerData ledger, HarborFacilityType facilityType, ResourceLocation offerId) {
         ResourceLocation expectedProfile = switch (facilityType) {
@@ -363,8 +372,13 @@ public final class NpcTransactionService {
         if (offer == null || !offer.npcProfile().equals(expectedProfile)) {
             return false;
         }
-        // 功勋/战备券币种接口预留，目前仅支持以实际物品结算（TROPHY 或 extraItemCosts）。
-        if (offer.currencyType() != NpcTradeOffer.CurrencyType.TROPHY && offer.extraItemCosts().isEmpty()) {
+        if ("abyssal_relay_unlock".equals(offer.category()) && !ledger.abyssalCampaignRelayClaimed()) {
+            player.displayClientMessage(Component.translatable("message.piranport.harbor_desk.relay_locked"), true);
+            return false;
+        }
+        Item currencyItem = resolveCurrencyItem(offer.currencyType());
+        // MERIT 等未开放实体货币显式空安全拒绝，绝不发生 NPE。
+        if (offer.costTrophy() > 0 && currencyItem == null) {
             return false;
         }
         if (!NpcLedgerMath.canPurchaseOffer(
@@ -379,9 +393,8 @@ public final class NpcTransactionService {
         }
 
         Map<Item, Integer> aggregatedCosts = new LinkedHashMap<>();
-        Item trophyItem = ModItems.NAVAL_TROPHY.get();
-        if (offer.currencyType() == NpcTradeOffer.CurrencyType.TROPHY && offer.costTrophy() > 0) {
-            aggregatedCosts.put(trophyItem, offer.costTrophy());
+        if (currencyItem != null && offer.costTrophy() > 0) {
+            aggregatedCosts.put(currencyItem, offer.costTrophy());
         }
         for (var extra : offer.extraItemCosts()) {
             if (extra.count() <= 0) return false;
@@ -390,11 +403,15 @@ public final class NpcTransactionService {
             aggregatedCosts.merge(item, extra.count(), Integer::sum);
         }
         if (aggregatedCosts.isEmpty()) return false;
+        Item trophyItem = ModItems.NAVAL_TROPHY.get();
+        Item ticketItem = ModItems.REQUISITION_TICKET.get();
         for (var entry : aggregatedCosts.entrySet()) {
             if (InventoryUtil.countMatching(player.getInventory(), stack -> stack.is(entry.getKey())) < entry.getValue()) {
                 String msgKey = entry.getKey() == trophyItem
                         ? "message.piranport.harbor_desk.insufficient_trophy"
-                        : "message.piranport.harbor_desk.insufficient_items";
+                        : (entry.getKey() == ticketItem
+                        ? "message.piranport.harbor_desk.insufficient_requisition_ticket"
+                        : "message.piranport.harbor_desk.insufficient_items");
                 player.displayClientMessage(Component.translatable(msgKey), true);
                 return false;
             }

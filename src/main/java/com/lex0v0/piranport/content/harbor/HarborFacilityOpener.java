@@ -98,7 +98,7 @@ public final class HarborFacilityOpener {
         boolean hasAdmiralty = false;
         BlockPos resolvedAdm = admiraltyPos;
 
-        if (resolvedAdm != null && sl.dimension() == Level.OVERWORLD) {
+        if (resolvedAdm != null && (remoteMode || sl.dimension() == Level.OVERWORLD)) {
             var recOpt = HarborRegistrySavedData.findRecord(sl, resolvedAdm);
             if (recOpt.isPresent()) {
                 var rec = recOpt.get();

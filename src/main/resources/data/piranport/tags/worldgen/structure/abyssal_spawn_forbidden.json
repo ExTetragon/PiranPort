@@ -1,6 +1,8 @@
 {
   "replace": false,
   "values": [
-    "piranport:abyssal_portal_ruin"
+    "piranport:abyssal_portal_ruin",
+    "piranport:overworld_campaign_site",
+    "piranport:abyssal_will_campaign_site"
   ]
 }

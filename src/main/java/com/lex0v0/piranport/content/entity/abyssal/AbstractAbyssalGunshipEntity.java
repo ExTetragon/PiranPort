@@ -166,7 +166,9 @@ public abstract class AbstractAbyssalGunshipEntity extends AbstractAbyssalShipEn
             updateTargetVelocity(target);
             updateTurretFacing(target);
             if (isSurfaceFloating()) {
-                driveDoctrineManeuver(target, spec, squad);
+                if (!driveCampaignReturnIfFar(spec)) {
+                    driveDoctrineManeuver(target, spec, squad);
+                }
             }
             weaponRuntime.tickMainBattery(sl, this, target, targetVelocity, spec, this::computeMuzzlePosition, fireLogAction(), 0.0F, squad);
             weaponRuntime.tickCloseDefenseSecondary(sl, this, target, spec.weapons().secondaryAa(), position().add(0.0, 1.32, 0.0));
@@ -194,7 +196,9 @@ public abstract class AbstractAbyssalGunshipEntity extends AbstractAbyssalShipEn
                     updateTargetVelocity(sharedLiving);
                     updateTurretFacing(sharedLiving);
                     if (isSurfaceFloating()) {
-                        driveDoctrineManeuver(sharedLiving, spec, squad);
+                        if (!driveCampaignReturnIfFar(spec)) {
+                            driveDoctrineManeuver(sharedLiving, spec, squad);
+                        }
                     }
                     weaponRuntime.tickMainBattery(sl, this, sharedLiving, targetVelocity, spec,
                             this::computeMuzzlePosition, fireLogAction(), SHARED_BOARD_EXTRA_DISPERSION_DEG, squad);
@@ -208,7 +212,9 @@ public abstract class AbstractAbyssalGunshipEntity extends AbstractAbyssalShipEn
                 combatTarget = null;
                 aimTurretTowardPoint(shared.lastKnownPos().add(0.0, 1.0, 0.0));
                 if (isSurfaceFloating()) {
-                    driveSharedContactFlank(sl, shared.lastKnownPos(), spec, squad);
+                    if (!driveCampaignReturnIfFar(spec)) {
+                        driveSharedContactFlank(sl, shared.lastKnownPos(), spec, squad);
+                    }
                 }
                 return;
             }
@@ -217,6 +223,9 @@ public abstract class AbstractAbyssalGunshipEntity extends AbstractAbyssalShipEn
         resetCombatCycle();
         combatTarget = null;
         if (isSurfaceFloating()) {
+            if (driveCampaignReturnIfFar(spec)) {
+                return;
+            }
             if (squad != null && squad.state() == AbyssalSquadState.ACTIVE && !getUUID().equals(squad.activeFlagshipUuid())) {
                 AbyssalDoctrineSteering.SteeringResult idle = AbyssalDoctrineSteering.computeIdleSquadDrive(sl, this, squad, spec, false);
                 applySteeringResult(idle);

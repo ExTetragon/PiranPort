@@ -220,6 +220,9 @@ public final class MarineStructureHelper {
         if (!(set.placement() instanceof RandomSpreadStructurePlacement spread)) {
             return false;
         }
+        if (spread instanceof ConfigurableSpreadPlacement configurable && !configurable.isDensityEnabled()) {
+            return false;
+        }
         int spacing = Math.max(1, spread.spacing());
         int minCellX = Math.floorDiv(centerChunk.x - chunkRadius, spacing);
         int maxCellX = Math.floorDiv(centerChunk.x + chunkRadius, spacing);

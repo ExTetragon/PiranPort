@@ -25,7 +25,7 @@ import org.jetbrains.annotations.Nullable;
 
 // 港区 NPC、中枢切换、港区学院与初始舰礼包网络通道（协议 "4"，由 PiranPort 在 Mod 总线显式注册）。
 public final class NpcNetworking {
-    public static final String PROTOCOL_VERSION = "4";
+    public static final String PROTOCOL_VERSION = "5";
 
     private static volatile PlayerNpcLedgerData.Snapshot clientSnapshot = PlayerNpcLedgerData.Snapshot.EMPTY;
     private static volatile long clientSnapshotReceivedMillis = 0L;

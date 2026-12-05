@@ -6,7 +6,8 @@
     }
   ],
   "placement": {
-    "type": "minecraft:random_spread",
+    "type": "piranport:configurable_spread",
+    "config_key": "abyssal_base",
     "spacing": 36,
     "separation": 16,
     "salt": 1739246109,

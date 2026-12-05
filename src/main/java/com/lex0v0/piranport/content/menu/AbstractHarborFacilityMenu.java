@@ -3,14 +3,17 @@ package com.lex0v0.piranport.content.menu;
 import com.lex0v0.piranport.content.blockentity.AbstractPortNpcAnchorBlockEntity;
 import com.lex0v0.piranport.content.blockentity.AdmiraltyBlockEntity;
 import com.lex0v0.piranport.content.blockentity.HarborCanteenBlockEntity;
+import com.lex0v0.piranport.content.campaign.CampaignSiteTracker;
 import com.lex0v0.piranport.content.harbor.HarborRegistrySavedData;
 import com.lex0v0.piranport.content.item.AdmiraltyTerminalItem;
 import com.lex0v0.piranport.domain.npc.HarborFacilityType;
 import com.lex0v0.piranport.network.NpcNetworking;
 import java.util.Objects;
 import java.util.UUID;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -44,6 +47,7 @@ public abstract class AbstractHarborFacilityMenu extends AbstractContainerMenu {
     private @Nullable ResourceLocation lastSyncedSecretary = null;
     private @Nullable String lastSyncedCuisine = null;
     private int lastSyncedFacilitiesMask = -1;
+    private boolean jamNoticeSent = false;
 
     protected record OpenData(BlockPos anchorPos, @Nullable BlockPos admiraltyPos, boolean remoteMode) {}
 
@@ -113,8 +117,8 @@ public abstract class AbstractHarborFacilityMenu extends AbstractContainerMenu {
         boolean dirty = false;
         AbstractPortNpcAnchorBlockEntity syncAnchor = null;
 
-        // 本地与远程共用零强载 SavedData 掩码/秘书舰轮询，确保多人实时建拆港区设施时已打开的提督府总览立即刷新。
-        if (admiraltyPos != null && sl.dimension() == Level.OVERWORLD) {
+        // 本地与远程共用零强载 SavedData 掩码/秘书舰轮询，跨维远程模式安全委托主世界注册表。
+        if (admiraltyPos != null && (remoteMode || sl.dimension() == Level.OVERWORLD)) {
             var recOpt = HarborRegistrySavedData.findRecord(sl, admiraltyPos);
             int mask = recOpt.map(HarborRegistrySavedData.HarborRecord::facilitiesMask).orElse(0);
             ResourceLocation regSec = recOpt.map(HarborRegistrySavedData.HarborRecord::secretaryShipId).orElse(null);
@@ -185,10 +189,19 @@ public abstract class AbstractHarborFacilityMenu extends AbstractContainerMenu {
             return false;
         }
         if (remoteMode) {
-            if (admiraltyPos == null || player.level().dimension() != Level.OVERWORLD) {
+            if (admiraltyPos == null) {
                 return false;
             }
-            if (!AdmiraltyTerminalItem.hasBindingTo(player, admiraltyPos)) {
+            boolean crossDim = player.level().dimension() != Level.OVERWORLD;
+            if (!AdmiraltyTerminalItem.hasBindingTo(player, admiraltyPos, crossDim)) {
+                return false;
+            }
+            if (player instanceof ServerPlayer sp && CampaignSiteTracker.isTerminalJammed(sp)) {
+                if (!jamNoticeSent) {
+                    jamNoticeSent = true;
+                    sp.displayClientMessage(Component.translatable("message.piranport.admiralty_terminal.jammed")
+                            .withStyle(ChatFormatting.RED), true);
+                }
                 return false;
             }
             if (player.level() instanceof ServerLevel sl) {

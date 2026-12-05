@@ -6,8 +6,10 @@ import com.lex0v0.piranport.content.item.rigging.RiggingIdentity;
 import com.lex0v0.piranport.content.item.rigging.RiggingProficiency;
 import com.lex0v0.piranport.content.item.rigging.RiggingTacticsData;
 
+import com.mojang.serialization.Codec;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.item.component.CustomData;
 import net.neoforged.bus.api.IEventBus;
@@ -78,6 +80,13 @@ public final class ModDataComponents {
             DATA_COMPONENTS.register("admiralty_link", () -> DataComponentType.<com.lex0v0.piranport.content.item.harbor.AdmiraltyLink>builder()
                     .persistent(com.lex0v0.piranport.content.item.harbor.AdmiraltyLink.CODEC)
                     .networkSynchronized(com.lex0v0.piranport.content.item.harbor.AdmiraltyLink.STREAM_CODEC)
+                    .build());
+
+    // 与 ADMIRALTY_LINK 解耦的跨维中继标记，升级或改绑提督府后永久保留。
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Boolean>> TERMINAL_CROSS_DIMENSIONAL =
+            DATA_COMPONENTS.register("terminal_cross_dimensional", () -> DataComponentType.<Boolean>builder()
+                    .persistent(Codec.BOOL)
+                    .networkSynchronized(ByteBufCodecs.BOOL)
                     .build());
 
     public static void register(IEventBus modEventBus) {

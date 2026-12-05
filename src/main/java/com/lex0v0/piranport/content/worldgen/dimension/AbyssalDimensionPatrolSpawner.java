@@ -2,9 +2,11 @@ package com.lex0v0.piranport.content.worldgen.dimension;
 
 import com.lex0v0.piranport.Config;
 import com.lex0v0.piranport.PiranPort;
+import com.lex0v0.piranport.content.campaign.CampaignSiteTracker;
 import com.lex0v0.piranport.content.entity.abyssal.AbstractAbyssalShipEntity;
 import com.lex0v0.piranport.content.entity.abyssal.AbyssalShipSpawner;
 import com.lex0v0.piranport.content.worldgen.structure.AbyssalSpawnGuard;
+import com.lex0v0.piranport.domain.campaign.CampaignRewardMath;
 import com.lex0v0.piranport.domain.abyssal.AbyssalFleetCatalog;
 import com.lex0v0.piranport.domain.abyssal.AbyssalFleetMemberSpec;
 import com.lex0v0.piranport.domain.abyssal.AbyssalFleetTemplate;
@@ -140,6 +142,9 @@ public final class AbyssalDimensionPatrolSpawner {
         if (AbyssalSpawnGuard.isForbiddenNearSafeStructure(level, surfacePos)) {
             return 0;
         }
+        if (CampaignSiteTracker.isInsideActiveCampaign(level, surfacePos, CampaignRewardMath.VISUAL_ARENA_RADIUS)) {
+            return 0;
+        }
         if (!AbstractAbyssalShipEntity.isOpenDeepWater(level, surfacePos)) {
             return 0;
         }
@@ -206,6 +211,9 @@ public final class AbyssalDimensionPatrolSpawner {
                 return false;
             }
             if (AbyssalSpawnGuard.isForbiddenNearSafeStructure(level, memberSurface)) {
+                return false;
+            }
+            if (CampaignSiteTracker.isInsideActiveCampaign(level, memberSurface, CampaignRewardMath.VISUAL_ARENA_RADIUS)) {
                 return false;
             }
             if (!AbstractAbyssalShipEntity.isOpenDeepWater(level, memberSurface)) {

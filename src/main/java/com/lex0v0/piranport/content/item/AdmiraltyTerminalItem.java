@@ -1,6 +1,7 @@
 package com.lex0v0.piranport.content.item;
 
 import com.lex0v0.piranport.content.block.AdmiraltyBlock;
+import com.lex0v0.piranport.content.campaign.CampaignSiteTracker;
 import com.lex0v0.piranport.content.harbor.HarborFacilityOpener;
 import com.lex0v0.piranport.content.harbor.HarborRegistrySavedData;
 import com.lex0v0.piranport.content.item.harbor.AdmiraltyLink;
@@ -31,7 +32,16 @@ public final class AdmiraltyTerminalItem extends Item {
         super(properties);
     }
 
+    public static boolean isCrossDimensional(ItemStack stack) {
+        return stack != null && Boolean.TRUE.equals(stack.get(ModDataComponents.TERMINAL_CROSS_DIMENSIONAL.get()));
+    }
+
     public static boolean hasBindingTo(Player player, BlockPos admiraltyPos) {
+        return hasBindingTo(player, admiraltyPos, false);
+    }
+
+    // 跨维场景下强制校验「同一把」终端同时满足目标绑定与跨维组件，杜绝普通终端借壳过检。
+    public static boolean hasBindingTo(Player player, BlockPos admiraltyPos, boolean requireCrossDimensional) {
         if (player == null || admiraltyPos == null) return false;
         var inv = player.getInventory();
         for (int i = 0; i < inv.getContainerSize(); i++) {
@@ -39,7 +49,9 @@ public final class AdmiraltyTerminalItem extends Item {
             if (stack.getItem() instanceof AdmiraltyTerminalItem) {
                 AdmiraltyLink link = stack.get(ModDataComponents.ADMIRALTY_LINK.get());
                 if (link != null && link.dimension().equals(Level.OVERWORLD) && link.pos().equals(admiraltyPos)) {
-                    return true;
+                    if (!requireCrossDimensional || isCrossDimensional(stack)) {
+                        return true;
+                    }
                 }
             }
         }
@@ -95,14 +107,20 @@ public final class AdmiraltyTerminalItem extends Item {
             }
             return InteractionResultHolder.fail(stack);
         }
-        if (level.dimension() != Level.OVERWORLD || !link.dimension().equals(Level.OVERWORLD)) {
+        boolean crossDim = level.dimension() != Level.OVERWORLD;
+        if (!link.dimension().equals(Level.OVERWORLD) || (crossDim && !isCrossDimensional(stack))) {
             if (!level.isClientSide) {
                 player.displayClientMessage(Component.translatable("message.piranport.admiralty_terminal.signal_lost"), true);
             }
             return InteractionResultHolder.fail(stack);
         }
         if (!level.isClientSide && player instanceof ServerPlayer sp && level instanceof ServerLevel sl) {
-            // 严守零区块强载：仅查 SavedData 注册表，绝不调用 sl.getBlockEntity(link.pos())。
+            if (CampaignSiteTracker.isTerminalJammed(sp)) {
+                sp.displayClientMessage(Component.translatable("message.piranport.admiralty_terminal.jammed")
+                        .withStyle(ChatFormatting.RED), true);
+                return InteractionResultHolder.fail(stack);
+            }
+            // 严守零区块强载：仅查主世界 SavedData 注册表，绝不调用 sl.getBlockEntity(link.pos())。
             if (HarborRegistrySavedData.findRecord(sl, link.pos()).isEmpty()) {
                 sp.displayClientMessage(Component.translatable("message.piranport.admiralty_terminal.offline"), true);
                 return InteractionResultHolder.fail(stack);
@@ -115,6 +133,10 @@ public final class AdmiraltyTerminalItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+        if (isCrossDimensional(stack)) {
+            tooltip.add(Component.translatable("tooltip.piranport.admiralty_terminal.cross_dimensional")
+                    .withStyle(ChatFormatting.LIGHT_PURPLE));
+        }
         AdmiraltyLink link = stack.get(ModDataComponents.ADMIRALTY_LINK.get());
         if (link != null) {
             BlockPos pos = link.pos();

@@ -1,0 +1,19 @@
+{
+  "structures": [
+    {
+      "structure": "piranport:overworld_campaign_site",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "piranport:configurable_spread",
+    "config_key": "overworld_campaign_site",
+    "spacing": 28,
+    "separation": 14,
+    "salt": 44019821,
+    "exclusion_zone": {
+      "other_set": "piranport:abyssal_base",
+      "chunk_count": 3
+    }
+  }
+}

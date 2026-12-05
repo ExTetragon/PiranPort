@@ -44,8 +44,15 @@ public final class SeaChartHandRenderer {
 
     private static final ResourceLocation ICON_ATLAS =
             ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "textures/gui/sea_chart_icons.png");
-    private static final float ATLAS_COLS = 8.0F;
-    private static final float ATLAS_ROWS = 4.0F;
+    public static final float ATLAS_COLS = 10.0F;
+    public static final float ATLAS_ROWS = 4.0F;
+
+    public static int atlasColumnForKind(byte kind) {
+        if (kind >= SeaChartSyncPayload.KIND_PORTAL_RUIN && kind <= SeaChartSyncPayload.KIND_DECISIVE_MAIN_ISLAND) {
+            return kind;
+        }
+        return 0;
+    }
 
     private static final float SIZE_PLAYER_ARROW = 0.063F;
     private static final float SIZE_NORTH_BADGE = 0.056F;
@@ -208,9 +215,7 @@ public final class SeaChartHandRenderer {
                 double pxF = MAP_CENTER + rx / blocksPerPx;
                 double pyF = MAP_CENTER + rz / blocksPerPx;
 
-                int colIdx = m.kind() == SeaChartSyncPayload.KIND_ACTIVE_PORTAL
-                        ? 7
-                        : Mth.clamp(m.kind(), 0, 6);
+                int colIdx = atlasColumnForKind(m.kind());
                 boolean inside = pxF >= MAP_MIN + 3.0 && pxF <= MAP_MAX - 3.0
                         && pyF >= MAP_MIN + 3.0 && pyF <= MAP_MAX - 3.0;
                 if (inside) {

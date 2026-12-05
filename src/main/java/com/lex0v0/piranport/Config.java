@@ -1,6 +1,8 @@
 package com.lex0v0.piranport;
 
 import com.lex0v0.piranport.domain.abyssal.AbyssalFriendlyFireMode;
+import com.lex0v0.piranport.domain.campaign.CampaignRewardMath;
+import com.lex0v0.piranport.domain.world.StructureDensityMath;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 // 集中定义可在模组配置界面按分组调整的公共选项。
@@ -46,6 +48,13 @@ public class Config {
     public static final ModConfigSpec.BooleanValue ENABLE_ABYSSAL_DIMENSION_NATURAL_SPAWN;
     public static final ModConfigSpec.DoubleValue ABYSSAL_DIMENSION_PATROL_SQUAD_CHANCE;
     public static final ModConfigSpec.IntValue ABYSSAL_DIMENSION_MAX_NEARBY_HOSTILES;
+    public static final ModConfigSpec.IntValue CAMPAIGN_SITE_COOLDOWN_SECONDS;
+    public static final ModConfigSpec.DoubleValue PORTAL_RUIN_DENSITY;
+    public static final ModConfigSpec.DoubleValue SUPPLY_STATION_DENSITY;
+    public static final ModConfigSpec.DoubleValue OUTPOST_DENSITY;
+    public static final ModConfigSpec.DoubleValue ABYSSAL_BASE_DENSITY;
+    public static final ModConfigSpec.DoubleValue OVERWORLD_CAMPAIGN_SITE_DENSITY;
+    public static final ModConfigSpec.DoubleValue ABYSSAL_WILL_CAMPAIGN_SITE_DENSITY;
     public static final ModConfigSpec.BooleanValue GIVE_STARTER_SHIP_PACK;
     public static final ModConfigSpec.IntValue NPC_DAILY_CYCLE_DAYS;
     public static final ModConfigSpec.IntValue NPC_WEEKLY_CYCLE_DAYS;
@@ -281,6 +290,50 @@ public class Config {
                         "Maximum nearby hostile Abyssal ships allowed within 128 blocks of a player for Abyssal Will natural patrols (default 12).")
                 .translation("piranport.configuration.abyssalDimensionMaxNearbyHostiles")
                 .defineInRange("abyssalDimensionMaxNearbyHostiles", 12, 0, 48);
+        CAMPAIGN_SITE_COOLDOWN_SECONDS = BUILDER
+                .comment("海域战役单站胜利后的休整冷却时长（秒）；0 表示无冷却，默认 600 秒（10 分钟）",
+                        "Cooldown duration in seconds for a single Sea Campaign site after victory (0 disables cooldown, default 600s).")
+                .translation("piranport.configuration.campaignSiteCooldownSeconds")
+                .defineInRange("campaignSiteCooldownSeconds", CampaignRewardMath.DEFAULT_COOLDOWN_SECONDS, 0, 3600);
+        BUILDER.pop();
+
+        // 世界结构生成密度分组。
+        BUILDER.comment(
+                        "世界结构生成密度配置（倍率 0.0=禁用新生成与未加载预测，0.25–4.0 按二维面积等比缩放，默认 1.0）。",
+                        "注意：① 仅作用于新生成区块，不会删除或移动老存档已生成结构；② 既有主世界遗迹保留固定区块距离的 exclusion_zone 互斥，调高某一遗迹密度可能略微压低相邻遗迹密度；③ 海域战役浮标密度与单站冷却共同决定远洋复刷节奏。",
+                        "Worldgen structure density multipliers (0.0 disables new generation & unloaded predictions; 0.25–4.0 scales 2D area density; default 1.0). Affects newly generated chunks only.")
+                .translation("piranport.configuration.worldgen")
+                .push("worldgen");
+        PORTAL_RUIN_DENSITY = BUILDER
+                .comment("主世界传送门遗迹生成密度倍率（默认 1.0；0.0 禁用新生成）",
+                        "Overworld Abyssal Portal Ruin density multiplier (default 1.0; 0.0 disables new generation).")
+                .translation("piranport.configuration.portalRuinDensity")
+                .defineInRange("portalRuinDensity", 1.0, 0.0, 4.0);
+        SUPPLY_STATION_DENSITY = BUILDER
+                .comment("主世界深海补给站生成密度倍率（默认 1.0；0.0 禁用新生成）",
+                        "Overworld Abyssal Supply Station density multiplier (default 1.0; 0.0 disables new generation).")
+                .translation("piranport.configuration.supplyStationDensity")
+                .defineInRange("supplyStationDensity", 1.0, 0.0, 4.0);
+        OUTPOST_DENSITY = BUILDER
+                .comment("主世界深海前哨站与沿海前哨站生成密度倍率（默认 1.0；0.0 禁用新生成）",
+                        "Overworld Abyssal Outpost & Coastal Outpost density multiplier (default 1.0; 0.0 disables new generation).")
+                .translation("piranport.configuration.outpostDensity")
+                .defineInRange("outpostDensity", 1.0, 0.0, 4.0);
+        ABYSSAL_BASE_DENSITY = BUILDER
+                .comment("主世界深海基地生成密度倍率（默认 1.0；0.0 禁用新生成）",
+                        "Overworld Abyssal Base density multiplier (default 1.0; 0.0 disables new generation).")
+                .translation("piranport.configuration.abyssalBaseDensity")
+                .defineInRange("abyssalBaseDensity", 1.0, 0.0, 4.0);
+        OVERWORLD_CAMPAIGN_SITE_DENSITY = BUILDER
+                .comment("主世界海域战役指挥浮标塔生成密度倍率（默认 1.0；0.0 禁用新生成）",
+                        "Overworld Sea Campaign Buoy site density multiplier (default 1.0; 0.0 disables new generation).")
+                .translation("piranport.configuration.overworldCampaignSiteDensity")
+                .defineInRange("overworldCampaignSiteDensity", 1.0, 0.0, 4.0);
+        ABYSSAL_WILL_CAMPAIGN_SITE_DENSITY = BUILDER
+                .comment("深海意志世界海域战役指挥浮标塔生成密度倍率（默认 1.0；0.0 禁用新生成）",
+                        "Abyssal Will dimension Sea Campaign Buoy site density multiplier (default 1.0; 0.0 disables new generation).")
+                .translation("piranport.configuration.abyssalWillCampaignSiteDensity")
+                .defineInRange("abyssalWillCampaignSiteDensity", 1.0, 0.0, 4.0);
         BUILDER.pop();
 
         // NPC 港务体系与初始舰礼包分组。
@@ -316,4 +369,27 @@ public class Config {
     }
 
     static final ModConfigSpec SPEC = BUILDER.build();
+
+    public static double densityForConfigKey(String configKey) {
+        if (configKey == null || !SPEC.isLoaded()) {
+            return 1.0;
+        }
+        return switch (configKey) {
+            case StructureDensityMath.KEY_PORTAL_RUIN -> PORTAL_RUIN_DENSITY.get();
+            case StructureDensityMath.KEY_SUPPLY_STATION -> SUPPLY_STATION_DENSITY.get();
+            case StructureDensityMath.KEY_OUTPOST -> OUTPOST_DENSITY.get();
+            case StructureDensityMath.KEY_ABYSSAL_BASE -> ABYSSAL_BASE_DENSITY.get();
+            case StructureDensityMath.KEY_OVERWORLD_CAMPAIGN -> OVERWORLD_CAMPAIGN_SITE_DENSITY.get();
+            case StructureDensityMath.KEY_ABYSSAL_CAMPAIGN -> ABYSSAL_WILL_CAMPAIGN_SITE_DENSITY.get();
+            default -> 1.0;
+        };
+    }
+
+    public static boolean areAllCampaignSitesDisabled() {
+        if (!SPEC.isLoaded()) {
+            return false;
+        }
+        return !StructureDensityMath.isDensityEnabled(OVERWORLD_CAMPAIGN_SITE_DENSITY.get())
+                && !StructureDensityMath.isDensityEnabled(ABYSSAL_WILL_CAMPAIGN_SITE_DENSITY.get());
+    }
 }

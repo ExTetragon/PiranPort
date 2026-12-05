@@ -1,6 +1,7 @@
 {
   "placement": {
-    "type": "minecraft:random_spread",
+    "type": "piranport:configurable_spread",
+    "config_key": "portal_ruin",
     "salt": 30914271,
     "separation": 14,
     "spacing": 34

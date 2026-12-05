@@ -1,0 +1,77 @@
+{
+  "schema_version": 2,
+  "id": "bc_mu_iv",
+  "identity": {
+    "hull_class": "BATTLECRUISER",
+    "model_code": "BC-Mu-IV",
+    "tier": "TIER_4",
+    "display_name_key": "abyssal.piranport.bc_mu_iv",
+    "xp_reward": 62,
+    "kill_reward_tier": "HEAVY",
+    "tags": [
+      "flank",
+      "ap_gun",
+      "flagship_capable",
+      "abyssal_will"
+    ],
+    "loot_table": "piranport:entities/abyssal_battlecruiser_tier3"
+  },
+  "visual": {
+    "render_scale": 1.05,
+    "charging_tint": "#D278FF",
+    "texture": "piranport:textures/abyssal/bc_tier4.png"
+  },
+  "hull": {
+    "max_health": 295.0,
+    "armor": 16.0,
+    "armor_toughness": 4.5,
+    "knockback_resistance": 0.88,
+    "cruise_speed": 0.148,
+    "sight_range": 74.0
+  },
+  "combat": {
+    "min_engage_range": 30.0,
+    "max_engage_range": 66.0,
+    "fire_interval_ticks": 68,
+    "telegraph_ticks": 14,
+    "volley_size": 4,
+    "volley_stagger_ticks": 4,
+    "shell_damage": 21.5,
+    "shell_speed": 1.92,
+    "shell_gravity": 0.026,
+    "shell_splash_radius": 2.8
+  },
+  "doctrine": {
+    "archetype": "FLANK_KITE",
+    "min_engage_range": 30.0,
+    "max_engage_range": 66.0,
+    "preferred_role": "MAIN_LINE"
+  },
+  "friendly_fire": {
+    "mode": "INHERIT"
+  },
+  "weapons": {
+    "main_battery": {
+      "ammo_policy": "AP_ONLY",
+      "ap_armor_ignore": 0.44,
+      "adaptive_armor_threshold": 12.0,
+      "dispersion_deg": 1.35,
+      "lead_factor": 0.6,
+      "visual_scale": 1.38,
+      "min_range": 0.0
+    },
+    "secondary_aa": {
+      "surface_close_range": 18.0,
+      "surface_cooldown_ticks": 26,
+      "surface_damage": 10.0,
+      "surface_shell_speed": 1.55,
+      "surface_splash_radius": 1.6,
+      "aa_mode": "AA_SHELL",
+      "aa_range": 44.0,
+      "aa_cooldown_ticks": 20,
+      "aa_damage": 9.5,
+      "aa_proximity_radius": 3.4,
+      "intercept_missiles": true
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "parent": "piranport:exploration/discover_portal_ruin",
+  "display": {
+    "icon": {
+      "id": "piranport:requisition_ticket"
+    },
+    "title": {
+      "translate": "advancements.piranport.first_sea_campaign.title"
+    },
+    "description": {
+      "translate": "advancements.piranport.first_sea_campaign.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "completed_campaign": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "completed_campaign"
+    ]
+  ]
+}

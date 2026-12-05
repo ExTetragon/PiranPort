@@ -2,6 +2,9 @@ package com.lex0v0.piranport.content.entity.abyssal;
 
 import com.lex0v0.piranport.Config;
 import com.lex0v0.piranport.content.entity.combat.NavalCombatDamage;
+import com.lex0v0.piranport.content.blockentity.CampaignCommandBuoyBlockEntity;
+import com.lex0v0.piranport.content.campaign.CampaignSiteTracker;
+import com.lex0v0.piranport.domain.campaign.CampaignRewardMath;
 import com.lex0v0.piranport.content.worldgen.structure.AbyssalSpawnGuard;
 import com.lex0v0.piranport.domain.abyssal.AbyssalFormationRole;
 import com.lex0v0.piranport.domain.abyssal.AbyssalFormationType;
@@ -77,6 +80,9 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
     private long syncedCatalogRevision = -1L;
     protected @Nullable BlockPos homeAnchor;
     protected @Nullable ResourceKey<Level> homeDimension;
+    private @Nullable BlockPos campaignBuoyPos;
+    private @Nullable UUID campaignRunId;
+    private int campaignOrphanCheckCooldown;
     private @Nullable ServerBossEvent bossEvent;
     private final Set<ServerPlayer> trackingPlayers = new HashSet<>();
     private AbyssalFriendlyFireMode runtimeFriendlyFireMode = AbyssalFriendlyFireMode.INHERIT;
@@ -314,6 +320,40 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
         this.homeDimension = anchor == null ? null : level().dimension();
     }
 
+    public void bindCampaignSite(BlockPos buoyPos, UUID runId) {
+        this.campaignBuoyPos = buoyPos == null ? null : buoyPos.immutable();
+        this.campaignRunId = runId;
+    }
+
+    public boolean isCampaignEnemy() {
+        return campaignBuoyPos != null && campaignRunId != null;
+    }
+
+    public @Nullable BlockPos campaignBuoyPos() {
+        return campaignBuoyPos;
+    }
+
+    public @Nullable UUID campaignRunId() {
+        return campaignRunId;
+    }
+
+    // 战役敌舰越出 96 格警戒圈时优先回归浮标中心，与常规编队机动分层互斥，不设遗迹 homeAnchor。
+    protected boolean driveCampaignReturnIfFar(AbyssalShipSpec spec) {
+        if (!isCampaignEnemy() || campaignBuoyPos == null) {
+            return false;
+        }
+        double dx = (campaignBuoyPos.getX() + 0.5) - getX();
+        double dz = (campaignBuoyPos.getZ() + 0.5) - getZ();
+        double dist = Math.hypot(dx, dz);
+        if (dist <= CampaignRewardMath.ENEMY_RETURN_RADIUS) {
+            return false;
+        }
+        if (dist > 1.0E-4) {
+            setSurfaceDrive((dx / dist) * spec.cruiseSpeed() * 0.90, (dz / dist) * spec.cruiseSpeed() * 0.90);
+        }
+        return true;
+    }
+
     public @Nullable BlockPos homeAnchor() {
         return homeAnchor;
     }
@@ -446,6 +486,21 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
             homeAnchor = null;
             homeDimension = null;
         }
+        if (isCampaignEnemy() && level() instanceof ServerLevel sl && ++campaignOrphanCheckCooldown >= 20) {
+            campaignOrphanCheckCooldown = 0;
+            if (!CampaignSiteTracker.isRunActive(sl, campaignBuoyPos, campaignRunId)) {
+                // 先通过 getChunkNow 区分「浮标区块未加载（保留等待）」与「已加载且无对应活跃场次（安全清理）」。
+                if (sl.getChunkSource().getChunkNow(campaignBuoyPos.getX() >> 4, campaignBuoyPos.getZ() >> 4) != null) {
+                    boolean stillMatches = sl.getBlockEntity(campaignBuoyPos) instanceof CampaignCommandBuoyBlockEntity be
+                            && campaignRunId.equals(be.activeRunId())
+                            && be.phase().isActive();
+                    if (!stillMatches) {
+                        discard();
+                        return;
+                    }
+                }
+            }
+        }
         if (bossEvent != null) {
             bossEvent.setProgress(getMaxHealth() > 0.0F ? Math.clamp(getHealth() / getMaxHealth(), 0.0F, 1.0F) : 0.0F);
         }
@@ -503,6 +558,10 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
         if (level.getDifficulty() == Difficulty.PEACEFUL) return false;
         if (spawnType == MobSpawnType.NATURAL || spawnType == MobSpawnType.CHUNK_GENERATION) {
             if (AbyssalSpawnGuard.isForbiddenNearSafeStructure(level, pos)) return false;
+            if (level.getLevel() instanceof ServerLevel sl
+                    && CampaignSiteTracker.isInsideActiveCampaign(sl, pos, CampaignRewardMath.VISUAL_ARENA_RADIUS)) {
+                return false;
+            }
             // 战斗遗迹结构包围盒内走独立重刷开关（支持玩家自建刷怪塔），但严格排除补给舰防刷胖次。
             if (AbyssalSpawnGuard.isInsideCombatStructure(level, pos)) {
                 if (!Config.ENABLE_STRUCTURE_ABYSSAL_RESPAWN.get()) return false;
@@ -752,6 +811,14 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
                 tag.putString("HomeDim", homeDimension.location().toString());
             }
         }
+        if (campaignBuoyPos != null && campaignRunId != null) {
+            CompoundTag campaignTag = new CompoundTag();
+            campaignTag.putInt("BuoyX", campaignBuoyPos.getX());
+            campaignTag.putInt("BuoyY", campaignBuoyPos.getY());
+            campaignTag.putInt("BuoyZ", campaignBuoyPos.getZ());
+            campaignTag.putUUID("RunId", campaignRunId);
+            tag.put("PiranPortCampaignSite", campaignTag);
+        }
     }
 
     @Override
@@ -806,6 +873,22 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
         } else {
             homeAnchor = null;
             homeDimension = null;
+        }
+        if (tag.contains("PiranPortCampaignSite", CompoundTag.TAG_COMPOUND)) {
+            CompoundTag campaignTag = tag.getCompound("PiranPortCampaignSite");
+            if (campaignTag.hasUUID("RunId")) {
+                campaignBuoyPos = new BlockPos(
+                        campaignTag.getInt("BuoyX"),
+                        campaignTag.getInt("BuoyY"),
+                        campaignTag.getInt("BuoyZ"));
+                campaignRunId = campaignTag.getUUID("RunId");
+            } else {
+                campaignBuoyPos = null;
+                campaignRunId = null;
+            }
+        } else {
+            campaignBuoyPos = null;
+            campaignRunId = null;
         }
     }
 }

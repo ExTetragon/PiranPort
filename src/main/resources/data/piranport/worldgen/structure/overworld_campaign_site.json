@@ -1,0 +1,8 @@
+{
+  "type": "piranport:sea_campaign_site",
+  "dimension_scope": "OVERWORLD",
+  "biomes": "#piranport:has_structure/abyssal_portal_ruin",
+  "spawn_overrides": {},
+  "step": "surface_structures",
+  "terrain_adaptation": "none"
+}

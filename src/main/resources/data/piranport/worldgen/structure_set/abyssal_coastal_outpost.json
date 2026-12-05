@@ -6,7 +6,8 @@
     }
   ],
   "placement": {
-    "type": "minecraft:random_spread",
+    "type": "piranport:configurable_spread",
+    "config_key": "outpost",
     "spacing": 26,
     "separation": 10,
     "salt": 32981743,

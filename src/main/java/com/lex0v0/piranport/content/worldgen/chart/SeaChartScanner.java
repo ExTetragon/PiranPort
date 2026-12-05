@@ -1,9 +1,11 @@
 package com.lex0v0.piranport.content.worldgen.chart;
 
 import com.lex0v0.piranport.PiranPort;
+import com.lex0v0.piranport.content.blockentity.CampaignCommandBuoyBlockEntity;
 import com.lex0v0.piranport.content.item.SeaChartLocatorItem;
 import com.lex0v0.piranport.content.item.chart.SeaChartSettings;
 import com.lex0v0.piranport.content.worldgen.dimension.AbyssalDimensions;
+import com.lex0v0.piranport.content.worldgen.structure.ConfigurableSpreadPlacement;
 import com.lex0v0.piranport.content.worldgen.structure.MarineStructureHelper;
 import com.lex0v0.piranport.domain.world.AbyssalDimensionConstants;
 import com.lex0v0.piranport.network.SeaChartNetworking;
@@ -15,9 +17,12 @@ import com.lex0v0.piranport.util.ModLog;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -89,6 +94,8 @@ public final class SeaChartScanner {
     private static final ResourceLocation SET_OUTPOST = ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "abyssal_outpost");
     private static final ResourceLocation SET_COASTAL_OUTPOST = ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "abyssal_coastal_outpost");
     private static final ResourceLocation SET_ABYSSAL_BASE = ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "abyssal_base");
+    private static final ResourceLocation SET_OVERWORLD_CAMPAIGN = ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "overworld_campaign_site");
+    private static final ResourceLocation SET_ABYSSAL_CAMPAIGN = ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "abyssal_will_campaign_site");
     private static final ResourceLocation SET_SHIPWRECKS = ResourceLocation.withDefaultNamespace("shipwrecks");
     private static final ResourceLocation SET_BURIED_TREASURE = ResourceLocation.withDefaultNamespace("buried_treasures");
     private static final ResourceLocation SET_OCEAN_MONUMENTS = ResourceLocation.withDefaultNamespace("ocean_monuments");
@@ -153,7 +160,9 @@ public final class SeaChartScanner {
             int cellOriginX,
             int cellOriginZ,
             @Nullable byte[] loadedCells,
-            List<SeaChartSyncPayload.MarkerEntry> preCapturedPortalMarkers
+            List<SeaChartSyncPayload.MarkerEntry> preCapturedPortalMarkers,
+            Map<Byte, List<Candidate>> preCapturedLoadedStructures,
+            Set<Long> loadedChunkKeys
     ) {}
 
     private static volatile long serverGeneration = 1L;
@@ -295,9 +304,11 @@ public final class SeaChartScanner {
         ScanInputs inputs = captureInputs(level, px, pz, normalizedScale);
 
         CachedMarkers prevMarkers = slot.cachedMarkers;
-        boolean reuseMarkers = prevMarkers != null
+        boolean reuseMarkers = !force
+                && prevMarkers != null
                 && prevMarkers.dimId().equals(dimId)
-                && distSqr(px, pz, prevMarkers.x(), prevMarkers.z()) < MARKER_CACHE_RADIUS_SQR;
+                && distSqr(px, pz, prevMarkers.x(), prevMarkers.z()) < MARKER_CACHE_RADIUS_SQR
+                && !hasLoadedMarkerDrift(prevMarkers.markers(), inputs);
         List<SeaChartSyncPayload.MarkerEntry> initialMarkers = reuseMarkers ? prevMarkers.markers() : List.of();
 
         CompletableFuture.supplyAsync(() -> {
@@ -420,6 +431,7 @@ public final class SeaChartScanner {
         List<SeaChartSyncPayload.MarkerEntry> portalMarkers = AbyssalDimensions.isAbyssalWill(level)
                 ? captureLoadedPortalMarkers(level, centerX, centerZ, 2)
                 : List.of();
+        LoadedStructureSnapshot loadedStructures = captureLoadedStructures(level, centerX, centerZ);
         return new ScanInputs(
                 dimId,
                 generator,
@@ -439,8 +451,74 @@ public final class SeaChartScanner {
                 cellOriginX,
                 cellOriginZ,
                 loadedCells,
-                portalMarkers
+                portalMarkers,
+                loadedStructures.byKind(),
+                loadedStructures.loadedChunkKeys()
         );
+    }
+
+    private record LoadedStructureSnapshot(Map<Byte, List<Candidate>> byKind, Set<Long> loadedChunkKeys) {}
+
+    // 主线程零加载扫描已加载区块内真实存在的遗迹起点与指挥浮标，确保已加载区块真点优先且密度调 0 时不隐藏老站。
+    private static LoadedStructureSnapshot captureLoadedStructures(ServerLevel level, int centerX, int centerZ) {
+        int viewDist = level.getServer() != null ? level.getServer().getPlayerList().getViewDistance() : 12;
+        int chunkRadius = Math.min(LOADED_SCAN_CHUNK_CAP, Math.max(12, viewDist + 2));
+        int centerCx = centerX >> 4;
+        int centerCz = centerZ >> 4;
+        ServerChunkCache chunkSource = level.getChunkSource();
+        Registry<Structure> structureRegistry = level.registryAccess().registryOrThrow(Registries.STRUCTURE);
+        Map<Byte, List<Candidate>> byKind = new HashMap<>();
+        Set<Long> loadedKeys = new HashSet<>();
+
+        for (int dx = -chunkRadius; dx <= chunkRadius; dx++) {
+            for (int dz = -chunkRadius; dz <= chunkRadius; dz++) {
+                int cx = centerCx + dx;
+                int cz = centerCz + dz;
+                LevelChunk chunk = chunkSource.getChunkNow(cx, cz);
+                if (chunk == null) continue;
+                loadedKeys.add(ChunkPos.asLong(cx, cz));
+
+                var starts = chunk.getAllStarts();
+                if (!starts.isEmpty()) {
+                    for (var entry : starts.entrySet()) {
+                        var start = entry.getValue();
+                        if (start == null || !start.isValid()) continue;
+                        ResourceLocation structId = structureRegistry.getKey(entry.getKey());
+                        byte kind = mapStructureIdToKind(structId);
+                        if (kind < 0) continue;
+                        BlockPos center = start.getBoundingBox().getCenter();
+                        byKind.computeIfAbsent(kind, k -> new ArrayList<>())
+                                .add(new Candidate(center.getX(), center.getZ(),
+                                        distSqr(center.getX(), center.getZ(), centerX, centerZ)));
+                    }
+                }
+                for (var be : chunk.getBlockEntities().values()) {
+                    if (be instanceof CampaignCommandBuoyBlockEntity) {
+                        BlockPos bp = be.getBlockPos();
+                        byKind.computeIfAbsent(SeaChartSyncPayload.KIND_CAMPAIGN_SITE, k -> new ArrayList<>())
+                                .add(new Candidate(bp.getX(), bp.getZ(),
+                                        distSqr(bp.getX(), bp.getZ(), centerX, centerZ)));
+                    }
+                }
+            }
+        }
+        return new LoadedStructureSnapshot(byKind, loadedKeys);
+    }
+
+    private static byte mapStructureIdToKind(@Nullable ResourceLocation structId) {
+        if (structId == null) return -1;
+        String full = structId.toString();
+        return switch (full) {
+            case "piranport:abyssal_portal_ruin" -> SeaChartSyncPayload.KIND_PORTAL_RUIN;
+            case "piranport:abyssal_supply_station" -> SeaChartSyncPayload.KIND_SUPPLY_STATION;
+            case "piranport:abyssal_outpost", "piranport:abyssal_coastal_outpost" -> SeaChartSyncPayload.KIND_OUTPOST;
+            case "piranport:abyssal_base" -> SeaChartSyncPayload.KIND_ABYSSAL_BASE;
+            case "piranport:overworld_campaign_site", "piranport:abyssal_will_campaign_site" -> SeaChartSyncPayload.KIND_CAMPAIGN_SITE;
+            case "minecraft:shipwreck", "minecraft:shipwreck_beached" -> SeaChartSyncPayload.KIND_SHIPWRECK;
+            case "minecraft:buried_treasure" -> SeaChartSyncPayload.KIND_BURIED_TREASURE;
+            case "minecraft:monument" -> SeaChartSyncPayload.KIND_OCEAN_MONUMENT;
+            default -> -1;
+        };
     }
 
     // 零区块加载扫描当前已加载区块内最近至多 limit 处己方活跃深海传送门 POI（同一门多格合并去重）。
@@ -607,6 +685,28 @@ public final class SeaChartScanner {
         return biome.is(BiomeTags.IS_RIVER) ? SeaChartSyncPayload.CELL_RIVER : SeaChartSyncPayload.CELL_OCEAN;
     }
 
+    private static boolean hasLoadedMarkerDrift(List<SeaChartSyncPayload.MarkerEntry> cached, ScanInputs inputs) {
+        for (SeaChartSyncPayload.MarkerEntry m : cached) {
+            if (m.kind() == SeaChartSyncPayload.KIND_ACTIVE_PORTAL) continue;
+            long chunkKey = ChunkPos.asLong(m.worldX() >> 4, m.worldZ() >> 4);
+            if (!inputs.loadedChunkKeys().contains(chunkKey)) continue;
+            List<Candidate> realList = inputs.preCapturedLoadedStructures().get(m.kind());
+            boolean confirmed = false;
+            if (realList != null) {
+                for (Candidate c : realList) {
+                    if (distSqr(c.worldX(), c.worldZ(), m.worldX(), m.worldZ()) < 32L * 32L) {
+                        confirmed = true;
+                        break;
+                    }
+                }
+            }
+            if (!confirmed) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static SeaChartSyncPayload scanFromInputs(ScanInputs inputs) {
         byte[] landMask = sampleLandWaterMask(inputs);
         List<SeaChartSyncPayload.MarkerEntry> markers = scanAllMarkers(inputs);
@@ -616,16 +716,20 @@ public final class SeaChartScanner {
     }
 
     private static List<SeaChartSyncPayload.MarkerEntry> scanAllMarkers(ScanInputs inputs) {
-        if (AbyssalDimensionConstants.DIMENSION_ID.equals(inputs.dimId())) {
-            return inputs.preCapturedPortalMarkers();
-        }
         MutablePointContext ctx = new MutablePointContext();
-        List<SeaChartSyncPayload.MarkerEntry> markers = new ArrayList<>(14);
-        // 1. 本模组 4 类遗迹：每类各取最近 2 个（前哨站海陆两套结构集合并取最近 2 个）。
+        if (AbyssalDimensionConstants.DIMENSION_ID.equals(inputs.dimId())) {
+            List<SeaChartSyncPayload.MarkerEntry> abyssalMarkers = new ArrayList<>(inputs.preCapturedPortalMarkers());
+            abyssalMarkers.addAll(findNearestInSets(
+                    inputs, ctx, List.of(SET_ABYSSAL_CAMPAIGN), SeaChartSyncPayload.KIND_CAMPAIGN_SITE, 3, 12));
+            return abyssalMarkers;
+        }
+        List<SeaChartSyncPayload.MarkerEntry> markers = new ArrayList<>(18);
+        // 1. 本模组 4 类遗迹 + 主世界海域战役浮标：每类各取最近 2 个。
         markers.addAll(findNearestInSets(inputs, ctx, List.of(SET_PORTAL_RUIN), SeaChartSyncPayload.KIND_PORTAL_RUIN, 2, 12));
         markers.addAll(findNearestInSets(inputs, ctx, List.of(SET_SUPPLY_STATION), SeaChartSyncPayload.KIND_SUPPLY_STATION, 2, 12));
         markers.addAll(findNearestInSets(inputs, ctx, List.of(SET_OUTPOST, SET_COASTAL_OUTPOST), SeaChartSyncPayload.KIND_OUTPOST, 2, 12));
         markers.addAll(findNearestInSets(inputs, ctx, List.of(SET_ABYSSAL_BASE), SeaChartSyncPayload.KIND_ABYSSAL_BASE, 2, 12));
+        markers.addAll(findNearestInSets(inputs, ctx, List.of(SET_OVERWORLD_CAMPAIGN), SeaChartSyncPayload.KIND_CAMPAIGN_SITE, 2, 12));
 
         // 2. 原版 3 类海上遗迹：各取最近 2 个（埋藏宝藏 frequency=0.01，放宽格点半径至 20）。
         markers.addAll(findNearestInSets(inputs, ctx, List.of(SET_SHIPWRECKS), SeaChartSyncPayload.KIND_SHIPWRECK, 2, 10));
@@ -1018,12 +1122,20 @@ public final class SeaChartScanner {
             List<ResourceLocation> setIds, byte kind, int limit, int maxCellRadius) {
         int sampleQuartY = QuartPos.fromBlock(inputs.seaLevel());
         List<Candidate> found = new ArrayList<>();
+        List<Candidate> preLoaded = inputs.preCapturedLoadedStructures().get(kind);
+        if (preLoaded != null && !preLoaded.isEmpty()) {
+            found.addAll(preLoaded);
+        }
         long deadlineNanos = System.nanoTime() + MAX_SET_SCAN_NANOS;
 
         for (ResourceLocation setId : setIds) {
             StructureSet set = inputs.setRegistry().get(setId);
             if (set == null || set.structures().isEmpty()) continue;
             if (!(set.placement() instanceof RandomSpreadStructurePlacement spread)) continue;
+            // 密度倍率设为 0.0 时跳过未加载区域的预测扫描（保留上面已收集的已加载老站真点）。
+            if (spread instanceof ConfigurableSpreadPlacement configurable && !configurable.isDensityEnabled()) {
+                continue;
+            }
 
             int spacing = Math.max(1, spread.spacing());
             int centerChunkX = inputs.centerX() >> 4;
@@ -1049,6 +1161,8 @@ public final class SeaChartScanner {
                         int cx = originCellX + dx;
                         int cz = originCellZ + dz;
                         ChunkPos cp = spread.getPotentialStructureChunk(inputs.seed(), cx * spacing, cz * spacing);
+                        // 已加载区块由主线程直接扫描真实 StructureStart，绝不在已加载无结构区块上画幽灵预测点。
+                        if (inputs.loadedChunkKeys().contains(ChunkPos.asLong(cp.x, cp.z))) continue;
                         if (!spread.isStructureChunk(inputs.structureState(), cp.x, cp.z)) continue;
                         int wx = cp.getMiddleBlockX();
                         int wz = cp.getMiddleBlockZ();
@@ -1123,6 +1237,9 @@ public final class SeaChartScanner {
         }
         if (SET_ABYSSAL_BASE.equals(setId)) {
             return fastCheckOpenWater9Point(inputs, ctx, wx - 24, wz - 24, 48, 48, 10);
+        }
+        if (SET_OVERWORLD_CAMPAIGN.equals(setId) || SET_ABYSSAL_CAMPAIGN.equals(setId)) {
+            return fastCheckOpenWater5Point(inputs, ctx, wx - 7, wz - 7, 15, 15, 5);
         }
         return true;
     }

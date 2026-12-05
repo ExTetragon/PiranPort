@@ -28,6 +28,7 @@ import com.lex0v0.piranport.registry.ModRecipeTypes;
 import com.lex0v0.piranport.registry.ModMenus;
 import com.lex0v0.piranport.registry.ModSounds;
 import com.lex0v0.piranport.registry.ModStructurePieceTypes;
+import com.lex0v0.piranport.registry.ModStructurePlacementTypes;
 import com.lex0v0.piranport.registry.ModStructureProcessors;
 import com.lex0v0.piranport.registry.ModStructureTypes;
 import com.lex0v0.piranport.util.ModLog;
@@ -55,6 +56,7 @@ public class PiranPort {
         ModFeatures.register(modEventBus);
         ModStructureProcessors.register(modEventBus);
         ModStructurePieceTypes.register(modEventBus);
+        ModStructurePlacementTypes.register(modEventBus);
         ModStructureTypes.register(modEventBus);
         ModLootFunctions.register(modEventBus);
         ModItems.register(modEventBus);

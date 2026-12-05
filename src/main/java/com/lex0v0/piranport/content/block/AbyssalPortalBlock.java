@@ -120,7 +120,7 @@ public final class AbyssalPortalBlock extends Block implements Portal, SimpleWat
             return false;
         }
         if (entity instanceof AbstractAbyssalShipEntity ship
-                && ship.activeSpec().tier() == AbyssalTier.BOSS) {
+                && (ship.activeSpec().tier() == AbyssalTier.BOSS || ship.isCampaignEnemy())) {
             return false;
         }
         return true;

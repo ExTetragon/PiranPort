@@ -1,18 +1,22 @@
 package com.lex0v0.piranport.client.gui.screen;
 
+import com.lex0v0.piranport.Config;
 import com.lex0v0.piranport.client.gui.theme.NavalGuiTheme;
 import com.lex0v0.piranport.client.gui.theme.NavalWindowStyle;
 import com.lex0v0.piranport.client.render.npc.ClientNpcPreviewCache;
+import com.lex0v0.piranport.content.entity.npc.NpcTransactionService;
 import com.lex0v0.piranport.content.item.blueprint.BlueprintFamily;
 import com.lex0v0.piranport.content.item.blueprint.BlueprintRules;
 import com.lex0v0.piranport.content.item.blueprint.BlueprintType;
 import com.lex0v0.piranport.content.item.equipment.EquipmentRules;
+import com.lex0v0.piranport.content.item.rigging.RiggingCoreRules;
 import com.lex0v0.piranport.content.menu.HarborShopMenu;
 import com.lex0v0.piranport.domain.equipment.EquipmentDefinitions;
 import com.lex0v0.piranport.domain.npc.NpcCatalog;
 import com.lex0v0.piranport.domain.npc.NpcLedgerMath;
 import com.lex0v0.piranport.domain.npc.NpcProfileDefinition;
 import com.lex0v0.piranport.domain.npc.NpcTradeOffer;
+import com.lex0v0.piranport.domain.ship.ShipDefinitions;
 import com.lex0v0.piranport.network.NpcNetworking;
 import com.lex0v0.piranport.network.payload.PortNpcActionPayload;
 import com.lex0v0.piranport.registry.ModItems;
@@ -77,20 +81,23 @@ public final class HarborShopScreen extends AbstractHarborScreen<HarborShopMenu>
                 ClientNpcPreviewCache.ella(), Component.translatable("entity.piranport.port_ella"));
 
         int trophyCount = countPlayerItem(ModItems.NAVAL_TROPHY.get());
+        int ticketCount = countPlayerItem(ModItems.REQUISITION_TICKET.get());
         int statY = y + LEFT_Y + 86;
         g.fill(x + LEFT_X + 4, statY, x + LEFT_X + LEFT_W - 4, statY + 1, NavalGuiTheme.DIVIDER);
         g.drawString(font, Component.translatable("gui.piranport.port_ella.trophy_balance", trophyCount),
-                x + LEFT_X + 6, statY + 5, COLOR_GOLD, false);
+                x + LEFT_X + 6, statY + 4, COLOR_GOLD, false);
+        g.drawString(font, Component.translatable("gui.piranport.port_ella.ticket_balance", ticketCount),
+                x + LEFT_X + 6, statY + 15, 0xFF66D9FF, false);
 
-        int speechTop = statY + 20;
+        int speechTop = statY + 29;
         if (liveCooldownSec > 0) {
             g.drawString(font, Component.translatable("gui.piranport.port_ella.status_cooldown", liveCooldownSec),
-                    x + LEFT_X + 6, statY + 18, COLOR_ORANGE, false);
-            speechTop = statY + 32;
+                    x + LEFT_X + 6, statY + 27, COLOR_ORANGE, false);
+            speechTop = statY + 40;
         }
         g.fill(x + LEFT_X + 4, speechTop - 2, x + LEFT_X + LEFT_W - 4, speechTop - 1, NavalGuiTheme.DIVIDER);
         List<FormattedCharSequence> lines = font.split(resolveShopGreeting(snap), LEFT_W - 12);
-        for (int i = 0; i < Math.min(7, lines.size()); i++) {
+        for (int i = 0; i < Math.min(6, lines.size()); i++) {
             g.drawString(font, lines.get(i), x + LEFT_X + 6, speechTop + 2 + i * 10, NavalGuiTheme.TEXT_MAIN, false);
         }
 
@@ -127,11 +134,12 @@ public final class HarborShopScreen extends AbstractHarborScreen<HarborShopMenu>
             int ry = y + LIST_Y + i * (ROW_H + 1);
             boolean rowHover = inRect(mouseX, mouseY, rx, ry, LIST_W, ROW_H);
 
-            boolean canLimit = NpcLedgerMath.canPurchaseOffer(
+            boolean relayLocked = "abyssal_relay_unlock".equals(offer.category()) && !snap.abyssalCampaignRelayClaimed();
+            boolean canLimit = !relayLocked && NpcLedgerMath.canPurchaseOffer(
                     offer, snap.lifetimeCounts(), snap.claimedExclusiveGroups(),
                     snap.dailyTradeCounts(), snap.weeklyTradeCounts(),
                     snap.totalCommissionsCompleted());
-            boolean affordable = canAffordOffer(offer, trophyCount);
+            boolean affordable = canAffordOffer(offer, trophyCount, ticketCount);
             boolean canBuy = actionsAllowed && canLimit && affordable;
 
             NavalGuiTheme.drawListRow(g, style, rx, ry, LIST_W, ROW_H, canLimit, false, rowHover);
@@ -143,20 +151,28 @@ public final class HarborShopScreen extends AbstractHarborScreen<HarborShopMenu>
             Component name = offer.titleKey().isBlank() ? icon.getHoverName() : Component.translatable(offer.titleKey());
             g.drawString(font, font.plainSubstrByWidth(name.getString(), 118), rx + 23, ry + 3,
                     canLimit ? NavalGuiTheme.TEXT_MAIN : NavalGuiTheme.TEXT_MUTED, false);
-            g.drawString(font, formatOfferLimit(offer, snap), rx + 23, ry + 13, NavalGuiTheme.TEXT_MUTED, false);
+            String limitStr = relayLocked
+                    ? Component.translatable("gui.piranport.harbor_shop.relay_locked_hint").getString()
+                    : formatOfferLimit(offer, snap);
+            g.drawString(font, limitStr, rx + 23, ry + 13, NavalGuiTheme.TEXT_MUTED, false);
 
             String priceStr = offer.extraItemCosts().isEmpty()
                     ? (offer.costTrophy() + "×")
                     : (offer.costTrophy() + "×+" + offer.extraItemCosts().size());
             g.drawString(font, priceStr, rx + LIST_W - (offer.extraItemCosts().isEmpty() ? 76 : 86), ry + 7,
                     affordable ? COLOR_GOLD : COLOR_RED, false);
-            g.renderItem(new ItemStack(ModItems.NAVAL_TROPHY.get()), rx + LIST_W - 62, ry + 3);
+            Item currencyIconItem = NpcTransactionService.resolveCurrencyItem(offer.currencyType());
+            if (currencyIconItem != null) {
+                g.renderItem(new ItemStack(currencyIconItem), rx + LIST_W - 62, ry + 3);
+            }
 
             int btnX = rx + LIST_W - 44;
             int btnY = ry + 3;
-            Component btnLabel = canLimit
+            Component btnLabel = relayLocked
+                    ? Component.translatable("gui.piranport.harbor_shop.locked")
+                    : (canLimit
                     ? Component.translatable("gui.piranport.port_ella.buy")
-                    : Component.translatable("gui.piranport.port_ella.sold_out");
+                    : Component.translatable("gui.piranport.port_ella.sold_out"));
             NavalGuiTheme.drawButton(g, font, style, btnX, btnY, 40, 16,
                     btnLabel, inRect(mouseX, mouseY, btnX, btnY, 40, 16), canBuy, canBuy);
         }
@@ -171,12 +187,19 @@ public final class HarborShopScreen extends AbstractHarborScreen<HarborShopMenu>
         for (int i = 1; i < CURRENCIES.length; i++) {
             int tx = x + RIGHT_X + 5 + i * (tabW + 2);
             int ty = y + RIGHT_Y + 4;
-            if (inRect(smx, smy, tx, ty, tabW, 16)
-                    && NpcCatalog.tradesForProfileAndCurrency(NpcCatalog.ELLA_PROFILE_ID, CURRENCIES[i]).isEmpty()) {
-                g.renderComponentTooltip(font, List.of(
-                        Component.translatable("gui.piranport.harbor_shop.currency_reserved").withStyle(ChatFormatting.GRAY)),
-                        screenX, screenY);
-                return;
+            if (inRect(smx, smy, tx, ty, tabW, 16)) {
+                if (NpcCatalog.tradesForProfileAndCurrency(NpcCatalog.ELLA_PROFILE_ID, CURRENCIES[i]).isEmpty()) {
+                    g.renderComponentTooltip(font, List.of(
+                            Component.translatable("gui.piranport.harbor_shop.currency_reserved").withStyle(ChatFormatting.GRAY)),
+                            screenX, screenY);
+                    return;
+                }
+                if (CURRENCIES[i] == NpcTradeOffer.CurrencyType.REQUISITION_TICKET && Config.areAllCampaignSitesDisabled()) {
+                    g.renderComponentTooltip(font, List.of(
+                            Component.translatable("gui.piranport.harbor_shop.campaigns_disabled").withStyle(ChatFormatting.YELLOW)),
+                            screenX, screenY);
+                    return;
+                }
             }
         }
         List<NpcTradeOffer> offers = NpcCatalog.tradesForProfileAndCurrency(NpcCatalog.ELLA_PROFILE_ID, activeCurrency);
@@ -189,9 +212,10 @@ public final class HarborShopScreen extends AbstractHarborScreen<HarborShopMenu>
             int ry = y + LIST_Y + i * (ROW_H + 1);
             if (inRect(smx, smy, rx, ry, LIST_W - 46, ROW_H)) {
                 java.util.List<Component> lines = new java.util.ArrayList<>();
-                if (offer.costTrophy() > 0) {
+                Item currencyItem = NpcTransactionService.resolveCurrencyItem(offer.currencyType());
+                if (offer.costTrophy() > 0 && currencyItem != null) {
                     lines.add(Component.literal(offer.costTrophy() + "× ")
-                            .append(ModItems.NAVAL_TROPHY.get().getDescription()).withStyle(ChatFormatting.GOLD));
+                            .append(currencyItem.getDescription()).withStyle(ChatFormatting.GOLD));
                 }
                 for (var cost : offer.extraItemCosts()) {
                     var item = BuiltInRegistries.ITEM.getOptional(cost.itemId()).orElse(net.minecraft.world.item.Items.AIR);
@@ -206,10 +230,12 @@ public final class HarborShopScreen extends AbstractHarborScreen<HarborShopMenu>
         }
     }
 
-    private boolean canAffordOffer(NpcTradeOffer offer, int trophyCount) {
+    private boolean canAffordOffer(NpcTradeOffer offer, int trophyCount, int ticketCount) {
         java.util.Map<net.minecraft.world.item.Item, Integer> needed = new java.util.LinkedHashMap<>();
+        Item currencyItem = NpcTransactionService.resolveCurrencyItem(offer.currencyType());
         if (offer.costTrophy() > 0) {
-            needed.merge(ModItems.NAVAL_TROPHY.get(), offer.costTrophy(), Integer::sum);
+            if (currencyItem == null) return false;
+            needed.merge(currencyItem, offer.costTrophy(), Integer::sum);
         }
         for (var extra : offer.extraItemCosts()) {
             var item = BuiltInRegistries.ITEM.getOptional(extra.itemId()).orElse(net.minecraft.world.item.Items.AIR);
@@ -217,7 +243,9 @@ public final class HarborShopScreen extends AbstractHarborScreen<HarborShopMenu>
             needed.merge(item, extra.count(), Integer::sum);
         }
         for (var entry : needed.entrySet()) {
-            int have = entry.getKey() == ModItems.NAVAL_TROPHY.get() ? trophyCount : countPlayerItem(entry.getKey());
+            int have = entry.getKey() == ModItems.NAVAL_TROPHY.get()
+                    ? trophyCount
+                    : (entry.getKey() == ModItems.REQUISITION_TICKET.get() ? ticketCount : countPlayerItem(entry.getKey()));
             if (have < entry.getValue()) return false;
         }
         return true;
@@ -308,7 +336,9 @@ public final class HarborShopScreen extends AbstractHarborScreen<HarborShopMenu>
                                 ? BlueprintFamily.SHIP : BlueprintFamily.EQUIPMENT,
                         types);
             }
-            case RIGGING_CORE -> new ItemStack(ModItems.RIGGING_CORE.get());
+            case RIGGING_CORE -> ShipDefinitions.byId(offer.rewardTarget()) != null
+                    ? RiggingCoreRules.create(offer.rewardTarget())
+                    : new ItemStack(ModItems.RIGGING_CORE.get());
         };
     }
 

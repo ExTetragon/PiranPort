@@ -63,7 +63,9 @@ public final class PlayerNpcLedgerData {
                     .forGetter(d -> d.engineeringLevels),
             Codec.INT.optionalFieldOf("canteen_supply_points", 0).forGetter(PlayerNpcLedgerData::canteenSupplyPoints),
             Codec.unboundedMap(Codec.STRING, Codec.INT).optionalFieldOf("canteen_cuisine_xp", Map.of())
-                    .forGetter(d -> d.canteenCuisineXp)
+                    .forGetter(d -> d.canteenCuisineXp),
+            Codec.BOOL.optionalFieldOf("abyssal_campaign_relay_claimed", false)
+                    .forGetter(PlayerNpcLedgerData::abyssalCampaignRelayClaimed)
     ).apply(instance, PlayerNpcLedgerData::fromCodec));
 
     private boolean starterPackGranted;
@@ -80,6 +82,7 @@ public final class PlayerNpcLedgerData {
     private final Map<ResourceLocation, Integer> engineeringLevels = new LinkedHashMap<>();
     private int canteenSupplyPoints;
     private final Map<String, Integer> canteenCuisineXp = new LinkedHashMap<>();
+    private boolean abyssalCampaignRelayClaimed;
 
     public static PlayerNpcLedgerData empty() {
         return new PlayerNpcLedgerData();
@@ -99,7 +102,8 @@ public final class PlayerNpcLedgerData {
             List<ResourceLocation> unlockedBriefings,
             Map<ResourceLocation, Integer> engineeringLevels,
             int canteenSupplyPoints,
-            Map<String, Integer> canteenCuisineXp) {
+            Map<String, Integer> canteenCuisineXp,
+            boolean abyssalCampaignRelayClaimed) {
         PlayerNpcLedgerData data = new PlayerNpcLedgerData();
         data.starterPackGranted = starterPackGranted;
         data.lifetimeCounts.putAll(lifetimeCounts);
@@ -123,6 +127,7 @@ public final class PlayerNpcLedgerData {
                 if (k != null && !k.isBlank() && v != null && v > 0) data.canteenCuisineXp.put(k, v);
             });
         }
+        data.abyssalCampaignRelayClaimed = abyssalCampaignRelayClaimed;
         return data;
     }
 
@@ -132,7 +137,7 @@ public final class PlayerNpcLedgerData {
                 activeDailyCycleIndex, dailyTradeCounts, List.copyOf(dailyCommissions),
                 activeWeeklyCycleIndex, weeklyTradeCounts, List.copyOf(weeklyCommissions),
                 totalCommissionsCompleted, List.copyOf(unlockedBriefings), engineeringLevels,
-                canteenSupplyPoints, canteenCuisineXp);
+                canteenSupplyPoints, canteenCuisineXp, abyssalCampaignRelayClaimed);
     }
 
     public boolean starterPackGranted() { return starterPackGranted; }
@@ -151,6 +156,13 @@ public final class PlayerNpcLedgerData {
     public Map<ResourceLocation, Integer> engineeringLevels() { return Map.copyOf(engineeringLevels); }
     public int canteenSupplyPoints() { return canteenSupplyPoints; }
     public Map<String, Integer> canteenCuisineXp() { return Map.copyOf(canteenCuisineXp); }
+    public boolean abyssalCampaignRelayClaimed() { return abyssalCampaignRelayClaimed; }
+
+    public boolean markAbyssalCampaignRelayClaimed() {
+        if (abyssalCampaignRelayClaimed) return false;
+        abyssalCampaignRelayClaimed = true;
+        return true;
+    }
 
     public void addCanteenSupplyPoints(int delta) {
         if (delta <= 0) return;
@@ -344,7 +356,8 @@ public final class PlayerNpcLedgerData {
             ResourceLocation anchorProfileId,
             int canteenSupplyPoints,
             Map<String, Integer> canteenCuisineXp,
-            HarborHubSnapshot harbor) {
+            HarborHubSnapshot harbor,
+            boolean abyssalCampaignRelayClaimed) {
 
         public Snapshot {
             engineeringLevels = engineeringLevels == null ? Map.of() : Map.copyOf(engineeringLevels);
@@ -352,6 +365,34 @@ public final class PlayerNpcLedgerData {
             canteenSupplyPoints = Math.max(0, canteenSupplyPoints);
             canteenCuisineXp = canteenCuisineXp == null ? Map.of() : Map.copyOf(canteenCuisineXp);
             harbor = harbor == null ? HarborHubSnapshot.EMPTY : harbor;
+        }
+
+        public Snapshot(boolean starterPackGranted,
+                        Map<ResourceLocation, Integer> lifetimeCounts,
+                        Set<String> claimedExclusiveGroups,
+                        long activeDailyCycleIndex,
+                        Map<ResourceLocation, Integer> dailyTradeCounts,
+                        List<CommissionSlotState> dailyCommissions,
+                        long activeWeeklyCycleIndex,
+                        Map<ResourceLocation, Integer> weeklyTradeCounts,
+                        List<CommissionSlotState> weeklyCommissions,
+                        int totalCommissionsCompleted,
+                        Set<ResourceLocation> unlockedBriefings,
+                        int anchorCooldownSeconds,
+                        boolean npcAlive,
+                        UUID npcInstanceUuid,
+                        long catalogRevision,
+                        Map<ResourceLocation, Integer> engineeringLevels,
+                        ResourceLocation anchorProfileId,
+                        int canteenSupplyPoints,
+                        Map<String, Integer> canteenCuisineXp,
+                        HarborHubSnapshot harbor) {
+            this(starterPackGranted, lifetimeCounts, claimedExclusiveGroups,
+                    activeDailyCycleIndex, dailyTradeCounts, dailyCommissions,
+                    activeWeeklyCycleIndex, weeklyTradeCounts, weeklyCommissions,
+                    totalCommissionsCompleted, unlockedBriefings, anchorCooldownSeconds,
+                    npcAlive, npcInstanceUuid, catalogRevision, engineeringLevels,
+                    anchorProfileId, canteenSupplyPoints, canteenCuisineXp, harbor, false);
         }
 
         public static final Snapshot EMPTY = new Snapshot(
@@ -395,6 +436,7 @@ public final class PlayerNpcLedgerData {
                 anchorProfileId,
                 canteenSupplyPoints,
                 canteenCuisineXp(),
-                harbor);
+                harbor,
+                abyssalCampaignRelayClaimed);
     }
 }

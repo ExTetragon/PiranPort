@@ -6,6 +6,7 @@ import com.lex0v0.piranport.content.worldgen.structure.AbyssalCoastalOutpostStru
 import com.lex0v0.piranport.content.worldgen.structure.AbyssalOutpostStructure;
 import com.lex0v0.piranport.content.worldgen.structure.AbyssalPortalRuinStructure;
 import com.lex0v0.piranport.content.worldgen.structure.AbyssalSupplyStationStructure;
+import com.lex0v0.piranport.content.worldgen.structure.SeaCampaignSiteStructure;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.levelgen.structure.StructureType;
 import net.neoforged.bus.api.IEventBus;
@@ -31,6 +32,9 @@ public final class ModStructureTypes {
 
     public static final DeferredHolder<StructureType<?>, StructureType<AbyssalBaseStructure>> ABYSSAL_BASE =
             STRUCTURE_TYPES.register("abyssal_base", () -> () -> AbyssalBaseStructure.CODEC);
+
+    public static final DeferredHolder<StructureType<?>, StructureType<SeaCampaignSiteStructure>> SEA_CAMPAIGN_SITE =
+            STRUCTURE_TYPES.register("sea_campaign_site", () -> () -> SeaCampaignSiteStructure.CODEC);
 
     private ModStructureTypes() {}
 

@@ -1,16 +1,19 @@
 package com.lex0v0.piranport.content.entity.abyssal;
 
 import com.lex0v0.piranport.PiranPort;
+import com.lex0v0.piranport.content.campaign.CampaignSiteTracker;
 import com.lex0v0.piranport.domain.abyssal.AbyssalFleetCatalog;
 import com.lex0v0.piranport.domain.abyssal.AbyssalFleetMemberSpec;
 import com.lex0v0.piranport.domain.abyssal.AbyssalFleetTemplate;
 import com.lex0v0.piranport.domain.abyssal.AbyssalFormationGeometry;
 import com.lex0v0.piranport.domain.abyssal.AbyssalFormationRole;
 import com.lex0v0.piranport.domain.abyssal.AbyssalFormationType;
+import com.lex0v0.piranport.domain.abyssal.AbyssalFriendlyFireSpec;
 import com.lex0v0.piranport.domain.abyssal.AbyssalGarrisonSite;
 import com.lex0v0.piranport.domain.abyssal.AbyssalHullClass;
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpec;
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpecCatalog;
+import com.lex0v0.piranport.domain.campaign.CampaignRewardMath;
 import com.lex0v0.piranport.registry.ModEntityTypes;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -196,6 +199,83 @@ public final class AbyssalShipSpawner {
             }
         }
         return new FleetSpawnResult(squadId, formation, List.copyOf(spawned));
+    }
+
+    // 海域战役整波原子刷舰入口：复用 AbyssalSquadManager 实时编队与副旗舰交接，不传遗迹 homeAnchor，强制持久化，任一关键入场失败整体回滚。
+    public static List<AbstractAbyssalShipEntity> spawnCampaignWave(
+            ServerLevel level,
+            List<CampaignSiteTracker.PlannedShipSpawn> plan,
+            AbyssalFormationType formation,
+            boolean allowFlagshipHandover,
+            BlockPos buoyPos,
+            UUID runId) {
+        if (plan == null || plan.isEmpty()) {
+            return List.of();
+        }
+        UUID squadId = UUID.randomUUID();
+        List<AbstractAbyssalShipEntity> spawned = new ArrayList<>(plan.size());
+        RandomSource rng = level.getRandom();
+        boolean flagshipAdded = false;
+
+        for (CampaignSiteTracker.PlannedShipSpawn entry : plan) {
+            var specOpt = AbyssalShipSpecCatalog.find(entry.specId());
+            if (specOpt.isEmpty()) {
+                rollbackSpawned(spawned);
+                return List.of();
+            }
+            EntityType<? extends AbstractAbyssalShipEntity> entityType = entityTypeForHull(specOpt.get().hullClass());
+            if (entityType == null) {
+                rollbackSpawned(spawned);
+                return List.of();
+            }
+            AbstractAbyssalShipEntity ship = entityType.create(level);
+            if (ship == null) {
+                rollbackSpawned(spawned);
+                return List.of();
+            }
+            ship.moveTo(entry.pos().x, entry.pos().y, entry.pos().z, rng.nextFloat() * 360.0F, 0.0F);
+            ship.finalizeSpawn(level, level.getCurrentDifficultyAt(BlockPos.containing(entry.pos())), MobSpawnType.EVENT, null);
+            ship.setPersistenceRequired();
+            ship.applySpec(entry.specId(), true);
+            ship.setHomeAnchor(null);
+            ship.bindCampaignSite(buoyPos, runId);
+            ship.assignSquad(squadId, formation, entry.role(), entry.slotIndex(),
+                    allowFlagshipHandover, AbyssalFriendlyFireSpec.INHERIT);
+            if (entry.flagship()) {
+                ship.setFlagship(true);
+            }
+            if (!level.addFreshEntity(ship)) {
+                if (entry.flagship()) {
+                    rollbackSpawned(spawned);
+                    return List.of();
+                }
+                continue;
+            }
+            spawned.add(ship);
+            if (entry.flagship()) {
+                flagshipAdded = true;
+            }
+            AbyssalSquadManager.get(level).registerOrRejoin(ship);
+        }
+
+        if (!CampaignRewardMath.meetsWavePlacementThreshold(plan.size(), spawned.size(), flagshipAdded)) {
+            rollbackSpawned(spawned);
+            return List.of();
+        }
+        AbyssalFleetSquad squad = AbyssalSquadManager.get(level).find(squadId);
+        if (squad != null) {
+            squad.refreshIfNeeded(level, level.getGameTime());
+        }
+        return List.copyOf(spawned);
+    }
+
+    private static void rollbackSpawned(List<AbstractAbyssalShipEntity> spawned) {
+        for (AbstractAbyssalShipEntity ship : spawned) {
+            if (ship != null && !ship.isRemoved()) {
+                ship.discard();
+            }
+        }
+        spawned.clear();
     }
 
     public static int selectFlagshipIndex(List<AbyssalFleetMemberSpec> members) {

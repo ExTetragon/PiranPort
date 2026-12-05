@@ -1,0 +1,28 @@
+{
+  "parent": "piranport:exploration/first_sea_campaign",
+  "display": {
+    "icon": {
+      "id": "piranport:abyssal_combat_archive"
+    },
+    "title": {
+      "translate": "advancements.piranport.ominous_sea_campaign.title"
+    },
+    "description": {
+      "translate": "advancements.piranport.ominous_sea_campaign.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "completed_ominous_campaign": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "completed_ominous_campaign"
+    ]
+  ]
+}

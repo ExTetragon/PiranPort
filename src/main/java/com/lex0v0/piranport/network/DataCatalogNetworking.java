@@ -76,5 +76,6 @@ public final class DataCatalogNetworking {
         resetClientToBuiltins();
         AbyssalShipSpecCatalog.resetToBuiltins();
         com.lex0v0.piranport.domain.abyssal.AbyssalFleetCatalog.resetToBuiltins();
+        com.lex0v0.piranport.domain.campaign.SeaCampaignCatalog.resetToBuiltins();
     }
 }

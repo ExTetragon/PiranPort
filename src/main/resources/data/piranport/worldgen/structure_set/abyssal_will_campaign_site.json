@@ -1,0 +1,15 @@
+{
+  "structures": [
+    {
+      "structure": "piranport:abyssal_will_campaign_site",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "piranport:configurable_spread",
+    "config_key": "abyssal_will_campaign_site",
+    "spacing": 22,
+    "separation": 10,
+    "salt": 44087213
+  }
+}

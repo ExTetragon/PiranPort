@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "phase=idle": { "model": "piranport:block/campaign_command_buoy_idle" },
+    "phase=active": { "model": "piranport:block/campaign_command_buoy_active" },
+    "phase=active_ominous": { "model": "piranport:block/campaign_command_buoy_active_ominous" },
+    "phase=cooldown": { "model": "piranport:block/campaign_command_buoy_cooldown" }
+  }
+}

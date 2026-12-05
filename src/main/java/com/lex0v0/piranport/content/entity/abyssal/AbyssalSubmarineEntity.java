@@ -156,6 +156,9 @@ public final class AbyssalSubmarineEntity extends AbstractAbyssalShipEntity {
             lastTargetPos = null;
             targetVelocity = Vec3.ZERO;
             weaponRuntime.resetCombatCycles(this);
+            if (isInWater() && driveCampaignReturnIfFar(spec)) {
+                return;
+            }
             if (squad != null && squad.state() == AbyssalSquadState.ACTIVE && !getUUID().equals(squad.activeFlagshipUuid()) && isInWater()) {
                 AbyssalDoctrineSteering.SteeringResult idle = AbyssalDoctrineSteering.computeIdleSquadDrive(sl, this, squad, spec, true);
                 if (Math.abs(idle.vx()) > 1.0E-5 || Math.abs(idle.vz()) > 1.0E-5) {
@@ -183,7 +186,9 @@ public final class AbyssalSubmarineEntity extends AbstractAbyssalShipEntity {
         setTurretYawDeg(Mth.approachDegrees(turretYawDeg(), yaw, 14.0F));
         setYHeadRot(Mth.approachDegrees(getYHeadRot(), yaw, 14.0F));
 
-        driveSubmergedEngage(sl, spec, dx, dz, horizDist, squad);
+        if (!isInWater() || !driveCampaignReturnIfFar(spec)) {
+            driveSubmergedEngage(sl, spec, dx, dz, horizDist, squad);
+        }
         boolean fired = weaponRuntime.tickTorpedoTube(
                 sl, this, target, targetVelocity, spec.weapons().torpedoTube(), true, position().add(0.0, 0.9, 0.0));
         if (fired) {

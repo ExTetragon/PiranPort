@@ -3,6 +3,7 @@ package com.lex0v0.piranport.registry;
 import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.content.recipe.BlueprintExpandRecipe;
 import com.lex0v0.piranport.content.recipe.BlueprintMergeRecipe;
+import com.lex0v0.piranport.content.recipe.CrossDimensionalTerminalRecipe;
 import com.lex0v0.piranport.content.recipe.ShipyardRecipe;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.crafting.RecipeSerializer;
@@ -18,6 +19,8 @@ public final class ModRecipeSerializers {
             SERIALIZERS.register("blueprint_merge", () -> new SimpleCraftingRecipeSerializer<>(BlueprintMergeRecipe::new));
     public static final DeferredHolder<RecipeSerializer<?>, SimpleCraftingRecipeSerializer<BlueprintExpandRecipe>> BLUEPRINT_EXPAND =
             SERIALIZERS.register("blueprint_expand", () -> new SimpleCraftingRecipeSerializer<>(BlueprintExpandRecipe::new));
+    public static final DeferredHolder<RecipeSerializer<?>, SimpleCraftingRecipeSerializer<CrossDimensionalTerminalRecipe>> CROSS_DIMENSIONAL_TERMINAL =
+            SERIALIZERS.register("cross_dimensional_terminal", () -> new SimpleCraftingRecipeSerializer<>(CrossDimensionalTerminalRecipe::new));
     public static final DeferredHolder<RecipeSerializer<?>, ShipyardRecipe.Serializer> SHIPYARD = SERIALIZERS.register("shipyard", ShipyardRecipe.Serializer::new);
 
     public static final DeferredHolder<RecipeSerializer<?>, com.lex0v0.piranport.content.recipe.DevelopmentFactoryRecipe.Serializer> DEVELOPMENT_FACTORY = SERIALIZERS.register("development_factory", com.lex0v0.piranport.content.recipe.DevelopmentFactoryRecipe.Serializer::new);

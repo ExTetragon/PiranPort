@@ -1,0 +1,40 @@
+{
+  "id": "piranport:abyssal_carrier_air",
+  "title_key": "campaign.piranport.carrier_air",
+  "dimension_scope": "ABYSSAL_WILL",
+  "theme_color": 3926192,
+  "ominous_affix": "AIR_PRESSURE",
+  "base_tickets_min": 6,
+  "base_tickets_max": 8,
+  "first_clear_bonus_tickets": 4,
+  "ominous_ticket_multiplier": 2.0,
+  "waves": [
+    {
+      "wave_index": 1,
+      "formation": "DIAMOND",
+      "allow_flagship_handover": false,
+      "normal_specs": ["piranport:cvl_pi_iv", "piranport:cl_theta_iii"],
+      "ominous_specs": ["piranport:cvl_pi_iv", "piranport:cl_theta_iv", "piranport:dd_tau_iv"],
+      "spawn_radius_min": 38,
+      "spawn_radius_max": 56
+    },
+    {
+      "wave_index": 2,
+      "formation": "DIAMOND",
+      "allow_flagship_handover": true,
+      "normal_specs": ["piranport:cv_sigma_iii", "piranport:cl_theta_iv", "piranport:dd_tau_iv"],
+      "ominous_specs": ["piranport:cv_sigma_iv", "piranport:cvl_pi_iv", "piranport:cl_theta_iv"],
+      "spawn_radius_min": 40,
+      "spawn_radius_max": 56
+    },
+    {
+      "wave_index": 3,
+      "formation": "DIAMOND",
+      "allow_flagship_handover": true,
+      "normal_specs": ["piranport:cv_sigma_iv", "piranport:cvl_pi_iv", "piranport:cl_theta_iv"],
+      "ominous_specs": ["piranport:cv_sigma_iv", "piranport:cv_sigma_iv", "piranport:cl_theta_iv", "piranport:dd_tau_iv"],
+      "spawn_radius_min": 40,
+      "spawn_radius_max": 56
+    }
+  ]
+}

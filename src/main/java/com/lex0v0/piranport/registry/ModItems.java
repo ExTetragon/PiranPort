@@ -462,6 +462,30 @@ public final class ModItems {
                     () -> new com.lex0v0.piranport.content.item.HomingBuoyBlockItem(
                             ModBlocks.HOMING_BUOY.get(), new Item.Properties().stacksTo(16)));
 
+    // 4.4 双维度海域战役战备券、跨维中继核心与指挥浮标方块物品
+    public static final DeferredItem<Item> REQUISITION_TICKET = ITEMS.register("requisition_ticket",
+            () -> new Item(new Item.Properties().stacksTo(64)) {
+                @Override
+                public void appendHoverText(ItemStack stack, TooltipContext context,
+                                            java.util.List<net.minecraft.network.chat.Component> tooltipComponents,
+                                            net.minecraft.world.item.TooltipFlag tooltipFlag) {
+                    tooltipComponents.add(net.minecraft.network.chat.Component.translatable("tooltip.piranport.requisition_ticket")
+                            .withStyle(net.minecraft.ChatFormatting.GOLD));
+                }
+            });
+    public static final DeferredItem<Item> DIMENSIONAL_RELAY_CORE = ITEMS.register("dimensional_relay_core",
+            () -> new Item(new Item.Properties().stacksTo(16)) {
+                @Override
+                public void appendHoverText(ItemStack stack, TooltipContext context,
+                                            java.util.List<net.minecraft.network.chat.Component> tooltipComponents,
+                                            net.minecraft.world.item.TooltipFlag tooltipFlag) {
+                    tooltipComponents.add(net.minecraft.network.chat.Component.translatable("tooltip.piranport.dimensional_relay_core")
+                            .withStyle(net.minecraft.ChatFormatting.AQUA));
+                }
+            });
+    public static final DeferredItem<BlockItem> CAMPAIGN_COMMAND_BUOY_ITEM = ITEMS.register("campaign_command_buoy",
+            () -> new BlockItem(ModBlocks.CAMPAIGN_COMMAND_BUOY.get(), new Item.Properties().stacksTo(16)));
+
     public static Item equipment(EquipmentCategory category) {
         return switch (category) {
             case MAIN_GUN -> MAIN_GUN.get();

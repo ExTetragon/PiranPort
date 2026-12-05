@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "piranport:block/campaign_command_buoy_top",
+    "bottom": "piranport:block/campaign_command_buoy_bottom",
+    "side": "piranport:block/campaign_command_buoy_side_idle"
+  }
+}

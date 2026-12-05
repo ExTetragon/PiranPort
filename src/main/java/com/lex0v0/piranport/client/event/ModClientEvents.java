@@ -120,6 +120,8 @@ public final class ModClientEvents {
                 context -> new com.lex0v0.piranport.client.render.blockentity.FuelBarrelRenderer());
         event.registerBlockEntityRenderer(com.lex0v0.piranport.registry.ModBlockEntities.TARGET_BEACON.get(),
                 TargetBeaconBlockEntityRenderer::new);
+        event.registerBlockEntityRenderer(com.lex0v0.piranport.registry.ModBlockEntities.CAMPAIGN_COMMAND_BUOY.get(),
+                com.lex0v0.piranport.client.render.blockentity.CampaignCommandBuoyBlockEntityRenderer::new);
         event.registerEntityRenderer(ModEntityTypes.NAVAL_SHELL.get(), NavalShellRenderer::new);
         event.registerEntityRenderer(ModEntityTypes.DEPTH_CHARGE.get(), DepthChargeRenderer::new);
         event.registerEntityRenderer(ModEntityTypes.NAVAL_TORPEDO.get(), NavalTorpedoRenderer::new);
