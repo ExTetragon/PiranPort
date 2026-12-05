@@ -41,11 +41,11 @@ public final class ModStructurePieceTypes {
 
     public static final DeferredHolder<StructurePieceType, StructurePieceType> DECISIVE_MAIN_ISLAND =
             STRUCTURE_PIECES.register("decisive_main_island",
-                    () -> (StructurePieceType.ContextlessType) DecisiveMainIslandPiece::new);
+                    () -> (StructurePieceType.StructureTemplateType) DecisiveMainIslandPiece::new);
 
     public static final DeferredHolder<StructurePieceType, StructurePieceType> DECISIVE_SUB_ISLAND =
             STRUCTURE_PIECES.register("decisive_sub_island",
-                    () -> (StructurePieceType.ContextlessType) DecisiveSubIslandPiece::new);
+                    () -> (StructurePieceType.StructureTemplateType) DecisiveSubIslandPiece::new);
 
     private ModStructurePieceTypes() {}
 

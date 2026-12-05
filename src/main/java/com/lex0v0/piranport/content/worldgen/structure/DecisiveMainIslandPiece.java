@@ -1,62 +1,129 @@
 package com.lex0v0.piranport.content.worldgen.structure;
 
+import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.content.blockentity.DecisiveCommandBeaconBlockEntity;
 import com.lex0v0.piranport.domain.decisive.DecisiveClusterMath;
 import com.lex0v0.piranport.registry.ModBlocks;
 import com.lex0v0.piranport.registry.ModStructurePieceTypes;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.SlabBlock;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.SlabType;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
-import net.minecraft.world.level.levelgen.structure.StructurePiece;
+import net.minecraft.world.level.levelgen.structure.TemplateStructurePiece;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
+import net.minecraft.world.level.levelgen.structure.templatesystem.BlockIgnoreProcessor;
+import net.minecraft.world.level.levelgen.structure.templatesystem.LiquidSettings;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
+import org.jetbrains.annotations.Nullable;
 
-// 深海决战主岛程序化结构片：partKind = -1 为中央 11×11 中枢信标台，0..3 为四斜角 22×22 弧形防波堤与空置炮台基座（IDLE 态零常驻敌对单位）。
-public final class DecisiveMainIslandPiece extends StructurePiece {
+// 深海决战主岛模块化 .nbt 模板片（Pack 4 重制）：
+// partKind = -1 为中央 11×10×11 开放祭坛（main_hub.nbt，2 格悬空核心），
+// 0..3 为四斜角弧形防波堤（3× main_breakwater_turret + 1× worldSeed 旋转 main_breakwater_command 战列舰宝塔雷达司令塔，IDLE 态零常驻敌对单位）。
+public final class DecisiveMainIslandPiece extends TemplateStructurePiece {
     public static final int TURRET_RING_OFFSET = DecisiveClusterMath.MAIN_TURRET_RING_OFFSET;
     /** 深渊共鸣核心相对中央广场地面（baseY + 3）留出的悬空净空格数：空 2 格 → 落于 baseY + 6（seaLevel + 3）。 */
     public static final int CORE_HOVER_GAP = DecisiveClusterMath.MAIN_CORE_HOVER_GAP;
-    private static final int[][] QUAD_SIGNS = {{1, 1}, {1, -1}, {-1, 1}, {-1, -1}};
+
+    public static final ResourceLocation MAIN_HUB_TEMPLATE = id("abyssal_decisive/main_hub");
+    public static final ResourceLocation MAIN_BREAKWATER_TURRET_TEMPLATE = id("abyssal_decisive/main_breakwater_turret");
+    public static final ResourceLocation MAIN_BREAKWATER_COMMAND_TEMPLATE = id("abyssal_decisive/main_breakwater_command");
+
     private static final int MAX_STILT_DEPTH = 112;
+    private static final float WEATHERING_STRENGTH = 0.28F;
+    private static final BlockPos HUB_LOCAL_PIVOT = new BlockPos(5, 0, 5);
+    private static final BlockPos BREAKWATER_LOCAL_PIVOT = new BlockPos(11, 0, 11);
 
-    private final BlockPos hubBase;
+    // 炮座默认坐标顺序保持与历史契约一致（四斜角 ±27）。
+    private static final int[][] TURRET_MOUNT_SIGNS = {{1, 1}, {1, -1}, {-1, 1}, {-1, -1}};
+    // 模板旋转象限映射：SE(NONE) -> SW(CW90) -> NW(180) -> NE(CCW90)，保证背海弧墙与雷达司令塔统一朝向外海。
+    private static final int[][] BREAKWATER_QUAD_SIGNS = {{1, 1}, {-1, 1}, {-1, -1}, {1, -1}};
+    private static final Rotation[] BREAKWATER_QUAD_ROTATIONS = {
+            Rotation.NONE,
+            Rotation.CLOCKWISE_90,
+            Rotation.CLOCKWISE_180,
+            Rotation.COUNTERCLOCKWISE_90
+    };
+
+    private static final String TAG_ROTATION = "Rot";
+    private static final String TAG_CLUSTER_KEY = "ClusterKey";
+    private static final String TAG_PART_KIND = "PartKind";
+    private static final String TAG_COMMAND_TOWER = "CommandTower";
+    private static final String TAG_DRY_BOX = "DryBox";
+
     private final long clusterKey;
-    private final int partKind; // -1 = hub, 0..3 = NE/SE/NW/SW diagonal breakwater
+    private final int partKind; // -1 = hub, 0..3 = SE/SW/NW/NE diagonal breakwater
+    private final boolean commandTower;
+    private final @Nullable BoundingBox dryInteriorBox;
 
-    private DecisiveMainIslandPiece(BlockPos hubBase, long clusterKey, int partKind, BoundingBox box) {
-        super(ModStructurePieceTypes.DECISIVE_MAIN_ISLAND.get(), 0, box);
-        this.hubBase = hubBase.immutable();
+    private static ResourceLocation id(String path) {
+        return ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, path);
+    }
+
+    private DecisiveMainIslandPiece(StructureTemplateManager manager, ResourceLocation templateId,
+                                    BlockPos origin, Rotation rotation,
+                                    long clusterKey, int partKind, boolean commandTower,
+                                    @Nullable BoundingBox dryInteriorBox) {
+        super(ModStructurePieceTypes.DECISIVE_MAIN_ISLAND.get(), 0, manager, templateId, templateId.toString(),
+                makeSettings(rotation, dryInteriorBox), origin);
         this.clusterKey = clusterKey;
         this.partKind = partKind;
+        this.commandTower = commandTower;
+        this.dryInteriorBox = dryInteriorBox;
     }
 
-    public static DecisiveMainIslandPiece hub(BlockPos hubBase, long clusterKey) {
-        BoundingBox box = new BoundingBox(
-                hubBase.getX() - 5, hubBase.getY(), hubBase.getZ() - 5,
-                hubBase.getX() + 5, hubBase.getY() + 9, hubBase.getZ() + 5);
-        return new DecisiveMainIslandPiece(hubBase, clusterKey, -1, box);
+    public DecisiveMainIslandPiece(StructureTemplateManager manager, CompoundTag tag) {
+        super(ModStructurePieceTypes.DECISIVE_MAIN_ISLAND.get(), tag, manager,
+                tplId -> makeSettings(
+                        Rotation.valueOf(tag.getString(TAG_ROTATION)),
+                        tag.contains(TAG_DRY_BOX) ? MarineStructureHelper.decodeBox(tag.getIntArray(TAG_DRY_BOX)) : null));
+        this.clusterKey = tag.getLong(TAG_CLUSTER_KEY);
+        this.partKind = tag.getInt(TAG_PART_KIND);
+        this.commandTower = tag.getBoolean(TAG_COMMAND_TOWER);
+        this.dryInteriorBox = tag.contains(TAG_DRY_BOX)
+                ? MarineStructureHelper.decodeBox(tag.getIntArray(TAG_DRY_BOX))
+                : null;
     }
 
-    public static DecisiveMainIslandPiece breakwater(BlockPos hubBase, long clusterKey, int quad) {
-        int sx = QUAD_SIGNS[quad & 3][0];
-        int sz = QUAD_SIGNS[quad & 3][1];
-        int cx = hubBase.getX() + sx * TURRET_RING_OFFSET;
-        int cz = hubBase.getZ() + sz * TURRET_RING_OFFSET;
-        BoundingBox box = new BoundingBox(
-                cx - 11, hubBase.getY(), cz - 11,
-                cx + 11, hubBase.getY() + 7, cz + 11);
-        return new DecisiveMainIslandPiece(hubBase, clusterKey, quad & 3, box);
+    public static DecisiveMainIslandPiece hub(StructureTemplateManager manager, BlockPos hubBase, long clusterKey) {
+        BlockPos origin = MarineStructureHelper.anchoredOrigin(hubBase, HUB_LOCAL_PIVOT, Rotation.NONE);
+        return new DecisiveMainIslandPiece(
+                manager, MAIN_HUB_TEMPLATE, origin, Rotation.NONE, clusterKey, -1, false, null);
+    }
+
+    public static DecisiveMainIslandPiece breakwater(StructureTemplateManager manager, BlockPos hubBase,
+                                                     long clusterKey, int quad, boolean isCommandTower) {
+        int q = quad & 3;
+        int sx = BREAKWATER_QUAD_SIGNS[q][0];
+        int sz = BREAKWATER_QUAD_SIGNS[q][1];
+        Rotation rotation = BREAKWATER_QUAD_ROTATIONS[q];
+        BlockPos worldAnchor = new BlockPos(
+                hubBase.getX() + sx * TURRET_RING_OFFSET,
+                hubBase.getY(),
+                hubBase.getZ() + sz * TURRET_RING_OFFSET);
+        BlockPos origin = MarineStructureHelper.anchoredOrigin(worldAnchor, BREAKWATER_LOCAL_PIVOT, rotation);
+        ResourceLocation templateId = isCommandTower ? MAIN_BREAKWATER_COMMAND_TEMPLATE : MAIN_BREAKWATER_TURRET_TEMPLATE;
+        BoundingBox dryBox = isCommandTower ? computeCommandTowerDryBox(origin, rotation) : null;
+        return new DecisiveMainIslandPiece(
+                manager, templateId, origin, rotation, clusterKey, q, isCommandTower, dryBox);
+    }
+
+    public static BoundingBox computeCommandTowerDryBox(BlockPos origin, Rotation rotation) {
+        BlockPos c1 = origin.offset(new BlockPos(16, 5, 16).rotate(rotation));
+        BlockPos c2 = origin.offset(new BlockPos(20, 13, 20).rotate(rotation));
+        return BoundingBox.fromCorners(c1, c2);
     }
 
     public static List<BlockPos> computeDefaultTurretMounts(BlockPos beaconPos) {
@@ -67,7 +134,7 @@ public final class DecisiveMainIslandPiece extends StructurePiece {
 
     public static List<BlockPos> computeTurretMountsAtY(int centerX, int mountY, int centerZ) {
         List<BlockPos> mounts = new ArrayList<>(4);
-        for (int[] s : QUAD_SIGNS) {
+        for (int[] s : TURRET_MOUNT_SIGNS) {
             mounts.add(new BlockPos(
                     centerX + s[0] * TURRET_RING_OFFSET,
                     mountY,
@@ -76,164 +143,67 @@ public final class DecisiveMainIslandPiece extends StructurePiece {
         return List.copyOf(mounts);
     }
 
-    public DecisiveMainIslandPiece(CompoundTag tag) {
-        super(ModStructurePieceTypes.DECISIVE_MAIN_ISLAND.get(), tag);
-        this.hubBase = new BlockPos(tag.getInt("Hx"), tag.getInt("Hy"), tag.getInt("Hz"));
-        this.clusterKey = tag.getLong("ClusterKey");
-        this.partKind = tag.getInt("PartKind");
+    private static StructurePlaceSettings makeSettings(Rotation rotation, @Nullable BoundingBox dryInteriorBox) {
+        return new StructurePlaceSettings()
+                .setRotation(rotation)
+                .setMirror(Mirror.NONE)
+                .setLiquidSettings(LiquidSettings.IGNORE_WATERLOGGING)
+                .addProcessor(BlockIgnoreProcessor.STRUCTURE_BLOCK)
+                .addProcessor(AbyssalMarineWeatheringProcessor.of(WEATHERING_STRENGTH, dryInteriorBox));
     }
 
     @Override
     protected void addAdditionalSaveData(StructurePieceSerializationContext context, CompoundTag tag) {
-        tag.putInt("Hx", hubBase.getX());
-        tag.putInt("Hy", hubBase.getY());
-        tag.putInt("Hz", hubBase.getZ());
-        tag.putLong("ClusterKey", clusterKey);
-        tag.putInt("PartKind", partKind);
+        super.addAdditionalSaveData(context, tag);
+        tag.putString(TAG_ROTATION, this.placeSettings.getRotation().name());
+        tag.putLong(TAG_CLUSTER_KEY, this.clusterKey);
+        tag.putInt(TAG_PART_KIND, this.partKind);
+        tag.putBoolean(TAG_COMMAND_TOWER, this.commandTower);
+        if (this.dryInteriorBox != null) {
+            tag.putIntArray(TAG_DRY_BOX, MarineStructureHelper.encodeBox(this.dryInteriorBox));
+        }
+    }
+
+    @Override
+    protected void handleDataMarker(String name, BlockPos pos, ServerLevelAccessor level,
+                                    RandomSource random, BoundingBox box) {
+        if ("decisive_beacon_mount".equals(name)) {
+            level.setBlock(pos, ModBlocks.DECISIVE_COMMAND_BEACON.get().defaultBlockState(), Block.UPDATE_CLIENTS);
+            if (level.getBlockEntity(pos) instanceof DecisiveCommandBeaconBlockEntity be) {
+                be.configureCluster(this.clusterKey, computeDefaultTurretMounts(pos));
+            }
+        }
     }
 
     @Override
     public void postProcess(WorldGenLevel level, StructureManager structureManager, ChunkGenerator generator,
-                            RandomSource random, BoundingBox box, ChunkPos chunkPos, BlockPos pos) {
-        if (partKind < 0) {
-            buildHub(level, box, random);
-        } else {
-            buildBreakwater(level, box, random, partKind);
-        }
-    }
+                            RandomSource random, BoundingBox chunkBox, ChunkPos chunkPos, BlockPos pivot) {
+        BoundingBox structBox = this.boundingBox;
+        int baseY = this.templatePosition.getY();
+        // 模板水线甲板恒位于局部 y=3（自然生成时 baseY = seaLevel - 3 即对齐 seaLevel，且兼容 /place 或自定义高度）
+        int waterLevel = baseY + 3;
+        long worldSeed = level.getSeed();
 
-    private void buildHub(WorldGenLevel level, BoundingBox box, RandomSource random) {
-        BlockState hull = ModBlocks.ABYSSAL_HULL_PLATE.get().defaultBlockState();
-        BlockState deck = ModBlocks.ABYSSAL_STEEL_DECK.get().defaultBlockState();
-        BlockState hazard = ModBlocks.HAZARD_STRIPE_BLOCK.get().defaultBlockState();
-        BlockState stone = ModBlocks.POLISHED_ABYSSAL_STONE.get().defaultBlockState();
-        BlockState chiseled = ModBlocks.CHISELED_ABYSSAL_STONE.get().defaultBlockState();
-        BlockState pillar = ModBlocks.ABYSSAL_STONE_PILLAR.get().defaultBlockState();
-        BlockState glow = ModBlocks.ABYSSAL_GLOW_STONE.get().defaultBlockState();
-        BlockState slab = ModBlocks.ABYSSAL_STEEL_DECK_SLAB.get().defaultBlockState()
-                .setValue(SlabBlock.TYPE, SlabType.BOTTOM);
-        BlockState air = Blocks.AIR.defaultBlockState();
+        // 1. 落模块化 .nbt 模板 + 斑块风化 + 中心 decisive_beacon_mount 原地配置中枢信标（IDLE 态零常驻敌怪）
+        super.postProcess(level, structureManager, generator, random, chunkBox, chunkPos, pivot);
 
-        int cx = hubBase.getX();
-        int baseY = hubBase.getY();
-        int cz = hubBase.getZ();
-
-        // 11×11 八角形半潜中枢平台（baseY = seaLevel - 3 .. baseY + 3 = seaLevel）
-        for (int dx = -5; dx <= 5; dx++) {
-            for (int dz = -5; dz <= 5; dz++) {
-                int ax = Math.abs(dx);
-                int az = Math.abs(dz);
-                if (ax + az > 8) continue;
-                boolean edge = ax == 5 || az == 5 || ax + az == 8;
-                setIfInside(level, box, cx + dx, baseY, cz + dz, (ax == 4 && az == 4) ? pillar : hull);
-                setIfInside(level, box, cx + dx, baseY + 1, cz + dz, edge ? stone : hull);
-                setIfInside(level, box, cx + dx, baseY + 2, cz + dz, edge ? hazard : deck);
-                if (ax <= 3 && az <= 3) {
-                    BlockState centerTile = (ax == 0 && az == 0) ? chiseled
-                            : ((ax + az == 1) ? stone
-                            : ((ax == 3 && az == 3) ? glow : deck));
-                    setIfInside(level, box, cx + dx, baseY + 3, cz + dz, centerTile);
-                } else if (edge) {
-                    setIfInside(level, box, cx + dx, baseY + 3, cz + dz, slab);
-                } else {
-                    setIfInside(level, box, cx + dx, baseY + 3, cz + dz, deck);
-                }
-                for (int y = baseY + 4; y <= baseY + 8; y++) {
-                    setIfInside(level, box, cx + dx, y, cz + dz, air);
-                }
-            }
-        }
-
-        // 四角低矮灯塔柱（无顶棚，完全开放海空）
-        for (int[] s : QUAD_SIGNS) {
-            int px = cx + s[0] * 3;
-            int pz = cz + s[1] * 3;
-            setIfInside(level, box, px, baseY + 4, pz, pillar);
-            setIfInside(level, box, px, baseY + 5, pz, ModBlocks.RED_ABYSSAL_DECK_LIGHT.get().defaultBlockState());
-        }
-
-        // 中心深渊共鸣核心：离中央广场地面（baseY + 3）悬空 2 格（baseY + 6 = seaLevel + 3），四炮座 Y 恒锁防波堤顶面 baseY + 5。
-        BlockPos beaconPos = new BlockPos(cx, baseY + 4 + CORE_HOVER_GAP, cz);
-        if (box.isInside(beaconPos)) {
-            level.setBlock(beaconPos, ModBlocks.DECISIVE_COMMAND_BEACON.get().defaultBlockState(), Block.UPDATE_CLIENTS);
-            if (level.getBlockEntity(beaconPos) instanceof DecisiveCommandBeaconBlockEntity be) {
-                be.configureCluster(clusterKey, computeTurretMountsAtY(cx, baseY + 5, cz));
-            }
-        }
-
-        BoundingBox deckBox = new BoundingBox(cx - 4, baseY, cz - 4, cx + 4, baseY, cz + 4);
-        MarineStructureHelper.extendOffshorePillarsToSeabed(
-                level, box, this.boundingBox, deckBox, baseY, MAX_STILT_DEPTH, random,
+        // 2. 百米深海复合基座：5 格阶梯防浪裙板 + 2×2 收束承重桩 + 每 12 格含水钢格栅水平桁架
+        BoundingBox deckBox = new BoundingBox(
+                structBox.minX() + 1, baseY, structBox.minZ() + 1,
+                structBox.maxX() - 1, baseY, structBox.maxZ() - 1);
+        MarineStructureHelper.extendDeepOceanPillars(
+                level, chunkBox, structBox, deckBox, baseY, waterLevel, MAX_STILT_DEPTH,
+                MarineStructureHelper.pieceRandom(worldSeed, structBox, 0xD401L),
                 MarineStructureHelper.PillarEra.ABYSSAL_FORTRESS, true);
-    }
 
-    private void buildBreakwater(WorldGenLevel level, BoundingBox box, RandomSource random, int quad) {
-        BlockState hull = ModBlocks.ABYSSAL_HULL_PLATE.get().defaultBlockState();
-        BlockState deck = ModBlocks.ABYSSAL_STEEL_DECK.get().defaultBlockState();
-        BlockState concrete = ModBlocks.ABYSSAL_CONCRETE.get().defaultBlockState();
-        BlockState stone = ModBlocks.ABYSSAL_STONE_TILES.get().defaultBlockState();
-        BlockState hazard = ModBlocks.HAZARD_STRIPE_BLOCK.get().defaultBlockState();
-        BlockState pillar = ModBlocks.ABYSSAL_STONE_PILLAR.get().defaultBlockState();
-        BlockState lamp = ModBlocks.AMBER_ABYSSAL_DECK_LIGHT.get().defaultBlockState();
-        BlockState air = Blocks.AIR.defaultBlockState();
+        // 3. 破冰（保护四向登岸台阶与开放海域）
+        MarineStructureHelper.clearOverheadIce(level, chunkBox, structBox, waterLevel);
 
-        int sx = QUAD_SIGNS[quad][0];
-        int sz = QUAD_SIGNS[quad][1];
-        int cx = hubBase.getX() + sx * TURRET_RING_OFFSET;
-        int cz = hubBase.getZ() + sz * TURRET_RING_OFFSET;
-        int baseY = hubBase.getY();
-
-        // 弧形防波堤与中央 7×7 抬升炮台基座（留宽敞 16 格正交航道与半径 26 格纯深水内湾）
-        for (int dx = -10; dx <= 10; dx++) {
-            for (int dz = -10; dz <= 10; dz++) {
-                int wx = cx + dx;
-                int wz = cz + dz;
-                double distFromHub = Math.hypot(wx - hubBase.getX(), wz - hubBase.getZ());
-                int absFromHubX = Math.abs(wx - hubBase.getX());
-                int absFromHubZ = Math.abs(wz - hubBase.getZ());
-                // 四正方向严格留出 16 格宽深水航道（|x-hx| <= 8 或 |z-hz| <= 8 不落方块）
-                if (absFromHubX <= 8 || absFromHubZ <= 8) continue;
-                boolean inArc = distFromHub >= 31.0 && distFromHub <= 42.0;
-                boolean inTurretPad = Math.abs(dx) <= 3 && Math.abs(dz) <= 3;
-                if (!inArc && !inTurretPad) continue;
-
-                boolean outerRim = distFromHub >= 39.5;
-                setIfInside(level, box, wx, baseY, wz, (Math.abs(dx) == 3 && Math.abs(dz) == 3) ? pillar : hull);
-                setIfInside(level, box, wx, baseY + 1, wz, concrete);
-                setIfInside(level, box, wx, baseY + 2, wz, outerRim ? stone : deck);
-                setIfInside(level, box, wx, baseY + 3, wz, outerRim ? concrete : (inTurretPad ? hazard : deck));
-
-                if (inTurretPad) {
-                    boolean centerMount = Math.abs(dx) <= 2 && Math.abs(dz) <= 2;
-                    setIfInside(level, box, wx, baseY + 4, wz, centerMount ? hull : deck);
-                    for (int y = baseY + 5; y <= baseY + 7; y++) {
-                        setIfInside(level, box, wx, y, wz, air);
-                    }
-                } else {
-                    if (outerRim) {
-                        setIfInside(level, box, wx, baseY + 4, wz, concrete);
-                        setIfInside(level, box, wx, baseY + 5, wz, air);
-                    } else {
-                        setIfInside(level, box, wx, baseY + 4, wz, air);
-                    }
-                }
-            }
-        }
-        // 炮台基座四角警示灯（开战前保持空置基座，零敌对实体）
-        for (int[] s : QUAD_SIGNS) {
-            setIfInside(level, box, cx + s[0] * 3, baseY + 4, cz + s[1] * 3, lamp);
-        }
-
-        BoundingBox deckBox = new BoundingBox(cx - 8, baseY, cz - 8, cx + 8, baseY, cz + 8);
-        MarineStructureHelper.extendOffshorePillarsToSeabed(
-                level, box, this.boundingBox, deckBox, baseY, MAX_STILT_DEPTH, random,
-                MarineStructureHelper.PillarEra.ABYSSAL_FORTRESS, true);
-    }
-
-    private static void setIfInside(WorldGenLevel level, BoundingBox box, int x, int y, int z, BlockState state) {
-        BlockPos p = new BlockPos(x, y, z);
-        if (box.isInside(p)) {
-            level.setBlock(p, state, Block.UPDATE_CLIENTS);
+        // 4. 外环防波堤叠克制现役要塞战损（中心祭坛保持整洁，塔台干室与保护方块均自动跳过）
+        if (this.partKind >= 0) {
+            MarineStructureHelper.applyTieredStructuralDecay(
+                    level, chunkBox, structBox, waterLevel, worldSeed,
+                    MarineStructureHelper.DecayProfile.ACTIVE_FORTRESS, Set.of());
         }
     }
 }

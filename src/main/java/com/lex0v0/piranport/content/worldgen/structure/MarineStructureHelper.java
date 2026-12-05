@@ -34,6 +34,7 @@ import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.SnowLayerBlock;
 import net.minecraft.world.level.block.entity.BrushableBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -52,6 +53,8 @@ import org.jetbrains.annotations.Nullable;
 public final class MarineStructureHelper {
     public static final int MAX_PILLAR_EXTEND = 40;
     public static final int MAX_LAND_FOUNDATION_EXTEND = 12;
+    public static final int DEEP_OCEAN_SKIRT_DEPTH = 5;
+    public static final int DEEP_OCEAN_BRACE_INTERVAL = 12;
     private static final Direction[] ALL_DIRECTIONS = Direction.values();
 
     public enum DecayProfile {
@@ -453,6 +456,183 @@ public final class MarineStructureHelper {
                 extrudePillarColumn(level, chunkBox, cursor, x, baseY, z, minYLimit, anchor, random, era);
             }
         }
+    }
+
+    // 百米深水专用复合沉箱基础（Pack 4：适配深海意志世界 sea_level=127、21–107 格水深，严守 chunkBox 裁剪与跨区块确定性）：
+    // 1) 水下 5 格阶梯收分防浪裙板（外沿藤壶石砖 + 内收船壳/混凝土），消除浅水露细腿悬浮感；
+    // 2) 向内收束的离散 2×2 承重桥墩（含显式石柱锚点）下潜至海床并扩脚过渡；
+    // 3) 每下潜 12 格拉通一层含水钢格栅 + 深海石砖水平交叉桁架，仅落于实体结构投影下方，绝不侵占内湾与航道。
+    public static void extendDeepOceanPillars(WorldGenLevel level, BoundingBox chunkBox,
+                                              BoundingBox structBox, BoundingBox deckBox,
+                                              int baseY, int seaLevel, int maxExtend,
+                                              RandomSource random, PillarEra era,
+                                              boolean extrudeExplicitPillars) {
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        int minYLimit = Math.max(level.getMinBuildHeight() + 1, baseY - maxExtend);
+        int minX = Math.max(structBox.minX(), chunkBox.minX());
+        int maxX = Math.min(structBox.maxX(), chunkBox.maxX());
+        int minZ = Math.max(structBox.minZ(), chunkBox.minZ());
+        int maxZ = Math.min(structBox.maxZ(), chunkBox.maxZ());
+
+        BlockState hull = ModBlocks.ABYSSAL_HULL_PLATE.get().defaultBlockState();
+        BlockState concrete = ModBlocks.ABYSSAL_CONCRETE.get().defaultBlockState();
+        BlockState barnacled = ModBlocks.BARNACLED_ABYSSAL_STONE_BRICKS.get().defaultBlockState();
+        BlockState stoneBricks = ModBlocks.ABYSSAL_STONE_BRICKS.get().defaultBlockState();
+        BlockState steelGrate = ModBlocks.ABYSSAL_STEEL_GRATE.get().defaultBlockState();
+
+        for (int x = minX; x <= maxX; x++) {
+            for (int z = minZ; z <= maxZ; z++) {
+                cursor.set(x, baseY, z);
+                BlockState anchor = level.getBlockState(cursor);
+                if (!isPillarAnchorBlock(anchor)) {
+                    continue;
+                }
+
+                // 1. 4–5 格阶梯收分水下装甲裙板（仅替换水/空气/海草，触底即止）
+                int skirtDepth = deepOceanSkirtDepth(x, z, deckBox);
+                int skirtBottomY = Math.max(minYLimit, baseY - skirtDepth);
+                for (int y = baseY - 1; y >= skirtBottomY; y--) {
+                    cursor.set(x, y, z);
+                    BlockState existing = level.getBlockState(cursor);
+                    if (!isReplaceableWaterOrAir(existing)) {
+                        break;
+                    }
+                    int dy = baseY - y;
+                    BlockState placed;
+                    if (dy <= 2 && skirtDepth <= 2) {
+                        placed = barnacled;
+                    } else if (dy <= 3) {
+                        placed = hull;
+                    } else {
+                        placed = concrete;
+                    }
+                    level.setBlock(cursor, placed, Block.UPDATE_CLIENTS);
+                }
+
+                // 2. 离散 2×2 承重桥墩（或显式石柱锚点）延伸至海床并带海底扩底过渡
+                boolean explicitPillar = extrudeExplicitPillars && anchor.is(ModBlocks.ABYSSAL_STONE_PILLAR.get());
+                boolean isPier = explicitPillar || isDeepOceanPierColumn(x, z, deckBox);
+                if (isPier) {
+                    int pierStartY = Math.max(minYLimit, baseY - skirtDepth);
+                    extrudePillarColumn(level, chunkBox, cursor, x, pierStartY, z, minYLimit, anchor, random, era);
+                    continue;
+                }
+
+                // 3. 每下降 12 格拉通水平交叉桁架（含水钢格栅 + 深海石砖，严禁悬空越过海床或露出航道）
+                if (isDeepOceanCrossBraceColumn(x, z, deckBox)) {
+                    int firstCheckY = Math.max(minYLimit, baseY - DEEP_OCEAN_SKIRT_DEPTH - 2);
+                    for (int y = firstCheckY; y >= minYLimit + 1; y--) {
+                        cursor.set(x, y, z);
+                        BlockState existing = level.getBlockState(cursor);
+                        if (!isReplaceableWaterOrAir(existing)) {
+                            break; // 触底即停，不穿入海床下方
+                        }
+                        if (!isDeepOceanBraceLevel(y, seaLevel, baseY)) {
+                            continue;
+                        }
+                        boolean useBricks = Math.floorMod(x + z, 3) == 0;
+                        BlockState braceState = useBricks
+                                ? stoneBricks
+                                : steelGrate.setValue(BlockStateProperties.WATERLOGGED,
+                                        existing.getFluidState().is(FluidTags.WATER));
+                        level.setBlock(cursor, braceState, Block.UPDATE_CLIENTS);
+                    }
+                }
+            }
+        }
+    }
+
+    // 纯数学：按距离 deckBox 边界的内收格数计算阶梯裙板下探深度（外缘 1 格 → 次外圈 3 格 → 核心区 5 格）。
+    public static int deepOceanSkirtDepth(int x, int z, BoundingBox deckBox) {
+        if (x < deckBox.minX() || x > deckBox.maxX() || z < deckBox.minZ() || z > deckBox.maxZ()) {
+            return 1;
+        }
+        int distEdge = Math.min(
+                Math.min(x - deckBox.minX(), deckBox.maxX() - x),
+                Math.min(z - deckBox.minZ(), deckBox.maxZ() - z));
+        int minSpan = Math.min(deckBox.getXSpan(), deckBox.getZSpan());
+        if (minSpan <= 6) {
+            return distEdge == 0 ? 2 : DEEP_OCEAN_SKIRT_DEPTH;
+        }
+        if (distEdge == 0) {
+            return 1;
+        }
+        if (distEdge == 1) {
+            return 3;
+        }
+        return DEEP_OCEAN_SKIRT_DEPTH;
+    }
+
+    // 纯数学：判断高度 y 是否为深海 12 格周期水平交叉桁架层。
+    public static boolean isDeepOceanBraceLevel(int y, int seaLevel, int baseY) {
+        int depthBelowSea = seaLevel - y;
+        return y <= baseY - DEEP_OCEAN_SKIRT_DEPTH - 2
+                && depthBelowSea >= DEEP_OCEAN_BRACE_INTERVAL
+                && depthBelowSea % DEEP_OCEAN_BRACE_INTERVAL == 0;
+    }
+
+    // 纯数学：向内收束的 2×2 深海桥墩列（收束进防浪裙板下方，避免外露侵占航道）。
+    public static boolean isDeepOceanPierColumn(int x, int z, BoundingBox deckBox) {
+        int insetX = deckBox.getXSpan() >= 10 ? 2 : 1;
+        int insetZ = deckBox.getZSpan() >= 10 ? 2 : 1;
+        int minX = deckBox.minX() + insetX;
+        int maxX = deckBox.maxX() - insetX;
+        int minZ = deckBox.minZ() + insetZ;
+        int maxZ = deckBox.maxZ() - insetZ;
+        if (minX > maxX || minZ > maxZ || x < minX || x > maxX || z < minZ || z > maxZ) {
+            return false;
+        }
+        int thickX = (maxX - minX + 1) >= 5 ? 2 : 1;
+        int thickZ = (maxZ - minZ + 1) >= 5 ? 2 : 1;
+        return isOnDeepPierStation(x, minX, maxX, thickX) && isOnDeepPierStation(z, minZ, maxZ, thickZ);
+    }
+
+    // 纯数学：连接相邻 2×2 深海桥墩的水平桁架网格线（沿内收轴线分布，不覆盖整片实心面积）。
+    public static boolean isDeepOceanCrossBraceColumn(int x, int z, BoundingBox deckBox) {
+        int insetX = deckBox.getXSpan() >= 10 ? 2 : 1;
+        int insetZ = deckBox.getZSpan() >= 10 ? 2 : 1;
+        int minX = deckBox.minX() + insetX;
+        int maxX = deckBox.maxX() - insetX;
+        int minZ = deckBox.minZ() + insetZ;
+        int maxZ = deckBox.maxZ() - insetZ;
+        if (minX > maxX || minZ > maxZ || x < minX || x > maxX || z < minZ || z > maxZ) {
+            return false;
+        }
+        int thickX = (maxX - minX + 1) >= 5 ? 2 : 1;
+        int thickZ = (maxZ - minZ + 1) >= 5 ? 2 : 1;
+        return isOnDeepBraceAxis(x, minX, maxX, thickX) || isOnDeepBraceAxis(z, minZ, maxZ, thickZ);
+    }
+
+    private static boolean isOnDeepPierStation(int coord, int min, int max, int thick) {
+        int span = max - min + 1;
+        if (span <= thick * 2 + 2) {
+            return coord < min + thick || coord > max - thick;
+        }
+        int usable = span - thick;
+        int segments = Math.max(1, (int) Math.round(usable / 9.0));
+        for (int i = 0; i <= segments; i++) {
+            int start = min + (int) Math.round(i * (double) usable / segments);
+            if (coord >= start && coord < start + thick) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isOnDeepBraceAxis(int coord, int min, int max, int thick) {
+        int span = max - min + 1;
+        if (span <= thick * 2 + 2) {
+            return coord == min || coord == max;
+        }
+        int usable = span - thick;
+        int segments = Math.max(1, (int) Math.round(usable / 9.0));
+        for (int i = 0; i <= segments; i++) {
+            int start = min + (int) Math.round(i * (double) usable / segments);
+            if (coord == start) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // 海上高脚平台柱基延伸：仅在 deckBox 外缘角柱/分跨边柱（及可选显式石柱）处向下立柱，保持平台正下方水体贯通镂空。

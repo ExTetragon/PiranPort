@@ -162,6 +162,7 @@ public final class AbyssalMarineWeatheringProcessor extends StructureProcessor {
         set.add(ModBlocks.CHISELED_ABYSSAL_STONE.get());
         set.add(ModBlocks.ABYSSAL_STONE_PILLAR.get());
         set.add(ModBlocks.ABYSSAL_STEEL_GRATE.get());
+        set.add(ModBlocks.DECISIVE_COMMAND_BEACON.get());
         set.add(ModBlocks.FUEL_BARREL.get());
         set.add(Blocks.CHEST);
         set.add(Blocks.BARREL);

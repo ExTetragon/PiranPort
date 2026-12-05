@@ -6,6 +6,7 @@ import com.lex0v0.piranport.registry.ModStructureTypes;
 import com.mojang.serialization.MapCodec;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureType;
 
@@ -41,8 +42,11 @@ public final class DecisiveSubIslandStructure extends Structure {
         }
         DecisiveClusterMath.SubIslandAnchor anchor = anchorOpt.get();
         BlockPos origin = new BlockPos(cx, seaLevel - 3, cz);
+        Rotation rotation = Rotation.getRandom(context.random());
+        var manager = context.structureTemplateManager();
         return Optional.of(new GenerationStub(origin, builder ->
-                builder.addPiece(new DecisiveSubIslandPiece(origin, anchor.clusterKey(), anchor.nodeType()))));
+                builder.addPiece(DecisiveSubIslandPiece.create(
+                        manager, origin, rotation, anchor.clusterKey(), anchor.nodeType()))));
     }
 
     @Override

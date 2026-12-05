@@ -28,11 +28,14 @@ public final class DecisiveMainIslandStructure extends Structure {
         }
 
         long clusterKey = DecisiveClusterMath.packClusterKey(context.chunkPos().x, context.chunkPos().z);
+        int commandQuad = Math.floorMod(Long.hashCode(context.seed() ^ clusterKey), 4);
         BlockPos origin = new BlockPos(cx, seaLevel - 3, cz);
+        var manager = context.structureTemplateManager();
         return Optional.of(new GenerationStub(origin, builder -> {
-            builder.addPiece(DecisiveMainIslandPiece.hub(origin, clusterKey));
+            builder.addPiece(DecisiveMainIslandPiece.hub(manager, origin, clusterKey));
             for (int quad = 0; quad < 4; quad++) {
-                builder.addPiece(DecisiveMainIslandPiece.breakwater(origin, clusterKey, quad));
+                builder.addPiece(DecisiveMainIslandPiece.breakwater(
+                        manager, origin, clusterKey, quad, quad == commandQuad));
             }
         }));
     }
