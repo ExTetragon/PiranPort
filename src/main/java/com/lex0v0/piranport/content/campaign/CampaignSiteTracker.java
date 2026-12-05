@@ -51,6 +51,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -200,6 +201,9 @@ public final class CampaignSiteTracker {
         if (level == null || pos == null || radiusBlocks <= 0) {
             return false;
         }
+        if (com.lex0v0.piranport.content.decisive.DecisiveBattleTracker.isInsideActiveBattle(level, pos, radiusBlocks)) {
+            return true;
+        }
         Map<BlockPos, ActiveRun> dimRuns = ACTIVE_RUNS.get(level.dimension());
         if (dimRuns == null || dimRuns.isEmpty()) {
             return false;
@@ -251,8 +255,10 @@ public final class CampaignSiteTracker {
         if (!(event.getEntity() instanceof Player player)) return;
         if (PlayerRiggingRules.isFireControlActive(player)) return;
         if (!player.isShiftKeyDown()) return;
-        if (!event.getLevel().getBlockState(event.getPos()).is(ModBlocks.CAMPAIGN_COMMAND_BUOY.get())) return;
-        // 拦截持物潜行贴脸放方块，始终路由进 CampaignCommandBuoyBlock#useItemOn 执行只读状态查询。
+        BlockState clicked = event.getLevel().getBlockState(event.getPos());
+        if (!clicked.is(ModBlocks.CAMPAIGN_COMMAND_BUOY.get())
+                && !clicked.is(ModBlocks.DECISIVE_COMMAND_BEACON.get())) return;
+        // 拦截持物潜行贴脸放方块，始终路由进方块 useItemOn 执行只读状态查询。
         event.setUseBlock(TriState.TRUE);
         event.setUseItem(TriState.FALSE);
     }

@@ -1,0 +1,13 @@
+{
+  "order": 120,
+  "ship_type": "aircraft_carrier",
+  "tier": "T4",
+  "nationality": "j",
+  "aliases": [
+    "大凤",
+    "Taihou"
+  ],
+  "durability": 36,
+  "armor": 8,
+  "reference_speed": 33.3
+}

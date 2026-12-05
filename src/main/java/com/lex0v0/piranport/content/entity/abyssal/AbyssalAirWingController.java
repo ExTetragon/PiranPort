@@ -1,0 +1,191 @@
+package com.lex0v0.piranport.content.entity.abyssal;
+
+import com.lex0v0.piranport.content.entity.combat.NavalAircraftEntity;
+import com.lex0v0.piranport.domain.abyssal.AbyssalAirWingProfile;
+import com.lex0v0.piranport.domain.abyssal.AbyssalSquadState;
+import com.lex0v0.piranport.domain.abyssal.AbyssalWeaponLoadout;
+import com.lex0v0.piranport.domain.combat.AircraftRole;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+import java.util.UUID;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import org.jetbrains.annotations.Nullable;
+
+// 深海航母系与区域 Boss 帕奇娜共享舰载机联队放飞、存活追踪、冷却缩放与回收控制器（确保 NavalAircraftEntity 宿主校验一致）。
+public final class AbyssalAirWingController {
+    private final List<UUID> activeMissionAircraftUuids;
+    private int waveCooldownTicks = 40;
+    private int launchTelegraphTicks;
+    private int sortieCycleIndex;
+
+    public AbyssalAirWingController(int initialCapacity) {
+        this.activeMissionAircraftUuids = new ArrayList<>(Math.max(1, initialCapacity));
+    }
+
+    public int activeCount() {
+        return activeMissionAircraftUuids.size();
+    }
+
+    public @Nullable UUID firstActiveUuid() {
+        return activeMissionAircraftUuids.isEmpty() ? null : activeMissionAircraftUuids.getFirst();
+    }
+
+    public int waveCooldownTicks() {
+        return waveCooldownTicks;
+    }
+
+    public boolean hasActive() {
+        return !activeMissionAircraftUuids.isEmpty();
+    }
+
+    public boolean isTelegraphActive() {
+        return launchTelegraphTicks > 0;
+    }
+
+    public void onSquadShaken(AbstractAbyssalShipEntity owner) {
+        if (launchTelegraphTicks > 0) {
+            launchTelegraphTicks = 0;
+            waveCooldownTicks = Math.max(waveCooldownTicks, 25);
+            owner.setChargingSalvo(false);
+        }
+    }
+
+    public void cancelTelegraph(AbstractAbyssalShipEntity owner) {
+        launchTelegraphTicks = 0;
+        owner.setChargingSalvo(false);
+    }
+
+    public void onMissionAircraftEnded(UUID aircraftUuid, int fullInterval, int maxWaves, double cooldownMultiplier) {
+        if (activeMissionAircraftUuids.remove(aircraftUuid)) {
+            int scaled = scaleCooldown(fullInterval, cooldownMultiplier);
+            if (maxWaves <= 1) {
+                waveCooldownTicks = scaled;
+            } else {
+                waveCooldownTicks = Math.max(waveCooldownTicks, scaled / 2);
+            }
+        }
+    }
+
+    public void pruneEnded(ServerLevel sl, int fullInterval, int maxWaves, double cooldownMultiplier) {
+        Iterator<UUID> it = activeMissionAircraftUuids.iterator();
+        while (it.hasNext()) {
+            Entity ent = sl.getEntity(it.next());
+            if (!(ent instanceof NavalAircraftEntity plane) || plane.isTerminated()) {
+                it.remove();
+                int scaled = scaleCooldown(fullInterval, cooldownMultiplier);
+                waveCooldownTicks = maxWaves <= 1 ? scaled : Math.max(waveCooldownTicks, scaled / 2);
+            }
+        }
+    }
+
+    public void clearAll(AbstractAbyssalShipEntity owner) {
+        launchTelegraphTicks = 0;
+        owner.setChargingSalvo(false);
+        if (!activeMissionAircraftUuids.isEmpty() && owner.level() instanceof ServerLevel sl) {
+            List<UUID> copy = List.copyOf(activeMissionAircraftUuids);
+            activeMissionAircraftUuids.clear();
+            for (UUID id : copy) {
+                Entity ent = sl.getEntity(id);
+                if (ent instanceof NavalAircraftEntity plane && !plane.isTerminated()) {
+                    plane.discard();
+                }
+            }
+        } else {
+            activeMissionAircraftUuids.clear();
+        }
+    }
+
+    public boolean tickLaunch(ServerLevel sl, AbstractAbyssalShipEntity owner, LivingEntity target,
+                              AbyssalWeaponLoadout.AirWingSpec airWing, int maxWaves,
+                              double horizDist, double maxRange, double cooldownMultiplier) {
+        if (airWing == null || activeMissionAircraftUuids.size() >= maxWaves) {
+            return false;
+        }
+        if (waveCooldownTicks > 0) {
+            waveCooldownTicks--;
+            return false;
+        }
+        if (launchTelegraphTicks > 0) {
+            launchTelegraphTicks--;
+            owner.setChargingSalvo(true);
+            if (owner.tickCount % 3 == 0) {
+                sl.sendParticles(ParticleTypes.CLOUD, owner.getX(), owner.getY() + 2.15, owner.getZ(),
+                        4, 0.48, 0.16, 0.48, 0.02);
+            }
+            if (launchTelegraphTicks == 0) {
+                owner.setChargingSalvo(false);
+                return launchMissionWave(sl, owner, target, airWing, maxWaves, cooldownMultiplier);
+            }
+            return false;
+        }
+        if (horizDist <= maxRange) {
+            int tele = airWing.telegraphTicks();
+            if (tele <= 0) {
+                return launchMissionWave(sl, owner, target, airWing, maxWaves, cooldownMultiplier);
+            }
+            launchTelegraphTicks = tele;
+            owner.setChargingSalvo(true);
+            sl.playSound(null, owner.getX(), owner.getY(), owner.getZ(), SoundEvents.ELYTRA_FLYING,
+                    SoundSource.HOSTILE, maxWaves > 1 ? 0.9F : 0.85F, maxWaves > 1 ? 0.75F : 0.8F);
+        }
+        return false;
+    }
+
+    public boolean launchMissionWave(ServerLevel sl, AbstractAbyssalShipEntity owner, LivingEntity target,
+                                     AbyssalWeaponLoadout.AirWingSpec airWing, int maxWaves,
+                                     double cooldownMultiplier) {
+        if (target == null || activeMissionAircraftUuids.size() >= maxWaves) return false;
+        List<AircraftRole> cycle = airWing.sortieCycle();
+        AircraftRole role = cycle.get(Math.floorMod(sortieCycleIndex, cycle.size()));
+        sortieCycleIndex = (sortieCycleIndex + 1) % cycle.size();
+        AbyssalAirWingProfile profile = airWing.profileFor(role);
+
+        NavalAircraftEntity plane = NavalAircraftEntity.createAbyssalMissionAircraft(sl, owner, profile, target);
+        if (sl.addFreshEntity(plane)) {
+            activeMissionAircraftUuids.add(plane.getUUID());
+            if (role.isAttackWave()) {
+                AbyssalFleetSquad squad = owner.activeSquad(sl);
+                if (squad != null && squad.state() == AbyssalSquadState.ACTIVE) {
+                    squad.reportPressureWave(sl.getGameTime());
+                }
+            }
+            if (maxWaves > 1) {
+                int stagger = airWing.staggerCooldownTicks() > 0 ? airWing.staggerCooldownTicks() : 45;
+                int baseCd = activeMissionAircraftUuids.size() < maxWaves ? stagger : airWing.launchCooldownTicks();
+                waveCooldownTicks = scaleCooldown(baseCd, cooldownMultiplier);
+            }
+            sl.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, owner.getX(), owner.getY() + 2.25, owner.getZ(),
+                    9, 0.52, 0.2, 0.52, 0.02);
+            sl.playSound(null, owner.getX(), owner.getY(), owner.getZ(), SoundEvents.FIREWORK_ROCKET_LAUNCH,
+                    SoundSource.HOSTILE, 0.92F, 1.15F);
+            return true;
+        }
+        return false;
+    }
+
+    private static int scaleCooldown(int baseTicks, double multiplier) {
+        double safe = Double.isFinite(multiplier) && multiplier > 0.0 ? multiplier : 1.0;
+        return Math.max(10, (int) Math.round(baseTicks * safe));
+    }
+
+    public void saveAdditional(CompoundTag tag) {
+        tag.putInt("WaveCooldown", waveCooldownTicks);
+        tag.putInt("SortieCycleIndex", sortieCycleIndex);
+    }
+
+    public void loadAdditional(CompoundTag tag) {
+        if (tag.contains("WaveCooldown")) waveCooldownTicks = Math.max(0, tag.getInt("WaveCooldown"));
+        if (tag.contains("SortieCycleIndex")) {
+            sortieCycleIndex = Math.max(0, tag.getInt("SortieCycleIndex"));
+        } else if (tag.contains("NextWaveEscort")) {
+            sortieCycleIndex = tag.getBoolean("NextWaveEscort") ? 1 : 0;
+        }
+    }
+}

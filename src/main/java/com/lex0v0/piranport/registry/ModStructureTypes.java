@@ -6,6 +6,8 @@ import com.lex0v0.piranport.content.worldgen.structure.AbyssalCoastalOutpostStru
 import com.lex0v0.piranport.content.worldgen.structure.AbyssalOutpostStructure;
 import com.lex0v0.piranport.content.worldgen.structure.AbyssalPortalRuinStructure;
 import com.lex0v0.piranport.content.worldgen.structure.AbyssalSupplyStationStructure;
+import com.lex0v0.piranport.content.worldgen.structure.DecisiveMainIslandStructure;
+import com.lex0v0.piranport.content.worldgen.structure.DecisiveSubIslandStructure;
 import com.lex0v0.piranport.content.worldgen.structure.SeaCampaignSiteStructure;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.levelgen.structure.StructureType;
@@ -35,6 +37,12 @@ public final class ModStructureTypes {
 
     public static final DeferredHolder<StructureType<?>, StructureType<SeaCampaignSiteStructure>> SEA_CAMPAIGN_SITE =
             STRUCTURE_TYPES.register("sea_campaign_site", () -> () -> SeaCampaignSiteStructure.CODEC);
+
+    public static final DeferredHolder<StructureType<?>, StructureType<DecisiveMainIslandStructure>> DECISIVE_MAIN_ISLAND =
+            STRUCTURE_TYPES.register("decisive_main_island", () -> () -> DecisiveMainIslandStructure.CODEC);
+
+    public static final DeferredHolder<StructureType<?>, StructureType<DecisiveSubIslandStructure>> DECISIVE_SUB_ISLAND =
+            STRUCTURE_TYPES.register("decisive_sub_island", () -> () -> DecisiveSubIslandStructure.CODEC);
 
     private ModStructureTypes() {}
 

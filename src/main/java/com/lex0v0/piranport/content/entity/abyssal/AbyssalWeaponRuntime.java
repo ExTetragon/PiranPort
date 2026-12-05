@@ -145,6 +145,14 @@ public final class AbyssalWeaponRuntime {
         this.mainCooldownTicks = Math.max(0, ticks);
     }
 
+    public int antiShipMissileCooldownTicks() {
+        return antiShipMissileCooldownTicks;
+    }
+
+    public void setAntiShipMissileCooldownTicks(int ticks) {
+        this.antiShipMissileCooldownTicks = Math.max(0, ticks);
+    }
+
     public void tickPassiveCooldowns(ServerLevel sl) {
         if (mainCooldownTicks > 0) mainCooldownTicks--;
         if (secondarySurfaceCooldownTicks > 0) secondarySurfaceCooldownTicks--;

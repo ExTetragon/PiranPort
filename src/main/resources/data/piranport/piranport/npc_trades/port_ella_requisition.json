@@ -380,6 +380,19 @@
       "sort_order": 75
     },
     {
+      "id": "piranport:ella_req_weekly_combat_archive",
+      "category": "requisition_supply",
+      "title_key": "npc.piranport.ella.offer.req_combat_archive",
+      "currency_type": "REQUISITION_TICKET",
+      "cost_trophy": 5,
+      "reward_type": "ITEM",
+      "reward_target": "piranport:abyssal_combat_archive",
+      "reward_count": 1,
+      "limit_type": "PER_WEEKLY",
+      "limit_count": 2,
+      "sort_order": 76
+    },
+    {
       "id": "piranport:ella_req_dimensional_relay_core",
       "category": "abyssal_relay_unlock",
       "title_key": "item.piranport.dimensional_relay_core",

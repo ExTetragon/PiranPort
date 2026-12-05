@@ -82,22 +82,25 @@ public final class HarborShopScreen extends AbstractHarborScreen<HarborShopMenu>
 
         int trophyCount = countPlayerItem(ModItems.NAVAL_TROPHY.get());
         int ticketCount = countPlayerItem(ModItems.REQUISITION_TICKET.get());
+        int meritCount = countPlayerItem(ModItems.MERIT_MEDAL.get());
         int statY = y + LEFT_Y + 86;
         g.fill(x + LEFT_X + 4, statY, x + LEFT_X + LEFT_W - 4, statY + 1, NavalGuiTheme.DIVIDER);
         g.drawString(font, Component.translatable("gui.piranport.port_ella.trophy_balance", trophyCount),
-                x + LEFT_X + 6, statY + 4, COLOR_GOLD, false);
+                x + LEFT_X + 6, statY + 3, COLOR_GOLD, false);
         g.drawString(font, Component.translatable("gui.piranport.port_ella.ticket_balance", ticketCount),
-                x + LEFT_X + 6, statY + 15, 0xFF66D9FF, false);
+                x + LEFT_X + 6, statY + 13, 0xFF66D9FF, false);
+        g.drawString(font, Component.translatable("gui.piranport.port_ella.merit_balance", meritCount),
+                x + LEFT_X + 6, statY + 23, 0xFFFF9AD5, false);
 
-        int speechTop = statY + 29;
+        int speechTop = statY + 36;
         if (liveCooldownSec > 0) {
             g.drawString(font, Component.translatable("gui.piranport.port_ella.status_cooldown", liveCooldownSec),
-                    x + LEFT_X + 6, statY + 27, COLOR_ORANGE, false);
-            speechTop = statY + 40;
+                    x + LEFT_X + 6, statY + 34, COLOR_ORANGE, false);
+            speechTop = statY + 46;
         }
         g.fill(x + LEFT_X + 4, speechTop - 2, x + LEFT_X + LEFT_W - 4, speechTop - 1, NavalGuiTheme.DIVIDER);
         List<FormattedCharSequence> lines = font.split(resolveShopGreeting(snap), LEFT_W - 12);
-        for (int i = 0; i < Math.min(6, lines.size()); i++) {
+        for (int i = 0; i < Math.min(5, lines.size()); i++) {
             g.drawString(font, lines.get(i), x + LEFT_X + 6, speechTop + 2 + i * 10, NavalGuiTheme.TEXT_MAIN, false);
         }
 
@@ -139,7 +142,7 @@ public final class HarborShopScreen extends AbstractHarborScreen<HarborShopMenu>
                     offer, snap.lifetimeCounts(), snap.claimedExclusiveGroups(),
                     snap.dailyTradeCounts(), snap.weeklyTradeCounts(),
                     snap.totalCommissionsCompleted());
-            boolean affordable = canAffordOffer(offer, trophyCount, ticketCount);
+            boolean affordable = canAffordOffer(offer, trophyCount, ticketCount, meritCount);
             boolean canBuy = actionsAllowed && canLimit && affordable;
 
             NavalGuiTheme.drawListRow(g, style, rx, ry, LIST_W, ROW_H, canLimit, false, rowHover);
@@ -230,7 +233,7 @@ public final class HarborShopScreen extends AbstractHarborScreen<HarborShopMenu>
         }
     }
 
-    private boolean canAffordOffer(NpcTradeOffer offer, int trophyCount, int ticketCount) {
+    private boolean canAffordOffer(NpcTradeOffer offer, int trophyCount, int ticketCount, int meritCount) {
         java.util.Map<net.minecraft.world.item.Item, Integer> needed = new java.util.LinkedHashMap<>();
         Item currencyItem = NpcTransactionService.resolveCurrencyItem(offer.currencyType());
         if (offer.costTrophy() > 0) {
@@ -245,7 +248,9 @@ public final class HarborShopScreen extends AbstractHarborScreen<HarborShopMenu>
         for (var entry : needed.entrySet()) {
             int have = entry.getKey() == ModItems.NAVAL_TROPHY.get()
                     ? trophyCount
-                    : (entry.getKey() == ModItems.REQUISITION_TICKET.get() ? ticketCount : countPlayerItem(entry.getKey()));
+                    : (entry.getKey() == ModItems.REQUISITION_TICKET.get()
+                    ? ticketCount
+                    : (entry.getKey() == ModItems.MERIT_MEDAL.get() ? meritCount : countPlayerItem(entry.getKey())));
             if (have < entry.getValue()) return false;
         }
         return true;

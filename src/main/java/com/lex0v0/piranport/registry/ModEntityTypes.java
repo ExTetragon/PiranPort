@@ -171,6 +171,16 @@ public final class ModEntityTypes {
                     .updateInterval(2)
                     .build("piranport:abyssal_fortress_turret"));
 
+    // 4.3.3 深海决战主岛首期 3 阶段区域 Boss「帕奇娜」（显式 1.3×2.5 碰撞箱）
+    public static final DeferredHolder<EntityType<?>, EntityType<com.lex0v0.piranport.content.entity.abyssal.AbyssalDecisiveBossEntity>> ABYSSAL_DECISIVE_BOSS = ENTITIES.register(
+            "abyssal_decisive_boss",
+            () -> EntityType.Builder.of(com.lex0v0.piranport.content.entity.abyssal.AbyssalDecisiveBossEntity::new, MobCategory.MONSTER)
+                    .sized(1.3F, 2.5F)
+                    .eyeHeight(2.10F)
+                    .clientTrackingRange(16)
+                    .updateInterval(2)
+                    .build("piranport:abyssal_decisive_boss"));
+
     public static final DeferredHolder<EntityType<?>, EntityType<NavalAircraftEntity>> NAVAL_AIRCRAFT = ENTITIES.register(
             "naval_aircraft",
             () -> EntityType.Builder.<NavalAircraftEntity>of(NavalAircraftEntity::new, MobCategory.MISC)

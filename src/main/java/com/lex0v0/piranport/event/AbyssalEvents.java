@@ -39,6 +39,8 @@ public final class AbyssalEvents {
         event.put(ModEntityTypes.ABYSSAL_BATTLESHIP.get(), AbyssalBattleshipEntity.createAttributes().build());
         event.put(ModEntityTypes.ABYSSAL_CARRIER.get(), AbyssalCarrierEntity.createAttributes().build());
         event.put(ModEntityTypes.ABYSSAL_FORTRESS_TURRET.get(), AbyssalFortressTurretEntity.createAttributes().build());
+        event.put(ModEntityTypes.ABYSSAL_DECISIVE_BOSS.get(),
+                com.lex0v0.piranport.content.entity.abyssal.AbyssalDecisiveBossEntity.createAttributes().build());
         event.put(ModEntityTypes.PORT_ELLA.get(), com.lex0v0.piranport.content.entity.npc.AbstractPortNpcEntity.createPortNpcAttributes().build());
         event.put(ModEntityTypes.PORT_YUBARI.get(), com.lex0v0.piranport.content.entity.npc.AbstractPortNpcEntity.createPortNpcAttributes().build());
         event.put(ModEntityTypes.PORT_SECRETARY.get(), com.lex0v0.piranport.content.entity.npc.AbstractPortNpcEntity.createPortNpcAttributes().build());

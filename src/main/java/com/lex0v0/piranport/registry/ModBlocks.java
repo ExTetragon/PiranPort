@@ -339,6 +339,18 @@ public final class ModBlocks {
                     .noLootTable()
                     .pushReaction(PushReaction.BLOCK)));
 
+    // 4.3.3 深海决战主岛中枢信标方块（战中/未领奖 1 格抗爆防拆，其余时间自由拆除）
+    public static final DeferredBlock<com.lex0v0.piranport.content.block.DecisiveCommandBeaconBlock> DECISIVE_COMMAND_BEACON =
+            BLOCKS.register("decisive_command_beacon",
+                    () -> new com.lex0v0.piranport.content.block.DecisiveCommandBeaconBlock(BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.COLOR_PURPLE)
+                            .sound(SoundType.METAL)
+                            .strength(25.0F, 1200.0F)
+                            .lightLevel(state -> state.getValue(
+                                    com.lex0v0.piranport.content.block.DecisiveCommandBeaconBlock.STATE).lightLevel())
+                            .noLootTable()
+                            .pushReaction(PushReaction.BLOCK)));
+
     // 流体方块
     public static final DeferredBlock<LiquidBlock> CRUDE_OIL_BLOCK = BLOCKS.register("crude_oil",
             () -> new LiquidBlock(ModFluids.CRUDE_OIL.get(), BlockBehaviour.Properties.of()

@@ -486,6 +486,20 @@ public final class ModItems {
     public static final DeferredItem<BlockItem> CAMPAIGN_COMMAND_BUOY_ITEM = ITEMS.register("campaign_command_buoy",
             () -> new BlockItem(ModBlocks.CAMPAIGN_COMMAND_BUOY.get(), new Item.Properties().stacksTo(16)));
 
+    // 4.3.3 深海决战功勋货币与决战主岛中枢信标方块物品
+    public static final DeferredItem<Item> MERIT_MEDAL = ITEMS.register("merit_medal",
+            () -> new Item(new Item.Properties().stacksTo(64)) {
+                @Override
+                public void appendHoverText(ItemStack stack, TooltipContext context,
+                                            java.util.List<net.minecraft.network.chat.Component> tooltipComponents,
+                                            net.minecraft.world.item.TooltipFlag tooltipFlag) {
+                    tooltipComponents.add(net.minecraft.network.chat.Component.translatable("tooltip.piranport.merit_medal")
+                            .withStyle(net.minecraft.ChatFormatting.GOLD));
+                }
+            });
+    public static final DeferredItem<BlockItem> DECISIVE_COMMAND_BEACON_ITEM = ITEMS.register("decisive_command_beacon",
+            () -> new BlockItem(ModBlocks.DECISIVE_COMMAND_BEACON.get(), new Item.Properties().stacksTo(16)));
+
     public static Item equipment(EquipmentCategory category) {
         return switch (category) {
             case MAIN_GUN -> MAIN_GUN.get();

@@ -5,6 +5,8 @@ import com.lex0v0.piranport.content.worldgen.structure.AbyssalBasePiece;
 import com.lex0v0.piranport.content.worldgen.structure.AbyssalOutpostPiece;
 import com.lex0v0.piranport.content.worldgen.structure.AbyssalPortalRuinPiece;
 import com.lex0v0.piranport.content.worldgen.structure.AbyssalSupplyStationPiece;
+import com.lex0v0.piranport.content.worldgen.structure.DecisiveMainIslandPiece;
+import com.lex0v0.piranport.content.worldgen.structure.DecisiveSubIslandPiece;
 import com.lex0v0.piranport.content.worldgen.structure.SeaCampaignSitePiece;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType;
@@ -36,6 +38,14 @@ public final class ModStructurePieceTypes {
     public static final DeferredHolder<StructurePieceType, StructurePieceType> SEA_CAMPAIGN_SITE =
             STRUCTURE_PIECES.register("sea_campaign_site",
                     () -> (StructurePieceType.ContextlessType) SeaCampaignSitePiece::new);
+
+    public static final DeferredHolder<StructurePieceType, StructurePieceType> DECISIVE_MAIN_ISLAND =
+            STRUCTURE_PIECES.register("decisive_main_island",
+                    () -> (StructurePieceType.ContextlessType) DecisiveMainIslandPiece::new);
+
+    public static final DeferredHolder<StructurePieceType, StructurePieceType> DECISIVE_SUB_ISLAND =
+            STRUCTURE_PIECES.register("decisive_sub_island",
+                    () -> (StructurePieceType.ContextlessType) DecisiveSubIslandPiece::new);
 
     private ModStructurePieceTypes() {}
 

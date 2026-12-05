@@ -1,0 +1,34 @@
+{
+  "rules": [
+    {
+      "ship": "piranport:missouri",
+      "category": "torpedo_launcher",
+      "action": "allow"
+    },
+    {
+      "ship": "piranport:missouri",
+      "category": "depth_charge_projector",
+      "action": "allow"
+    },
+    {
+      "ship": "piranport:taihou",
+      "category": "missile_launcher",
+      "action": "allow"
+    },
+    {
+      "ship": "piranport:taihou",
+      "equipment": "piranport:british_twin_mkn5_6in",
+      "action": "allow"
+    },
+    {
+      "ship": "piranport:taihou",
+      "equipment": "piranport:us_triple_mk16_8in",
+      "action": "allow"
+    },
+    {
+      "ship": "piranport:taihou",
+      "equipment": "piranport:experimental_coilgun",
+      "action": "allow"
+    }
+  ]
+}

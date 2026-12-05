@@ -356,7 +356,7 @@ public final class NpcTransactionService {
         return switch (currencyType) {
             case TROPHY -> ModItems.NAVAL_TROPHY.get();
             case REQUISITION_TICKET -> ModItems.REQUISITION_TICKET.get();
-            case MERIT -> null;
+            case MERIT -> ModItems.MERIT_MEDAL.get();
         };
     }
 
@@ -405,13 +405,16 @@ public final class NpcTransactionService {
         if (aggregatedCosts.isEmpty()) return false;
         Item trophyItem = ModItems.NAVAL_TROPHY.get();
         Item ticketItem = ModItems.REQUISITION_TICKET.get();
+        Item meritItem = ModItems.MERIT_MEDAL.get();
         for (var entry : aggregatedCosts.entrySet()) {
             if (InventoryUtil.countMatching(player.getInventory(), stack -> stack.is(entry.getKey())) < entry.getValue()) {
                 String msgKey = entry.getKey() == trophyItem
                         ? "message.piranport.harbor_desk.insufficient_trophy"
                         : (entry.getKey() == ticketItem
                         ? "message.piranport.harbor_desk.insufficient_requisition_ticket"
-                        : "message.piranport.harbor_desk.insufficient_items");
+                        : (entry.getKey() == meritItem
+                        ? "message.piranport.harbor_desk.insufficient_merit"
+                        : "message.piranport.harbor_desk.insufficient_items"));
                 player.displayClientMessage(Component.translatable(msgKey), true);
                 return false;
             }

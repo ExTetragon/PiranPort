@@ -15,7 +15,8 @@ public enum AbyssalHullClass {
     CARRIER,
     SUBMARINE,
     SUPPLY_SHIP,
-    FORTRESS_TURRET;
+    FORTRESS_TURRET,
+    DECISIVE_BOSS;
 
     public static @Nullable AbyssalHullClass tryParse(@Nullable String raw) {
         if (raw == null || raw.isBlank()) return null;
@@ -42,6 +43,7 @@ public enum AbyssalHullClass {
             case "abyssal_submarine" -> SUBMARINE;
             case "abyssal_supply_ship" -> SUPPLY_SHIP;
             case "abyssal_fortress_turret" -> FORTRESS_TURRET;
+            case "boss_pachina", "abyssal_decisive_boss" -> DECISIVE_BOSS;
             default -> HEAVY_CRUISER;
         };
     }

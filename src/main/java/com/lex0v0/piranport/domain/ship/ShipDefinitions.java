@@ -11,7 +11,7 @@ import java.util.RandomAccess;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
 
-// 舰船目录动态只读门面：内置 10 艘默认舰供无服务端/测试/登出兜底，运行期由服务端数据包重载与同步包原子替换。
+// 舰船目录动态只读门面：内置 12 艘默认舰供无服务端/测试/登出兜底，运行期由服务端数据包重载与同步包原子替换。
 public final class ShipDefinitions {
     public static final ResourceLocation DEFAULT_ICON_SHIP_ID = ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "lexington_cv2");
 
@@ -25,7 +25,9 @@ public final class ShipDefinitions {
             ship("yat_sen", ShipType.LIGHT_CRUISER, ShipNationality.CHINA, "逸仙", "Yat Sen", 10, 2, 20, NavalTier.T1),
             ship("glowworm", ShipType.DESTROYER, ShipNationality.UNITED_KINGDOM, "萤火虫", "Glowworm", 10, 1, 36, NavalTier.T1),
             ship("changchun", ShipType.DESTROYER, ShipNationality.CHINA, "长春", "Changchun", 16, 2, 39, NavalTier.T3),
-            ship("u47", ShipType.SUBMARINE, ShipNationality.GERMANY, "U-47", "U-47", 10, 1, 18, NavalTier.T2));
+            ship("u47", ShipType.SUBMARINE, ShipNationality.GERMANY, "U-47", "U-47", 10, 1, 18, NavalTier.T2),
+            ship("missouri", ShipType.BATTLESHIP, ShipNationality.UNITED_STATES, "密苏里（BB-63）", "Missouri (BB-63)", 42, 9, 33.0, NavalTier.T4),
+            ship("taihou", ShipType.AIRCRAFT_CARRIER, ShipNationality.JAPAN, "大凤", "Taihou", 36, 8, 33.3, NavalTier.T4));
 
     private record Snapshot(List<ShipDefinition> list, Map<ResourceLocation, ShipDefinition> byId) {
         static Snapshot of(Collection<ShipDefinition> entries) {

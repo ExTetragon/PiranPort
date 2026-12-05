@@ -335,6 +335,7 @@ public final class AbyssalShipSpawner {
             case SUBMARINE -> ModEntityTypes.ABYSSAL_SUBMARINE.get();
             case SUPPLY_SHIP -> ModEntityTypes.ABYSSAL_SUPPLY_SHIP.get();
             case FORTRESS_TURRET -> ModEntityTypes.ABYSSAL_FORTRESS_TURRET.get();
+            case DECISIVE_BOSS -> ModEntityTypes.ABYSSAL_DECISIVE_BOSS.get();
             case TARGET_DUMMY -> null;
         };
     }
@@ -342,6 +343,12 @@ public final class AbyssalShipSpawner {
     public static @Nullable AbstractAbyssalShipEntity spawnBySpec(
             ServerLevelAccessor level, ResourceLocation specId, Vec3 pos,
             @Nullable BlockPos homeAnchor, MobSpawnType spawnType, boolean flagship) {
+        return spawnBySpec(level, specId, pos, homeAnchor, spawnType, flagship, false);
+    }
+
+    public static @Nullable AbstractAbyssalShipEntity spawnBySpec(
+            ServerLevelAccessor level, ResourceLocation specId, Vec3 pos,
+            @Nullable BlockPos homeAnchor, MobSpawnType spawnType, boolean flagship, boolean persistent) {
         var specOpt = AbyssalShipSpecCatalog.find(specId);
         if (specOpt.isEmpty()) return null;
         AbyssalShipSpec spec = specOpt.get();
@@ -351,6 +358,9 @@ public final class AbyssalShipSpawner {
         if (ship == null) return null;
         ship.moveTo(pos.x, pos.y, pos.z, level.getRandom().nextFloat() * 360.0F, 0.0F);
         ship.finalizeSpawn(level, level.getCurrentDifficultyAt(BlockPos.containing(pos)), spawnType, null);
+        if (persistent) {
+            ship.setPersistenceRequired();
+        }
         ship.applySpec(specId, true);
         ship.setFlagship(flagship);
         if (homeAnchor != null) {
@@ -470,7 +480,7 @@ public final class AbyssalShipSpawner {
             }
             case FORTRESS_TURRET -> (difficulty == Difficulty.EASY && roll < 0.50F)
                     ? AbyssalShipSpecCatalog.ABYSSAL_FORTRESS_TURRET_ID : TURRET_DUAL_II;
-            case TARGET_DUMMY -> null;
+            case TARGET_DUMMY, DECISIVE_BOSS -> null;
         };
     }
 }

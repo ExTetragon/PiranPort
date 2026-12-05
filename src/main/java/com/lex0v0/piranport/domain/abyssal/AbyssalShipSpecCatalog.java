@@ -24,6 +24,10 @@ public final class AbyssalShipSpecCatalog {
     public static final ResourceLocation ABYSSAL_BATTLESHIP_ID = id("abyssal_battleship");
     public static final ResourceLocation ABYSSAL_CARRIER_ID = id("abyssal_carrier");
     public static final ResourceLocation ABYSSAL_FORTRESS_TURRET_ID = id("abyssal_fortress_turret");
+    public static final ResourceLocation BOSS_PACHINA_ID = id("boss_pachina");
+    public static final ResourceLocation DECISIVE_NODE_SUB_A_ID = id("decisive_node_sub_a");
+    public static final ResourceLocation DECISIVE_NODE_SUB_B_ID = id("decisive_node_sub_b");
+    public static final ResourceLocation DECISIVE_NODE_SUB_C_ID = id("decisive_node_sub_c");
 
     private static ResourceLocation id(String path) {
         return ResourceLocation.fromNamespaceAndPath("piranport", path);

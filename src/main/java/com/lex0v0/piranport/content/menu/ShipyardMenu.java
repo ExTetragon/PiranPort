@@ -37,7 +37,9 @@ public final class ShipyardMenu extends ManufacturingMenu<ShipyardBlockEntity, S
     public List<ShipDefinition> visibleShips() { return visibleShips(browse.filter); }
 
     public List<ShipDefinition> visibleShips(ShipyardFilter filter) {
-        return ShipDefinitions.ALL.stream().filter(ship -> browse.all || machine.permitted(ship.id()))
+        return ShipDefinitions.all().stream()
+                .filter(ship -> machine.recipe(ship.id()) != null)
+                .filter(ship -> browse.all || machine.permitted(ship.id()))
                 .filter(filter::matches)
                 .sorted(Comparator.comparingInt((ShipDefinition ship) -> ship.size().ordinal())
                         .thenComparingInt(ship -> ship.type().ordinal())).toList();

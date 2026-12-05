@@ -1,0 +1,70 @@
+{
+  "npc_profile": "piranport:port_ella",
+  "offers": [
+    {
+      "id": "piranport:ella_merit_core_missouri",
+      "category": "merit_legendary_core",
+      "title_key": "ship.piranport.missouri",
+      "currency_type": "MERIT",
+      "cost_trophy": 36,
+      "reward_type": "RIGGING_CORE",
+      "reward_target": "piranport:missouri",
+      "reward_count": 1,
+      "limit_type": "ONE_TIME",
+      "limit_count": 1,
+      "sort_order": 10
+    },
+    {
+      "id": "piranport:ella_merit_core_taihou",
+      "category": "merit_legendary_core",
+      "title_key": "ship.piranport.taihou",
+      "currency_type": "MERIT",
+      "cost_trophy": 36,
+      "reward_type": "RIGGING_CORE",
+      "reward_target": "piranport:taihou",
+      "reward_count": 1,
+      "limit_type": "ONE_TIME",
+      "limit_count": 1,
+      "sort_order": 11
+    },
+    {
+      "id": "piranport:ella_merit_experimental_coilgun",
+      "category": "merit_t4_equipment",
+      "title_key": "equipment.piranport.experimental_coilgun",
+      "currency_type": "MERIT",
+      "cost_trophy": 24,
+      "reward_type": "EQUIPMENT",
+      "reward_target": "piranport:experimental_coilgun",
+      "reward_count": 1,
+      "limit_type": "PER_WEEKLY",
+      "limit_count": 1,
+      "sort_order": 20
+    },
+    {
+      "id": "piranport:ella_merit_weekly_damage_control",
+      "category": "merit_supply",
+      "title_key": "npc.piranport.ella.offer.merit_damage_control",
+      "currency_type": "MERIT",
+      "cost_trophy": 5,
+      "reward_type": "ITEM",
+      "reward_target": "piranport:damage_control",
+      "reward_count": 4,
+      "limit_type": "PER_WEEKLY",
+      "limit_count": 3,
+      "sort_order": 30
+    },
+    {
+      "id": "piranport:ella_merit_weekly_outfitting_blueprint",
+      "category": "merit_supply",
+      "title_key": "npc.piranport.ella.offer.merit_outfitting_blueprint",
+      "currency_type": "MERIT",
+      "cost_trophy": 5,
+      "reward_type": "ITEM",
+      "reward_target": "piranport:outfitting_blueprint",
+      "reward_count": 4,
+      "limit_type": "PER_WEEKLY",
+      "limit_count": 4,
+      "sort_order": 31
+    }
+  ]
+}

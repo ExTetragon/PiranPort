@@ -8,6 +8,7 @@ public final class StructureDensityMath {
     public static final String KEY_ABYSSAL_BASE = "abyssal_base";
     public static final String KEY_OVERWORLD_CAMPAIGN = "overworld_campaign_site";
     public static final String KEY_ABYSSAL_CAMPAIGN = "abyssal_will_campaign_site";
+    public static final String KEY_DECISIVE_MAIN_ISLAND = "decisive_main_island";
 
     public record EffectiveGrid(boolean enabled, int spacing, int separation) {}
 

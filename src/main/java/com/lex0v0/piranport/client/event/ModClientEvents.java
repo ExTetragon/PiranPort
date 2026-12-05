@@ -122,6 +122,8 @@ public final class ModClientEvents {
                 TargetBeaconBlockEntityRenderer::new);
         event.registerBlockEntityRenderer(com.lex0v0.piranport.registry.ModBlockEntities.CAMPAIGN_COMMAND_BUOY.get(),
                 com.lex0v0.piranport.client.render.blockentity.CampaignCommandBuoyBlockEntityRenderer::new);
+        event.registerBlockEntityRenderer(com.lex0v0.piranport.registry.ModBlockEntities.DECISIVE_COMMAND_BEACON.get(),
+                com.lex0v0.piranport.client.render.blockentity.DecisiveCommandBeaconBlockEntityRenderer::new);
         event.registerEntityRenderer(ModEntityTypes.NAVAL_SHELL.get(), NavalShellRenderer::new);
         event.registerEntityRenderer(ModEntityTypes.DEPTH_CHARGE.get(), DepthChargeRenderer::new);
         event.registerEntityRenderer(ModEntityTypes.NAVAL_TORPEDO.get(), NavalTorpedoRenderer::new);
@@ -138,6 +140,7 @@ public final class ModClientEvents {
         event.registerEntityRenderer(ModEntityTypes.ABYSSAL_BATTLESHIP.get(), AbyssalShipEntityRenderer::abyssalBattleship);
         event.registerEntityRenderer(ModEntityTypes.ABYSSAL_CARRIER.get(), AbyssalShipEntityRenderer::abyssalCarrier);
         event.registerEntityRenderer(ModEntityTypes.ABYSSAL_FORTRESS_TURRET.get(), AbyssalShipEntityRenderer::abyssalFortressTurret);
+        event.registerEntityRenderer(ModEntityTypes.ABYSSAL_DECISIVE_BOSS.get(), AbyssalShipEntityRenderer::abyssalDecisiveBoss);
         event.registerEntityRenderer(ModEntityTypes.NAVAL_AIRCRAFT.get(),
                 com.lex0v0.piranport.client.render.combat.NavalAircraftRenderer::new);
         event.registerEntityRenderer(ModEntityTypes.PORT_ELLA.get(),

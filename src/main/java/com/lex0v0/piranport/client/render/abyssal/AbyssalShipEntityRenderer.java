@@ -3,9 +3,11 @@ package com.lex0v0.piranport.client.render.abyssal;
 import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.content.entity.abyssal.AbstractAbyssalShipEntity;
 import com.lex0v0.piranport.content.entity.abyssal.AbstractNavalSurfaceEntity;
+import com.lex0v0.piranport.content.entity.abyssal.AbyssalFortressTurretEntity;
 import com.lex0v0.piranport.content.entity.abyssal.NavalTargetDummyEntity;
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipClientVisualSpec;
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipVisual;
+import com.lex0v0.piranport.domain.decisive.DecisiveSubNodeType;
 import com.lex0v0.piranport.util.ModLog;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -16,12 +18,15 @@ import java.util.Map;
 import java.util.Set;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.blockentity.BeaconRenderer;
+import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import software.bernie.geckolib.cache.GeckoLibCache;
@@ -91,6 +96,9 @@ public final class AbyssalShipEntityRenderer extends EntityRenderer<AbstractNava
             PiranPort.MODID, "geo/abyssal/abyssal_fortress_turret.geo.json");
     public static final ResourceLocation FORTRESS_TURRET_TEX = ResourceLocation.fromNamespaceAndPath(
             PiranPort.MODID, "textures/abyssal/abyssal_fortress_turret.png");
+    public static final ResourceLocation BOSS_PACHINA_TEX = ResourceLocation.fromNamespaceAndPath(
+            PiranPort.MODID, "textures/abyssal/boss_pachina.png");
+    private static final int RELAY_BEAM_HEIGHT = 96;
 
     private static final Map<Integer, AbyssalGeoAnimatable> ANIMATABLES = new HashMap<>();
     private static final Set<ResourceLocation> WARNED_MISSING_MODELS = new HashSet<>();
@@ -183,6 +191,20 @@ public final class AbyssalShipEntityRenderer extends EntityRenderer<AbstractNava
                 context, FORTRESS_TURRET_GEO, FORTRESS_TURRET_TEX, SURFACE_SHIP_ANIM, false, false, 0xFF2C3444, 0.90F);
     }
 
+    public static AbyssalShipEntityRenderer abyssalDecisiveBoss(EntityRendererProvider.Context context) {
+        return new AbyssalShipEntityRenderer(
+                context, BATTLESHIP_GEO, BOSS_PACHINA_TEX, HUMANOID_ANIM, true, false, 0xFF3A1230, 0.95F);
+    }
+
+    @Override
+    public boolean shouldRender(AbstractNavalSurfaceEntity entity, Frustum frustum, double camX, double camY, double camZ) {
+        if (entity instanceof AbyssalFortressTurretEntity turret && turret.decisiveNodeBit() != 0) {
+            AABB beamBox = entity.getBoundingBoxForCulling().expandTowards(0.0, RELAY_BEAM_HEIGHT + 2.0, 0.0).inflate(1.5);
+            return frustum.isVisible(beamBox);
+        }
+        return super.shouldRender(entity, frustum, camX, camY, camZ);
+    }
+
     public static void removeCached(int entityId) {
         ANIMATABLES.remove(entityId);
     }
@@ -258,6 +280,17 @@ public final class AbyssalShipEntityRenderer extends EntityRenderer<AbstractNava
             poseStack.popPose();
         }
 
+        if (entity instanceof AbyssalFortressTurretEntity turret && turret.decisiveNodeBit() != 0) {
+            DecisiveSubNodeType.fromBitMask(turret.decisiveNodeBit()).ifPresent(node -> {
+                long gameTime = entity.level() != null ? entity.level().getGameTime() : 0L;
+                poseStack.pushPose();
+                poseStack.translate(-0.5, 1.5, -0.5);
+                BeaconRenderer.renderBeaconBeam(
+                        poseStack, bufferSource, BeaconRenderer.BEAM_LOCATION, partialTick,
+                        1.0F, gameTime, 0, RELAY_BEAM_HEIGHT, node.beamColorArgb(), 0.16F, 0.24F);
+                poseStack.popPose();
+            });
+        }
         if (showPresetLabel && entity instanceof NavalTargetDummyEntity dummy && shouldShowPresetTag(dummy)) {
             Component label = Component.translatable(dummy.preset().translationKey())
                     .append(Component.literal(" [" + (int) dummy.preset().armor() + "]"));

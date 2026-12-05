@@ -326,7 +326,7 @@ public record AbyssalWeaponLoadout(
                         volleyStagger, shellDamage, shellSpeed, shellGravity, shellSplashRadius, 0.0F, AbyssalAmmoPolicy.HE_ONLY);
                 yield new AbyssalWeaponLoadout(main, null, null, null, null, null);
             }
-            case LIGHT_CRUISER, HEAVY_CRUISER, BATTLECRUISER, BATTLESHIP -> {
+            case LIGHT_CRUISER, HEAVY_CRUISER, BATTLECRUISER, BATTLESHIP, DECISIVE_BOSS -> {
                 MainBatterySpec main = buildLegacyMain(hull, sightRange, fireInterval, telegraph, volleySize,
                         volleyStagger, shellDamage, shellSpeed, shellGravity, shellSplashRadius, 0.0F, AbyssalAmmoPolicy.HE_ONLY);
                 yield new AbyssalWeaponLoadout(main, null, null, null, null, null);

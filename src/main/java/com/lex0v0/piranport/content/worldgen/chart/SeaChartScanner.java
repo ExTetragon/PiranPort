@@ -2,6 +2,7 @@ package com.lex0v0.piranport.content.worldgen.chart;
 
 import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.content.blockentity.CampaignCommandBuoyBlockEntity;
+import com.lex0v0.piranport.content.blockentity.DecisiveCommandBeaconBlockEntity;
 import com.lex0v0.piranport.content.item.SeaChartLocatorItem;
 import com.lex0v0.piranport.content.item.chart.SeaChartSettings;
 import com.lex0v0.piranport.content.worldgen.dimension.AbyssalDimensions;
@@ -96,6 +97,7 @@ public final class SeaChartScanner {
     private static final ResourceLocation SET_ABYSSAL_BASE = ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "abyssal_base");
     private static final ResourceLocation SET_OVERWORLD_CAMPAIGN = ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "overworld_campaign_site");
     private static final ResourceLocation SET_ABYSSAL_CAMPAIGN = ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "abyssal_will_campaign_site");
+    private static final ResourceLocation SET_DECISIVE_MAIN_ISLAND = ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "abyssal_decisive_main_island");
     private static final ResourceLocation SET_SHIPWRECKS = ResourceLocation.withDefaultNamespace("shipwrecks");
     private static final ResourceLocation SET_BURIED_TREASURE = ResourceLocation.withDefaultNamespace("buried_treasures");
     private static final ResourceLocation SET_OCEAN_MONUMENTS = ResourceLocation.withDefaultNamespace("ocean_monuments");
@@ -498,6 +500,11 @@ public final class SeaChartScanner {
                         byKind.computeIfAbsent(SeaChartSyncPayload.KIND_CAMPAIGN_SITE, k -> new ArrayList<>())
                                 .add(new Candidate(bp.getX(), bp.getZ(),
                                         distSqr(bp.getX(), bp.getZ(), centerX, centerZ)));
+                    } else if (be instanceof DecisiveCommandBeaconBlockEntity) {
+                        BlockPos bp = be.getBlockPos();
+                        byKind.computeIfAbsent(SeaChartSyncPayload.KIND_DECISIVE_MAIN_ISLAND, k -> new ArrayList<>())
+                                .add(new Candidate(bp.getX(), bp.getZ(),
+                                        distSqr(bp.getX(), bp.getZ(), centerX, centerZ)));
                     }
                 }
             }
@@ -514,6 +521,7 @@ public final class SeaChartScanner {
             case "piranport:abyssal_outpost", "piranport:abyssal_coastal_outpost" -> SeaChartSyncPayload.KIND_OUTPOST;
             case "piranport:abyssal_base" -> SeaChartSyncPayload.KIND_ABYSSAL_BASE;
             case "piranport:overworld_campaign_site", "piranport:abyssal_will_campaign_site" -> SeaChartSyncPayload.KIND_CAMPAIGN_SITE;
+            case "piranport:abyssal_decisive_main_island" -> SeaChartSyncPayload.KIND_DECISIVE_MAIN_ISLAND;
             case "minecraft:shipwreck", "minecraft:shipwreck_beached" -> SeaChartSyncPayload.KIND_SHIPWRECK;
             case "minecraft:buried_treasure" -> SeaChartSyncPayload.KIND_BURIED_TREASURE;
             case "minecraft:monument" -> SeaChartSyncPayload.KIND_OCEAN_MONUMENT;
@@ -721,6 +729,8 @@ public final class SeaChartScanner {
             List<SeaChartSyncPayload.MarkerEntry> abyssalMarkers = new ArrayList<>(inputs.preCapturedPortalMarkers());
             abyssalMarkers.addAll(findNearestInSets(
                     inputs, ctx, List.of(SET_ABYSSAL_CAMPAIGN), SeaChartSyncPayload.KIND_CAMPAIGN_SITE, 3, 12));
+            abyssalMarkers.addAll(findNearestInSets(
+                    inputs, ctx, List.of(SET_DECISIVE_MAIN_ISLAND), SeaChartSyncPayload.KIND_DECISIVE_MAIN_ISLAND, 2, 12));
             return abyssalMarkers;
         }
         List<SeaChartSyncPayload.MarkerEntry> markers = new ArrayList<>(18);
@@ -1240,6 +1250,9 @@ public final class SeaChartScanner {
         }
         if (SET_OVERWORLD_CAMPAIGN.equals(setId) || SET_ABYSSAL_CAMPAIGN.equals(setId)) {
             return fastCheckOpenWater5Point(inputs, ctx, wx - 7, wz - 7, 15, 15, 5);
+        }
+        if (SET_DECISIVE_MAIN_ISLAND.equals(setId)) {
+            return fastCheckOpenWater5Point(inputs, ctx, wx - 28, wz - 28, 56, 56, 8);
         }
         return true;
     }

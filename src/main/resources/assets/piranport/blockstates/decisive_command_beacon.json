@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "state=idle": { "model": "piranport:block/decisive_command_beacon_idle" },
+    "state=active": { "model": "piranport:block/decisive_command_beacon_active" },
+    "state=active_rematch": { "model": "piranport:block/decisive_command_beacon_active_rematch" },
+    "state=conquered": { "model": "piranport:block/decisive_command_beacon_conquered" }
+  }
+}

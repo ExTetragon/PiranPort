@@ -1,8 +1,10 @@
 package com.lex0v0.piranport.content.campaign;
 
 import com.lex0v0.piranport.content.item.equipment.EquipmentRules;
+import com.lex0v0.piranport.content.item.rigging.RiggingCoreRules;
 import com.lex0v0.piranport.domain.NavalTier;
 import com.lex0v0.piranport.domain.campaign.CampaignRewardMath;
+import com.lex0v0.piranport.domain.decisive.DecisiveRewardMath;
 import com.lex0v0.piranport.domain.equipment.EquipmentDefinition;
 import com.lex0v0.piranport.domain.equipment.EquipmentDefinitions;
 import com.lex0v0.piranport.network.NpcNetworking;
@@ -48,11 +50,22 @@ public final class CampaignRewardSavedData extends SavedData {
             int tickets,
             long createdGameTime,
             long expiresAtGameTime,
-            List<ItemStack> extraItems
+            List<ItemStack> extraItems,
+            boolean decisiveReward,
+            int meritMedals
     ) {
+        public PendingReward(
+                BlockPos sitePos, UUID runId, UUID playerUuid, ResourceLocation campaignId,
+                boolean abyssalDimension, boolean ominous, boolean firstClearAtSite,
+                int tickets, long createdGameTime, long expiresAtGameTime, List<ItemStack> extraItems) {
+            this(sitePos, runId, playerUuid, campaignId, abyssalDimension, ominous, firstClearAtSite,
+                    tickets, createdGameTime, expiresAtGameTime, extraItems, false, 0);
+        }
+
         public PendingReward {
             sitePos = sitePos.immutable();
             extraItems = extraItems == null ? List.of() : List.copyOf(extraItems);
+            meritMedals = Math.max(0, meritMedals);
         }
 
         public boolean isExpired(long nowGameTime) {
@@ -65,9 +78,13 @@ public final class CampaignRewardSavedData extends SavedData {
             int totalTickets,
             boolean grantedFirstRelayCore,
             int bonusRelayCores,
-            int extraStackCount
+            int extraStackCount,
+            int totalMeritMedals,
+            boolean grantedFirstCoilgun,
+            int bonusCoilguns,
+            int legendaryCores
     ) {
-        public static final ClaimResult EMPTY = new ClaimResult(0, 0, false, 0, 0);
+        public static final ClaimResult EMPTY = new ClaimResult(0, 0, false, 0, 0, 0, false, 0, 0);
 
         public boolean claimedAny() {
             return claimedRuns > 0;
@@ -205,19 +222,43 @@ public final class CampaignRewardSavedData extends SavedData {
         int extraStacks = 0;
         boolean grantedFirstRelay = false;
         int bonusRelayCores = 0;
+        int totalMeritMedals = 0;
+        boolean grantedFirstCoilgun = false;
+        int bonusCoilguns = 0;
+        int legendaryCores = 0;
 
         PlayerNpcLedgerData ledger = player.getData(ModAttachments.PLAYER_NPC_LEDGER);
         boolean ledgerChanged = false;
         RandomSource rng = level.getRandom();
 
         for (PendingReward reward : matched) {
-            totalTickets += Math.max(0, reward.tickets());
             for (ItemStack extra : reward.extraItems()) {
                 if (!extra.isEmpty()) {
                     InventoryUtil.giveOrDrop(player, extra.copy());
                     extraStacks++;
                 }
             }
+            if (reward.decisiveReward()) {
+                // 决战主岛宝库严格独立分支：绝不触发 M3 跨维中继核心保底，专职结算功勋、首次实验电磁炮保底与 6★/T4 抽取。
+                totalMeritMedals += Math.max(0, reward.meritMedals());
+                boolean unweakened = reward.ominous();
+                if (!ledger.firstDecisiveCoilgunClaimed()) {
+                    InventoryUtil.giveOrDrop(player, EquipmentRules.create(DecisiveRewardMath.EXPERIMENTAL_COILGUN_ID));
+                    ledger.markFirstDecisiveCoilgunClaimed();
+                    ledgerChanged = true;
+                    grantedFirstCoilgun = true;
+                } else if (rng.nextDouble() < DecisiveRewardMath.bonusCoilgunChance(unweakened)) {
+                    InventoryUtil.giveOrDrop(player, EquipmentRules.create(DecisiveRewardMath.EXPERIMENTAL_COILGUN_ID));
+                    bonusCoilguns++;
+                }
+                if (rng.nextDouble() < DecisiveRewardMath.legendaryCoreChance(unweakened)) {
+                    ResourceLocation shipId = DecisiveRewardMath.pickLegendaryShip(rng.nextDouble());
+                    InventoryUtil.giveOrDrop(player, RiggingCoreRules.create(shipId));
+                    legendaryCores++;
+                }
+                continue;
+            }
+            totalTickets += Math.max(0, reward.tickets());
             if (reward.abyssalDimension()) {
                 if (!ledger.abyssalCampaignRelayClaimed()) {
                     InventoryUtil.giveOrDrop(player, new ItemStack(ModItems.DIMENSIONAL_RELAY_CORE.get(), 1));
@@ -234,10 +275,32 @@ public final class CampaignRewardSavedData extends SavedData {
         if (totalTickets > 0) {
             InventoryUtil.giveOrDropCount(player, new ItemStack(ModItems.REQUISITION_TICKET.get()), totalTickets);
         }
+        if (totalMeritMedals > 0) {
+            InventoryUtil.giveOrDropCount(player, new ItemStack(ModItems.MERIT_MEDAL.get()), totalMeritMedals);
+        }
         if (ledgerChanged) {
             NpcNetworking.syncLedgerTo(player, null);
         }
-        return new ClaimResult(matched.size(), totalTickets, grantedFirstRelay, bonusRelayCores, extraStacks);
+        return new ClaimResult(matched.size(), totalTickets, grantedFirstRelay, bonusRelayCores, extraStacks,
+                totalMeritMedals, grantedFirstCoilgun, bonusCoilguns, legendaryCores);
+    }
+
+    public static List<ItemStack> buildDecisiveVictoryExtras(boolean unweakened, RandomSource rng) {
+        List<ItemStack> extras = new ArrayList<>();
+        int fuelBuckets = unweakened ? 4 : 3;
+        for (int i = 0; i < fuelBuckets; i++) {
+            extras.add(new ItemStack(ModItems.FUEL_OIL_BUCKET.get(), 1));
+        }
+        Item[] ammoPool = {
+                ModItems.ARMOR_PIERCING_SHELL.get(),
+                ModItems.GUIDED_TORPEDO.get(),
+                ModItems.ANTI_SHIP_MISSILE.get()
+        };
+        extras.add(new ItemStack(ammoPool[rng.nextInt(ammoPool.length)], unweakened ? 32 : 24));
+        extras.add(new ItemStack(ModItems.QUICK_REPAIR.get(), unweakened ? 4 : 3));
+        extras.add(new ItemStack(ModItems.DAMAGE_CONTROL.get(), unweakened ? 2 : 1));
+        extras.add(new ItemStack(ModItems.OUTFITTING_BLUEPRINT.get(), unweakened ? 3 : 2));
+        return extras;
     }
 
     // 按维度与难度生成战地续航微盈补给及高难附加掉落（严禁产出 6★ 核心、T4 实验装备或功勋）。
@@ -307,6 +370,8 @@ public final class CampaignRewardSavedData extends SavedData {
             entry.putBoolean("Ominous", reward.ominous());
             entry.putBoolean("FirstClear", reward.firstClearAtSite());
             entry.putInt("Tickets", reward.tickets());
+            entry.putBoolean("Decisive", reward.decisiveReward());
+            entry.putInt("MeritMedals", reward.meritMedals());
             entry.putLong("Created", reward.createdGameTime());
             entry.putLong("Expires", reward.expiresAtGameTime());
             ListTag itemsTag = new ListTag();
@@ -365,6 +430,8 @@ public final class CampaignRewardSavedData extends SavedData {
             boolean ominous = entry.getBoolean("Ominous");
             boolean firstClear = entry.getBoolean("FirstClear");
             int tickets = Math.max(0, entry.getInt("Tickets"));
+            boolean decisiveReward = entry.getBoolean("Decisive");
+            int meritMedals = Math.max(0, entry.getInt("MeritMedals"));
             long created = entry.getLong("Created");
             long expires = entry.getLong("Expires");
             List<ItemStack> extras = new ArrayList<>();
@@ -376,7 +443,8 @@ public final class CampaignRewardSavedData extends SavedData {
                 }
             }
             data.pendingRewards.add(new PendingReward(
-                    sitePos, runId, playerUuid, campaignId, abyssalDim, ominous, firstClear, tickets, created, expires, extras));
+                    sitePos, runId, playerUuid, campaignId, abyssalDim, ominous, firstClear,
+                    tickets, created, expires, extras, decisiveReward, meritMedals));
         }
         ListTag cooldownList = tag.getList("SiteCooldowns", Tag.TAG_COMPOUND);
         for (int i = 0; i < cooldownList.size(); i++) {

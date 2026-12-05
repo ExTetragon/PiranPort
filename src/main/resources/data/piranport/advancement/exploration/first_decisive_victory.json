@@ -1,0 +1,28 @@
+{
+  "parent": "piranport:exploration/first_sea_campaign",
+  "display": {
+    "icon": {
+      "id": "piranport:merit_medal"
+    },
+    "title": {
+      "translate": "advancements.piranport.first_decisive_victory.title"
+    },
+    "description": {
+      "translate": "advancements.piranport.first_decisive_victory.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "defeated_pachina": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "defeated_pachina"
+    ]
+  ]
+}

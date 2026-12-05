@@ -1,0 +1,15 @@
+{
+  "structures": [
+    {
+      "structure": "piranport:abyssal_decisive_main_island",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "piranport:configurable_spread",
+    "config_key": "decisive_main_island",
+    "spacing": 76,
+    "separation": 36,
+    "salt": 914728301
+  }
+}

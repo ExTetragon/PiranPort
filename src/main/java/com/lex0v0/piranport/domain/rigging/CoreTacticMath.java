@@ -286,6 +286,9 @@ public final class CoreTacticMath {
     public static KillProgression killRewardsForEntity(@Nullable ResourceLocation entityTypeId, boolean isVanillaEnemy) {
         if (entityTypeId != null && "piranport".equals(entityTypeId.getNamespace())) {
             switch (entityTypeId.getPath()) {
+                case "abyssal_decisive_boss" -> {
+                    return new KillProgression(12000, 500);
+                }
                 case "abyssal_battleship", "abyssal_carrier" -> {
                     return new KillProgression(5500, 240);
                 }

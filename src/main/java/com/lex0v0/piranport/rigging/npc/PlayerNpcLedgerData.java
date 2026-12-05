@@ -65,7 +65,9 @@ public final class PlayerNpcLedgerData {
             Codec.unboundedMap(Codec.STRING, Codec.INT).optionalFieldOf("canteen_cuisine_xp", Map.of())
                     .forGetter(d -> d.canteenCuisineXp),
             Codec.BOOL.optionalFieldOf("abyssal_campaign_relay_claimed", false)
-                    .forGetter(PlayerNpcLedgerData::abyssalCampaignRelayClaimed)
+                    .forGetter(PlayerNpcLedgerData::abyssalCampaignRelayClaimed),
+            Codec.BOOL.optionalFieldOf("first_decisive_coilgun_claimed", false)
+                    .forGetter(PlayerNpcLedgerData::firstDecisiveCoilgunClaimed)
     ).apply(instance, PlayerNpcLedgerData::fromCodec));
 
     private boolean starterPackGranted;
@@ -83,6 +85,7 @@ public final class PlayerNpcLedgerData {
     private int canteenSupplyPoints;
     private final Map<String, Integer> canteenCuisineXp = new LinkedHashMap<>();
     private boolean abyssalCampaignRelayClaimed;
+    private boolean firstDecisiveCoilgunClaimed;
 
     public static PlayerNpcLedgerData empty() {
         return new PlayerNpcLedgerData();
@@ -103,7 +106,8 @@ public final class PlayerNpcLedgerData {
             Map<ResourceLocation, Integer> engineeringLevels,
             int canteenSupplyPoints,
             Map<String, Integer> canteenCuisineXp,
-            boolean abyssalCampaignRelayClaimed) {
+            boolean abyssalCampaignRelayClaimed,
+            boolean firstDecisiveCoilgunClaimed) {
         PlayerNpcLedgerData data = new PlayerNpcLedgerData();
         data.starterPackGranted = starterPackGranted;
         data.lifetimeCounts.putAll(lifetimeCounts);
@@ -128,6 +132,7 @@ public final class PlayerNpcLedgerData {
             });
         }
         data.abyssalCampaignRelayClaimed = abyssalCampaignRelayClaimed;
+        data.firstDecisiveCoilgunClaimed = firstDecisiveCoilgunClaimed;
         return data;
     }
 
@@ -137,7 +142,7 @@ public final class PlayerNpcLedgerData {
                 activeDailyCycleIndex, dailyTradeCounts, List.copyOf(dailyCommissions),
                 activeWeeklyCycleIndex, weeklyTradeCounts, List.copyOf(weeklyCommissions),
                 totalCommissionsCompleted, List.copyOf(unlockedBriefings), engineeringLevels,
-                canteenSupplyPoints, canteenCuisineXp, abyssalCampaignRelayClaimed);
+                canteenSupplyPoints, canteenCuisineXp, abyssalCampaignRelayClaimed, firstDecisiveCoilgunClaimed);
     }
 
     public boolean starterPackGranted() { return starterPackGranted; }
@@ -161,6 +166,14 @@ public final class PlayerNpcLedgerData {
     public boolean markAbyssalCampaignRelayClaimed() {
         if (abyssalCampaignRelayClaimed) return false;
         abyssalCampaignRelayClaimed = true;
+        return true;
+    }
+
+    public boolean firstDecisiveCoilgunClaimed() { return firstDecisiveCoilgunClaimed; }
+
+    public boolean markFirstDecisiveCoilgunClaimed() {
+        if (firstDecisiveCoilgunClaimed) return false;
+        firstDecisiveCoilgunClaimed = true;
         return true;
     }
 

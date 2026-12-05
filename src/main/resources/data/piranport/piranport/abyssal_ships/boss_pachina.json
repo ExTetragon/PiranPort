@@ -1,0 +1,144 @@
+{
+  "schema_version": 2,
+  "id": "boss_pachina",
+  "identity": {
+    "hull_class": "DECISIVE_BOSS",
+    "model_code": "BOSS-Pachina",
+    "tier": "BOSS",
+    "display_name_key": "abyssal.piranport.boss_pachina",
+    "xp_reward": 260,
+    "kill_reward_tier": "BOSS",
+    "tags": [
+      "boss",
+      "decisive",
+      "fortress_general",
+      "abyssal_will"
+    ]
+  },
+  "visual": {
+    "render_scale": 1.30,
+    "charging_tint": "#FF55AA",
+    "texture": "piranport:textures/abyssal/boss_pachina.png"
+  },
+  "hull": {
+    "max_health": 1400.0,
+    "armor": 22.0,
+    "armor_toughness": 8.0,
+    "knockback_resistance": 1.0,
+    "cruise_speed": 0.10,
+    "sight_range": 84.0
+  },
+  "combat": {
+    "min_engage_range": 24.0,
+    "max_engage_range": 74.0,
+    "fire_interval_ticks": 76,
+    "telegraph_ticks": 16,
+    "volley_size": 5,
+    "volley_stagger_ticks": 4,
+    "shell_damage": 24.0,
+    "shell_speed": 1.92,
+    "shell_gravity": 0.026,
+    "shell_splash_radius": 3.0
+  },
+  "doctrine": {
+    "archetype": "LONG_RANGE_ANCHOR",
+    "min_engage_range": 24.0,
+    "max_engage_range": 74.0,
+    "preferred_role": "FLAGSHIP"
+  },
+  "friendly_fire": {
+    "mode": "INHERIT"
+  },
+  "weapons": {
+    "main_battery": {
+      "ammo_policy": "ADAPTIVE_HE_AP",
+      "ap_armor_ignore": 0.45,
+      "adaptive_armor_threshold": 12.0,
+      "dispersion_deg": 1.35,
+      "lead_factor": 0.56,
+      "visual_scale": 1.55,
+      "min_range": 0.0
+    },
+    "secondary_aa": {
+      "surface_close_range": 22.0,
+      "surface_cooldown_ticks": 22,
+      "surface_damage": 12.5,
+      "surface_shell_speed": 1.55,
+      "surface_splash_radius": 1.8,
+      "aa_mode": "FLAK_BURST",
+      "aa_range": 52.0,
+      "aa_cooldown_ticks": 18,
+      "aa_damage": 11.5,
+      "aa_proximity_radius": 3.6,
+      "intercept_missiles": true
+    },
+    "torpedo_tubes": {
+      "salvo_count": 3,
+      "spread_angle_deg": 16.0,
+      "guided": false,
+      "cooldown_ticks": 190,
+      "telegraph_ticks": 16,
+      "min_range": 10.0,
+      "max_range": 54.0,
+      "damage": 20.0,
+      "water_speed": 0.78,
+      "max_water_ticks": 110,
+      "flooding_duration_mult": 1.0,
+      "surface_launch": true
+    },
+    "missile_pod": {
+      "anti_ship": {
+        "cooldown_ticks": 280,
+        "telegraph_ticks": 30,
+        "salvo_count": 2,
+        "max_active": 2,
+        "min_range": 18.0,
+        "max_range": 84.0,
+        "damage": 25.0,
+        "armor_ignore": 0.35
+      },
+      "anti_air": {
+        "cooldown_ticks": 75,
+        "range": 68.0,
+        "damage": 19.0,
+        "intercept_aircraft": true,
+        "intercept_missiles": true
+      }
+    },
+    "air_wing": {
+      "max_concurrent_waves": 3,
+      "launch_cooldown_ticks": 150,
+      "stagger_cooldown_ticks": 36,
+      "telegraph_ticks": 16,
+      "sortie_cycle": [
+        "FIGHTER",
+        "BOMBER",
+        "TORPEDO_BOMBER"
+      ],
+      "profiles": {
+        "FIGHTER": {
+          "hp": 30.0,
+          "speed": 1.60,
+          "payload_count": 9,
+          "damage": 11.5,
+          "patrol_ticks": 320
+        },
+        "BOMBER": {
+          "hp": 28.0,
+          "speed": 1.30,
+          "payload_count": 4,
+          "damage": 14.5,
+          "splash_radius": 2.4,
+          "patrol_ticks": 460
+        },
+        "TORPEDO_BOMBER": {
+          "hp": 26.0,
+          "speed": 1.18,
+          "payload_count": 3,
+          "damage": 18.5,
+          "patrol_ticks": 480
+        }
+      }
+    }
+  }
+}

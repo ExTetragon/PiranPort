@@ -87,6 +87,10 @@ public final class ConfigurableSpreadPlacement extends RandomSpreadStructurePlac
         return effectiveGrid().enabled();
     }
 
+    public boolean hasExclusionZone() {
+        return this.exclusionZone().isPresent();
+    }
+
     @Override
     public int spacing() {
         return effectiveGrid().spacing();

@@ -1,0 +1,13 @@
+{
+  "order": 110,
+  "ship_type": "battleship",
+  "tier": "T4",
+  "nationality": "u",
+  "aliases": [
+    "密苏里（BB-63）",
+    "Missouri (BB-63)"
+  ],
+  "durability": 42,
+  "armor": 9,
+  "reference_speed": 33.0
+}

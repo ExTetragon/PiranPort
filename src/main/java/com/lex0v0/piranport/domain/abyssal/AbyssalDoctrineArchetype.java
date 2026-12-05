@@ -21,7 +21,7 @@ public enum AbyssalDoctrineArchetype {
             case LIGHT_CRUISER -> AA_ASW_SCREEN;
             case HEAVY_CRUISER -> BROADSIDE_LINE;
             case BATTLECRUISER -> FLANK_KITE;
-            case BATTLESHIP, FORTRESS_TURRET -> LONG_RANGE_ANCHOR;
+            case BATTLESHIP, FORTRESS_TURRET, DECISIVE_BOSS -> LONG_RANGE_ANCHOR;
             case LIGHT_CARRIER, CARRIER -> STANDOFF_CARRIER;
             case SUBMARINE -> SUB_AMBUSH_DIVE;
             case SUPPLY_SHIP, TARGET_DUMMY -> EVASIVE_SUPPORT;

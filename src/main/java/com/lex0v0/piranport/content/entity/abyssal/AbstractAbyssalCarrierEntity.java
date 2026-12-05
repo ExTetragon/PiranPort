@@ -35,11 +35,8 @@ public abstract class AbstractAbyssalCarrierEntity extends AbstractAbyssalShipEn
     private static final int SCAN_INTERVAL_TICKS = 25;
 
     private final AbyssalWeaponRuntime weaponRuntime = new AbyssalWeaponRuntime(0, 60);
+    private final AbyssalAirWingController airWingController;
     private int scanCooldownTicks;
-    private int waveCooldownTicks = 40;
-    private int launchTelegraphTicks;
-    private int sortieCycleIndex;
-    private final List<UUID> activeMissionAircraftUuids;
     private @Nullable LivingEntity combatTarget;
     private int stealthDropGraceTicks;
     private boolean strafeRight = true;
@@ -49,7 +46,7 @@ public abstract class AbstractAbyssalCarrierEntity extends AbstractAbyssalShipEn
                                            ResourceLocation defaultSpecId, AbyssalShipSpec fallbackSpec,
                                            int xpReward, int maxWaveCap) {
         super(type, level, defaultSpecId, fallbackSpec, xpReward);
-        this.activeMissionAircraftUuids = new ArrayList<>(Math.max(1, maxWaveCap));
+        this.airWingController = new AbyssalAirWingController(maxWaveCap);
     }
 
     protected abstract int maxWaveCap();
@@ -84,28 +81,24 @@ public abstract class AbstractAbyssalCarrierEntity extends AbstractAbyssalShipEn
     }
 
     public int activeMissionAircraftCount() {
-        return activeMissionAircraftUuids.size();
+        return airWingController.activeCount();
     }
 
     public @Nullable UUID activeMissionAircraftUuid() {
-        return activeMissionAircraftUuids.isEmpty() ? null : activeMissionAircraftUuids.getFirst();
+        return airWingController.firstActiveUuid();
     }
 
     public int waveCooldownTicks() {
-        return waveCooldownTicks;
+        return airWingController.waveCooldownTicks();
     }
 
     public boolean hasActiveMissionAircraft() {
-        return !activeMissionAircraftUuids.isEmpty();
+        return airWingController.hasActive();
     }
 
     @Override
     protected void onSquadShaken() {
-        if (launchTelegraphTicks > 0) {
-            launchTelegraphTicks = 0;
-            waveCooldownTicks = Math.max(waveCooldownTicks, 25);
-            setChargingSalvo(false);
-        }
+        airWingController.onSquadShaken(this);
         weaponRuntime.onSquadShaken(this);
     }
 
@@ -117,32 +110,12 @@ public abstract class AbstractAbyssalCarrierEntity extends AbstractAbyssalShipEn
 
     @Override
     public void onMissionAircraftEnded(UUID aircraftUuid, NavalAircraftEntity.TerminationCause cause) {
-        if (activeMissionAircraftUuids.remove(aircraftUuid)) {
-            int fullInterval = launchIntervalTicks(activeSpec());
-            if (maxConcurrentWaves() <= 1) {
-                waveCooldownTicks = fullInterval;
-            } else {
-                waveCooldownTicks = Math.max(waveCooldownTicks, fullInterval / 2);
-            }
-        }
+        airWingController.onMissionAircraftEnded(aircraftUuid, launchIntervalTicks(activeSpec()), maxConcurrentWaves(), 1.0);
     }
 
     public void clearAllMissionAircraft() {
-        launchTelegraphTicks = 0;
         weaponRuntime.resetCombatCycles(this);
-        setChargingSalvo(false);
-        if (!activeMissionAircraftUuids.isEmpty() && level() instanceof ServerLevel sl) {
-            List<UUID> copy = List.copyOf(activeMissionAircraftUuids);
-            activeMissionAircraftUuids.clear();
-            for (UUID id : copy) {
-                Entity ent = sl.getEntity(id);
-                if (ent instanceof NavalAircraftEntity plane && !plane.isTerminated()) {
-                    plane.discard();
-                }
-            }
-        } else {
-            activeMissionAircraftUuids.clear();
-        }
+        airWingController.clearAll(this);
     }
 
     @Override
@@ -181,18 +154,7 @@ public abstract class AbstractAbyssalCarrierEntity extends AbstractAbyssalShipEn
         AbyssalShipSpec spec = activeSpec();
         AbyssalFleetSquad squad = activeSquad(sl);
         weaponRuntime.tickPassiveCooldowns(sl);
-
-        Iterator<UUID> it = activeMissionAircraftUuids.iterator();
-        while (it.hasNext()) {
-            Entity ent = sl.getEntity(it.next());
-            if (!(ent instanceof NavalAircraftEntity plane) || plane.isTerminated()) {
-                it.remove();
-                int fullInterval = launchIntervalTicks(spec);
-                waveCooldownTicks = maxConcurrentWaves() <= 1
-                        ? fullInterval
-                        : Math.max(waveCooldownTicks, fullInterval / 2);
-            }
-        }
+        airWingController.pruneEnded(sl, launchIntervalTicks(spec), maxConcurrentWaves(), 1.0);
 
         // 航母防空副炮/防空导弹独立警戒空域。
         Vec3 aaOrigin = position().add(0.0, 1.85, 0.0);
@@ -248,8 +210,7 @@ public abstract class AbstractAbyssalCarrierEntity extends AbstractAbyssalShipEn
         double closeRange = effectiveCloseDefenseRange(spec);
         AbyssalWeaponLoadout.SecondaryAaSpec sec = spec.weapons().secondaryAa();
         if (horizDist < closeRange && sec != null && sec.hasSurfaceDefense()) {
-            launchTelegraphTicks = 0;
-            setChargingSalvo(false);
+            airWingController.cancelTelegraph(this);
             weaponRuntime.tickCloseDefenseSecondary(sl, this, combatTarget, sec, getEyePosition().add(0.0, -0.2, 0.0));
             return;
         }
@@ -261,31 +222,11 @@ public abstract class AbstractAbyssalCarrierEntity extends AbstractAbyssalShipEn
         }
 
         int maxWaves = maxConcurrentWaves();
-        if (activeMissionAircraftUuids.size() < maxWaves) {
-            if (waveCooldownTicks > 0) {
-                waveCooldownTicks--;
+        double maxRange = spec.sightRange() * (squad != null && squad.state() == AbyssalSquadState.ACTIVE ? squad.sharedContactRangeMultiplier() : 1.0);
+        if (airWingController.activeCount() < maxWaves) {
+            airWingController.tickLaunch(sl, this, combatTarget, airWing, maxWaves, horizDist, maxRange, 1.0);
+            if (!airWingController.isTelegraphActive()) {
                 setChargingSalvo(false);
-            } else if (launchTelegraphTicks > 0) {
-                launchTelegraphTicks--;
-                setChargingSalvo(true);
-                if (tickCount % 3 == 0) {
-                    sl.sendParticles(ParticleTypes.CLOUD, getX(), getY() + 2.15, getZ(), 4, 0.48, 0.16, 0.48, 0.02);
-                }
-                if (launchTelegraphTicks == 0) {
-                    launchMissionWave(sl, spec, airWing, maxWaves);
-                    setChargingSalvo(false);
-                }
-            } else if (horizDist <= spec.sightRange() * (squad != null && squad.state() == AbyssalSquadState.ACTIVE ? squad.sharedContactRangeMultiplier() : 1.0)) {
-                int tele = airWing.telegraphTicks();
-                if (tele <= 0) {
-                    launchMissionWave(sl, spec, airWing, maxWaves);
-                    setChargingSalvo(false);
-                } else {
-                    launchTelegraphTicks = tele;
-                    setChargingSalvo(true);
-                    sl.playSound(null, getX(), getY(), getZ(), SoundEvents.ELYTRA_FLYING, SoundSource.HOSTILE,
-                            maxWaves > 1 ? 0.9F : 0.85F, maxWaves > 1 ? 0.75F : 0.8F);
-                }
             }
         } else {
             setChargingSalvo(false);
@@ -382,49 +323,17 @@ public abstract class AbstractAbyssalCarrierEntity extends AbstractAbyssalShipEn
         }
     }
 
-    private void launchMissionWave(ServerLevel sl, AbyssalShipSpec spec,
-                                   AbyssalWeaponLoadout.AirWingSpec airWing, int maxWaves) {
-        if (combatTarget == null || activeMissionAircraftUuids.size() >= maxWaves) return;
-        List<AircraftRole> cycle = airWing.sortieCycle();
-        AircraftRole role = cycle.get(Math.floorMod(sortieCycleIndex, cycle.size()));
-        sortieCycleIndex = (sortieCycleIndex + 1) % cycle.size();
-        AbyssalAirWingProfile profile = airWing.profileFor(role);
-
-        NavalAircraftEntity plane = NavalAircraftEntity.createAbyssalMissionAircraft(sl, this, profile, combatTarget);
-        if (sl.addFreshEntity(plane)) {
-            activeMissionAircraftUuids.add(plane.getUUID());
-            if (role.isAttackWave()) {
-                AbyssalFleetSquad squad = activeSquad(sl);
-                if (squad != null && squad.state() == AbyssalSquadState.ACTIVE) {
-                    squad.reportPressureWave(sl.getGameTime());
-                }
-            }
-            if (maxWaves > 1) {
-                int stagger = airWing.staggerCooldownTicks() > 0 ? airWing.staggerCooldownTicks() : 45;
-                waveCooldownTicks = activeMissionAircraftUuids.size() < maxWaves ? stagger : airWing.launchCooldownTicks();
-            }
-            sl.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, getX(), getY() + 2.25, getZ(), 9, 0.52, 0.2, 0.52, 0.02);
-            sl.playSound(null, getX(), getY(), getZ(), SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.HOSTILE, 0.92F, 1.15F);
-        }
-    }
-
     @Override
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
-        tag.putInt("WaveCooldown", waveCooldownTicks);
-        tag.putInt("SortieCycleIndex", sortieCycleIndex);
+        airWingController.saveAdditional(tag);
         weaponRuntime.saveAdditional(tag);
     }
 
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
-        if (tag.contains("WaveCooldown")) waveCooldownTicks = Math.max(0, tag.getInt("WaveCooldown"));
-        if (tag.contains("SortieCycleIndex")) {
-            sortieCycleIndex = Math.max(0, tag.getInt("SortieCycleIndex"));
-        } else if (tag.contains("NextWaveEscort")) {
-            sortieCycleIndex = tag.getBoolean("NextWaveEscort") ? 1 : 0;
-        }
+        airWingController.loadAdditional(tag);
         weaponRuntime.loadAdditional(tag);
     }
 }

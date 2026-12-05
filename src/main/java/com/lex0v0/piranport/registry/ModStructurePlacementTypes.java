@@ -1,6 +1,7 @@
 package com.lex0v0.piranport.registry;
 
 import com.lex0v0.piranport.PiranPort;
+import com.lex0v0.piranport.content.worldgen.structure.AbyssalCompanionPlacement;
 import com.lex0v0.piranport.content.worldgen.structure.ConfigurableSpreadPlacement;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.levelgen.structure.placement.StructurePlacementType;
@@ -15,6 +16,9 @@ public final class ModStructurePlacementTypes {
 
     public static final DeferredHolder<StructurePlacementType<?>, StructurePlacementType<ConfigurableSpreadPlacement>> CONFIGURABLE_SPREAD =
             PLACEMENT_TYPES.register("configurable_spread", () -> () -> ConfigurableSpreadPlacement.CODEC);
+
+    public static final DeferredHolder<StructurePlacementType<?>, StructurePlacementType<AbyssalCompanionPlacement>> ABYSSAL_COMPANION =
+            PLACEMENT_TYPES.register("abyssal_companion", () -> () -> AbyssalCompanionPlacement.CODEC);
 
     private ModStructurePlacementTypes() {}
 

@@ -1,0 +1,28 @@
+{
+  "parent": "piranport:exploration/first_decisive_victory",
+  "display": {
+    "icon": {
+      "id": "piranport:decisive_command_beacon"
+    },
+    "title": {
+      "translate": "advancements.piranport.decisive_unweakened_clear.title"
+    },
+    "description": {
+      "translate": "advancements.piranport.decisive_unweakened_clear.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "defeated_unweakened_pachina": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "defeated_unweakened_pachina"
+    ]
+  ]
+}

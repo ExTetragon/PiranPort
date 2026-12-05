@@ -83,6 +83,9 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
     private @Nullable BlockPos campaignBuoyPos;
     private @Nullable UUID campaignRunId;
     private int campaignOrphanCheckCooldown;
+    private @Nullable BlockPos decisiveBeaconPos;
+    private @Nullable UUID decisiveRunId;
+    private int decisiveOrphanCheckCooldown;
     private @Nullable ServerBossEvent bossEvent;
     private final Set<ServerPlayer> trackingPlayers = new HashSet<>();
     private AbyssalFriendlyFireMode runtimeFriendlyFireMode = AbyssalFriendlyFireMode.INHERIT;
@@ -337,6 +340,44 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
         return campaignRunId;
     }
 
+    public void bindDecisiveRun(@Nullable BlockPos beaconPos, @Nullable UUID runId) {
+        this.decisiveBeaconPos = beaconPos == null ? null : beaconPos.immutable();
+        this.decisiveRunId = runId;
+    }
+
+    public boolean isDecisiveEnemy() {
+        return decisiveBeaconPos != null && decisiveRunId != null;
+    }
+
+    public @Nullable BlockPos decisiveBeaconPos() {
+        return decisiveBeaconPos;
+    }
+
+    public @Nullable UUID decisiveRunId() {
+        return decisiveRunId;
+    }
+
+    protected boolean driveDecisiveReturnIfFar(AbyssalShipSpec spec) {
+        if (!isDecisiveEnemy() || decisiveBeaconPos == null) {
+            return false;
+        }
+        double dx = (decisiveBeaconPos.getX() + 0.5) - getX();
+        double dz = (decisiveBeaconPos.getZ() + 0.5) - getZ();
+        double dist = Math.hypot(dx, dz);
+        if (dist <= com.lex0v0.piranport.domain.decisive.DecisiveBossPhase.LEASH_RADIUS) {
+            return false;
+        }
+        double spd = Math.max(0.08, spec.cruiseSpeed()) * 0.90;
+        setSurfaceDrive((dx / dist) * spd, (dz / dist) * spd);
+        return true;
+    }
+
+    protected void setBossBarColor(BossEvent.BossBarColor color) {
+        if (bossEvent != null && color != null) {
+            bossEvent.setColor(color);
+        }
+    }
+
     // 战役敌舰越出 96 格警戒圈时优先回归浮标中心，与常规编队机动分层互斥，不设遗迹 homeAnchor。
     protected boolean driveCampaignReturnIfFar(AbyssalShipSpec spec) {
         if (!isCampaignEnemy() || campaignBuoyPos == null) {
@@ -499,6 +540,13 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
                         return;
                     }
                 }
+            }
+        }
+        if (isDecisiveEnemy() && level() instanceof ServerLevel sl && ++decisiveOrphanCheckCooldown >= 20) {
+            decisiveOrphanCheckCooldown = 0;
+            if (!com.lex0v0.piranport.content.decisive.DecisiveBattleTracker.isRunActive(sl, decisiveBeaconPos, decisiveRunId)) {
+                discard();
+                return;
             }
         }
         if (bossEvent != null) {
@@ -819,6 +867,14 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
             campaignTag.putUUID("RunId", campaignRunId);
             tag.put("PiranPortCampaignSite", campaignTag);
         }
+        if (decisiveBeaconPos != null && decisiveRunId != null) {
+            CompoundTag decTag = new CompoundTag();
+            decTag.putInt("BeaconX", decisiveBeaconPos.getX());
+            decTag.putInt("BeaconY", decisiveBeaconPos.getY());
+            decTag.putInt("BeaconZ", decisiveBeaconPos.getZ());
+            decTag.putUUID("RunId", decisiveRunId);
+            tag.put("PiranPortDecisiveSite", decTag);
+        }
     }
 
     @Override
@@ -889,6 +945,22 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
         } else {
             campaignBuoyPos = null;
             campaignRunId = null;
+        }
+        if (tag.contains("PiranPortDecisiveSite", CompoundTag.TAG_COMPOUND)) {
+            CompoundTag decTag = tag.getCompound("PiranPortDecisiveSite");
+            if (decTag.hasUUID("RunId")) {
+                decisiveBeaconPos = new BlockPos(
+                        decTag.getInt("BeaconX"),
+                        decTag.getInt("BeaconY"),
+                        decTag.getInt("BeaconZ"));
+                decisiveRunId = decTag.getUUID("RunId");
+            } else {
+                decisiveBeaconPos = null;
+                decisiveRunId = null;
+            }
+        } else {
+            decisiveBeaconPos = null;
+            decisiveRunId = null;
         }
     }
 }

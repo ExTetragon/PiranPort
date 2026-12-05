@@ -55,6 +55,7 @@ public class Config {
     public static final ModConfigSpec.DoubleValue ABYSSAL_BASE_DENSITY;
     public static final ModConfigSpec.DoubleValue OVERWORLD_CAMPAIGN_SITE_DENSITY;
     public static final ModConfigSpec.DoubleValue ABYSSAL_WILL_CAMPAIGN_SITE_DENSITY;
+    public static final ModConfigSpec.DoubleValue DECISIVE_MAIN_ISLAND_DENSITY;
     public static final ModConfigSpec.BooleanValue GIVE_STARTER_SHIP_PACK;
     public static final ModConfigSpec.IntValue NPC_DAILY_CYCLE_DAYS;
     public static final ModConfigSpec.IntValue NPC_WEEKLY_CYCLE_DAYS;
@@ -334,6 +335,11 @@ public class Config {
                         "Abyssal Will dimension Sea Campaign Buoy site density multiplier (default 1.0; 0.0 disables new generation).")
                 .translation("piranport.configuration.abyssalWillCampaignSiteDensity")
                 .defineInRange("abyssalWillCampaignSiteDensity", 1.0, 0.0, 4.0);
+        DECISIVE_MAIN_ISLAND_DENSITY = BUILDER
+                .comment("深海意志世界决战主副岛群生成密度倍率（默认 1.0，上限 2.0 保零跨簇撞岛；0.0 同步禁用主岛与伴生副岛）",
+                        "Abyssal Will Decisive Main & Companion Sub-Island cluster density multiplier (default 1.0, max 2.0; 0.0 disables both).")
+                .translation("piranport.configuration.decisiveMainIslandDensity")
+                .defineInRange("decisiveMainIslandDensity", 1.0, 0.0, 2.0);
         BUILDER.pop();
 
         // NPC 港务体系与初始舰礼包分组。
@@ -381,6 +387,7 @@ public class Config {
             case StructureDensityMath.KEY_ABYSSAL_BASE -> ABYSSAL_BASE_DENSITY.get();
             case StructureDensityMath.KEY_OVERWORLD_CAMPAIGN -> OVERWORLD_CAMPAIGN_SITE_DENSITY.get();
             case StructureDensityMath.KEY_ABYSSAL_CAMPAIGN -> ABYSSAL_WILL_CAMPAIGN_SITE_DENSITY.get();
+            case StructureDensityMath.KEY_DECISIVE_MAIN_ISLAND -> DECISIVE_MAIN_ISLAND_DENSITY.get();
             default -> 1.0;
         };
     }

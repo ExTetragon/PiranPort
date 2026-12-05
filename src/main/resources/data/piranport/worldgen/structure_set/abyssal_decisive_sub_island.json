@@ -1,0 +1,18 @@
+{
+  "structures": [
+    {
+      "structure": "piranport:abyssal_decisive_sub_island",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "piranport:abyssal_companion",
+    "salt": 914728302,
+    "main_spacing": 76,
+    "main_separation": 36,
+    "main_salt": 914728301,
+    "config_key": "decisive_main_island",
+    "ring_min_chunks": 8,
+    "ring_max_chunks": 11
+  }
+}

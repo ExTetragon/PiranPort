@@ -35,6 +35,7 @@ public enum AbyssalKillRewardTier {
             case DESTROYER, LIGHT_CRUISER, SUBMARINE, SUPPLY_SHIP -> LIGHT;
             case HEAVY_CRUISER, LIGHT_CARRIER, BATTLECRUISER, FORTRESS_TURRET -> MEDIUM;
             case BATTLESHIP, CARRIER -> HEAVY;
+            case DECISIVE_BOSS -> BOSS;
         };
     }
 

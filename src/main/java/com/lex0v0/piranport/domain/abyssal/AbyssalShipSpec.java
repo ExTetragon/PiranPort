@@ -222,4 +222,19 @@ public record AbyssalShipSpec(
             11.0F, 1.72F, 0.026F, 2.0F,
             AbyssalShipIdentity.defaultFor(AbyssalHullClass.FORTRESS_TURRET, "abyssal_fortress_turret", 25),
             AbyssalShipVisual.INHERIT);
+
+    public static final AbyssalShipSpec BOSS_PACHINA = new AbyssalShipSpec(
+            "boss_pachina",
+            1400.0, 22.0, 8.0, 1.00, 0.10,
+            84.0, 24.0, 74.0,
+            76, 16, 5, 4,
+            24.0F, 1.92F, 0.026F, 3.0F,
+            new AbyssalShipIdentity(
+                    AbyssalHullClass.DECISIVE_BOSS, "BOSS-Pachina", AbyssalTier.BOSS,
+                    "abyssal.piranport.boss_pachina", 260, AbyssalKillRewardTier.BOSS,
+                    null, java.util.List.of("boss", "decisive", "fortress_general")),
+            new AbyssalShipVisual(
+                    null,
+                    net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("piranport", "textures/abyssal/boss_pachina.png"),
+                    null, 1.30F, -1.0F, 0xFFFF55AA));
 }
