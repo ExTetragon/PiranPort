@@ -1,0 +1,61 @@
+{
+  "parent": "piranport:story/military_industry",
+  "display": {
+    "icon": {
+      "id": "piranport:development_factory"
+    },
+    "title": {
+      "translate": "advancements.piranport.full_military_trio.title"
+    },
+    "description": {
+      "translate": "advancements.piranport.full_military_trio.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "shipyard": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "piranport:shipyard"
+          }
+        ]
+      }
+    },
+    "factory": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "piranport:development_factory"
+          }
+        ]
+      }
+    },
+    "ammo": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "piranport:ammunition_factory"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "shipyard"
+    ],
+    [
+      "factory"
+    ],
+    [
+      "ammo"
+    ]
+  ]
+}

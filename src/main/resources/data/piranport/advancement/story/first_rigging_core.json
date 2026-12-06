@@ -1,0 +1,30 @@
+{
+  "parent": "piranport:story/root",
+  "display": {
+    "icon": {
+      "id": "piranport:rigging_core"
+    },
+    "title": {
+      "translate": "advancements.piranport.first_rigging_core.title"
+    },
+    "description": {
+      "translate": "advancements.piranport.first_rigging_core.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_core": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "piranport:rigging_core"
+          }
+        ]
+      }
+    }
+  }
+}

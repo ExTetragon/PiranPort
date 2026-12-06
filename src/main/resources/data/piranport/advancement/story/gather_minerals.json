@@ -1,0 +1,46 @@
+{
+  "parent": "piranport:story/root",
+  "display": {
+    "icon": {
+      "id": "piranport:bauxite"
+    },
+    "title": {
+      "translate": "advancements.piranport.gather_minerals.title"
+    },
+    "description": {
+      "translate": "advancements.piranport.gather_minerals.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "bauxite": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "piranport:bauxite"
+          }
+        ]
+      }
+    },
+    "saltpeter": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "piranport:saltpeter"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "bauxite",
+      "saltpeter"
+    ]
+  ]
+}

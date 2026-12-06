@@ -1,0 +1,46 @@
+{
+  "parent": "piranport:story/gather_minerals",
+  "display": {
+    "icon": {
+      "id": "piranport:fuel_oil_bucket"
+    },
+    "title": {
+      "translate": "advancements.piranport.refine_fuel.title"
+    },
+    "description": {
+      "translate": "advancements.piranport.refine_fuel.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "crude": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "piranport:crude_oil_bucket"
+          }
+        ]
+      }
+    },
+    "fuel": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "piranport:fuel_oil_bucket"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "crude",
+      "fuel"
+    ]
+  ]
+}

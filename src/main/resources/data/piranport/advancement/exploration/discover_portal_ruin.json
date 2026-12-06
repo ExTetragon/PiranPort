@@ -9,7 +9,6 @@
     "description": {
       "translate": "advancements.piranport.discover_portal_ruin.description"
     },
-    "background": "minecraft:textures/block/deepslate_bricks.png",
     "frame": "task",
     "show_toast": true,
     "announce_to_chat": true,
@@ -42,5 +41,6 @@
       "has_portal_frame",
       "has_portal_fragment"
     ]
-  ]
+  ],
+  "parent": "piranport:story/root"
 }

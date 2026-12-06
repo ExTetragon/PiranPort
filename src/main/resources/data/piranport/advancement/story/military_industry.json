@@ -1,0 +1,57 @@
+{
+  "parent": "piranport:story/gather_minerals",
+  "display": {
+    "icon": {
+      "id": "piranport:shipyard"
+    },
+    "title": {
+      "translate": "advancements.piranport.military_industry.title"
+    },
+    "description": {
+      "translate": "advancements.piranport.military_industry.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "shipyard": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "piranport:shipyard"
+          }
+        ]
+      }
+    },
+    "factory": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "piranport:development_factory"
+          }
+        ]
+      }
+    },
+    "ammo": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "piranport:ammunition_factory"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "shipyard",
+      "factory",
+      "ammo"
+    ]
+  ]
+}

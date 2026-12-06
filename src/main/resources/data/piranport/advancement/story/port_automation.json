@@ -1,0 +1,30 @@
+{
+  "parent": "piranport:story/build_admiralty",
+  "display": {
+    "icon": {
+      "id": "piranport:port_refinery"
+    },
+    "title": {
+      "translate": "advancements.piranport.port_automation.title"
+    },
+    "description": {
+      "translate": "advancements.piranport.port_automation.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_port_refinery": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "piranport:port_refinery"
+          }
+        ]
+      }
+    }
+  }
+}

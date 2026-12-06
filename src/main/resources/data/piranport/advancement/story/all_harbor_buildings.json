@@ -1,0 +1,87 @@
+{
+  "parent": "piranport:story/build_admiralty",
+  "display": {
+    "icon": {
+      "id": "piranport:admiralty_terminal"
+    },
+    "title": {
+      "translate": "advancements.piranport.all_harbor_buildings.title"
+    },
+    "description": {
+      "translate": "advancements.piranport.all_harbor_buildings.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "admiralty": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "piranport:admiralty"
+          }
+        ]
+      }
+    },
+    "shop": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "piranport:harbor_shop"
+          }
+        ]
+      }
+    },
+    "canteen": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "piranport:harbor_canteen"
+          }
+        ]
+      }
+    },
+    "engineering": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "piranport:engineering_bureau"
+          }
+        ]
+      }
+    },
+    "academy": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "piranport:harbor_academy"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "admiralty"
+    ],
+    [
+      "shop"
+    ],
+    [
+      "canteen"
+    ],
+    [
+      "engineering"
+    ],
+    [
+      "academy"
+    ]
+  ]
+}

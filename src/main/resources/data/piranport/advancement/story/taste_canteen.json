@@ -1,0 +1,28 @@
+{
+  "parent": "piranport:story/build_admiralty",
+  "display": {
+    "icon": {
+      "id": "piranport:harbor_canteen"
+    },
+    "title": {
+      "translate": "advancements.piranport.taste_canteen.title"
+    },
+    "description": {
+      "translate": "advancements.piranport.taste_canteen.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "ate_dish": {
+      "trigger": "minecraft:consume_item",
+      "conditions": {
+        "item": {
+          "items": "#piranport:feast"
+        }
+      }
+    }
+  }
+}

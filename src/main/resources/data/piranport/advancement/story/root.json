@@ -1,0 +1,90 @@
+{
+  "display": {
+    "icon": {
+      "id": "piranport:admiralty"
+    },
+    "title": {
+      "translate": "advancements.piranport.root.title"
+    },
+    "description": {
+      "translate": "advancements.piranport.root.description"
+    },
+    "frame": "task",
+    "show_toast": false,
+    "announce_to_chat": false,
+    "hidden": false,
+    "background": "minecraft:textures/block/deepslate_bricks.png"
+  },
+  "criteria": {
+    "bauxite": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "piranport:bauxite"
+          }
+        ]
+      }
+    },
+    "saltpeter": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "piranport:saltpeter"
+          }
+        ]
+      }
+    },
+    "crude": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "piranport:crude_oil_bucket"
+          }
+        ]
+      }
+    },
+    "starter": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "piranport:starter_ship_pack"
+          }
+        ]
+      }
+    },
+    "core": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "piranport:rigging_core"
+          }
+        ]
+      }
+    },
+    "iron": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "minecraft:iron_ingot"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "bauxite",
+      "saltpeter",
+      "crude",
+      "starter",
+      "core",
+      "iron"
+    ]
+  ]
+}

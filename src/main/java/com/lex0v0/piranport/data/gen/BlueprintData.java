@@ -10,6 +10,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.data.CachedOutput;
@@ -56,10 +57,17 @@ public final class BlueprintData implements DataProvider {
         return object("permissions", ids);
     }
 
+    // CL02: 暂未实装任何玩家舰船配方的空壳舰种不进入战利品蓝图池，待后续内容填充补齐舰船后再恢复。
+    private static final Set<BlueprintType> UNIMPLEMENTED_LOOT_SHIP_TYPES = Set.of(
+            BlueprintType.LIGHT_AIRCRAFT_CARRIER,
+            BlueprintType.MONITOR);
+
     // 分层构建单个子类的等权随机组合表，供全量表与 0.3.1 补给站限定表复用。
     private static JsonObject subclassTable(BlueprintSubclass subclass) {
         var family = subclass.family();
-        var types = subclass.types();
+        var types = subclass.types().stream()
+                .filter(type -> !UNIMPLEMENTED_LOOT_SHIP_TYPES.contains(type))
+                .toList();
         JsonArray sizes = new JsonArray();
         for (int count = 1; count <= types.size(); count++) {
             JsonArray subsets = new JsonArray();

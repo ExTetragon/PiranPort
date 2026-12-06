@@ -1,0 +1,30 @@
+{
+  "parent": "piranport:story/refine_fuel",
+  "display": {
+    "icon": {
+      "id": "piranport:oil_refinery"
+    },
+    "title": {
+      "translate": "advancements.piranport.oil_refinery.title"
+    },
+    "description": {
+      "translate": "advancements.piranport.oil_refinery.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_refinery": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "piranport:oil_refinery"
+          }
+        ]
+      }
+    }
+  }
+}

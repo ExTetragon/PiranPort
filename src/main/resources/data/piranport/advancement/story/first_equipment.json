@@ -1,0 +1,57 @@
+{
+  "parent": "piranport:story/first_rigging_core",
+  "display": {
+    "icon": {
+      "id": "piranport:main_gun"
+    },
+    "title": {
+      "translate": "advancements.piranport.first_equipment.title"
+    },
+    "description": {
+      "translate": "advancements.piranport.first_equipment.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "weapon": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "#piranport:weapons"
+          }
+        ]
+      }
+    },
+    "device": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "#piranport:devices"
+          }
+        ]
+      }
+    },
+    "aircraft": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "#piranport:aircraft"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "weapon",
+      "device",
+      "aircraft"
+    ]
+  ]
+}
