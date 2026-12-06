@@ -402,14 +402,18 @@ public final class ModItems {
             ITEMS.register("starter_ship_pack",
                     () -> new com.lex0v0.piranport.content.item.StarterShipPackItem(new Item.Properties().stacksTo(1)));
     public static final DeferredItem<BlockItem> ADMIRALTY_ITEM =
-            ITEMS.registerSimpleBlockItem(ModBlocks.ADMIRALTY);
+            ITEMS.register("admiralty",
+                    () -> new com.lex0v0.piranport.content.item.harbor.AdmiraltyBlockItem(
+                            ModBlocks.ADMIRALTY.get(), new Item.Properties()));
     public static final DeferredItem<com.lex0v0.piranport.content.item.AdmiraltyTerminalItem> ADMIRALTY_TERMINAL =
             ITEMS.register("admiralty_terminal",
                     () -> new com.lex0v0.piranport.content.item.AdmiraltyTerminalItem(new Item.Properties().stacksTo(1)));
     public static final DeferredItem<BlockItem> HARBOR_SHOP_ITEM =
             ITEMS.registerSimpleBlockItem(ModBlocks.HARBOR_SHOP);
     public static final DeferredItem<BlockItem> HARBOR_CANTEEN_ITEM =
-            ITEMS.registerSimpleBlockItem(ModBlocks.HARBOR_CANTEEN);
+            ITEMS.register("harbor_canteen",
+                    () -> new com.lex0v0.piranport.content.item.harbor.HarborCanteenBlockItem(
+                            ModBlocks.HARBOR_CANTEEN.get(), new Item.Properties()));
 
     // 4.1.2 舾装图纸与夕张工程局工作台物品（0.3.6）
     public static final DeferredItem<com.lex0v0.piranport.content.item.OutfittingBlueprintItem> OUTFITTING_BLUEPRINT =

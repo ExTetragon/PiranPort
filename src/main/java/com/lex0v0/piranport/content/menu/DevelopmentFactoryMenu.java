@@ -136,7 +136,9 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
     public List<FactoryEntry> visibleEntries() { return visibleEntries(browse.filter); }
 
     public List<FactoryEntry> visibleEntries(FactoryFilter filter) {
-        return FactoryCatalog.ALL.stream().filter(entry -> browse.all || machine.permitted(entry.id()))
+        return FactoryCatalog.ALL.stream()
+                .filter(entry -> machine.recipe(entry.id()) != null)
+                .filter(entry -> browse.all || machine.permitted(entry.id()))
                 .filter(filter::matches).toList();
     }
 

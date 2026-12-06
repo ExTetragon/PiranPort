@@ -9,6 +9,7 @@ import com.lex0v0.piranport.content.entity.npc.NpcTransactionService;
 import com.lex0v0.piranport.content.item.blueprint.BlueprintRules;
 import com.lex0v0.piranport.content.menu.AdmiraltyMenu;
 import com.lex0v0.piranport.domain.npc.HarborFacilityType;
+import com.lex0v0.piranport.domain.npc.HarborInfrastructureMath;
 import com.lex0v0.piranport.domain.npc.NpcBriefingDefinition;
 import com.lex0v0.piranport.domain.npc.NpcCatalog;
 import com.lex0v0.piranport.domain.npc.NpcCommissionDefinition;
@@ -16,6 +17,7 @@ import com.lex0v0.piranport.domain.npc.NpcProfileDefinition;
 import com.lex0v0.piranport.network.NpcNetworking;
 import com.lex0v0.piranport.network.payload.PortNpcActionPayload;
 import com.lex0v0.piranport.registry.ModItems;
+import com.lex0v0.piranport.rigging.npc.HarborHubSnapshot;
 import com.lex0v0.piranport.rigging.npc.PlayerNpcLedgerData;
 import com.lex0v0.piranport.util.InventoryUtil;
 import java.util.ArrayList;
@@ -23,6 +25,7 @@ import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -41,6 +44,9 @@ public final class AdmiraltyScreen extends AbstractHarborScreen<AdmiraltyMenu> {
     private static final int TAB_HUB = 0;
     private static final int TAB_COMMISSIONS = 1;
     private static final int TAB_BRIEFINGS = 2;
+    private static final int TAB_INFRA = 3;
+    private static final int TAB_COUNT = 4;
+    private static final int TAB_W = 62;
 
     private static final int LIST_X = RIGHT_X + 5;
     private static final int LIST_Y = RIGHT_Y + 23;
@@ -59,14 +65,39 @@ public final class AdmiraltyScreen extends AbstractHarborScreen<AdmiraltyMenu> {
     private int activeTab = TAB_HUB;
     private int scrollOffset = 0;
     private ResourceLocation selectedBriefingId = null;
+    private EditBox renameBox;
+    private String lastSyncedCustomName = null;
 
     public AdmiraltyScreen(AdmiraltyMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
     }
 
     @Override
+    protected void init() {
+        super.init();
+        int boxX = leftPos + LIST_X;
+        int boxY = topPos + LIST_Y + 38;
+        renameBox = new EditBox(font, boxX, boxY, 186, 15,
+                Component.translatable("gui.piranport.admiralty.rename_hint"));
+        renameBox.setMaxLength(HarborInfrastructureMath.MAX_NAME_LENGTH);
+        renameBox.setHint(Component.translatable("gui.piranport.admiralty.rename_hint")
+                .withStyle(ChatFormatting.DARK_GRAY));
+        renameBox.setVisible(activeTab == TAB_INFRA);
+        String curName = NpcNetworking.clientSnapshot().harbor().customName();
+        renameBox.setValue(curName);
+        lastSyncedCustomName = curName;
+        addRenderableWidget(renameBox);
+    }
+
+    @Override
     protected Component windowTitle() {
-        return Component.translatable("gui.piranport.admiralty.title");
+        HarborHubSnapshot hub = NpcNetworking.clientSnapshot().harbor();
+        Component base = hub.customName().isEmpty()
+                ? Component.translatable("gui.piranport.admiralty.title")
+                : Component.literal(hub.customName());
+        return hub.hasAdmiralty()
+                ? base.copy().append(Component.literal(" · Lv." + hub.harborLevel()))
+                : base;
     }
 
     @Override
@@ -111,6 +142,7 @@ public final class AdmiraltyScreen extends AbstractHarborScreen<AdmiraltyMenu> {
                 inRect(mouseX, mouseY, x + LEFT_X + 63, btnY1, 28, 13), localOnly && secShipId != null, false);
 
         int btnY2 = btnY1 + 15;
+        ClientHarborOverlayState.updateRadiusIfVisible(menu.anchorPos(), snap.harbor().activeRadius());
         boolean boundaryOn = ClientHarborOverlayState.isVisibleFor(menu.anchorPos());
         NavalGuiTheme.drawButton(g, font, style, x + LEFT_X + 5, btnY2, LEFT_W - 10, 13,
                 Component.translatable(boundaryOn
@@ -126,29 +158,111 @@ public final class AdmiraltyScreen extends AbstractHarborScreen<AdmiraltyMenu> {
             g.drawString(font, lines.get(i), x + LEFT_X + 6, speechTop + 1 + i * 10, NavalGuiTheme.TEXT_MAIN, false);
         }
 
-        // 右侧 3 页签：港区中枢 / 舰队委托 / 调查简报
+        // 右侧 4 页签：港区中枢 / 舰队委托 / 调查简报 / 港区基建
         NavalGuiTheme.drawPanel(g, style, x + RIGHT_X, y + RIGHT_Y, RIGHT_W, RIGHT_H);
-        int tabW = 84;
         String[] tabKeys = {
                 "gui.piranport.admiralty.tab.hub",
                 "gui.piranport.admiralty.tab.commissions",
-                "gui.piranport.admiralty.tab.briefings"
+                "gui.piranport.admiralty.tab.briefings",
+                "gui.piranport.admiralty.tab.infra"
         };
-        for (int i = 0; i < 3; i++) {
-            int tx = x + RIGHT_X + 5 + i * (tabW + 2);
+        for (int i = 0; i < TAB_COUNT; i++) {
+            int tx = x + RIGHT_X + 5 + i * (TAB_W + 2);
             int ty = y + RIGHT_Y + 4;
-            NavalGuiTheme.drawTab(g, font, style, tx, ty, tabW, 16,
-                    Component.translatable(tabKeys[i]), activeTab == i, inRect(mouseX, mouseY, tx, ty, tabW, 16));
+            NavalGuiTheme.drawTab(g, font, style, tx, ty, TAB_W, 16,
+                    Component.translatable(tabKeys[i]), activeTab == i, inRect(mouseX, mouseY, tx, ty, TAB_W, 16));
         }
         g.fill(x + RIGHT_X + 4, y + RIGHT_Y + 20, x + RIGHT_X + RIGHT_W - 4, y + RIGHT_Y + 21, NavalGuiTheme.DIVIDER);
+
+        if (renameBox != null) {
+            boolean showInfra = activeTab == TAB_INFRA;
+            renameBox.setVisible(showInfra);
+            String curName = snap.harbor().customName();
+            if (!renameBox.isFocused() && !curName.equals(lastSyncedCustomName)) {
+                renameBox.setValue(curName);
+                lastSyncedCustomName = curName;
+            }
+        }
 
         if (activeTab == TAB_HUB) {
             renderHubTab(g, style, x, y, mouseX, mouseY, snap);
         } else if (activeTab == TAB_COMMISSIONS) {
             renderCommissionsTab(g, style, x, y, mouseX, mouseY, snap, actionsAllowed);
-        } else {
+        } else if (activeTab == TAB_BRIEFINGS) {
             renderBriefingsTab(g, style, x, y, mouseX, mouseY, snap, actionsAllowed, trophyCount);
+        } else {
+            renderInfraTab(g, style, x, y, mouseX, mouseY, snap);
         }
+    }
+
+    private void renderInfraTab(
+            GuiGraphics g, NavalWindowStyle style, int x, int y, int mouseX, int mouseY,
+            PlayerNpcLedgerData.Snapshot snap) {
+        HarborHubSnapshot hub = snap.harbor();
+        int lx = x + LIST_X;
+        int ly = y + LIST_Y;
+        int lv = hub.harborLevel();
+        int maxR = HarborInfrastructureMath.maxRadiusForLevel(lv);
+        int maxContainers = HarborInfrastructureMath.maxBoundContainersForLevel(lv);
+        int maxExpeditions = HarborInfrastructureMath.maxActiveExpeditionsForLevel(lv);
+
+        Component badge = Component.translatable("gui.piranport.admiralty.level_badge",
+                lv, Component.translatable("gui.piranport.admiralty.tier." + lv));
+        g.drawString(font, badge, lx, ly + 2, COLOR_GOLD, false);
+
+        Component summary = Component.translatable("gui.piranport.admiralty.infra_summary",
+                hub.boundContainerCount(), hub.activeExpeditionCount());
+        g.drawString(font, summary, lx + LIST_W - font.width(summary), ly + 2, COLOR_CYAN, false);
+
+        g.drawString(font, Component.translatable("gui.piranport.admiralty.infra_stats",
+                maxContainers, maxExpeditions), lx, ly + 14, NavalGuiTheme.TEXT_MAIN, false);
+        g.drawString(font, Component.translatable("gui.piranport.admiralty.infra_history",
+                hub.totalExpeditionsCompleted(), hub.totalFuelRefinedMb()), lx, ly + 25, NavalGuiTheme.TEXT_MUTED, false);
+
+        int renX = lx + 190;
+        int renY = ly + 38;
+        NavalGuiTheme.drawButton(g, font, style, renX, renY, 66, 15,
+                Component.translatable("gui.piranport.admiralty.btn_rename"),
+                inRect(mouseX, mouseY, renX, renY, 66, 15), hub.hasAdmiralty(), false);
+
+        int radY = ly + 57;
+        g.drawString(font, Component.translatable("gui.piranport.admiralty.radius_label",
+                hub.activeRadius(), maxR), lx, radY + 3, NavalGuiTheme.TEXT_MAIN, false);
+        boolean local = !menu.remoteMode() && hub.hasAdmiralty();
+        boolean canDec = local && hub.activeRadius() > HarborInfrastructureMath.DEFAULT_RADIUS;
+        boolean canInc = local && hub.activeRadius() < maxR;
+        int minusX = lx + LIST_W - 40;
+        int plusX = lx + LIST_W - 18;
+        NavalGuiTheme.drawButton(g, font, style, minusX, radY, 18, 14,
+                Component.literal("-"), inRect(mouseX, mouseY, minusX, radY, 18, 14), canDec, false);
+        NavalGuiTheme.drawButton(g, font, style, plusX, radY, 18, 14,
+                Component.literal("+"), inRect(mouseX, mouseY, plusX, radY, 18, 14), canInc, false);
+
+        int actY = ly + 75;
+        boolean maxed = lv >= HarborInfrastructureMath.MAX_LEVEL;
+        boolean canUpgrade = local && !maxed;
+        Component upLabel = maxed
+                ? Component.translatable("gui.piranport.admiralty.btn_max_level")
+                : Component.translatable("gui.piranport.admiralty.btn_upgrade", lv + 1);
+        NavalGuiTheme.drawButton(g, font, style, lx, actY, 146, 16,
+                upLabel, inRect(mouseX, mouseY, lx, actY, 146, 16), canUpgrade, canUpgrade && canAffordUpgrade(lv));
+
+        boolean canDereg = hub.hasAdmiralty() && hub.isOwner();
+        int derX = lx + 152;
+        NavalGuiTheme.drawButton(g, font, style, derX, actY, 104, 16,
+                Component.translatable("gui.piranport.admiralty.btn_deregister"),
+                inRect(mouseX, mouseY, derX, actY, 104, 16), canDereg, false);
+    }
+
+    private boolean canAffordUpgrade(int currentLevel) {
+        var player = Minecraft.getInstance().player;
+        if (player == null) return false;
+        if (player.isCreative()) return true;
+        for (var c : HarborInfrastructureMath.upgradeCostsForNextLevel(currentLevel)) {
+            Item item = BuiltInRegistries.ITEM.getOptional(c.itemId()).orElse(Items.AIR);
+            if (item == Items.AIR || countPlayerItem(item) < c.count()) return false;
+        }
+        return true;
     }
 
     private void renderHubTab(
@@ -305,6 +419,33 @@ public final class AdmiraltyScreen extends AbstractHarborScreen<AdmiraltyMenu> {
                     screenX, screenY);
             return;
         }
+        if (activeTab == TAB_INFRA) {
+            HarborHubSnapshot hub = NpcNetworking.clientSnapshot().harbor();
+            int lx = x + LIST_X;
+            int actY = y + LIST_Y + 75;
+            if (inRect(smx, smy, lx, actY, 146, 16) && hub.harborLevel() < HarborInfrastructureMath.MAX_LEVEL) {
+                List<Component> lines = new ArrayList<>();
+                lines.add(Component.translatable("gui.piranport.admiralty.upgrade_cost_header").withStyle(ChatFormatting.GOLD));
+                for (var c : HarborInfrastructureMath.upgradeCostsForNextLevel(hub.harborLevel())) {
+                    Item item = BuiltInRegistries.ITEM.getOptional(c.itemId()).orElse(Items.AIR);
+                    int have = item == Items.AIR ? 0 : countPlayerItem(item);
+                    Component name = item == Items.AIR ? Component.literal(c.itemId().toString()) : item.getDescription();
+                    ChatFormatting color = have >= c.count() ? ChatFormatting.GREEN : ChatFormatting.RED;
+                    lines.add(Component.literal(" • ").append(name).append(" " + have + "/" + c.count()).withStyle(color));
+                }
+                if (menu.remoteMode()) {
+                    lines.add(Component.translatable("message.piranport.admiralty.local_only").withStyle(ChatFormatting.YELLOW));
+                }
+                g.renderComponentTooltip(font, lines, screenX, screenY);
+                return;
+            }
+            if (inRect(smx, smy, lx + 152, actY, 104, 16) && !hub.isOwner()) {
+                g.renderComponentTooltip(font, List.of(
+                        Component.translatable("message.piranport.admiralty.deregister_forbidden").withStyle(ChatFormatting.YELLOW)),
+                        screenX, screenY);
+                return;
+            }
+        }
         if (activeTab == TAB_COMMISSIONS) {
             PlayerNpcLedgerData.Snapshot snap = NpcNetworking.clientSnapshot();
             List<PlayerNpcLedgerData.CommissionSlotState> all = combinedCommissions(snap);
@@ -354,19 +495,28 @@ public final class AdmiraltyScreen extends AbstractHarborScreen<AdmiraltyMenu> {
             }
             if (inRect(smx, smy, x + LEFT_X + 5, btnY1 + 15, LEFT_W - 10, 13)) {
                 playClick();
-                ClientHarborOverlayState.toggle(menu.anchorPos());
+                ClientHarborOverlayState.toggle(menu.anchorPos(), snap.harbor().activeRadius());
                 return true;
             }
         }
 
-        // 右侧 3 页签
-        int tabW = 84;
-        for (int i = 0; i < 3; i++) {
-            int tx = x + RIGHT_X + 5 + i * (tabW + 2);
+        // 右侧 4 页签
+        for (int i = 0; i < TAB_COUNT; i++) {
+            int tx = x + RIGHT_X + 5 + i * (TAB_W + 2);
             int ty = y + RIGHT_Y + 4;
-            if (inRect(smx, smy, tx, ty, tabW, 16)) {
+            if (inRect(smx, smy, tx, ty, TAB_W, 16)) {
                 activeTab = i;
                 scrollOffset = 0;
+                if (renameBox != null) {
+                    renameBox.setVisible(activeTab == TAB_INFRA);
+                    if (activeTab != TAB_INFRA) {
+                        renameBox.setFocused(false);
+                    } else {
+                        String curName = snap.harbor().customName();
+                        renameBox.setValue(curName);
+                        lastSyncedCustomName = curName;
+                    }
+                }
                 playClick();
                 return true;
             }
@@ -426,8 +576,68 @@ public final class AdmiraltyScreen extends AbstractHarborScreen<AdmiraltyMenu> {
                     return true;
                 }
             }
+        } else if (activeTab == TAB_INFRA) {
+            HarborHubSnapshot hub = snap.harbor();
+            int lx = x + LIST_X;
+            int ly = y + LIST_Y;
+            if (inRect(smx, smy, lx + 190, ly + 38, 66, 15) && hub.hasAdmiralty() && renameBox != null) {
+                playClick();
+                NpcNetworking.sendRenameHarbor(menu.containerId, renameBox.getValue());
+                renameBox.setFocused(false);
+                return true;
+            }
+            if (!menu.remoteMode() && hub.hasAdmiralty()) {
+                int radY = ly + 57;
+                int maxR = HarborInfrastructureMath.maxRadiusForLevel(hub.harborLevel());
+                if (inRect(smx, smy, lx + LIST_W - 40, radY, 18, 14)
+                        && hub.activeRadius() > HarborInfrastructureMath.DEFAULT_RADIUS) {
+                    playClick();
+                    NpcNetworking.sendAction(menu.containerId, PortNpcActionPayload.ActionType.ADJUST_HARBOR_RADIUS,
+                            PortNpcActionPayload.NONE_ID, hub.activeRadius() - 1);
+                    return true;
+                }
+                if (inRect(smx, smy, lx + LIST_W - 18, radY, 18, 14) && hub.activeRadius() < maxR) {
+                    playClick();
+                    NpcNetworking.sendAction(menu.containerId, PortNpcActionPayload.ActionType.ADJUST_HARBOR_RADIUS,
+                            PortNpcActionPayload.NONE_ID, hub.activeRadius() + 1);
+                    return true;
+                }
+                if (inRect(smx, smy, lx, ly + 75, 146, 16)
+                        && hub.harborLevel() < HarborInfrastructureMath.MAX_LEVEL) {
+                    playClick();
+                    NpcNetworking.sendAction(menu.containerId, PortNpcActionPayload.ActionType.UPGRADE_HARBOR,
+                            PortNpcActionPayload.NONE_ID);
+                    return true;
+                }
+            }
+            if (inRect(smx, smy, lx + 152, ly + 75, 104, 16) && hub.hasAdmiralty() && hub.isOwner()) {
+                playClick();
+                NpcNetworking.sendAction(menu.containerId, PortNpcActionPayload.ActionType.DEREGISTER_HARBOR,
+                        PortNpcActionPayload.NONE_ID);
+                return true;
+            }
         }
         return false;
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (activeTab == TAB_INFRA && renameBox != null && renameBox.isFocused()) {
+            if (keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER || keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ENTER) {
+                playClick();
+                NpcNetworking.sendRenameHarbor(menu.containerId, renameBox.getValue());
+                renameBox.setFocused(false);
+                return true;
+            }
+            if (keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) {
+                renameBox.setFocused(false);
+                return true;
+            }
+            if (renameBox.keyPressed(keyCode, scanCode, modifiers) || renameBox.canConsumeInput()) {
+                return true;
+            }
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     @Override

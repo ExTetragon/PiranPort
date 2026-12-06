@@ -9,6 +9,7 @@ import java.util.Set;
 import net.minecraft.advancements.critereon.ItemPredicate;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.loot.BlockLootSubProvider;
 import net.minecraft.tags.ItemTags;
@@ -87,9 +88,12 @@ public final class ModBlockLoot extends BlockLootSubProvider {
         add(ModBlocks.ABYSSAL_STEEL_DECK_SLAB.get(), this::createSlabItemTable);
         dropSelf(ModBlocks.HAZARD_STRIPE_BLOCK.get());
         dropSelf(ModBlocks.RUSTED_ABYSSAL_STEEL_DECK.get());
-        add(ModBlocks.ADMIRALTY.get(), block -> createSinglePropConditionTable(block, AdmiraltyBlock.HALF, DoubleBlockHalf.LOWER));
+        add(ModBlocks.ADMIRALTY.get(), block -> createSinglePropConditionTable(block, AdmiraltyBlock.HALF, DoubleBlockHalf.LOWER)
+                .apply(CopyComponentsFunction.copyComponents(CopyComponentsFunction.Source.BLOCK_ENTITY)
+                        .include(ModDataComponents.ADMIRALTY_STORAGE.get())
+                        .include(DataComponents.CUSTOM_NAME)));
         dropSelf(ModBlocks.HARBOR_SHOP.get());
-        dropSelf(ModBlocks.HARBOR_CANTEEN.get());
+        machine(ModBlocks.HARBOR_CANTEEN.get(), ModDataComponents.CANTEEN_STORAGE.get());
         dropSelf(ModBlocks.ENGINEERING_BUREAU.get());
         dropSelf(ModBlocks.HARBOR_ACADEMY.get());
         dropSelf(ModBlocks.HOMING_BUOY.get());

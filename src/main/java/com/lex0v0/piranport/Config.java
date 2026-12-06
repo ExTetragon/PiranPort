@@ -12,6 +12,8 @@ public class Config {
     public static final ModConfigSpec.BooleanValue DEBUG_LOGGING;
     public static final ModConfigSpec.IntValue FUEL_BARREL_CAPACITY;
     public static final ModConfigSpec.BooleanValue FUEL_BARREL_AXIAL_CONNECTION;
+    public static final ModConfigSpec.IntValue MAX_ADMIRALTIES_PER_PLAYER;
+    public static final ModConfigSpec.BooleanValue RESTRICT_LOGISTICS_TO_OWNER;
     public static final ModConfigSpec.BooleanValue ALLOW_CORE_RIGHT_CLICK_OPEN;
     public static final ModConfigSpec.IntValue TRANSFORM_COOLDOWN_SECONDS;
     public static final ModConfigSpec.IntValue MIN_TRANSFORM_FUEL_MB;
@@ -88,6 +90,16 @@ public class Config {
                         "Allow newly placed fuel barrels to connect along their axis. This setting is recorded on placement; changing it does not affect existing barrels.")
                 .translation("piranport.configuration.fuelBarrelAxialConnection")
                 .define("fuelBarrelAxialConnection", true);
+        MAX_ADMIRALTIES_PER_PLAYER = BUILDER
+                .comment("每名玩家在主世界同时允许持有的在册提督府数量上限（0 为不限，默认 1，创造模式豁免）",
+                        "Maximum registered Overworld Admiralties owned per player (0 = unlimited, default 1, creative exempt).")
+                .translation("piranport.configuration.maxAdmiraltiesPerPlayer")
+                .defineInRange("maxAdmiraltiesPerPlayer", 1, 0, 16);
+        RESTRICT_LOGISTICS_TO_OWNER = BUILDER
+                .comment("开启后仅提督府所有者本人可绑定/解绑外部容器；默认关闭（持同港终端且 8 格内即可操作，适合好友联机）",
+                        "If enabled, only the Admiralty owner may bind/unbind external containers; default false (any player within 8 blocks holding a linked terminal may edit).")
+                .translation("piranport.configuration.restrictLogisticsToOwner")
+                .define("restrictLogisticsToOwner", false);
         BUILDER.pop();
 
         // 舰装与变身分组。

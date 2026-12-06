@@ -17,7 +17,7 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
 
-// 玩家全局港务权益账本（死亡完整保留，跨港/拆台/重招绝不丢失；包含商店限购、委托、简报、工程局等级与餐厅储备点/营业经验）。
+// 玩家全局港务权益账本（死亡完整保留，跨港/拆台/重招绝不丢失；包含商店限购、委托、简报与工程局等级）。
 public final class PlayerNpcLedgerData {
     public static final int DAILY_SLOT_COUNT = 3;
     public static final int WEEKLY_SLOT_COUNT = 2;
@@ -61,9 +61,6 @@ public final class PlayerNpcLedgerData {
                     .forGetter(d -> List.copyOf(d.unlockedBriefings)),
             Codec.unboundedMap(ResourceLocation.CODEC, Codec.INT).optionalFieldOf("engineering_levels", Map.of())
                     .forGetter(d -> d.engineeringLevels),
-            Codec.INT.optionalFieldOf("canteen_supply_points", 0).forGetter(PlayerNpcLedgerData::canteenSupplyPoints),
-            Codec.unboundedMap(Codec.STRING, Codec.INT).optionalFieldOf("canteen_cuisine_xp", Map.of())
-                    .forGetter(d -> d.canteenCuisineXp),
             Codec.BOOL.optionalFieldOf("abyssal_campaign_relay_claimed", false)
                     .forGetter(PlayerNpcLedgerData::abyssalCampaignRelayClaimed),
             Codec.BOOL.optionalFieldOf("first_decisive_coilgun_claimed", false)
@@ -82,8 +79,6 @@ public final class PlayerNpcLedgerData {
     private int totalCommissionsCompleted;
     private final Set<ResourceLocation> unlockedBriefings = new LinkedHashSet<>();
     private final Map<ResourceLocation, Integer> engineeringLevels = new LinkedHashMap<>();
-    private int canteenSupplyPoints;
-    private final Map<String, Integer> canteenCuisineXp = new LinkedHashMap<>();
     private boolean abyssalCampaignRelayClaimed;
     private boolean firstDecisiveCoilgunClaimed;
 
@@ -104,8 +99,6 @@ public final class PlayerNpcLedgerData {
             int totalCommissionsCompleted,
             List<ResourceLocation> unlockedBriefings,
             Map<ResourceLocation, Integer> engineeringLevels,
-            int canteenSupplyPoints,
-            Map<String, Integer> canteenCuisineXp,
             boolean abyssalCampaignRelayClaimed,
             boolean firstDecisiveCoilgunClaimed) {
         PlayerNpcLedgerData data = new PlayerNpcLedgerData();
@@ -125,12 +118,6 @@ public final class PlayerNpcLedgerData {
                 if (k != null && v != null && v > 0) data.engineeringLevels.put(k, v);
             });
         }
-        data.canteenSupplyPoints = Math.max(0, canteenSupplyPoints);
-        if (canteenCuisineXp != null) {
-            canteenCuisineXp.forEach((k, v) -> {
-                if (k != null && !k.isBlank() && v != null && v > 0) data.canteenCuisineXp.put(k, v);
-            });
-        }
         data.abyssalCampaignRelayClaimed = abyssalCampaignRelayClaimed;
         data.firstDecisiveCoilgunClaimed = firstDecisiveCoilgunClaimed;
         return data;
@@ -142,7 +129,7 @@ public final class PlayerNpcLedgerData {
                 activeDailyCycleIndex, dailyTradeCounts, List.copyOf(dailyCommissions),
                 activeWeeklyCycleIndex, weeklyTradeCounts, List.copyOf(weeklyCommissions),
                 totalCommissionsCompleted, List.copyOf(unlockedBriefings), engineeringLevels,
-                canteenSupplyPoints, canteenCuisineXp, abyssalCampaignRelayClaimed, firstDecisiveCoilgunClaimed);
+                abyssalCampaignRelayClaimed, firstDecisiveCoilgunClaimed);
     }
 
     public boolean starterPackGranted() { return starterPackGranted; }
@@ -159,8 +146,6 @@ public final class PlayerNpcLedgerData {
     public int totalCommissionsCompleted() { return totalCommissionsCompleted; }
     public Set<ResourceLocation> unlockedBriefings() { return Set.copyOf(unlockedBriefings); }
     public Map<ResourceLocation, Integer> engineeringLevels() { return Map.copyOf(engineeringLevels); }
-    public int canteenSupplyPoints() { return canteenSupplyPoints; }
-    public Map<String, Integer> canteenCuisineXp() { return Map.copyOf(canteenCuisineXp); }
     public boolean abyssalCampaignRelayClaimed() { return abyssalCampaignRelayClaimed; }
 
     public boolean markAbyssalCampaignRelayClaimed() {
@@ -175,28 +160,6 @@ public final class PlayerNpcLedgerData {
         if (firstDecisiveCoilgunClaimed) return false;
         firstDecisiveCoilgunClaimed = true;
         return true;
-    }
-
-    public void addCanteenSupplyPoints(int delta) {
-        if (delta <= 0) return;
-        canteenSupplyPoints = (int) Math.min(Integer.MAX_VALUE, (long) canteenSupplyPoints + delta);
-    }
-
-    public boolean consumeCanteenSupplyPoints(int cost) {
-        if (cost <= 0 || canteenSupplyPoints < cost) return false;
-        canteenSupplyPoints -= cost;
-        return true;
-    }
-
-    public int canteenCuisineXp(String cuisineId) {
-        if (cuisineId == null || cuisineId.isBlank()) return 0;
-        return Math.max(0, canteenCuisineXp.getOrDefault(cuisineId, 0));
-    }
-
-    public void addCanteenCuisineXp(String cuisineId, int delta) {
-        if (cuisineId == null || cuisineId.isBlank() || delta <= 0) return;
-        int current = canteenCuisineXp(cuisineId);
-        canteenCuisineXp.put(cuisineId, (int) Math.min(Integer.MAX_VALUE, (long) current + delta));
     }
 
     public int engineeringLevel(ResourceLocation nodeId) {
@@ -367,58 +330,22 @@ public final class PlayerNpcLedgerData {
             long catalogRevision,
             Map<ResourceLocation, Integer> engineeringLevels,
             ResourceLocation anchorProfileId,
-            int canteenSupplyPoints,
-            Map<String, Integer> canteenCuisineXp,
             HarborHubSnapshot harbor,
             boolean abyssalCampaignRelayClaimed) {
 
         public Snapshot {
             engineeringLevels = engineeringLevels == null ? Map.of() : Map.copyOf(engineeringLevels);
             anchorProfileId = anchorProfileId == null ? NpcCatalog.ADMIRALTY_PROFILE_ID : anchorProfileId;
-            canteenSupplyPoints = Math.max(0, canteenSupplyPoints);
-            canteenCuisineXp = canteenCuisineXp == null ? Map.of() : Map.copyOf(canteenCuisineXp);
             harbor = harbor == null ? HarborHubSnapshot.EMPTY : harbor;
-        }
-
-        public Snapshot(boolean starterPackGranted,
-                        Map<ResourceLocation, Integer> lifetimeCounts,
-                        Set<String> claimedExclusiveGroups,
-                        long activeDailyCycleIndex,
-                        Map<ResourceLocation, Integer> dailyTradeCounts,
-                        List<CommissionSlotState> dailyCommissions,
-                        long activeWeeklyCycleIndex,
-                        Map<ResourceLocation, Integer> weeklyTradeCounts,
-                        List<CommissionSlotState> weeklyCommissions,
-                        int totalCommissionsCompleted,
-                        Set<ResourceLocation> unlockedBriefings,
-                        int anchorCooldownSeconds,
-                        boolean npcAlive,
-                        UUID npcInstanceUuid,
-                        long catalogRevision,
-                        Map<ResourceLocation, Integer> engineeringLevels,
-                        ResourceLocation anchorProfileId,
-                        int canteenSupplyPoints,
-                        Map<String, Integer> canteenCuisineXp,
-                        HarborHubSnapshot harbor) {
-            this(starterPackGranted, lifetimeCounts, claimedExclusiveGroups,
-                    activeDailyCycleIndex, dailyTradeCounts, dailyCommissions,
-                    activeWeeklyCycleIndex, weeklyTradeCounts, weeklyCommissions,
-                    totalCommissionsCompleted, unlockedBriefings, anchorCooldownSeconds,
-                    npcAlive, npcInstanceUuid, catalogRevision, engineeringLevels,
-                    anchorProfileId, canteenSupplyPoints, canteenCuisineXp, harbor, false);
         }
 
         public static final Snapshot EMPTY = new Snapshot(
                 false, Map.of(), Set.of(), 0L, Map.of(), List.of(),
                 0L, Map.of(), List.of(), 0, Set.of(), 0, false, new UUID(0L, 0L), 1L,
-                Map.of(), NpcCatalog.ADMIRALTY_PROFILE_ID, 0, Map.of(), HarborHubSnapshot.EMPTY);
+                Map.of(), NpcCatalog.ADMIRALTY_PROFILE_ID, HarborHubSnapshot.EMPTY, false);
 
         public int engineeringLevel(ResourceLocation nodeId) {
             return nodeId == null ? 0 : Math.max(0, engineeringLevels.getOrDefault(nodeId, 0));
-        }
-
-        public int cuisineXp(String cuisineId) {
-            return (cuisineId == null || cuisineId.isBlank()) ? 0 : Math.max(0, canteenCuisineXp.getOrDefault(cuisineId, 0));
         }
     }
 
@@ -447,8 +374,6 @@ public final class PlayerNpcLedgerData {
                 catalogRevision,
                 engineeringLevels(),
                 anchorProfileId,
-                canteenSupplyPoints,
-                canteenCuisineXp(),
                 harbor,
                 abyssalCampaignRelayClaimed);
     }

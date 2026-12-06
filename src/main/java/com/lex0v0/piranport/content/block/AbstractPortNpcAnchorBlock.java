@@ -149,7 +149,11 @@ public abstract class AbstractPortNpcAnchorBlock extends BaseEntityBlock {
         if (!level.isClientSide && !state.is(oldState.getBlock())
                 && level instanceof ServerLevel sl && sl.dimension() == Level.OVERWORLD) {
             if (facilityType() == HarborFacilityType.ADMIRALTY) {
-                HarborRegistrySavedData.get(sl).registerOrRefreshLoaded(sl, pos, null, "", pos, HarborFacilityType.ADMIRALTY, null);
+                var rec = HarborRegistrySavedData.get(sl).registerUnownedIfAbsent(sl, pos);
+                if (level.getBlockEntity(pos) instanceof com.lex0v0.piranport.content.blockentity.AdmiraltyBlockEntity admBe
+                        && admBe.harborId() == null) {
+                    admBe.applyStateFromRecord(rec);
+                }
             } else {
                 HarborRegistrySavedData.get(sl).onFacilityChanged(sl, pos, facilityType(), true);
             }
@@ -164,7 +168,7 @@ public abstract class AbstractPortNpcAnchorBlock extends BaseEntityBlock {
             }
             if (!level.isClientSide && level instanceof ServerLevel sl && sl.dimension() == Level.OVERWORLD) {
                 if (facilityType() == HarborFacilityType.ADMIRALTY) {
-                    HarborRegistrySavedData.get(sl).removeHarbor(pos);
+                    HarborRegistrySavedData.get(sl).dismantleHarbor(sl, pos);
                 } else {
                     HarborRegistrySavedData.get(sl).onFacilityChanged(sl, pos, facilityType(), false);
                 }

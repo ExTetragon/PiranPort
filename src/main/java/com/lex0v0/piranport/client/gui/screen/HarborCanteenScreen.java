@@ -11,10 +11,14 @@ import com.lex0v0.piranport.domain.npc.CanteenMath;
 import com.lex0v0.piranport.domain.npc.NpcCatalog;
 import com.lex0v0.piranport.network.NpcNetworking;
 import com.lex0v0.piranport.network.payload.PortNpcActionPayload;
+import com.lex0v0.piranport.rigging.npc.CanteenSlotSnapshot;
+import com.lex0v0.piranport.rigging.npc.HarborHubSnapshot;
 import com.lex0v0.piranport.rigging.npc.PlayerNpcLedgerData;
 import com.lex0v0.piranport.util.InventoryUtil;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -42,8 +46,8 @@ public final class HarborCanteenScreen extends AbstractHarborScreen<HarborCantee
     private static final int ROW_H = 22;
     private static final int VISIBLE_ROWS = 3;
 
-    private String remoteCuisineId = null;
     private String lastRenderedCuisineId = null;
+    private int lastRenderedSlot = -1;
     private int dishScroll = 0;
 
     public HarborCanteenScreen(HarborCanteenMenu menu, Inventory playerInventory, Component title) {
@@ -56,30 +60,42 @@ public final class HarborCanteenScreen extends AbstractHarborScreen<HarborCantee
     }
 
     private String resolveCuisineId(PlayerNpcLedgerData.Snapshot snap) {
-        if (!menu.remoteMode()) {
-            // 本地模式以服务端同步的餐厅当前值班主厨为准，确保多人协同切换及冷却期拒收后画面严丝合缝。
-            String serverCuisine = snap.harbor().activeCuisineId();
-            String resolved = NpcCatalog.canteenCuisine(serverCuisine).isPresent()
-                    ? serverCuisine
-                    : (NpcCatalog.canteenCuisines().isEmpty()
-                            ? CanteenMath.DEFAULT_CUISINE_ID
-                            : NpcCatalog.canteenCuisines().getFirst().id());
-            if (!resolved.equals(lastRenderedCuisineId)) {
-                lastRenderedCuisineId = resolved;
-                dishScroll = 0;
-            }
-            return resolved;
+        HarborHubSnapshot hub = snap.harbor();
+        String serverCuisine = hub.activeCuisineId();
+        String resolved = NpcCatalog.canteenCuisine(serverCuisine).isPresent()
+                ? serverCuisine
+                : (NpcCatalog.canteenCuisines().isEmpty()
+                        ? CanteenMath.DEFAULT_CUISINE_ID
+                        : NpcCatalog.canteenCuisines().getFirst().id());
+        if (!resolved.equals(lastRenderedCuisineId) || hub.selectedCanteenIndex() != lastRenderedSlot) {
+            lastRenderedCuisineId = resolved;
+            lastRenderedSlot = hub.selectedCanteenIndex();
+            dishScroll = 0;
         }
-        if (remoteCuisineId == null || NpcCatalog.canteenCuisine(remoteCuisineId).isEmpty()) {
-            String fromHub = snap.harbor().activeCuisineId();
-            if (NpcCatalog.canteenCuisine(fromHub).isPresent()) {
-                remoteCuisineId = fromHub;
+        return resolved;
+    }
+
+    private static List<Component> buildRemoteSlotLabels(List<CanteenSlotSnapshot> slots) {
+        Map<String, Integer> totalByCuisine = new HashMap<>();
+        for (CanteenSlotSnapshot s : slots) {
+            totalByCuisine.merge(s.activeCuisineId(), 1, Integer::sum);
+        }
+        Map<String, Integer> seen = new HashMap<>();
+        List<Component> labels = new ArrayList<>(slots.size());
+        for (CanteenSlotSnapshot s : slots) {
+            String cid = s.activeCuisineId();
+            Component base = NpcCatalog.canteenCuisine(cid)
+                    .map(c -> (Component) Component.translatable(c.titleKey()))
+                    .orElseGet(() -> Component.literal(cid));
+            int total = totalByCuisine.getOrDefault(cid, 1);
+            if (total > 1) {
+                int idx = seen.merge(cid, 1, Integer::sum);
+                labels.add(Component.translatable("gui.piranport.harbor_canteen.slot_label", base, idx));
             } else {
-                var all = NpcCatalog.canteenCuisines();
-                remoteCuisineId = all.isEmpty() ? CanteenMath.DEFAULT_CUISINE_ID : all.getFirst().id();
+                labels.add(base);
             }
         }
-        return remoteCuisineId;
+        return labels;
     }
 
     @Override
@@ -88,14 +104,16 @@ public final class HarborCanteenScreen extends AbstractHarborScreen<HarborCantee
         int y = topPos;
         NavalWindowStyle style = NavalWindowStyle.HARBOR_NAVY;
         PlayerNpcLedgerData.Snapshot snap = NpcNetworking.clientSnapshot();
+        HarborHubSnapshot hub = snap.harbor();
         int liveCooldownSec = menu.remoteMode() ? 0 : NpcNetworking.liveClientCooldownSeconds();
-        boolean actionsAllowed = liveCooldownSec == 0;
+        boolean canteenLoaded = !menu.remoteMode() || hub.activeCanteenLoaded();
+        boolean actionsAllowed = liveCooldownSec == 0 && hub.activeCanteenLoaded();
         String cuisineId = resolveCuisineId(snap);
         CanteenCuisineDefinition cuisine = NpcCatalog.canteenCuisine(cuisineId).orElse(null);
 
         renderHarborChrome(g, style, mouseX, mouseY, snap);
 
-        // 左侧：值班舰娘主厨 3D 预览 + 厨房食材储备点 + 菜系营业等级与进度 + 问候台词
+        // 左侧：值班舰娘主厨 3D 预览 + 餐厅实体独立食材储备点 + 菜系营业等级与进度 + 问候台词
         NavalGuiTheme.drawPanel(g, style, x + LEFT_X, y + LEFT_Y, LEFT_W, LEFT_H);
         Component fallbackChef = cuisine != null
                 ? Component.translatable(cuisine.chefNameKey())
@@ -105,10 +123,10 @@ public final class HarborCanteenScreen extends AbstractHarborScreen<HarborCantee
 
         int statY = y + LEFT_Y + 82;
         g.fill(x + LEFT_X + 4, statY, x + LEFT_X + LEFT_W - 4, statY + 1, NavalGuiTheme.DIVIDER);
-        g.drawString(font, Component.translatable("gui.piranport.harbor_canteen.supply_points", snap.canteenSupplyPoints()),
+        g.drawString(font, Component.translatable("gui.piranport.harbor_canteen.supply_points", hub.activeCanteenSupplyPoints()),
                 x + LEFT_X + 6, statY + 4, COLOR_GOLD, false);
 
-        int xp = snap.cuisineXp(cuisineId);
+        int xp = hub.cuisineXp(cuisineId);
         int lv = CanteenMath.cuisineLevel(xp);
         int nextThreshold = CanteenMath.nextLevelThreshold(xp);
         String lvText = lv >= 3
@@ -125,28 +143,51 @@ public final class HarborCanteenScreen extends AbstractHarborScreen<HarborCantee
         g.fill(barX, barY, barX + Math.round(barW * frac), barY + 4, lv >= 3 ? COLOR_GOLD : COLOR_CYAN);
 
         int speechTop = barY + 9;
+        if (!canteenLoaded || !hub.activeCanteenLoaded()) {
+            Component warn = Component.translatable("gui.piranport.harbor_canteen.remote_unloaded");
+            g.drawString(font, font.plainSubstrByWidth(warn.getString(), LEFT_W - 12),
+                    x + LEFT_X + 6, barY + 7, COLOR_ORANGE, false);
+            speechTop = barY + 19;
+        }
         g.fill(x + LEFT_X + 4, speechTop - 2, x + LEFT_X + LEFT_W - 4, speechTop - 1, NavalGuiTheme.DIVIDER);
         Component greeting = (cuisine != null && !cuisine.greetingKey().isBlank())
                 ? Component.translatable(cuisine.greetingKey())
                 : Component.translatable("npc.piranport.canteen.greeting.default");
         List<FormattedCharSequence> lines = font.split(greeting, LEFT_W - 12);
-        for (int i = 0; i < Math.min(7, lines.size()); i++) {
+        int maxLines = hub.activeCanteenLoaded() ? 7 : 6;
+        for (int i = 0; i < Math.min(maxLines, lines.size()); i++) {
             g.drawString(font, lines.get(i), x + LEFT_X + 6, speechTop + 2 + i * 10, NavalGuiTheme.TEXT_MAIN, false);
         }
 
-        // 右侧：顶部 5 菜系页签
+        // 右侧顶部：本地模式显示 5 菜系切厨页签；远程模式显示港内前 5 已绑餐厅槽位（同名菜系以 #1/#2 区分，禁切菜系）。
         NavalGuiTheme.drawPanel(g, style, x + RIGHT_X, y + RIGHT_Y, RIGHT_W, RIGHT_H);
-        List<CanteenCuisineDefinition> cuisines = NpcCatalog.canteenCuisines();
-        int tabCount = Math.min(5, cuisines.size());
-        int tabW = tabCount > 0 ? Math.max(40, (RIGHT_W - 10 - (tabCount - 1) * 2) / tabCount) : 50;
-        for (int i = 0; i < tabCount; i++) {
-            CanteenCuisineDefinition c = cuisines.get(i);
-            int tx = x + RIGHT_X + 5 + i * (tabW + 2);
-            int ty = y + RIGHT_Y + 4;
-            boolean active = c.id().equals(cuisineId);
-            boolean hov = inRect(mouseX, mouseY, tx, ty, tabW, 16);
-            NavalGuiTheme.drawTab(g, font, style, tx, ty, tabW, 16,
-                    Component.translatable(c.titleKey()), active, hov);
+        if (menu.remoteMode()) {
+            List<CanteenSlotSnapshot> slots = hub.canteens();
+            int tabCount = Math.min(5, slots.size());
+            if (tabCount > 0) {
+                List<Component> labels = buildRemoteSlotLabels(slots.subList(0, tabCount));
+                int tabW = Math.max(40, (RIGHT_W - 10 - (tabCount - 1) * 2) / tabCount);
+                for (int i = 0; i < tabCount; i++) {
+                    int tx = x + RIGHT_X + 5 + i * (tabW + 2);
+                    int ty = y + RIGHT_Y + 4;
+                    boolean active = i == hub.selectedCanteenIndex();
+                    boolean hov = inRect(mouseX, mouseY, tx, ty, tabW, 16);
+                    NavalGuiTheme.drawTab(g, font, style, tx, ty, tabW, 16, labels.get(i), active, hov);
+                }
+            }
+        } else {
+            List<CanteenCuisineDefinition> cuisines = NpcCatalog.canteenCuisines();
+            int tabCount = Math.min(5, cuisines.size());
+            int tabW = tabCount > 0 ? Math.max(40, (RIGHT_W - 10 - (tabCount - 1) * 2) / tabCount) : 50;
+            for (int i = 0; i < tabCount; i++) {
+                CanteenCuisineDefinition c = cuisines.get(i);
+                int tx = x + RIGHT_X + 5 + i * (tabW + 2);
+                int ty = y + RIGHT_Y + 4;
+                boolean active = c.id().equals(cuisineId);
+                boolean hov = inRect(mouseX, mouseY, tx, ty, tabW, 16);
+                NavalGuiTheme.drawTab(g, font, style, tx, ty, tabW, 16,
+                        Component.translatable(c.titleKey()), active, hov);
+            }
         }
         g.fill(x + RIGHT_X + 4, y + RIGHT_Y + 20, x + RIGHT_X + RIGHT_W - 4, y + RIGHT_Y + 21, NavalGuiTheme.DIVIDER);
 
@@ -219,7 +260,7 @@ public final class HarborCanteenScreen extends AbstractHarborScreen<HarborCantee
             int ry = y + LIST_Y + i * (ROW_H + 1);
             boolean rowHover = inRect(mouseX, mouseY, rx, ry, LIST_W, ROW_H);
             boolean unlocked = dish.tier() <= cuisineLv;
-            boolean affordable = snap.canteenSupplyPoints() >= dish.costPoints();
+            boolean affordable = snap.harbor().activeCanteenSupplyPoints() >= dish.costPoints();
             boolean canOrder = actionsAllowed && unlocked && affordable;
 
             NavalGuiTheme.drawListRow(g, style, rx, ry, LIST_W, ROW_H, unlocked, false, rowHover);
@@ -276,6 +317,16 @@ public final class HarborCanteenScreen extends AbstractHarborScreen<HarborCantee
         }
 
         PlayerNpcLedgerData.Snapshot snap = NpcNetworking.clientSnapshot();
+        HarborHubSnapshot hub = snap.harbor();
+        if (menu.remoteMode() && inRect(smx, smy, x + RIGHT_X + 5, y + RIGHT_Y + 4, RIGHT_W - 10, 16)) {
+            List<Component> hint = new ArrayList<>();
+            hint.add(Component.translatable("gui.piranport.harbor_canteen.remote_no_switch").withStyle(ChatFormatting.YELLOW));
+            if (!hub.activeCanteenLoaded()) {
+                hint.add(Component.translatable("gui.piranport.harbor_canteen.remote_unloaded").withStyle(ChatFormatting.GOLD));
+            }
+            g.renderComponentTooltip(font, hint, screenX, screenY);
+            return;
+        }
         CanteenCuisineDefinition cuisine = NpcCatalog.canteenCuisine(resolveCuisineId(snap)).orElse(null);
         if (cuisine == null) return;
         List<CanteenCuisineDefinition.Dish> dishes = cuisine.dishes();
@@ -303,29 +354,52 @@ public final class HarborCanteenScreen extends AbstractHarborScreen<HarborCantee
         int x = leftPos;
         int y = topPos;
         PlayerNpcLedgerData.Snapshot snap = NpcNetworking.clientSnapshot();
+        HarborHubSnapshot hub = snap.harbor();
         String cuisineId = resolveCuisineId(snap);
 
-        // 顶部 5 菜系切换
-        List<CanteenCuisineDefinition> cuisines = NpcCatalog.canteenCuisines();
-        int tabCount = Math.min(5, cuisines.size());
-        int tabW = tabCount > 0 ? Math.max(40, (RIGHT_W - 10 - (tabCount - 1) * 2) / tabCount) : 50;
-        for (int i = 0; i < tabCount; i++) {
-            int tx = x + RIGHT_X + 5 + i * (tabW + 2);
-            int ty = y + RIGHT_Y + 4;
-            if (inRect(smx, smy, tx, ty, tabW, 16)) {
-                String nextId = cuisines.get(i).id();
-                if (!nextId.equals(cuisineId)) {
-                    if (menu.remoteMode()) {
-                        remoteCuisineId = nextId;
-                        dishScroll = 0;
+        if (menu.remoteMode()) {
+            // 远程模式：顶部切换港内前 5 已绑餐厅槽位（不切菜系）。
+            List<CanteenSlotSnapshot> slots = hub.canteens();
+            int tabCount = Math.min(5, slots.size());
+            if (tabCount > 0) {
+                int tabW = Math.max(40, (RIGHT_W - 10 - (tabCount - 1) * 2) / tabCount);
+                for (int i = 0; i < tabCount; i++) {
+                    int tx = x + RIGHT_X + 5 + i * (tabW + 2);
+                    int ty = y + RIGHT_Y + 4;
+                    if (inRect(smx, smy, tx, ty, tabW, 16)) {
+                        if (i != hub.selectedCanteenIndex()) {
+                            playClick();
+                            NpcNetworking.sendAction(menu.containerId,
+                                    PortNpcActionPayload.ActionType.SELECT_CANTEEN_SLOT,
+                                    PortNpcActionPayload.NONE_ID, i + 1);
+                        }
+                        return true;
                     }
-                    playClick();
-                    NpcNetworking.sendAction(menu.containerId,
-                            PortNpcActionPayload.ActionType.SELECT_CUISINE,
-                            ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, nextId));
                 }
-                return true;
             }
+        } else {
+            // 本地模式：顶部 5 菜系切换
+            List<CanteenCuisineDefinition> cuisines = NpcCatalog.canteenCuisines();
+            int tabCount = Math.min(5, cuisines.size());
+            int tabW = tabCount > 0 ? Math.max(40, (RIGHT_W - 10 - (tabCount - 1) * 2) / tabCount) : 50;
+            for (int i = 0; i < tabCount; i++) {
+                int tx = x + RIGHT_X + 5 + i * (tabW + 2);
+                int ty = y + RIGHT_Y + 4;
+                if (inRect(smx, smy, tx, ty, tabW, 16)) {
+                    String nextId = cuisines.get(i).id();
+                    if (!nextId.equals(cuisineId)) {
+                        playClick();
+                        NpcNetworking.sendAction(menu.containerId,
+                                PortNpcActionPayload.ActionType.SELECT_CUISINE,
+                                ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, nextId));
+                    }
+                    return true;
+                }
+            }
+        }
+
+        if (!hub.activeCanteenLoaded()) {
+            return false;
         }
 
         // 快捷食材入库（左键投 1 个，Shift+左键单包投整组）
@@ -352,7 +426,8 @@ public final class HarborCanteenScreen extends AbstractHarborScreen<HarborCantee
         CanteenCuisineDefinition cuisine = NpcCatalog.canteenCuisine(cuisineId).orElse(null);
         if (cuisine != null) {
             List<CanteenCuisineDefinition.Dish> dishes = cuisine.dishes();
-            int cuisineLv = CanteenMath.cuisineLevel(snap.cuisineXp(cuisineId));
+            int cuisineLv = CanteenMath.cuisineLevel(hub.cuisineXp(cuisineId));
+            int availPts = hub.activeCanteenSupplyPoints();
             for (int i = 0; i < VISIBLE_ROWS; i++) {
                 int idx = dishScroll + i;
                 if (idx >= dishes.size()) break;
@@ -360,8 +435,8 @@ public final class HarborCanteenScreen extends AbstractHarborScreen<HarborCantee
                 int ry = y + LIST_Y + i * (ROW_H + 1);
                 if (inRect(smx, smy, rx + LIST_W - 44, ry + 3, 40, 16)) {
                     CanteenCuisineDefinition.Dish dish = dishes.get(idx);
-                    if (dish.tier() <= cuisineLv && snap.canteenSupplyPoints() >= dish.costPoints()) {
-                        int maxAfford = snap.canteenSupplyPoints() / dish.costPoints();
+                    if (dish.tier() <= cuisineLv && availPts >= dish.costPoints()) {
+                        int maxAfford = availPts / dish.costPoints();
                         int batches = Screen.hasShiftDown()
                                 ? Math.max(1, Math.min(CanteenMath.MAX_ORDER_BATCH, maxAfford))
                                 : 1;

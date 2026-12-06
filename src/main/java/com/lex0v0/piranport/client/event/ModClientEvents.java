@@ -36,6 +36,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import java.util.List;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.minecraft.client.renderer.item.ItemProperties;
 import net.minecraft.client.resources.PlayerSkin;
@@ -266,12 +267,41 @@ public final class ModClientEvents {
             ItemBlockRenderTypes.setRenderLayer(ModFluids.FLOWING_FUEL_OIL.get(), RenderType.translucent());
             ClientRiggingCache.setFireEffectHandler(ModClientEvents::handleClientFireEffect);
             ClientRiggingCache.setHitFeedbackHandler(ModClientEvents::handleClientHitFeedback);
+            com.lex0v0.piranport.network.NpcNetworking.setClientDeregisterPromptHandler(
+                    ModClientEvents::handleHarborDeregisterPrompt);
             TargetBeaconConfig.setClientGlowingSupplier(() -> ClientConfig.SHOW_TARGET_BEACON_VISUALS.get());
             RiggingZoomController.ensureRegistered();
             ItemProperties.register(ModItems.FUEL_BARREL_ITEM.get(),
                     ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "fill_level"),
                     (stack, level, entity, seed) -> FuelBarrelItem.fillTier(stack));
         });
+    }
+
+    private static void handleHarborDeregisterPrompt(
+            com.lex0v0.piranport.network.payload.OpenHarborDeregisterConfirmPayload payload) {
+        Minecraft mc = Minecraft.getInstance();
+        net.minecraft.client.gui.screens.Screen parent = mc.screen;
+        String displayName = payload.harborName().isEmpty()
+                ? Component.translatable("gui.piranport.admiralty.default_name").getString()
+                : payload.harborName();
+        Component body = payload.fromRemoteMenu()
+                ? Component.translatable("gui.piranport.admiralty.deregister_remote_body",
+                        displayName, payload.boundContainers())
+                : Component.translatable("gui.piranport.admiralty.deregister_body",
+                        payload.ownedCount(), payload.maxAllowed(), displayName, payload.boundContainers());
+        mc.setScreen(new net.minecraft.client.gui.screens.ConfirmScreen(
+                confirmed -> {
+                    if (confirmed) {
+                        com.lex0v0.piranport.network.NpcNetworking.sendDeregisterHarbor(payload.harborId());
+                        mc.setScreen(null);
+                    } else {
+                        mc.setScreen(payload.fromRemoteMenu() ? parent : null);
+                    }
+                },
+                Component.translatable("gui.piranport.admiralty.deregister_title"),
+                body,
+                Component.translatable("gui.piranport.admiralty.deregister_confirm"),
+                Component.translatable("gui.piranport.admiralty.deregister_cancel")));
     }
 
     private static void handleClientHitFeedback(com.lex0v0.piranport.network.payload.RiggingHitFeedbackPayload feedback) {

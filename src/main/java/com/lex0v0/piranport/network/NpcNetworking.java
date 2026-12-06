@@ -6,13 +6,17 @@ import com.lex0v0.piranport.content.harbor.HarborFacilityOpener;
 import com.lex0v0.piranport.content.item.StarterShipPackItem;
 import com.lex0v0.piranport.content.menu.AbstractHarborFacilityMenu;
 import com.lex0v0.piranport.domain.npc.NpcCatalog;
+import com.lex0v0.piranport.network.payload.DeregisterHarborPayload;
+import com.lex0v0.piranport.network.payload.OpenHarborDeregisterConfirmPayload;
 import com.lex0v0.piranport.network.payload.PortNpcActionPayload;
 import com.lex0v0.piranport.network.payload.PortNpcLedgerSyncPayload;
+import com.lex0v0.piranport.network.payload.RenameHarborPayload;
 import com.lex0v0.piranport.network.payload.StarterPackSelectPayload;
 import com.lex0v0.piranport.registry.ModAttachments;
 import com.lex0v0.piranport.rigging.npc.HarborHubSnapshot;
 import com.lex0v0.piranport.rigging.npc.PlayerNpcLedgerData;
 import java.util.UUID;
+import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -23,14 +27,20 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import org.jetbrains.annotations.Nullable;
 
-// 港区 NPC、中枢切换、港区学院与初始舰礼包网络通道（协议 "4"，由 PiranPort 在 Mod 总线显式注册）。
+// 港区 NPC、中枢切换、基建改名/注销、公共食堂与初始舰礼包网络通道（协议 "6"，由 PiranPort 在 Mod 总线显式注册）。
 public final class NpcNetworking {
-    public static final String PROTOCOL_VERSION = "5";
+    public static final String PROTOCOL_VERSION = "6";
 
     private static volatile PlayerNpcLedgerData.Snapshot clientSnapshot = PlayerNpcLedgerData.Snapshot.EMPTY;
     private static volatile long clientSnapshotReceivedMillis = 0L;
+    private static volatile @Nullable Consumer<OpenHarborDeregisterConfirmPayload> clientDeregisterPromptHandler;
 
     private NpcNetworking() {}
+
+    public static void setClientDeregisterPromptHandler(
+            @Nullable Consumer<OpenHarborDeregisterConfirmPayload> handler) {
+        clientDeregisterPromptHandler = handler;
+    }
 
     public static PlayerNpcLedgerData.Snapshot clientSnapshot() {
         return clientSnapshot;
@@ -67,12 +77,35 @@ public final class NpcNetworking {
                 }
             });
         });
+        registrar.playToServer(DeregisterHarborPayload.TYPE, DeregisterHarborPayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer sp) {
+                    NpcTransactionService.handleDeregisterHarbor(sp, payload.harborId());
+                }
+            });
+        });
+        registrar.playToServer(RenameHarborPayload.TYPE, RenameHarborPayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer sp) {
+                    NpcTransactionService.handleRenameHarbor(sp, payload.containerId(), payload.name());
+                }
+            });
+        });
         registrar.playToClient(PortNpcLedgerSyncPayload.TYPE, PortNpcLedgerSyncPayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> {
                 clientSnapshot = payload.snapshot() == null
                         ? PlayerNpcLedgerData.Snapshot.EMPTY
                         : payload.snapshot();
                 clientSnapshotReceivedMillis = System.currentTimeMillis();
+            });
+        });
+        registrar.playToClient(OpenHarborDeregisterConfirmPayload.TYPE,
+                OpenHarborDeregisterConfirmPayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> {
+                Consumer<OpenHarborDeregisterConfirmPayload> handler = clientDeregisterPromptHandler;
+                if (handler != null) {
+                    handler.accept(payload);
+                }
             });
         });
     }
@@ -86,12 +119,14 @@ public final class NpcNetworking {
         BlockPos menuAnchorPos = null;
         BlockPos menuAdmiraltyPos = null;
         boolean remoteMode = false;
+        int selectedCanteenIndex = 0;
         ResourceLocation profileId = NpcCatalog.ADMIRALTY_PROFILE_ID;
 
         if (player.containerMenu instanceof AbstractHarborFacilityMenu hm) {
             menuAnchorPos = hm.anchorPos();
             menuAdmiraltyPos = hm.admiraltyPos();
             remoteMode = hm.remoteMode();
+            selectedCanteenIndex = hm.selectedCanteenIndex();
             profileId = HarborFacilityOpener.profileIdFor(hm.facilityType());
             if (!remoteMode && resolved == null && player.level() instanceof ServerLevel sl
                     && sl.isLoaded(menuAnchorPos)
@@ -117,9 +152,26 @@ public final class NpcNetworking {
             }
         }
         HarborHubSnapshot hub = HarborFacilityOpener.buildHubSnapshot(
-                player, menuAnchorPos, menuAdmiraltyPos, remoteMode, remoteMode ? null : resolved);
+                player, menuAnchorPos, menuAdmiraltyPos, remoteMode, remoteMode ? null : resolved, selectedCanteenIndex);
         PacketDistributor.sendToPlayer(player, new PortNpcLedgerSyncPayload(
                 ledger.toSnapshot(cdSec, alive, uuid, NpcCatalog.revision(), profileId, hub)));
+    }
+
+    public static void sendDeregisterPrompt(ServerPlayer player, OpenHarborDeregisterConfirmPayload payload) {
+        if (player == null || player.connection == null) return;
+        if (player.connection.getConnection() == null || player.connection.getConnection().channel() == null) return;
+        if (!player.connection.hasChannel(OpenHarborDeregisterConfirmPayload.TYPE)) return;
+        PacketDistributor.sendToPlayer(player, payload);
+    }
+
+    public static void sendDeregisterHarbor(UUID harborId) {
+        if (harborId != null) {
+            PacketDistributor.sendToServer(new DeregisterHarborPayload(harborId));
+        }
+    }
+
+    public static void sendRenameHarbor(int containerId, String name) {
+        PacketDistributor.sendToServer(new RenameHarborPayload(containerId, name));
     }
 
     public static void sendAction(

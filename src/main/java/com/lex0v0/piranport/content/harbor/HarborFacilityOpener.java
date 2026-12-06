@@ -12,11 +12,16 @@ import com.lex0v0.piranport.content.menu.HarborCanteenMenu;
 import com.lex0v0.piranport.content.menu.HarborShopMenu;
 import com.lex0v0.piranport.domain.npc.CanteenMath;
 import com.lex0v0.piranport.domain.npc.HarborFacilityType;
+import com.lex0v0.piranport.domain.npc.HarborInfrastructureMath;
 import com.lex0v0.piranport.domain.npc.NpcCatalog;
 import com.lex0v0.piranport.network.NpcNetworking;
 import com.lex0v0.piranport.registry.ModAttachments;
+import com.lex0v0.piranport.rigging.npc.CanteenSlotSnapshot;
 import com.lex0v0.piranport.rigging.npc.HarborHubSnapshot;
 import com.lex0v0.piranport.rigging.npc.PlayerNpcLedgerData;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -82,31 +87,87 @@ public final class HarborFacilityOpener {
         };
     }
 
-    // 构造当前打开会话的港区快照：远程模式下严禁触发区块加载，完全从 Overworld SavedData 读取。
+    // 构造当前打开会话的港区快照：全程走 getChunkNow，严禁触发未加载区块加载。
     public static HarborHubSnapshot buildHubSnapshot(
             ServerPlayer player,
             @Nullable BlockPos anchorPos,
             @Nullable BlockPos admiraltyPos,
             boolean remoteMode,
             @Nullable AbstractPortNpcAnchorBlockEntity explicitAnchor) {
+        return buildHubSnapshot(player, anchorPos, admiraltyPos, remoteMode, explicitAnchor, 0);
+    }
+
+    public static HarborHubSnapshot buildHubSnapshot(
+            ServerPlayer player,
+            @Nullable BlockPos anchorPos,
+            @Nullable BlockPos admiraltyPos,
+            boolean remoteMode,
+            @Nullable AbstractPortNpcAnchorBlockEntity explicitAnchor,
+            int selectedCanteenIndex) {
         if (player == null || !(player.level() instanceof ServerLevel sl)) {
             return HarborHubSnapshot.EMPTY;
         }
+        boolean hasAdmiralty = false;
+        UUID harborId = null;
+        BlockPos resolvedAdm = admiraltyPos;
+        boolean isOwner = false;
+        boolean unowned = false;
+        int harborLevel = 0;
+        int activeRadius = HarborInfrastructureMath.DEFAULT_RADIUS;
+        String customName = "";
         int mask = 0;
         ResourceLocation secretaryShipId = null;
         String activeCuisineId = CanteenMath.DEFAULT_CUISINE_ID;
-        boolean hasAdmiralty = false;
-        BlockPos resolvedAdm = admiraltyPos;
+        int activeSupplyPoints = 0;
+        Map<String, Integer> activeCuisineXp = Map.of();
+        boolean activeCanteenLoaded = false;
+        List<CanteenSlotSnapshot> liveCanteens = List.of();
+        int boundContainers = 0;
+        int activeExpeditions = 0;
+        long totalExpDone = 0L;
+        long totalFuelRefined = 0L;
 
+        ServerLevel overworld = sl.getServer().overworld();
         if (resolvedAdm != null && (remoteMode || sl.dimension() == Level.OVERWORLD)) {
             var recOpt = HarborRegistrySavedData.findRecord(sl, resolvedAdm);
             if (recOpt.isPresent()) {
                 var rec = recOpt.get();
                 hasAdmiralty = true;
+                harborId = rec.harborId();
+                isOwner = rec.ownerUuid() != null && rec.ownerUuid().equals(player.getUUID());
+                unowned = rec.ownerUuid() == null;
+                harborLevel = rec.harborLevel();
+                activeRadius = rec.activeRadius();
+                customName = rec.customName();
                 mask = rec.facilitiesMask();
                 secretaryShipId = rec.secretaryShipId();
+
+                HarborLogisticsSavedData log = HarborLogisticsSavedData.get(sl);
+                boundContainers = log.nodes(harborId).size();
+                activeExpeditions = log.activeExpeditionCount(harborId);
+                totalExpDone = log.totalExpeditionsCompleted(harborId);
+                totalFuelRefined = log.totalFuelRefinedMb(harborId);
+
+                if (!rec.canteens().isEmpty()) {
+                    List<CanteenSlotSnapshot> built = new ArrayList<>(rec.canteens().size());
+                    for (CanteenSlotSnapshot slot : rec.canteens()) {
+                        BlockPos cPos = slot.pos();
+                        var chunk = overworld.getChunkSource().getChunkNow(cPos.getX() >> 4, cPos.getZ() >> 4);
+                        if (chunk != null && chunk.getBlockEntity(cPos) instanceof HarborCanteenBlockEntity cBe) {
+                            String cui = cBe.activeCuisineId();
+                            built.add(new CanteenSlotSnapshot(cPos, cui, cBe.cuisineXp(cui), cBe.supplyPoints(), true));
+                        } else {
+                            built.add(slot.withLoaded(false));
+                        }
+                    }
+                    liveCanteens = List.copyOf(built);
+                }
             }
         }
+
+        int selIdx = liveCanteens.isEmpty() ? 0 : Math.clamp(selectedCanteenIndex, 0, liveCanteens.size() - 1);
+        boolean populatedFromLocalCanteen = false;
+
         if (!remoteMode) {
             AbstractPortNpcAnchorBlockEntity anchor = explicitAnchor;
             if (anchor == null && anchorPos != null) {
@@ -117,22 +178,64 @@ public final class HarborFacilityOpener {
             }
             if (anchor instanceof AdmiraltyBlockEntity admBe) {
                 secretaryShipId = admBe.secretaryShipId();
-                hasAdmiralty = true;
                 resolvedAdm = admBe.getBlockPos();
                 mask |= HarborFacilityType.ADMIRALTY.bitMask();
+                if (!hasAdmiralty && sl.dimension() != Level.OVERWORLD) {
+                    hasAdmiralty = true;
+                    harborLevel = admBe.harborLevel();
+                    activeRadius = admBe.activeRadius();
+                    customName = admBe.customName();
+                }
             } else if (anchor instanceof HarborCanteenBlockEntity canteenBe) {
                 activeCuisineId = canteenBe.activeCuisineId();
+                activeSupplyPoints = canteenBe.supplyPoints();
+                activeCuisineXp = canteenBe.cuisineXpMap();
+                activeCanteenLoaded = true;
+                populatedFromLocalCanteen = true;
             }
             if (anchor != null) {
                 mask |= anchor.facilityType().bitMask();
             }
         }
+
+        if (!populatedFromLocalCanteen && !liveCanteens.isEmpty()) {
+            CanteenSlotSnapshot sel = liveCanteens.get(selIdx);
+            activeCuisineId = sel.activeCuisineId();
+            activeSupplyPoints = sel.supplyPoints();
+            activeCanteenLoaded = sel.loaded();
+            if (sel.loaded()) {
+                var chunk = overworld.getChunkSource().getChunkNow(sel.pos().getX() >> 4, sel.pos().getZ() >> 4);
+                if (chunk != null && chunk.getBlockEntity(sel.pos()) instanceof HarborCanteenBlockEntity cBe) {
+                    activeCuisineXp = cBe.cuisineXpMap();
+                } else {
+                    activeCuisineXp = Map.of(sel.activeCuisineId(), sel.activeCuisineXp());
+                }
+            } else {
+                activeCuisineXp = Map.of(sel.activeCuisineId(), sel.activeCuisineXp());
+            }
+        }
+
         return new HarborHubSnapshot(
                 hasAdmiralty,
+                harborId,
                 resolvedAdm != null ? resolvedAdm : BlockPos.ZERO,
+                isOwner,
+                unowned,
+                harborLevel,
+                activeRadius,
+                customName,
                 mask,
                 secretaryShipId,
                 activeCuisineId,
+                activeSupplyPoints,
+                activeCuisineXp,
+                activeCanteenLoaded,
+                selIdx,
+                liveCanteens,
+                boundContainers,
+                activeExpeditions,
+                totalExpDone,
+                totalFuelRefined,
                 remoteMode);
     }
 

@@ -12,14 +12,16 @@ import net.minecraft.resources.ResourceLocation;
 // 纯领域港务账本与数学：提督府 25×25×25（±12 格）对称领域判定、日常/周常双周期与确定性防 SL 委托抽签、互斥组与限购判定。
 public final class NpcLedgerMath {
     public static final long TICKS_PER_DAY = 24_000L;
-    public static final int HARBOR_RADIUS = 12;
+    public static final int HARBOR_RADIUS = HarborInfrastructureMath.DEFAULT_RADIUS;
 
     private NpcLedgerMath() {}
 
     public static boolean isWithinHarborBounds(int ax, int ay, int az, int bx, int by, int bz) {
-        return Math.abs(bx - ax) <= HARBOR_RADIUS
-                && Math.abs(by - ay) <= HARBOR_RADIUS
-                && Math.abs(bz - az) <= HARBOR_RADIUS;
+        return isWithinHarborBounds(ax, ay, az, bx, by, bz, HARBOR_RADIUS);
+    }
+
+    public static boolean isWithinHarborBounds(int ax, int ay, int az, int bx, int by, int bz, int radius) {
+        return HarborInfrastructureMath.isWithinBounds(ax, ay, az, bx, by, bz, radius);
     }
 
     public static long cycleIndex(long worldDayTime, int cycleDays) {

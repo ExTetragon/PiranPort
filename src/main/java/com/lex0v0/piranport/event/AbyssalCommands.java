@@ -5,6 +5,7 @@ import com.lex0v0.piranport.content.entity.abyssal.AbstractAbyssalShipEntity;
 import com.lex0v0.piranport.content.entity.abyssal.AbyssalFleetSquad;
 import com.lex0v0.piranport.content.entity.abyssal.AbyssalShipSpawner;
 import com.lex0v0.piranport.content.entity.abyssal.AbyssalSquadManager;
+import com.lex0v0.piranport.content.harbor.HarborRegistrySavedData;
 import com.lex0v0.piranport.domain.abyssal.AbyssalFleetCatalog;
 import com.lex0v0.piranport.domain.abyssal.AbyssalFormationType;
 import com.lex0v0.piranport.domain.abyssal.AbyssalHullClass;
@@ -19,11 +20,13 @@ import java.util.List;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.ResourceLocationArgument;
 import net.minecraft.commands.arguments.coordinates.Vec3Argument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.phys.Vec3;
@@ -105,7 +108,25 @@ public final class AbyssalCommands {
                                                                                 ctx.getSource(),
                                                                                 ResourceLocationArgument.getId(ctx, "fleet"),
                                                                                 Vec3Argument.getVec3(ctx, "pos"),
-                                                                                StringArgumentType.getString(ctx, "formation"))))))))));
+                                                                                StringArgumentType.getString(ctx, "formation")))))))))
+                        .then(Commands.literal("harbor")
+                                .then(Commands.literal("release")
+                                        .then(Commands.argument("player", EntityArgument.player())
+                                                .executes(ctx -> releasePlayerHarbors(
+                                                        ctx.getSource(), EntityArgument.getPlayer(ctx, "player")))))));
+    }
+
+    private static int releasePlayerHarbors(CommandSourceStack source, ServerPlayer target) {
+        ServerLevel overworld = source.getServer().overworld();
+        int released = HarborRegistrySavedData.get(overworld).deregisterAllOwnedBy(overworld, target.getUUID());
+        if (released > 0) {
+            source.sendSuccess(() -> Component.translatable(
+                    "message.piranport.admiralty.command_released", target.getName(), released), true);
+        } else {
+            source.sendSuccess(() -> Component.translatable(
+                    "message.piranport.admiralty.command_none", target.getName()), false);
+        }
+        return released;
     }
 
     private static int listSpecs(CommandSourceStack source) {

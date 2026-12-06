@@ -38,9 +38,7 @@ public final class CanteenMath {
     }
 
     public static int nextLevelThreshold(int cumulativeXp) {
-        if (cumulativeXp >= LV3_XP_THRESHOLD) return LV3_XP_THRESHOLD;
-        if (cumulativeXp >= LV2_XP_THRESHOLD) return LV3_XP_THRESHOLD;
-        return LV2_XP_THRESHOLD;
+        return cumulativeXp >= LV2_XP_THRESHOLD ? LV3_XP_THRESHOLD : LV2_XP_THRESHOLD;
     }
 
     public static int clampDepositBatch(int requested) {

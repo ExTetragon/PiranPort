@@ -44,11 +44,11 @@ public final class SeaChartHandRenderer {
 
     private static final ResourceLocation ICON_ATLAS =
             ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "textures/gui/sea_chart_icons.png");
-    public static final float ATLAS_COLS = 10.0F;
+    public static final float ATLAS_COLS = 11.0F;
     public static final float ATLAS_ROWS = 4.0F;
 
     public static int atlasColumnForKind(byte kind) {
-        if (kind >= SeaChartSyncPayload.KIND_PORTAL_RUIN && kind <= SeaChartSyncPayload.KIND_DECISIVE_MAIN_ISLAND) {
+        if (kind >= SeaChartSyncPayload.KIND_PORTAL_RUIN && kind <= SeaChartSyncPayload.KIND_HARBOR) {
             return kind;
         }
         return 0;

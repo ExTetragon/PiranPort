@@ -3,6 +3,8 @@ package com.lex0v0.piranport.content.worldgen.chart;
 import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.content.blockentity.CampaignCommandBuoyBlockEntity;
 import com.lex0v0.piranport.content.blockentity.DecisiveCommandBeaconBlockEntity;
+import com.lex0v0.piranport.content.harbor.HarborRegistrySavedData;
+import com.lex0v0.piranport.content.item.AdmiraltyTerminalItem;
 import com.lex0v0.piranport.content.item.SeaChartLocatorItem;
 import com.lex0v0.piranport.content.item.chart.SeaChartSettings;
 import com.lex0v0.piranport.content.worldgen.dimension.AbyssalDimensions;
@@ -49,6 +51,7 @@ import net.minecraft.world.entity.ai.village.poi.PoiManager;
 import net.minecraft.world.entity.ai.village.poi.PoiRecord;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeSource;
@@ -365,7 +368,7 @@ public final class SeaChartScanner {
         if (slot.seq.get() != reqSeq) return;
         if (!player.serverLevel().dimension().location().toString().equals(dimId)) return;
         if (findHeldChart(player).isEmpty()) return;
-        SeaChartNetworking.sendSnapshot(player, terrainSnapshot);
+        SeaChartNetworking.sendSnapshot(player, attachHarborMarkers(player, terrainSnapshot));
     }
 
     private static void finishAsyncScan(ServerPlayer player, UUID uuid, PlayerScanSlot slot,
@@ -389,7 +392,7 @@ public final class SeaChartScanner {
                 slot.cachedMarkers = new CachedMarkers(dimId, px, pz, snapshot.markers());
             }
             PLAYER_LAST_SYNC.put(uuid, new LastSyncKey(dimId, px, pz, normalizedScale, player.serverLevel().getGameTime()));
-            SeaChartNetworking.sendSnapshot(player, snapshot);
+            SeaChartNetworking.sendSnapshot(player, attachHarborMarkers(player, snapshot));
         }
 
         if (next != null && stillSameSession && !findHeldChart(player).isEmpty()) {
@@ -410,6 +413,45 @@ public final class SeaChartScanner {
     // 公开无副作用扫描入口，供单元测试与 GameTest 直接调用（零区块加载）。
     public static SeaChartSyncPayload scan(ServerLevel level, int centerX, int centerZ, int scaleBlocks) {
         return scanFromInputs(captureInputs(level, centerX, centerZ, SeaChartSettings.normalizeScale(scaleBlocks)));
+    }
+
+    // 供测试与主线程单播复用：在基础地形/遗迹快照上追加该玩家主世界可见母港（本人名下 + 背包/副手提督终端绑定）。
+    public static SeaChartSyncPayload scanForPlayer(
+            ServerLevel level, ServerPlayer player, int centerX, int centerZ, int scaleBlocks) {
+        return attachHarborMarkers(player, scan(level, centerX, centerZ, scaleBlocks));
+    }
+
+    // 必须在服务端主线程调用，严禁在后台扫描线程直接读取 HarborRegistrySavedData。
+    public static SeaChartSyncPayload attachHarborMarkers(ServerPlayer player, SeaChartSyncPayload base) {
+        if (player == null || base == null) return base;
+        ServerLevel level = player.serverLevel();
+        if (level.dimension() != Level.OVERWORLD
+                || !Level.OVERWORLD.location().toString().equals(base.dimensionId())) {
+            return base;
+        }
+        HarborRegistrySavedData reg = HarborRegistrySavedData.get(level);
+        Map<UUID, BlockPos> visible = new LinkedHashMap<>();
+        for (HarborRegistrySavedData.HarborRecord rec : reg.ownedHarbors(player.getUUID())) {
+            visible.put(rec.harborId(), rec.admiraltyPos());
+        }
+        for (UUID linkedId : AdmiraltyTerminalItem.collectLinkedHarborIds(player)) {
+            if (!visible.containsKey(linkedId)) {
+                HarborRegistrySavedData.findByHarborId(level, linkedId)
+                        .ifPresent(rec -> visible.put(rec.harborId(), rec.admiraltyPos()));
+            }
+        }
+        if (visible.isEmpty()) {
+            return base;
+        }
+        List<SeaChartSyncPayload.MarkerEntry> merged = new ArrayList<>(base.markers());
+        for (BlockPos pos : visible.values()) {
+            if (merged.size() >= SeaChartSyncPayload.MAX_MARKERS) break;
+            merged.add(new SeaChartSyncPayload.MarkerEntry(
+                    SeaChartSyncPayload.KIND_HARBOR, pos.getX(), pos.getZ()));
+        }
+        return new SeaChartSyncPayload(
+                base.dimensionId(), base.centerX(), base.centerZ(), base.scaleBlocks(),
+                base.landBitmask(), List.copyOf(merged));
     }
 
     private static ScanInputs captureInputs(ServerLevel level, int centerX, int centerZ, int normalizedScale) {

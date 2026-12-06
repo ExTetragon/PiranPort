@@ -7,6 +7,7 @@ import com.lex0v0.piranport.content.campaign.CampaignSiteTracker;
 import com.lex0v0.piranport.content.harbor.HarborRegistrySavedData;
 import com.lex0v0.piranport.content.item.AdmiraltyTerminalItem;
 import com.lex0v0.piranport.domain.npc.HarborFacilityType;
+import com.lex0v0.piranport.domain.npc.HarborInfrastructureMath;
 import com.lex0v0.piranport.network.NpcNetworking;
 import java.util.Objects;
 import java.util.UUID;
@@ -47,6 +48,15 @@ public abstract class AbstractHarborFacilityMenu extends AbstractContainerMenu {
     private @Nullable ResourceLocation lastSyncedSecretary = null;
     private @Nullable String lastSyncedCuisine = null;
     private int lastSyncedFacilitiesMask = -1;
+    private int lastSyncedHarborLevel = -1;
+    private int lastSyncedActiveRadius = -1;
+    private @Nullable String lastSyncedHarborName = null;
+    private int lastSyncedCanteenPoints = -1;
+    private int lastSyncedCanteenXp = -1;
+    private int lastSyncedCanteensHash = 0;
+    private boolean lastSyncedRemoteCanteenLoaded = false;
+    private int selectedCanteenIndex = 0;
+    private @Nullable BlockPos selectedCanteenPos = null;
     private boolean jamNoticeSent = false;
 
     protected record OpenData(BlockPos anchorPos, @Nullable BlockPos admiraltyPos, boolean remoteMode) {}
@@ -98,6 +108,13 @@ public abstract class AbstractHarborFacilityMenu extends AbstractContainerMenu {
     public BlockPos anchorPos() { return anchorPos; }
     public @Nullable BlockPos admiraltyPos() { return admiraltyPos; }
     public boolean remoteMode() { return remoteMode; }
+    public int selectedCanteenIndex() { return selectedCanteenIndex; }
+    public @Nullable BlockPos selectedCanteenPos() { return selectedCanteenPos; }
+
+    public void setSelectedCanteen(int index, @Nullable BlockPos pos) {
+        this.selectedCanteenIndex = Math.clamp(index, 0, HarborInfrastructureMath.MAX_BOUND_CANTEENS - 1);
+        this.selectedCanteenPos = pos == null ? null : pos.immutable();
+    }
 
     private static @Nullable net.minecraft.world.level.block.entity.BlockEntity getLoadedBlockEntity(Level level, BlockPos pos) {
         if (level == null || pos == null) return null;
@@ -117,13 +134,39 @@ public abstract class AbstractHarborFacilityMenu extends AbstractContainerMenu {
         boolean dirty = false;
         AbstractPortNpcAnchorBlockEntity syncAnchor = null;
 
-        // 本地与远程共用零强载 SavedData 掩码/秘书舰轮询，跨维远程模式安全委托主世界注册表。
+        // 本地与远程共用零强载 SavedData 掩码/秘书舰/基建参数/多餐厅快照轮询，跨维远程模式安全委托主世界注册表。
         if (admiraltyPos != null && (remoteMode || sl.dimension() == Level.OVERWORLD)) {
             var recOpt = HarborRegistrySavedData.findRecord(sl, admiraltyPos);
             int mask = recOpt.map(HarborRegistrySavedData.HarborRecord::facilitiesMask).orElse(0);
             ResourceLocation regSec = recOpt.map(HarborRegistrySavedData.HarborRecord::secretaryShipId).orElse(null);
-            if (mask != lastSyncedFacilitiesMask || (remoteMode && !Objects.equals(regSec, lastSyncedSecretary))) {
+            int lv = recOpt.map(HarborRegistrySavedData.HarborRecord::harborLevel).orElse(0);
+            int rad = recOpt.map(HarborRegistrySavedData.HarborRecord::activeRadius).orElse(HarborInfrastructureMath.DEFAULT_RADIUS);
+            String name = recOpt.map(HarborRegistrySavedData.HarborRecord::customName).orElse("");
+            int canteensHash = recOpt.map(r -> r.canteens().hashCode()).orElse(0);
+            boolean remoteLoadedNow = false;
+            if (remoteMode && facilityType == HarborFacilityType.CANTEEN && recOpt.isPresent()) {
+                var slots = recOpt.get().canteens();
+                if (!slots.isEmpty()) {
+                    BlockPos targetPos = selectedCanteenPos != null
+                            ? selectedCanteenPos
+                            : slots.get(Math.clamp(selectedCanteenIndex, 0, slots.size() - 1)).pos();
+                    ServerLevel ow = sl.getServer().overworld();
+                    remoteLoadedNow = getLoadedBlockEntity(ow, targetPos) instanceof HarborCanteenBlockEntity;
+                }
+            }
+            if (mask != lastSyncedFacilitiesMask
+                    || lv != lastSyncedHarborLevel
+                    || rad != lastSyncedActiveRadius
+                    || !Objects.equals(name, lastSyncedHarborName)
+                    || canteensHash != lastSyncedCanteensHash
+                    || (remoteMode && facilityType == HarborFacilityType.CANTEEN && remoteLoadedNow != lastSyncedRemoteCanteenLoaded)
+                    || (remoteMode && !Objects.equals(regSec, lastSyncedSecretary))) {
                 lastSyncedFacilitiesMask = mask;
+                lastSyncedHarborLevel = lv;
+                lastSyncedActiveRadius = rad;
+                lastSyncedHarborName = name;
+                lastSyncedCanteensHash = canteensHash;
+                lastSyncedRemoteCanteenLoaded = remoteLoadedNow;
                 if (remoteMode) {
                     lastSyncedSecretary = regSec;
                 }
@@ -140,15 +183,21 @@ public abstract class AbstractHarborFacilityMenu extends AbstractContainerMenu {
             UUID uuid = npc != null ? npc.getUUID() : null;
             ResourceLocation sec = be instanceof AdmiraltyBlockEntity adm ? adm.secretaryShipId() : null;
             String cui = be instanceof HarborCanteenBlockEntity can ? can.activeCuisineId() : null;
+            int pts = be instanceof HarborCanteenBlockEntity can ? can.supplyPoints() : -1;
+            int cxp = be instanceof HarborCanteenBlockEntity can ? can.cuisineXp(can.activeCuisineId()) : -1;
             if (cdSec != lastSyncedCooldownSec || alive != lastSyncedAlive
                     || !Objects.equals(uuid, lastSyncedNpcUuid)
                     || !Objects.equals(sec, lastSyncedSecretary)
-                    || !Objects.equals(cui, lastSyncedCuisine)) {
+                    || !Objects.equals(cui, lastSyncedCuisine)
+                    || pts != lastSyncedCanteenPoints
+                    || cxp != lastSyncedCanteenXp) {
                 lastSyncedCooldownSec = cdSec;
                 lastSyncedAlive = alive;
                 lastSyncedNpcUuid = uuid;
                 lastSyncedSecretary = sec;
                 lastSyncedCuisine = cui;
+                lastSyncedCanteenPoints = pts;
+                lastSyncedCanteenXp = cxp;
                 dirty = true;
             }
         }
@@ -193,9 +242,6 @@ public abstract class AbstractHarborFacilityMenu extends AbstractContainerMenu {
                 return false;
             }
             boolean crossDim = player.level().dimension() != Level.OVERWORLD;
-            if (!AdmiraltyTerminalItem.hasBindingTo(player, admiraltyPos, crossDim)) {
-                return false;
-            }
             if (player instanceof ServerPlayer sp && CampaignSiteTracker.isTerminalJammed(sp)) {
                 if (!jamNoticeSent) {
                     jamNoticeSent = true;
@@ -206,16 +252,22 @@ public abstract class AbstractHarborFacilityMenu extends AbstractContainerMenu {
             }
             if (player.level() instanceof ServerLevel sl) {
                 return HarborRegistrySavedData.findRecord(sl, admiraltyPos)
-                        .map(rec -> facilityType.isPresentIn(rec.facilitiesMask()))
+                        .map(rec -> facilityType.isPresentIn(rec.facilitiesMask())
+                                && AdmiraltyTerminalItem.hasBindingToHarbor(player, rec.harborId(), crossDim))
                         .orElse(false);
             }
-            return true;
+            return AdmiraltyTerminalItem.hasBindingTo(player, admiraltyPos, crossDim);
         }
 
         // 本地模式：近距离直接面对目标锚点，或站在主世界提督府旁经中枢一站式跳转均可保持会话有效（ServerLevel 走 getChunkNow 绝不强载）。
         if (player.distanceToSqr(Vec3.atCenterOf(anchorPos)) <= 64.0D
                 && getLoadedBlockEntity(player.level(), anchorPos) instanceof AbstractPortNpcAnchorBlockEntity be
                 && be.facilityType() == facilityType) {
+            if (facilityType == HarborFacilityType.ADMIRALTY
+                    && player.level() instanceof ServerLevel sl
+                    && sl.dimension() == Level.OVERWORLD) {
+                return HarborRegistrySavedData.findRecord(sl, anchorPos).isPresent();
+            }
             return true;
         }
         if (admiraltyPos != null

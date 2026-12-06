@@ -1,6 +1,8 @@
 package com.lex0v0.piranport.network.payload;
 
 import com.lex0v0.piranport.PiranPort;
+import com.lex0v0.piranport.domain.npc.HarborInfrastructureMath;
+import com.lex0v0.piranport.rigging.npc.CanteenSlotSnapshot;
 import com.lex0v0.piranport.rigging.npc.HarborHubSnapshot;
 import com.lex0v0.piranport.rigging.npc.PlayerNpcLedgerData;
 import java.util.ArrayList;
@@ -51,21 +53,40 @@ public record PortNpcLedgerSyncPayload(PlayerNpcLedgerData.Snapshot snapshot) im
         buf.writeVarLong(s.catalogRevision());
         writeIntMap(buf, s.engineeringLevels());
         buf.writeResourceLocation(s.anchorProfileId());
-        buf.writeVarInt(s.canteenSupplyPoints());
-        buf.writeVarInt(s.canteenCuisineXp().size());
-        for (var e : s.canteenCuisineXp().entrySet()) {
-            buf.writeUtf(e.getKey(), 64);
-            buf.writeVarInt(e.getValue());
-        }
         HarborHubSnapshot hub = s.harbor();
         buf.writeBoolean(hub.hasAdmiralty());
+        buf.writeBoolean(hub.harborId() != null);
+        if (hub.harborId() != null) {
+            UUIDUtil.STREAM_CODEC.encode(buf, hub.harborId());
+        }
         buf.writeBlockPos(hub.admiraltyPos());
+        buf.writeBoolean(hub.isOwner());
+        buf.writeBoolean(hub.unowned());
+        buf.writeVarInt(hub.harborLevel());
+        buf.writeVarInt(hub.activeRadius());
+        buf.writeUtf(hub.customName(), 128);
         buf.writeVarInt(hub.facilitiesMask());
         buf.writeBoolean(hub.secretaryShipId() != null);
         if (hub.secretaryShipId() != null) {
             buf.writeResourceLocation(hub.secretaryShipId());
         }
         buf.writeUtf(hub.activeCuisineId(), 64);
+        buf.writeVarInt(hub.activeCanteenSupplyPoints());
+        buf.writeVarInt(hub.activeCanteenCuisineXp().size());
+        for (var e : hub.activeCanteenCuisineXp().entrySet()) {
+            buf.writeUtf(e.getKey(), 64);
+            buf.writeVarInt(e.getValue());
+        }
+        buf.writeBoolean(hub.activeCanteenLoaded());
+        buf.writeVarInt(hub.selectedCanteenIndex());
+        buf.writeVarInt(hub.canteens().size());
+        for (CanteenSlotSnapshot slot : hub.canteens()) {
+            CanteenSlotSnapshot.STREAM_CODEC.encode(buf, slot);
+        }
+        buf.writeVarInt(hub.boundContainerCount());
+        buf.writeVarInt(hub.activeExpeditionCount());
+        buf.writeVarLong(hub.totalExpeditionsCompleted());
+        buf.writeVarLong(hub.totalFuelRefinedMb());
         buf.writeBoolean(hub.remoteMode());
         buf.writeBoolean(s.abyssalCampaignRelayClaimed());
     }
@@ -92,26 +113,49 @@ public record PortNpcLedgerSyncPayload(PlayerNpcLedgerData.Snapshot snapshot) im
         long rev = buf.readVarLong();
         Map<ResourceLocation, Integer> engLevels = readIntMap(buf);
         ResourceLocation anchorProfileId = buf.readResourceLocation();
-        int supplyPoints = buf.readVarInt();
+
+        boolean hasAdm = buf.readBoolean();
+        UUID harborId = buf.readBoolean() ? UUIDUtil.STREAM_CODEC.decode(buf) : null;
+        BlockPos admPos = buf.readBlockPos();
+        boolean isOwner = buf.readBoolean();
+        boolean unowned = buf.readBoolean();
+        int harborLevel = buf.readVarInt();
+        int activeRadius = buf.readVarInt();
+        String customName = buf.readUtf(128);
+        int mask = buf.readVarInt();
+        ResourceLocation secShip = buf.readBoolean() ? buf.readResourceLocation() : null;
+        String activeCuisine = buf.readUtf(64);
+        int activeSupplyPoints = buf.readVarInt();
         int cuisineXpCount = readExactBoundedCount(buf, "canteen_cuisine_xp", MAX_STRING_SET);
         Map<String, Integer> cuisineXp = new LinkedHashMap<>(cuisineXpCount);
         for (int i = 0; i < cuisineXpCount; i++) {
             cuisineXp.put(buf.readUtf(64), buf.readVarInt());
         }
-        boolean hasAdm = buf.readBoolean();
-        BlockPos admPos = buf.readBlockPos();
-        int mask = buf.readVarInt();
-        ResourceLocation secShip = buf.readBoolean() ? buf.readResourceLocation() : null;
-        String activeCuisine = buf.readUtf(64);
+        boolean activeCanteenLoaded = buf.readBoolean();
+        int selectedCanteenIndex = buf.readVarInt();
+        int canteenCount = readExactBoundedCount(buf, "canteens", HarborInfrastructureMath.MAX_BOUND_CANTEENS);
+        List<CanteenSlotSnapshot> canteens = new ArrayList<>(canteenCount);
+        for (int i = 0; i < canteenCount; i++) {
+            canteens.add(CanteenSlotSnapshot.STREAM_CODEC.decode(buf));
+        }
+        int boundContainers = buf.readVarInt();
+        int activeExpeditions = buf.readVarInt();
+        long totalExpDone = buf.readVarLong();
+        long totalFuelRefined = buf.readVarLong();
         boolean remote = buf.readBoolean();
         boolean abyssalCampaignRelayClaimed = buf.readBoolean();
-        HarborHubSnapshot hub = new HarborHubSnapshot(hasAdm, admPos, mask, secShip, activeCuisine, remote);
+
+        HarborHubSnapshot hub = new HarborHubSnapshot(
+                hasAdm, harborId, admPos, isOwner, unowned, harborLevel, activeRadius, customName,
+                mask, secShip, activeCuisine, activeSupplyPoints, cuisineXp, activeCanteenLoaded,
+                selectedCanteenIndex, canteens, boundContainers, activeExpeditions,
+                totalExpDone, totalFuelRefined, remote);
         return new PortNpcLedgerSyncPayload(new PlayerNpcLedgerData.Snapshot(
                 starterGranted, lifetime, groups,
                 dailyIdx, dailyTrades, dailyComm,
                 weeklyIdx, weeklyTrades, weeklyComm,
                 totalComm, briefings, cdSec, npcAlive, npcUuid, rev, engLevels, anchorProfileId,
-                supplyPoints, cuisineXp, hub, abyssalCampaignRelayClaimed));
+                hub, abyssalCampaignRelayClaimed));
     }
 
     private static int readExactBoundedCount(FriendlyByteBuf buf, String field, int max) {

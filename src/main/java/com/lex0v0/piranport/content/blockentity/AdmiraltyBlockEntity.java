@@ -3,14 +3,21 @@ package com.lex0v0.piranport.content.blockentity;
 import com.lex0v0.piranport.content.entity.npc.AbstractPortNpcEntity;
 import com.lex0v0.piranport.content.entity.npc.PortSecretaryEntity;
 import com.lex0v0.piranport.content.harbor.HarborRegistrySavedData;
+import com.lex0v0.piranport.content.item.harbor.AdmiraltyStorageData;
 import com.lex0v0.piranport.domain.npc.HarborFacilityType;
+import com.lex0v0.piranport.domain.npc.HarborInfrastructureMath;
 import com.lex0v0.piranport.domain.npc.NpcCatalog;
 import com.lex0v0.piranport.domain.ship.ShipDefinition;
 import com.lex0v0.piranport.domain.ship.ShipDefinitions;
 import com.lex0v0.piranport.registry.ModBlockEntities;
+import com.lex0v0.piranport.registry.ModDataComponents;
 import com.lex0v0.piranport.registry.ModEntityTypes;
+import java.util.Optional;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.component.DataComponentMap;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
@@ -21,8 +28,11 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
-// 提督府方块实体：仅轻量持久化秘书舰 shipId 与自定义港区名，不扣留任何玩家核心；本地打开时自愈重扫 ±12 格设施。
+// 提督府方块实体：镜像持久化 harborId/基建等级/有效半径/秘书舰投影/港区名供拆除打包；严禁自动复活已注销惰性旧港。
 public final class AdmiraltyBlockEntity extends AbstractPortNpcAnchorBlockEntity {
+    private @Nullable UUID harborId;
+    private int harborLevel = HarborInfrastructureMath.MIN_LEVEL;
+    private int activeRadius = HarborInfrastructureMath.DEFAULT_RADIUS;
     private @Nullable ResourceLocation secretaryShipId;
     private String customName = "";
 
@@ -45,12 +55,20 @@ public final class AdmiraltyBlockEntity extends AbstractPortNpcAnchorBlockEntity
         return secretaryShipId != null;
     }
 
-    public @Nullable ResourceLocation secretaryShipId() {
-        return secretaryShipId;
-    }
+    public @Nullable UUID harborId() { return harborId; }
+    public int harborLevel() { return harborLevel; }
+    public int activeRadius() { return activeRadius; }
+    public @Nullable ResourceLocation secretaryShipId() { return secretaryShipId; }
+    public String customName() { return customName; }
 
-    public String customName() {
-        return customName;
+    public void applyStateFromRecord(HarborRegistrySavedData.HarborRecord rec) {
+        if (rec == null) return;
+        this.harborId = rec.harborId();
+        this.harborLevel = rec.harborLevel();
+        this.activeRadius = rec.activeRadius();
+        this.secretaryShipId = rec.secretaryShipId();
+        this.customName = rec.customName();
+        setChanged();
     }
 
     @Override
@@ -85,16 +103,32 @@ public final class AdmiraltyBlockEntity extends AbstractPortNpcAnchorBlockEntity
         return npc instanceof PortSecretaryEntity sec ? sec : null;
     }
 
-    // 任命秘书舰身份投影（不扣留核心，仅复制 shipId，实时刷新实体与主世界注册表）。
+    @Override
+    public void openPortMenu(ServerPlayer player) {
+        if (level instanceof ServerLevel sl && sl.dimension() == Level.OVERWORLD
+                && HarborRegistrySavedData.findRecord(sl, worldPosition).isEmpty()) {
+            player.displayClientMessage(Component.translatable("message.piranport.admiralty.inert"), true);
+            return;
+        }
+        super.openPortMenu(player);
+    }
+
+    // 任命秘书舰身份投影（不扣留核心；仅在提督府在册时更新主世界注册表，严禁复活已注销旧港）。
     public boolean appointSecretary(ServerLevel sl, ResourceLocation shipId, @Nullable ServerPlayer actor) {
         if (sl == null || shipId == null) return false;
+        if (sl.dimension() == Level.OVERWORLD && HarborRegistrySavedData.findRecord(sl, worldPosition).isEmpty()) {
+            if (actor != null) {
+                actor.displayClientMessage(Component.translatable("message.piranport.admiralty.inert"), true);
+            }
+            return false;
+        }
         ShipDefinition def = ShipDefinitions.byId(shipId);
         if (def == null) return false;
         this.secretaryShipId = def.id();
         setChanged();
         if (sl.dimension() == Level.OVERWORLD) {
-            HarborRegistrySavedData.get(sl).registerOrRefreshLoaded(
-                    sl, worldPosition, this.secretaryShipId, customName, worldPosition, HarborFacilityType.ADMIRALTY, null);
+            HarborRegistrySavedData.get(sl).refreshExistingLoaded(
+                    sl, worldPosition, this.secretaryShipId, true, null, false);
         }
         PortSecretaryEntity existing = getManagedNpc();
         if (existing != null) {
@@ -124,16 +158,58 @@ public final class AdmiraltyBlockEntity extends AbstractPortNpcAnchorBlockEntity
     }
 
     @Override
+    public void onLoad() {
+        super.onLoad();
+        if (level instanceof ServerLevel sl && sl.dimension() == Level.OVERWORLD) {
+            HarborRegistrySavedData.findRecord(sl, worldPosition)
+                    .ifPresent(this::applyStateFromRecord);
+        }
+    }
+
+    @Override
     protected void beforeLocalOpen(ServerLevel sl) {
         if (sl.dimension() == Level.OVERWORLD) {
-            HarborRegistrySavedData.get(sl).registerOrRefreshLoaded(
-                    sl, worldPosition, secretaryShipId, customName, worldPosition, HarborFacilityType.ADMIRALTY, null);
+            HarborRegistrySavedData.get(sl)
+                    .refreshExistingLoaded(sl, worldPosition, null, false, null, false)
+                    .ifPresent(this::applyStateFromRecord);
         }
+    }
+
+    @Override
+    protected void collectImplicitComponents(DataComponentMap.Builder components) {
+        super.collectImplicitComponents(components);
+        if (harborId != null) {
+            components.set(ModDataComponents.ADMIRALTY_STORAGE.get(), new AdmiraltyStorageData(
+                    harborId, harborLevel, activeRadius, Optional.ofNullable(secretaryShipId)));
+        }
+        // 打包态名称仅以 DataComponents.CUSTOM_NAME 为唯一真源（空串不写，铁砧清空即可恢复默认）。
+        if (!customName.isEmpty()) {
+            components.set(DataComponents.CUSTOM_NAME, Component.literal(customName));
+        }
+    }
+
+    @Override
+    protected void applyImplicitComponents(DataComponentInput componentInput) {
+        super.applyImplicitComponents(componentInput);
+        AdmiraltyStorageData storage = componentInput.get(ModDataComponents.ADMIRALTY_STORAGE.get());
+        if (storage != null) {
+            this.harborId = storage.harborId();
+            this.harborLevel = HarborInfrastructureMath.clampLevel(storage.harborLevel());
+            this.activeRadius = HarborInfrastructureMath.clampActiveRadius(this.harborLevel, storage.activeRadius());
+            this.secretaryShipId = storage.secretaryShipId().orElse(null);
+        }
+        Component nameComp = componentInput.get(DataComponents.CUSTOM_NAME);
+        this.customName = nameComp == null ? "" : HarborInfrastructureMath.sanitizeHarborName(nameComp.getString());
     }
 
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
+        if (harborId != null) {
+            tag.putUUID("HarborId", harborId);
+        }
+        tag.putInt("HarborLevel", harborLevel);
+        tag.putInt("ActiveRadius", activeRadius);
         if (secretaryShipId != null) {
             tag.putString("SecretaryShipId", secretaryShipId.toString());
         }
@@ -145,8 +221,13 @@ public final class AdmiraltyBlockEntity extends AbstractPortNpcAnchorBlockEntity
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
+        harborId = tag.hasUUID("HarborId") ? tag.getUUID("HarborId") : null;
+        harborLevel = HarborInfrastructureMath.clampLevel(tag.getInt("HarborLevel"));
+        activeRadius = tag.contains("ActiveRadius", Tag.TAG_INT)
+                ? HarborInfrastructureMath.clampActiveRadius(harborLevel, tag.getInt("ActiveRadius"))
+                : HarborInfrastructureMath.DEFAULT_RADIUS;
         secretaryShipId = tag.contains("SecretaryShipId", Tag.TAG_STRING)
                 ? ResourceLocation.tryParse(tag.getString("SecretaryShipId")) : null;
-        customName = tag.getString("CustomName");
+        customName = HarborInfrastructureMath.sanitizeHarborName(tag.getString("CustomName"));
     }
 }

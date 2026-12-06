@@ -82,6 +82,18 @@ public final class ModDataComponents {
                     .networkSynchronized(com.lex0v0.piranport.content.item.harbor.AdmiraltyLink.STREAM_CODEC)
                     .build());
 
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<com.lex0v0.piranport.content.item.harbor.AdmiraltyStorageData>> ADMIRALTY_STORAGE =
+            DATA_COMPONENTS.register("admiralty_storage", () -> DataComponentType.<com.lex0v0.piranport.content.item.harbor.AdmiraltyStorageData>builder()
+                    .persistent(com.lex0v0.piranport.content.item.harbor.AdmiraltyStorageData.CODEC)
+                    .networkSynchronized(com.lex0v0.piranport.content.item.harbor.AdmiraltyStorageData.STREAM_CODEC)
+                    .build());
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<com.lex0v0.piranport.content.item.harbor.CanteenStorageData>> CANTEEN_STORAGE =
+            DATA_COMPONENTS.register("canteen_storage", () -> DataComponentType.<com.lex0v0.piranport.content.item.harbor.CanteenStorageData>builder()
+                    .persistent(com.lex0v0.piranport.content.item.harbor.CanteenStorageData.CODEC)
+                    .networkSynchronized(com.lex0v0.piranport.content.item.harbor.CanteenStorageData.STREAM_CODEC)
+                    .build());
+
     // 与 ADMIRALTY_LINK 解耦的跨维中继标记，升级或改绑提督府后永久保留。
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Boolean>> TERMINAL_CROSS_DIMENSIONAL =
             DATA_COMPONENTS.register("terminal_cross_dimensional", () -> DataComponentType.<Boolean>builder()

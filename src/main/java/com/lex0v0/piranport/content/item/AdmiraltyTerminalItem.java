@@ -8,7 +8,10 @@ import com.lex0v0.piranport.content.item.harbor.AdmiraltyLink;
 import com.lex0v0.piranport.domain.npc.HarborFacilityType;
 import com.lex0v0.piranport.registry.ModAttachments;
 import com.lex0v0.piranport.registry.ModDataComponents;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -25,8 +28,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
+import org.jetbrains.annotations.Nullable;
 
-// 提督终端：潜行右键主世界提督府绑定；主世界非射控态右键零区块强载远程访问已登记港区设施，跨维度提示信号中断。
+// 提督终端：以持久 harborId 为主键绑定主世界在册提督府（严禁复活已注销惰性旧港）；迁港后自动续连并刷新缓存坐标与名称。
 public final class AdmiraltyTerminalItem extends Item {
     public AdmiraltyTerminalItem(Properties properties) {
         super(properties);
@@ -36,19 +40,37 @@ public final class AdmiraltyTerminalItem extends Item {
         return stack != null && Boolean.TRUE.equals(stack.get(ModDataComponents.TERMINAL_CROSS_DIMENSIONAL.get()));
     }
 
-    public static boolean hasBindingTo(Player player, BlockPos admiraltyPos) {
-        return hasBindingTo(player, admiraltyPos, false);
+    // 仅扫描主背包与副手（绝不递归潜影盒/舰仓），供雷达海图收集玩家可见的已绑定母港。
+    public static Set<UUID> collectLinkedHarborIds(Player player) {
+        if (player == null) return Set.of();
+        Set<UUID> ids = new LinkedHashSet<>();
+        var inv = player.getInventory();
+        for (ItemStack stack : inv.items) {
+            addLinkIfPresent(stack, ids);
+        }
+        for (ItemStack stack : inv.offhand) {
+            addLinkIfPresent(stack, ids);
+        }
+        return ids;
     }
 
-    // 跨维场景下强制校验「同一把」终端同时满足目标绑定与跨维组件，杜绝普通终端借壳过检。
-    public static boolean hasBindingTo(Player player, BlockPos admiraltyPos, boolean requireCrossDimensional) {
-        if (player == null || admiraltyPos == null) return false;
+    private static void addLinkIfPresent(ItemStack stack, Set<UUID> ids) {
+        if (stack.getItem() instanceof AdmiraltyTerminalItem) {
+            AdmiraltyLink link = stack.get(ModDataComponents.ADMIRALTY_LINK.get());
+            if (link != null && link.dimension().equals(Level.OVERWORLD)) {
+                ids.add(link.harborId());
+            }
+        }
+    }
+
+    public static boolean hasBindingToHarbor(Player player, @Nullable UUID harborId, boolean requireCrossDimensional) {
+        if (player == null || harborId == null) return false;
         var inv = player.getInventory();
         for (int i = 0; i < inv.getContainerSize(); i++) {
             ItemStack stack = inv.getItem(i);
             if (stack.getItem() instanceof AdmiraltyTerminalItem) {
                 AdmiraltyLink link = stack.get(ModDataComponents.ADMIRALTY_LINK.get());
-                if (link != null && link.dimension().equals(Level.OVERWORLD) && link.pos().equals(admiraltyPos)) {
+                if (link != null && link.dimension().equals(Level.OVERWORLD) && link.harborId().equals(harborId)) {
                     if (!requireCrossDimensional || isCrossDimensional(stack)) {
                         return true;
                     }
@@ -56,6 +78,33 @@ public final class AdmiraltyTerminalItem extends Item {
             }
         }
         return false;
+    }
+
+    public static boolean hasBindingTo(Player player, BlockPos admiraltyPos, boolean requireCrossDimensional) {
+        if (player == null || admiraltyPos == null) return false;
+        if (player.level() instanceof ServerLevel sl) {
+            var rec = HarborRegistrySavedData.findRecord(sl, admiraltyPos).orElse(null);
+            if (rec != null) {
+                return hasBindingToHarbor(player, rec.harborId(), requireCrossDimensional);
+            }
+        }
+        var inv = player.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            ItemStack stack = inv.getItem(i);
+            if (stack.getItem() instanceof AdmiraltyTerminalItem) {
+                AdmiraltyLink link = stack.get(ModDataComponents.ADMIRALTY_LINK.get());
+                if (link != null && link.dimension().equals(Level.OVERWORLD) && link.lastKnownPos().equals(admiraltyPos)) {
+                    if (!requireCrossDimensional || isCrossDimensional(stack)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    public static boolean hasBindingTo(Player player, BlockPos admiraltyPos) {
+        return hasBindingTo(player, admiraltyPos, false);
     }
 
     @Override
@@ -78,12 +127,16 @@ public final class AdmiraltyTerminalItem extends Item {
             return InteractionResult.FAIL;
         }
         if (!level.isClientSide && level instanceof ServerLevel sl) {
-            ItemStack stack = context.getItemInHand();
-            stack.set(ModDataComponents.ADMIRALTY_LINK.get(), new AdmiraltyLink(Level.OVERWORLD, pos.immutable()));
-            // 确保该提督府已在主世界注册表登记
-            if (HarborRegistrySavedData.findRecord(sl, pos).isEmpty()) {
-                HarborRegistrySavedData.get(sl).registerOrRefreshLoaded(sl, pos, null, "", pos, HarborFacilityType.ADMIRALTY, null);
+            // 严禁为已注销的惰性旧港自动补登记复活！
+            var recOpt = HarborRegistrySavedData.findRecord(sl, pos);
+            if (recOpt.isEmpty()) {
+                player.displayClientMessage(Component.translatable("message.piranport.admiralty.inert"), true);
+                return InteractionResult.FAIL;
             }
+            var rec = recOpt.get();
+            ItemStack stack = context.getItemInHand();
+            stack.set(ModDataComponents.ADMIRALTY_LINK.get(),
+                    new AdmiraltyLink(Level.OVERWORLD, rec.harborId(), rec.admiraltyPos(), rec.customName()));
             sl.playSound(null, pos, SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.55F, 1.35F);
             player.displayClientMessage(Component.translatable(
                     "message.piranport.admiralty_terminal.bound", pos.getX(), pos.getY(), pos.getZ()), true);
@@ -98,7 +151,6 @@ public final class AdmiraltyTerminalItem extends Item {
         if (player.isSpectator()) {
             return InteractionResultHolder.pass(stack);
         }
-        // 射控态右键维持光学放大优先级，不误弹终端。
         if (!level.isClientSide && player.getData(ModAttachments.PLAYER_RIGGING).fireControlActive()) {
             return InteractionResultHolder.pass(stack);
         }
@@ -122,12 +174,18 @@ public final class AdmiraltyTerminalItem extends Item {
                         .withStyle(ChatFormatting.RED), true);
                 return InteractionResultHolder.fail(stack);
             }
-            // 严守零区块强载：仅查主世界 SavedData 注册表，绝不调用 sl.getBlockEntity(link.pos())。
-            if (HarborRegistrySavedData.findRecord(sl, link.pos()).isEmpty()) {
+            // 按 harborId 解析当前在册坐标（零区块强载，搬迁自动续连且旧址新港绝不串连）。
+            var recOpt = HarborRegistrySavedData.findByHarborId(sl, link.harborId());
+            if (recOpt.isEmpty()) {
                 sp.displayClientMessage(Component.translatable("message.piranport.admiralty_terminal.offline"), true);
                 return InteractionResultHolder.fail(stack);
             }
-            HarborFacilityOpener.openFacility(sp, HarborFacilityType.ADMIRALTY, link.pos(), link.pos(), true);
+            var rec = recOpt.get();
+            AdmiraltyLink refreshed = link.withRefreshed(rec.admiraltyPos(), rec.customName());
+            if (refreshed != link) {
+                stack.set(ModDataComponents.ADMIRALTY_LINK.get(), refreshed);
+            }
+            HarborFacilityOpener.openFacility(sp, HarborFacilityType.ADMIRALTY, rec.admiraltyPos(), rec.admiraltyPos(), true);
             return InteractionResultHolder.consume(stack);
         }
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
@@ -141,9 +199,14 @@ public final class AdmiraltyTerminalItem extends Item {
         }
         AdmiraltyLink link = stack.get(ModDataComponents.ADMIRALTY_LINK.get());
         if (link != null) {
-            BlockPos pos = link.pos();
-            tooltip.add(Component.translatable("tooltip.piranport.admiralty_terminal.bound",
-                    pos.getX(), pos.getY(), pos.getZ()).withStyle(ChatFormatting.AQUA));
+            BlockPos pos = link.lastKnownPos();
+            if (!link.cachedName().isEmpty()) {
+                tooltip.add(Component.translatable("tooltip.piranport.admiralty_terminal.bound_named",
+                        link.cachedName(), pos.getX(), pos.getY(), pos.getZ()).withStyle(ChatFormatting.AQUA));
+            } else {
+                tooltip.add(Component.translatable("tooltip.piranport.admiralty_terminal.bound",
+                        pos.getX(), pos.getY(), pos.getZ()).withStyle(ChatFormatting.AQUA));
+            }
             tooltip.add(Component.translatable("tooltip.piranport.admiralty_terminal.use_hint").withStyle(ChatFormatting.GRAY));
         } else {
             tooltip.add(Component.translatable("tooltip.piranport.admiralty_terminal.unbound").withStyle(ChatFormatting.YELLOW));

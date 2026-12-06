@@ -1,12 +1,21 @@
 package com.lex0v0.piranport.content.block;
 
 import com.lex0v0.piranport.content.blockentity.AdmiraltyBlockEntity;
+import com.lex0v0.piranport.content.harbor.HarborRegistrySavedData;
+import com.lex0v0.piranport.content.item.harbor.AdmiraltyStorageData;
 import com.lex0v0.piranport.domain.npc.HarborFacilityType;
+import com.lex0v0.piranport.domain.npc.HarborInfrastructureMath;
 import com.lex0v0.piranport.registry.ModBlockEntities;
+import com.lex0v0.piranport.registry.ModDataComponents;
 import com.mojang.serialization.MapCodec;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.neoforge.common.util.FakePlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -128,6 +137,20 @@ public final class AdmiraltyBlock extends AbstractPortNpcAnchorBlock {
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
         if (state.getValue(HALF) == DoubleBlockHalf.LOWER) {
             level.setBlock(pos.above(), state.setValue(HALF, DoubleBlockHalf.UPPER), Block.UPDATE_ALL);
+            if (!level.isClientSide && level instanceof ServerLevel sl && sl.dimension() == Level.OVERWORLD
+                    && placer instanceof ServerPlayer sp && !(sp instanceof FakePlayer)) {
+                AdmiraltyStorageData storage = stack.get(ModDataComponents.ADMIRALTY_STORAGE.get());
+                Component nameComp = stack.get(DataComponents.CUSTOM_NAME);
+                String customName = nameComp == null ? "" : HarborInfrastructureMath.sanitizeHarborName(nameComp.getString());
+                var res = HarborRegistrySavedData.get(sl).registerFromPlayerPlacement(
+                        sl, pos, sp.getUUID(), storage, customName);
+                if (sl.getBlockEntity(pos) instanceof AdmiraltyBlockEntity admBe) {
+                    admBe.applyStateFromRecord(res.record());
+                }
+                if (res.regeneratedDuplicateId()) {
+                    sp.displayClientMessage(Component.translatable("message.piranport.admiralty.duplicate_id_regenerated"), true);
+                }
+            }
         }
     }
 

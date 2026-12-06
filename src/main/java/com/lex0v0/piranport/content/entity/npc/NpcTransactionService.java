@@ -5,6 +5,7 @@ import com.lex0v0.piranport.content.blockentity.AbstractPortNpcAnchorBlockEntity
 import com.lex0v0.piranport.content.blockentity.AdmiraltyBlockEntity;
 import com.lex0v0.piranport.content.blockentity.HarborCanteenBlockEntity;
 import com.lex0v0.piranport.content.harbor.HarborFacilityOpener;
+import com.lex0v0.piranport.content.harbor.HarborLogisticsSavedData;
 import com.lex0v0.piranport.content.harbor.HarborRegistrySavedData;
 import com.lex0v0.piranport.content.item.AmmunitionItem;
 import com.lex0v0.piranport.content.item.blueprint.BlueprintFamily;
@@ -22,6 +23,7 @@ import com.lex0v0.piranport.domain.npc.CanteenMath;
 import com.lex0v0.piranport.domain.npc.EngineeringNodeDefinition;
 import com.lex0v0.piranport.domain.npc.EngineeringTechMath;
 import com.lex0v0.piranport.domain.npc.HarborFacilityType;
+import com.lex0v0.piranport.domain.npc.HarborInfrastructureMath;
 import com.lex0v0.piranport.domain.npc.NpcBriefingDefinition;
 import com.lex0v0.piranport.domain.npc.NpcCatalog;
 import com.lex0v0.piranport.domain.npc.NpcCommissionDefinition;
@@ -32,6 +34,7 @@ import com.lex0v0.piranport.domain.rigging.CoreTacticMath;
 import com.lex0v0.piranport.domain.rigging.ExperienceMath;
 import com.lex0v0.piranport.domain.ship.ShipDefinitions;
 import com.lex0v0.piranport.network.NpcNetworking;
+import com.lex0v0.piranport.network.payload.OpenHarborDeregisterConfirmPayload;
 import com.lex0v0.piranport.network.payload.PortNpcActionPayload;
 import com.lex0v0.piranport.registry.ModAttachments;
 import com.lex0v0.piranport.registry.ModItems;
@@ -45,6 +48,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -94,9 +98,26 @@ public final class NpcTransactionService {
             }
         }
 
-        // 跨设施切换（从提督府跳转任意已建成设施，或从附属设施返回提督府）不受本地驻员死亡冷却阻断。
+        // 跨设施切换、餐厅槽位切换与港区注销请求不受本地驻员死亡冷却阻断。
         if (payload.action() == PortNpcActionPayload.ActionType.SWITCH_FACILITY) {
             return executeSwitchFacility(player, sl, menu, payload.entryId());
+        }
+        if (payload.action() == PortNpcActionPayload.ActionType.SELECT_CANTEEN_SLOT) {
+            if (menu.facilityType() != HarborFacilityType.CANTEEN) return false;
+            int idx = payload.amount() - 1;
+            BlockPos pinned = null;
+            if (menu.admiraltyPos() != null) {
+                var recOpt = HarborRegistrySavedData.findRecord(sl, menu.admiraltyPos());
+                if (recOpt.isPresent() && idx >= 0 && idx < recOpt.get().canteens().size()) {
+                    pinned = recOpt.get().canteens().get(idx).pos();
+                }
+            }
+            menu.setSelectedCanteen(idx, pinned);
+            NpcNetworking.syncLedgerTo(player, localAnchor);
+            return true;
+        }
+        if (payload.action() == PortNpcActionPayload.ActionType.DEREGISTER_HARBOR) {
+            return executeRequestDeregisterHarbor(player, sl, menu);
         }
 
         if (payload.action() == PortNpcActionPayload.ActionType.SUMMON_NPC) {
@@ -131,9 +152,13 @@ public final class NpcTransactionService {
             case CLEAR_SECRETARY -> executeClearSecretary(player, sl, menu, localAnchor);
             case SELECT_CUISINE -> executeSelectCuisine(player, sl, menu, localAnchor, payload.entryId());
             case CANTEEN_DEPOSIT_INGREDIENT -> menu.facilityType() == HarborFacilityType.CANTEEN
-                    && executeCanteenDeposit(player, ledger, payload.entryId(), payload.amount());
+                    && executeCanteenDeposit(player, sl, menu, localAnchor, payload.entryId(), payload.amount());
             case CANTEEN_ORDER_DISH -> menu.facilityType() == HarborFacilityType.CANTEEN
-                    && executeCanteenOrder(player, ledger, payload.entryId(), payload.amount());
+                    && executeCanteenOrder(player, sl, menu, localAnchor, payload.entryId(), payload.amount());
+            case UPGRADE_HARBOR -> menu.facilityType() == HarborFacilityType.ADMIRALTY
+                    && executeUpgradeHarbor(player, sl, menu, localAnchor);
+            case ADJUST_HARBOR_RADIUS -> menu.facilityType() == HarborFacilityType.ADMIRALTY
+                    && executeAdjustHarborRadius(player, sl, menu, localAnchor, payload.amount());
             case ACADEMY_START_TRAINING -> menu.facilityType() == HarborFacilityType.ACADEMY
                     && executeAcademyStartTraining(player, payload.entryId());
             case ACADEMY_XP_BOOST -> menu.facilityType() == HarborFacilityType.ACADEMY
@@ -252,6 +277,210 @@ public final class NpcTransactionService {
         return true;
     }
 
+    private static boolean executeUpgradeHarbor(
+            ServerPlayer player, ServerLevel sl, AbstractHarborFacilityMenu menu,
+            @Nullable AbstractPortNpcAnchorBlockEntity localAnchor) {
+        if (menu.remoteMode() || !(localAnchor instanceof AdmiraltyBlockEntity admBe)
+                || sl.dimension() != net.minecraft.world.level.Level.OVERWORLD) {
+            player.displayClientMessage(Component.translatable("message.piranport.admiralty.local_only"), true);
+            return false;
+        }
+        HarborRegistrySavedData reg = HarborRegistrySavedData.get(sl);
+        var recOpt = HarborRegistrySavedData.findRecord(sl, admBe.getBlockPos());
+        if (recOpt.isEmpty()) {
+            player.displayClientMessage(Component.translatable("message.piranport.admiralty.inert"), true);
+            return false;
+        }
+        var rec = recOpt.get();
+        if (rec.harborLevel() >= HarborInfrastructureMath.MAX_LEVEL) {
+            player.displayClientMessage(Component.translatable("message.piranport.admiralty.upgrade_maxed"), true);
+            return false;
+        }
+        List<HarborInfrastructureMath.UpgradeCostItem> costs =
+                HarborInfrastructureMath.upgradeCostsForNextLevel(rec.harborLevel());
+        if (!player.isCreative()) {
+            Map<Item, Integer> aggregated = new LinkedHashMap<>();
+            for (var c : costs) {
+                Item item = BuiltInRegistries.ITEM.getOptional(c.itemId()).orElse(Items.AIR);
+                if (item == Items.AIR || c.count() <= 0) return false;
+                aggregated.merge(item, c.count(), Integer::sum);
+            }
+            for (var e : aggregated.entrySet()) {
+                if (InventoryUtil.countMatching(player.getInventory(), s -> s.is(e.getKey())) < e.getValue()) {
+                    player.displayClientMessage(Component.translatable("message.piranport.admiralty.upgrade_insufficient"), true);
+                    return false;
+                }
+            }
+            for (var e : aggregated.entrySet()) {
+                if (!InventoryUtil.consumeMatching(player.getInventory(), s -> s.is(e.getKey()), e.getValue())) {
+                    return false;
+                }
+            }
+        }
+        var updatedOpt = reg.upgradeHarborLevel(sl, admBe.getBlockPos());
+        if (updatedOpt.isEmpty()) return false;
+        var updated = updatedOpt.get();
+        admBe.applyStateFromRecord(updated);
+        sl.playSound(null, admBe.getBlockPos(), SoundEvents.PLAYER_LEVELUP, SoundSource.BLOCKS, 0.7F, 1.15F);
+        player.displayClientMessage(Component.translatable(
+                "message.piranport.admiralty.upgraded",
+                updated.harborLevel(),
+                Component.translatable("gui.piranport.admiralty.tier." + updated.harborLevel()),
+                updated.maxRadius(),
+                updated.maxBoundContainers(),
+                updated.maxActiveExpeditions()), true);
+        return true;
+    }
+
+    private static boolean executeAdjustHarborRadius(
+            ServerPlayer player, ServerLevel sl, AbstractHarborFacilityMenu menu,
+            @Nullable AbstractPortNpcAnchorBlockEntity localAnchor, int requestedRadius) {
+        if (menu.remoteMode() || !(localAnchor instanceof AdmiraltyBlockEntity admBe)
+                || sl.dimension() != net.minecraft.world.level.Level.OVERWORLD) {
+            player.displayClientMessage(Component.translatable("message.piranport.admiralty.local_only"), true);
+            return false;
+        }
+        var updatedOpt = HarborRegistrySavedData.get(sl).setActiveRadius(sl, admBe.getBlockPos(), requestedRadius);
+        if (updatedOpt.isEmpty()) {
+            player.displayClientMessage(Component.translatable("message.piranport.admiralty.inert"), true);
+            return false;
+        }
+        var updated = updatedOpt.get();
+        admBe.applyStateFromRecord(updated);
+        player.displayClientMessage(Component.translatable(
+                "message.piranport.admiralty.radius_changed", updated.activeRadius()), true);
+        return true;
+    }
+
+    private static boolean executeRequestDeregisterHarbor(
+            ServerPlayer player, ServerLevel sl, AbstractHarborFacilityMenu menu) {
+        if (menu.facilityType() != HarborFacilityType.ADMIRALTY) return false;
+        if (!menu.remoteMode() && sl.dimension() != net.minecraft.world.level.Level.OVERWORLD) {
+            return false;
+        }
+        BlockPos admPos = menu.admiraltyPos() != null ? menu.admiraltyPos() : menu.anchorPos();
+        var recOpt = HarborRegistrySavedData.findRecord(sl, admPos);
+        if (recOpt.isEmpty()) {
+            player.displayClientMessage(Component.translatable("message.piranport.admiralty.inert"), true);
+            return false;
+        }
+        var rec = recOpt.get();
+        if (rec.ownerUuid() == null || !rec.ownerUuid().equals(player.getUUID())) {
+            player.displayClientMessage(Component.translatable("message.piranport.admiralty.deregister_forbidden"), true);
+            return false;
+        }
+        int owned = HarborRegistrySavedData.get(sl).ownedCount(player.getUUID());
+        int max = Config.MAX_ADMIRALTIES_PER_PLAYER.get();
+        int bound = HarborLogisticsSavedData.get(sl).nodes(rec.harborId()).size();
+        NpcNetworking.sendDeregisterPrompt(player, new OpenHarborDeregisterConfirmPayload(
+                rec.harborId(), rec.customName(), owned, max, bound, true));
+        return true;
+    }
+
+    public static boolean handleDeregisterHarbor(ServerPlayer player, @Nullable UUID harborId) {
+        if (player == null || harborId == null || player.isSpectator()
+                || !(player.level() instanceof ServerLevel sl)) {
+            return false;
+        }
+        ServerLevel overworld = sl.getServer().overworld();
+        HarborRegistrySavedData reg = HarborRegistrySavedData.get(overworld);
+        var recOpt = HarborRegistrySavedData.findByHarborId(overworld, harborId);
+        if (recOpt.isEmpty()) {
+            return false;
+        }
+        var rec = recOpt.get();
+        if (rec.ownerUuid() == null || !rec.ownerUuid().equals(player.getUUID())) {
+            player.displayClientMessage(Component.translatable("message.piranport.admiralty.deregister_forbidden"), true);
+            return false;
+        }
+        HarborRegistrySavedData.HarborRecord removed = reg.deregisterHarbor(overworld, harborId);
+        if (removed == null) return false;
+        String displayName = removed.customName().isEmpty()
+                ? Component.translatable("gui.piranport.admiralty.default_name").getString()
+                : removed.customName();
+        player.displayClientMessage(Component.translatable("message.piranport.admiralty.deregistered", displayName), true);
+        if (player.containerMenu instanceof AbstractHarborFacilityMenu hm
+                && removed.admiraltyPos().equals(hm.admiraltyPos() != null ? hm.admiraltyPos() : hm.anchorPos())) {
+            player.closeContainer();
+        }
+        return true;
+    }
+
+    public static boolean handleRenameHarbor(ServerPlayer player, int containerId, String rawName) {
+        if (player == null || player.isSpectator()
+                || !(player.level() instanceof ServerLevel sl)
+                || !(player.containerMenu instanceof AbstractHarborFacilityMenu menu)
+                || menu.containerId != containerId
+                || menu.facilityType() != HarborFacilityType.ADMIRALTY
+                || !menu.stillValid(player)) {
+            return false;
+        }
+        if (!menu.remoteMode() && sl.dimension() != net.minecraft.world.level.Level.OVERWORLD) {
+            return false;
+        }
+        BlockPos admPos = menu.admiraltyPos() != null ? menu.admiraltyPos() : menu.anchorPos();
+        ServerLevel overworld = sl.getServer().overworld();
+        var updatedOpt = HarborRegistrySavedData.get(overworld).renameHarbor(admPos, rawName);
+        if (updatedOpt.isEmpty()) {
+            player.displayClientMessage(Component.translatable("message.piranport.admiralty.inert"), true);
+            return false;
+        }
+        var updated = updatedOpt.get();
+        var chunk = overworld.getChunkSource().getChunkNow(admPos.getX() >> 4, admPos.getZ() >> 4);
+        AdmiraltyBlockEntity loadedAdm = null;
+        if (chunk != null && chunk.getBlockEntity(admPos) instanceof AdmiraltyBlockEntity admBe) {
+            admBe.applyStateFromRecord(updated);
+            loadedAdm = admBe;
+        }
+        if (updated.customName().isEmpty()) {
+            player.displayClientMessage(Component.translatable("message.piranport.admiralty.renamed_default"), true);
+        } else {
+            player.displayClientMessage(Component.translatable("message.piranport.admiralty.renamed", updated.customName()), true);
+        }
+        NpcNetworking.syncLedgerTo(player, menu.remoteMode() ? null : loadedAdm);
+        return true;
+    }
+
+    private static @Nullable HarborCanteenBlockEntity resolveTargetCanteen(
+            ServerLevel sl, AbstractHarborFacilityMenu menu,
+            @Nullable AbstractPortNpcAnchorBlockEntity localAnchor) {
+        if (!menu.remoteMode() && localAnchor instanceof HarborCanteenBlockEntity cBe) {
+            return cBe;
+        }
+        BlockPos admPos = menu.admiraltyPos();
+        if (admPos == null) return null;
+        var recOpt = HarborRegistrySavedData.findRecord(sl, admPos);
+        if (recOpt.isEmpty() || recOpt.get().canteens().isEmpty()) return null;
+        var rec = recOpt.get();
+        var slots = rec.canteens();
+        BlockPos pinned = menu.selectedCanteenPos();
+        BlockPos cPos = null;
+        if (pinned != null) {
+            for (var s : slots) {
+                if (s.pos().equals(pinned)) {
+                    cPos = pinned;
+                    break;
+                }
+            }
+            if (cPos == null) return null; // 原选中餐厅已被拆除或移出绑定，绝不静默漂移到其他餐厅。
+        } else {
+            int idx = Math.clamp(menu.selectedCanteenIndex(), 0, slots.size() - 1);
+            cPos = slots.get(idx).pos();
+            menu.setSelectedCanteen(idx, cPos);
+        }
+        if (!NpcLedgerMath.isWithinHarborBounds(
+                rec.admiraltyPos().getX(), rec.admiraltyPos().getY(), rec.admiraltyPos().getZ(),
+                cPos.getX(), cPos.getY(), cPos.getZ(), rec.activeRadius())) {
+            return null;
+        }
+        ServerLevel overworld = sl.getServer().overworld();
+        var chunk = overworld.getChunkSource().getChunkNow(cPos.getX() >> 4, cPos.getZ() >> 4);
+        if (chunk != null && chunk.getBlockEntity(cPos) instanceof HarborCanteenBlockEntity cBe) {
+            return cBe;
+        }
+        return null;
+    }
+
     private static boolean executeSelectCuisine(
             ServerPlayer player, ServerLevel sl, AbstractHarborFacilityMenu menu,
             @Nullable AbstractPortNpcAnchorBlockEntity localAnchor, ResourceLocation cuisineEntry) {
@@ -259,8 +488,8 @@ public final class NpcTransactionService {
         String cuisineId = cuisineEntry.getPath();
         if (NpcCatalog.canteenCuisine(cuisineId).isEmpty()) return false;
         if (menu.remoteMode()) {
-            // 远程模式只切客户端菜单视图，不惊动世界方块实体。
-            return true;
+            player.displayClientMessage(Component.translatable("message.piranport.canteen.remote_switch_forbidden"), true);
+            return false;
         }
         if (localAnchor instanceof HarborCanteenBlockEntity canteenBe) {
             boolean ok = canteenBe.setActiveCuisine(sl, cuisineId);
@@ -274,8 +503,15 @@ public final class NpcTransactionService {
     }
 
     private static boolean executeCanteenDeposit(
-            ServerPlayer player, PlayerNpcLedgerData ledger, ResourceLocation ingredientItemId, int requestedAmount) {
+            ServerPlayer player, ServerLevel sl, AbstractHarborFacilityMenu menu,
+            @Nullable AbstractPortNpcAnchorBlockEntity localAnchor,
+            ResourceLocation ingredientItemId, int requestedAmount) {
         if (ingredientItemId == null || CanteenMath.isForbiddenMilitaryOrCurrencyItem(ingredientItemId)) {
+            return false;
+        }
+        HarborCanteenBlockEntity canteenBe = resolveTargetCanteen(sl, menu, localAnchor);
+        if (canteenBe == null) {
+            player.displayClientMessage(Component.translatable("message.piranport.canteen.remote_unloaded"), true);
             return false;
         }
         CanteenIngredientDefinition def = NpcCatalog.canteenIngredient(ingredientItemId).orElse(null);
@@ -299,7 +535,8 @@ public final class NpcTransactionService {
             InventoryUtil.giveOrDropCount(player, new ItemStack(remainder), actual);
         }
         int gained = actual * def.supplyPoints();
-        ledger.addCanteenSupplyPoints(gained);
+        ServerLevel canteenLevel = canteenBe.getLevel() instanceof ServerLevel cl ? cl : sl.getServer().overworld();
+        canteenBe.addSupplyPoints(canteenLevel, gained);
         player.level().playSound(null, player.blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP,
                 SoundSource.PLAYERS, 0.40F, 1.35F);
         player.displayClientMessage(Component.translatable(
@@ -308,12 +545,25 @@ public final class NpcTransactionService {
     }
 
     private static boolean executeCanteenOrder(
-            ServerPlayer player, PlayerNpcLedgerData ledger, ResourceLocation dishId, int requestedBatches) {
+            ServerPlayer player, ServerLevel sl, AbstractHarborFacilityMenu menu,
+            @Nullable AbstractPortNpcAnchorBlockEntity localAnchor,
+            ResourceLocation dishId, int requestedBatches) {
         if (dishId == null) return false;
+        HarborCanteenBlockEntity canteenBe = resolveTargetCanteen(sl, menu, localAnchor);
+        if (canteenBe == null) {
+            player.displayClientMessage(Component.translatable("message.piranport.canteen.remote_unloaded"), true);
+            return false;
+        }
         CanteenCuisineDefinition cuisine = NpcCatalog.findCuisineForDish(dishId).orElse(null);
         CanteenCuisineDefinition.Dish dish = NpcCatalog.findCanteenDish(dishId).orElse(null);
         if (cuisine == null || dish == null) return false;
         if (CanteenMath.isForbiddenMilitaryOrCurrencyItem(dish.itemId())) return false;
+
+        // 原子校验目标餐厅当前值班菜系与所点菜品一致（含本地多人并发切厨与远程直写）。
+        if (!canteenBe.activeCuisineId().equals(cuisine.id())) {
+            player.displayClientMessage(Component.translatable("message.piranport.canteen.wrong_cuisine"), true);
+            return false;
+        }
 
         Item item = BuiltInRegistries.ITEM.getOptional(dish.itemId()).orElse(Items.AIR);
         if (item == Items.AIR) return false;
@@ -322,13 +572,13 @@ public final class NpcTransactionService {
         }
 
         int batches = CanteenMath.clampOrderBatch(requestedBatches);
-        int cuisineXp = ledger.canteenCuisineXp(cuisine.id());
+        int cuisineXp = canteenBe.cuisineXp(cuisine.id());
         if (dish.tier() > CanteenMath.cuisineLevel(cuisineXp)) {
             player.displayClientMessage(Component.translatable("message.piranport.canteen.tier_locked", dish.tier()), true);
             return false;
         }
         int totalCost = dish.costPoints() * batches;
-        if (ledger.canteenSupplyPoints() < totalCost) {
+        if (canteenBe.supplyPoints() < totalCost) {
             player.displayClientMessage(Component.translatable("message.piranport.canteen.insufficient_points", totalCost), true);
             return false;
         }
@@ -338,10 +588,11 @@ public final class NpcTransactionService {
             player.displayClientMessage(Component.translatable("message.piranport.canteen.inventory_full"), true);
             return false;
         }
-        if (!ledger.consumeCanteenSupplyPoints(totalCost)) {
+        ServerLevel canteenLevel = canteenBe.getLevel() instanceof ServerLevel cl ? cl : sl.getServer().overworld();
+        if (!canteenBe.consumeSupplyPoints(canteenLevel, totalCost)) {
             return false;
         }
-        ledger.addCanteenCuisineXp(cuisine.id(), totalCost);
+        canteenBe.addCuisineXp(canteenLevel, cuisine.id(), totalCost);
         InventoryUtil.giveOrDropCount(player, template, totalOutput);
         player.level().playSound(null, player.blockPosition(), SoundEvents.ITEM_PICKUP,
                 SoundSource.PLAYERS, 0.45F, 1.15F);

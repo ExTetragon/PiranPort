@@ -2,7 +2,6 @@ package com.lex0v0.piranport.client.render.harbor;
 
 import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.client.harbor.ClientHarborOverlayState;
-import com.lex0v0.piranport.domain.npc.NpcLedgerMath;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
@@ -28,7 +27,8 @@ public final class HarborBoundaryOverlayRenderer {
         if (!ClientHarborOverlayState.isVisible()) return;
         BlockPos center = ClientHarborOverlayState.admiraltyPos();
         Minecraft mc = Minecraft.getInstance();
-        if (center == null || mc.level == null || mc.level.dimension() != Level.OVERWORLD) {
+        if (center == null || mc.level == null || mc.level.dimension() != Level.OVERWORLD
+                || (mc.player != null && mc.player.blockPosition().distSqr(center) > 96.0D * 96.0D)) {
             ClientHarborOverlayState.clear();
             return;
         }
@@ -41,7 +41,7 @@ public final class HarborBoundaryOverlayRenderer {
         poseStack.pushPose();
         try {
             poseStack.translate(-cam.x, -cam.y, -cam.z);
-            int r = NpcLedgerMath.HARBOR_RADIUS;
+            int r = ClientHarborOverlayState.radius();
             double minX = center.getX() - r;
             double minY = center.getY() - r;
             double minZ = center.getZ() - r;

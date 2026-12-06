@@ -28,7 +28,11 @@ public record PortNpcActionPayload(
         ACADEMY_START_TRAINING,
         ACADEMY_XP_BOOST,
         ACADEMY_TOGGLE_EQUIP,
-        ACADEMY_DRILL
+        ACADEMY_DRILL,
+        UPGRADE_HARBOR,
+        ADJUST_HARBOR_RADIUS,
+        DEREGISTER_HARBOR,
+        SELECT_CANTEEN_SLOT
     }
 
     public static final ResourceLocation NONE_ID =

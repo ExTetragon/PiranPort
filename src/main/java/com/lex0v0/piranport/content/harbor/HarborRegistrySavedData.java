@@ -1,14 +1,24 @@
 package com.lex0v0.piranport.content.harbor;
 
 import com.lex0v0.piranport.content.blockentity.AbstractPortNpcAnchorBlockEntity;
+import com.lex0v0.piranport.content.blockentity.HarborCanteenBlockEntity;
+import com.lex0v0.piranport.content.item.harbor.AdmiraltyStorageData;
+import com.lex0v0.piranport.domain.npc.CanteenMath;
 import com.lex0v0.piranport.domain.npc.HarborFacilityType;
+import com.lex0v0.piranport.domain.npc.HarborInfrastructureMath;
 import com.lex0v0.piranport.domain.npc.NpcLedgerMath;
+import com.lex0v0.piranport.rigging.npc.CanteenSlotSnapshot;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -23,23 +33,92 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.saveddata.SavedData;
 import org.jetbrains.annotations.Nullable;
 
-// 主世界港区中枢轻量持久化注册表（仅存已登记提督府坐标、领域设施位掩码与秘书舰投影 ID；全程零区块强加载）。
+// 主世界港区中枢单点真源注册表（磁盘仅持久化 records，内存派生 byHarborId 与 byOwnerUuid 反索引；全程零区块强加载）。
 public final class HarborRegistrySavedData extends SavedData {
     public static final String DATA_NAME = "piranport_harbor_registry";
 
+    private static final Comparator<BlockPos> POS_ORDER = Comparator
+            .comparingInt((BlockPos p) -> p.getX())
+            .thenComparingInt(BlockPos::getY)
+            .thenComparingInt(BlockPos::getZ);
+
     public record HarborRecord(
             BlockPos admiraltyPos,
+            UUID harborId,
+            @Nullable UUID ownerUuid,
+            int harborLevel,
+            int activeRadius,
             int facilitiesMask,
             @Nullable ResourceLocation secretaryShipId,
-            String customName) {
+            String customName,
+            List<CanteenSlotSnapshot> canteens) {
+
         public HarborRecord {
-            admiraltyPos = admiraltyPos.immutable();
+            admiraltyPos = Objects.requireNonNull(admiraltyPos, "admiraltyPos").immutable();
+            harborId = Objects.requireNonNull(harborId, "harborId");
+            harborLevel = HarborInfrastructureMath.clampLevel(harborLevel);
+            activeRadius = HarborInfrastructureMath.clampActiveRadius(harborLevel, activeRadius);
             facilitiesMask |= HarborFacilityType.ADMIRALTY.bitMask();
-            customName = customName == null ? "" : customName;
+            customName = HarborInfrastructureMath.sanitizeHarborName(customName);
+            List<CanteenSlotSnapshot> raw = canteens == null ? List.of() : canteens;
+            canteens = raw.size() <= HarborInfrastructureMath.MAX_BOUND_CANTEENS
+                    ? List.copyOf(raw)
+                    : List.copyOf(raw.subList(0, HarborInfrastructureMath.MAX_BOUND_CANTEENS));
+        }
+
+        public HarborRecord withFacilitiesMask(int mask) {
+            return new HarborRecord(admiraltyPos, harborId, ownerUuid, harborLevel, activeRadius,
+                    mask, secretaryShipId, customName, canteens);
+        }
+
+        public HarborRecord withSecretaryShipId(@Nullable ResourceLocation shipId) {
+            return new HarborRecord(admiraltyPos, harborId, ownerUuid, harborLevel, activeRadius,
+                    facilitiesMask, shipId, customName, canteens);
+        }
+
+        public HarborRecord withCustomName(String name) {
+            return new HarborRecord(admiraltyPos, harborId, ownerUuid, harborLevel, activeRadius,
+                    facilitiesMask, secretaryShipId, name, canteens);
+        }
+
+        public HarborRecord withLevelAndRadius(int level, int radius) {
+            return new HarborRecord(admiraltyPos, harborId, ownerUuid, level, radius,
+                    facilitiesMask, secretaryShipId, customName, canteens);
+        }
+
+        public HarborRecord withActiveRadius(int radius) {
+            return new HarborRecord(admiraltyPos, harborId, ownerUuid, harborLevel, radius,
+                    facilitiesMask, secretaryShipId, customName, canteens);
+        }
+
+        public HarborRecord withCanteens(List<CanteenSlotSnapshot> nextCanteens) {
+            return new HarborRecord(admiraltyPos, harborId, ownerUuid, harborLevel, activeRadius,
+                    facilitiesMask, secretaryShipId, customName, nextCanteens);
+        }
+
+        public HarborInfrastructureMath.HarborCandidate toCandidate() {
+            return new HarborInfrastructureMath.HarborCandidate(
+                    harborId, ownerUuid, admiraltyPos.getX(), admiraltyPos.getY(), admiraltyPos.getZ(), activeRadius);
+        }
+
+        public int maxRadius() {
+            return HarborInfrastructureMath.maxRadiusForLevel(harborLevel);
+        }
+
+        public int maxBoundContainers() {
+            return HarborInfrastructureMath.maxBoundContainersForLevel(harborLevel);
+        }
+
+        public int maxActiveExpeditions() {
+            return HarborInfrastructureMath.maxActiveExpeditionsForLevel(harborLevel);
         }
     }
 
+    public record PlacementRegisterResult(HarborRecord record, boolean regeneratedDuplicateId) {}
+
     private final Map<BlockPos, HarborRecord> records = new LinkedHashMap<>();
+    private final Map<UUID, BlockPos> byHarborId = new HashMap<>();
+    private final Map<UUID, Set<BlockPos>> byOwnerUuid = new HashMap<>();
 
     public HarborRegistrySavedData() {}
 
@@ -48,8 +127,7 @@ public final class HarborRegistrySavedData extends SavedData {
     }
 
     public static HarborRegistrySavedData get(ServerLevel level) {
-        ServerLevel overworld = level.getServer().overworld();
-        return overworld.getDataStorage().computeIfAbsent(factory(), DATA_NAME);
+        return level.getServer().overworld().getDataStorage().computeIfAbsent(factory(), DATA_NAME);
     }
 
     public static Optional<HarborRecord> findRecord(ServerLevel level, BlockPos admiraltyPos) {
@@ -57,10 +135,101 @@ public final class HarborRegistrySavedData extends SavedData {
         return Optional.ofNullable(get(level).records.get(admiraltyPos));
     }
 
-    // 仅扫描目标提督府 ±12 格范围内已加载区块中的方块实体，绝不触发未加载区块强载。
+    public static Optional<HarborRecord> findByHarborId(ServerLevel level, @Nullable UUID harborId) {
+        if (level == null || harborId == null) return Optional.empty();
+        HarborRegistrySavedData data = get(level);
+        BlockPos pos = data.byHarborId.get(harborId);
+        return pos == null ? Optional.empty() : Optional.ofNullable(data.records.get(pos));
+    }
+
+    private void putRecord(HarborRecord rec) {
+        BlockPos key = rec.admiraltyPos();
+        HarborRecord prev = records.put(key, rec);
+        if (prev != null) {
+            if (!prev.harborId().equals(rec.harborId())) {
+                byHarborId.remove(prev.harborId(), key);
+            }
+            if (prev.ownerUuid() != null && !prev.ownerUuid().equals(rec.ownerUuid())) {
+                Set<BlockPos> set = byOwnerUuid.get(prev.ownerUuid());
+                if (set != null) {
+                    set.remove(key);
+                    if (set.isEmpty()) byOwnerUuid.remove(prev.ownerUuid());
+                }
+            }
+        }
+        byHarborId.put(rec.harborId(), key);
+        if (rec.ownerUuid() != null) {
+            byOwnerUuid.computeIfAbsent(rec.ownerUuid(), ignored -> new LinkedHashSet<>()).add(key);
+        }
+        setDirty();
+    }
+
+    private @Nullable HarborRecord removeRecordInternal(BlockPos pos) {
+        if (pos == null) return null;
+        BlockPos key = pos.immutable();
+        HarborRecord removed = records.remove(key);
+        if (removed == null) return null;
+        byHarborId.remove(removed.harborId(), key);
+        if (removed.ownerUuid() != null) {
+            Set<BlockPos> set = byOwnerUuid.get(removed.ownerUuid());
+            if (set != null) {
+                set.remove(key);
+                if (set.isEmpty()) byOwnerUuid.remove(removed.ownerUuid());
+            }
+        }
+        setDirty();
+        return removed;
+    }
+
+    public List<HarborRecord> ownedHarbors(@Nullable UUID ownerUuid) {
+        if (ownerUuid == null) return List.of();
+        Set<BlockPos> positions = byOwnerUuid.get(ownerUuid);
+        if (positions == null || positions.isEmpty()) return List.of();
+        List<HarborRecord> list = new ArrayList<>(positions.size());
+        for (BlockPos p : positions) {
+            HarborRecord rec = records.get(p);
+            if (rec != null) list.add(rec);
+        }
+        return List.copyOf(list);
+    }
+
+    public int ownedCount(@Nullable UUID ownerUuid) {
+        if (ownerUuid == null) return 0;
+        Set<BlockPos> positions = byOwnerUuid.get(ownerUuid);
+        return positions == null ? 0 : positions.size();
+    }
+
+    public List<HarborInfrastructureMath.HarborCandidate> allCandidates() {
+        List<HarborInfrastructureMath.HarborCandidate> list = new ArrayList<>(records.size());
+        for (HarborRecord rec : records.values()) {
+            list.add(rec.toCandidate());
+        }
+        return list;
+    }
+
+    public boolean isPlacementBlocked(BlockPos newPos) {
+        if (newPos == null) return false;
+        return HarborInfrastructureMath.isPlacementBlocked(
+                newPos.getX(), newPos.getY(), newPos.getZ(), allCandidates());
+    }
+
+    public @Nullable UUID resolveHarborForPlacement(BlockPos pos, @Nullable UUID placerUuid) {
+        if (pos == null) return null;
+        return HarborInfrastructureMath.resolveHarborForPlacement(
+                pos.getX(), pos.getY(), pos.getZ(), placerUuid, allCandidates());
+    }
+
+    public @Nullable UUID resolveHarborForUnowned(BlockPos pos) {
+        if (pos == null) return null;
+        return HarborInfrastructureMath.resolveHarborForUnowned(
+                pos.getX(), pos.getY(), pos.getZ(), allCandidates());
+    }
+
+    // 仅扫描目标提督府 activeRadius 范围内已加载区块中的方块实体，绝不触发未加载区块强载。
     public static int scanLoadedFacilitiesMask(
             ServerLevel overworld,
             BlockPos admiraltyPos,
+            int radius,
             @Nullable BlockPos includedPos,
             @Nullable HarborFacilityType includedType,
             @Nullable BlockPos excludedPos) {
@@ -68,7 +237,7 @@ public final class HarborRegistrySavedData extends SavedData {
         if (overworld == null || admiraltyPos == null || overworld.dimension() != Level.OVERWORLD) {
             return mask;
         }
-        int r = NpcLedgerMath.HARBOR_RADIUS;
+        int r = Math.max(0, radius);
         int minCx = (admiraltyPos.getX() - r) >> 4;
         int maxCx = (admiraltyPos.getX() + r) >> 4;
         int minCz = (admiraltyPos.getZ() - r) >> 4;
@@ -83,7 +252,7 @@ public final class HarborRegistrySavedData extends SavedData {
                         if (excludedPos != null && bp.equals(excludedPos)) continue;
                         if (NpcLedgerMath.isWithinHarborBounds(
                                 admiraltyPos.getX(), admiraltyPos.getY(), admiraltyPos.getZ(),
-                                bp.getX(), bp.getY(), bp.getZ())) {
+                                bp.getX(), bp.getY(), bp.getZ(), r)) {
                             mask |= anchor.facilityType().bitMask();
                         }
                     }
@@ -94,7 +263,7 @@ public final class HarborRegistrySavedData extends SavedData {
                 && !includedPos.equals(excludedPos)
                 && NpcLedgerMath.isWithinHarborBounds(
                 admiraltyPos.getX(), admiraltyPos.getY(), admiraltyPos.getZ(),
-                includedPos.getX(), includedPos.getY(), includedPos.getZ())) {
+                includedPos.getX(), includedPos.getY(), includedPos.getZ(), r)) {
             mask |= includedType.bitMask();
         }
         return mask;
@@ -105,7 +274,9 @@ public final class HarborRegistrySavedData extends SavedData {
             ServerLevel overworld, BlockPos admiraltyPos, HarborFacilityType targetType) {
         if (overworld == null || admiraltyPos == null || targetType == null) return null;
         if (targetType == HarborFacilityType.ADMIRALTY) return admiraltyPos;
-        int r = NpcLedgerMath.HARBOR_RADIUS;
+        int r = findRecord(overworld, admiraltyPos)
+                .map(HarborRecord::activeRadius)
+                .orElse(HarborInfrastructureMath.DEFAULT_RADIUS);
         int minCx = (admiraltyPos.getX() - r) >> 4;
         int maxCx = (admiraltyPos.getX() + r) >> 4;
         int minCz = (admiraltyPos.getZ() - r) >> 4;
@@ -121,7 +292,7 @@ public final class HarborRegistrySavedData extends SavedData {
                         BlockPos bp = anchor.getBlockPos();
                         if (NpcLedgerMath.isWithinHarborBounds(
                                 admiraltyPos.getX(), admiraltyPos.getY(), admiraltyPos.getZ(),
-                                bp.getX(), bp.getY(), bp.getZ())) {
+                                bp.getX(), bp.getY(), bp.getZ(), r)) {
                             double dist = bp.distSqr(admiraltyPos);
                             if (dist < bestDist) {
                                 bestDist = dist;
@@ -135,75 +306,400 @@ public final class HarborRegistrySavedData extends SavedData {
         return best;
     }
 
-    // 为任意主世界附属设施定位最近的已登记且覆盖自身的提督府（用于返回提督府按钮与共享视图）。
+    // 为任意主世界附属设施定位最近的已登记且覆盖自身的提督府（按各港 activeRadius 判定）。
     public static @Nullable BlockPos findCoveringAdmiralty(ServerLevel overworld, BlockPos facilityPos) {
         if (overworld == null || facilityPos == null || overworld.dimension() != Level.OVERWORLD) return null;
         HarborRegistrySavedData data = get(overworld);
-        return data.records.values().stream()
-                .filter(rec -> NpcLedgerMath.isWithinHarborBounds(
-                        rec.admiraltyPos().getX(), rec.admiraltyPos().getY(), rec.admiraltyPos().getZ(),
-                        facilityPos.getX(), facilityPos.getY(), facilityPos.getZ()))
-                .min(Comparator.comparingDouble(rec -> rec.admiraltyPos().distSqr(facilityPos)))
-                .map(HarborRecord::admiraltyPos)
-                .orElse(null);
+        UUID id = data.resolveHarborForUnowned(facilityPos);
+        return id == null ? null : data.byHarborId.get(id);
     }
 
-    public HarborRecord registerOrRefreshLoaded(
+    // 建港/扩半径时沿用 getChunkNow 遍历已加载区块 BE 表，自动收编 harborId == null 的无主后勤机器（绝不抢已归属他港机器）。
+    public void adoptUnownedMachinesInLoadedChunks(ServerLevel overworld, BlockPos admiraltyPos, int radius) {
+        adoptUnownedMachinesInLoadedChunks(overworld, admiraltyPos, radius, null);
+    }
+
+    private void adoptUnownedMachinesInLoadedChunks(
+            ServerLevel overworld, BlockPos admiraltyPos, int radius, @Nullable UUID replaceTempHarborId) {
+        if (overworld == null || admiraltyPos == null || overworld.dimension() != Level.OVERWORLD) return;
+        int r = Math.max(0, radius);
+        List<HarborInfrastructureMath.HarborCandidate> candidates = allCandidates();
+        int minCx = (admiraltyPos.getX() - r) >> 4;
+        int maxCx = (admiraltyPos.getX() + r) >> 4;
+        int minCz = (admiraltyPos.getZ() - r) >> 4;
+        int maxCz = (admiraltyPos.getZ() + r) >> 4;
+        for (int cx = minCx; cx <= maxCx; cx++) {
+            for (int cz = minCz; cz <= maxCz; cz++) {
+                LevelChunk chunk = overworld.getChunkSource().getChunkNow(cx, cz);
+                if (chunk == null) continue;
+                for (BlockEntity be : chunk.getBlockEntities().values()) {
+                    if (be instanceof HarborBoundMachine machine
+                            && (machine.boundHarborId() == null
+                            || (replaceTempHarborId != null && replaceTempHarborId.equals(machine.boundHarborId())))) {
+                        BlockPos bp = be.getBlockPos();
+                        if (NpcLedgerMath.isWithinHarborBounds(
+                                admiraltyPos.getX(), admiraltyPos.getY(), admiraltyPos.getZ(),
+                                bp.getX(), bp.getY(), bp.getZ(), r)) {
+                            UUID resolved = HarborInfrastructureMath.resolveHarborForUnowned(
+                                    bp.getX(), bp.getY(), bp.getZ(), candidates);
+                            if (resolved != null) {
+                                machine.setBoundHarborId(resolved);
+                                be.setChanged();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // 供 /setblock 等非玩家放置路径初始化无主公共港（ownerUuid == null）；若该坐标已在册则绝不覆写。
+    public HarborRecord registerUnownedIfAbsent(ServerLevel overworld, BlockPos admiraltyPos) {
+        BlockPos key = admiraltyPos.immutable();
+        HarborRecord existing = records.get(key);
+        if (existing != null) return existing;
+        int r = HarborInfrastructureMath.DEFAULT_RADIUS;
+        int mask = scanLoadedFacilitiesMask(overworld, key, r, key, HarborFacilityType.ADMIRALTY, null);
+        List<CanteenSlotSnapshot> canteens = fillCanteensInOrder(overworld, key, r, List.of(), null);
+        HarborRecord created = new HarborRecord(key, UUID.randomUUID(), null, 0, r, mask, null, "", canteens);
+        putRecord(created);
+        adoptUnownedMachinesInLoadedChunks(overworld, key, r);
+        return created;
+    }
+
+    // 真实玩家放置提督府统一登记入口（3 行同 ID 碰撞保护：若世界内已有另一座活港占着该 UUID，则重生成新 UUID）。
+    public PlacementRegisterResult registerFromPlayerPlacement(
             ServerLevel overworld,
             BlockPos admiraltyPos,
+            UUID ownerUuid,
+            @Nullable AdmiraltyStorageData storage,
+            String customName) {
+        BlockPos key = admiraltyPos.immutable();
+        HarborRecord prevUnowned = records.get(key);
+        UUID replaceTempId = (prevUnowned != null && prevUnowned.ownerUuid() == null)
+                ? prevUnowned.harborId() : null;
+        boolean regenerated = false;
+        UUID id;
+        int level = 0;
+        int radius = HarborInfrastructureMath.DEFAULT_RADIUS;
+        ResourceLocation secretary = null;
+        if (storage != null) {
+            level = HarborInfrastructureMath.clampLevel(storage.harborLevel());
+            radius = HarborInfrastructureMath.clampActiveRadius(level, storage.activeRadius());
+            secretary = storage.secretaryShipId().orElse(null);
+            BlockPos occupant = byHarborId.get(storage.harborId());
+            if (occupant != null && !occupant.equals(key)) {
+                id = UUID.randomUUID();
+                regenerated = true;
+            } else {
+                id = storage.harborId();
+            }
+        } else {
+            id = UUID.randomUUID();
+        }
+        int mask = scanLoadedFacilitiesMask(overworld, key, radius, key, HarborFacilityType.ADMIRALTY, null);
+        List<CanteenSlotSnapshot> canteens = fillCanteensInOrder(overworld, key, radius, List.of(), null);
+        HarborRecord rec = new HarborRecord(key, id, ownerUuid, level, radius, mask, secretary, customName, canteens);
+        putRecord(rec);
+        adoptUnownedMachinesInLoadedChunks(overworld, key, radius,
+                replaceTempId != null && !replaceTempId.equals(id) ? replaceTempId : null);
+        return new PlacementRegisterResult(rec, regenerated);
+    }
+
+    // 仅刷新当前已在册的提督府，严禁为已注销的惰性旧港自动补登记复活！
+    public Optional<HarborRecord> refreshExistingLoaded(
+            ServerLevel overworld,
+            BlockPos admiraltyPos,
+            @Nullable ResourceLocation secretaryOverride,
+            boolean applySecretary,
+            @Nullable String nameOverride,
+            boolean applyName) {
+        if (overworld == null || admiraltyPos == null) return Optional.empty();
+        BlockPos key = admiraltyPos.immutable();
+        HarborRecord existing = records.get(key);
+        if (existing == null) return Optional.empty();
+        int mask = scanLoadedFacilitiesMask(overworld, key, existing.activeRadius(), key, HarborFacilityType.ADMIRALTY, null);
+        if (!existing.canteens().isEmpty()) {
+            mask |= HarborFacilityType.CANTEEN.bitMask();
+        }
+        HarborRecord updated = existing.withFacilitiesMask(mask);
+        if (applySecretary) updated = updated.withSecretaryShipId(secretaryOverride);
+        if (applyName) updated = updated.withCustomName(nameOverride == null ? "" : nameOverride);
+        if (!updated.equals(existing)) {
+            putRecord(updated);
+        }
+        return Optional.of(updated);
+    }
+
+    // 仅用于远端零加载测试或显式数据登记的便捷方法：显式写入完整记录。
+    public HarborRecord registerExplicitForTest(
+            BlockPos admiraltyPos,
+            UUID harborId,
+            @Nullable UUID ownerUuid,
+            int level,
+            int activeRadius,
+            int facilitiesMask,
             @Nullable ResourceLocation secretaryShipId,
             String customName,
-            @Nullable BlockPos includedPos,
-            @Nullable HarborFacilityType includedType,
-            @Nullable BlockPos excludedPos) {
-        BlockPos key = admiraltyPos.immutable();
-        int mask = scanLoadedFacilitiesMask(overworld, key, includedPos, includedType, excludedPos);
-        HarborRecord updated = new HarborRecord(key, mask, secretaryShipId, customName);
-        records.put(key, updated);
-        setDirty();
-        return updated;
+            List<CanteenSlotSnapshot> canteens) {
+        HarborRecord rec = new HarborRecord(admiraltyPos, harborId, ownerUuid, level, activeRadius,
+                facilitiesMask, secretaryShipId, customName, canteens);
+        putRecord(rec);
+        return rec;
+    }
+
+    // 生存拆除（搬家）：直接切断并清空所有外部容器绑定与餐厅前 5 绑定快照，保留 activeExpeditions 与港史统计。
+    public @Nullable HarborRecord dismantleHarbor(ServerLevel overworld, BlockPos admiraltyPos) {
+        HarborRecord removed = removeRecordInternal(admiraltyPos);
+        if (removed != null && overworld != null) {
+            HarborLogisticsSavedData.get(overworld).clearBindingsOnDismantle(removed.harborId());
+        }
+        return removed;
+    }
+
+    // 永久注销：从注册表除名并同步删除后勤记录；绝不销毁世界内机器、核心或在途远征任务。
+    public @Nullable HarborRecord deregisterHarbor(ServerLevel overworld, @Nullable UUID harborId) {
+        if (harborId == null) return null;
+        BlockPos pos = byHarborId.get(harborId);
+        if (pos == null) return null;
+        HarborRecord removed = removeRecordInternal(pos);
+        if (removed != null && overworld != null) {
+            HarborLogisticsSavedData.get(overworld).removeHarbor(harborId);
+        }
+        return removed;
+    }
+
+    public int deregisterAllOwnedBy(ServerLevel overworld, @Nullable UUID ownerUuid) {
+        if (ownerUuid == null) return 0;
+        List<HarborRecord> owned = ownedHarbors(ownerUuid);
+        int count = 0;
+        for (HarborRecord rec : owned) {
+            if (deregisterHarbor(overworld, rec.harborId()) != null) {
+                count++;
+            }
+        }
+        return count;
     }
 
     public void removeHarbor(BlockPos admiraltyPos) {
-        if (admiraltyPos != null && records.remove(admiraltyPos.immutable()) != null) {
-            setDirty();
-        }
+        removeRecordInternal(admiraltyPos);
     }
 
     public void updateSecretary(BlockPos admiraltyPos, @Nullable ResourceLocation shipId) {
         if (admiraltyPos == null) return;
         HarborRecord existing = records.get(admiraltyPos.immutable());
         if (existing != null) {
-            records.put(existing.admiraltyPos(), new HarborRecord(
-                    existing.admiraltyPos(), existing.facilitiesMask(), shipId, existing.customName()));
-            setDirty();
+            putRecord(existing.withSecretaryShipId(shipId));
         }
     }
 
-    // 附属港区建筑放置/拆除事件驱动刷新：仅对已加载的覆盖提督府重扫，未加载提督府严禁强载。
+    public Optional<HarborRecord> renameHarbor(BlockPos admiraltyPos, String rawName) {
+        if (admiraltyPos == null) return Optional.empty();
+        HarborRecord existing = records.get(admiraltyPos.immutable());
+        if (existing == null) return Optional.empty();
+        HarborRecord updated = existing.withCustomName(rawName);
+        putRecord(updated);
+        return Optional.of(updated);
+    }
+
+    public Optional<HarborRecord> upgradeHarborLevel(ServerLevel overworld, BlockPos admiraltyPos) {
+        if (overworld == null || admiraltyPos == null) return Optional.empty();
+        HarborRecord existing = records.get(admiraltyPos.immutable());
+        if (existing == null || existing.harborLevel() >= HarborInfrastructureMath.MAX_LEVEL) {
+            return Optional.empty();
+        }
+        int nextLevel = existing.harborLevel() + 1;
+        int nextRadius = HarborInfrastructureMath.maxRadiusForLevel(nextLevel);
+        int mask = scanLoadedFacilitiesMask(overworld, existing.admiraltyPos(), nextRadius,
+                existing.admiraltyPos(), HarborFacilityType.ADMIRALTY, null);
+        List<CanteenSlotSnapshot> canteens = fillCanteensInOrder(
+                overworld, existing.admiraltyPos(), nextRadius, existing.canteens(), null);
+        if (!canteens.isEmpty()) {
+            mask |= HarborFacilityType.CANTEEN.bitMask();
+        }
+        HarborRecord updated = existing.withLevelAndRadius(nextLevel, nextRadius)
+                .withFacilitiesMask(mask)
+                .withCanteens(canteens);
+        putRecord(updated);
+        adoptUnownedMachinesInLoadedChunks(overworld, existing.admiraltyPos(), nextRadius);
+        return Optional.of(updated);
+    }
+
+    public Optional<HarborRecord> setActiveRadius(ServerLevel overworld, BlockPos admiraltyPos, int requestedRadius) {
+        if (overworld == null || admiraltyPos == null) return Optional.empty();
+        HarborRecord existing = records.get(admiraltyPos.immutable());
+        if (existing == null) return Optional.empty();
+        int clamped = HarborInfrastructureMath.clampActiveRadius(existing.harborLevel(), requestedRadius);
+        if (clamped == existing.activeRadius()) return Optional.of(existing);
+        boolean expanded = clamped > existing.activeRadius();
+        int mask = scanLoadedFacilitiesMask(overworld, existing.admiraltyPos(), clamped,
+                existing.admiraltyPos(), HarborFacilityType.ADMIRALTY, null);
+        List<CanteenSlotSnapshot> canteens;
+        if (expanded) {
+            canteens = fillCanteensInOrder(overworld, existing.admiraltyPos(), clamped, existing.canteens(), null);
+        } else {
+            List<CanteenSlotSnapshot> kept = new ArrayList<>();
+            for (CanteenSlotSnapshot s : existing.canteens()) {
+                if (NpcLedgerMath.isWithinHarborBounds(
+                        existing.admiraltyPos().getX(), existing.admiraltyPos().getY(), existing.admiraltyPos().getZ(),
+                        s.pos().getX(), s.pos().getY(), s.pos().getZ(), clamped)) {
+                    kept.add(s);
+                }
+            }
+            canteens = List.copyOf(kept);
+        }
+        if (!canteens.isEmpty()) {
+            mask |= HarborFacilityType.CANTEEN.bitMask();
+        }
+        HarborRecord updated = existing.withActiveRadius(clamped)
+                .withFacilitiesMask(mask)
+                .withCanteens(canteens);
+        putRecord(updated);
+        if (expanded) {
+            adoptUnownedMachinesInLoadedChunks(overworld, existing.admiraltyPos(), clamped);
+        }
+        return Optional.of(updated);
+    }
+
+    // 附属港区建筑放置/拆除事件驱动刷新：使用 withXxx() 保留全部新字段；餐厅按放置顺序仅绑前 5，挖掉按 X→Y→Z 补位。
     public void onFacilityChanged(ServerLevel overworld, BlockPos facilityPos, HarborFacilityType type, boolean placed) {
         if (overworld == null || facilityPos == null || type == null || overworld.dimension() != Level.OVERWORLD) {
             return;
         }
+        BlockPos fPos = facilityPos.immutable();
         List<HarborRecord> snapshot = new ArrayList<>(records.values());
         for (HarborRecord rec : snapshot) {
             BlockPos admPos = rec.admiraltyPos();
-            if (!NpcLedgerMath.isWithinHarborBounds(
+            int r = rec.activeRadius();
+            boolean inBounds = NpcLedgerMath.isWithinHarborBounds(
                     admPos.getX(), admPos.getY(), admPos.getZ(),
-                    facilityPos.getX(), facilityPos.getY(), facilityPos.getZ())) {
+                    fPos.getX(), fPos.getY(), fPos.getZ(), r);
+            boolean wasBoundCanteen = !placed && type == HarborFacilityType.CANTEEN && containsCanteen(rec.canteens(), fPos);
+            if (!inBounds && !wasBoundCanteen) {
                 continue;
             }
-            if (!overworld.isLoaded(admPos)) {
+            if (!overworld.isLoaded(admPos) && type != HarborFacilityType.CANTEEN) {
                 continue;
             }
-            int mask = scanLoadedFacilitiesMask(
-                    overworld, admPos,
-                    placed ? facilityPos : null,
-                    placed ? type : null,
-                    placed ? null : facilityPos);
-            records.put(admPos, new HarborRecord(admPos, mask, rec.secretaryShipId(), rec.customName()));
-            setDirty();
+            int mask = overworld.isLoaded(admPos)
+                    ? scanLoadedFacilitiesMask(overworld, admPos, r,
+                            placed ? fPos : null, placed ? type : null, placed ? null : fPos)
+                    : rec.facilitiesMask();
+            List<CanteenSlotSnapshot> canteens = rec.canteens();
+            if (type == HarborFacilityType.CANTEEN) {
+                if (placed) {
+                    mask |= HarborFacilityType.CANTEEN.bitMask();
+                    if (!containsCanteen(canteens, fPos)
+                            && canteens.size() < HarborInfrastructureMath.MAX_BOUND_CANTEENS) {
+                        CanteenSlotSnapshot slot = readLoadedCanteenSnapshot(overworld, fPos);
+                        if (slot == null) {
+                            // onPlace 早于 chunk.addAndRegisterBlockEntity 触发，先以默认摘要占位，待 onLoad/applyImplicitComponents 原地回填。
+                            slot = new CanteenSlotSnapshot(fPos, CanteenMath.DEFAULT_CUISINE_ID, 0, 0, false);
+                        }
+                        List<CanteenSlotSnapshot> next = new ArrayList<>(canteens);
+                        next.add(slot);
+                        canteens = next;
+                    }
+                } else if (containsCanteen(canteens, fPos)) {
+                    List<CanteenSlotSnapshot> remaining = new ArrayList<>(canteens.size());
+                    for (CanteenSlotSnapshot s : canteens) {
+                        if (!s.pos().equals(fPos)) remaining.add(s);
+                    }
+                    canteens = fillCanteensInOrder(overworld, admPos, r, remaining, fPos);
+                    if (canteens.isEmpty()) {
+                        mask &= ~HarborFacilityType.CANTEEN.bitMask();
+                    }
+                }
+                if (!canteens.isEmpty()) {
+                    mask |= HarborFacilityType.CANTEEN.bitMask();
+                }
+            }
+            putRecord(rec.withFacilitiesMask(mask).withCanteens(canteens));
         }
+    }
+
+    // 餐厅切菜系/投料/点菜后原地刷新只读快照，绝不重新排序或踢出槽位。
+    public void refreshCanteenSnapshot(
+            ServerLevel overworld, BlockPos canteenPos, String activeCuisineId, int activeCuisineXp, int supplyPoints) {
+        if (overworld == null || canteenPos == null || overworld.dimension() != Level.OVERWORLD) return;
+        BlockPos cPos = canteenPos.immutable();
+        List<HarborRecord> snapshot = new ArrayList<>(records.values());
+        for (HarborRecord rec : snapshot) {
+            List<CanteenSlotSnapshot> slots = rec.canteens();
+            for (int i = 0; i < slots.size(); i++) {
+                CanteenSlotSnapshot cur = slots.get(i);
+                if (cur.pos().equals(cPos)) {
+                    CanteenSlotSnapshot nextSlot = new CanteenSlotSnapshot(
+                            cPos, activeCuisineId, activeCuisineXp, supplyPoints, false);
+                    if (!cur.equals(nextSlot)) {
+                        List<CanteenSlotSnapshot> next = new ArrayList<>(slots);
+                        next.set(i, nextSlot);
+                        putRecord(rec.withCanteens(next));
+                    }
+                    break;
+                }
+            }
+        }
+    }
+
+    private static boolean containsCanteen(List<CanteenSlotSnapshot> list, BlockPos pos) {
+        for (CanteenSlotSnapshot s : list) {
+            if (s.pos().equals(pos)) return true;
+        }
+        return false;
+    }
+
+    private static @Nullable CanteenSlotSnapshot readLoadedCanteenSnapshot(ServerLevel overworld, BlockPos pos) {
+        LevelChunk chunk = overworld.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
+        if (chunk != null && chunk.getBlockEntity(pos) instanceof HarborCanteenBlockEntity cBe) {
+            return new CanteenSlotSnapshot(
+                    pos.immutable(), cBe.activeCuisineId(), cBe.cuisineXp(cBe.activeCuisineId()), cBe.supplyPoints(), false);
+        }
+        return null;
+    }
+
+    private static List<CanteenSlotSnapshot> fillCanteensInOrder(
+            ServerLevel overworld,
+            BlockPos admiraltyPos,
+            int radius,
+            List<CanteenSlotSnapshot> existing,
+            @Nullable BlockPos excludedPos) {
+        List<CanteenSlotSnapshot> result = new ArrayList<>(existing);
+        if (result.size() >= HarborInfrastructureMath.MAX_BOUND_CANTEENS
+                || overworld == null || overworld.dimension() != Level.OVERWORLD) {
+            return List.copyOf(result);
+        }
+        int r = Math.max(0, radius);
+        List<HarborCanteenBlockEntity> found = new ArrayList<>();
+        int minCx = (admiraltyPos.getX() - r) >> 4;
+        int maxCx = (admiraltyPos.getX() + r) >> 4;
+        int minCz = (admiraltyPos.getZ() - r) >> 4;
+        int maxCz = (admiraltyPos.getZ() + r) >> 4;
+        for (int cx = minCx; cx <= maxCx; cx++) {
+            for (int cz = minCz; cz <= maxCz; cz++) {
+                LevelChunk chunk = overworld.getChunkSource().getChunkNow(cx, cz);
+                if (chunk == null) continue;
+                for (BlockEntity be : chunk.getBlockEntities().values()) {
+                    if (be instanceof HarborCanteenBlockEntity cBe) {
+                        BlockPos bp = cBe.getBlockPos();
+                        if (excludedPos != null && bp.equals(excludedPos)) continue;
+                        if (containsCanteen(result, bp)) continue;
+                        if (NpcLedgerMath.isWithinHarborBounds(
+                                admiraltyPos.getX(), admiraltyPos.getY(), admiraltyPos.getZ(),
+                                bp.getX(), bp.getY(), bp.getZ(), r)) {
+                            found.add(cBe);
+                        }
+                    }
+                }
+            }
+        }
+        found.sort(Comparator.comparing(BlockEntity::getBlockPos, POS_ORDER));
+        for (HarborCanteenBlockEntity cBe : found) {
+            if (result.size() >= HarborInfrastructureMath.MAX_BOUND_CANTEENS) break;
+            String cui = cBe.activeCuisineId();
+            result.add(new CanteenSlotSnapshot(cBe.getBlockPos(), cui, cBe.cuisineXp(cui), cBe.supplyPoints(), false));
+        }
+        return List.copyOf(result);
     }
 
     public Map<BlockPos, HarborRecord> allRecords() {
@@ -216,6 +712,12 @@ public final class HarborRegistrySavedData extends SavedData {
         for (HarborRecord rec : records.values()) {
             CompoundTag entry = new CompoundTag();
             entry.putLong("Pos", rec.admiraltyPos().asLong());
+            entry.putUUID("HarborId", rec.harborId());
+            if (rec.ownerUuid() != null) {
+                entry.putUUID("Owner", rec.ownerUuid());
+            }
+            entry.putInt("Level", rec.harborLevel());
+            entry.putInt("Radius", rec.activeRadius());
             entry.putInt("Mask", rec.facilitiesMask());
             if (rec.secretaryShipId() != null) {
                 entry.putString("Secretary", rec.secretaryShipId().toString());
@@ -223,23 +725,45 @@ public final class HarborRegistrySavedData extends SavedData {
             if (!rec.customName().isEmpty()) {
                 entry.putString("Name", rec.customName());
             }
+            if (!rec.canteens().isEmpty()) {
+                ListTag canteenTags = new ListTag();
+                for (CanteenSlotSnapshot c : rec.canteens()) {
+                    canteenTags.add(c.toTag());
+                }
+                entry.put("Canteens", canteenTags);
+            }
             list.add(entry);
         }
         tag.put("Harbors", list);
         return tag;
     }
 
-    private static HarborRegistrySavedData load(CompoundTag tag, HolderLookup.Provider registries) {
+    public static HarborRegistrySavedData load(CompoundTag tag, HolderLookup.Provider registries) {
         HarborRegistrySavedData data = new HarborRegistrySavedData();
         ListTag list = tag.getList("Harbors", Tag.TAG_COMPOUND);
         for (int i = 0; i < list.size(); i++) {
             CompoundTag entry = list.getCompound(i);
             BlockPos pos = BlockPos.of(entry.getLong("Pos"));
+            UUID harborId = entry.hasUUID("HarborId") ? entry.getUUID("HarborId") : UUID.randomUUID();
+            UUID owner = entry.hasUUID("Owner") ? entry.getUUID("Owner") : null;
+            int level = entry.getInt("Level");
+            int radius = entry.contains("Radius", Tag.TAG_INT)
+                    ? entry.getInt("Radius") : HarborInfrastructureMath.DEFAULT_RADIUS;
             int mask = entry.getInt("Mask");
             ResourceLocation sec = entry.contains("Secretary", Tag.TAG_STRING)
                     ? ResourceLocation.tryParse(entry.getString("Secretary")) : null;
             String name = entry.getString("Name");
-            data.records.put(pos, new HarborRecord(pos, mask, sec, name));
+            List<CanteenSlotSnapshot> canteens = new ArrayList<>();
+            ListTag canteenTags = entry.getList("Canteens", Tag.TAG_COMPOUND);
+            for (int j = 0; j < canteenTags.size(); j++) {
+                canteens.add(CanteenSlotSnapshot.fromTag(canteenTags.getCompound(j)));
+            }
+            HarborRecord rec = new HarborRecord(pos, harborId, owner, level, radius, mask, sec, name, canteens);
+            data.records.put(pos, rec);
+            data.byHarborId.put(rec.harborId(), pos);
+            if (rec.ownerUuid() != null) {
+                data.byOwnerUuid.computeIfAbsent(rec.ownerUuid(), ignored -> new LinkedHashSet<>()).add(pos);
+            }
         }
         return data;
     }

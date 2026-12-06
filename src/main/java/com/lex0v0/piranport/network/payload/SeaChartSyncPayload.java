@@ -39,6 +39,8 @@ public record SeaChartSyncPayload(
     public static final byte KIND_ACTIVE_PORTAL = 7;
     public static final byte KIND_CAMPAIGN_SITE = 8;
     public static final byte KIND_DECISIVE_MAIN_ISLAND = 9;
+    public static final byte KIND_HARBOR = 10;
+    public static final int MAX_MARKERS = 96;
 
     public static final CustomPacketPayload.Type<SeaChartSyncPayload> TYPE =
             new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "sea_chart_sync"));
@@ -73,13 +75,13 @@ public record SeaChartSyncPayload(
                 throw new DecoderException("Invalid sea chart bitmask length: " + mask.length);
             }
             int count = ByteBufCodecs.VAR_INT.decode(buf);
-            if (count < 0 || count > 64) {
+            if (count < 0 || count > MAX_MARKERS) {
                 throw new DecoderException("Invalid sea chart marker count: " + count);
             }
             List<MarkerEntry> list = new ArrayList<>(count);
             for (int i = 0; i < count; i++) {
                 MarkerEntry entry = MarkerEntry.STREAM_CODEC.decode(buf);
-                if (entry.kind() < KIND_PORTAL_RUIN || entry.kind() > KIND_DECISIVE_MAIN_ISLAND) {
+                if (entry.kind() < KIND_PORTAL_RUIN || entry.kind() > KIND_HARBOR) {
                     throw new DecoderException("Invalid sea chart marker kind: " + entry.kind());
                 }
                 list.add(entry);
