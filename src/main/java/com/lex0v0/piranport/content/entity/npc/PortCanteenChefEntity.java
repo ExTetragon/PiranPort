@@ -10,6 +10,7 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
+import org.jetbrains.annotations.Nullable;
 
 // 港区餐厅值班舰娘主厨实体（单台餐厅托管 1 名不落盘实体，随本地切换 5 大菜系实时换肤与换名）。
 public final class PortCanteenChefEntity extends AbstractPortNpcEntity {
@@ -49,14 +50,20 @@ public final class PortCanteenChefEntity extends AbstractPortNpcEntity {
                 .orElse(ResourceLocation.fromNamespaceAndPath("piranport", "textures/entity/npc/ships/yat_sen.png"));
     }
 
+    private @Nullable ResourceLocation chefShipId() {
+        return NpcCatalog.canteenCuisine(cuisineId())
+                .map(CanteenCuisineDefinition::chefShipId)
+                .orElse(null);
+    }
+
     @Override
     public ResourceLocation geoModelLocation() {
-        return SHARED_SLIM_GEO;
+        return NpcCatalog.shipGeoModel(chefShipId(), SHARED_SLIM_GEO);
     }
 
     @Override
     public ResourceLocation animationLocation() {
-        return DEFAULT_ANIM;
+        return NpcCatalog.shipAnimation(chefShipId(), DEFAULT_ANIM);
     }
 
     @Override

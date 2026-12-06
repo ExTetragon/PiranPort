@@ -1,9 +1,9 @@
 {
   "display_name_key": "entity.piranport.port_secretary",
   "anchor_block": "piranport:admiralty",
-  "model": "piranport:geo/npc/port_humanoid_slim.geo.json",
+  "model": "piranport:geo/npc/lexington_cv2.geo.json",
   "texture": "piranport:textures/entity/npc/ships/lexington_cv2.png",
-  "animation": "piranport:animations/abyssal/naval_humanoid.animation.json",
+  "animation": "piranport:animations/npc/shipgirl_cute_base.animation.json",
   "greeting_stages": [
     {
       "id": "stage_key_ready",

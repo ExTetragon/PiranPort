@@ -332,7 +332,9 @@ public final class ModClientEvents {
     public static void registerItemColors(RegisterColorHandlersEvent.Item event) {
         event.register((stack, tintIndex) -> tintIndex == 0 ? fuelBarrelLiquidTint(stack) : 0xFFFFFFFF,
                 ModItems.FUEL_BARREL_ITEM.get());
-        event.register((stack, tintIndex) -> tintIndex == 0 ? riggingCoreFrameTint(stack) : 0xFFFFFFFF,
+        event.register((stack, tintIndex) -> tintIndex == DynamicIdentityItemModel.FRAME_RIM_TINT_INDEX
+                        ? riggingCoreFrameTint(stack)
+                        : 0xFFFFFFFF,
                 ModItems.RIGGING_CORE.get());
     }
 

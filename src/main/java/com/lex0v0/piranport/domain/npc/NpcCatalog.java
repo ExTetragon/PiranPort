@@ -8,6 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
 import net.minecraft.resources.ResourceLocation;
 
@@ -19,6 +20,26 @@ public final class NpcCatalog {
     public static final ResourceLocation CANTEEN_PROFILE_ID = ResourceLocation.fromNamespaceAndPath("piranport", "harbor_canteen");
     public static final ResourceLocation VICTORY_PROFILE_ID = ResourceLocation.fromNamespaceAndPath("piranport", "port_victory");
     public static final ResourceLocation DEFAULT_STARTER_PACK_ID = ResourceLocation.fromNamespaceAndPath("piranport", "default_starter_pack");
+    public static final ResourceLocation CUTE_BASE_ANIM =
+            ResourceLocation.fromNamespaceAndPath("piranport", "animations/npc/shipgirl_cute_base.animation.json");
+    private static final Set<ResourceLocation> CUTE_SHIP_MODELS = Set.of(
+            ResourceLocation.fromNamespaceAndPath("piranport", "lexington_cv2"));
+
+    public static boolean hasCuteShipModel(ResourceLocation shipId) {
+        return shipId != null && CUTE_SHIP_MODELS.contains(shipId);
+    }
+
+    public static ResourceLocation shipGeoModel(ResourceLocation shipId, ResourceLocation slimFallback) {
+        if (hasCuteShipModel(shipId)) {
+            return ResourceLocation.fromNamespaceAndPath(
+                    shipId.getNamespace(), "geo/npc/" + shipId.getPath() + ".geo.json");
+        }
+        return slimFallback;
+    }
+
+    public static ResourceLocation shipAnimation(ResourceLocation shipId, ResourceLocation defaultFallback) {
+        return hasCuteShipModel(shipId) ? CUTE_BASE_ANIM : defaultFallback;
+    }
 
     private static final AtomicLong REVISION_SEQ = new AtomicLong(1L);
     private static final Object WRITE_LOCK = new Object();

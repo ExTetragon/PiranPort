@@ -2,6 +2,7 @@ package com.lex0v0.piranport.client.render.rigging;
 
 import com.lex0v0.piranport.client.ClientConfig;
 import com.lex0v0.piranport.client.ClientRiggingCache;
+import com.lex0v0.piranport.domain.npc.NpcCatalog;
 import com.lex0v0.piranport.rigging.PlayerRiggingSummary;
 import com.mojang.blaze3d.systems.RenderSystem;
 import java.util.Map;
@@ -39,7 +40,7 @@ public final class ShipgirlSkinResolver {
                 shipId.getNamespace(), "textures/entity/npc/ships/" + shipId.getPath() + ".png");
     }
 
-    // 纯逻辑候选解析：优先采用 visuals.json 显式角色贴图覆写，其次映射默认舰娘皮肤路径，均要求资源存在。
+    // 纯逻辑候选解析：优先采用 visuals.json 显式角色贴图覆写，其次映射默认 64×64 舰娘皮肤路径（已升级 512×512 萌系体素图集的舰娘不套用原版 Slim 玩家网格，避免花屏）。
     public static @Nullable ResourceLocation resolveCandidateTexture(
             @Nullable ResourceLocation shipId,
             @Nullable ResourceLocation characterTextureOverride,
@@ -47,6 +48,9 @@ public final class ShipgirlSkinResolver {
         if (shipId == null || exists == null) return null;
         if (characterTextureOverride != null && exists.test(characterTextureOverride)) {
             return characterTextureOverride;
+        }
+        if (NpcCatalog.hasCuteShipModel(shipId)) {
+            return null;
         }
         ResourceLocation defaultLoc = defaultShipSkinLocation(shipId);
         return exists.test(defaultLoc) ? defaultLoc : null;
@@ -138,5 +142,54 @@ public final class ShipgirlSkinResolver {
             }
             RenderSystem.disableBlend();
         }
+    }
+
+    public static @Nullable ResourceLocation resolveCorePortrait(@Nullable ResourceLocation shipId) {
+        if (shipId == null) return null;
+        ResourceLocation portrait = ResourceLocation.fromNamespaceAndPath(
+                shipId.getNamespace(), "textures/item/rigging_core/" + shipId.getPath() + ".png");
+        Minecraft mc = Minecraft.getInstance();
+        if (mc != null && mc.getResourceManager() != null && mc.getResourceManager().getResource(portrait).isPresent()) {
+            return portrait;
+        }
+        return null;
+    }
+
+    public static boolean hasShipListIcon(@Nullable ResourceLocation shipId) {
+        if (shipId == null) return false;
+        if (NpcCatalog.hasCuteShipModel(shipId) && resolveCorePortrait(shipId) != null) {
+            return true;
+        }
+        return resolveShipSkin(shipId) != null;
+    }
+
+    // 列表小头像统一入口：已升级 512×512 萌系体素模型的舰娘直接复用包内 64×64 核心立绘头像（零新增贴图），其余沿用 64×64 Slim 面部裁切。
+    public static boolean drawShipListIcon(GuiGraphics g, @Nullable ResourceLocation shipId, int x, int y, int size, float brightness) {
+        if (shipId == null || size <= 0) return false;
+        if (NpcCatalog.hasCuteShipModel(shipId)) {
+            ResourceLocation portrait = resolveCorePortrait(shipId);
+            if (portrait != null) {
+                RenderSystem.enableBlend();
+                boolean dimmed = brightness < 0.99F;
+                if (dimmed) {
+                    RenderSystem.setShaderColor(brightness, brightness, brightness, 1.0F);
+                }
+                try {
+                    g.blit(portrait, x, y, size, size, 0.0F, 0.0F, 64, 64, 64, 64);
+                } finally {
+                    if (dimmed) {
+                        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+                    }
+                    RenderSystem.disableBlend();
+                }
+                return true;
+            }
+        }
+        ResourceLocation skin = resolveShipSkin(shipId);
+        if (skin != null) {
+            drawShipFace(g, skin, x, y, size, brightness);
+            return true;
+        }
+        return false;
     }
 }

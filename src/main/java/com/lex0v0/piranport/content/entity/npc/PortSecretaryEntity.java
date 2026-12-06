@@ -57,12 +57,12 @@ public final class PortSecretaryEntity extends AbstractPortNpcEntity {
 
     @Override
     public ResourceLocation geoModelLocation() {
-        return SHARED_SLIM_GEO;
+        return NpcCatalog.shipGeoModel(shipId(), SHARED_SLIM_GEO);
     }
 
     @Override
     public ResourceLocation animationLocation() {
-        return DEFAULT_ANIM;
+        return NpcCatalog.shipAnimation(shipId(), DEFAULT_ANIM);
     }
 
     @Override

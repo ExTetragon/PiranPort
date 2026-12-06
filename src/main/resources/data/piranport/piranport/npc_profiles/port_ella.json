@@ -1,9 +1,9 @@
 {
   "display_name_key": "entity.piranport.port_ella",
   "anchor_block": "piranport:harbor_shop",
-  "model": "piranport:geo/npc/port_humanoid_slim.geo.json",
+  "model": "piranport:geo/npc/port_ella.geo.json",
   "texture": "piranport:textures/entity/npc/port_ella.png",
-  "animation": "piranport:animations/abyssal/naval_humanoid.animation.json",
+  "animation": "piranport:animations/npc/shipgirl_cute_base.animation.json",
   "greeting_stages": [
     {
       "id": "stage_veteran",

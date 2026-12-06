@@ -34,7 +34,7 @@ public abstract class AbstractPortNpcEntity extends PathfinderMob {
     public static final ResourceLocation DEFAULT_ANIM =
             ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "animations/abyssal/naval_humanoid.animation.json");
     public static final ResourceLocation DEFAULT_SKIN =
-            ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "textures/entity/npc/port_ella.png");
+            ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "textures/entity/npc/port_yubari.png");
 
     private static final EntityDataAccessor<String> DATA_PROFILE_ID =
             SynchedEntityData.defineId(AbstractPortNpcEntity.class, EntityDataSerializers.STRING);

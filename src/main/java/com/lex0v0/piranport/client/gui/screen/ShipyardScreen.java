@@ -4,10 +4,12 @@ import com.lex0v0.piranport.content.blockentity.ShipyardBlockEntity;
 import com.lex0v0.piranport.content.blockentity.manufacturing.ManufacturingBlockEntity;
 import com.lex0v0.piranport.content.blockentity.manufacturing.ShipyardFilter;
 import com.lex0v0.piranport.client.ClientConfig;
+import com.lex0v0.piranport.client.render.npc.ClientNpcPreviewCache;
 import com.lex0v0.piranport.client.render.rigging.RiggingPreviewContext;
 import com.lex0v0.piranport.client.render.rigging.RiggingRenderState;
 import com.lex0v0.piranport.client.render.rigging.ShipgirlSkinResolver;
 import com.lex0v0.piranport.domain.NavalTier;
+import com.lex0v0.piranport.domain.npc.NpcCatalog;
 import com.lex0v0.piranport.domain.ship.ShipDefinition;
 import com.lex0v0.piranport.domain.ship.ShipDefinitions;
 import com.lex0v0.piranport.content.item.rigging.RiggingCoreRules;
@@ -70,13 +72,17 @@ public final class ShipyardScreen extends ManufacturingScreen<ShipyardMenu, Ship
                             InventoryScreen.renderEntityInInventoryFollowsMouse(g, sx1, sy1, sx2, sy2,
                                     entitySize, 0.0625F, rawMouseX(), rawMouseY(), minecraft.player));
                 } else {
+                    LivingEntity previewEntity = NpcCatalog.hasCuteShipModel(preview.id())
+                            ? ClientNpcPreviewCache.shipPreview(preview.id())
+                            : null;
+                    LivingEntity renderTarget = previewEntity != null ? previewEntity : minecraft.player;
                     RiggingRenderState state = RiggingRenderState.forShipyardPreview(preview);
                     RiggingPreviewContext.withPreview(state, () -> {
                         if (ClientConfig.AUTO_ROTATE_SHIPYARD_PREVIEW.get()) {
-                            renderAutoRotatingPreview(g, sx1, sy1, sx2, sy2, entitySize, minecraft.player);
+                            renderAutoRotatingPreview(g, sx1, sy1, sx2, sy2, entitySize, renderTarget);
                         } else {
                             InventoryScreen.renderEntityInInventoryFollowsMouse(g, sx1, sy1, sx2, sy2,
-                                    entitySize, 0.0625F, rawMouseX(), rawMouseY(), minecraft.player);
+                                    entitySize, 0.0625F, rawMouseX(), rawMouseY(), renderTarget);
                         }
                     });
                 }
@@ -124,10 +130,9 @@ public final class ShipyardScreen extends ManufacturingScreen<ShipyardMenu, Ship
     }
 
     @Override protected void drawListIcon(GuiGraphics g, ShipDefinition ship, int x, int y, boolean available) {
-        ResourceLocation skin = ShipgirlSkinResolver.resolveShipSkin(ship.id());
-        if (skin != null) {
+        if (ShipgirlSkinResolver.hasShipListIcon(ship.id())) {
             g.fill(x + 2, y + 3, x + 18, y + 19, available ? 0xff284f68 : 0xff192e3d);
-            ShipgirlSkinResolver.drawShipFace(g, skin, x + 3, y + 4, 14, available ? 1.0F : 0.55F);
+            ShipgirlSkinResolver.drawShipListIcon(g, ship.id(), x + 3, y + 4, 14, available ? 1.0F : 0.55F);
             return;
         }
         g.fill(x + 3, y + 4, x + 16, y + 19, available ? 0xff99afbd : 0xff506574);

@@ -26,7 +26,7 @@ public final class PortNpcRenderer extends EntityRenderer<AbstractPortNpcEntity>
     public static final ResourceLocation DEFAULT_GEO =
             ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "geo/npc/port_humanoid_slim.geo.json");
     public static final ResourceLocation DEFAULT_TEX =
-            ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "textures/entity/npc/port_ella.png");
+            ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "textures/entity/npc/port_yubari.png");
     public static final ResourceLocation DEFAULT_ANIM =
             ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "animations/abyssal/naval_humanoid.animation.json");
     private static final ResourceLocation WHITE_TEX = ResourceLocation.withDefaultNamespace("textures/misc/white.png");
@@ -80,12 +80,20 @@ public final class PortNpcRenderer extends EntityRenderer<AbstractPortNpcEntity>
             poseStack.mulPose(Axis.YP.rotationDegrees(180.0F - bodyYaw));
             var models = GeckoLibCache.getBakedModels();
             refreshCache(models, GeckoLibCache.getBakedAnimations());
-            ResourceLocation effectiveGeo = models.containsKey(geo) ? geo : DEFAULT_GEO;
+            boolean geoPresent = models.containsKey(geo);
+            ResourceLocation effectiveGeo = geoPresent ? geo : DEFAULT_GEO;
+            ResourceLocation effectiveTex = geoPresent ? tex : DEFAULT_TEX;
+            ResourceLocation effectiveAnim = geoPresent ? anim : DEFAULT_ANIM;
             if (models.containsKey(effectiveGeo)) {
-                PortNpcGeoAnimatable animatable = ANIMATABLES.computeIfAbsent(
-                        entity, ignored -> new PortNpcGeoAnimatable(effectiveGeo, tex, anim));
-                animatable.updateFrameState(effectiveGeo, tex, anim, relHeadYawRad, headPitchRad);
-                RenderType renderType = RenderType.entityCutoutNoCull(tex);
+                PortNpcGeoAnimatable animatable = ANIMATABLES.get(entity);
+                if (animatable == null
+                        || !animatable.geoModel().equals(effectiveGeo)
+                        || !animatable.animation().equals(effectiveAnim)) {
+                    animatable = new PortNpcGeoAnimatable(effectiveGeo, effectiveTex, effectiveAnim);
+                    ANIMATABLES.put(entity, animatable);
+                }
+                animatable.updateFrameState(effectiveGeo, effectiveTex, effectiveAnim, relHeadYawRad, headPitchRad);
+                RenderType renderType = RenderType.entityCutoutNoCull(effectiveTex);
                 VertexConsumer buffer = bufferSource.getBuffer(renderType);
                 geoRenderer.render(poseStack, animatable, bufferSource, renderType, buffer, packedLight, partialTick);
             } else {

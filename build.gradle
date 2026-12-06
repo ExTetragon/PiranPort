@@ -33,6 +33,101 @@ repositories {
         name = "GeckoLib"
         url = "https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/"
     }
+    // Modrinth 官方 Maven：用于可选联动模组（Yes Steve Model、车万女仆 TLM）编译期符号解析与隔离启动项自动拉取。
+    maven {
+        name = "Modrinth"
+        url = "https://api.modrinth.com/maven"
+        content {
+            includeGroup "maven.modrinth"
+        }
+    }
+}
+
+// 可选联动模组清单（与 GeckoLib 同源坐标管理：主构建仅 compileOnly，不污染默认 client/server/data 启动项）。
+// devRunnable 控制是否生成 ModDevGradle 开发态隔离启动项：YSM 2.6 闭源原生库仅放行正式生产启动器（forgeclient），
+// 开发态 forgeclientdev 会触发 err: 54，因此 YSM 与三装联调统一走 deployCompatToLauncher 一键部署至正式启动器实例。
+def optionalCompatMods = [
+    ysm: [
+        displayName: 'YSM',
+        notation   : "maven.modrinth:yes-steve-model:${ysm_version}",
+        devRunnable: false,
+        jarPrefixes: ['yes-steve-model-', 'ysm-'],
+    ],
+    ysmMappingApi: [
+        displayName: 'YSM-Mapping-API',
+        notation   : "maven.modrinth:ysm-mapping-api:${ysm_mapping_api_version}",
+        devRunnable: false,
+        jarPrefixes: ['ysm-mapping-api-'],
+    ],
+    tlm: [
+        displayName: 'TLM',
+        notation   : "maven.modrinth:touhou-little-maid:${tlm_version}",
+        devRunnable: true,
+        jarPrefixes: ['touhou-little-maid-', 'touhoulittlemaid-'],
+    ],
+]
+
+// 仅为支持开发态直跑的可选联动模组自动生成隔离客户端/服务端启动项；支持开发态的模组 >1 时额外生成联合开发启动项。
+def devRunnableCompatMods = optionalCompatMods.findAll { _, spec -> spec.devRunnable }
+def optionalCompatProfiles = devRunnableCompatMods.collectEntries { key, spec ->
+    [(key): [
+        idSuffix   : key.capitalize(),
+        displayName: spec.displayName,
+        dirSlug    : key,
+        modKeys    : [key],
+    ]]
+}
+if (devRunnableCompatMods.size() > 1) {
+    optionalCompatProfiles['allCompat'] = [
+        idSuffix   : 'AllCompat',
+        displayName: devRunnableCompatMods.values().collect { it.displayName }.join(' + '),
+        dirSlug    : 'all-compat',
+        modKeys    : devRunnableCompatMods.keySet() as List,
+    ]
+}
+
+def compatModConfigs = [:]
+def compatClientSyncTasks = [:]
+def compatServerSyncTasks = [:]
+
+optionalCompatProfiles.each { profileKey, profile ->
+    def cfg = configurations.create("compat${profile.idSuffix}Mods") {
+        description = "Optional compat runtime mods for ${profile.displayName} isolated dev runs."
+        canBeResolved = true
+        canBeConsumed = false
+        transitive = false
+    }
+    compatModConfigs[profileKey] = cfg
+
+    compatClientSyncTasks[profileKey] = tasks.register("syncCompat${profile.idSuffix}ClientMods", Sync) {
+        group = 'moddev'
+        description = "Syncs ${profile.displayName} optional mod JAR(s) into run/compat-${profile.dirSlug}/mods."
+        from(cfg)
+        into(layout.projectDirectory.dir("run/compat-${profile.dirSlug}/mods"))
+    }
+    compatServerSyncTasks[profileKey] = tasks.register("syncCompat${profile.idSuffix}ServerMods", Sync) {
+        group = 'moddev'
+        description = "Syncs ${profile.displayName} optional mod JAR(s) into run/compat-${profile.dirSlug}-server/mods."
+        from(cfg)
+        into(layout.projectDirectory.dir("run/compat-${profile.dirSlug}-server/mods"))
+    }
+}
+
+// 正式启动器（PCL2 / HMCL / Prism）一键部署依赖配置：支持 -PcompatProfile=all|ysm|tlm（默认 all）。
+def compatLauncherProfile = providers.gradleProperty('compatProfile').getOrElse('all').toLowerCase(Locale.ROOT)
+def compatLauncherSelectedKeys = (compatLauncherProfile == 'all')
+    ? (optionalCompatMods.keySet() as List)
+    : compatLauncherProfile.split(',').collect { it.trim() }.findAll { !it.isEmpty() }
+compatLauncherSelectedKeys.each { k ->
+    if (!optionalCompatMods.containsKey(k)) {
+        throw new GradleException("Unknown compatProfile entry '${k}'. Valid values: all, ${optionalCompatMods.keySet().join(', ')}")
+    }
+}
+def compatLauncherModsCfg = configurations.create('compatLauncherMods') {
+    description = 'Managed runtime JARs deployed by deployCompatToLauncher (GeckoLib + selected optional compat mods).'
+    canBeResolved = true
+    canBeConsumed = false
+    transitive = false
 }
 
 base {
@@ -68,6 +163,25 @@ neoForge {
             programArguments.addAll '--mod', project.mod_id, '--all', '--output', file('src/generated/resources/').getAbsolutePath(), '--existing', file('src/main/resources/').getAbsolutePath()
         }
 
+        // 各可选联动模组的独立隔离客户端/服务端启动项（默认 client/server 保持零可选依赖，mods 目录由对应 Sync 任务自动同步）。
+        optionalCompatProfiles.each { profileKey, profile ->
+            register("client${profile.idSuffix}") {
+                client()
+                ideName = "Client (${profile.displayName})"
+                ideFolderName = 'Compat'
+                gameDirectory = file("run/compat-${profile.dirSlug}")
+                taskBefore(compatClientSyncTasks[profileKey])
+            }
+            register("server${profile.idSuffix}") {
+                server()
+                ideName = "Server (${profile.displayName})"
+                ideFolderName = 'Compat'
+                gameDirectory = file("run/compat-${profile.dirSlug}-server")
+                programArgument '--nogui'
+                taskBefore(compatServerSyncTasks[profileKey])
+            }
+        }
+
         configureEach {
             // 框架详细日志显式启用，模组调试信息由公共配置独立控制。
             if (providers.gradleProperty('verboseGameLogging').map { it.toBoolean() }.getOrElse(false)) {
@@ -94,6 +208,99 @@ configurations {
 dependencies {
     // GeckoLib 4：客户端舰装骨骼渲染显式前置（运行时兼容区间 [4.9.0,5.0)，IDEA/runClient 自动从官方 Maven 拉取）。
     implementation "software.bernie.geckolib:geckolib-neoforge-${minecraft_version}:${geckolib_version}"
+
+    // 可选联动模组（仅 compileOnly 供后续 compat.* 编译期可见，运行期由隔离开发启动项或 deployCompatToLauncher 按需部署）。
+    optionalCompatMods.each { _, spec ->
+        compileOnly spec.notation
+    }
+    optionalCompatProfiles.each { profileKey, profile ->
+        def cfgName = compatModConfigs[profileKey].name
+        profile.modKeys.each { modKey ->
+            add(cfgName, optionalCompatMods[modKey].notation)
+        }
+    }
+
+    // 正式启动器一键部署包：GeckoLib 必选前置 + 所选可选联动模组（默认全部）。
+    compatLauncherMods "software.bernie.geckolib:geckolib-neoforge-${minecraft_version}:${geckolib_version}"
+    compatLauncherSelectedKeys.each { modKey ->
+        compatLauncherMods optionalCompatMods[modKey].notation
+    }
+}
+
+abstract class DeployCompatLauncherTask extends DefaultTask {
+    @InputFiles
+    @PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract ConfigurableFileCollection getModJars()
+
+    @Input
+    abstract ListProperty<String> getManagedPrefixes()
+
+    @Input
+    @org.gradle.api.tasks.Optional
+    abstract Property<String> getTargetLauncherDir()
+
+    @TaskAction
+    void deploy() {
+        def rawDir = targetLauncherDir.orNull?.trim()
+        if (!rawDir) {
+            throw new GradleException(
+                'Missing launcher directory. Configure compatLauncherDir=<path> in local.properties (gitignored), pass -PcompatLauncherDir=<path>, or set PIRANPORT_COMPAT_LAUNCHER_DIR.'
+            )
+        }
+        def instanceDir = new File(rawDir)
+        if (!instanceDir.isDirectory()) {
+            throw new GradleException("Launcher instance directory does not exist: ${instanceDir.absolutePath}")
+        }
+        def modsDir = new File(instanceDir, 'mods')
+        modsDir.mkdirs()
+
+        def prefixes = managedPrefixes.get().collect { it.toLowerCase(Locale.ROOT) }
+        def removed = []
+        modsDir.listFiles()?.each { File f ->
+            def lower = f.name.toLowerCase(Locale.ROOT)
+            if (f.isFile() && lower.endsWith('.jar') && prefixes.any { lower.startsWith(it) }) {
+                if (f.delete()) {
+                    removed << f.name
+                }
+            }
+        }
+
+        def copied = []
+        modJars.files.sort { it.name }.each { File src ->
+            def dst = new File(modsDir, src.name)
+            java.nio.file.Files.copy(src.toPath(), dst.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            copied << dst.name
+        }
+
+        logger.lifecycle("Deployed PiranPort compat JARs -> ${modsDir.absolutePath}")
+        if (!removed.isEmpty()) {
+            logger.lifecycle("  Replaced previous managed JAR(s): ${removed.join(', ')}")
+        }
+        logger.lifecycle("  Installed JAR(s): ${copied.join(', ')}")
+    }
+}
+
+def localCompatLauncherDir = providers.fileContents(layout.projectDirectory.file('local.properties')).asText.map { text ->
+    def props = new Properties()
+    props.load(new StringReader(text))
+    def val = props.getProperty('compatLauncherDir', '').trim()
+    val.isEmpty() ? null : val
+}
+def resolvedCompatLauncherDir = providers.gradleProperty('compatLauncherDir')
+    .orElse(localCompatLauncherDir)
+    .orElse(providers.environmentVariable('PIRANPORT_COMPAT_LAUNCHER_DIR'))
+
+tasks.register('deployCompatToLauncher', DeployCompatLauncherTask) {
+    group = 'moddev'
+    description = 'Builds piranport JAR and deploys it with GeckoLib + optional compat mod JAR(s) to a production launcher instance (configured via local.properties, -PcompatLauncherDir, or PIRANPORT_COMPAT_LAUNCHER_DIR).'
+    dependsOn(tasks.named('jar'))
+    modJars.from(tasks.named('jar').flatMap { it.archiveFile })
+    modJars.from(compatLauncherModsCfg)
+    managedPrefixes.set(
+        ["${mod_id}-".toString(), "geckolib-neoforge-"] +
+        optionalCompatMods.values().collectMany { it.jarPrefixes }
+    )
+    targetLauncherDir.set(resolvedCompatLauncherDir)
 }
 
 publishing {

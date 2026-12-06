@@ -90,12 +90,12 @@ public final class HarborAcademyScreen extends AbstractHarborScreen<HarborAcadem
                     ? Component.translatable(shipDef.translationKey())
                     : Component.translatable("item.piranport.rigging_core");
             int nameColor = shipDef != null ? (0xFF000000 | shipDef.tier().colorRgb()) : COLOR_CYAN;
-            ResourceLocation coreSkin = self.shipId().map(ShipgirlSkinResolver::resolveShipSkin).orElse(null);
+            ResourceLocation coreShipId = self.shipId().orElse(null);
             int nameX = x + LEFT_X + 6;
             int nameMaxW = LEFT_W - 12;
-            if (coreSkin != null) {
+            if (ShipgirlSkinResolver.hasShipListIcon(coreShipId)) {
                 g.fill(x + LEFT_X + 5, infoY + 2, x + LEFT_X + 17, infoY + 14, 0xFF1F4258);
-                ShipgirlSkinResolver.drawShipFace(g, coreSkin, x + LEFT_X + 6, infoY + 3, 10, 1.0F);
+                ShipgirlSkinResolver.drawShipListIcon(g, coreShipId, x + LEFT_X + 6, infoY + 3, 10, 1.0F);
                 nameX = x + LEFT_X + 19;
                 nameMaxW = LEFT_W - 25;
             }

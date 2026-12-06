@@ -4,7 +4,7 @@ license="GPL-3.0"
 
 [[mods]]
 modId="piranport"
-version="0.4.4"
+version="0.4.5"
 displayName="PiranPort"
 logoFile="piranport.png"
 authors="lex0v0"
@@ -42,3 +42,27 @@ config="piranport.mixins.json"
     versionRange="[4.9.0,5.0)"
     ordering="AFTER"
     side="CLIENT"
+
+# 可选联动：Yes Steve Model（2.6.0+ 对齐 ysm.json spec:2 与 YSM-Mapping-API 映射基线，三装推荐 2.6.4+，封顶 3.0 架构重写版）。
+[[dependencies.piranport]]
+    modId="yes_steve_model"
+    type="optional"
+    versionRange="[2.6.0,3.0)"
+    ordering="AFTER"
+    side="BOTH"
+
+# 可选联动：YSM Mapping API（路线 B 变身切模运行期符号映射桥，依赖 NeoForge 21.1.235+ 与 YSM 2.6.0+，封顶 1.0）。
+[[dependencies.piranport]]
+    modId="ysm_mapping_api"
+    type="optional"
+    versionRange="[0.1.8,1.0)"
+    ordering="AFTER"
+    side="BOTH"
+
+# 可选联动：车万女仆 Touhou Little Maid（1.5.0+ 具备 DefaultGeckoAnimationEvent、Bedrock uv_rotation 与 YSM 2.6 Molang 对齐，封顶 2.0）。
+[[dependencies.piranport]]
+    modId="touhou_little_maid"
+    type="optional"
+    versionRange="[1.5.0,2.0)"
+    ordering="AFTER"
+    side="BOTH"

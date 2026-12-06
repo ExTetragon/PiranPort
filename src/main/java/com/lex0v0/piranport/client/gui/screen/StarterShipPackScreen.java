@@ -78,7 +78,8 @@ public final class StarterShipPackScreen extends AbstractContainerScreen<Starter
             int ph = 48;
             NavalGuiTheme.drawPreviewPanel(g, style, px, py, pw, ph);
 
-            LivingEntity previewEntity = opt.enabled() && ShipgirlSkinResolver.resolveShipSkin(opt.shipId()) != null
+            LivingEntity previewEntity = opt.enabled()
+                    && (NpcCatalog.hasCuteShipModel(opt.shipId()) || ShipgirlSkinResolver.resolveShipSkin(opt.shipId()) != null)
                     ? ClientNpcPreviewCache.shipPreview(opt.shipId())
                     : null;
             if (previewEntity != null) {

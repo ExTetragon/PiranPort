@@ -11,6 +11,7 @@ import com.lex0v0.piranport.domain.ship.ShipDefinition;
 import com.lex0v0.piranport.domain.ship.ShipDefinitions;
 import com.lex0v0.piranport.domain.ship.ShipType;
 import com.lex0v0.piranport.registry.ModItems;
+import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -33,6 +34,7 @@ import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.client.model.BakedModelWrapper;
@@ -60,6 +62,9 @@ public final class DynamicIdentityItemModel extends BakedModelWrapper<BakedModel
     private static final float Z_EXPAND_RIM_SPEC = 0.005F;
     private static final float Z_EXPAND_T4_ACCENT = 0.0065F;
     private static final float Z_EXPAND_BADGE = 0.008F;
+
+    // 专用稀有度外框染色索引（避开原版 item/generated layer0 默认 tintIndex=0，防止异常回退裸头像时把边框色染到立绘上）。
+    public static final int FRAME_RIM_TINT_INDEX = 1;
 
     private static final int TINT_DORMANT = 0xFF7E8FA6;
     private static final int TINT_T1 = 0xFF6CC8FF;
@@ -218,7 +223,7 @@ public final class DynamicIdentityItemModel extends BakedModelWrapper<BakedModel
         CompositeBuilder builder = new CompositeBuilder();
         builder.addLayer(templates.bg(), -1, Z_EXPAND_BG);
         builder.addLayer(templates.dormantEmblem(), -1, Z_EXPAND_PORTRAIT);
-        builder.addLayer(templates.rimTint(), 0, Z_EXPAND_RIM_TINT);
+        builder.addLayer(templates.rimTint(), FRAME_RIM_TINT_INDEX, Z_EXPAND_RIM_TINT);
         builder.addLayer(templates.rimSpec(), -1, Z_EXPAND_RIM_SPEC);
         return builder.build(fallbackBase);
     }
@@ -231,7 +236,7 @@ public final class DynamicIdentityItemModel extends BakedModelWrapper<BakedModel
         CompositeBuilder builder = new CompositeBuilder();
         builder.addLayer(templates.bg(), -1, Z_EXPAND_BG);
         builder.addLayer(portrait, -1, Z_EXPAND_PORTRAIT);
-        builder.addLayer(templates.rimTint(), 0, Z_EXPAND_RIM_TINT);
+        builder.addLayer(templates.rimTint(), FRAME_RIM_TINT_INDEX, Z_EXPAND_RIM_TINT);
         builder.addLayer(templates.rimSpec(), -1, Z_EXPAND_RIM_SPEC);
         if (tier == NavalTier.T4 && templates.t4Accent() != null) {
             builder.addLayer(templates.t4Accent(), -1, Z_EXPAND_T4_ACCENT);
@@ -355,6 +360,18 @@ public final class DynamicIdentityItemModel extends BakedModelWrapper<BakedModel
         public List<BakedQuad> getQuads(@Nullable BlockState state, @Nullable Direction side, RandomSource rand,
                                         ModelData extraData, @Nullable RenderType renderType) {
             return side == null ? unculledQuads : sidedQuads.getOrDefault(side, List.of());
+        }
+
+        // 必须重写 applyTransform 与 getRenderPasses 返回自身，否则 NeoForge BakedModelWrapper 会委托给 originalModel（裸头像）直接剥壳丢弃所有合成图层。
+        @Override
+        public BakedModel applyTransform(ItemDisplayContext cameraTransformType, PoseStack poseStack, boolean applyLeftHandTransform) {
+            this.originalModel.getTransforms().getTransform(cameraTransformType).apply(applyLeftHandTransform, poseStack);
+            return this;
+        }
+
+        @Override
+        public List<BakedModel> getRenderPasses(ItemStack itemStack, boolean fabulous) {
+            return List.of(this);
         }
     }
 

@@ -32,9 +32,10 @@ bin/
 ### Mac OS ###
 .DS_Store
 
-# 本机美术工具与本地代理规则配置。
+# 本机美术工具、本地代理规则与本机启动器联调路径配置。
 /.mcp.json
 /.agents/
+/local.properties
 
 ### Windows ###
 # 忽略环境变量未展开时误生成的项目内缓存目录。
