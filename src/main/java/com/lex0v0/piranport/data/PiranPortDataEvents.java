@@ -34,6 +34,7 @@ public final class PiranPortDataEvents {
         event.addListener(new CoreTacticDataLoader());
         event.addListener(new SeaCampaignDataLoader());
         event.addListener(new ExpeditionDataLoader());
+        event.addListener(new PortRefineryDataLoader());
     }
 
     @SubscribeEvent(priority = EventPriority.HIGH)

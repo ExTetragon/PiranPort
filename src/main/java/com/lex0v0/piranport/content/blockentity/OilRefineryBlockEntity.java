@@ -176,6 +176,18 @@ public final class OilRefineryBlockEntity extends BlockEntity implements HarborB
             }
         }
 
+        // ② 港务分选精炼台供热储罐
+        List<PortRefineryBlockEntity> portRefineries = HarborLogisticsEngine.collectLoadedBlockEntities(
+                sl, rec, PortRefineryBlockEntity.class, p -> rec.harborId().equals(p.boundHarborId()));
+        for (PortRefineryBlockEntity pr : portRefineries) {
+            int avail = fuelTank.getFluidAmount();
+            if (avail <= 0) return;
+            int accepted = pr.fillFuelDirect(avail);
+            if (accepted > 0) {
+                fuelTank.drain(accepted, IFluidHandler.FluidAction.EXECUTE);
+            }
+        }
+
         // ③ 同港已加载燃料桶 / 船坞 / 开发工厂
         List<BlockEntity> storageMachines = HarborLogisticsEngine.collectLoadedBlockEntities(
                 sl, rec, BlockEntity.class,
@@ -259,8 +271,8 @@ public final class OilRefineryBlockEntity extends BlockEntity implements HarborB
     }
 
     @Override
-    public AbstractContainerMenu createMenu(int containerId, Inventory playerInventory, Player player) {
-        return new OilRefineryMenu(containerId, playerInventory, this);
+    public @Nullable AbstractContainerMenu createMenu(int containerId, Inventory playerInventory, Player player) {
+        return player.isSpectator() ? null : new OilRefineryMenu(containerId, playerInventory, this);
     }
 
     // 外部流体接口：仅允许灌入原油、仅允许抽出燃油，杜绝混液或反向抽空原油。

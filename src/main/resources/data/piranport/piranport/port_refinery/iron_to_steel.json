@@ -1,0 +1,15 @@
+{
+  "inputs": [
+    {
+      "item": "minecraft:iron_ingot",
+      "count": 1
+    }
+  ],
+  "output": {
+    "item": "piranport:steel_ingot",
+    "count": 1
+  },
+  "base_ticks": 40,
+  "fuel_cost_mb": 25,
+  "allow_bonus_yield": false
+}

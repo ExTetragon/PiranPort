@@ -731,7 +731,12 @@ public final class ExpeditionDeskBlockEntity extends BlockEntity implements Harb
                 int maxStack = Math.max(1, item.getDefaultMaxStackSize());
                 while (left > 0) {
                     int take = Math.min(left, maxStack);
-                    generated.add(new ItemStack(item, take));
+                    if (item instanceof com.lex0v0.piranport.content.item.harbor.SalvageCrateItem) {
+                        var kind = com.lex0v0.piranport.domain.expedition.SalvageCrateKind.fromRouteTags(route.tags());
+                        generated.add(com.lex0v0.piranport.content.item.harbor.SalvageCrateItem.create(kind, take));
+                    } else {
+                        generated.add(new ItemStack(item, take));
+                    }
                     left -= take;
                 }
             }
@@ -986,8 +991,8 @@ public final class ExpeditionDeskBlockEntity extends BlockEntity implements Harb
     }
 
     @Override
-    public AbstractContainerMenu createMenu(int containerId, Inventory playerInventory, Player player) {
-        return new ExpeditionDeskMenu(containerId, playerInventory, this);
+    public @Nullable AbstractContainerMenu createMenu(int containerId, Inventory playerInventory, Player player) {
+        return player.isSpectator() ? null : new ExpeditionDeskMenu(containerId, playerInventory, this);
     }
 
     private final class ExternalItemHandler implements IItemHandler {

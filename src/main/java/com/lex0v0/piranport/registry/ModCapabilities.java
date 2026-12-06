@@ -26,6 +26,8 @@ public final class ModCapabilities {
         event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, ModBlockEntities.OIL_REFINERY.get(), (entity, side) -> entity.fluid(side));
         event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, ModBlockEntities.EXPEDITION_DESK.get(), (entity, side) -> entity.fluid(side));
         event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, ModBlockEntities.EXPEDITION_DESK.get(), (entity, side) -> entity.items(side));
+        event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, ModBlockEntities.PORT_REFINERY.get(), (entity, side) -> entity.fluid(side));
+        event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, ModBlockEntities.PORT_REFINERY.get(), (entity, side) -> entity.items(side));
         event.registerItem(Capabilities.ItemHandler.ITEM, (stack, context) -> RiggingCoreRules.inventory(stack), ModItems.RIGGING_CORE.get());
         event.registerItem(Capabilities.FluidHandler.ITEM, (stack, context) -> RiggingCoreRules.fuel(stack), ModItems.RIGGING_CORE.get());
         event.registerItem(Capabilities.FluidHandler.ITEM, (stack, context) -> new FuelBarrelItemFluidHandler(stack), ModItems.FUEL_BARREL_ITEM.get());

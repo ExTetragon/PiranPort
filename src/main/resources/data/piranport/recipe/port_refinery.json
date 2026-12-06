@@ -1,0 +1,35 @@
+{
+  "type": "piranport:empty_fuel_barrel_shaped",
+  "pattern": [
+    "AHA",
+    "SFC",
+    "DBD"
+  ],
+  "key": {
+    "A": {
+      "tag": "c:ingots/aluminum"
+    },
+    "H": {
+      "item": "minecraft:hopper"
+    },
+    "S": {
+      "tag": "c:ingots/steel"
+    },
+    "F": {
+      "item": "minecraft:blast_furnace"
+    },
+    "C": {
+      "item": "minecraft:crafter"
+    },
+    "D": {
+      "item": "minecraft:deepslate_bricks"
+    },
+    "B": {
+      "item": "piranport:fuel_barrel"
+    }
+  },
+  "result": {
+    "id": "piranport:port_refinery",
+    "count": 1
+  }
+}

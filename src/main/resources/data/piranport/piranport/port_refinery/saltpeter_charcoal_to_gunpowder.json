@@ -1,0 +1,19 @@
+{
+  "inputs": [
+    {
+      "item": "piranport:saltpeter",
+      "count": 1
+    },
+    {
+      "item": "minecraft:charcoal",
+      "count": 1
+    }
+  ],
+  "output": {
+    "item": "minecraft:gunpowder",
+    "count": 2
+  },
+  "base_ticks": 15,
+  "fuel_cost_mb": 5,
+  "allow_bonus_yield": false
+}

@@ -1,0 +1,15 @@
+{
+  "inputs": [
+    {
+      "tag": "minecraft:logs_that_burn",
+      "count": 1
+    }
+  ],
+  "output": {
+    "item": "minecraft:charcoal",
+    "count": 1
+  },
+  "base_ticks": 20,
+  "fuel_cost_mb": 5,
+  "allow_bonus_yield": false
+}

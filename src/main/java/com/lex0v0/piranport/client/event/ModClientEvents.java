@@ -238,6 +238,7 @@ public final class ModClientEvents {
         event.register(ModMenus.STARTER_SHIP_PACK.get(), com.lex0v0.piranport.client.gui.screen.StarterShipPackScreen::new);
         event.register(ModMenus.OIL_REFINERY.get(), com.lex0v0.piranport.client.gui.screen.OilRefineryScreen::new);
         event.register(ModMenus.EXPEDITION_DESK.get(), com.lex0v0.piranport.client.gui.screen.ExpeditionDeskScreen::new);
+        event.register(ModMenus.PORT_REFINERY.get(), com.lex0v0.piranport.client.gui.screen.PortRefineryScreen::new);
     }
 
     @SubscribeEvent

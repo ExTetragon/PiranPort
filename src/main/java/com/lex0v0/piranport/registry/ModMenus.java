@@ -27,6 +27,7 @@ public final class ModMenus {
     public static final DeferredHolder<MenuType<?>, MenuType<com.lex0v0.piranport.content.menu.StarterShipPackMenu>> STARTER_SHIP_PACK = MENUS.register("starter_ship_pack", () -> IMenuTypeExtension.create(com.lex0v0.piranport.content.menu.StarterShipPackMenu::new));
     public static final DeferredHolder<MenuType<?>, MenuType<com.lex0v0.piranport.content.menu.OilRefineryMenu>> OIL_REFINERY = MENUS.register("oil_refinery", () -> IMenuTypeExtension.create(com.lex0v0.piranport.content.menu.OilRefineryMenu::new));
     public static final DeferredHolder<MenuType<?>, MenuType<com.lex0v0.piranport.content.menu.ExpeditionDeskMenu>> EXPEDITION_DESK = MENUS.register("expedition_desk", () -> IMenuTypeExtension.create(com.lex0v0.piranport.content.menu.ExpeditionDeskMenu::new));
+    public static final DeferredHolder<MenuType<?>, MenuType<com.lex0v0.piranport.content.menu.PortRefineryMenu>> PORT_REFINERY = MENUS.register("port_refinery", () -> IMenuTypeExtension.create(com.lex0v0.piranport.content.menu.PortRefineryMenu::new));
     private ModMenus() {}
     public static void register(IEventBus bus) { MENUS.register(bus); }
 }

@@ -1,0 +1,668 @@
+package com.lex0v0.piranport.content.blockentity;
+
+import com.lex0v0.piranport.content.block.PortRefineryBlock;
+import com.lex0v0.piranport.content.harbor.HarborBoundMachine;
+import com.lex0v0.piranport.content.harbor.HarborLogisticsEngine;
+import com.lex0v0.piranport.content.harbor.HarborRegistrySavedData;
+import com.lex0v0.piranport.content.harbor.HarborRegistrySavedData.HarborRecord;
+import com.lex0v0.piranport.content.item.harbor.SalvageCrateItem;
+import com.lex0v0.piranport.content.item.rigging.RiggingCoreRules;
+import com.lex0v0.piranport.content.menu.PortRefineryMenu;
+import com.lex0v0.piranport.domain.expedition.ExpeditionRewardMath;
+import com.lex0v0.piranport.domain.expedition.PortRefineryCatalog;
+import com.lex0v0.piranport.domain.expedition.PortRefineryMath;
+import com.lex0v0.piranport.domain.expedition.PortRefineryMath.BonusYieldRoll;
+import com.lex0v0.piranport.domain.expedition.PortRefineryRecipeDefinition;
+import com.lex0v0.piranport.domain.expedition.PortRefineryRecipeDefinition.IngredientSpec;
+import com.lex0v0.piranport.domain.expedition.RouteCategory;
+import com.lex0v0.piranport.domain.expedition.RouteOverrideRule;
+import com.lex0v0.piranport.domain.expedition.SalvageCrateKind;
+import com.lex0v0.piranport.registry.ModBlockEntities;
+import com.lex0v0.piranport.registry.ModDataComponents;
+import com.lex0v0.piranport.registry.ModFluids;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.component.DataComponentMap;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.Containers;
+import net.minecraft.world.MenuProvider;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
+import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.ItemHandlerHelper;
+import net.neoforged.neoforge.items.ItemStackHandler;
+import org.jetbrains.annotations.Nullable;
+
+// 港务分选精炼台：8,000 mB 燃油供热、12 入 / 12 出 / 1 格值班舰核槽（绝不对外部暴露，零磨损不占队数，最高 1.5× 速与每件粗矿 1.5× 颗粒微增殖）、0 耗油拆包 salvage_crate、8 大类 + 6 条精确物品/标签覆盖路由、支持野外独立运行。
+public final class PortRefineryBlockEntity extends BlockEntity implements HarborBoundMachine, MenuProvider {
+    public static final int INPUT_SLOTS = PortRefineryMath.INPUT_SLOTS;
+    public static final int OUTPUT_SLOTS = PortRefineryMath.OUTPUT_SLOTS;
+    public static final int MAX_OVERRIDES = PortRefineryMath.MAX_OVERRIDE_RULES;
+
+    private final ItemStackHandler inputSlots = new ItemStackHandler(INPUT_SLOTS) {
+        @Override protected void onContentsChanged(int slot) { setChanged(); }
+    };
+    private final ItemStackHandler outputSlots = new ItemStackHandler(OUTPUT_SLOTS) {
+        @Override protected void onContentsChanged(int slot) { notifyInventoryChanged(); }
+    };
+    private final ItemStackHandler dutyCoreSlot = new ItemStackHandler(1) {
+        @Override public int getSlotLimit(int slot) { return 1; }
+        @Override public boolean isItemValid(int slot, ItemStack stack) {
+            return ExpeditionDeskBlockEntity.isValidCoreStack(stack);
+        }
+        @Override protected void onContentsChanged(int slot) { setChanged(); }
+    };
+    private final FluidTank fuelTank = new FluidTank(PortRefineryMath.FUEL_TANK_CAPACITY,
+            s -> s.is(ModFluids.FUEL_OIL.get())) {
+        @Override protected void onContentsChanged() { setChanged(); }
+    };
+
+    private final IItemHandler externalItems = new ExternalItemHandler();
+    private final IFluidHandler externalFluid = new FillOnlyFuelHandler();
+
+    private final EnumMap<RouteCategory, Integer> routeTargets = new EnumMap<>(RouteCategory.class);
+    private final List<RouteOverrideRule> overrides = new ArrayList<>(MAX_OVERRIDES);
+
+    private @Nullable UUID boundHarborId;
+    private String activeJobKey = "";
+    private int progress;
+    private int currentJobTicks = 1;
+    private boolean harvestDrop;
+
+    public PortRefineryBlockEntity(BlockPos pos, BlockState state) {
+        super(ModBlockEntities.PORT_REFINERY.get(), pos, state);
+        for (int i = 0; i < MAX_OVERRIDES; i++) {
+            overrides.add(new RouteOverrideRule(false, null, 0));
+        }
+    }
+
+    public IItemHandler items(@Nullable Direction side) { return externalItems; }
+    public IFluidHandler fluid(@Nullable Direction side) { return externalFluid; }
+    public ItemStackHandler inputSlots() { return inputSlots; }
+    public ItemStackHandler outputSlots() { return outputSlots; }
+    public ItemStackHandler dutyCoreSlot() { return dutyCoreSlot; }
+    public int fuelAmount() { return fuelTank.getFluidAmount(); }
+    public int progress() { return progress; }
+    public int currentJobTicks() { return Math.max(1, currentJobTicks); }
+
+    public int fillFuelDirect(int mb) {
+        if (mb <= 0) return 0;
+        return fuelTank.fill(new FluidStack(ModFluids.FUEL_OIL.get(), mb), IFluidHandler.FluidAction.EXECUTE);
+    }
+
+    public boolean hasValidDutyCore() {
+        return ExpeditionDeskBlockEntity.isValidCoreStack(dutyCoreSlot.getStackInSlot(0));
+    }
+
+    public int dutyProficiency() {
+        ItemStack core = dutyCoreSlot.getStackInSlot(0);
+        return ExpeditionDeskBlockEntity.isValidCoreStack(core) ? RiggingCoreRules.getProficiency(core) : 0;
+    }
+
+    public int routeTarget(RouteCategory category) {
+        return routeTargets.getOrDefault(category, 0);
+    }
+
+    public void setRouteTarget(RouteCategory category, int nodeId) {
+        if (category == null || category.isFluid()) return;
+        int safe = Math.max(0, nodeId);
+        if (safe == 0) routeTargets.remove(category);
+        else routeTargets.put(category, safe);
+        setChanged();
+    }
+
+    public List<RouteOverrideRule> overrides() {
+        return List.copyOf(overrides);
+    }
+
+    public void setOverrideRule(int index, RouteOverrideRule rule) {
+        if (index < 0 || index >= MAX_OVERRIDES) return;
+        overrides.set(index, rule == null ? new RouteOverrideRule(false, null, 0) : rule);
+        setChanged();
+    }
+
+    public void notifyInventoryChanged() {
+        setChanged();
+        if (level != null && !level.isClientSide) {
+            level.updateNeighbourForOutputSignal(worldPosition, getBlockState().getBlock());
+        }
+    }
+
+    public int comparatorOutput() {
+        long cur = 0;
+        long max = 0;
+        for (int i = 0; i < OUTPUT_SLOTS; i++) {
+            ItemStack s = outputSlots.getStackInSlot(i);
+            cur += s.getCount();
+            max += s.isEmpty() ? 64 : Math.max(1, s.getMaxStackSize());
+        }
+        return PortRefineryMath.comparatorOutput(cur, max);
+    }
+
+    @Override public @Nullable UUID boundHarborId() { return boundHarborId; }
+    @Override public void setBoundHarborId(@Nullable UUID harborId) { this.boundHarborId = harborId; setChanged(); }
+    public void prepareHarvest(boolean pack) { this.harvestDrop = pack; }
+    public boolean harvestDrop() { return harvestDrop; }
+
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        if (level instanceof ServerLevel sl && sl.dimension() == Level.OVERWORLD && boundHarborId == null) {
+            UUID adopted = HarborRegistrySavedData.get(sl).resolveHarborForUnowned(worldPosition);
+            if (adopted != null) {
+                boundHarborId = adopted;
+                setChanged();
+            }
+        }
+    }
+
+    public void dropAllContents(Level lvl, BlockPos dropPos) {
+        ItemStack core = dutyCoreSlot.getStackInSlot(0);
+        if (!core.isEmpty()) {
+            Containers.dropItemStack(lvl, dropPos.getX(), dropPos.getY(), dropPos.getZ(), core.copy());
+            dutyCoreSlot.setStackInSlot(0, ItemStack.EMPTY);
+        }
+        for (int i = 0; i < INPUT_SLOTS; i++) {
+            ItemStack s = inputSlots.getStackInSlot(i);
+            if (!s.isEmpty()) {
+                Containers.dropItemStack(lvl, dropPos.getX(), dropPos.getY(), dropPos.getZ(), s.copy());
+                inputSlots.setStackInSlot(i, ItemStack.EMPTY);
+            }
+        }
+        for (int i = 0; i < OUTPUT_SLOTS; i++) {
+            ItemStack s = outputSlots.getStackInSlot(i);
+            if (!s.isEmpty()) {
+                Containers.dropItemStack(lvl, dropPos.getX(), dropPos.getY(), dropPos.getZ(), s.copy());
+                outputSlots.setStackInSlot(i, ItemStack.EMPTY);
+            }
+        }
+    }
+
+    private record ActiveWork(
+            String key,
+            int crateSlot,
+            @Nullable SalvageCrateKind crateKind,
+            @Nullable PortRefineryRecipeDefinition recipe,
+            int baseTicks,
+            int fuelCostMb) {}
+
+    public static void serverTick(Level level, BlockPos pos, BlockState state, PortRefineryBlockEntity be) {
+        if (!(level instanceof ServerLevel sl)) return;
+        ActiveWork work = be.findAvailableWork();
+        boolean working = false;
+        if (work != null) {
+            boolean hasCore = be.hasValidDutyCore();
+            int prof = hasCore ? be.dutyProficiency() : 0;
+            int effTicks = PortRefineryMath.effectiveTicks(work.baseTicks(), prof, hasCore);
+            if (!work.key().equals(be.activeJobKey)) {
+                be.activeJobKey = work.key();
+                be.progress = 0;
+            }
+            be.currentJobTicks = effTicks;
+            working = true;
+            be.progress++;
+            if (be.progress >= effTicks) {
+                if (be.executeWork(work, hasCore, prof)) {
+                    be.progress = 0;
+                } else {
+                    be.progress = effTicks; // 输出仓暂满，保底等待不丢料
+                    working = false;
+                }
+            }
+        } else if (be.progress != 0 || !be.activeJobKey.isEmpty()) {
+            be.progress = 0;
+            be.activeJobKey = "";
+            be.currentJobTicks = 1;
+        }
+
+        if (state.hasProperty(PortRefineryBlock.LIT) && state.getValue(PortRefineryBlock.LIT) != working) {
+            sl.setBlock(pos, state.setValue(PortRefineryBlock.LIT, working), Block.UPDATE_CLIENTS);
+        }
+
+        if (sl.getGameTime() % 20L == 0L) {
+            be.pushOutputsToHarbor(sl);
+        }
+    }
+
+    private @Nullable ActiveWork findAvailableWork() {
+        // 1. 优先 0 耗油拆包 salvage_crate
+        for (int i = 0; i < INPUT_SLOTS; i++) {
+            ItemStack s = inputSlots.getStackInSlot(i);
+            if (!s.isEmpty() && s.getItem() instanceof SalvageCrateItem) {
+                if (countEmptyOutputSlots() >= 4) {
+                    SalvageCrateKind kind = SalvageCrateItem.kindOf(s);
+                    return new ActiveWork("crate:" + kind.id(), i, kind, null,
+                            PortRefineryMath.UNPACK_TICKS, PortRefineryMath.UNPACK_FUEL_MB);
+                }
+            }
+        }
+        // 2. 数据包白名单配方：优先供热精炼/预处理（fuelCostMb > 0），其次高投入压缩/合批（如 9 粒→1 锭），最后无油拆解（1 锭→9 粒）。
+        boolean hasCore = hasValidDutyCore();
+        PortRefineryRecipeDefinition bestRecipe = null;
+        int bestPriority = Integer.MIN_VALUE;
+        for (PortRefineryRecipeDefinition recipe : PortRefineryCatalog.all()) {
+            if (fuelTank.getFluidAmount() < recipe.fuelCostMb()) continue;
+            if (!hasAllInputs(recipe.inputs())) continue;
+            Item outItem = BuiltInRegistries.ITEM.get(recipe.outputItem());
+            if (outItem == Items.AIR) continue;
+            Item nug = resolveNuggetItem(recipe);
+            boolean mayBonus = recipe.allowBonusYield() && hasCore;
+            List<ItemStack> worst = new ArrayList<>(2);
+            worst.add(new ItemStack(outItem, recipe.outputCount() + (mayBonus && nug == null ? 1 : 0)));
+            if (mayBonus && nug != null) {
+                worst.add(new ItemStack(nug, 5));
+            }
+            if (!canFitAll(worst)) continue;
+            int totalIn = 0;
+            for (IngredientSpec sp : recipe.inputs()) totalIn += sp.count();
+            int priority = (recipe.fuelCostMb() > 0 ? 1000 : 0) + recipe.inputs().size() * 100 + totalIn;
+            if (priority > bestPriority) {
+                bestPriority = priority;
+                bestRecipe = recipe;
+            }
+        }
+        if (bestRecipe != null) {
+            return new ActiveWork("rec:" + bestRecipe.id(), -1, null, bestRecipe,
+                    bestRecipe.baseTicks(), bestRecipe.fuelCostMb());
+        }
+        // 3. 第三方 #c:raw_materials/<mat> -> #c:ingots/<mat> 动态回退（跳过已有显式单原料配方的物品、已加工金属与自返产物）
+        if (fuelTank.getFluidAmount() >= 25) {
+            for (int i = 0; i < INPUT_SLOTS; i++) {
+                ItemStack s = inputSlots.getStackInSlot(i);
+                if (s.isEmpty() || isCoveredByExplicitSingleInputRecipe(s)) continue;
+                PortRefineryRecipeDefinition dyn = resolveDynamicForeignRawOre(s);
+                if (dyn == null) continue;
+                Item outItem = BuiltInRegistries.ITEM.get(dyn.outputItem());
+                Item nug = resolveNuggetItem(dyn);
+                List<ItemStack> worst = new ArrayList<>(2);
+                worst.add(new ItemStack(outItem, 1 + (hasCore && nug == null ? 1 : 0)));
+                if (hasCore && nug != null) worst.add(new ItemStack(nug, 5));
+                if (canFitAll(worst)) {
+                    return new ActiveWork("dyn:" + dyn.id(), -1, null, dyn, 40, 25);
+                }
+            }
+        }
+        return null;
+    }
+
+    private boolean executeWork(ActiveWork work, boolean hasCore, int prof) {
+        ThreadLocalRandom rng = ThreadLocalRandom.current();
+        if (work.crateKind() != null) {
+            ItemStack crate = inputSlots.getStackInSlot(work.crateSlot());
+            if (crate.isEmpty() || !(crate.getItem() instanceof SalvageCrateItem)) return false;
+            List<ItemStack> loot = SalvageCrateItem.rollLoot(work.crateKind(), rng);
+            if (!canFitAll(loot)) return false;
+            inputSlots.extractItem(work.crateSlot(), 1, false);
+            insertAll(loot);
+            return true;
+        }
+        PortRefineryRecipeDefinition recipe = work.recipe();
+        if (recipe == null || fuelTank.getFluidAmount() < recipe.fuelCostMb() || !hasAllInputs(recipe.inputs())) {
+            return false;
+        }
+        Item outItem = BuiltInRegistries.ITEM.get(recipe.outputItem());
+        if (outItem == Items.AIR) return false;
+        Item nuggetItem = resolveNuggetItem(recipe);
+        BonusYieldRoll bonus = PortRefineryMath.rollBonusYield(
+                recipe.allowBonusYield(), hasCore, prof, nuggetItem != null, rng);
+
+        List<ItemStack> outputs = new ArrayList<>(2);
+        addSplit(outputs, outItem, recipe.outputCount() + bonus.extraIngots());
+        if (nuggetItem != null && bonus.extraNuggets() > 0) {
+            addSplit(outputs, nuggetItem, bonus.extraNuggets());
+        }
+        if (!canFitAll(outputs)) return false;
+
+        if (recipe.fuelCostMb() > 0) {
+            fuelTank.drain(recipe.fuelCostMb(), IFluidHandler.FluidAction.EXECUTE);
+        }
+        consumeAllInputs(recipe.inputs());
+        insertAll(outputs);
+        return true;
+    }
+
+    private static void addSplit(List<ItemStack> target, Item item, int count) {
+        int max = Math.max(1, item.getDefaultMaxStackSize());
+        int left = count;
+        while (left > 0) {
+            int take = Math.min(left, max);
+            target.add(new ItemStack(item, take));
+            left -= take;
+        }
+    }
+
+    private boolean isCoveredByExplicitSingleInputRecipe(ItemStack stack) {
+        for (PortRefineryRecipeDefinition r : PortRefineryCatalog.all()) {
+            if (r.inputs().size() == 1 && matchesIngredient(stack, r.inputs().getFirst())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static @Nullable PortRefineryRecipeDefinition resolveDynamicForeignRawOre(ItemStack stack) {
+        if (stack.is(Items.ANCIENT_DEBRIS)) return null;
+        ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        // 拒绝已加工金属（锭/粒/块），防止第三方重叠标签绕过防永动白名单。
+        for (TagKey<Item> tag : stack.getTags().toList()) {
+            ResourceLocation tid = tag.location();
+            if ("c".equals(tid.getNamespace())) {
+                String p = tid.getPath();
+                if (p.equals("ingots") || p.startsWith("ingots/")
+                        || p.equals("nuggets") || p.startsWith("nuggets/")
+                        || p.equals("storage_blocks") || p.startsWith("storage_blocks/")) {
+                    return null;
+                }
+            }
+        }
+        for (TagKey<Item> tag : stack.getTags().toList()) {
+            ResourceLocation tid = tag.location();
+            if ("c".equals(tid.getNamespace()) && tid.getPath().startsWith("raw_materials/")) {
+                String mat = tid.getPath().substring("raw_materials/".length());
+                if (mat.isEmpty() || mat.contains("/")) continue;
+                ResourceLocation ingotId = canonicalTagItem("c", "ingots/" + mat);
+                if (ingotId == null || ingotId.equals(itemId)) continue;
+                return new PortRefineryRecipeDefinition(
+                        itemId,
+                        List.of(new IngredientSpec(itemId, null, 1)),
+                        ingotId, 1, null, "c:nuggets/" + mat, 40, 25, true);
+            }
+        }
+        return null;
+    }
+
+    private static @Nullable ResourceLocation canonicalTagItem(String ns, String path) {
+        TagKey<Item> key = TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath(ns, path));
+        var opt = BuiltInRegistries.ITEM.getTag(key);
+        if (opt.isEmpty()) return null;
+        List<ResourceLocation> ids = new ArrayList<>();
+        for (Holder<Item> h : opt.get()) {
+            ids.add(BuiltInRegistries.ITEM.getKey(h.value()));
+        }
+        return ExpeditionRewardMath.selectCanonicalTagItem(ids);
+    }
+
+    private static @Nullable Item resolveNuggetItem(PortRefineryRecipeDefinition recipe) {
+        if (recipe.nuggetItem() != null) {
+            Item item = BuiltInRegistries.ITEM.get(recipe.nuggetItem());
+            return item == Items.AIR ? null : item;
+        }
+        if (recipe.nuggetTag() != null && !recipe.nuggetTag().isEmpty()) {
+            ResourceLocation tid = ResourceLocation.tryParse(recipe.nuggetTag());
+            if (tid != null) {
+                ResourceLocation id = canonicalTagItem(tid.getNamespace(), tid.getPath());
+                if (id != null) {
+                    Item item = BuiltInRegistries.ITEM.get(id);
+                    return item == Items.AIR ? null : item;
+                }
+            }
+        }
+        return null;
+    }
+
+    private boolean matchesIngredient(ItemStack stack, IngredientSpec spec) {
+        if (stack.isEmpty()) return false;
+        if (spec.itemId() != null) {
+            return BuiltInRegistries.ITEM.getKey(stack.getItem()).equals(spec.itemId());
+        }
+        ResourceLocation tid = ResourceLocation.tryParse(spec.tagId());
+        return tid != null && stack.is(TagKey.create(Registries.ITEM, tid));
+    }
+
+    private boolean hasAllInputs(List<IngredientSpec> specs) {
+        int[] virtualCounts = new int[INPUT_SLOTS];
+        for (int i = 0; i < INPUT_SLOTS; i++) virtualCounts[i] = inputSlots.getStackInSlot(i).getCount();
+        for (IngredientSpec spec : specs) {
+            int need = spec.count();
+            for (int i = 0; i < INPUT_SLOTS && need > 0; i++) {
+                if (virtualCounts[i] <= 0) continue;
+                if (matchesIngredient(inputSlots.getStackInSlot(i), spec)) {
+                    int take = Math.min(need, virtualCounts[i]);
+                    virtualCounts[i] -= take;
+                    need -= take;
+                }
+            }
+            if (need > 0) return false;
+        }
+        return true;
+    }
+
+    private void consumeAllInputs(List<IngredientSpec> specs) {
+        for (IngredientSpec spec : specs) {
+            int need = spec.count();
+            for (int i = 0; i < INPUT_SLOTS && need > 0; i++) {
+                ItemStack s = inputSlots.getStackInSlot(i);
+                if (!s.isEmpty() && matchesIngredient(s, spec)) {
+                    ItemStack extracted = inputSlots.extractItem(i, need, false);
+                    need -= extracted.getCount();
+                }
+            }
+        }
+    }
+
+    private int countEmptyOutputSlots() {
+        int empty = 0;
+        for (int i = 0; i < OUTPUT_SLOTS; i++) {
+            if (outputSlots.getStackInSlot(i).isEmpty()) empty++;
+        }
+        return empty;
+    }
+
+    private boolean canFitAll(List<ItemStack> stacks) {
+        ItemStackHandler sim = new ItemStackHandler(OUTPUT_SLOTS);
+        for (int i = 0; i < OUTPUT_SLOTS; i++) {
+            sim.setStackInSlot(i, outputSlots.getStackInSlot(i).copy());
+        }
+        for (ItemStack s : stacks) {
+            if (s.isEmpty()) continue;
+            if (!ItemHandlerHelper.insertItemStacked(sim, s.copy(), false).isEmpty()) return false;
+        }
+        return true;
+    }
+
+    private void insertAll(List<ItemStack> stacks) {
+        for (ItemStack s : stacks) {
+            if (!s.isEmpty()) {
+                ItemHandlerHelper.insertItemStacked(outputSlots, s.copy(), false);
+            }
+        }
+    }
+
+    private void pushOutputsToHarbor(ServerLevel sl) {
+        HarborRecord rec = HarborLogisticsEngine.activeCoveringHarbor(sl, boundHarborId, worldPosition);
+        if (rec == null) return;
+        int overflowNode = routeTarget(RouteCategory.DEFAULT_OVERFLOW);
+        for (int i = 0; i < OUTPUT_SLOTS; i++) {
+            ItemStack stack = outputSlots.getStackInSlot(i);
+            if (stack.isEmpty()) continue;
+            ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
+            RouteCategory cat = HarborLogisticsEngine.classifyItem(stack);
+            int catNode = routeTarget(cat);
+            final ItemStack probeStack = stack;
+            int resolved = RouteOverrideRule.resolveNodeId(
+                    overrides, itemId,
+                    tagId -> probeStack.is(TagKey.create(Registries.ITEM, tagId)),
+                    catNode, overflowNode);
+            if (resolved > 0) {
+                int moved = HarborLogisticsEngine.pushItemToNode(sl, rec, resolved, stack);
+                if (moved > 0) {
+                    outputSlots.extractItem(i, moved, false);
+                    stack = outputSlots.getStackInSlot(i);
+                }
+            }
+            if (!stack.isEmpty() && overflowNode > 0 && overflowNode != resolved) {
+                int moved = HarborLogisticsEngine.pushItemToNode(sl, rec, overflowNode, stack);
+                if (moved > 0) outputSlots.extractItem(i, moved, false);
+            }
+        }
+    }
+
+    private CompoundTag writeState(HolderLookup.Provider registries) {
+        CompoundTag tag = new CompoundTag();
+        tag.put("Inputs", inputSlots.serializeNBT(registries));
+        tag.put("Outputs", outputSlots.serializeNBT(registries));
+        tag.put("DutyCore", dutyCoreSlot.serializeNBT(registries));
+        tag.putInt("FuelMb", fuelTank.getFluidAmount());
+        CompoundTag rt = new CompoundTag();
+        routeTargets.forEach((c, id) -> { if (id > 0) rt.putInt(c.id(), id); });
+        tag.put("RouteTargets", rt);
+        ListTag ovList = new ListTag();
+        for (RouteOverrideRule r : overrides) {
+            CompoundTag ot = new CompoundTag();
+            ot.putBoolean("IsTag", r.isTag());
+            if (r.targetId() != null) ot.putString("Target", r.targetId().toString());
+            ot.putInt("NodeId", r.nodeId());
+            ovList.add(ot);
+        }
+        tag.put("Overrides", ovList);
+        return tag;
+    }
+
+    private void readState(CompoundTag tag, HolderLookup.Provider registries) {
+        if (tag.contains("Inputs", Tag.TAG_COMPOUND)) {
+            inputSlots.deserializeNBT(registries, tag.getCompound("Inputs"));
+            if (inputSlots.getSlots() != INPUT_SLOTS) inputSlots.setSize(INPUT_SLOTS);
+        }
+        if (tag.contains("Outputs", Tag.TAG_COMPOUND)) {
+            outputSlots.deserializeNBT(registries, tag.getCompound("Outputs"));
+            if (outputSlots.getSlots() != OUTPUT_SLOTS) outputSlots.setSize(OUTPUT_SLOTS);
+        }
+        if (tag.contains("DutyCore", Tag.TAG_COMPOUND)) {
+            dutyCoreSlot.deserializeNBT(registries, tag.getCompound("DutyCore"));
+            if (dutyCoreSlot.getSlots() != 1) dutyCoreSlot.setSize(1);
+        }
+        int fuel = Math.clamp(tag.getInt("FuelMb"), 0, PortRefineryMath.FUEL_TANK_CAPACITY);
+        fuelTank.setFluid(fuel > 0 ? new FluidStack(ModFluids.FUEL_OIL.get(), fuel) : FluidStack.EMPTY);
+        routeTargets.clear();
+        CompoundTag rt = tag.getCompound("RouteTargets");
+        for (String key : rt.getAllKeys()) {
+            RouteCategory cat = RouteCategory.byId(key);
+            int id = rt.getInt(key);
+            if (cat != null && !cat.isFluid() && id > 0) routeTargets.put(cat, id);
+        }
+        ListTag ovList = tag.getList("Overrides", Tag.TAG_COMPOUND);
+        for (int i = 0; i < MAX_OVERRIDES; i++) {
+            if (i < ovList.size()) {
+                CompoundTag ot = ovList.getCompound(i);
+                ResourceLocation target = ot.contains("Target") ? ResourceLocation.tryParse(ot.getString("Target")) : null;
+                overrides.set(i, new RouteOverrideRule(ot.getBoolean("IsTag"), target, Math.max(0, ot.getInt("NodeId"))));
+            } else {
+                overrides.set(i, new RouteOverrideRule(false, null, 0));
+            }
+        }
+    }
+
+    @Override
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.saveAdditional(tag, registries);
+        if (boundHarborId != null) tag.putUUID("BoundHarborId", boundHarborId);
+        tag.put("RefineryState", writeState(registries));
+        tag.putInt("Progress", progress);
+    }
+
+    @Override
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.loadAdditional(tag, registries);
+        boundHarborId = tag.hasUUID("BoundHarborId") ? tag.getUUID("BoundHarborId") : null;
+        if (tag.contains("RefineryState", Tag.TAG_COMPOUND)) {
+            readState(tag.getCompound("RefineryState"), registries);
+        }
+        progress = Math.max(0, tag.getInt("Progress"));
+    }
+
+    @Override
+    protected void collectImplicitComponents(DataComponentMap.Builder components) {
+        super.collectImplicitComponents(components);
+        if (level != null && hasNonDefaultState()) {
+            components.set(ModDataComponents.PORT_REFINERY_STORAGE.get(),
+                    CustomData.of(writeState(level.registryAccess())));
+        }
+    }
+
+    @Override
+    protected void applyImplicitComponents(DataComponentInput input) {
+        super.applyImplicitComponents(input);
+        CustomData cd = input.get(ModDataComponents.PORT_REFINERY_STORAGE.get());
+        if (cd != null && !cd.isEmpty() && level != null) {
+            readState(cd.copyTag(), level.registryAccess());
+        }
+    }
+
+    public void restoreFromItemStack(ItemStack stack, HolderLookup.Provider registries) {
+        CustomData cd = stack.get(ModDataComponents.PORT_REFINERY_STORAGE.get());
+        if (cd != null && !cd.isEmpty()) {
+            readState(cd.copyTag(), registries);
+            setChanged();
+        }
+    }
+
+    private boolean hasNonDefaultState() {
+        if (fuelTank.getFluidAmount() > 0 || !dutyCoreSlot.getStackInSlot(0).isEmpty() || !routeTargets.isEmpty()) return true;
+        for (RouteOverrideRule r : overrides) if (r.targetId() != null || r.nodeId() > 0) return true;
+        for (int i = 0; i < INPUT_SLOTS; i++) if (!inputSlots.getStackInSlot(i).isEmpty()) return true;
+        for (int i = 0; i < OUTPUT_SLOTS; i++) if (!outputSlots.getStackInSlot(i).isEmpty()) return true;
+        return false;
+    }
+
+    @Override public Component getDisplayName() { return Component.translatable("gui.piranport.port_refinery.title"); }
+    @Override public @Nullable AbstractContainerMenu createMenu(int cid, Inventory inv, Player p) {
+        return p.isSpectator() ? null : new PortRefineryMenu(cid, inv, this);
+    }
+
+    // 外部自动化视图：仅暴露 12 输入（仅入）+ 12 输出（仅出），绝不暴露值班舰核槽。
+    private final class ExternalItemHandler implements IItemHandler {
+        @Override public int getSlots() { return INPUT_SLOTS + OUTPUT_SLOTS; }
+        @Override public ItemStack getStackInSlot(int slot) {
+            return slot < INPUT_SLOTS ? inputSlots.getStackInSlot(slot) : outputSlots.getStackInSlot(slot - INPUT_SLOTS);
+        }
+        @Override public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
+            if (slot < 0 || slot >= INPUT_SLOTS) return stack;
+            return inputSlots.insertItem(slot, stack, simulate);
+        }
+        @Override public ItemStack extractItem(int slot, int amount, boolean simulate) {
+            if (slot < INPUT_SLOTS || slot >= INPUT_SLOTS + OUTPUT_SLOTS) return ItemStack.EMPTY;
+            return outputSlots.extractItem(slot - INPUT_SLOTS, amount, simulate);
+        }
+        @Override public int getSlotLimit(int slot) { return 64; }
+        @Override public boolean isItemValid(int slot, ItemStack stack) { return slot >= 0 && slot < INPUT_SLOTS; }
+    }
+
+    private final class FillOnlyFuelHandler implements IFluidHandler {
+        @Override public int getTanks() { return 1; }
+        @Override public FluidStack getFluidInTank(int tank) { return fuelTank.getFluid(); }
+        @Override public int getTankCapacity(int tank) { return PortRefineryMath.FUEL_TANK_CAPACITY; }
+        @Override public boolean isFluidValid(int tank, FluidStack stack) { return stack.is(ModFluids.FUEL_OIL.get()); }
+        @Override public int fill(FluidStack resource, FluidAction action) {
+            return resource.is(ModFluids.FUEL_OIL.get()) ? fuelTank.fill(resource, action) : 0;
+        }
+        @Override public FluidStack drain(FluidStack resource, FluidAction action) { return FluidStack.EMPTY; }
+        @Override public FluidStack drain(int maxDrain, FluidAction action) { return FluidStack.EMPTY; }
+    }
+}

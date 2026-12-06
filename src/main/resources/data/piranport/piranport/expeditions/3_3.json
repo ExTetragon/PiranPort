@@ -10,7 +10,8 @@
   "require_abyssal_will": false,
   "tags": [
     "ocean",
-    "deep"
+    "deep",
+    "crate_mixed"
   ],
   "requirements": {
     "min_ships": 4,
@@ -48,19 +49,9 @@
       "max": 28
     },
     {
-      "item": "minecraft:redstone",
-      "min": 12,
-      "max": 16
-    },
-    {
-      "item": "minecraft:lapis_lazuli",
-      "min": 8,
-      "max": 12
-    },
-    {
-      "item": "minecraft:glowstone_dust",
-      "min": 8,
-      "max": 12
+      "item": "piranport:salvage_crate",
+      "min": 2,
+      "max": 2
     }
   ],
   "bonus_drops": [

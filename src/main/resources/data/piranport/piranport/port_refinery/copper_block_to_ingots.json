@@ -1,0 +1,15 @@
+{
+  "inputs": [
+    {
+      "item": "minecraft:copper_block",
+      "count": 1
+    }
+  ],
+  "output": {
+    "item": "minecraft:copper_ingot",
+    "count": 9
+  },
+  "base_ticks": 10,
+  "fuel_cost_mb": 0,
+  "allow_bonus_yield": false
+}

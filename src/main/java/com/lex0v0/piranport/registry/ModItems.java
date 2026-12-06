@@ -433,6 +433,13 @@ public final class ModItems {
             ITEMS.register("expedition_desk",
                     () -> new com.lex0v0.piranport.content.item.harbor.ExpeditionDeskBlockItem(
                             ModBlocks.EXPEDITION_DESK.get(), new Item.Properties().stacksTo(1)));
+    public static final DeferredItem<BlockItem> PORT_REFINERY_ITEM =
+            ITEMS.register("port_refinery",
+                    () -> new com.lex0v0.piranport.content.item.harbor.PortRefineryBlockItem(
+                            ModBlocks.PORT_REFINERY.get(), new Item.Properties().stacksTo(1)));
+    public static final DeferredItem<com.lex0v0.piranport.content.item.harbor.SalvageCrateItem> SALVAGE_CRATE =
+            ITEMS.register("salvage_crate",
+                    () -> new com.lex0v0.piranport.content.item.harbor.SalvageCrateItem(new Item.Properties().stacksTo(64)));
 
     // 4.3.1 双维陆海两栖归航浮标物品（0.4.0）
     public static final DeferredItem<com.lex0v0.piranport.content.item.HomingBuoyBlockItem> HOMING_BUOY_ITEM =

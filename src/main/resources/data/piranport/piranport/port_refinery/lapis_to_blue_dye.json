@@ -1,0 +1,15 @@
+{
+  "inputs": [
+    {
+      "item": "minecraft:lapis_lazuli",
+      "count": 1
+    }
+  ],
+  "output": {
+    "item": "minecraft:blue_dye",
+    "count": 1
+  },
+  "base_ticks": 10,
+  "fuel_cost_mb": 0,
+  "allow_bonus_yield": false
+}

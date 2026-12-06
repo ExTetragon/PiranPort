@@ -2,6 +2,7 @@ package com.lex0v0.piranport.network;
 
 import com.lex0v0.piranport.content.blockentity.ExpeditionDeskBlockEntity;
 import com.lex0v0.piranport.content.blockentity.OilRefineryBlockEntity;
+import com.lex0v0.piranport.content.blockentity.PortRefineryBlockEntity;
 import com.lex0v0.piranport.content.harbor.HarborLogisticsEngine;
 import com.lex0v0.piranport.content.harbor.HarborLogisticsSavedData;
 import com.lex0v0.piranport.content.harbor.HarborLogisticsSavedData.BoundContainerNode;
@@ -9,18 +10,21 @@ import com.lex0v0.piranport.content.harbor.HarborLogisticsSavedData.NodeKind;
 import com.lex0v0.piranport.content.harbor.HarborRegistrySavedData.HarborRecord;
 import com.lex0v0.piranport.content.menu.ExpeditionDeskMenu;
 import com.lex0v0.piranport.content.menu.OilRefineryMenu;
+import com.lex0v0.piranport.content.menu.PortRefineryMenu;
 import com.lex0v0.piranport.domain.expedition.ExpeditionCatalog;
 import com.lex0v0.piranport.domain.expedition.ExpeditionMemberSnapshot;
 import com.lex0v0.piranport.domain.expedition.ExpeditionRouteDefinition;
 import com.lex0v0.piranport.domain.expedition.ExpeditionSynergyMath;
 import com.lex0v0.piranport.domain.expedition.ExpeditionSynergyMath.SynergySummary;
 import com.lex0v0.piranport.domain.expedition.RouteCategory;
+import com.lex0v0.piranport.domain.expedition.RouteOverrideRule;
 import com.lex0v0.piranport.network.payload.ExpeditionDeskActionPayload;
 import com.lex0v0.piranport.network.payload.ExpeditionDeskSyncPayload;
 import com.lex0v0.piranport.network.payload.ExpeditionDeskSyncPayload.NodeSummary;
 import com.lex0v0.piranport.network.payload.ExpeditionDeskSyncPayload.TeamView;
 import com.lex0v0.piranport.network.payload.HarborOverlaySyncPayload;
 import com.lex0v0.piranport.network.payload.OilRefinerySyncPayload;
+import com.lex0v0.piranport.network.payload.PortRefinerySyncPayload;
 import com.lex0v0.piranport.rigging.npc.EngineeringAttributeApplier;
 import java.util.ArrayList;
 import java.util.List;
@@ -35,10 +39,11 @@ import org.jetbrains.annotations.Nullable;
 
 // 远征调度台、原油精炼釜与无线物流按需叠加层独立网络通道（协议 "1"，零 client 包直连以满足 ArchUnit R2）。
 public final class ExpeditionNetworking {
-    public static final String PROTOCOL_VERSION = "1";
+    public static final String PROTOCOL_VERSION = "2";
 
     private static volatile @Nullable ExpeditionDeskSyncPayload clientDeskSync;
     private static volatile @Nullable OilRefinerySyncPayload clientOilSync;
+    private static volatile @Nullable PortRefinerySyncPayload clientPortRefinerySync;
     private static volatile @Nullable Consumer<HarborOverlaySyncPayload> clientOverlayHandler;
 
     private ExpeditionNetworking() {}
@@ -49,10 +54,12 @@ public final class ExpeditionNetworking {
 
     public static @Nullable ExpeditionDeskSyncPayload clientDeskSync() { return clientDeskSync; }
     public static @Nullable OilRefinerySyncPayload clientOilSync() { return clientOilSync; }
+    public static @Nullable PortRefinerySyncPayload clientPortRefinerySync() { return clientPortRefinerySync; }
 
     public static void resetClientState() {
         clientDeskSync = null;
         clientOilSync = null;
+        clientPortRefinerySync = null;
     }
 
     @SubscribeEvent
@@ -68,6 +75,8 @@ public final class ExpeditionNetworking {
                 (payload, ctx) -> ctx.enqueueWork(() -> clientDeskSync = payload));
         registrar.playToClient(OilRefinerySyncPayload.TYPE, OilRefinerySyncPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> clientOilSync = payload));
+        registrar.playToClient(PortRefinerySyncPayload.TYPE, PortRefinerySyncPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> clientPortRefinerySync = payload));
         registrar.playToClient(HarborOverlaySyncPayload.TYPE, HarborOverlaySyncPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> {
                     var handler = clientOverlayHandler;
@@ -91,6 +100,55 @@ public final class ExpeditionNetworking {
             }
             return;
         }
+        if (sp.containerMenu instanceof PortRefineryMenu pm && pm.blockEntity() != null) {
+            PortRefineryBlockEntity pr = pm.blockEntity();
+            switch (payload.action()) {
+                case SET_PORT_REFINERY_ROUTE -> {
+                    RouteCategory[] cats = RouteCategory.values();
+                    if (payload.index() >= 0 && payload.index() < cats.length && !cats[payload.index()].isFluid()) {
+                        int target = payload.value();
+                        if (target <= 0 || isValidRouteNode(sp.serverLevel(), pr.boundHarborId(), pr.getBlockPos(), target, false)) {
+                            pr.setRouteTarget(cats[payload.index()], Math.max(0, target));
+                        }
+                    }
+                }
+                case SET_PORT_REFINERY_OVERRIDE_SPEC -> {
+                    int idx = payload.index();
+                    if (idx >= 0 && idx < PortRefineryBlockEntity.MAX_OVERRIDES) {
+                        boolean isTag = payload.value() != 0;
+                        ResourceLocation specId = payload.routeId();
+                        boolean valid = isTag
+                                ? net.minecraft.core.registries.BuiltInRegistries.ITEM.getTag(
+                                        net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM, specId)).isPresent()
+                                : net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(specId);
+                        if (valid) {
+                            int prevNode = pr.overrides().get(idx).nodeId();
+                            pr.setOverrideRule(idx, new RouteOverrideRule(isTag, specId, prevNode));
+                        }
+                    }
+                }
+                case SET_PORT_REFINERY_OVERRIDE_TARGET -> {
+                    int idx = payload.index();
+                    if (idx >= 0 && idx < PortRefineryBlockEntity.MAX_OVERRIDES) {
+                        RouteOverrideRule cur = pr.overrides().get(idx);
+                        int target = payload.value();
+                        if (cur.targetId() != null && (target <= 0
+                                || isValidRouteNode(sp.serverLevel(), pr.boundHarborId(), pr.getBlockPos(), target, false))) {
+                            pr.setOverrideRule(idx, new RouteOverrideRule(cur.isTag(), cur.targetId(), Math.max(0, target)));
+                        }
+                    }
+                }
+                case CLEAR_PORT_REFINERY_OVERRIDE -> {
+                    int idx = payload.index();
+                    if (idx >= 0 && idx < PortRefineryBlockEntity.MAX_OVERRIDES) {
+                        pr.setOverrideRule(idx, new RouteOverrideRule(false, null, 0));
+                    }
+                }
+                default -> {}
+            }
+            syncPortRefineryTo(sp, pr);
+            return;
+        }
         if (!(sp.containerMenu instanceof ExpeditionDeskMenu menu) || menu.blockEntity() == null) return;
         ExpeditionDeskBlockEntity desk = menu.blockEntity();
         switch (payload.action()) {
@@ -110,7 +168,7 @@ public final class ExpeditionNetworking {
                     }
                 }
             }
-            case SET_OIL_OVERFLOW -> {}
+            default -> {}
         }
         syncDeskTo(sp, desk);
     }
@@ -120,7 +178,7 @@ public final class ExpeditionNetworking {
         HarborRecord rec = HarborLogisticsEngine.activeCoveringHarbor(sl, harborId, machinePos);
         if (rec == null) return false;
         BoundContainerNode node = HarborLogisticsEngine.findNode(HarborLogisticsSavedData.get(sl), rec.harborId(), nodeId);
-        if (node == null) return false;
+        if (node == null || !HarborLogisticsEngine.isWithinHarbor(rec, node.pos())) return false;
         return expectFluid ? (node.kind() == NodeKind.FLUID || node.kind() == NodeKind.BOTH)
                 : (node.kind() == NodeKind.ITEM || node.kind() == NodeKind.BOTH);
     }
@@ -160,6 +218,29 @@ public final class ExpeditionNetworking {
         PacketDistributor.sendToPlayer(sp, new OilRefinerySyncPayload(
                 be.getBlockPos(), be.crudeAmount(), be.fuelAmount(), be.progress(),
                 rec != null, be.overflowNodeId(), fluidNodes));
+    }
+
+    public static void syncPortRefineryTo(ServerPlayer sp, PortRefineryBlockEntity be) {
+        if (be == null || !(be.getLevel() instanceof ServerLevel sl) || !canSend(sp, PortRefinerySyncPayload.TYPE)) return;
+        HarborRecord rec = HarborLogisticsEngine.activeCoveringHarbor(sl, be.boundHarborId(), be.getBlockPos());
+        List<NodeSummary> itemNodes = new ArrayList<>();
+        if (rec != null) {
+            for (BoundContainerNode n : HarborLogisticsSavedData.get(sl).nodes(rec.harborId())) {
+                if (n.kind() == NodeKind.ITEM || n.kind() == NodeKind.BOTH) {
+                    byte status = !HarborLogisticsEngine.isWithinHarbor(rec, n.pos())
+                            ? HarborOverlaySyncPayload.STATUS_OOR
+                            : (n.offline() ? HarborOverlaySyncPayload.STATUS_OFFLINE : HarborOverlaySyncPayload.STATUS_OK);
+                    itemNodes.add(new NodeSummary(n.nodeId(), n.label(), (byte) n.kind().ordinal(), status));
+                }
+            }
+        }
+        RouteCategory[] cats = RouteCategory.values();
+        List<Integer> routeTargets = new ArrayList<>(cats.length);
+        for (RouteCategory c : cats) routeTargets.add(be.routeTarget(c));
+        PacketDistributor.sendToPlayer(sp, new PortRefinerySyncPayload(
+                be.getBlockPos(), be.fuelAmount(), be.progress(), be.currentJobTicks(),
+                be.hasValidDutyCore(), be.dutyProficiency(), rec != null,
+                routeTargets, be.overrides(), itemNodes));
     }
 
     public static void syncDeskTo(ServerPlayer sp, ExpeditionDeskBlockEntity desk) {

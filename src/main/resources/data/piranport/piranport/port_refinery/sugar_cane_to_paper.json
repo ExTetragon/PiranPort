@@ -1,0 +1,15 @@
+{
+  "inputs": [
+    {
+      "item": "minecraft:sugar_cane",
+      "count": 3
+    }
+  ],
+  "output": {
+    "item": "minecraft:paper",
+    "count": 3
+  },
+  "base_ticks": 10,
+  "fuel_cost_mb": 0,
+  "allow_bonus_yield": false
+}

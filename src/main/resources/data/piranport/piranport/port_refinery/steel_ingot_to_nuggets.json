@@ -1,0 +1,15 @@
+{
+  "inputs": [
+    {
+      "item": "piranport:steel_ingot",
+      "count": 1
+    }
+  ],
+  "output": {
+    "item": "piranport:steel_nugget",
+    "count": 9
+  },
+  "base_ticks": 10,
+  "fuel_cost_mb": 0,
+  "allow_bonus_yield": false
+}

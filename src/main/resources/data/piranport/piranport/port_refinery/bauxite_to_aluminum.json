@@ -1,0 +1,16 @@
+{
+  "inputs": [
+    {
+      "item": "piranport:bauxite",
+      "count": 1
+    }
+  ],
+  "output": {
+    "item": "piranport:aluminum_ingot",
+    "count": 1
+  },
+  "base_ticks": 40,
+  "fuel_cost_mb": 25,
+  "allow_bonus_yield": true,
+  "nugget_item": "piranport:aluminum_nugget"
+}

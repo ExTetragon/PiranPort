@@ -42,6 +42,8 @@ public final class AmmunitionFactoryMenu extends AbstractContainerMenu implement
     private long sentRevision = Long.MIN_VALUE;
     private int lastSyncedViewHash = Integer.MIN_VALUE;
     private long clientCoreGeneration;
+    private boolean clientHarborOnline;
+    private int[] clientItemNodeIds = new int[0];
 
     public AmmunitionFactoryMenu(int id, Inventory inventory, RegistryFriendlyByteBuf buffer) {
         this(id, inventory, clientEntity(inventory, buffer));
@@ -85,6 +87,9 @@ public final class AmmunitionFactoryMenu extends AbstractContainerMenu implement
         return viewer.level().isClientSide ? clientCoreGeneration : PlayerRiggingRules.coreGeneration(viewer);
     }
 
+    public boolean clientHarborOnline() { return clientHarborOnline; }
+    public int[] clientItemNodeIds() { return clientItemNodeIds; }
+
     public void normalizeQuantity() {
         var r = factory.recipe(browse.selected.id());
         browse.quantity = r == null ? 0 : AmmunitionMaterials.normalize(browse.quantity, r.count(), factory.maximum(r));
@@ -119,6 +124,9 @@ public final class AmmunitionFactoryMenu extends AbstractContainerMenu implement
         } else if (viewer.isSpectator()) {
             return;
         } else if (action == 1) {
+            if (factory.autoMode() != AmmunitionFactoryBlockEntity.AutoMode.MANUAL) {
+                return;
+            }
             var target = ResourceLocation.tryParse(data.getString("Target"));
             int requested = data.getInt("Quantity");
             var result = factory.start(target, requested, viewer);
@@ -130,6 +138,26 @@ public final class AmmunitionFactoryMenu extends AbstractContainerMenu implement
             ModLog.machine(ModLog.Event.ACTION, factory, "action", "start", "target", target, "result", result);
         } else if (action == 2 && data.hasUUID("Job")) {
             factory.interrupt(data.getUUID("Job"));
+        } else if (action == 3) {
+            var modes = AmmunitionFactoryBlockEntity.AutoMode.values();
+            int ord = Math.clamp(data.getInt("Mode"), 0, modes.length - 1);
+            factory.setAutoMode(modes[ord], browse.selected.id());
+        } else if (action == 4 && viewer instanceof ServerPlayer sp) {
+            int target = data.getInt("Target");
+            if (target == AmmunitionFactoryBlockEntity.WIRELESS_LOCAL || target == AmmunitionFactoryBlockEntity.WIRELESS_AUTO_DESK) {
+                factory.setWirelessTarget(target);
+            } else if (target > 0) {
+                var rec = com.lex0v0.piranport.content.harbor.HarborLogisticsEngine.activeCoveringHarbor(
+                        sp.serverLevel(), factory.boundHarborId(), factory.getBlockPos());
+                if (rec != null) {
+                    var node = com.lex0v0.piranport.content.harbor.HarborLogisticsEngine.findNode(
+                            com.lex0v0.piranport.content.harbor.HarborLogisticsSavedData.get(sp.serverLevel()),
+                            rec.harborId(), target);
+                    if (node != null && node.kind() != com.lex0v0.piranport.content.harbor.HarborLogisticsSavedData.NodeKind.FLUID) {
+                        factory.setWirelessTarget(target);
+                    }
+                }
+            }
         }
         sentRevision = Long.MIN_VALUE;
         lastSyncedViewHash = Integer.MIN_VALUE;
@@ -153,6 +181,17 @@ public final class AmmunitionFactoryMenu extends AbstractContainerMenu implement
             view.putByte("CargoRow", (byte) cargoBridge.rowOffset());
             view.putInt("CargoCap", cargoBridge.cargoCapacity());
             view.putLong("CoreGen", PlayerRiggingRules.coreGeneration(p));
+            var hRec = com.lex0v0.piranport.content.harbor.HarborLogisticsEngine.activeCoveringHarbor(
+                    p.serverLevel(), factory.boundHarborId(), factory.getBlockPos());
+            view.putBoolean("HarborOnline", hRec != null);
+            if (hRec != null) {
+                int[] ids = com.lex0v0.piranport.content.harbor.HarborLogisticsSavedData.get(p.serverLevel())
+                        .nodes(hRec.harborId()).stream()
+                        .filter(n -> n.kind() != com.lex0v0.piranport.content.harbor.HarborLogisticsSavedData.NodeKind.FLUID)
+                        .mapToInt(com.lex0v0.piranport.content.harbor.HarborLogisticsSavedData.BoundContainerNode::nodeId)
+                        .toArray();
+                view.putIntArray("ItemNodeIds", ids);
+            }
             stateTag.put(CARGO_VIEW_TAG, view);
             if (p.connection != null && p.connection.hasChannel(AmmunitionFactorySyncPayload.TYPE)) {
                 PacketDistributor.sendToPlayer(p, new AmmunitionFactorySyncPayload(containerId, stateTag, browse.save()));
@@ -170,6 +209,8 @@ public final class AmmunitionFactoryMenu extends AbstractContainerMenu implement
             cargoBridge.applyClientState(view.getBoolean("CargoView"), view.getByte("CargoRow"),
                     view.getInt("CargoCap"), coreGen);
             clientCoreGeneration = coreGen;
+            clientHarborOnline = view.getBoolean("HarborOnline");
+            clientItemNodeIds = view.getIntArray("ItemNodeIds");
         }
         factory.loadWithComponents(state, viewer.registryAccess());
         browse = AmmunitionBrowseState.load(browser);

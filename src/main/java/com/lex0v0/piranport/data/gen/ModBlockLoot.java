@@ -104,6 +104,7 @@ public final class ModBlockLoot extends BlockLootSubProvider {
         machine(ModBlocks.DEVELOPMENT_FACTORY.get(), ModDataComponents.DEVELOPMENT_FACTORY_STORAGE.get());
         machine(ModBlocks.AMMUNITION_FACTORY.get(), ModDataComponents.AMMUNITION_FACTORY_STORAGE.get());
         machine(ModBlocks.OIL_REFINERY.get(), ModDataComponents.OIL_REFINERY_STORAGE.get());
+        machine(ModBlocks.PORT_REFINERY.get(), ModDataComponents.PORT_REFINERY_STORAGE.get());
         add(ModBlocks.EXPEDITION_DESK.get(), block -> createSinglePropConditionTable(block,
                 com.lex0v0.piranport.content.block.ExpeditionDeskBlock.HALF, DoubleBlockHalf.LOWER)
                 .apply(CopyComponentsFunction.copyComponents(CopyComponentsFunction.Source.BLOCK_ENTITY)
@@ -170,6 +171,7 @@ public final class ModBlockLoot extends BlockLootSubProvider {
                 ModBlocks.DEVELOPMENT_FACTORY.get(),
                 ModBlocks.AMMUNITION_FACTORY.get(),
                 ModBlocks.OIL_REFINERY.get(),
-                ModBlocks.EXPEDITION_DESK.get());
+                ModBlocks.EXPEDITION_DESK.get(),
+                ModBlocks.PORT_REFINERY.get());
     }
 }

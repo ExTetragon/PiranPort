@@ -1,0 +1,16 @@
+{
+  "inputs": [
+    {
+      "item": "minecraft:raw_gold",
+      "count": 1
+    }
+  ],
+  "output": {
+    "item": "minecraft:gold_ingot",
+    "count": 1
+  },
+  "base_ticks": 40,
+  "fuel_cost_mb": 25,
+  "allow_bonus_yield": true,
+  "nugget_item": "minecraft:gold_nugget"
+}

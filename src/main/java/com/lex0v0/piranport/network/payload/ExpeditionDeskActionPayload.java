@@ -21,7 +21,11 @@ public record ExpeditionDeskActionPayload(
         TOGGLE_REPEAT,
         SET_WATERMARK,
         SET_ROUTE_TARGET,
-        SET_OIL_OVERFLOW
+        SET_OIL_OVERFLOW,
+        SET_PORT_REFINERY_ROUTE,
+        SET_PORT_REFINERY_OVERRIDE_SPEC,
+        SET_PORT_REFINERY_OVERRIDE_TARGET,
+        CLEAR_PORT_REFINERY_OVERRIDE
     }
 
     public static final ResourceLocation NONE_ROUTE =

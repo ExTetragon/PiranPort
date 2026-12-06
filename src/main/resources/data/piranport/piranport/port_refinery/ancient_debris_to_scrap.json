@@ -1,0 +1,15 @@
+{
+  "inputs": [
+    {
+      "item": "minecraft:ancient_debris",
+      "count": 1
+    }
+  ],
+  "output": {
+    "item": "minecraft:netherite_scrap",
+    "count": 1
+  },
+  "base_ticks": 60,
+  "fuel_cost_mb": 40,
+  "allow_bonus_yield": false
+}

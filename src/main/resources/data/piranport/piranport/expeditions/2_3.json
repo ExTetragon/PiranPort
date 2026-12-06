@@ -9,7 +9,8 @@
   "proficiency_gain": 2,
   "require_abyssal_will": false,
   "tags": [
-    "ocean"
+    "ocean",
+    "crate_ocean"
   ],
   "requirements": {
     "min_ships": 2,
@@ -41,14 +42,9 @@
       "max": 10
     },
     {
-      "item": "minecraft:prismarine_shard",
-      "min": 4,
-      "max": 6
-    },
-    {
-      "item": "minecraft:ink_sac",
-      "min": 2,
-      "max": 4
+      "item": "piranport:salvage_crate",
+      "min": 1,
+      "max": 1
     }
   ],
   "bonus_drops": [

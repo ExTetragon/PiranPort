@@ -83,9 +83,11 @@ public final class HarborBoundaryOverlayRenderer {
                 float er = edge.colorKind() == HarborOverlaySyncPayload.COLOR_FUEL ? 0.96F
                         : (edge.colorKind() == HarborOverlaySyncPayload.COLOR_CRUDE ? 0.55F : 0.35F);
                 float eg = edge.colorKind() == HarborOverlaySyncPayload.COLOR_FUEL ? 0.78F
-                        : (edge.colorKind() == HarborOverlaySyncPayload.COLOR_CRUDE ? 0.50F : 0.86F);
+                        : (edge.colorKind() == HarborOverlaySyncPayload.COLOR_CRUDE ? 0.50F
+                        : (edge.colorKind() == HarborOverlaySyncPayload.COLOR_OVERRIDE ? 1.00F : 0.86F));
                 float eb = edge.colorKind() == HarborOverlaySyncPayload.COLOR_FUEL ? 0.22F
-                        : (edge.colorKind() == HarborOverlaySyncPayload.COLOR_CRUDE ? 0.72F : 1.00F);
+                        : (edge.colorKind() == HarborOverlaySyncPayload.COLOR_CRUDE ? 0.72F
+                        : (edge.colorKind() == HarborOverlaySyncPayload.COLOR_OVERRIDE ? 0.58F : 1.00F));
                 lines.addVertex(pose, x1, y1, z1).setColor(er, eg, eb, 0.78F).setNormal(pose, 0.0F, 1.0F, 0.0F);
                 lines.addVertex(pose, x2, y2, z2).setColor(er, eg, eb, 0.78F).setNormal(pose, 0.0F, 1.0F, 0.0F);
             }

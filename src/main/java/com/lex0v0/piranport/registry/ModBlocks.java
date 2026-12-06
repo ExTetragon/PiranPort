@@ -327,6 +327,16 @@ public final class ModBlocks {
                     .strength(3.5F, 7.0F)
                     .pushReaction(PushReaction.BLOCK)));
 
+    public static final DeferredBlock<com.lex0v0.piranport.content.block.PortRefineryBlock> PORT_REFINERY = BLOCKS.register("port_refinery",
+            () -> new com.lex0v0.piranport.content.block.PortRefineryBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.METAL)
+                    .noOcclusion()
+                    .requiresCorrectToolForDrops()
+                    .sound(SoundType.METAL)
+                    .strength(3.5F, 7.0F)
+                    .lightLevel(state -> state.getValue(com.lex0v0.piranport.content.block.PortRefineryBlock.LIT) ? 8 : 0)
+                    .pushReaction(PushReaction.BLOCK)));
+
     // 4.3.1 深海传送门激活幕布与双维陆海两栖归航浮标（0.4.0）
     public static final DeferredBlock<AbyssalPortalBlock> ABYSSAL_PORTAL = BLOCKS.register("abyssal_portal",
             () -> new AbyssalPortalBlock(BlockBehaviour.Properties.of()

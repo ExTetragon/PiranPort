@@ -102,6 +102,14 @@ public final class ModDataComponents {
             DATA_COMPONENTS.register("expedition_desk_storage", () -> DataComponentType.<CustomData>builder()
                     .persistent(CustomData.CODEC).networkSynchronized(CustomData.STREAM_CODEC).build());
 
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<CustomData>> PORT_REFINERY_STORAGE =
+            DATA_COMPONENTS.register("port_refinery_storage", () -> DataComponentType.<CustomData>builder()
+                    .persistent(CustomData.CODEC).networkSynchronized(CustomData.STREAM_CODEC).build());
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<String>> SALVAGE_CRATE_KIND =
+            DATA_COMPONENTS.register("salvage_crate_kind", () -> DataComponentType.<String>builder()
+                    .persistent(Codec.STRING).networkSynchronized(ByteBufCodecs.STRING_UTF8).build());
+
     // 与 ADMIRALTY_LINK 解耦的跨维中继标记，升级或改绑提督府后永久保留。
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Boolean>> TERMINAL_CROSS_DIMENSIONAL =
             DATA_COMPONENTS.register("terminal_cross_dimensional", () -> DataComponentType.<Boolean>builder()

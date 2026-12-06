@@ -459,14 +459,37 @@ public final class HarborLogisticsEngine {
                 overworld, rec, OilRefineryBlockEntity.class, r -> rec.harborId().equals(r.boundHarborId()));
         List<ExpeditionDeskBlockEntity> desks = collectLoadedBlockEntities(
                 overworld, rec, ExpeditionDeskBlockEntity.class, d -> rec.harborId().equals(d.boundHarborId()));
+        List<com.lex0v0.piranport.content.blockentity.PortRefineryBlockEntity> portRefineries = collectLoadedBlockEntities(
+                overworld, rec, com.lex0v0.piranport.content.blockentity.PortRefineryBlockEntity.class,
+                p -> rec.harborId().equals(p.boundHarborId()));
 
         for (OilRefineryBlockEntity ref : refineries) {
             for (ExpeditionDeskBlockEntity desk : desks) {
                 edges.add(new HarborOverlaySyncPayload.FlowEdge(ref.getBlockPos(), desk.getBlockPos(), HarborOverlaySyncPayload.COLOR_FUEL));
             }
+            for (var pr : portRefineries) {
+                edges.add(new HarborOverlaySyncPayload.FlowEdge(ref.getBlockPos(), pr.getBlockPos(), HarborOverlaySyncPayload.COLOR_FUEL));
+            }
             BlockPos overflowPos = nodePosMap.get(ref.overflowNodeId());
             if (overflowPos != null) {
                 edges.add(new HarborOverlaySyncPayload.FlowEdge(ref.getBlockPos(), overflowPos, HarborOverlaySyncPayload.COLOR_FUEL));
+            }
+        }
+        for (var pr : portRefineries) {
+            Set<BlockPos> seen = new LinkedHashSet<>();
+            for (RouteCategory cat : RouteCategory.itemCategories()) {
+                BlockPos target = nodePosMap.get(pr.routeTarget(cat));
+                if (target != null && seen.add(target)) {
+                    edges.add(new HarborOverlaySyncPayload.FlowEdge(pr.getBlockPos(), target, HarborOverlaySyncPayload.COLOR_ITEM));
+                }
+            }
+            for (var ov : pr.overrides()) {
+                if (ov.isActive()) {
+                    BlockPos target = nodePosMap.get(ov.nodeId());
+                    if (target != null) {
+                        edges.add(new HarborOverlaySyncPayload.FlowEdge(pr.getBlockPos(), target, HarborOverlaySyncPayload.COLOR_OVERRIDE));
+                    }
+                }
             }
         }
         for (ExpeditionDeskBlockEntity desk : desks) {

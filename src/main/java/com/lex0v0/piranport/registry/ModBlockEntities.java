@@ -49,6 +49,8 @@ public final class ModBlockEntities {
             BLOCK_ENTITIES.register("oil_refinery", () -> BlockEntityType.Builder.of(com.lex0v0.piranport.content.blockentity.OilRefineryBlockEntity::new, ModBlocks.OIL_REFINERY.get()).build(null));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.lex0v0.piranport.content.blockentity.ExpeditionDeskBlockEntity>> EXPEDITION_DESK =
             BLOCK_ENTITIES.register("expedition_desk", () -> BlockEntityType.Builder.of(com.lex0v0.piranport.content.blockentity.ExpeditionDeskBlockEntity::new, ModBlocks.EXPEDITION_DESK.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.lex0v0.piranport.content.blockentity.PortRefineryBlockEntity>> PORT_REFINERY =
+            BLOCK_ENTITIES.register("port_refinery", () -> BlockEntityType.Builder.of(com.lex0v0.piranport.content.blockentity.PortRefineryBlockEntity::new, ModBlocks.PORT_REFINERY.get()).build(null));
 
     public static void register(IEventBus modEventBus) {
         BLOCK_ENTITIES.register(modEventBus);

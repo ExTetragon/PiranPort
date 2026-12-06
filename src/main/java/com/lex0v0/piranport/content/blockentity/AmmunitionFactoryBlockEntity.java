@@ -36,13 +36,20 @@ import net.neoforged.neoforge.items.IItemHandlerModifiable;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import org.jetbrains.annotations.Nullable;
 
-// 一台机器持有一份有限计划，每次投入、加工和整批入库单独结算。
-public final class AmmunitionFactoryBlockEntity extends BlockEntity implements MenuProvider {
+// 一台机器持有一份有限计划（默认 MANUAL 零回归），可选 AUTO_CONTINUOUS / AUTO_REDSTONE 连续续产与港区无线推送。
+public final class AmmunitionFactoryBlockEntity extends BlockEntity implements com.lex0v0.piranport.content.harbor.HarborBoundMachine, MenuProvider {
+    public enum AutoMode { MANUAL, AUTO_CONTINUOUS, AUTO_REDSTONE }
+    public static final int WIRELESS_LOCAL = 0, WIRELESS_AUTO_DESK = -1;
     public static final int MATERIAL_SLOTS=8, OUTPUT_START=8, TOTAL_SLOTS=16;
     private AmmunitionJob job;
     private AmmunitionBrowseState remembered=new AmmunitionBrowseState();
+    private AutoMode autoMode = AutoMode.MANUAL;
+    private @Nullable ResourceLocation autoTarget;
+    private int wirelessTarget = WIRELESS_LOCAL;
+    private @Nullable UUID boundHarborId;
     private long revision;
     private long lastPausedRetryRevision = Long.MIN_VALUE;
+    private long lastAutoRetryRevision = Long.MIN_VALUE;
     private boolean harvestDrop, removalSettled, invalidJob;
     private String loggedState;
     private final ItemStackHandler inventory=new ItemStackHandler(TOTAL_SLOTS){
@@ -62,6 +69,26 @@ public final class AmmunitionFactoryBlockEntity extends BlockEntity implements M
     public @Nullable IItemHandler items(@Nullable Direction side){return side==Direction.UP?null:side==Direction.DOWN?bottom:sides;}
     public AmmunitionBrowseState remembered(){return remembered.copy();}
     public void remember(AmmunitionBrowseState state){if(usable()){remembered=state.copy();changed();}}
+    public AutoMode autoMode(){return autoMode;}
+    public void setAutoMode(AutoMode mode){
+        setAutoMode(mode, autoTarget != null ? autoTarget : remembered.selected.id());
+    }
+    public void setAutoMode(AutoMode mode, @Nullable ResourceLocation lockedTarget){
+        AutoMode next = mode == null ? AutoMode.MANUAL : mode;
+        ResourceLocation nextTarget = next == AutoMode.MANUAL ? null
+                : (lockedTarget != null ? lockedTarget : remembered.selected.id());
+        if(autoMode != next || !java.util.Objects.equals(autoTarget, nextTarget)){
+            autoMode = next; autoTarget = nextTarget; lastAutoRetryRevision = Long.MIN_VALUE; changed();
+        }
+    }
+    public @Nullable ResourceLocation autoTarget(){return autoTarget;}
+    public int wirelessTarget(){return wirelessTarget;}
+    public void setWirelessTarget(int target){
+        int next = target < WIRELESS_AUTO_DESK ? WIRELESS_LOCAL : target;
+        if(wirelessTarget != next){wirelessTarget = next; changed();}
+    }
+    @Override public @Nullable UUID boundHarborId(){return boundHarborId;}
+    @Override public void setBoundHarborId(@Nullable UUID harborId){this.boundHarborId = harborId; setChanged();}
     public List<ItemStack> materials(){return java.util.stream.IntStream.range(0,MATERIAL_SLOTS).mapToObj(this::stack).toList();}
     public boolean accepts(int slot,ItemStack stack){return slot>=0&&slot<MATERIAL_SLOTS&&AmmunitionMaterials.accepts(stack);}
     public ItemStack insert(int slot,ItemStack stack,boolean simulate){return usable()&&accepts(slot,stack)?inventory.insertItem(slot,stack,simulate):stack;}
@@ -112,6 +139,7 @@ public final class AmmunitionFactoryBlockEntity extends BlockEntity implements M
     }
     private boolean beginBatch(){
         if(job==null||job.inFlight||job.stopping||job.completedRuns>=job.totalRuns||!canFit(job.recipe))return false;
+        if(autoMode==AutoMode.AUTO_REDSTONE&&level!=null&&!level.hasNeighborSignal(worldPosition))return false;
         var plan=AmmunitionMaterials.plan(materials(),job.recipe);if(plan==null)return false;
         job.inFlight=true;job.elapsed=0;
         for(int i=0;i<MATERIAL_SLOTS;i++)inventory.setStackInSlot(i,plan.remaining().get(i));
@@ -126,7 +154,10 @@ public final class AmmunitionFactoryBlockEntity extends BlockEntity implements M
         }
         for(Direction side:Direction.Plane.HORIZONTAL){
             if(remaining.isEmpty())break;
-            BlockPos other=worldPosition.relative(side);if(!level.hasChunkAt(other))continue;
+            BlockPos other=worldPosition.relative(side);
+            if(level instanceof net.minecraft.server.level.ServerLevel sl){
+                if(!com.lex0v0.piranport.content.harbor.HarborLogisticsEngine.isContainerFullyLoaded(sl,other))continue;
+            }else if(!level.hasChunkAt(other))continue;
             var handler=level.getCapability(Capabilities.ItemHandler.BLOCK,other,side.getOpposite());
             if(handler==null||handler==sides||handler==bottom)continue;
             for(int i=0;i<handler.getSlots()&&!remaining.isEmpty();i++)remaining=handler.insertItem(i,remaining,false);
@@ -136,6 +167,7 @@ public final class AmmunitionFactoryBlockEntity extends BlockEntity implements M
     public boolean interrupt(UUID expected){
         if(!usable()||job==null||!job.id.equals(expected))return false;
         ModLog.machine(ModLog.Event.ACTION,this,"action","interrupt","job",expected);
+        autoMode=AutoMode.MANUAL;
         if(job.inFlight)job.stopping=true;else job=null;
         changed();return true;
     }
@@ -145,7 +177,21 @@ public final class AmmunitionFactoryBlockEntity extends BlockEntity implements M
         return AmmunitionMaterials.plan(materials(),job.recipe)==null?"materials":"output";
     }
     public static void tick(Level level,BlockPos pos,BlockState state,AmmunitionFactoryBlockEntity factory){
-        if(!factory.usable()||factory.job==null)return;
+        if(!factory.usable())return;
+        if(factory.wirelessTarget!=WIRELESS_LOCAL&&level instanceof net.minecraft.server.level.ServerLevel sl&&sl.getGameTime()%20L==0L&&factory.hasProducts()){
+            factory.pushProductsToHarbor(sl);
+        }
+        if(factory.job==null){
+            if(factory.autoMode==AutoMode.MANUAL)return;
+            if(factory.autoMode==AutoMode.AUTO_REDSTONE&&!level.hasNeighborSignal(pos))return;
+            if(factory.lastAutoRetryRevision==factory.revision)return;
+            ResourceLocation targetId=factory.autoTarget!=null?factory.autoTarget:factory.remembered.selected.id();
+            var rec=factory.recipe(targetId);
+            if(rec==null||factory.start(rec.target(),rec.count())!=StartResult.STARTED){
+                factory.lastAutoRetryRevision=factory.revision;
+            }
+            return;
+        }
         var job=factory.job;
         if(!job.inFlight){
             if(factory.lastPausedRetryRevision==factory.revision)return;
@@ -178,6 +224,32 @@ public final class AmmunitionFactoryBlockEntity extends BlockEntity implements M
         }else factory.beginBatch();
     }
 
+    private void pushProductsToHarbor(net.minecraft.server.level.ServerLevel sl){
+        var rec=com.lex0v0.piranport.content.harbor.HarborLogisticsEngine.activeCoveringHarbor(sl,boundHarborId,worldPosition);
+        if(rec==null)return;
+        if(wirelessTarget==WIRELESS_AUTO_DESK){
+            var desks=com.lex0v0.piranport.content.harbor.HarborLogisticsEngine.collectLoadedBlockEntities(
+                    sl,rec,ExpeditionDeskBlockEntity.class,d->rec.harborId().equals(d.boundHarborId()));
+            for(int i=OUTPUT_START;i<TOTAL_SLOTS;i++){
+                ItemStack s=inventory.getStackInSlot(i);
+                if(s.isEmpty())continue;
+                for(ExpeditionDeskBlockEntity desk:desks){
+                    if(s.isEmpty())break;
+                    ItemStack rem=net.neoforged.neoforge.items.ItemHandlerHelper.insertItemStacked(desk.ammoSlots(),s.copy(),false);
+                    int moved=s.getCount()-rem.getCount();
+                    if(moved>0){inventory.extractItem(i,moved,false);s=inventory.getStackInSlot(i);}
+                }
+            }
+        }else if(wirelessTarget>0){
+            for(int i=OUTPUT_START;i<TOTAL_SLOTS;i++){
+                ItemStack s=inventory.getStackInSlot(i);
+                if(s.isEmpty())continue;
+                int moved=com.lex0v0.piranport.content.harbor.HarborLogisticsEngine.pushItemToNode(sl,rec,wirelessTarget,s);
+                if(moved>0)inventory.extractItem(i,moved,false);
+            }
+        }
+    }
+
     // 正确工具仅让随后的正常战利品携带缓存，其他移除直接散落且只结算一次。
     public void prepareHarvest(boolean matching){
         if(!usable())return;
@@ -200,6 +272,10 @@ public final class AmmunitionFactoryBlockEntity extends BlockEntity implements M
     @Override public ClientboundBlockEntityDataPacket getUpdatePacket(){return ClientboundBlockEntityDataPacket.create(this);}
     @Override protected void saveAdditional(CompoundTag t,HolderLookup.Provider registries){
         super.saveAdditional(t,registries);t.put("Inventory",inventory.serializeNBT(registries));t.put("Browse",remembered.save());if(job!=null)t.put("Job",job.save());
+        if(autoMode!=AutoMode.MANUAL)t.putString("AutoMode",autoMode.name());
+        if(autoTarget!=null)t.putString("AutoTarget",autoTarget.toString());
+        if(wirelessTarget!=WIRELESS_LOCAL)t.putInt("WirelessTarget",wirelessTarget);
+        if(boundHarborId!=null)t.putUUID("BoundHarborId",boundHarborId);
     }
     private void loadInventory(CompoundTag t,HolderLookup.Provider registries){
         if(t.getInt("Size")==TOTAL_SLOTS)inventory.deserializeNBT(registries,t);
@@ -207,9 +283,21 @@ public final class AmmunitionFactoryBlockEntity extends BlockEntity implements M
     }
     @Override protected void loadAdditional(CompoundTag t,HolderLookup.Provider registries){
         super.loadAdditional(t,registries);loadInventory(t.getCompound("Inventory"),registries);remembered=AmmunitionBrowseState.load(t.getCompound("Browse"));
-        job=t.contains("Job")?AmmunitionJob.load(t.getCompound("Job")):null;invalidJob=t.contains("Job")&&job==null;loggedState=null;revision++;
+        job=t.contains("Job")?AmmunitionJob.load(t.getCompound("Job")):null;invalidJob=t.contains("Job")&&job==null;loggedState=null;
+        try{autoMode=t.contains("AutoMode")?AutoMode.valueOf(t.getString("AutoMode")):AutoMode.MANUAL;}catch(IllegalArgumentException e){autoMode=AutoMode.MANUAL;}
+        autoTarget=t.contains("AutoTarget")?ResourceLocation.tryParse(t.getString("AutoTarget")):null;
+        wirelessTarget=Math.max(WIRELESS_AUTO_DESK,t.getInt("WirelessTarget"));
+        boundHarborId=t.hasUUID("BoundHarborId")?t.getUUID("BoundHarborId"):null;
+        lastAutoRetryRevision=Long.MIN_VALUE;revision++;
     }
-    @Override public void onLoad(){super.onLoad();if(invalidJob)ModLog.invalidRestore(this,"Job");else if(job!=null)ModLog.machine(ModLog.Event.JOB_RESTORE,this,"job",job.id,"completed",job.completedRuns);invalidJob=false;}
+    @Override public void onLoad(){
+        super.onLoad();
+        if(level instanceof net.minecraft.server.level.ServerLevel sl&&sl.dimension()==Level.OVERWORLD&&boundHarborId==null){
+            UUID adopted=com.lex0v0.piranport.content.harbor.HarborRegistrySavedData.get(sl).resolveHarborForUnowned(worldPosition);
+            if(adopted!=null){boundHarborId=adopted;setChanged();}
+        }
+        if(invalidJob)ModLog.invalidRestore(this,"Job");else if(job!=null)ModLog.machine(ModLog.Event.JOB_RESTORE,this,"job",job.id,"completed",job.completedRuns);invalidJob=false;
+    }
     @Override protected void collectImplicitComponents(DataComponentMap.Builder components){
         super.collectImplicitComponents(components);
         if(level!=null){CompoundTag t=new CompoundTag();t.put("Inventory",inventory.serializeNBT(level.registryAccess()));components.set(ModDataComponents.AMMUNITION_FACTORY_STORAGE.get(),CustomData.of(t));}

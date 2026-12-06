@@ -1,0 +1,15 @@
+{
+  "inputs": [
+    {
+      "item": "minecraft:iron_ingot",
+      "count": 1
+    }
+  ],
+  "output": {
+    "item": "minecraft:iron_nugget",
+    "count": 9
+  },
+  "base_ticks": 10,
+  "fuel_cost_mb": 0,
+  "allow_bonus_yield": false
+}

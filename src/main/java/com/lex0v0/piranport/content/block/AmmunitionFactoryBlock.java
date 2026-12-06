@@ -38,6 +38,13 @@ public final class AmmunitionFactoryBlock extends FacingMachineBlock {
     private void open(Level l,BlockPos p,Player player){if(player instanceof ServerPlayer server&&l.getBlockEntity(p) instanceof AmmunitionFactoryBlockEntity f)server.openMenu(f,b->{b.writeBlockPos(p);b.writeNbt(f.remembered().save());});}
     @Override protected InteractionResult useWithoutItem(BlockState s,Level l,BlockPos p,Player player,BlockHitResult hit){if(!l.isClientSide)open(l,p,player);return InteractionResult.sidedSuccess(l.isClientSide);}
     @Override protected ItemInteractionResult useItemOn(ItemStack stack,BlockState s,Level l,BlockPos p,Player player,InteractionHand hand,BlockHitResult hit){return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;}
+    @Override public void setPlacedBy(Level l,BlockPos p,BlockState s,@org.jetbrains.annotations.Nullable net.minecraft.world.entity.LivingEntity placer,ItemStack stack){
+        super.setPlacedBy(l,p,s,placer,stack);
+        if(!l.isClientSide&&l instanceof net.minecraft.server.level.ServerLevel sl&&sl.dimension()==Level.OVERWORLD&&sl.getBlockEntity(p) instanceof AmmunitionFactoryBlockEntity f){
+            var uid=(placer instanceof ServerPlayer sp&&!(sp instanceof net.neoforged.neoforge.common.util.FakePlayer))?sp.getUUID():null;
+            f.setBoundHarborId(com.lex0v0.piranport.content.harbor.HarborRegistrySavedData.get(sl).resolveHarborForPlacement(p,uid));
+        }
+    }
     @Override public BlockState playerWillDestroy(Level l,BlockPos p,BlockState s,Player player){
         if(!l.isClientSide&&l.getBlockEntity(p) instanceof AmmunitionFactoryBlockEntity f)f.prepareHarvest(!player.isCreative()&&s.canHarvestBlock(l,p,player));
         return super.playerWillDestroy(l,p,s,player);

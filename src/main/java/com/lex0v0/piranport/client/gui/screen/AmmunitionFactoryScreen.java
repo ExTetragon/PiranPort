@@ -39,7 +39,7 @@ public final class AmmunitionFactoryScreen extends ScaledContainerScreen<Ammunit
     private final CargoBottomPanelHelper cargoPanel = new CargoBottomPanelHelper(CARGO_GEO);
     private final List<LineButton> categories=new ArrayList<>(),types=new ArrayList<>();
     private Item[] materialIcons;
-    private LineButton run;
+    private LineButton run, modeBtn, wirelessBtn;
     private EditBox quantity;
     private boolean dragging,dirty,settingText;
     public AmmunitionFactoryScreen(AmmunitionFactoryMenu menu,Inventory inventory,Component title){super(menu,inventory,title);imageWidth=348;imageHeight=252;}
@@ -109,6 +109,24 @@ public final class AmmunitionFactoryScreen extends ScaledContainerScreen<Ammunit
                 action(1,t);
             }
         }));
+        modeBtn=addRenderableWidget(new LineButton(leftPos+188,topPos+4,72,14,tr("mode.manual"),button->{
+            var modes=com.lex0v0.piranport.content.blockentity.AmmunitionFactoryBlockEntity.AutoMode.values();
+            int next=(menu.factory.autoMode().ordinal()+1)%modes.length;
+            var t=new CompoundTag();t.putInt("Mode",next);action(3,t);
+        }));
+        wirelessBtn=addRenderableWidget(new LineButton(leftPos+264,topPos+4,76,14,tr("wireless.none"),button->{
+            int cur=menu.factory.wirelessTarget();
+            int[] nodes=menu.clientItemNodeIds();
+            int next=0;
+            if(cur==0)next=-1;
+            else if(cur==-1)next=nodes.length>0?nodes[0]:0;
+            else{
+                for(int i=0;i<nodes.length;i++){
+                    if(nodes[i]==cur){next=i+1<nodes.length?nodes[i+1]:0;break;}
+                }
+            }
+            var t=new CompoundTag();t.putInt("Target",next);action(4,t);
+        }));
         refresh();
     }
     private void refresh(){
@@ -120,6 +138,19 @@ public final class AmmunitionFactoryScreen extends ScaledContainerScreen<Ammunit
         boolean stopping=job()!=null&&job().stopping;
         run.setMessage(tr(stopping?"stopping_button":job()==null?"start":"interrupt"));
         run.active=minecraft.player!=null&&!minecraft.player.isSpectator()&&!stopping&&(job()!=null||normalized()>0&&menu.factory.canFit(recipe()));
+        if(modeBtn!=null){
+            var m=menu.factory.autoMode();
+            modeBtn.setMessage(tr("mode."+m.name().toLowerCase(java.util.Locale.ROOT)));
+            modeBtn.selected=m!=com.lex0v0.piranport.content.blockentity.AmmunitionFactoryBlockEntity.AutoMode.MANUAL;
+            modeBtn.active=minecraft.player!=null&&!minecraft.player.isSpectator();
+        }
+        if(wirelessBtn!=null){
+            wirelessBtn.visible=menu.clientHarborOnline();
+            int wt=menu.factory.wirelessTarget();
+            wirelessBtn.setMessage(wt==0?tr("wireless.none"):wt==-1?tr("wireless.desk"):tr("wireless.node",wt));
+            wirelessBtn.selected=wt!=0;
+            wirelessBtn.active=minecraft.player!=null&&!minecraft.player.isSpectator()&&menu.clientHarborOnline();
+        }
     }
     @Override protected void containerTick(){
         super.containerTick();
