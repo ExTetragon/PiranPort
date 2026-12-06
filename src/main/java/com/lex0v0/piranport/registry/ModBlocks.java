@@ -307,6 +307,26 @@ public final class ModBlocks {
                     .strength(2.8F, 6.5F)
                     .pushReaction(PushReaction.BLOCK)));
 
+    // 3.3 远征与无线物流设施（0.4.7）
+    public static final DeferredBlock<com.lex0v0.piranport.content.block.OilRefineryBlock> OIL_REFINERY = BLOCKS.register("oil_refinery",
+            () -> new com.lex0v0.piranport.content.block.OilRefineryBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.METAL)
+                    .noOcclusion()
+                    .requiresCorrectToolForDrops()
+                    .sound(SoundType.METAL)
+                    .strength(3.5F, 7.0F)
+                    .lightLevel(state -> state.getValue(com.lex0v0.piranport.content.block.OilRefineryBlock.LIT) ? 9 : 0)
+                    .pushReaction(PushReaction.BLOCK)));
+
+    public static final DeferredBlock<com.lex0v0.piranport.content.block.ExpeditionDeskBlock> EXPEDITION_DESK = BLOCKS.register("expedition_desk",
+            () -> new com.lex0v0.piranport.content.block.ExpeditionDeskBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_BLUE)
+                    .noOcclusion()
+                    .requiresCorrectToolForDrops()
+                    .sound(SoundType.METAL)
+                    .strength(3.5F, 7.0F)
+                    .pushReaction(PushReaction.BLOCK)));
+
     // 4.3.1 深海传送门激活幕布与双维陆海两栖归航浮标（0.4.0）
     public static final DeferredBlock<AbyssalPortalBlock> ABYSSAL_PORTAL = BLOCKS.register("abyssal_portal",
             () -> new AbyssalPortalBlock(BlockBehaviour.Properties.of()

@@ -94,6 +94,14 @@ public final class ModDataComponents {
                     .networkSynchronized(com.lex0v0.piranport.content.item.harbor.CanteenStorageData.STREAM_CODEC)
                     .build());
 
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<CustomData>> OIL_REFINERY_STORAGE =
+            DATA_COMPONENTS.register("oil_refinery_storage", () -> DataComponentType.<CustomData>builder()
+                    .persistent(CustomData.CODEC).networkSynchronized(CustomData.STREAM_CODEC).build());
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<CustomData>> EXPEDITION_DESK_STORAGE =
+            DATA_COMPONENTS.register("expedition_desk_storage", () -> DataComponentType.<CustomData>builder()
+                    .persistent(CustomData.CODEC).networkSynchronized(CustomData.STREAM_CODEC).build());
+
     // 与 ADMIRALTY_LINK 解耦的跨维中继标记，升级或改绑提督府后永久保留。
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Boolean>> TERMINAL_CROSS_DIMENSIONAL =
             DATA_COMPONENTS.register("terminal_cross_dimensional", () -> DataComponentType.<Boolean>builder()

@@ -25,6 +25,8 @@ public final class ModMenus {
     public static final DeferredHolder<MenuType<?>, MenuType<com.lex0v0.piranport.content.menu.HarborCanteenMenu>> HARBOR_CANTEEN = MENUS.register("harbor_canteen", () -> IMenuTypeExtension.create(com.lex0v0.piranport.content.menu.HarborCanteenMenu::new));
     public static final DeferredHolder<MenuType<?>, MenuType<com.lex0v0.piranport.content.menu.HarborAcademyMenu>> HARBOR_ACADEMY = MENUS.register("harbor_academy", () -> IMenuTypeExtension.create(com.lex0v0.piranport.content.menu.HarborAcademyMenu::new));
     public static final DeferredHolder<MenuType<?>, MenuType<com.lex0v0.piranport.content.menu.StarterShipPackMenu>> STARTER_SHIP_PACK = MENUS.register("starter_ship_pack", () -> IMenuTypeExtension.create(com.lex0v0.piranport.content.menu.StarterShipPackMenu::new));
+    public static final DeferredHolder<MenuType<?>, MenuType<com.lex0v0.piranport.content.menu.OilRefineryMenu>> OIL_REFINERY = MENUS.register("oil_refinery", () -> IMenuTypeExtension.create(com.lex0v0.piranport.content.menu.OilRefineryMenu::new));
+    public static final DeferredHolder<MenuType<?>, MenuType<com.lex0v0.piranport.content.menu.ExpeditionDeskMenu>> EXPEDITION_DESK = MENUS.register("expedition_desk", () -> IMenuTypeExtension.create(com.lex0v0.piranport.content.menu.ExpeditionDeskMenu::new));
     private ModMenus() {}
     public static void register(IEventBus bus) { MENUS.register(bus); }
 }

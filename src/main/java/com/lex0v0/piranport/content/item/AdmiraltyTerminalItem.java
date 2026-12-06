@@ -117,7 +117,7 @@ public final class AdmiraltyTerminalItem extends Item {
         BlockPos clickedPos = context.getClickedPos();
         var clickedState = level.getBlockState(clickedPos);
         if (!(clickedState.getBlock() instanceof AdmiraltyBlock)) {
-            return InteractionResult.PASS;
+            return com.lex0v0.piranport.content.harbor.HarborLogisticsEngine.handleTerminalUseOn(context);
         }
         BlockPos pos = AdmiraltyBlock.resolveAnchorPos(clickedState, clickedPos);
         if (level.dimension() != Level.OVERWORLD) {
@@ -140,6 +140,10 @@ public final class AdmiraltyTerminalItem extends Item {
             sl.playSound(null, pos, SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.55F, 1.35F);
             player.displayClientMessage(Component.translatable(
                     "message.piranport.admiralty_terminal.bound", pos.getX(), pos.getY(), pos.getZ()), true);
+            if (player instanceof ServerPlayer sp) {
+                com.lex0v0.piranport.network.ExpeditionNetworking.sendOverlayTo(
+                        sp, com.lex0v0.piranport.content.harbor.HarborLogisticsEngine.buildOverlayPayload(sl, rec));
+            }
             return InteractionResult.CONSUME;
         }
         return InteractionResult.sidedSuccess(level.isClientSide);

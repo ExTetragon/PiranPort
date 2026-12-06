@@ -103,6 +103,11 @@ public final class ModBlockLoot extends BlockLootSubProvider {
         machine(ModBlocks.SHIPYARD.get(), ModDataComponents.SHIPYARD_STORAGE.get());
         machine(ModBlocks.DEVELOPMENT_FACTORY.get(), ModDataComponents.DEVELOPMENT_FACTORY_STORAGE.get());
         machine(ModBlocks.AMMUNITION_FACTORY.get(), ModDataComponents.AMMUNITION_FACTORY_STORAGE.get());
+        machine(ModBlocks.OIL_REFINERY.get(), ModDataComponents.OIL_REFINERY_STORAGE.get());
+        add(ModBlocks.EXPEDITION_DESK.get(), block -> createSinglePropConditionTable(block,
+                com.lex0v0.piranport.content.block.ExpeditionDeskBlock.HALF, DoubleBlockHalf.LOWER)
+                .apply(CopyComponentsFunction.copyComponents(CopyComponentsFunction.Source.BLOCK_ENTITY)
+                        .include(ModDataComponents.EXPEDITION_DESK_STORAGE.get())));
     }
 
     // 制造设施按容器完整掉落并携带缓存组件，避免爆炸衰减吞掉已保存的缓存。
@@ -163,6 +168,8 @@ public final class ModBlockLoot extends BlockLootSubProvider {
                 ModBlocks.FUEL_BARREL.get(),
                 ModBlocks.SHIPYARD.get(),
                 ModBlocks.DEVELOPMENT_FACTORY.get(),
-                ModBlocks.AMMUNITION_FACTORY.get());
+                ModBlocks.AMMUNITION_FACTORY.get(),
+                ModBlocks.OIL_REFINERY.get(),
+                ModBlocks.EXPEDITION_DESK.get());
     }
 }

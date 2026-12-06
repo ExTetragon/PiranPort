@@ -3,6 +3,8 @@
   "values": [
     "piranport:abyssal_portal_frame",
     "piranport:cracked_abyssal_portal_frame",
-    "piranport:homing_buoy"
+    "piranport:homing_buoy",
+    "piranport:expedition_desk",
+    "piranport:oil_refinery"
   ]
 }

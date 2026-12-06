@@ -22,6 +22,8 @@ import com.lex0v0.piranport.domain.equipment.GunClass;
 import com.lex0v0.piranport.domain.equipment.MissileRole;
 import com.lex0v0.piranport.domain.equipment.MissileSpec;
 import com.lex0v0.piranport.domain.equipment.TorpedoUse;
+import com.lex0v0.piranport.domain.expedition.ExpeditionCatalog;
+import com.lex0v0.piranport.domain.expedition.ExpeditionRouteDefinition;
 import com.lex0v0.piranport.domain.npc.CanteenCuisineDefinition;
 import com.lex0v0.piranport.domain.npc.CanteenIngredientDefinition;
 import com.lex0v0.piranport.domain.npc.EngineeringBranch;
@@ -72,7 +74,8 @@ public record DataCatalogSyncPayload(
         List<EngineeringNodeDefinition> engineeringNodes,
         List<CanteenCuisineDefinition> canteenCuisines,
         List<CanteenIngredientDefinition> canteenIngredients,
-        List<CoreTacticDefinition> coreTactics) implements CustomPacketPayload {
+        List<CoreTacticDefinition> coreTactics,
+        List<ExpeditionRouteDefinition> expeditions) implements CustomPacketPayload {
 
     public static final int MAX_LIST_SIZE = 8192;
     public static final int MAX_STRING_LENGTH = 256;
@@ -100,6 +103,7 @@ public record DataCatalogSyncPayload(
         canteenCuisines = canteenCuisines == null ? List.of() : List.copyOf(canteenCuisines);
         canteenIngredients = canteenIngredients == null ? List.of() : List.copyOf(canteenIngredients);
         coreTactics = coreTactics == null ? List.of() : List.copyOf(coreTactics);
+        expeditions = expeditions == null ? List.of() : List.copyOf(expeditions);
     }
 
     private static int readCount(RegistryFriendlyByteBuf buf, String field) {
@@ -137,7 +141,8 @@ public record DataCatalogSyncPayload(
                 List.copyOf(npc.engineeringNodes().values()),
                 List.copyOf(npc.canteenCuisines().values()),
                 List.copyOf(npc.canteenIngredients().values()),
-                List.copyOf(npc.coreTactics().values()));
+                List.copyOf(npc.coreTactics().values()),
+                ExpeditionCatalog.all());
     }
 
     public void applyToLocalCatalogs() {
@@ -151,6 +156,11 @@ public record DataCatalogSyncPayload(
         NpcCatalog.applySyncedClientCatalog(npcCatalogRevision, npcProfiles, npcTrades,
                 npcCommissions, npcBriefings, starterPacks, engineeringNodes,
                 canteenCuisines, canteenIngredients, coreTactics);
+        Map<ResourceLocation, ExpeditionRouteDefinition> expMap = new LinkedHashMap<>();
+        for (ExpeditionRouteDefinition route : expeditions) {
+            expMap.put(route.id(), route);
+        }
+        ExpeditionCatalog.replaceAll(expMap);
     }
 
     @Override
@@ -179,6 +189,10 @@ public record DataCatalogSyncPayload(
         encodeAbyssalShips(buf, payload.abyssalShips);
         encodeFitExceptions(buf, payload.fitExceptions);
         encodeNpcCatalog(buf, payload);
+        buf.writeVarInt(payload.expeditions.size());
+        for (ExpeditionRouteDefinition route : payload.expeditions) {
+            ExpeditionRouteDefinition.STREAM_CODEC.encode(buf, route);
+        }
     }
 
     private static DataCatalogSyncPayload decode(RegistryFriendlyByteBuf buf) {
@@ -211,9 +225,14 @@ public record DataCatalogSyncPayload(
         List<CanteenCuisineDefinition> canteenCuisines = decodeCanteenCuisines(buf);
         List<CanteenIngredientDefinition> canteenIngredients = decodeCanteenIngredients(buf);
         List<CoreTacticDefinition> coreTactics = decodeCoreTactics(buf);
+        int expCount = readCount(buf, "expeditions");
+        List<ExpeditionRouteDefinition> expeditions = new ArrayList<>(expCount);
+        for (int i = 0; i < expCount; i++) {
+            expeditions.add(ExpeditionRouteDefinition.STREAM_CODEC.decode(buf));
+        }
         return new DataCatalogSyncPayload(ships, equipment, weapons, aircraft, mounts, abyssalShips, fitExceptions,
                 npcRev, npcProfiles, npcTrades, npcCommissions, npcBriefings, starterPacks, engineeringNodes,
-                canteenCuisines, canteenIngredients, coreTactics);
+                canteenCuisines, canteenIngredients, coreTactics, expeditions);
     }
 
     private static void encodeShip(RegistryFriendlyByteBuf buf, ShipDefinition ship) {

@@ -1,0 +1,46 @@
+{
+  "code": "2-2",
+  "sort_order": 22,
+  "title_key": "expedition.piranport.2_2.title",
+  "desc_key": "expedition.piranport.2_2.desc",
+  "duration_seconds": 900,
+  "fuel_cost_mb": 600,
+  "ammo_points_cost": 0,
+  "proficiency_gain": 2,
+  "require_abyssal_will": false,
+  "tags": [
+    "ocean"
+  ],
+  "requirements": {
+    "min_ships": 2,
+    "required_any_of_types": [
+      [
+        "light_cruiser",
+        "heavy_cruiser"
+      ]
+    ]
+  },
+  "bonus_ship_types": [
+    "light_cruiser",
+    "heavy_cruiser"
+  ],
+  "guaranteed_crude_oil_mb": 0,
+  "guaranteed_items": [
+    {
+      "item": "piranport:bauxite",
+      "min": 16,
+      "max": 22
+    },
+    {
+      "item": "minecraft:redstone",
+      "min": 6,
+      "max": 10
+    }
+  ],
+  "bonus_drops": [
+    {
+      "pool": "blueprint_device",
+      "chance": 0.12
+    }
+  ]
+}

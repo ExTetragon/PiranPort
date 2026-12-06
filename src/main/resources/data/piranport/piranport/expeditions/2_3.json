@@ -1,0 +1,63 @@
+{
+  "code": "2-3",
+  "sort_order": 23,
+  "title_key": "expedition.piranport.2_3.title",
+  "desc_key": "expedition.piranport.2_3.desc",
+  "duration_seconds": 900,
+  "fuel_cost_mb": 500,
+  "ammo_points_cost": 0,
+  "proficiency_gain": 2,
+  "require_abyssal_will": false,
+  "tags": [
+    "ocean"
+  ],
+  "requirements": {
+    "min_ships": 2,
+    "required_any_of_types": [
+      [
+        "destroyer"
+      ]
+    ]
+  },
+  "bonus_ship_types": [
+    "destroyer",
+    "submarine"
+  ],
+  "guaranteed_crude_oil_mb": 0,
+  "guaranteed_items": [
+    {
+      "item": "minecraft:clay_ball",
+      "min": 12,
+      "max": 18
+    },
+    {
+      "item": "minecraft:gravel",
+      "min": 12,
+      "max": 16
+    },
+    {
+      "item": "minecraft:lapis_lazuli",
+      "min": 6,
+      "max": 10
+    },
+    {
+      "item": "minecraft:prismarine_shard",
+      "min": 4,
+      "max": 6
+    },
+    {
+      "item": "minecraft:ink_sac",
+      "min": 2,
+      "max": 4
+    }
+  ],
+  "bonus_drops": [
+    {
+      "pool": "item",
+      "item": "piranport:quick_repair",
+      "min": 2,
+      "max": 2,
+      "chance": 0.2
+    }
+  ]
+}

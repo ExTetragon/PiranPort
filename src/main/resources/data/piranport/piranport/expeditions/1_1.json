@@ -1,0 +1,39 @@
+{
+  "code": "1-1",
+  "sort_order": 11,
+  "title_key": "expedition.piranport.1_1.title",
+  "desc_key": "expedition.piranport.1_1.desc",
+  "duration_seconds": 300,
+  "fuel_cost_mb": 100,
+  "ammo_points_cost": 0,
+  "proficiency_gain": 1,
+  "require_abyssal_will": false,
+  "tags": [
+    "coastal"
+  ],
+  "requirements": {
+    "min_ships": 1
+  },
+  "bonus_ship_types": [
+    "destroyer"
+  ],
+  "guaranteed_crude_oil_mb": 0,
+  "guaranteed_items": [
+    {
+      "item": "minecraft:raw_iron",
+      "min": 4,
+      "max": 6
+    },
+    {
+      "item": "minecraft:raw_copper",
+      "min": 4,
+      "max": 6
+    },
+    {
+      "item": "piranport:saltpeter",
+      "min": 4,
+      "max": 6
+    }
+  ],
+  "bonus_drops": []
+}

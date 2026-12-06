@@ -78,6 +78,7 @@ public class PiranPort {
         modEventBus.register(DataCatalogNetworking.class);
         modEventBus.register(ManufacturingNetworking.class);
         modEventBus.register(com.lex0v0.piranport.network.NpcNetworking.class);
+        modEventBus.register(com.lex0v0.piranport.network.ExpeditionNetworking.class);
         modEventBus.register(RiggingMenuNetworking.class);
         modEventBus.register(SeaChartNetworking.class);
         modEventBus.addListener(PlayerRiggingNetworking::register);

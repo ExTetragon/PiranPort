@@ -2,6 +2,7 @@ package com.lex0v0.piranport.client.render.harbor;
 
 import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.client.harbor.ClientHarborOverlayState;
+import com.lex0v0.piranport.network.payload.HarborOverlaySyncPayload;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
@@ -56,6 +57,38 @@ public final class HarborBoundaryOverlayRenderer {
                     center.getX() - 0.02D, center.getY() - 0.02D, center.getZ() - 0.02D,
                     center.getX() + 1.02D, center.getY() + 2.02D, center.getZ() + 1.02D,
                     0.949F, 0.784F, 0.357F, 0.95F);
+
+            // 已绑定外部容器状态框（青绿=在线，红=离线，琥珀=超距）
+            for (HarborOverlaySyncPayload.NodeEntry node : ClientHarborOverlayState.nodes()) {
+                BlockPos np = node.pos();
+                float rCol = node.status() == HarborOverlaySyncPayload.STATUS_OK ? 0.25F : 0.95F;
+                float gCol = node.status() == HarborOverlaySyncPayload.STATUS_OK ? 0.92F
+                        : (node.status() == HarborOverlaySyncPayload.STATUS_OOR ? 0.68F : 0.25F);
+                float bCol = node.status() == HarborOverlaySyncPayload.STATUS_OK ? 0.65F : 0.22F;
+                LevelRenderer.renderLineBox(poseStack, lines,
+                        np.getX() - 0.03D, np.getY() - 0.03D, np.getZ() - 0.03D,
+                        np.getX() + 1.03D, np.getY() + 1.03D, np.getZ() + 1.03D,
+                        rCol, gCol, bCol, 0.92F);
+            }
+
+            // 无线物流轻量流向连线（原油灰紫 / 燃油金黄 / 物品天青）
+            PoseStack.Pose pose = poseStack.last();
+            for (HarborOverlaySyncPayload.FlowEdge edge : ClientHarborOverlayState.edges()) {
+                float x1 = edge.fromPos().getX() + 0.5F;
+                float y1 = edge.fromPos().getY() + 0.75F;
+                float z1 = edge.fromPos().getZ() + 0.5F;
+                float x2 = edge.toPos().getX() + 0.5F;
+                float y2 = edge.toPos().getY() + 0.75F;
+                float z2 = edge.toPos().getZ() + 0.5F;
+                float er = edge.colorKind() == HarborOverlaySyncPayload.COLOR_FUEL ? 0.96F
+                        : (edge.colorKind() == HarborOverlaySyncPayload.COLOR_CRUDE ? 0.55F : 0.35F);
+                float eg = edge.colorKind() == HarborOverlaySyncPayload.COLOR_FUEL ? 0.78F
+                        : (edge.colorKind() == HarborOverlaySyncPayload.COLOR_CRUDE ? 0.50F : 0.86F);
+                float eb = edge.colorKind() == HarborOverlaySyncPayload.COLOR_FUEL ? 0.22F
+                        : (edge.colorKind() == HarborOverlaySyncPayload.COLOR_CRUDE ? 0.72F : 1.00F);
+                lines.addVertex(pose, x1, y1, z1).setColor(er, eg, eb, 0.78F).setNormal(pose, 0.0F, 1.0F, 0.0F);
+                lines.addVertex(pose, x2, y2, z2).setColor(er, eg, eb, 0.78F).setNormal(pose, 0.0F, 1.0F, 0.0F);
+            }
         } finally {
             poseStack.popPose();
         }

@@ -1,0 +1,45 @@
+{
+  "code": "2-4",
+  "sort_order": 24,
+  "title_key": "expedition.piranport.2_4.title",
+  "desc_key": "expedition.piranport.2_4.desc",
+  "duration_seconds": 1080,
+  "fuel_cost_mb": 500,
+  "ammo_points_cost": 0,
+  "proficiency_gain": 2,
+  "require_abyssal_will": false,
+  "tags": [
+    "deep"
+  ],
+  "requirements": {
+    "min_ships": 3,
+    "min_medium": 1,
+    "required_any_of_types": [
+      [
+        "destroyer",
+        "light_cruiser"
+      ]
+    ]
+  },
+  "bonus_ship_types": [
+    "heavy_cruiser",
+    "light_cruiser"
+  ],
+  "guaranteed_crude_oil_mb": 6200,
+  "guaranteed_items": [
+    {
+      "item": "minecraft:raw_iron",
+      "min": 4,
+      "max": 6
+    }
+  ],
+  "bonus_drops": [
+    {
+      "pool": "item",
+      "item": "piranport:quick_repair",
+      "min": 2,
+      "max": 2,
+      "chance": 0.15
+    }
+  ]
+}

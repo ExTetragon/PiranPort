@@ -1,0 +1,32 @@
+{
+  "type": "piranport:empty_fuel_barrel_shaped",
+  "pattern": [
+    "SMS",
+    "ACA",
+    "DBD"
+  ],
+  "key": {
+    "S": {
+      "tag": "c:ingots/steel"
+    },
+    "M": {
+      "item": "minecraft:map"
+    },
+    "A": {
+      "tag": "c:ingots/aluminum"
+    },
+    "C": {
+      "item": "minecraft:compass"
+    },
+    "D": {
+      "item": "minecraft:deepslate_bricks"
+    },
+    "B": {
+      "item": "piranport:fuel_barrel"
+    }
+  },
+  "result": {
+    "id": "piranport:expedition_desk",
+    "count": 1
+  }
+}

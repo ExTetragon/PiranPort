@@ -1,0 +1,104 @@
+{
+  "code": "4-1",
+  "sort_order": 41,
+  "title_key": "expedition.piranport.4_1.title",
+  "desc_key": "expedition.piranport.4_1.desc",
+  "duration_seconds": 1500,
+  "fuel_cost_mb": 1800,
+  "ammo_points_cost": 16,
+  "proficiency_gain": 3,
+  "require_abyssal_will": true,
+  "tags": [
+    "deep"
+  ],
+  "requirements": {
+    "min_ships": 3,
+    "min_weapons": 3,
+    "min_armor": 1
+  },
+  "bonus_ship_types": [
+    "battlecruiser",
+    "heavy_cruiser"
+  ],
+  "guaranteed_crude_oil_mb": 0,
+  "guaranteed_items": [
+    {
+      "item": "minecraft:raw_iron",
+      "min": 10,
+      "max": 14
+    },
+    {
+      "item": "minecraft:raw_copper",
+      "min": 10,
+      "max": 14
+    },
+    {
+      "item": "piranport:bauxite",
+      "min": 8,
+      "max": 12
+    }
+  ],
+  "foreign_raw_ore": {
+    "slots": 2,
+    "min": 6,
+    "max": 10,
+    "materials": [
+      "tin",
+      "zinc",
+      "nickel",
+      "silver",
+      "lead",
+      "uranium",
+      "osmium",
+      "platinum",
+      "cobalt"
+    ],
+    "half_fallback": [
+      {
+        "item": "minecraft:raw_gold",
+        "min": 2,
+        "max": 3
+      },
+      {
+        "item": "minecraft:redstone",
+        "min": 6,
+        "max": 8
+      },
+      {
+        "item": "minecraft:lapis_lazuli",
+        "min": 4,
+        "max": 6
+      }
+    ],
+    "full_fallback": [
+      {
+        "item": "minecraft:raw_gold",
+        "min": 4,
+        "max": 6
+      },
+      {
+        "item": "minecraft:redstone",
+        "min": 12,
+        "max": 16
+      },
+      {
+        "item": "minecraft:lapis_lazuli",
+        "min": 8,
+        "max": 12
+      }
+    ]
+  },
+  "bonus_drops": [
+    {
+      "pool": "blueprint_equipment",
+      "chance": 0.25
+    },
+    {
+      "pool": "item",
+      "item": "minecraft:emerald",
+      "min": 1,
+      "max": 2,
+      "chance": 0.2
+    }
+  ]
+}

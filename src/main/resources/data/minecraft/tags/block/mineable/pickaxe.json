@@ -47,6 +47,8 @@
     "piranport:harbor_shop",
     "piranport:harbor_canteen",
     "piranport:harbor_academy",
-    "piranport:homing_buoy"
+    "piranport:homing_buoy",
+    "piranport:expedition_desk",
+    "piranport:oil_refinery"
   ]
 }

@@ -424,6 +424,16 @@ public final class ModItems {
     public static final DeferredItem<BlockItem> HARBOR_ACADEMY_ITEM =
             ITEMS.registerSimpleBlockItem(ModBlocks.HARBOR_ACADEMY);
 
+    // 3.3 远征与无线物流方块物品（0.4.7）
+    public static final DeferredItem<BlockItem> OIL_REFINERY_ITEM =
+            ITEMS.register("oil_refinery",
+                    () -> new com.lex0v0.piranport.content.item.harbor.OilRefineryBlockItem(
+                            ModBlocks.OIL_REFINERY.get(), new Item.Properties().stacksTo(1)));
+    public static final DeferredItem<BlockItem> EXPEDITION_DESK_ITEM =
+            ITEMS.register("expedition_desk",
+                    () -> new com.lex0v0.piranport.content.item.harbor.ExpeditionDeskBlockItem(
+                            ModBlocks.EXPEDITION_DESK.get(), new Item.Properties().stacksTo(1)));
+
     // 4.3.1 双维陆海两栖归航浮标物品（0.4.0）
     public static final DeferredItem<com.lex0v0.piranport.content.item.HomingBuoyBlockItem> HOMING_BUOY_ITEM =
             ITEMS.register("homing_buoy",

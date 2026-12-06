@@ -1,0 +1,93 @@
+{
+  "code": "3-3",
+  "sort_order": 33,
+  "title_key": "expedition.piranport.3_3.title",
+  "desc_key": "expedition.piranport.3_3.desc",
+  "duration_seconds": 2100,
+  "fuel_cost_mb": 2200,
+  "ammo_points_cost": 16,
+  "proficiency_gain": 3,
+  "require_abyssal_will": false,
+  "tags": [
+    "ocean",
+    "deep"
+  ],
+  "requirements": {
+    "min_ships": 4,
+    "min_small": 1,
+    "min_medium": 1,
+    "min_large": 1,
+    "min_weapons": 4,
+    "min_armor": 1
+  },
+  "bonus_ship_types": [
+    "battleship",
+    "battlecruiser",
+    "aircraft_carrier"
+  ],
+  "guaranteed_crude_oil_mb": 0,
+  "guaranteed_items": [
+    {
+      "item": "minecraft:raw_iron",
+      "min": 24,
+      "max": 32
+    },
+    {
+      "item": "piranport:bauxite",
+      "min": 20,
+      "max": 28
+    },
+    {
+      "item": "minecraft:raw_copper",
+      "min": 18,
+      "max": 24
+    },
+    {
+      "item": "piranport:saltpeter",
+      "min": 20,
+      "max": 28
+    },
+    {
+      "item": "minecraft:redstone",
+      "min": 12,
+      "max": 16
+    },
+    {
+      "item": "minecraft:lapis_lazuli",
+      "min": 8,
+      "max": 12
+    },
+    {
+      "item": "minecraft:glowstone_dust",
+      "min": 8,
+      "max": 12
+    }
+  ],
+  "bonus_drops": [
+    {
+      "pool": "blueprint_mixed_50_50",
+      "chance": 0.7
+    },
+    {
+      "pool": "item",
+      "item": "minecraft:emerald",
+      "min": 1,
+      "max": 3,
+      "chance": 0.35
+    },
+    {
+      "pool": "item",
+      "item": "piranport:quick_repair",
+      "min": 4,
+      "max": 4,
+      "chance": 0.3
+    },
+    {
+      "pool": "item",
+      "item": "piranport:damage_control",
+      "min": 1,
+      "max": 1,
+      "chance": 0.15
+    }
+  ]
+}

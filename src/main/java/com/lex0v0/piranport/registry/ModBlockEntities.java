@@ -45,6 +45,10 @@ public final class ModBlockEntities {
             BLOCK_ENTITIES.register("campaign_command_buoy", () -> BlockEntityType.Builder.of(com.lex0v0.piranport.content.blockentity.CampaignCommandBuoyBlockEntity::new, ModBlocks.CAMPAIGN_COMMAND_BUOY.get()).build(null));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.lex0v0.piranport.content.blockentity.DecisiveCommandBeaconBlockEntity>> DECISIVE_COMMAND_BEACON =
             BLOCK_ENTITIES.register("decisive_command_beacon", () -> BlockEntityType.Builder.of(com.lex0v0.piranport.content.blockentity.DecisiveCommandBeaconBlockEntity::new, ModBlocks.DECISIVE_COMMAND_BEACON.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.lex0v0.piranport.content.blockentity.OilRefineryBlockEntity>> OIL_REFINERY =
+            BLOCK_ENTITIES.register("oil_refinery", () -> BlockEntityType.Builder.of(com.lex0v0.piranport.content.blockentity.OilRefineryBlockEntity::new, ModBlocks.OIL_REFINERY.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.lex0v0.piranport.content.blockentity.ExpeditionDeskBlockEntity>> EXPEDITION_DESK =
+            BLOCK_ENTITIES.register("expedition_desk", () -> BlockEntityType.Builder.of(com.lex0v0.piranport.content.blockentity.ExpeditionDeskBlockEntity::new, ModBlocks.EXPEDITION_DESK.get()).build(null));
 
     public static void register(IEventBus modEventBus) {
         BLOCK_ENTITIES.register(modEventBus);

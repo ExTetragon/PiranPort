@@ -1,0 +1,23 @@
+{
+  "parent": "piranport:exploration/discover_portal_ruin",
+  "display": {
+    "icon": {
+      "id": "piranport:expedition_desk"
+    },
+    "title": {
+      "translate": "advancements.piranport.first_expedition.title"
+    },
+    "description": {
+      "translate": "advancements.piranport.first_expedition.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "dispatched": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

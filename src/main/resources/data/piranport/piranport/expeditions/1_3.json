@@ -1,0 +1,36 @@
+{
+  "code": "1-3",
+  "sort_order": 13,
+  "title_key": "expedition.piranport.1_3.title",
+  "desc_key": "expedition.piranport.1_3.desc",
+  "duration_seconds": 600,
+  "fuel_cost_mb": 200,
+  "ammo_points_cost": 0,
+  "proficiency_gain": 1,
+  "require_abyssal_will": false,
+  "tags": [
+    "ocean"
+  ],
+  "requirements": {
+    "min_ships": 2,
+    "required_any_of_types": [
+      [
+        "destroyer",
+        "light_cruiser"
+      ]
+    ]
+  },
+  "bonus_ship_types": [
+    "destroyer",
+    "light_cruiser"
+  ],
+  "guaranteed_crude_oil_mb": 2200,
+  "guaranteed_items": [
+    {
+      "item": "minecraft:raw_copper",
+      "min": 2,
+      "max": 3
+    }
+  ],
+  "bonus_drops": []
+}

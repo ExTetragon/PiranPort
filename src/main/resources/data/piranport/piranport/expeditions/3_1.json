@@ -1,0 +1,51 @@
+{
+  "code": "3-1",
+  "sort_order": 31,
+  "title_key": "expedition.piranport.3_1.title",
+  "desc_key": "expedition.piranport.3_1.desc",
+  "duration_seconds": 1500,
+  "fuel_cost_mb": 1200,
+  "ammo_points_cost": 8,
+  "proficiency_gain": 3,
+  "require_abyssal_will": false,
+  "tags": [
+    "ocean"
+  ],
+  "requirements": {
+    "min_ships": 3,
+    "min_weapons": 2,
+    "required_any_of_types": [
+      [
+        "aircraft_carrier",
+        "light_aircraft_carrier"
+      ]
+    ]
+  },
+  "bonus_ship_types": [
+    "aircraft_carrier"
+  ],
+  "guaranteed_crude_oil_mb": 0,
+  "guaranteed_items": [
+    {
+      "item": "piranport:bauxite",
+      "min": 28,
+      "max": 36
+    },
+    {
+      "item": "minecraft:raw_copper",
+      "min": 12,
+      "max": 16
+    },
+    {
+      "item": "piranport:saltpeter",
+      "min": 12,
+      "max": 16
+    }
+  ],
+  "bonus_drops": [
+    {
+      "pool": "blueprint_aircraft_or_equip",
+      "chance": 0.35
+    }
+  ]
+}

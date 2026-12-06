@@ -236,6 +236,8 @@ public final class ModClientEvents {
         event.register(ModMenus.HARBOR_CANTEEN.get(), com.lex0v0.piranport.client.gui.screen.HarborCanteenScreen::new);
         event.register(ModMenus.HARBOR_ACADEMY.get(), com.lex0v0.piranport.client.gui.screen.HarborAcademyScreen::new);
         event.register(ModMenus.STARTER_SHIP_PACK.get(), com.lex0v0.piranport.client.gui.screen.StarterShipPackScreen::new);
+        event.register(ModMenus.OIL_REFINERY.get(), com.lex0v0.piranport.client.gui.screen.OilRefineryScreen::new);
+        event.register(ModMenus.EXPEDITION_DESK.get(), com.lex0v0.piranport.client.gui.screen.ExpeditionDeskScreen::new);
     }
 
     @SubscribeEvent
@@ -269,6 +271,8 @@ public final class ModClientEvents {
             ClientRiggingCache.setHitFeedbackHandler(ModClientEvents::handleClientHitFeedback);
             com.lex0v0.piranport.network.NpcNetworking.setClientDeregisterPromptHandler(
                     ModClientEvents::handleHarborDeregisterPrompt);
+            com.lex0v0.piranport.network.ExpeditionNetworking.setClientOverlayHandler(
+                    com.lex0v0.piranport.client.harbor.ClientHarborOverlayState::applyLogisticsOverlay);
             TargetBeaconConfig.setClientGlowingSupplier(() -> ClientConfig.SHOW_TARGET_BEACON_VISUALS.get());
             RiggingZoomController.ensureRegistered();
             ItemProperties.register(ModItems.FUEL_BARREL_ITEM.get(),
@@ -293,6 +297,7 @@ public final class ModClientEvents {
                 confirmed -> {
                     if (confirmed) {
                         com.lex0v0.piranport.network.NpcNetworking.sendDeregisterHarbor(payload.harborId());
+                        com.lex0v0.piranport.client.harbor.ClientHarborOverlayState.clear();
                         mc.setScreen(null);
                     } else {
                         mc.setScreen(payload.fromRemoteMenu() ? parent : null);

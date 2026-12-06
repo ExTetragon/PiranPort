@@ -1,0 +1,29 @@
+{
+  "type": "piranport:empty_fuel_barrel_shaped",
+  "pattern": [
+    "SCS",
+    "BFB",
+    "DSD"
+  ],
+  "key": {
+    "S": {
+      "tag": "c:ingots/steel"
+    },
+    "C": {
+      "tag": "c:ingots/copper"
+    },
+    "B": {
+      "item": "piranport:fuel_barrel"
+    },
+    "F": {
+      "item": "minecraft:blast_furnace"
+    },
+    "D": {
+      "item": "minecraft:deepslate_bricks"
+    }
+  },
+  "result": {
+    "id": "piranport:oil_refinery",
+    "count": 1
+  }
+}
