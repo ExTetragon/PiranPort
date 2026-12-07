@@ -55,13 +55,18 @@ public final class HarborInfrastructureMath {
     }
 
     public static String sanitizeHarborName(@Nullable String raw) {
-        if (raw == null) return "";
+        return sanitizeBoundedText(raw, MAX_NAME_LENGTH);
+    }
+
+    // 通用玩家文本幂等清洗：先过滤 § / ISO 控制符 / Character.FORMAT，再 strip -> 按码点截断 -> 再次 strip。
+    public static String sanitizeBoundedText(@Nullable String raw, int maxCodePoints) {
+        if (raw == null || maxCodePoints <= 0) return "";
         StringBuilder filtered = new StringBuilder();
         raw.codePoints()
                 .filter(cp -> cp != '\u00A7' && !Character.isISOControl(cp) && Character.getType(cp) != Character.FORMAT)
                 .forEach(filtered::appendCodePoint);
         String name = filtered.toString().strip();
-        int length = Math.min(MAX_NAME_LENGTH, name.codePointCount(0, name.length()));
+        int length = Math.min(maxCodePoints, name.codePointCount(0, name.length()));
         return name.substring(0, name.offsetByCodePoints(0, length)).strip();
     }
 

@@ -4,6 +4,7 @@ import com.lex0v0.piranport.content.blockentity.manufacturing.ManufacturingBlock
 import com.lex0v0.piranport.content.blockentity.manufacturing.ManufacturingBrowseState;
 import com.lex0v0.piranport.content.item.BlueprintItem;
 import com.lex0v0.piranport.content.blockentity.manufacturing.ManufacturingMaterials;
+import com.lex0v0.piranport.network.codec.RecordStreamCodec;
 import com.lex0v0.piranport.rigging.PlayerRiggingRules;
 import com.lex0v0.piranport.util.ModLog;
 import java.util.List;
@@ -85,8 +86,8 @@ public abstract class ManufacturingMenu<M extends ManufacturingBlockEntity<?, B>
     }
 
     protected final void readClientBrowse(RegistryFriendlyByteBuf buffer) {
-        CompoundTag state = buffer.readNbt();
-        if (state != null) browse = loadBrowse(state);
+        CompoundTag state = RecordStreamCodec.readBoundedNbt(buffer, RecordStreamCodec.S2C_MAX_NBT_BYTES);
+        if (!state.isEmpty()) browse = loadBrowse(state);
         normalizeBrowse();
     }
 

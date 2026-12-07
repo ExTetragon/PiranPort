@@ -316,8 +316,181 @@ publishing {
     }
 }
 
+final class JarPackingUtil {
+    private static final java.nio.file.attribute.FileTime FIXED_ENTRY_TIME =
+        java.nio.file.attribute.FileTime.from(
+            java.time.LocalDateTime.of(1980, 2, 1, 0, 0).atZone(java.time.ZoneId.systemDefault()).toInstant()
+        )
+
+    static void minifyJsonDirectory(File rootDir) {
+        if (rootDir == null || !rootDir.isDirectory()) return
+        java.nio.file.Path root = rootDir.toPath()
+        try (def stream = java.nio.file.Files.walk(root)) {
+            stream.filter { java.nio.file.Files.isRegularFile(it) }
+                .filter { p ->
+                    String n = p.fileName.toString().toLowerCase(Locale.ROOT)
+                    n.endsWith('.json') || n.endsWith('.mcmeta')
+                }
+                .forEach { p ->
+                    String raw = java.nio.file.Files.readString(p, java.nio.charset.StandardCharsets.UTF_8)
+                    String min = minifyJsonWhitespace(raw)
+                    if (min.length() < raw.length()) {
+                        java.nio.file.Files.writeString(p, min, java.nio.charset.StandardCharsets.UTF_8)
+                    }
+                }
+        }
+    }
+
+    static String minifyJsonWhitespace(String src) {
+        int len = src.length()
+        StringBuilder sb = new StringBuilder(len)
+        boolean inString = false
+        boolean escaped = false
+        int start = (len > 0 && src.charAt(0) == '\uFEFF') ? 1 : 0
+        for (int i = start; i < len; i++) {
+            char c = src.charAt(i)
+            if (inString) {
+                sb.append(c)
+                if (escaped) {
+                    escaped = false
+                } else if (c == '\\') {
+                    escaped = true
+                } else if (c == '"') {
+                    inString = false
+                }
+            } else if (c == '"') {
+                inString = true
+                sb.append(c)
+            } else if (c != ' ' && c != '\t' && c != '\r' && c != '\n') {
+                sb.append(c)
+            }
+        }
+        return sb.toString()
+    }
+
+    static File findSevenZip() {
+        String pathEnv = System.getenv('PATH') ?: System.getenv('Path') ?: ''
+        boolean isWin = System.getProperty('os.name', '').toLowerCase(Locale.ROOT).contains('win')
+        List<String> names = isWin ? ['7z.exe', '7z'] : ['7z']
+        for (String dir : pathEnv.split(java.util.regex.Pattern.quote(File.pathSeparator))) {
+            if (!dir) continue
+            for (String name : names) {
+                File candidate = new File(dir, name)
+                if (candidate.isFile() && candidate.canExecute()) {
+                    return candidate
+                }
+            }
+        }
+        return null
+    }
+
+    static void repackJarWithSevenZip(File jarFile, org.gradle.api.logging.Logger logger) {
+        if (jarFile == null || !jarFile.isFile()) return
+        File sevenZip = findSevenZip()
+        if (sevenZip == null) {
+            logger.info('7z not found on PATH; keeping standard Gradle Deflate JAR ({})', jarFile.name)
+            return
+        }
+        java.nio.file.Path tmpRoot = java.nio.file.Files.createTempDirectory('piranport-jar-repack-')
+        java.nio.file.Path stage = tmpRoot.resolve('stage')
+        java.nio.file.Path repacked = tmpRoot.resolve('repacked.jar')
+        try {
+            java.nio.file.Files.createDirectories(stage)
+            List<java.nio.file.Path> createdDirs = []
+            try (def zf = new java.util.zip.ZipFile(jarFile)) {
+                def entries = zf.entries()
+                while (entries.hasMoreElements()) {
+                    def entry = entries.nextElement()
+                    java.nio.file.Path target = stage.resolve(entry.name).normalize()
+                    if (!target.startsWith(stage)) {
+                        throw new IllegalStateException("Unsafe JAR entry path: ${entry.name}")
+                    }
+                    if (entry.isDirectory()) {
+                        java.nio.file.Files.createDirectories(target)
+                        createdDirs << target
+                    } else {
+                        if (target.parent != null) {
+                            java.nio.file.Files.createDirectories(target.parent)
+                        }
+                        try (def inp = zf.getInputStream(entry)) {
+                            java.nio.file.Files.copy(inp, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                        }
+                        java.nio.file.Files.setLastModifiedTime(target, FIXED_ENTRY_TIME)
+                    }
+                }
+            }
+            createdDirs.sort { -it.nameCount }.each { d ->
+                java.nio.file.Files.setLastModifiedTime(d, FIXED_ENTRY_TIME)
+            }
+
+            List<String> cmd = [
+                sevenZip.absolutePath, 'a', '-tzip', '-mm=Deflate', '-mx=9',
+                '-mfb=258', '-mpass=15', '-mtc=off', '-mcu=on', '-y',
+                repacked.toAbsolutePath().toString(), '.'
+            ]
+            int rc = runQuiet(cmd, stage.toFile())
+            if (rc != 0) {
+                logger.warn('7z repack exited with {}; keeping standard Gradle JAR', rc)
+                return
+            }
+
+            boolean hasManifest = java.nio.file.Files.isRegularFile(stage.resolve('META-INF/MANIFEST.MF'))
+
+            long origLen = jarFile.length()
+            long newLen = java.nio.file.Files.size(repacked)
+            if (newLen > 0L && newLen < origLen) {
+                try (def jf = new java.util.jar.JarFile(repacked.toFile())) {
+                    if (hasManifest && jf.manifest == null) {
+                        logger.warn('7z repacked JAR missing manifest; keeping standard Gradle JAR')
+                        return
+                    }
+                }
+                java.nio.file.Files.move(repacked, jarFile.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                logger.info('Repacked {} with 7z Deflate: {} -> {} B (-{} B)', jarFile.name, origLen, newLen, origLen - newLen)
+            }
+        } finally {
+            if (java.nio.file.Files.exists(tmpRoot)) {
+                try (def walk = java.nio.file.Files.walk(tmpRoot)) {
+                    walk.sorted(Comparator.reverseOrder()).forEach { p ->
+                        java.nio.file.Files.deleteIfExists(p)
+                    }
+                }
+            }
+        }
+    }
+
+    private static int runQuiet(List<String> cmd, File workDir) {
+        Process proc = new ProcessBuilder(cmd).directory(workDir).redirectErrorStream(true).start()
+        try (def inp = proc.inputStream) {
+            inp.transferTo(OutputStream.nullOutputStream())
+        }
+        return proc.waitFor()
+    }
+}
+
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
+}
+
+// 发行字节码保留源码名与行号供崩溃日志定位，剔除 LocalVariableTable 减小 JAR 体积。
+tasks.named('compileJava', JavaCompile).configure {
+    options.debugOptions.debugLevel = 'source,lines'
+}
+
+// 打包期去除 JSON / .mcmeta 非字符串空白，保持仓库源码可读性不变。
+tasks.named('processResources', Copy).configure {
+    doLast { Copy task ->
+        JarPackingUtil.minifyJsonDirectory(task.destinationDir)
+    }
+}
+
+// 可复现 JAR 打包；若本机 PATH 存在 7z 则自动执行标准 ZIP Deflate 高阶重压（缺省环境静默回退）。
+tasks.named('jar', Jar).configure {
+    reproducibleFileOrder = true
+    preserveFileTimestamps = false
+    doLast { Jar task ->
+        JarPackingUtil.repackJarWithSevenZip(task.archiveFile.get().asFile, task.logger)
+    }
 }
 
 // IDEA no longer automatically downloads sources/javadoc jars for dependencies.

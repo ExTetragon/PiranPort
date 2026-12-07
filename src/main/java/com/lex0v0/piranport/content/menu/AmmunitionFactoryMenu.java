@@ -5,6 +5,7 @@ import com.lex0v0.piranport.content.blockentity.AmmunitionFactoryBlockEntity;
 import com.lex0v0.piranport.content.blockentity.manufacturing.AmmunitionBrowseState;
 import com.lex0v0.piranport.content.blockentity.manufacturing.AmmunitionMaterials;
 import com.lex0v0.piranport.util.ModLog;
+import com.lex0v0.piranport.network.codec.RecordStreamCodec;
 import com.lex0v0.piranport.network.payload.AmmunitionFactorySyncPayload;
 import com.lex0v0.piranport.registry.ModMenus;
 import java.util.Locale;
@@ -47,8 +48,8 @@ public final class AmmunitionFactoryMenu extends AbstractContainerMenu implement
 
     public AmmunitionFactoryMenu(int id, Inventory inventory, RegistryFriendlyByteBuf buffer) {
         this(id, inventory, clientEntity(inventory, buffer));
-        var t = buffer.readNbt();
-        if (t != null) browse = AmmunitionBrowseState.load(t);
+        var t = RecordStreamCodec.readBoundedNbt(buffer, RecordStreamCodec.S2C_MAX_NBT_BYTES);
+        if (!t.isEmpty()) browse = AmmunitionBrowseState.load(t);
         normalizeQuantity();
     }
 

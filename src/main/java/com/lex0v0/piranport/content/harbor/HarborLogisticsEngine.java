@@ -327,16 +327,29 @@ public final class HarborLogisticsEngine {
         return found;
     }
 
+    public static final int OPERATOR_PERMISSION_LEVEL = 2;
+
+    // D1 分级授权纯判定：有主港允许港主本人或 OP >= 2 豁免；无主港仅 OP >= 2；actorId == null 一律拒绝。
+    public static boolean isOwnerOrOperator(
+            @org.jetbrains.annotations.Nullable UUID ownerUuid,
+            @org.jetbrains.annotations.Nullable UUID actorId,
+            int permissionLevel) {
+        if (actorId == null) return false;
+        return permissionLevel >= OPERATOR_PERMISSION_LEVEL
+                || (ownerUuid != null && ownerUuid.equals(actorId));
+    }
+
     // D1 分级授权：强限港主的结构/标识管理（改名、调半径），OP >= 2 豁免；无主公共港仅 OP 可改。
     public static boolean canManageHarborStructure(HarborRecord rec, net.minecraft.world.entity.player.Player player) {
         if (rec == null || player == null) return false;
-        return (rec.ownerUuid() != null && rec.ownerUuid().equals(player.getUUID())) || player.hasPermissions(2);
+        return isOwnerOrOperator(rec.ownerUuid(), player.getUUID(),
+                player.hasPermissions(OPERATOR_PERMISSION_LEVEL) ? OPERATOR_PERMISSION_LEVEL : 0);
     }
 
     // D1 分级授权：提督终端绑定（有主港仅限港主/OP；/setblock 生成的无主公共港允许绑定）。
     public static boolean canBindTerminal(HarborRecord rec, net.minecraft.world.entity.player.Player player) {
         if (rec == null || player == null) return false;
-        return rec.ownerUuid() == null || rec.ownerUuid().equals(player.getUUID()) || player.hasPermissions(2);
+        return rec.ownerUuid() == null || canManageHarborStructure(rec, player);
     }
 
     // D1 分级授权：永久注销港口（有主港限港主/OP；无主公共港禁止普通玩家注销，OP 豁免）。

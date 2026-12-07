@@ -1,9 +1,6 @@
 package com.lex0v0.piranport.client.gui.theme;
 
-import com.lex0v0.piranport.PiranPort;
-import net.minecraft.resources.ResourceLocation;
-
-// 海军蓝/扩展主题色板与独立贴片配置，驱动 NavalGuiTheme 四层尺寸解耦渲染。
+// 海军蓝/扩展主题色板配置，驱动 NavalGuiTheme 尺寸解耦渲染。
 public record NavalWindowStyle(
         int baseDarkTop,
         int baseMidCenter,
@@ -25,12 +22,7 @@ public record NavalWindowStyle(
         int textPrimaryColor,
         int textSecondaryColor,
         int textAccentColor,
-        int textDisabledColor,
-        ResourceLocation diamondPatternTexture,
-        ResourceLocation titleSlashTexture,
-        ResourceLocation cornerBlTexture,
-        ResourceLocation cornerBrTexture,
-        ResourceLocation triDiamondTexture) {
+        int textDisabledColor) {
 
     public static final NavalWindowStyle HARBOR_NAVY = new NavalWindowStyle(
             0xF010192E,
@@ -53,10 +45,5 @@ public record NavalWindowStyle(
             0xFFEAF6FF,
             0xFFA6C6DE,
             0xFF68EAFF,
-            0xFF6D7D8C,
-            ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "textures/gui/theme/diamond_pattern.png"),
-            ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "textures/gui/theme/title_slash.png"),
-            ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "textures/gui/theme/corner_bl.png"),
-            ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "textures/gui/theme/corner_br.png"),
-            ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "textures/gui/theme/tri_diamond.png"));
+            0xFF6D7D8C);
 }

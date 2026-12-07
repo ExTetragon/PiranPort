@@ -1,6 +1,7 @@
 package com.lex0v0.piranport.content.menu;
 
 import com.lex0v0.piranport.content.item.StarterShipPackItem;
+import com.lex0v0.piranport.network.codec.RecordStreamCodec;
 import com.lex0v0.piranport.registry.ModMenus;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.InteractionHand;
@@ -14,7 +15,7 @@ public final class StarterShipPackMenu extends AbstractContainerMenu {
     private final InteractionHand hand;
 
     public StarterShipPackMenu(int containerId, Inventory playerInventory, FriendlyByteBuf extraData) {
-        this(containerId, playerInventory, extraData.readEnum(InteractionHand.class));
+        this(containerId, playerInventory, RecordStreamCodec.readBoundedEnum(extraData, InteractionHand.class));
     }
 
     public StarterShipPackMenu(int containerId, Inventory playerInventory, InteractionHand hand) {

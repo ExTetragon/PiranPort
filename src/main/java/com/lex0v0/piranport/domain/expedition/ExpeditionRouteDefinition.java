@@ -138,7 +138,16 @@ public record ExpeditionRouteDefinition(
     }
 
     private static Set<ShipType> readShipTypes(FriendlyByteBuf buffer) {
-        return Set.copyOf(readList(buffer, MAX_SHIP_TYPES, in -> in.readEnum(ShipType.class)));
+        return Set.copyOf(readList(buffer, MAX_SHIP_TYPES, ExpeditionRouteDefinition::readShipType));
+    }
+
+    private static ShipType readShipType(FriendlyByteBuf buffer) {
+        int ord = buffer.readVarInt();
+        ShipType[] values = ShipType.values();
+        if (ord < 0 || ord >= values.length) {
+            throw new IllegalArgumentException("Invalid ShipType ordinal: " + ord);
+        }
+        return values[ord];
     }
 
     private static void writeItemDrop(FriendlyByteBuf buffer, ItemDrop drop) {

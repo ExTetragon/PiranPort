@@ -34,6 +34,8 @@ import org.jetbrains.annotations.Nullable;
 public final class RecordStreamCodec {
     public static final int DEFAULT_MAX_COLLECTION = 8192;
     public static final int DEFAULT_MAX_STRING = 256;
+    public static final long S2C_MAX_NBT_BYTES = 256L * 1024L;
+    public static final long C2S_MAX_NBT_BYTES = 16L * 1024L;
 
     private record CacheKey(Class<?> type, int maxCollection, int maxString) {}
 
@@ -50,6 +52,16 @@ public final class RecordStreamCodec {
         } catch (NegativeArraySizeException e) {
             throw new DecoderException("Malformed negative NBT array length", e);
         }
+    }
+
+    // 有界读取枚举序数，拦截原版 FriendlyByteBuf#readEnum 对负数/越界抛出的 ArrayIndexOutOfBoundsException。
+    public static <E extends Enum<E>> E readBoundedEnum(FriendlyByteBuf buf, Class<E> enumClass) {
+        int ord = buf.readVarInt();
+        E[] values = enumClass.getEnumConstants();
+        if (ord < 0 || ord >= values.length) {
+            throw new DecoderException("Invalid " + enumClass.getSimpleName() + " ordinal: " + ord);
+        }
+        return values[ord];
     }
 
     public static <R extends Record> StreamCodec<RegistryFriendlyByteBuf, R> of(Class<R> type) {
