@@ -7,25 +7,28 @@ public final class ExperienceMath {
     public record LevelProgress(int level, int pointsInLevel, float progress) {}
 
     public static int xpNeededForNextLevel(int level) {
-        int lv = Math.max(0, level);
+        long lv = Math.max(0, level);
         if (lv >= 30) {
-            return 112 + (lv - 30) * 9;
+            return (int) Math.min(Integer.MAX_VALUE, 112L + (lv - 30L) * 9L);
         }
         if (lv >= 15) {
-            return 37 + (lv - 15) * 5;
+            return (int) (37L + (lv - 15L) * 5L);
         }
-        return 7 + lv * 2;
+        return (int) (7L + lv * 2L);
     }
 
     public static int totalXpForLevel(int level) {
-        int lv = Math.max(0, level);
+        long lv = Math.max(0, level);
         if (lv <= 16) {
-            return lv * lv + 6 * lv;
+            return (int) (lv * lv + 6L * lv);
         }
         if (lv <= 31) {
-            return (int) Math.round(2.5 * lv * lv - 40.5 * lv + 360.0);
+            return (int) ((5L * lv * lv - 81L * lv + 720L) / 2L);
         }
-        return (int) Math.round(4.5 * lv * lv - 162.5 * lv + 2220.0);
+        if (lv >= 21_864L) {
+            return Integer.MAX_VALUE;
+        }
+        return (int) Math.min(Integer.MAX_VALUE, (9L * lv * lv - 325L * lv + 4440L) / 2L);
     }
 
     public static int currentTotalXp(int level, float progress) {
@@ -33,7 +36,7 @@ public final class ExperienceMath {
         float p = Float.isFinite(progress) ? Math.clamp(progress, 0.0F, 1.0F) : 0.0F;
         int needed = xpNeededForNextLevel(lv);
         int inLevel = Math.clamp(Math.round(p * needed), 0, Math.max(0, needed - 1));
-        return totalXpForLevel(lv) + inLevel;
+        return (int) Math.min(Integer.MAX_VALUE, (long) totalXpForLevel(lv) + inLevel);
     }
 
     public static boolean canAffordXp(int level, float progress, int costPoints) {

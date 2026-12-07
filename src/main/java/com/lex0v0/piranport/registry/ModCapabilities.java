@@ -1,11 +1,11 @@
 package com.lex0v0.piranport.registry;
 
-import com.lex0v0.piranport.PiranPort;
+import com.lex0v0.piranport.Config;
+import com.lex0v0.piranport.content.item.DynamicFluidItemHandler;
 import com.lex0v0.piranport.content.item.rigging.RiggingCoreRules;
-import com.lex0v0.piranport.content.item.FuelBarrelItemFluidHandler;
+import com.lex0v0.piranport.util.ModLog;
 
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 
@@ -30,7 +30,10 @@ public final class ModCapabilities {
         event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, ModBlockEntities.PORT_REFINERY.get(), (entity, side) -> entity.items(side));
         event.registerItem(Capabilities.ItemHandler.ITEM, (stack, context) -> RiggingCoreRules.inventory(stack), ModItems.RIGGING_CORE.get());
         event.registerItem(Capabilities.FluidHandler.ITEM, (stack, context) -> RiggingCoreRules.fuel(stack), ModItems.RIGGING_CORE.get());
-        event.registerItem(Capabilities.FluidHandler.ITEM, (stack, context) -> new FuelBarrelItemFluidHandler(stack), ModItems.FUEL_BARREL_ITEM.get());
+        event.registerItem(Capabilities.FluidHandler.ITEM,
+                (stack, context) -> new DynamicFluidItemHandler(stack, ModLog.Event.BARREL_ITEM_FILL,
+                        ModLog.Event.BARREL_ITEM_DRAIN, s -> Config.FUEL_BARREL_CAPACITY.get()),
+                ModItems.FUEL_BARREL_ITEM.get());
         for (var category : com.lex0v0.piranport.domain.equipment.EquipmentCategory.values()) {
             if (category.group() == com.lex0v0.piranport.domain.equipment.EquipmentCategory.Group.AIRCRAFT)
                 event.registerItem(Capabilities.FluidHandler.ITEM, (stack, context) -> com.lex0v0.piranport.content.item.equipment.EquipmentRules.fuel(stack), ModItems.equipment(category));

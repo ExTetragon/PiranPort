@@ -1,12 +1,15 @@
 package com.lex0v0.piranport.content.decisive;
 
+import com.lex0v0.piranport.domain.codec.RecordCodec;
 import com.lex0v0.piranport.domain.decisive.DecisiveSubNodeType;
+import com.lex0v0.piranport.util.SavedDataCodecs;
+import com.mojang.serialization.Codec;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
 
@@ -67,32 +70,27 @@ public final class DecisiveClusterSavedData extends SavedData {
         return true;
     }
 
+    private record ClusterEntry(long key, byte mask, boolean conquered) {}
+    private static final Codec<ClusterEntry> ENTRY_CODEC = RecordCodec.of(ClusterEntry.class);
+
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
-        ListTag list = new ListTag();
-        for (var entry : clusters.entrySet()) {
-            ClusterState st = entry.getValue();
-            if (st.weakenedMask() == 0 && !st.conquered()) continue;
-            CompoundTag ct = new CompoundTag();
-            ct.putLong("Key", entry.getKey());
-            ct.putByte("Mask", st.weakenedMask());
-            ct.putBoolean("Conquered", st.conquered());
-            list.add(ct);
-        }
-        tag.put("Clusters", list);
+        List<ClusterEntry> entries = new ArrayList<>(clusters.size());
+        clusters.forEach((key, st) -> {
+            if (st.weakenedMask() != 0 || st.conquered()) {
+                entries.add(new ClusterEntry(key, st.weakenedMask(), st.conquered()));
+            }
+        });
+        SavedDataCodecs.writeList(tag, "Clusters", ENTRY_CODEC, entries);
         return tag;
     }
 
     public static DecisiveClusterSavedData load(CompoundTag tag, HolderLookup.Provider registries) {
         DecisiveClusterSavedData data = new DecisiveClusterSavedData();
-        ListTag list = tag.getList("Clusters", Tag.TAG_COMPOUND);
-        for (int i = 0; i < list.size(); i++) {
-            CompoundTag ct = list.getCompound(i);
-            long key = ct.getLong("Key");
-            byte mask = (byte) (ct.getByte("Mask") & DecisiveSubNodeType.ALL_WEAKENED_MASK);
-            boolean conquered = ct.getBoolean("Conquered");
-            if (mask != 0 || conquered) {
-                data.clusters.put(key, new ClusterState(mask, conquered));
+        for (ClusterEntry e : SavedDataCodecs.readList(tag, "Clusters", ENTRY_CODEC)) {
+            byte mask = (byte) (e.mask() & DecisiveSubNodeType.ALL_WEAKENED_MASK);
+            if (mask != 0 || e.conquered()) {
+                data.clusters.put(e.key(), new ClusterState(mask, e.conquered()));
             }
         }
         return data;

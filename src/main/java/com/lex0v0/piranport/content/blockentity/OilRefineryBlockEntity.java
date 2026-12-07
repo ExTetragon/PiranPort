@@ -137,6 +137,8 @@ public final class OilRefineryBlockEntity extends BlockEntity implements HarborB
                 be.crudeTank.drain(OilRefineryMath.CRUDE_PER_CYCLE_MB, IFluidHandler.FluidAction.EXECUTE);
                 be.fuelTank.fill(new FluidStack(ModFluids.FUEL_OIL.get(), OilRefineryMath.FUEL_PER_CYCLE_MB),
                         IFluidHandler.FluidAction.EXECUTE);
+                be.emptyPushBackoff = 0;
+                be.emptyPushSkipCycles = 0;
                 HarborRecord rec = HarborLogisticsEngine.activeCoveringHarbor(sl, be.boundHarborId, pos);
                 if (rec != null) {
                     HarborLogisticsSavedData.get(sl).recordFuelRefined(rec.harborId(), OilRefineryMath.FUEL_PER_CYCLE_MB);
@@ -150,20 +152,36 @@ public final class OilRefineryBlockEntity extends BlockEntity implements HarborB
             sl.setBlock(pos, state.setValue(OilRefineryBlock.LIT, canWork), Block.UPDATE_CLIENTS);
         }
 
-        if (sl.getGameTime() % 20L == 0L && be.fuelTank.getFluidAmount() > 0) {
-            be.pushFuelToHarbor(sl);
+        if (HarborLogisticsEngine.isStaggeredLogisticsTick(sl.getGameTime(), pos)
+                && be.fuelTank.getFluidAmount() > 0) {
+            if (be.emptyPushSkipCycles > 0) {
+                be.emptyPushSkipCycles--;
+            } else {
+                int before = be.fuelTank.getFluidAmount();
+                be.pushFuelToHarbor(sl);
+                if (be.fuelTank.getFluidAmount() < before) {
+                    be.emptyPushBackoff = 0;
+                    be.emptyPushSkipCycles = 0;
+                } else {
+                    be.emptyPushBackoff = Math.min(3, be.emptyPushBackoff + 1); // 最多退避至 80t（跳过 3 个 20t 周期）
+                    be.emptyPushSkipCycles = be.emptyPushBackoff;
+                }
+            }
         }
     }
 
-    // 每 20 tick 按优先级推送燃油：① 远征调度台低于水位 → ② 港区精炼台(S3预留) → ③ 燃料桶/船坞/开发工厂 → ④ 绑定外部流体容器。
+    private transient int emptyPushBackoff;
+    private transient int emptyPushSkipCycles;
+
+    // 每 20 tick（满仓时退避至 80t）单遍收集下游并按优先级推送燃油：① 远征调度台低于水位 → ② 港务分选精炼台 → ③ 燃料桶/船坞/开发工厂 → ④ 绑定外部流体容器。
     private void pushFuelToHarbor(ServerLevel sl) {
         HarborRecord rec = HarborLogisticsEngine.activeCoveringHarbor(sl, boundHarborId, worldPosition);
         if (rec == null) return;
 
+        HarborLogisticsEngine.FuelSinks sinks = HarborLogisticsEngine.collectFuelSinks(sl, rec);
+
         // ① 远征调度台补足至回流优先水位
-        List<ExpeditionDeskBlockEntity> desks = HarborLogisticsEngine.collectLoadedBlockEntities(
-                sl, rec, ExpeditionDeskBlockEntity.class, d -> rec.harborId().equals(d.boundHarborId()));
-        for (ExpeditionDeskBlockEntity desk : desks) {
+        for (ExpeditionDeskBlockEntity desk : sinks.desks()) {
             int avail = fuelTank.getFluidAmount();
             if (avail <= 0) return;
             int deficit = desk.fuelWatermarkMb() - desk.fuelAmount();
@@ -177,9 +195,7 @@ public final class OilRefineryBlockEntity extends BlockEntity implements HarborB
         }
 
         // ② 港务分选精炼台供热储罐
-        List<PortRefineryBlockEntity> portRefineries = HarborLogisticsEngine.collectLoadedBlockEntities(
-                sl, rec, PortRefineryBlockEntity.class, p -> rec.harborId().equals(p.boundHarborId()));
-        for (PortRefineryBlockEntity pr : portRefineries) {
+        for (PortRefineryBlockEntity pr : sinks.portRefineries()) {
             int avail = fuelTank.getFluidAmount();
             if (avail <= 0) return;
             int accepted = pr.fillFuelDirect(avail);
@@ -189,17 +205,12 @@ public final class OilRefineryBlockEntity extends BlockEntity implements HarborB
         }
 
         // ③ 同港已加载燃料桶 / 船坞 / 开发工厂
-        List<BlockEntity> storageMachines = HarborLogisticsEngine.collectLoadedBlockEntities(
-                sl, rec, BlockEntity.class,
-                be -> be instanceof FuelBarrelBlockEntity
-                        || be instanceof ShipyardBlockEntity
-                        || be instanceof DevelopmentFactoryBlockEntity);
-        for (BlockEntity target : storageMachines) {
+        for (BlockEntity target : sinks.storageMachines()) {
             int avail = fuelTank.getFluidAmount();
             if (avail <= 0) return;
             IFluidHandler cap = sl.getCapability(Capabilities.FluidHandler.BLOCK, target.getBlockPos(), null);
             if (cap != null) {
-                int accepted = cap.fill(new FluidStack(ModFluids.FUEL_OIL.get(), avail), IFluidHandler.FluidAction.EXECUTE);
+                int accepted = Math.clamp(cap.fill(new FluidStack(ModFluids.FUEL_OIL.get(), avail), IFluidHandler.FluidAction.EXECUTE), 0, avail);
                 if (accepted > 0) {
                     fuelTank.drain(accepted, IFluidHandler.FluidAction.EXECUTE);
                 }

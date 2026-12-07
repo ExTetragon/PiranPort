@@ -1,24 +1,20 @@
 package com.lex0v0.piranport.content.entity.combat;
 
-import com.lex0v0.piranport.domain.abyssal.AbyssalFriendlyFireMode;
 import com.lex0v0.piranport.domain.abyssal.AbyssalFriendlyFireSpec;
-import com.lex0v0.piranport.rigging.SensorContactTracker;
 import com.lex0v0.piranport.domain.combat.TorpedoBallisticsMath;
 import com.lex0v0.piranport.domain.combat.TorpedoType;
 import com.lex0v0.piranport.domain.combat.WeaponCombatSpec;
-import com.lex0v0.piranport.content.entity.abyssal.NavalTargetDummyEntity;
-import com.lex0v0.piranport.registry.ModDamageTypes;
+import com.lex0v0.piranport.domain.rigging.CoreTacticMath;
 import com.lex0v0.piranport.registry.ModEntityTypes;
+import com.lex0v0.piranport.rigging.CoreTacticRuntime;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.FluidTags;
@@ -26,22 +22,22 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.MobCategory;
-import net.minecraft.world.entity.monster.Enemy;
-import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.event.EventHooks;
 import org.jetbrains.annotations.Nullable;
 
 // 舰载鱼雷实体：支持空抛入水与陆地哑弹、直航三维俯仰遇水面转 0.45 格平航、双轨声自导（5°/t + 120° 上限）与 0.9 格水下近炸。
-public final class NavalTorpedoEntity extends Projectile implements AbyssalProjectileContext {
+public final class NavalTorpedoEntity extends AbstractNavalProjectile {
     private static final int LOST_LOS_GRACE_TICKS = 10;
     private static final int AUTO_SEARCH_INTERVAL_TICKS = 2;
+    private static final Vec3 FALLBACK_DIR = new Vec3(0.0, 0.0, 1.0);
+    private static final Vec3 AIR_DROP_FALLBACK_DIR = new Vec3(0.0, -0.35, 1.0).normalize();
 
     private static final EntityDataAccessor<Boolean> DATA_GUIDED =
             SynchedEntityData.defineId(NavalTorpedoEntity.class, EntityDataSerializers.BOOLEAN);
@@ -51,25 +47,6 @@ public final class NavalTorpedoEntity extends Projectile implements AbyssalProje
     private TorpedoType torpedoType = TorpedoType.STRAIGHT;
     private float baseDamage = 28.0F;
     private double floodingDurationMultiplier = 1.0;
-
-    public void applyAmbushBonus() {
-        float dmgMult = (float) Math.clamp(com.lex0v0.piranport.rigging.CoreTacticRuntime.tacticEffect(
-                com.lex0v0.piranport.domain.rigging.CoreTacticMath.TORPEDO_AMBUSH,
-                "damage_mult", com.lex0v0.piranport.domain.rigging.CoreTacticMath.TORPEDO_AMBUSH_DAMAGE_MULT), 0.5, 3.0);
-        double floodMult = Math.clamp(com.lex0v0.piranport.rigging.CoreTacticRuntime.tacticEffect(
-                com.lex0v0.piranport.domain.rigging.CoreTacticMath.TORPEDO_AMBUSH,
-                "flooding_mult", com.lex0v0.piranport.domain.rigging.CoreTacticMath.TORPEDO_AMBUSH_FLOODING_MULT), 0.5, 3.0);
-        this.baseDamage *= dmgMult;
-        this.floodingDurationMultiplier = floodMult;
-    }
-
-    public float baseDamage() {
-        return baseDamage;
-    }
-
-    public double floodingDurationMultiplier() {
-        return floodingDurationMultiplier;
-    }
     private float waterSpeed = 0.85F;
     private float airGravity = 0.045F;
     private int remainingWaterTicks = 100;
@@ -84,180 +61,22 @@ public final class NavalTorpedoEntity extends Projectile implements AbyssalProje
     private int lostTargetLosTicks;
     private @Nullable UUID lockedTargetUuid;
     private @Nullable UUID authorizedDummyUuid;
-    private boolean lockedWasExplicit;
-    private boolean detonated;
-    private boolean hostile;
-    private boolean weaponsFree;
-    private boolean allowTerrainDestruction = true;
-    private AbyssalFriendlyFireMode friendlyFireMode = AbyssalFriendlyFireMode.INHERIT;
-    private float friendlyFireDamageMultiplier = AbyssalFriendlyFireSpec.INHERIT_MULTIPLIER;
-
-    @Override
-    public AbyssalFriendlyFireMode friendlyFireMode() {
-        return friendlyFireMode;
-    }
-
-    @Override
-    public float friendlyFireDamageMultiplier() {
-        return friendlyFireDamageMultiplier;
-    }
-
-    public void setAllowTerrainDestruction(boolean allow) {
-        this.allowTerrainDestruction = allow;
-    }
-
-    public void setWeaponsFree(boolean weaponsFree) {
-        this.weaponsFree = weaponsFree;
-    }
 
     public NavalTorpedoEntity(EntityType<? extends NavalTorpedoEntity> type, Level level) {
         super(type, level);
-        this.noCulling = true;
     }
 
-    public static NavalTorpedoEntity create(Level level, LivingEntity shooter, Vec3 muzzlePos, Vec3 launchDir,
-                                            WeaponCombatSpec spec, TorpedoType type,
-                                            @Nullable UUID explicitLockTarget,
-                                            boolean launchedUnderwater, boolean allowUnlockedAcquire) {
-        NavalTorpedoEntity torpedo = new NavalTorpedoEntity(ModEntityTypes.NAVAL_TORPEDO.get(), level);
-        torpedo.setOwner(shooter);
-        torpedo.setPos(muzzlePos.x, muzzlePos.y, muzzlePos.z);
-        torpedo.torpedoType = type == null ? TorpedoType.STRAIGHT : type;
-        torpedo.baseDamage = spec.torpedoDamage(torpedo.torpedoType);
-        torpedo.waterSpeed = spec.torpedoWaterSpeed(torpedo.torpedoType);
-        torpedo.airGravity = Math.max(0.01F, spec.gravity());
-        torpedo.remainingWaterTicks = spec.torpedoMaxWaterTicks();
-        torpedo.launchedUnderwater = launchedUnderwater;
-        torpedo.allowUnlockedAcquire = torpedo.torpedoType.isGuided() && allowUnlockedAcquire;
-        // 标靶命中授权与当前导引目标分离保存：耗尽转向预算或丢失导引仅清 lockedTargetUuid，不撤销已验证的锁定标靶命中资格。
-        torpedo.authorizedDummyUuid = explicitLockTarget;
-        torpedo.lockedTargetUuid = torpedo.torpedoType.isGuided() ? explicitLockTarget : null;
-        torpedo.lockedWasExplicit = explicitLockTarget != null;
-        torpedo.weaponsFree = shooter instanceof net.minecraft.world.entity.player.Player p
-                && com.lex0v0.piranport.rigging.PlayerRiggingRules.isWeaponsFreeMode(p);
-        torpedo.entityData.set(DATA_GUIDED, torpedo.torpedoType.isGuided());
-
-        Vec3 norm = launchDir.lengthSqr() > 1.0E-9 ? launchDir.normalize() : new Vec3(0.0, 0.0, 1.0);
-        boolean startsInWater = launchedUnderwater || NavalCombatDamage.isWaterAt(level, muzzlePos);
-        torpedo.enteredWater = startsInWater;
-        torpedo.levelSurfaceCruise = !launchedUnderwater;
-        torpedo.entityData.set(DATA_IN_WATER_CRUISE, startsInWater);
-        if (startsInWater) {
-            if (!launchedUnderwater && !torpedo.torpedoType.isGuided()) {
-                Vec3 flat = new Vec3(norm.x, 0.0, norm.z);
-                norm = flat.lengthSqr() > 1.0E-7 ? flat.normalize() : norm;
-            }
-            torpedo.setDeltaMovement(norm.scale(torpedo.waterSpeed));
-        } else {
-            // 空抛入水初速略快，受重力斜抛落水后无缝切入水下推进速度。
-            torpedo.setDeltaMovement(norm.scale(Math.max(0.90F, torpedo.waterSpeed * 1.15F)));
-        }
-        torpedo.updateRotation();
-        return torpedo;
+    public void applyAmbushBonus() {
+        float dmgMult = (float) Math.clamp(CoreTacticRuntime.tacticEffect(
+                CoreTacticMath.TORPEDO_AMBUSH, "damage_mult", CoreTacticMath.TORPEDO_AMBUSH_DAMAGE_MULT), 0.5, 3.0);
+        double floodMult = Math.clamp(CoreTacticRuntime.tacticEffect(
+                CoreTacticMath.TORPEDO_AMBUSH, "flooding_mult", CoreTacticMath.TORPEDO_AMBUSH_FLOODING_MULT), 0.5, 3.0);
+        this.baseDamage *= dmgMult;
+        this.floodingDurationMultiplier = floodMult;
     }
 
-    // 鱼雷机（Tu-91）空投直航雷工厂：复用标准直航雷体与 shellTerrainDestruction 规则，且标记空投不触发潜艇破隐。
-    public static NavalTorpedoEntity createAirDropped(Level level, LivingEntity shooter, Vec3 dropPos, Vec3 dropDir,
-                                                      WeaponCombatSpec spec, float damage,
-                                                      @Nullable UUID explicitLockTarget) {
-        NavalTorpedoEntity torpedo = new NavalTorpedoEntity(ModEntityTypes.NAVAL_TORPEDO.get(), level);
-        torpedo.setOwner(shooter);
-        torpedo.setPos(dropPos.x, dropPos.y, dropPos.z);
-        torpedo.torpedoType = TorpedoType.STRAIGHT;
-        torpedo.baseDamage = Math.max(1.0F, damage);
-        torpedo.waterSpeed = 0.85F;
-        torpedo.airGravity = 0.045F;
-        torpedo.remainingWaterTicks = 100;
-        torpedo.launchedUnderwater = false;
-        torpedo.allowUnlockedAcquire = false;
-        torpedo.authorizedDummyUuid = explicitLockTarget;
-        torpedo.lockedTargetUuid = null;
-        torpedo.lockedWasExplicit = explicitLockTarget != null;
-        torpedo.entityData.set(DATA_GUIDED, false);
-
-        Vec3 norm = dropDir.lengthSqr() > 1.0E-9 ? dropDir.normalize() : new Vec3(0.0, -0.35, 1.0).normalize();
-        boolean startsInWater = NavalCombatDamage.isWaterAt(level, dropPos);
-        torpedo.enteredWater = startsInWater;
-        torpedo.levelSurfaceCruise = true;
-        torpedo.entityData.set(DATA_IN_WATER_CRUISE, startsInWater);
-        if (startsInWater) {
-            Vec3 flat = new Vec3(norm.x, 0.0, norm.z);
-            norm = flat.lengthSqr() > 1.0E-7 ? flat.normalize() : norm;
-            torpedo.setDeltaMovement(norm.scale(torpedo.waterSpeed));
-        } else {
-            torpedo.setDeltaMovement(norm.scale(Math.max(0.95F, torpedo.waterSpeed * 1.15F)));
-        }
-        torpedo.updateRotation();
-        return torpedo;
-    }
-
-    // 深海潜艇与驱逐/雷巡专用敌方鱼雷工厂（兼容旧签名）。
-    public static NavalTorpedoEntity createHostile(Level level, LivingEntity shooter, Vec3 muzzlePos, Vec3 launchDir,
-                                                   float damage, float waterSpeed, boolean launchedUnderwater,
-                                                   boolean guided, @Nullable UUID targetUuid) {
-        return createHostile(level, shooter, muzzlePos, launchDir, damage, waterSpeed, launchedUnderwater,
-                guided, targetUuid, 95, 1.0, AbyssalFriendlyFireSpec.INHERIT, true);
-    }
-
-    // 深海完整敌方鱼雷工厂：支持航程、进水时长倍率、四级友伤快照与统一地形破坏规则。
-    public static NavalTorpedoEntity createHostile(Level level, @Nullable LivingEntity shooter, Vec3 muzzlePos, Vec3 launchDir,
-                                                   float damage, float waterSpeed, boolean launchedUnderwater,
-                                                   boolean guided, @Nullable UUID targetUuid,
-                                                   int maxWaterTicks, double floodingDurationMult,
-                                                   @Nullable AbyssalFriendlyFireSpec ffSpec,
-                                                   boolean allowTerrainDestruction) {
-        NavalTorpedoEntity torpedo = new NavalTorpedoEntity(ModEntityTypes.NAVAL_TORPEDO.get(), level);
-        if (shooter != null) {
-            torpedo.setOwner(shooter);
-        }
-        torpedo.setPos(muzzlePos.x, muzzlePos.y, muzzlePos.z);
-        torpedo.hostile = true;
-        torpedo.torpedoType = guided ? TorpedoType.GUIDED : TorpedoType.STRAIGHT;
-        torpedo.baseDamage = Math.max(1.0F, damage);
-        torpedo.waterSpeed = Math.clamp(waterSpeed, 0.45F, 1.15F);
-        torpedo.airGravity = 0.040F;
-        torpedo.remainingWaterTicks = Math.clamp(maxWaterTicks, 20, 240);
-        torpedo.floodingDurationMultiplier = Double.isFinite(floodingDurationMult) && floodingDurationMult > 0.0
-                ? floodingDurationMult : 1.0;
-        torpedo.launchedUnderwater = launchedUnderwater;
-        torpedo.allowUnlockedAcquire = guided;
-        torpedo.authorizedDummyUuid = null;
-        torpedo.lockedTargetUuid = guided ? targetUuid : null;
-        torpedo.lockedWasExplicit = false;
-        torpedo.allowTerrainDestruction = allowTerrainDestruction;
-        AbyssalFriendlyFireSpec snapshot = AbyssalFriendlyFirePolicy.resolveLaunchSnapshot(shooter, ffSpec);
-        torpedo.friendlyFireMode = snapshot.mode();
-        torpedo.friendlyFireDamageMultiplier = snapshot.damageMultiplier();
-        torpedo.entityData.set(DATA_GUIDED, guided);
-
-        Vec3 norm = launchDir.lengthSqr() > 1.0E-9 ? launchDir.normalize() : new Vec3(0.0, 0.0, 1.0);
-        boolean startsInWater = launchedUnderwater || NavalCombatDamage.isWaterAt(level, muzzlePos);
-        torpedo.enteredWater = startsInWater;
-        torpedo.levelSurfaceCruise = !launchedUnderwater;
-        torpedo.entityData.set(DATA_IN_WATER_CRUISE, startsInWater);
-        if (startsInWater) {
-            if (!launchedUnderwater && !guided) {
-                Vec3 flat = new Vec3(norm.x, 0.0, norm.z);
-                norm = flat.lengthSqr() > 1.0E-7 ? flat.normalize() : norm;
-            }
-            torpedo.setDeltaMovement(norm.scale(torpedo.waterSpeed));
-        } else {
-            torpedo.setDeltaMovement(norm.scale(Math.max(0.85F, torpedo.waterSpeed * 1.15F)));
-        }
-        torpedo.updateRotation();
-        return torpedo;
-    }
-
-    public boolean isHostile() {
-        return hostile;
-    }
-
-    @Override
-    protected void defineSynchedData(SynchedEntityData.Builder builder) {
-        builder.define(DATA_GUIDED, false);
-        builder.define(DATA_IN_WATER_CRUISE, false);
-    }
-
+    public float baseDamage() { return baseDamage; }
+    public double floodingDurationMultiplier() { return floodingDurationMultiplier; }
     public boolean isGuidedVisual() { return entityData.get(DATA_GUIDED); }
     public boolean isInWaterCruiseVisual() { return entityData.get(DATA_IN_WATER_CRUISE); }
     public boolean hasEnteredWater() { return enteredWater; }
@@ -266,95 +85,172 @@ public final class NavalTorpedoEntity extends Projectile implements AbyssalProje
     public boolean isHomingDisabled() { return homingDisabled; }
     public @Nullable UUID lockedTargetUuid() { return lockedTargetUuid; }
 
+    private void initLaunchMotion(Level level, Vec3 pos, Vec3 launchDir, Vec3 fallbackDir, float minAirSpeed) {
+        boolean guided = torpedoType.isGuided();
+        entityData.set(DATA_GUIDED, guided);
+        Vec3 norm = normalizeOrDefault(launchDir, fallbackDir);
+        boolean startsInWater = launchedUnderwater || NavalCombatDamage.isWaterAt(level, pos);
+        this.enteredWater = startsInWater;
+        this.levelSurfaceCruise = !launchedUnderwater;
+        entityData.set(DATA_IN_WATER_CRUISE, startsInWater);
+        if (startsInWater) {
+            if (!launchedUnderwater && !guided) {
+                Vec3 flat = new Vec3(norm.x, 0.0, norm.z);
+                if (flat.lengthSqr() > 1.0E-7) norm = flat.normalize();
+            }
+            setDeltaMovement(norm.scale(waterSpeed));
+        } else {
+            setDeltaMovement(norm.scale(Math.max(minAirSpeed, waterSpeed * 1.15F)));
+        }
+        updateRotation();
+    }
+
+    public static NavalTorpedoEntity create(Level level, LivingEntity shooter, Vec3 muzzlePos, Vec3 launchDir,
+                                            WeaponCombatSpec spec, TorpedoType type,
+                                            @Nullable UUID explicitLockTarget,
+                                            boolean launchedUnderwater, boolean allowUnlockedAcquire) {
+        NavalTorpedoEntity t = new NavalTorpedoEntity(ModEntityTypes.NAVAL_TORPEDO.get(), level);
+        t.setOwner(shooter);
+        t.setPos(muzzlePos.x, muzzlePos.y, muzzlePos.z);
+        t.torpedoType = type == null ? TorpedoType.STRAIGHT : type;
+        t.baseDamage = spec.torpedoDamage(t.torpedoType);
+        t.waterSpeed = spec.torpedoWaterSpeed(t.torpedoType);
+        t.airGravity = Math.max(0.01F, spec.gravity());
+        t.remainingWaterTicks = spec.torpedoMaxWaterTicks();
+        t.launchedUnderwater = launchedUnderwater;
+        t.allowUnlockedAcquire = t.torpedoType.isGuided() && allowUnlockedAcquire;
+        t.authorizedDummyUuid = explicitLockTarget;
+        t.lockedTargetUuid = t.torpedoType.isGuided() ? explicitLockTarget : null;
+        t.initPlayerWeaponsFree(shooter, true);
+        t.initLaunchMotion(level, muzzlePos, launchDir, FALLBACK_DIR, 0.90F);
+        return t;
+    }
+
+    // 鱼雷机（Tu-91）空投直航雷工厂：复用标准直航雷体与破块规则，且标记空投不触发潜艇破隐。
+    public static NavalTorpedoEntity createAirDropped(Level level, LivingEntity shooter, Vec3 dropPos, Vec3 dropDir,
+                                                      WeaponCombatSpec spec, float damage,
+                                                      @Nullable UUID explicitLockTarget) {
+        NavalTorpedoEntity t = new NavalTorpedoEntity(ModEntityTypes.NAVAL_TORPEDO.get(), level);
+        t.setOwner(shooter);
+        t.setPos(dropPos.x, dropPos.y, dropPos.z);
+        t.torpedoType = TorpedoType.STRAIGHT;
+        t.baseDamage = Math.max(1.0F, damage);
+        t.authorizedDummyUuid = explicitLockTarget;
+        t.initLaunchMotion(level, dropPos, dropDir, AIR_DROP_FALLBACK_DIR, 0.95F);
+        return t;
+    }
+
+    public static NavalTorpedoEntity createHostile(Level level, LivingEntity shooter, Vec3 muzzlePos, Vec3 launchDir,
+                                                   float damage, float waterSpeed, boolean launchedUnderwater,
+                                                   boolean guided, @Nullable UUID targetUuid) {
+        return createHostile(level, shooter, muzzlePos, launchDir, damage, waterSpeed, launchedUnderwater,
+                guided, targetUuid, 95, 1.0, AbyssalFriendlyFireSpec.INHERIT, true);
+    }
+
+    public static NavalTorpedoEntity createHostile(Level level, @Nullable LivingEntity shooter, Vec3 muzzlePos, Vec3 launchDir,
+                                                   float damage, float waterSpeed, boolean launchedUnderwater,
+                                                   boolean guided, @Nullable UUID targetUuid,
+                                                   int maxWaterTicks, double floodingDurationMult,
+                                                   @Nullable AbyssalFriendlyFireSpec ffSpec,
+                                                   boolean allowTerrainDestruction) {
+        NavalTorpedoEntity t = new NavalTorpedoEntity(ModEntityTypes.NAVAL_TORPEDO.get(), level);
+        if (shooter != null) t.setOwner(shooter);
+        t.setPos(muzzlePos.x, muzzlePos.y, muzzlePos.z);
+        t.setHostile(true);
+        t.torpedoType = guided ? TorpedoType.GUIDED : TorpedoType.STRAIGHT;
+        t.baseDamage = Math.max(1.0F, damage);
+        t.waterSpeed = Math.clamp(waterSpeed, 0.45F, 1.15F);
+        t.airGravity = 0.040F;
+        t.remainingWaterTicks = Math.clamp(maxWaterTicks, 20, 240);
+        t.floodingDurationMultiplier = Double.isFinite(floodingDurationMult) && floodingDurationMult > 0.0
+                ? floodingDurationMult : 1.0;
+        t.launchedUnderwater = launchedUnderwater;
+        t.allowUnlockedAcquire = guided;
+        t.lockedTargetUuid = guided ? targetUuid : null;
+        t.allowTerrainDestruction = allowTerrainDestruction;
+        t.initFriendlyFire(shooter, ffSpec);
+        t.initLaunchMotion(level, muzzlePos, launchDir, FALLBACK_DIR, 0.85F);
+        return t;
+    }
+
+    @Override
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_GUIDED, false);
+        builder.define(DATA_IN_WATER_CRUISE, false);
+    }
+
     @Override
     protected boolean canHitEntity(Entity target) {
-        if (!super.canHitEntity(target)) return false;
-        return NavalCombatDamage.isEligibleTorpedoTarget(this, target, getOwner(), authorizedDummyUuid, authorizedDummyUuid != null, hostile, weaponsFree, true);
+        return super.canHitEntity(target) && isEligibleTarget(target, true);
+    }
+
+    private boolean isEligibleTarget(Entity target, boolean directHit) {
+        return NavalCombatDamage.isEligibleTorpedoTarget(this, target, getOwner(),
+                authorizedDummyUuid, authorizedDummyUuid != null, isHostile(), weaponsFree, directHit);
     }
 
     @Override
     public void tick() {
         super.tick();
         if (level().isClientSide) {
-            clientTick();
-            return;
-        }
-        if (detonated || !(level() instanceof ServerLevel serverLevel)) {
-            discard();
-            return;
-        }
-        if (!enteredWater) {
-            tickAirDrop(serverLevel);
-        } else {
-            tickUnderwaterCruise(serverLevel);
-        }
-    }
-
-    private void clientTick() {
-        Vec3 vel = getDeltaMovement();
-        setPos(getX() + vel.x, getY() + vel.y, getZ() + vel.z);
-        if (!isInWaterCruiseVisual()) {
-            setDeltaMovement(vel.x, vel.y - airGravity, vel.z);
-        } else {
-            level().addParticle(ParticleTypes.BUBBLE, getX(), getY() + 0.05, getZ(), 0.0, 0.04, 0.0);
-            if (tickCount % 2 == 0) {
-                level().addParticle(ParticleTypes.BUBBLE_COLUMN_UP, getX(), getY() + 0.1, getZ(), 0.0, 0.08, 0.0);
+            Vec3 vel = getDeltaMovement();
+            setPos(getX() + vel.x, getY() + vel.y, getZ() + vel.z);
+            if (!isInWaterCruiseVisual()) {
+                setDeltaMovement(vel.x, vel.y - airGravity, vel.z);
+            } else {
+                level().addParticle(ParticleTypes.BUBBLE, getX(), getY() + 0.05, getZ(), 0.0, 0.04, 0.0);
+                if (tickCount % 2 == 0) {
+                    level().addParticle(ParticleTypes.BUBBLE_COLUMN_UP, getX(), getY() + 0.1, getZ(), 0.0, 0.08, 0.0);
+                }
             }
+            updateRotation();
+            return;
         }
-        updateRotation();
+        if (detonated || !(level() instanceof ServerLevel sl)) {
+            discard();
+            return;
+        }
+        if (!enteredWater) tickAirDrop(sl); else tickUnderwaterCruise(sl);
     }
 
-    // 空抛阶段：实心面与水体按真实扫掠交点距离裁定（含水实心块优先判实心哑弹）；未入水撞实心方块直接碎裂哑弹（零伤、零爆、零破块）。
-    private void tickAirDrop(ServerLevel serverLevel) {
-        airTicks++;
-        if (airTicks > TorpedoBallisticsMath.MAX_AIR_FLIGHT_TICKS) {
+    // 空抛阶段：实心面与水体按真实扫掠交点距离裁定（含水实心块优先判实心哑弹）；未入水撞实心方块直接碎裂哑弹。
+    private void tickAirDrop(ServerLevel sl) {
+        if (++airTicks > TorpedoBallisticsMath.MAX_AIR_FLIGHT_TICKS) {
             discard();
             return;
         }
-        Vec3 start = position();
-        Vec3 vel = getDeltaMovement();
-        Vec3 next = start.add(vel);
-        if (!NavalCombatDamage.isSegmentLoaded(serverLevel, start, next)) {
+        Vec3 start = position(), vel = getDeltaMovement(), next = start.add(vel);
+        if (!NavalCombatDamage.isSegmentLoaded(sl, start, next)) {
             discard();
             return;
         }
-
-        if (isPointInOpenWater(serverLevel, start)) {
-            enterWaterAt(serverLevel, start, vel, !enteredWater);
+        if (isPointInOpenWater(sl, start)) {
+            enterWaterAt(sl, start, vel, !enteredWater);
             return;
         }
 
-        HitResult waterHit = serverLevel.clip(new ClipContext(start, next,
-                ClipContext.Block.COLLIDER, ClipContext.Fluid.WATER, this));
-        HitResult solidHit = serverLevel.clip(new ClipContext(start, next,
-                ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this));
-        boolean hitWater = false;
-        if (waterHit.getType() == HitResult.Type.BLOCK && waterHit instanceof net.minecraft.world.phys.BlockHitResult bhr) {
-            hitWater = serverLevel.getFluidState(bhr.getBlockPos()).is(FluidTags.WATER)
-                    || serverLevel.getFluidState(BlockPos.containing(waterHit.getLocation())).is(FluidTags.WATER);
-        }
+        HitResult waterHit = sl.clip(new ClipContext(start, next, ClipContext.Block.COLLIDER, ClipContext.Fluid.WATER, this));
+        HitResult solidHit = sl.clip(new ClipContext(start, next, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this));
+        boolean hitWater = waterHit.getType() == HitResult.Type.BLOCK && waterHit instanceof BlockHitResult bhr
+                && (sl.getFluidState(bhr.getBlockPos()).is(FluidTags.WATER)
+                || sl.getFluidState(BlockPos.containing(waterHit.getLocation())).is(FluidTags.WATER));
 
-        // 同点碰撞（如含水楼梯/半砖实心面）必须由实心面优先裁定为哑弹；仅当水体交点严格早于实心交点且探针在开阔水体内时才入水。
         boolean waterStrictlyBeforeSolid = hitWater && (solidHit.getType() == HitResult.Type.MISS
                 || start.distanceToSqr(waterHit.getLocation()) + 1.0E-6 < start.distanceToSqr(solidHit.getLocation()));
-
         if (waterStrictlyBeforeSolid) {
             Vec3 entryDir = vel.lengthSqr() > 1.0E-7 ? vel.normalize() : new Vec3(0.0, -1.0, 0.0);
-            double maxNudge = Math.min(0.08, waterHit.getLocation().distanceTo(next));
-            Vec3 nudged = waterHit.getLocation().add(entryDir.scale(maxNudge));
-            if (isPointInOpenWater(serverLevel, nudged)) {
+            Vec3 nudged = waterHit.getLocation().add(entryDir.scale(Math.min(0.08, waterHit.getLocation().distanceTo(next))));
+            if (isPointInOpenWater(sl, nudged)) {
                 traveledDistance += start.distanceTo(waterHit.getLocation());
-                enterWaterAt(serverLevel, nudged, vel, !enteredWater);
+                enterWaterAt(sl, nudged, vel, !enteredWater);
                 return;
             }
         }
-
         if (solidHit.getType() != HitResult.Type.MISS) {
-            // 未入水（或离水飞空）撞击陆地/实心方块：碎裂哑弹，零伤害、零爆炸、零破块。
-            triggerLandDud(serverLevel, solidHit.getLocation());
+            triggerLandDud(sl, solidHit.getLocation());
             return;
         }
-
         setPos(next.x, next.y, next.z);
         traveledDistance += vel.length();
         setDeltaMovement(vel.x, vel.y - airGravity, vel.z);
@@ -364,74 +260,68 @@ public final class NavalTorpedoEntity extends Projectile implements AbyssalProje
     private static boolean isPointInOpenWater(ServerLevel level, Vec3 point) {
         if (!NavalCombatDamage.isWaterAt(level, point)) return false;
         BlockPos pos = BlockPos.containing(point);
-        var state = level.getBlockState(pos);
-        if (state.getCollisionShape(level, pos).isEmpty()) return true;
+        var shape = level.getBlockState(pos).getCollisionShape(level, pos);
+        if (shape.isEmpty()) return true;
         Vec3 local = point.subtract(pos.getX(), pos.getY(), pos.getZ());
-        for (AABB box : state.getCollisionShape(level, pos).toAabbs()) {
+        for (AABB box : shape.toAabbs()) {
             if (box.contains(local)) return false;
         }
         return true;
     }
 
-    private void enterWaterAt(ServerLevel serverLevel, Vec3 entryPoint, Vec3 incomingVel, boolean playSplash) {
+    private void enterWaterAt(ServerLevel sl, Vec3 entryPoint, Vec3 incomingVel, boolean playSplash) {
         enteredWater = true;
         entityData.set(DATA_IN_WATER_CRUISE, true);
         setPos(entryPoint.x, entryPoint.y, entryPoint.z);
-        Vec3 dir = incomingVel.lengthSqr() > 1.0E-7 ? incomingVel.normalize() : new Vec3(0.0, 0.0, 1.0);
-        // 水面发射（无论直航、无锁制导或退化直航）入水瞬间统一拉平至浅层巡航定深，防止空抛俯角导致无锁雷直接扎向海底；有锁/捕靶后过 8 格保险再平滑俯冲。
+        Vec3 dir = incomingVel.lengthSqr() > 1.0E-7 ? incomingVel.normalize() : FALLBACK_DIR;
         if (!launchedUnderwater) {
             Vec3 flat = new Vec3(dir.x, 0.0, dir.z);
-            dir = flat.lengthSqr() > 1.0E-7 ? flat.normalize() : dir;
-            double surfaceY = findWaterSurfaceY(serverLevel, entryPoint);
+            if (flat.lengthSqr() > 1.0E-7) dir = flat.normalize();
+            double surfaceY = NavalCombatDamage.findWaterSurfaceY(sl, entryPoint, true);
             if (Double.isFinite(surfaceY)) {
-                double leveledY = Math.min(entryPoint.y, surfaceY - TorpedoBallisticsMath.SURFACE_CRUISE_SUBMERSION);
-                Vec3 leveled = new Vec3(entryPoint.x, leveledY, entryPoint.z);
-                if (isPointInOpenWater(serverLevel, leveled)) {
-                    setPos(leveled.x, leveled.y, leveled.z);
-                }
+                Vec3 leveled = new Vec3(entryPoint.x,
+                        Math.min(entryPoint.y, surfaceY - TorpedoBallisticsMath.SURFACE_CRUISE_SUBMERSION), entryPoint.z);
+                if (isPointInOpenWater(sl, leveled)) setPos(leveled.x, leveled.y, leveled.z);
             }
         }
         setDeltaMovement(dir.scale(waterSpeed));
         updateRotation();
-        if (playSplash) {
-            serverLevel.sendParticles(ParticleTypes.SPLASH, entryPoint.x, entryPoint.y + 0.15, entryPoint.z,
-                    16, 0.35, 0.35, 0.35, 0.18);
-            serverLevel.playSound(null, entryPoint.x, entryPoint.y, entryPoint.z,
-                    SoundEvents.GENERIC_SPLASH, SoundSource.PLAYERS, 0.85F, 0.9F);
-        }
+        if (playSplash) emitWaterEntrySplash(sl, entryPoint, 0.85F, 0.9F);
     }
 
-    private void triggerLandDud(ServerLevel serverLevel, Vec3 impact) {
+    private void triggerLandDud(ServerLevel sl, Vec3 impact) {
         detonated = true;
-        serverLevel.sendParticles(ParticleTypes.SMOKE, impact.x, impact.y + 0.1, impact.z, 8, 0.15, 0.15, 0.15, 0.02);
-        serverLevel.sendParticles(ParticleTypes.CRIT, impact.x, impact.y + 0.1, impact.z, 6, 0.15, 0.15, 0.15, 0.08);
-        serverLevel.playSound(null, impact.x, impact.y, impact.z,
-                SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.45F, 1.6F);
+        sl.sendParticles(ParticleTypes.SMOKE, impact.x, impact.y + 0.1, impact.z, 8, 0.15, 0.15, 0.15, 0.02);
+        sl.sendParticles(ParticleTypes.CRIT, impact.x, impact.y + 0.1, impact.z, 6, 0.15, 0.15, 0.15, 0.08);
+        sl.playSound(null, impact.x, impact.y, impact.z, SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.45F, 1.6F);
         discard();
     }
 
-    // 水下推进阶段：声自导转向、直航定深/遇水面转平、防加载区块检查、实体直击（满 8 格解保）/0.9 格近炸与海底撞击爆炸；离水飞空切回空抛态禁水下引爆。
-    private void tickUnderwaterCruise(ServerLevel serverLevel) {
+    private Vec3 clampHorizontalCruise(Vec3 vel, double vy, boolean conserveTotalSpeed) {
+        double flatLen = Math.hypot(vel.x, vel.z);
+        if (flatLen <= 1.0E-6) return vel;
+        double horizSpeed = conserveTotalSpeed ? Math.sqrt(Math.max(0.04, waterSpeed * waterSpeed - vy * vy)) : waterSpeed;
+        return new Vec3(vel.x / flatLen * horizSpeed, vy, vel.z / flatLen * horizSpeed);
+    }
+
+    private void tickUnderwaterCruise(ServerLevel sl) {
         if (remainingWaterTicks <= 0) {
             discard();
             return;
         }
-
         Vec3 start = position();
-        // 已离水飞至空中（如冲出瀑布/悬崖边缘）：不再允许直击、近炸或水下引爆，按空抛重力下坠直至再入水或撞陆地哑弹。
-        if (!NavalCombatDamage.isWaterAt(serverLevel, start)) {
+        if (!NavalCombatDamage.isWaterAt(sl, start)) {
             entityData.set(DATA_IN_WATER_CRUISE, false);
-            tickAirDrop(serverLevel);
+            tickAirDrop(sl);
             return;
         }
         entityData.set(DATA_IN_WATER_CRUISE, true);
 
-        double surfaceY = findWaterSurfaceY(serverLevel, start);
+        double surfaceY = NavalCombatDamage.findWaterSurfaceY(sl, start, true);
         double maxCruiseY = Double.isFinite(surfaceY)
                 ? surfaceY - TorpedoBallisticsMath.SURFACE_CRUISE_SUBMERSION : Double.POSITIVE_INFINITY;
-
         if (torpedoType.isGuided() && !homingDisabled) {
-            updateGuidedSteering(serverLevel, start, maxCruiseY);
+            updateGuidedSteering(sl, start, maxCruiseY);
         }
 
         Vec3 vel = getDeltaMovement();
@@ -439,44 +329,23 @@ public final class NavalTorpedoEntity extends Projectile implements AbyssalProje
             discard();
             return;
         }
-
-        // 水面与定深约束：所有鱼雷永不冲出水面飞天；
-        // 直航雷与已停导制导雷触水面转为 0.45 格平航；仍在声自导中的制导雷保持受限速度朝向（严守 <=5°/t 与 120° 预算），仅截短本步垂向位移贴顶滑行。
         Vec3 stepMove = vel;
         if (Double.isFinite(surfaceY)) {
             if (!torpedoType.isGuided()) {
                 if (levelSurfaceCruise) {
-                    double dy = Mth.clamp((maxCruiseY - start.y) * 0.45, -0.22, 0.22);
-                    Vec3 flat = new Vec3(vel.x, 0.0, vel.z);
-                    double flatLen = flat.length();
-                    if (flatLen > 1.0E-6) {
-                        double horizSpeed = Math.sqrt(Math.max(0.04, waterSpeed * waterSpeed - dy * dy));
-                        vel = new Vec3(flat.x / flatLen * horizSpeed, dy, flat.z / flatLen * horizSpeed);
-                        stepMove = vel;
-                    }
+                    vel = clampHorizontalCruise(vel, Mth.clamp((maxCruiseY - start.y) * 0.45, -0.22, 0.22), true);
+                    stepMove = vel;
                 } else if (start.y + vel.y >= maxCruiseY && vel.y >= 0.0) {
-                    // 潜艇水下斜向上直航触及水面：转为水面下 0.45 格水平直航，绝不飞出水面。
                     levelSurfaceCruise = true;
-                    Vec3 flat = new Vec3(vel.x, 0.0, vel.z);
-                    double flatLen = flat.length();
-                    if (flatLen > 1.0E-6) {
-                        vel = new Vec3(flat.x / flatLen * waterSpeed, Mth.clamp(maxCruiseY - start.y, -0.2, 0.0),
-                                flat.z / flatLen * waterSpeed);
-                        stepMove = vel;
-                    }
+                    vel = clampHorizontalCruise(vel, Mth.clamp(maxCruiseY - start.y, -0.2, 0.0), false);
+                    stepMove = vel;
                 }
             } else if (start.y + vel.y > maxCruiseY && vel.y > 0.0) {
-                double clampedVy = Math.min(0.0, maxCruiseY - start.y);
                 if (homingDisabled) {
-                    Vec3 flat = new Vec3(vel.x, 0.0, vel.z);
-                    double flatLen = flat.length();
-                    if (flatLen > 1.0E-6) {
-                        double horizSpeed = Math.sqrt(Math.max(0.04, waterSpeed * waterSpeed - clampedVy * clampedVy));
-                        vel = new Vec3(flat.x / flatLen * horizSpeed, clampedVy, flat.z / flatLen * horizSpeed);
-                        stepMove = vel;
-                    }
+                    vel = clampHorizontalCruise(vel, Math.min(0.0, maxCruiseY - start.y), true);
+                    stepMove = vel;
                 } else {
-                    // 导引态不篡改速度矢量俯仰角（杜绝绕过 5°/tick 与 120° 预算），仅截短本 tick 向上位移使其绝不越过 maxCruiseY。
+                    // 导引态不篡改速度矢量俯仰角，仅截短本 tick 向上位移使其绝不越过 maxCruiseY。
                     stepMove = new Vec3(vel.x, Math.max(0.0, maxCruiseY - start.y), vel.z);
                 }
             }
@@ -484,16 +353,14 @@ public final class NavalTorpedoEntity extends Projectile implements AbyssalProje
         setDeltaMovement(vel);
 
         Vec3 next = start.add(stepMove);
-        if (!NavalCombatDamage.isSegmentLoaded(serverLevel, start, next)) {
+        if (!NavalCombatDamage.isSegmentLoaded(sl, start, next)) {
             discard();
             return;
         }
 
-        // 先检测本步内实体直击（统一以碰撞点累计航程 >= 8.0 格解保且目标须在水中）与海底/水下山丘实心碰撞。
-        HitResult hit = traceTorpedoImpact(serverLevel, start, stepMove);
-        // 终点离水判定：冲出瀑布/悬崖边缘进入干空时转入空抛下坠；撞水侧岸壁仍按水下引爆。
-        if (hit.getType() == HitResult.Type.MISS && !NavalCombatDamage.isWaterAt(serverLevel, next)
-                && !serverLevel.getBlockState(BlockPos.containing(next)).blocksMotion()) {
+        HitResult hit = traceTorpedoImpact(sl, start, stepMove);
+        if (hit.getType() == HitResult.Type.MISS && !NavalCombatDamage.isWaterAt(sl, next)
+                && !sl.getBlockState(BlockPos.containing(next)).blocksMotion()) {
             traveledDistance += stepMove.length();
             setPos(next.x, next.y, next.z);
             entityData.set(DATA_IN_WATER_CRUISE, false);
@@ -501,17 +368,9 @@ public final class NavalTorpedoEntity extends Projectile implements AbyssalProje
             updateRotation();
             return;
         }
-
-        if (hit.getType() == HitResult.Type.ENTITY && hit instanceof EntityHitResult ehr) {
-            if (!net.neoforged.neoforge.event.EventHooks.onProjectileImpact(this, hit)) {
-                detonateUnderwater(serverLevel, ehr.getLocation(), ehr.getEntity());
-                return;
-            }
-        } else if (hit.getType() == HitResult.Type.BLOCK) {
-            if (!net.neoforged.neoforge.event.EventHooks.onProjectileImpact(this, hit)) {
-                detonateUnderwater(serverLevel, hit.getLocation(), null);
-                return;
-            }
+        if (hit.getType() != HitResult.Type.MISS && !EventHooks.onProjectileImpact(this, hit)) {
+            detonateUnderwater(sl, hit.getLocation(), hit instanceof EntityHitResult ehr ? ehr.getEntity() : null);
+            return;
         }
 
         setPos(next.x, next.y, next.z);
@@ -519,25 +378,19 @@ public final class NavalTorpedoEntity extends Projectile implements AbyssalProje
         remainingWaterTicks--;
         updateRotation();
 
-        // 解除 8 格保险距离后校验 0.9 格水下近炸引信（严防隔墙与误伤友军/未锁标靶），仅在水域内生效。
-        if (traveledDistance >= TorpedoBallisticsMath.ARMING_DISTANCE
-                && NavalCombatDamage.isWaterAt(serverLevel, next)) {
-            Entity proxTarget = findProximityFuseTarget(serverLevel, next);
+        if (traveledDistance >= TorpedoBallisticsMath.ARMING_DISTANCE && NavalCombatDamage.isWaterAt(sl, next)) {
+            Entity proxTarget = findProximityFuseTarget(sl, next);
             if (proxTarget != null) {
-                detonateUnderwater(serverLevel, next, proxTarget);
+                detonateUnderwater(sl, next, proxTarget);
                 return;
             }
         }
-
         if (tickCount % 2 == 0) {
-            serverLevel.sendParticles(ParticleTypes.BUBBLE, next.x, next.y + 0.05, next.z, 2, 0.06, 0.06, 0.06, 0.02);
+            sl.sendParticles(ParticleTypes.BUBBLE, next.x, next.y + 0.05, next.z, 2, 0.06, 0.06, 0.06, 0.02);
         }
-        if (remainingWaterTicks <= 0) {
-            discard();
-        }
+        if (remainingWaterTicks <= 0) discard();
     }
 
-    // 鱼雷扫掠碰撞：实心地形随时裁定；实体直击仅在真实交点累计航程 >= 8.0 格且目标处于水中/水线接触时生效。
     private HitResult traceTorpedoImpact(ServerLevel level, Vec3 start, Vec3 motion) {
         HitResult block = level.clip(new ClipContext(
                 start, start.add(motion), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this));
@@ -551,45 +404,36 @@ public final class NavalTorpedoEntity extends Projectile implements AbyssalProje
             if (point == null) continue;
             double segDist = start.distanceTo(point);
             if (traveledDistance + segDist < TorpedoBallisticsMath.ARMING_DISTANCE) continue;
-            double distSqr = segDist * segDist;
-            if (distSqr < nearest) {
+            if (segDist * segDist < nearest) {
                 first = new EntityHitResult(target, point);
-                nearest = distSqr;
+                nearest = segDist * segDist;
             }
         }
         return first;
     }
 
-    private void updateGuidedSteering(ServerLevel serverLevel, Vec3 pos, double maxCruiseY) {
+    private void updateGuidedSteering(ServerLevel sl, Vec3 pos, double maxCruiseY) {
         LivingEntity target;
         if (lockedTargetUuid != null) {
-            target = resolveCurrentGuidedTarget(serverLevel, pos);
-            // 有锁目标在丢靶（homingDisabled）或短暂遮挡宽限期间，本 tick 绝不得偷换到自动搜捕目标。
+            target = resolveCurrentGuidedTarget(sl, pos);
             if (target == null) return;
         } else {
-            if (!allowUnlockedAcquire
-                    || traveledDistance < TorpedoBallisticsMath.ARMING_DISTANCE
-                    || tickCount % AUTO_SEARCH_INTERVAL_TICKS != 0) {
-                return;
-            }
-            target = acquireUnlockedTarget(serverLevel, pos);
+            if (!allowUnlockedAcquire || traveledDistance < TorpedoBallisticsMath.ARMING_DISTANCE
+                    || tickCount % AUTO_SEARCH_INTERVAL_TICKS != 0) return;
+            target = acquireUnlockedTarget(sl, pos);
             if (target == null) return;
             lockedTargetUuid = target.getUUID();
-            lockedWasExplicit = false;
             lostTargetLosTicks = 0;
         }
 
-        // 先将期望追踪点投影至当前可航行水层（<= maxCruiseY），再由 steerTowards 严格按 <= 5°/tick 与剩余转向预算执行，绝不额外越界压仰角或误耗预算。
         Vec3 targetCenter = target.getBoundingBox().getCenter();
         double clampedTargetY = Double.isFinite(maxCruiseY) ? Math.min(targetCenter.y, maxCruiseY) : targetCenter.y;
         Vec3 desired = new Vec3(targetCenter.x - pos.x, clampedTargetY - pos.y, targetCenter.z - pos.z);
         if (Double.isFinite(maxCruiseY) && pos.y >= maxCruiseY - 0.05 && desired.y > 0.0) {
             desired = new Vec3(desired.x, 0.0, desired.z);
         }
-        if (desired.lengthSqr() < 1.0E-7) return;
-
         Vec3 cur = getDeltaMovement();
-        if (cur.lengthSqr() < 1.0E-7) return;
+        if (desired.lengthSqr() < 1.0E-7 || cur.lengthSqr() < 1.0E-7) return;
         Vec3 curNorm = cur.normalize();
         TorpedoBallisticsMath.TurnStep step = TorpedoBallisticsMath.steerTowards(
                 curNorm.x, curNorm.y, curNorm.z, desired.x, desired.y, desired.z,
@@ -604,21 +448,18 @@ public final class NavalTorpedoEntity extends Projectile implements AbyssalProje
         }
     }
 
-    private @Nullable LivingEntity resolveCurrentGuidedTarget(ServerLevel serverLevel, Vec3 pos) {
+    private @Nullable LivingEntity resolveCurrentGuidedTarget(ServerLevel sl, Vec3 pos) {
         if (lockedTargetUuid == null) return null;
-        Entity e = serverLevel.getEntity(lockedTargetUuid);
-        if (!(e instanceof LivingEntity living) || !living.isAlive() || living.level() != serverLevel
-                || !isTargetInOrOnWater(serverLevel, living)
-                || !NavalCombatDamage.isEligibleTorpedoTarget(this, living, getOwner(), authorizedDummyUuid, authorizedDummyUuid != null, hostile, weaponsFree, true)) {
+        Entity e = sl.getEntity(lockedTargetUuid);
+        if (!(e instanceof LivingEntity living) || !living.isAlive() || living.level() != sl
+                || !isTargetInOrOnWater(sl, living) || !isEligibleTarget(living, true)) {
             lockedTargetUuid = null;
             homingDisabled = true;
             return null;
         }
         Vec3 center = living.getBoundingBox().getCenter();
-        if (!NavalCombatDamage.isSegmentLoaded(serverLevel, pos, center)
-                || !hasClearSolidLine(serverLevel, pos, center)) {
-            lostTargetLosTicks++;
-            if (lostTargetLosTicks > LOST_LOS_GRACE_TICKS) {
+        if (!NavalCombatDamage.hasClearBlockLine(sl, this, pos, center)) {
+            if (++lostTargetLosTicks > LOST_LOS_GRACE_TICKS) {
                 lockedTargetUuid = null;
                 homingDisabled = true;
             }
@@ -628,13 +469,13 @@ public final class NavalTorpedoEntity extends Projectile implements AbyssalProje
         return living;
     }
 
-    private @Nullable LivingEntity acquireUnlockedTarget(ServerLevel serverLevel, Vec3 pos) {
+    private @Nullable LivingEntity acquireUnlockedTarget(ServerLevel sl, Vec3 pos) {
         double range = TorpedoBallisticsMath.GUIDED_SEARCH_RANGE;
-        AABB search = new AABB(pos.x - range, pos.y - range * 0.5, pos.z - range,
-                pos.x + range, pos.y + range * 0.5, pos.z + range);
+        AABB search = AABB.ofSize(pos, range * 2.0, range, range * 2.0);
         Vec3 dir = getDeltaMovement();
-        List<LivingEntity> candidates = serverLevel.getEntitiesOfClass(LivingEntity.class, search,
-                e -> isEligibleAutoHomingTarget(serverLevel, e));
+        List<LivingEntity> candidates = sl.getEntitiesOfClass(LivingEntity.class, search,
+                e -> NavalCombatDamage.isEligibleTorpedoTarget(this, e, getOwner(), null, false, isHostile(), false, true)
+                        && isTargetInOrOnWater(sl, e));
         LivingEntity best = null;
         double bestDistSqr = range * range;
         for (LivingEntity cand : candidates) {
@@ -643,124 +484,53 @@ public final class NavalTorpedoEntity extends Projectile implements AbyssalProje
             double d2 = to.lengthSqr();
             if (d2 > bestDistSqr || d2 < 1.0) continue;
             if (!TorpedoBallisticsMath.isWithinForwardCone(dir.x, dir.z, to.x, to.z,
-                    TorpedoBallisticsMath.GUIDED_SEARCH_HALF_ANGLE_DEG)) {
-                continue;
-            }
-            if (!NavalCombatDamage.isSegmentLoaded(serverLevel, pos, center)) continue;
-            if (!hasClearSolidLine(serverLevel, pos, center)) continue;
+                    TorpedoBallisticsMath.GUIDED_SEARCH_HALF_ANGLE_DEG)) continue;
+            if (!NavalCombatDamage.hasClearBlockLine(sl, this, pos, center)) continue;
             best = cand;
             bestDistSqr = d2;
         }
         return best;
     }
 
-    private boolean isEligibleAutoHomingTarget(ServerLevel serverLevel, LivingEntity entity) {
-        if (!NavalCombatDamage.isEligibleTorpedoTarget(this, entity, getOwner(), null, false, hostile, false, true)) return false;
-        return isTargetInOrOnWater(serverLevel, entity);
-    }
-
-    private @Nullable Entity findProximityFuseTarget(ServerLevel serverLevel, Vec3 pos) {
+    private @Nullable Entity findProximityFuseTarget(ServerLevel sl, Vec3 pos) {
         double r = TorpedoBallisticsMath.PROXIMITY_FUSE_RADIUS;
-        AABB search = new AABB(pos.x - r - 1.5, pos.y - r - 1.5, pos.z - r - 1.5,
-                pos.x + r + 1.5, pos.y + r + 1.5, pos.z + r + 1.5);
-        List<LivingEntity> candidates = serverLevel.getEntitiesOfClass(LivingEntity.class, search,
-                e -> isEligibleProximityTarget(serverLevel, e));
+        double half = r + 1.5;
+        List<LivingEntity> candidates = sl.getEntitiesOfClass(LivingEntity.class,
+                AABB.ofSize(pos, half * 2.0, half * 2.0, half * 2.0),
+                e -> isEligibleTarget(e, true) && isTargetInOrOnWater(sl, e));
         LivingEntity best = null;
         double bestDist = r;
         for (LivingEntity cand : candidates) {
             double dist = NavalCombatDamage.distanceToHitbox(cand, pos);
-            if (dist > bestDist) continue;
-            Vec3 center = cand.getBoundingBox().getCenter();
-            if (!hasClearSolidLine(serverLevel, pos, center)) continue;
-            best = cand;
-            bestDist = dist;
+            if (dist <= bestDist && NavalCombatDamage.hasClearBlockLine(sl, this, pos, cand.getBoundingBox().getCenter())) {
+                best = cand;
+                bestDist = dist;
+            }
         }
         return best;
     }
 
-    private boolean isEligibleProximityTarget(ServerLevel serverLevel, LivingEntity entity) {
-        if (!NavalCombatDamage.isEligibleTorpedoTarget(this, entity, getOwner(), authorizedDummyUuid, authorizedDummyUuid != null, hostile, weaponsFree, true)) {
-            return false;
-        }
-        return isTargetInOrOnWater(serverLevel, entity);
-    }
-
-    private boolean isTargetInOrOnWater(ServerLevel level, LivingEntity entity) {
-        if (entity.isInWater()) return true;
-        return NavalCombatDamage.isWaterAt(level, entity.position().add(0.0, 0.25, 0.0))
+    private static boolean isTargetInOrOnWater(ServerLevel level, LivingEntity entity) {
+        return entity.isInWater()
+                || NavalCombatDamage.isWaterAt(level, entity.position().add(0.0, 0.25, 0.0))
                 || NavalCombatDamage.isWaterAt(level, entity.position().add(0.0, -0.35, 0.0));
     }
 
-    private boolean hasClearSolidLine(ServerLevel level, Vec3 from, Vec3 to) {
-        HitResult clip = level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this));
-        return clip.getType() == HitResult.Type.MISS;
-    }
-
-    private void detonateUnderwater(ServerLevel serverLevel, Vec3 center, @Nullable Entity directTarget) {
-        if (detonated) return;
-        detonated = true;
+    private void detonateUnderwater(ServerLevel sl, Vec3 center, @Nullable Entity directTarget) {
+        if (!claimDetonation()) return;
         Entity owner = getOwner();
+        boolean hostile = isHostile();
         if (directTarget != null) {
-            NavalCombatDamage.hurtWithTorpedoDirect(serverLevel, this, owner, directTarget, baseDamage, hostile, floodingDurationMultiplier);
+            NavalCombatDamage.hurtWithTorpedoDirect(sl, this, owner, directTarget, baseDamage, hostile, floodingDurationMultiplier);
         }
-        NavalCombatDamage.applyTorpedoSplash(serverLevel, this, owner, center,
+        NavalCombatDamage.applyTorpedoSplash(sl, this, owner, center,
                 TorpedoBallisticsMath.WATER_SPLASH_RADIUS, baseDamage, directTarget,
-                e -> NavalCombatDamage.isEligibleTorpedoTarget(this, e, owner, authorizedDummyUuid, authorizedDummyUuid != null, hostile, weaponsFree, false),
-                hostile);
+                e -> isEligibleTarget(e, false), hostile);
         if (directTarget == null && allowTerrainDestruction) {
-            // 水下撞击海底/水下山丘时按炮弹同一破块配置执行水下地形破坏（默认关闭，敌我规则对称对齐）。
-            NavalCombatDamage.triggerOptionalUnderwaterTerrainExplosion(serverLevel, this, owner, center,
+            NavalCombatDamage.triggerOptionalUnderwaterTerrainExplosion(sl, this, owner, center,
                     TorpedoBallisticsMath.WATER_SPLASH_RADIUS);
         }
-        serverLevel.sendParticles(ParticleTypes.SPLASH, center.x, center.y + 0.6, center.z, 40, 0.9, 1.8, 0.9, 0.35);
-        serverLevel.sendParticles(ParticleTypes.BUBBLE_POP, center.x, center.y, center.z, 28, 1.1, 0.8, 1.1, 0.10);
-        serverLevel.sendParticles(ParticleTypes.EXPLOSION, center.x, center.y + 0.3, center.z, 2, 0.3, 0.3, 0.3, 0.0);
-        serverLevel.playSound(null, center.x, center.y, center.z,
-                SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.35F, 0.62F);
-        serverLevel.playSound(null, center.x, center.y, center.z,
-                SoundEvents.PLAYER_SPLASH_HIGH_SPEED, SoundSource.PLAYERS, 1.25F, 0.72F);
+        emitUnderwaterBurst(sl, center, 0.6, 40, 0.9, 1.8, 28, 1.1, 0.10, 0.3, 1.25F, 0.72F, 1.35F, 0.62F);
         discard();
     }
-
-    // 向上扫描当前水柱水面高度（最多扫描 16 格，绝不触碰未加载区块）。
-    private static double findWaterSurfaceY(ServerLevel level, Vec3 pos) {
-        int bx = Mth.floor(pos.x);
-        int by = Mth.floor(pos.y);
-        int bz = Mth.floor(pos.z);
-        if (level.getChunkSource().getChunkNow(bx >> 4, bz >> 4) == null) return Double.NaN;
-        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
-        for (int dy = 0; dy <= 16; dy++) {
-            int y = by + dy;
-            cursor.set(bx, y, bz);
-            FluidState fluid = level.getFluidState(cursor);
-            if (!fluid.is(FluidTags.WATER)) {
-                if (dy == 0) {
-                    cursor.set(bx, y - 1, bz);
-                    FluidState belowFluid = level.getFluidState(cursor);
-                    if (belowFluid.is(FluidTags.WATER)) {
-                        return (y - 1) + belowFluid.getHeight(level, cursor);
-                    }
-                    return Double.NaN;
-                }
-                cursor.set(bx, y - 1, bz);
-                FluidState topFluid = level.getFluidState(cursor);
-                return (y - 1) + topFluid.getHeight(level, cursor);
-            }
-            cursor.set(bx, y + 1, bz);
-            if (!level.getFluidState(cursor).is(FluidTags.WATER)) {
-                cursor.set(bx, y, bz);
-                return y + fluid.getHeight(level, cursor);
-            }
-        }
-        return Double.NaN;
-    }
-
-    @Override
-    public boolean shouldBeSaved() { return false; }
-
-    @Override
-    protected void addAdditionalSaveData(CompoundTag tag) {}
-
-    @Override
-    protected void readAdditionalSaveData(CompoundTag tag) {}
 }

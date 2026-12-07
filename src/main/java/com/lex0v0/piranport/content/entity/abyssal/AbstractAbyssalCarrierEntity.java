@@ -1,28 +1,19 @@
 package com.lex0v0.piranport.content.entity.abyssal;
 
 import com.lex0v0.piranport.content.entity.combat.NavalAircraftEntity;
-import com.lex0v0.piranport.domain.abyssal.AbyssalAirWingProfile;
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpec;
 import com.lex0v0.piranport.domain.abyssal.AbyssalSquadState;
 import com.lex0v0.piranport.domain.abyssal.AbyssalWeaponLoadout;
-import com.lex0v0.piranport.domain.combat.AircraftRole;
-import com.lex0v0.piranport.domain.combat.UnderwaterStealthPolicy;
 import com.lex0v0.piranport.rigging.RiggingTransformRules;
-import java.util.ArrayList;
-import java.util.Iterator;
-import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.PathfinderMob;
@@ -34,6 +25,10 @@ import org.jetbrains.annotations.Nullable;
 public abstract class AbstractAbyssalCarrierEntity extends AbstractAbyssalShipEntity implements AbyssalCarrierHost {
     private static final int SCAN_INTERVAL_TICKS = 25;
 
+    protected record CarrierProfile(int maxWaveCap, double closeDefenseRange, double homeReturnRadius,
+                                      double targetLeashExtra, float yawTurnStep) {}
+
+    private final CarrierProfile profile;
     private final AbyssalWeaponRuntime weaponRuntime = new AbyssalWeaponRuntime(0, 60);
     private final AbyssalAirWingController airWingController;
     private int scanCooldownTicks;
@@ -44,35 +39,24 @@ public abstract class AbstractAbyssalCarrierEntity extends AbstractAbyssalShipEn
 
     protected AbstractAbyssalCarrierEntity(EntityType<? extends PathfinderMob> type, Level level,
                                            ResourceLocation defaultSpecId, AbyssalShipSpec fallbackSpec,
-                                           int xpReward, int maxWaveCap) {
+                                           int xpReward, CarrierProfile profile) {
         super(type, level, defaultSpecId, fallbackSpec, xpReward);
-        this.airWingController = new AbyssalAirWingController(maxWaveCap);
+        this.profile = profile;
+        this.airWingController = new AbyssalAirWingController(profile.maxWaveCap());
     }
-
-    protected abstract int maxWaveCap();
-
-    protected abstract double closeDefenseRange();
-
-    protected abstract int closeDefenseCooldown();
-
-    protected abstract double homeReturnRadius();
-
-    protected abstract double targetLeashExtra();
-
-    protected abstract float yawTurnStep();
 
     protected int maxConcurrentWaves() {
         AbyssalWeaponLoadout.AirWingSpec airWing = activeSpec().weapons().airWing();
         if (airWing != null) {
             return Math.clamp(airWing.maxConcurrentWaves(), 1, 4);
         }
-        int cap = maxWaveCap();
+        int cap = profile.maxWaveCap();
         return cap <= 1 ? 1 : Math.clamp(activeSpec().volleySize(), 1, cap);
     }
 
     private double effectiveCloseDefenseRange(AbyssalShipSpec spec) {
         var sec = spec.weapons().secondaryAa();
-        return (sec != null && sec.hasSurfaceDefense()) ? sec.surfaceCloseRange() : closeDefenseRange();
+        return (sec != null && sec.hasSurfaceDefense()) ? sec.surfaceCloseRange() : profile.closeDefenseRange();
     }
 
     private int launchIntervalTicks(AbyssalShipSpec spec) {
@@ -138,7 +122,7 @@ public abstract class AbstractAbyssalCarrierEntity extends AbstractAbyssalShipEn
                 level().addParticle(ParticleTypes.SPLASH, getX(), getY() + 0.06, getZ(), 0.0, 0.06, 0.0);
             }
             if (isChargingSalvo() && tickCount % 2 == 0) {
-                level().addParticle(ParticleTypes.SOUL_FIRE_FLAME, getX(), getY() + (maxWaveCap() > 1 ? 2.1 : 2.0), getZ(), 0.0, 0.05, 0.0);
+                level().addParticle(ParticleTypes.SOUL_FIRE_FLAME, getX(), getY() + (profile.maxWaveCap() > 1 ? 2.1 : 2.0), getZ(), 0.0, 0.05, 0.0);
             }
             return;
         }
@@ -180,7 +164,7 @@ public abstract class AbstractAbyssalCarrierEntity extends AbstractAbyssalShipEn
                     double dx = homeAnchor.getX() + 0.5 - getX();
                     double dz = homeAnchor.getZ() + 0.5 - getZ();
                     double dist = Math.hypot(dx, dz);
-                    if (dist > homeReturnRadius()) {
+                    if (dist > profile.homeReturnRadius()) {
                         setSurfaceDrive((dx / dist) * spec.cruiseSpeed() * 0.70, (dz / dist) * spec.cruiseSpeed() * 0.70);
                     } else {
                         clearSurfaceDrive();
@@ -196,7 +180,7 @@ public abstract class AbstractAbyssalCarrierEntity extends AbstractAbyssalShipEn
         Vec3 toTarget = combatTarget.position().subtract(position());
         double horizDist = Math.hypot(toTarget.x, toTarget.z);
         float desiredYaw = (float) (Mth.atan2(-toTarget.x, toTarget.z) * Mth.RAD_TO_DEG);
-        setYRot(Mth.approachDegrees(getYRot(), desiredYaw, yawTurnStep()));
+        setYRot(Mth.approachDegrees(getYRot(), desiredYaw, profile.yawTurnStep()));
         this.yBodyRot = getYRot();
         this.yHeadRot = getYRot();
 
@@ -237,7 +221,7 @@ public abstract class AbstractAbyssalCarrierEntity extends AbstractAbyssalShipEn
         boolean hasSonar = canDetectSubmergedStealth();
         double relayMult = (squad != null && squad.state() == AbyssalSquadState.ACTIVE) ? squad.sharedContactRangeMultiplier() : 1.0;
         if (combatTarget != null) {
-            double leash = spec.sightRange() * relayMult + targetLeashExtra();
+            double leash = spec.sightRange() * relayMult + profile.targetLeashExtra();
             boolean valid = isValidCombatTarget(sl, combatTarget, leash, false, false, null, false, hasSonar, false);
             if (valid && combatTarget instanceof ServerPlayer sp && RiggingTransformRules.isSubmarineStealthed(sp)) {
                 double maxStealth = effectiveStealthDetectionRange(spec.sightRange(), hasSonar);

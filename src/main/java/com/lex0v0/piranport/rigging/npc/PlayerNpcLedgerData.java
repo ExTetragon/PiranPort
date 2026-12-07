@@ -12,9 +12,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
 
 // 玩家全局港务权益账本（死亡完整保留，跨港/拆台/重招绝不丢失；包含商店限购、委托、简报与工程局等级）。
@@ -29,13 +26,8 @@ public final class PlayerNpcLedgerData {
                 Codec.BOOL.optionalFieldOf("claimed", false).forGetter(CommissionSlotState::claimed)
         ).apply(instance, CommissionSlotState::new));
 
-        public static final StreamCodec<FriendlyByteBuf, CommissionSlotState> STREAM_CODEC = StreamCodec.composite(
-                ResourceLocation.STREAM_CODEC, CommissionSlotState::commissionId,
-                ByteBufCodecs.VAR_INT, CommissionSlotState::progress,
-                ByteBufCodecs.BOOL, CommissionSlotState::claimed,
-                CommissionSlotState::new);
-
         public CommissionSlotState {
+            if (commissionId == null) throw new IllegalArgumentException("Missing commissionId");
             progress = Math.max(0, progress);
         }
     }
@@ -79,6 +71,10 @@ public final class PlayerNpcLedgerData {
     private int totalCommissionsCompleted;
     private final Set<ResourceLocation> unlockedBriefings = new LinkedHashSet<>();
     private final Map<ResourceLocation, Integer> engineeringLevels = new LinkedHashMap<>();
+    private transient long engineeringRevision = 1L;
+    private transient long cachedBonusCatalogRev = Long.MIN_VALUE;
+    private transient long cachedBonusEngRev = Long.MIN_VALUE;
+    private transient com.lex0v0.piranport.domain.npc.EngineeringTechMath.EngineeringBonuses[] cachedBonuses;
     private boolean abyssalCampaignRelayClaimed;
     private boolean firstDecisiveCoilgunClaimed;
 
@@ -169,11 +165,35 @@ public final class PlayerNpcLedgerData {
 
     public void setEngineeringLevel(ResourceLocation nodeId, int level) {
         if (nodeId == null) return;
-        if (level <= 0) {
-            engineeringLevels.remove(nodeId);
-        } else {
-            engineeringLevels.put(nodeId, level);
+        Integer prev = level <= 0 ? engineeringLevels.remove(nodeId) : engineeringLevels.put(nodeId, level);
+        if ((level <= 0 && prev != null) || (level > 0 && (prev == null || prev != level))) {
+            engineeringRevision++;
         }
+    }
+
+    // 按 (catalogRev, engineeringRevision, activeSize) 记忆化工程科技增益，消除每 tick 的 Map.copyOf 与 HashMap 重建。
+    public com.lex0v0.piranport.domain.npc.EngineeringTechMath.EngineeringBonuses cachedEngineeringBonuses(
+            @org.jetbrains.annotations.Nullable com.lex0v0.piranport.domain.ship.ShipSize activeSize,
+            long catalogRev,
+            java.util.List<com.lex0v0.piranport.domain.npc.EngineeringNodeDefinition> catalog) {
+        if (engineeringLevels.isEmpty()) {
+            return com.lex0v0.piranport.domain.npc.EngineeringTechMath.EngineeringBonuses.EMPTY;
+        }
+        int idx = activeSize == null ? 0 : activeSize.ordinal() + 1;
+        var cache = this.cachedBonuses;
+        if (cache == null || this.cachedBonusCatalogRev != catalogRev || this.cachedBonusEngRev != this.engineeringRevision) {
+            cache = new com.lex0v0.piranport.domain.npc.EngineeringTechMath.EngineeringBonuses[
+                    com.lex0v0.piranport.domain.ship.ShipSize.values().length + 1];
+            this.cachedBonuses = cache;
+            this.cachedBonusCatalogRev = catalogRev;
+            this.cachedBonusEngRev = this.engineeringRevision;
+        }
+        var hit = cache[idx];
+        if (hit == null) {
+            hit = com.lex0v0.piranport.domain.npc.EngineeringTechMath.evaluate(engineeringLevels, activeSize, catalog);
+            cache[idx] = hit;
+        }
+        return hit;
     }
 
     public boolean isBriefingUnlocked(ResourceLocation briefingId) {
@@ -334,6 +354,7 @@ public final class PlayerNpcLedgerData {
             boolean abyssalCampaignRelayClaimed) {
 
         public Snapshot {
+            npcInstanceUuid = npcInstanceUuid == null ? new UUID(0L, 0L) : npcInstanceUuid;
             engineeringLevels = engineeringLevels == null ? Map.of() : Map.copyOf(engineeringLevels);
             anchorProfileId = anchorProfileId == null ? NpcCatalog.ADMIRALTY_PROFILE_ID : anchorProfileId;
             harbor = harbor == null ? HarborHubSnapshot.EMPTY : harbor;

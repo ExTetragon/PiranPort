@@ -50,6 +50,7 @@ public final class AmmunitionFactoryBlockEntity extends BlockEntity implements c
     private long revision;
     private long lastPausedRetryRevision = Long.MIN_VALUE;
     private long lastAutoRetryRevision = Long.MIN_VALUE;
+    private long lastOutputWaitRevision = Long.MIN_VALUE;
     private boolean harvestDrop, removalSettled, invalidJob;
     private String loggedState;
     private final ItemStackHandler inventory=new ItemStackHandler(TOTAL_SLOTS){
@@ -62,6 +63,7 @@ public final class AmmunitionFactoryBlockEntity extends BlockEntity implements c
     public AmmunitionFactoryBlockEntity(BlockPos pos,BlockState state){super(ModBlockEntities.AMMUNITION_FACTORY.get(),pos,state);}
     private boolean usable(){return level!=null&&!level.isClientSide&&!isRemoved()&&level.getBlockEntity(worldPosition)==this;}
     private void changed(){revision++;setChanged();}
+    private void progressTick(int elapsed){revision++;if(elapsed%20==0)setChanged();}
     public long revision(){return revision;}
     public @Nullable AmmunitionJob job(){return job;}
     public ItemStack stack(int slot){return inventory.getStackInSlot(slot).copy();}
@@ -171,14 +173,16 @@ public final class AmmunitionFactoryBlockEntity extends BlockEntity implements c
         if(job.inFlight)job.stopping=true;else job=null;
         changed();return true;
     }
+    public void onRedstoneChanged(){lastPausedRetryRevision=Long.MIN_VALUE;lastAutoRetryRevision=Long.MIN_VALUE;revision++;}
     public String status(){
         if(job==null)return "idle";
         if(job.inFlight)return job.finishedBatch()&&!canFit(job.recipe)?"pending":job.stopping?"stopping":"running";
+        if(autoMode==AutoMode.AUTO_REDSTONE&&level!=null&&!level.hasNeighborSignal(worldPosition))return "redstone";
         return AmmunitionMaterials.plan(materials(),job.recipe)==null?"materials":"output";
     }
     public static void tick(Level level,BlockPos pos,BlockState state,AmmunitionFactoryBlockEntity factory){
         if(!factory.usable())return;
-        if(factory.wirelessTarget!=WIRELESS_LOCAL&&level instanceof net.minecraft.server.level.ServerLevel sl&&sl.getGameTime()%20L==0L&&factory.hasProducts()){
+        if(factory.wirelessTarget!=WIRELESS_LOCAL&&level instanceof net.minecraft.server.level.ServerLevel sl&&com.lex0v0.piranport.content.harbor.HarborLogisticsEngine.isStaggeredLogisticsTick(sl.getGameTime(),pos)&&factory.hasProducts()){
             factory.pushProductsToHarbor(sl);
         }
         if(factory.job==null){
@@ -208,12 +212,29 @@ public final class AmmunitionFactoryBlockEntity extends BlockEntity implements c
             return;
         }
         factory.lastPausedRetryRevision=Long.MIN_VALUE;
-        String status=factory.status();
-        if(!status.equals(factory.loggedState))ModLog.machine(ModLog.Event.JOB_STATE,factory,"job",job.id,"state",status);
-        factory.loggedState=status;
-        if(job.elapsed<job.batchTicks){job.elapsed++;factory.changed();}
-        if(!job.finishedBatch())return;
-        var output=factory.outputPlan(job.recipe.result());if(output==null)return;
+        if(job.elapsed<job.batchTicks){
+            job.elapsed++;
+            factory.progressTick(job.elapsed);
+            if(!job.finishedBatch()){
+                String status=job.stopping?"stopping":"running";
+                if(!status.equals(factory.loggedState))ModLog.machine(ModLog.Event.JOB_STATE,factory,"job",job.id,"state",status);
+                factory.loggedState=status;
+                return;
+            }
+            factory.lastOutputWaitRevision=Long.MIN_VALUE;
+        }
+        if(factory.lastOutputWaitRevision==factory.revision)return;
+        var output=factory.outputPlan(job.recipe.result());
+        if(output==null){
+            factory.lastOutputWaitRevision=factory.revision;
+            if(!"pending".equals(factory.loggedState))ModLog.machine(ModLog.Event.JOB_STATE,factory,"job",job.id,"state","pending");
+            factory.loggedState="pending";
+            return;
+        }
+        factory.lastOutputWaitRevision=Long.MIN_VALUE;
+        String activeStatus=job.stopping?"stopping":"running";
+        if(!activeStatus.equals(factory.loggedState))ModLog.machine(ModLog.Event.JOB_STATE,factory,"job",job.id,"state",activeStatus);
+        factory.loggedState=activeStatus;
         for(int i=0;i<output.size();i++)factory.inventory.setStackInSlot(OUTPUT_START+i,output.get(i));
         job.completedRuns++;job.inFlight=false;job.elapsed=0;factory.changed();
         ModLog.aggregate(ModLog.Event.AMMUNITION_BATCH,job.recipe.count(),true);
@@ -267,7 +288,7 @@ public final class AmmunitionFactoryBlockEntity extends BlockEntity implements c
         changed();
     }
     @Override public Component getDisplayName(){return Component.translatable("block.piranport.ammunition_factory");}
-    @Override public AbstractContainerMenu createMenu(int id,Inventory inv,Player player){return new AmmunitionFactoryMenu(id,inv,this);}
+    @Override public AbstractContainerMenu createMenu(int id,Inventory inv,Player player){return player.isSpectator()?null:new AmmunitionFactoryMenu(id,inv,this);}
     @Override public CompoundTag getUpdateTag(HolderLookup.Provider registries){return saveWithoutMetadata(registries);}
     @Override public ClientboundBlockEntityDataPacket getUpdatePacket(){return ClientboundBlockEntityDataPacket.create(this);}
     @Override protected void saveAdditional(CompoundTag t,HolderLookup.Provider registries){

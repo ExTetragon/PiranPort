@@ -5,6 +5,7 @@ import com.lex0v0.piranport.content.decisive.DecisiveBattleTracker;
 import com.lex0v0.piranport.content.decisive.DecisiveBeaconState;
 import com.lex0v0.piranport.content.decisive.DecisiveClusterSavedData;
 import com.lex0v0.piranport.content.worldgen.structure.DecisiveMainIslandPiece;
+import com.lex0v0.piranport.content.worldgen.structure.LoadedSeaMarkerIndex;
 import com.lex0v0.piranport.domain.decisive.DecisiveClusterMath;
 import com.lex0v0.piranport.registry.ModBlockEntities;
 import java.util.ArrayList;
@@ -113,6 +114,7 @@ public final class DecisiveCommandBeaconBlockEntity extends BlockEntity {
     public void onLoad() {
         super.onLoad();
         if (level instanceof ServerLevel sl) {
+            LoadedSeaMarkerIndex.registerBeacon(sl, worldPosition);
             boolean conquered = DecisiveClusterSavedData.get(sl).isConquered(clusterKey);
             if (beaconState.isActive() && !DecisiveBattleTracker.isRunActive(sl, worldPosition, activeRunId)) {
                 activeRunId = null;
@@ -130,6 +132,22 @@ public final class DecisiveCommandBeaconBlockEntity extends BlockEntity {
                 }
             }
         }
+    }
+
+    @Override
+    public void setRemoved() {
+        if (level instanceof ServerLevel sl) {
+            LoadedSeaMarkerIndex.unregisterBeacon(sl, worldPosition);
+        }
+        super.setRemoved();
+    }
+
+    @Override
+    public void onChunkUnloaded() {
+        if (level instanceof ServerLevel sl) {
+            LoadedSeaMarkerIndex.unregisterBeacon(sl, worldPosition);
+        }
+        super.onChunkUnloaded();
     }
 
     private void applyBlockState(ServerLevel sl, DecisiveBeaconState next, int flags) {

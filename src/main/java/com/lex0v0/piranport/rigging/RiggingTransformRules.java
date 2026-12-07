@@ -442,8 +442,10 @@ public final class RiggingTransformRules {
                 if (gearChanged) {
                     PlayerRiggingNetworking.syncAppearanceToTracking(player);
                 }
-            } else {
+            } else if (refueledAircraft) {
                 PlayerRiggingNetworking.syncSelfThrottled(player);
+            } else {
+                PlayerRiggingNetworking.syncFuelHeartbeatThrottled(player);
             }
         }
         PlayerRiggingAircraftController.serverTickPlayerAircraft(player, data, now);

@@ -134,6 +134,10 @@ public final class AdmiraltyTerminalItem extends Item {
                 return InteractionResult.FAIL;
             }
             var rec = recOpt.get();
+            if (!com.lex0v0.piranport.content.harbor.HarborLogisticsEngine.canBindTerminal(rec, player)) {
+                player.displayClientMessage(Component.translatable("message.piranport.admiralty.owner_only"), true);
+                return InteractionResult.FAIL;
+            }
             ItemStack stack = context.getItemInHand();
             stack.set(ModDataComponents.ADMIRALTY_LINK.get(),
                     new AdmiraltyLink(Level.OVERWORLD, rec.harborId(), rec.admiraltyPos(), rec.customName()));

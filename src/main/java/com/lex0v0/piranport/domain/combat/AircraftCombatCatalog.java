@@ -1,14 +1,11 @@
 package com.lex0v0.piranport.domain.combat;
 
+import com.lex0v0.piranport.domain.ReloadableCatalog;
 import com.lex0v0.piranport.domain.ammunition.AmmunitionType;
 import com.lex0v0.piranport.domain.equipment.EquipmentCategory;
-import java.util.AbstractList;
 import java.util.Collection;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
-import java.util.RandomAccess;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
 
@@ -75,59 +72,15 @@ public final class AircraftCombatCatalog {
     public static final List<AircraftCombatSpec> BUILTINS = List.of(
             PHANTOM_FG1, B25_DOOLITTLE, TU91, C6N_SAIUN);
 
-    private record Snapshot(List<AircraftCombatSpec> list, Map<ResourceLocation, AircraftCombatSpec> byId) {
-        static Snapshot of(Collection<AircraftCombatSpec> entries) {
-            LinkedHashMap<ResourceLocation, AircraftCombatSpec> map = new LinkedHashMap<>();
-            if (entries != null) {
-                for (AircraftCombatSpec spec : entries) {
-                    if (spec != null && spec.equipmentId() != null) {
-                        map.put(spec.equipmentId(), spec);
-                    }
-                }
-            }
-            return new Snapshot(List.copyOf(map.values()), Map.copyOf(map));
-        }
-    }
+    private static final ReloadableCatalog<ResourceLocation, AircraftCombatSpec> CATALOG =
+            ReloadableCatalog.withBuiltins(BUILTINS, AircraftCombatSpec::equipmentId, 1L);
 
-    private static final Snapshot BUILTIN_SNAPSHOT = Snapshot.of(BUILTINS);
-    private static volatile Snapshot active = BUILTIN_SNAPSHOT;
+    public static final List<AircraftCombatSpec> ALL = CATALOG.dynamicList();
 
-    public static final List<AircraftCombatSpec> ALL = new DynamicList();
-
-    private static final class DynamicList extends AbstractList<AircraftCombatSpec> implements RandomAccess {
-        @Override
-        public AircraftCombatSpec get(int index) {
-            return active.list().get(index);
-        }
-
-        @Override
-        public int size() {
-            return active.list().size();
-        }
-    }
-
-    public static List<AircraftCombatSpec> all() {
-        return active.list();
-    }
-
-    public static List<AircraftCombatSpec> builtins() {
-        return BUILTIN_SNAPSHOT.list();
-    }
-
-    public static Optional<AircraftCombatSpec> find(@Nullable ResourceLocation equipmentId) {
-        return equipmentId == null ? Optional.empty() : Optional.ofNullable(active.byId().get(equipmentId));
-    }
-
-    public static boolean isAircraft(@Nullable ResourceLocation equipmentId) {
-        return equipmentId != null && active.byId().containsKey(equipmentId);
-    }
-
-    public static void replaceAll(@Nullable Collection<AircraftCombatSpec> entries) {
-        Snapshot next = Snapshot.of(entries);
-        active = next.list().isEmpty() ? BUILTIN_SNAPSHOT : next;
-    }
-
-    public static void resetToBuiltins() {
-        active = BUILTIN_SNAPSHOT;
-    }
+    public static List<AircraftCombatSpec> all() { return CATALOG.all(); }
+    public static List<AircraftCombatSpec> builtins() { return CATALOG.builtins(); }
+    public static Optional<AircraftCombatSpec> find(@Nullable ResourceLocation equipmentId) { return CATALOG.find(equipmentId); }
+    public static boolean isAircraft(@Nullable ResourceLocation equipmentId) { return CATALOG.containsKey(equipmentId); }
+    public static void replaceAll(@Nullable Collection<AircraftCombatSpec> entries) { CATALOG.replaceAll(entries); }
+    public static void resetToBuiltins() { CATALOG.resetToBuiltins(); }
 }

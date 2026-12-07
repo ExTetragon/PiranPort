@@ -2,6 +2,7 @@ package com.lex0v0.piranport.client.render.blockentity;
 
 import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.client.ClientConfig;
+import com.lex0v0.piranport.client.render.RenderPrimitives;
 import com.lex0v0.piranport.content.block.CampaignCommandBuoyBlock;
 import com.lex0v0.piranport.content.blockentity.CampaignCommandBuoyBlockEntity;
 import com.lex0v0.piranport.content.campaign.CampaignPhase;
@@ -9,18 +10,14 @@ import com.lex0v0.piranport.domain.campaign.CampaignRewardMath;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.blockentity.BeaconRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Matrix4f;
 
 // 海域共鸣核心渲染器：星辉式悬空旋转多面棱晶（常驻可见）+ 按客户端配置绘制冲天光柱、72 格境界光柱与近距悬浮科目标签。
 public final class CampaignCommandBuoyBlockEntityRenderer implements BlockEntityRenderer<CampaignCommandBuoyBlockEntity> {
@@ -29,7 +26,6 @@ public final class CampaignCommandBuoyBlockEntityRenderer implements BlockEntity
     private static final int ACTIVE_BEAM_HEIGHT = 128;
     private static final int BOUNDARY_BEAM_HEIGHT = 48;
     private static final int COOLDOWN_BEAM_HEIGHT = 6;
-    private static final int LABEL_BG_COLOR = 0xB0081628;
 
     private static final ResourceLocation TEX_IDLE = ResourceLocation.fromNamespaceAndPath(
             PiranPort.MODID, "textures/block/campaign_command_buoy_idle.png");
@@ -75,47 +71,25 @@ public final class CampaignCommandBuoyBlockEntityRenderer implements BlockEntity
 
         // 1. 中心垂直光柱（从晶心 y=0.5 处自然射出，避免与悬空水晶断层）
         if (effectivePhase == CampaignPhase.ACTIVE || effectivePhase == CampaignPhase.ACTIVE_OMINOUS) {
-            int activeColor = effectivePhase == CampaignPhase.ACTIVE_OMINOUS
-                    ? pulseOminousColor(timeTicks)
-                    : 0xFFFF3A4A;
-            float inner = effectivePhase == CampaignPhase.ACTIVE_OMINOUS ? 0.18F : 0.16F;
-            float outer = effectivePhase == CampaignPhase.ACTIVE_OMINOUS ? 0.25F : 0.22F;
-            poseStack.pushPose();
-            poseStack.translate(0.0, 0.5, 0.0);
-            BeaconRenderer.renderBeaconBeam(
-                    poseStack, buffer, BeaconRenderer.BEAM_LOCATION, partialTick,
-                    1.0F, gameTime, 0, ACTIVE_BEAM_HEIGHT, activeColor, inner, outer);
-            poseStack.popPose();
-
+            boolean ominous = effectivePhase == CampaignPhase.ACTIVE_OMINOUS;
+            int activeColor = ominous ? RenderPrimitives.pulseRgb(timeTicks, 0xD8, 0x4E, 0xFF, 0xFF, 0xC8, 0x45) : 0xFFFF3A4A;
+            RenderPrimitives.renderBeaconBeam(poseStack, buffer, partialTick, gameTime,
+                    0.0, 0.5, 0.0, ACTIVE_BEAM_HEIGHT, activeColor, ominous ? 0.18F : 0.16F, ominous ? 0.25F : 0.22F);
             // 4 方位 72 格边界预警光柱（纯客户端渲染，零世界方块改写）。
-            int boundaryColor = effectivePhase == CampaignPhase.ACTIVE_OMINOUS ? 0xC0C850FF : 0xB0FF5566;
+            int boundaryColor = ominous ? 0xC0C850FF : 0xB0FF5566;
             int r = CampaignRewardMath.VISUAL_ARENA_RADIUS;
-            int[][] offsets = {{r, 0}, {-r, 0}, {0, r}, {0, -r}};
-            for (int[] off : offsets) {
-                poseStack.pushPose();
-                poseStack.translate(off[0], -2.0, off[1]);
-                BeaconRenderer.renderBeaconBeam(
-                        poseStack, buffer, BeaconRenderer.BEAM_LOCATION, partialTick,
-                        1.0F, gameTime, 0, BOUNDARY_BEAM_HEIGHT, boundaryColor, 0.10F, 0.15F);
-                poseStack.popPose();
+            for (int[] off : new int[][]{{r, 0}, {-r, 0}, {0, r}, {0, -r}}) {
+                RenderPrimitives.renderBeaconBeam(poseStack, buffer, partialTick, gameTime,
+                        off[0], -2.0, off[1], BOUNDARY_BEAM_HEIGHT, boundaryColor, 0.10F, 0.15F);
             }
         } else if (effectivePhase == CampaignPhase.COOLDOWN) {
-            int color = victoryHighlight ? 0xFFFFD84A : 0xFF4A6680;
-            int height = victoryHighlight ? 28 : COOLDOWN_BEAM_HEIGHT;
-            poseStack.pushPose();
-            poseStack.translate(0.0, 0.5, 0.0);
-            BeaconRenderer.renderBeaconBeam(
-                    poseStack, buffer, BeaconRenderer.BEAM_LOCATION, partialTick,
-                    1.0F, gameTime, 0, height, color, 0.08F, 0.12F);
-            poseStack.popPose();
+            RenderPrimitives.renderBeaconBeam(poseStack, buffer, partialTick, gameTime,
+                    0.0, 0.5, 0.0, victoryHighlight ? 28 : COOLDOWN_BEAM_HEIGHT,
+                    victoryHighlight ? 0xFFFFD84A : 0xFF4A6680, 0.08F, 0.12F);
         } else {
             int color = victoryHighlight ? 0xFFFFD84A : (0xFF000000 | (be.displayThemeColor() & 0xFFFFFF));
-            poseStack.pushPose();
-            poseStack.translate(0.0, 0.5, 0.0);
-            BeaconRenderer.renderBeaconBeam(
-                    poseStack, buffer, BeaconRenderer.BEAM_LOCATION, partialTick,
-                    1.0F, gameTime, 0, IDLE_BEAM_HEIGHT, color, 0.10F, 0.15F);
-            poseStack.popPose();
+            RenderPrimitives.renderBeaconBeam(poseStack, buffer, partialTick, gameTime,
+                    0.0, 0.5, 0.0, IDLE_BEAM_HEIGHT, color, 0.10F, 0.15F);
         }
 
         // 2. 近距面向相机两行悬浮科目/状态文字标签（<= 56 格可见，紧贴悬空晶尖上方）。
@@ -150,25 +124,7 @@ public final class CampaignCommandBuoyBlockEntityRenderer implements BlockEntity
         }
 
         int line1Color = 0xFF000000 | (be.displayThemeColor() & 0xFFFFFF);
-        renderFloatingLabel(poseStack, buffer, mc, line1, line1Color, line2, line2Color);
-    }
-
-    private void renderFloatingLabel(PoseStack poseStack, MultiBufferSource buffer, Minecraft mc,
-                                     Component line1, int color1, Component line2, int color2) {
-        poseStack.pushPose();
-        poseStack.translate(0.5, 1.85, 0.5);
-        poseStack.mulPose(mc.getEntityRenderDispatcher().cameraOrientation());
-        float scale = 0.028F;
-        poseStack.scale(scale, -scale, scale);
-
-        Matrix4f mat = poseStack.last().pose();
-        float w1 = -font.width(line1) * 0.5F;
-        float w2 = -font.width(line2) * 0.5F;
-        font.drawInBatch(line1, w1, -11.0F, color1, false, mat, buffer,
-                Font.DisplayMode.NORMAL, LABEL_BG_COLOR, LightTexture.FULL_BRIGHT);
-        font.drawInBatch(line2, w2, 1.0F, color2, false, mat, buffer,
-                Font.DisplayMode.NORMAL, LABEL_BG_COLOR, LightTexture.FULL_BRIGHT);
-        poseStack.popPose();
+        RenderPrimitives.renderTwoLineLabel(poseStack, buffer, font, mc, 1.85, line1, line1Color, line2, line2Color);
     }
 
     private static FloatingCrystalRenderer.CrystalStyle buildStyle(
@@ -178,7 +134,7 @@ public final class CampaignCommandBuoyBlockEntityRenderer implements BlockEntity
                     0.54F, 0.22F, 0.24F, 0.095F, 2.15F, 0.43F, 1, 2, 0.45F,
                     0xD0FFFFFF, 0xFFFFD8D0, 0xFFFF5A64);
             case ACTIVE_OMINOUS -> {
-                int pulse = pulseOminousColor(timeTicks);
+                int pulse = RenderPrimitives.pulseRgb(timeTicks, 0xD8, 0x4E, 0xFF, 0xFF, 0xC8, 0x45);
                 yield new FloatingCrystalRenderer.CrystalStyle(
                         0.56F, 0.23F, 0.25F, 0.105F, 2.75F, 0.45F, 1, 2, 0.47F,
                         0xD4FFFFFF, 0xFFFFF0B8, pulse);
@@ -196,14 +152,6 @@ public final class CampaignCommandBuoyBlockEntityRenderer implements BlockEntity
         };
     }
 
-    private static int pulseOminousColor(float ticks) {
-        float t = 0.5F + 0.5F * Mth.sin(ticks * 0.14F);
-        int r = (int) Mth.lerp(t, 0xD8, 0xFF);
-        int g = (int) Mth.lerp(t, 0x4E, 0xC8);
-        int b = (int) Mth.lerp(t, 0xFF, 0x45);
-        return 0xFF000000 | (r << 16) | (g << 8) | b;
-    }
-
     @Override
     public boolean shouldRenderOffScreen(CampaignCommandBuoyBlockEntity blockEntity) {
         return true;
@@ -216,8 +164,7 @@ public final class CampaignCommandBuoyBlockEntityRenderer implements BlockEntity
 
     @Override
     public boolean shouldRender(CampaignCommandBuoyBlockEntity blockEntity, Vec3 cameraPos) {
-        return Vec3.atCenterOf(blockEntity.getBlockPos()).multiply(1.0, 0.0, 1.0)
-                .closerThan(cameraPos.multiply(1.0, 0.0, 1.0), getViewDistance());
+        return RenderPrimitives.isWithinHorizontalRange(blockEntity.getBlockPos(), cameraPos, getViewDistance());
     }
 
     @Override

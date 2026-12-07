@@ -126,7 +126,15 @@ public final class ExpeditionDeskBlockEntity extends BlockEntity implements Harb
         }
 
         @Override
-        protected void onContentsChanged(int slot) { setChanged(); }
+        protected void onContentsChanged(int slot) {
+            if (!suppressSlotAuthReset) {
+                int teamIdx = slot / CORES_PER_TEAM;
+                if (teamIdx >= 0 && teamIdx < TEAM_COUNT && teams[teamIdx] != null && !teams[teamIdx].isLocked()) {
+                    resetAuthorizationCache(teams[teamIdx]);
+                }
+            }
+            setChanged();
+        }
     };
     private final ItemStackHandler ammoSlots = new ItemStackHandler(AMMO_SLOTS) {
         @Override
@@ -161,6 +169,13 @@ public final class ExpeditionDeskBlockEntity extends BlockEntity implements Harb
     private int residualAmmoPoints;
     private int fuelWatermarkMb = DEFAULT_WATERMARK;
     private boolean harvestDrop;
+    private boolean suppressSlotAuthReset;
+
+    private static void resetAuthorizationCache(TeamSlot team) {
+        team.visitedAbyssalWillCached = false;
+        team.engDurationMultCached = 1.0D;
+        team.autoRepeat = false;
+    }
 
     public ExpeditionDeskBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.EXPEDITION_DESK.get(), pos, state);
@@ -223,8 +238,11 @@ public final class ExpeditionDeskBlockEntity extends BlockEntity implements Harb
         TeamSlot slot = teams[teamIdx];
         if (slot.state == TeamState.RUNNING || slot.state == TeamState.PAUSED) return;
         if (ExpeditionCatalog.find(routeId).isPresent()) {
-            slot.routeId = routeId;
-            setChanged();
+            if (!routeId.equals(slot.routeId)) {
+                slot.routeId = routeId;
+                resetAuthorizationCache(slot);
+                setChanged();
+            }
         }
     }
 
@@ -251,7 +269,7 @@ public final class ExpeditionDeskBlockEntity extends BlockEntity implements Harb
         if (teamIdx < 0 || teamIdx >= TEAM_COUNT) return 0;
         TeamSlot t = teams[teamIdx];
         if (t.state == TeamState.RUNNING) {
-            return (int) Math.max(0L, t.endGameTime - overworldGameTime);
+            return (int) Math.clamp(t.endGameTime - overworldGameTime, 0L, Integer.MAX_VALUE);
         }
         if (t.state == TeamState.PAUSED) {
             return Math.max(0, t.frozenRemainingTicks);
@@ -409,10 +427,13 @@ public final class ExpeditionDeskBlockEntity extends BlockEntity implements Harb
         return views;
     }
 
-    private static boolean hasVisitedAbyssalWill(ServerPlayer player) {
-        if (player.isCreative()) return true;
+    private static boolean hasAbyssalWillAdvancement(ServerPlayer player) {
         AdvancementHolder adv = player.server.getAdvancements().get(ADV_ENTER_ABYSSAL_WILL);
         return adv != null && player.getAdvancements().getOrStartProgress(adv).isDone();
+    }
+
+    private static boolean hasVisitedAbyssalWill(ServerPlayer player) {
+        return player.isCreative() || hasAbyssalWillAdvancement(player);
     }
 
     private static void awardFirstExpedition(ServerPlayer player) {
@@ -448,7 +469,6 @@ public final class ExpeditionDeskBlockEntity extends BlockEntity implements Harb
         }
 
         boolean visited = actor != null ? hasVisitedAbyssalWill(actor) : team.visitedAbyssalWillCached;
-        if (actor != null) team.visitedAbyssalWillCached = visited;
 
         RejectReason reason = ExpeditionRequirementMath.check(route, members, visited);
         if (reason != RejectReason.OK) {
@@ -493,8 +513,8 @@ public final class ExpeditionDeskBlockEntity extends BlockEntity implements Harb
         double engMult = team.engDurationMultCached;
         if (actor != null) {
             double delta = EngineeringAttributeApplier.bonusesFor(actor).effectValue("expedition_duration");
-            engMult = Math.clamp(1.0D + delta, ExpeditionSynergyMath.DURATION_MULTIPLIER_FLOOR, 1.0D);
-            team.engDurationMultCached = engMult;
+            double safeDelta = Double.isFinite(delta) ? delta : 0.0D;
+            engMult = Math.clamp(1.0D + safeDelta, ExpeditionSynergyMath.DURATION_MULTIPLIER_FLOOR, 1.0D);
         }
         SynergySummary synergy = ExpeditionSynergyMath.compute(route, members, engMult);
 
@@ -520,6 +540,13 @@ public final class ExpeditionDeskBlockEntity extends BlockEntity implements Harb
         log.registerActiveExpedition(rec.harborId(), team.taskId, new ActiveExpeditionSlot(worldPosition, teamIdx));
 
         if (actor != null) {
+            boolean hasAdv = hasAbyssalWillAdvancement(actor);
+            // 全部预检通过后再原子提交授权缓存：创造模式不写入持久化进度，且无进度创造发终局线时同步关闭 autoRepeat。
+            team.visitedAbyssalWillCached = !actor.isCreative() && hasAdv;
+            team.engDurationMultCached = engMult;
+            if (actor.isCreative() && route.requireAbyssalWill()) {
+                team.autoRepeat = false;
+            }
             awardFirstExpedition(actor);
             actor.displayClientMessage(Component.translatable(
                     "message.piranport.expedition.launched",
@@ -540,7 +567,7 @@ public final class ExpeditionDeskBlockEntity extends BlockEntity implements Harb
         }
         team.taskId = null;
         team.state = TeamState.IDLE;
-        team.autoRepeat = false;
+        resetAuthorizationCache(team);
         team.startGameTime = 0L;
         team.endGameTime = 0L;
         team.frozenRemainingTicks = 0;
@@ -626,8 +653,8 @@ public final class ExpeditionDeskBlockEntity extends BlockEntity implements Harb
             }
         }
 
-        // 2. 每 20 tick：仅当在册港区在线时执行无线推送、暂存自动回填、恢复 PAUSED 与续派 IDLE（永久注销/脱港产物仅允许手动领取）。
-        if (now % 20L == 0L) {
+        // 2. 每 20 tick（按坐标错峰防惊群）：仅当在册港区在线时执行无线推送、暂存自动回填、恢复 PAUSED 与续派 IDLE（永久注销/脱港产物仅允许手动领取）。
+        if (HarborLogisticsEngine.isStaggeredLogisticsTick(now, pos)) {
             HarborRecord rec = HarborLogisticsEngine.activeCoveringHarbor(sl, be.boundHarborId, pos);
             if (rec != null) {
                 be.pushOutputsToHarbor(sl, rec);
@@ -841,9 +868,10 @@ public final class ExpeditionDeskBlockEntity extends BlockEntity implements Harb
                 tt.putInt("FrozenRemaining", t.frozenRemainingTicks);
             }
             tt.putString("RouteId", t.routeId.toString());
-            tt.putBoolean("AutoRepeat", t.autoRepeat);
-            tt.putBoolean("VisitedAbyssalWill", t.visitedAbyssalWillCached);
-            tt.putDouble("EngDurationMult", t.engDurationMultCached);
+            // 打包搬迁时清空授权缓存并关闭 autoRepeat，落块后需手动发船一次重新授权（D3）。
+            tt.putBoolean("AutoRepeat", !freezeRunning && t.autoRepeat);
+            tt.putBoolean("VisitedAbyssalWill", !freezeRunning && t.visitedAbyssalWillCached);
+            tt.putDouble("EngDurationMult", freezeRunning ? 1.0D : t.engDurationMultCached);
             tt.putDouble("SynSonar", t.frozenSynergy.sonarBonus());
             tt.putDouble("SynRadar", t.frozenSynergy.radarBonus());
             tt.putDouble("SynProp", t.frozenSynergy.propulsionReduction());
@@ -863,9 +891,14 @@ public final class ExpeditionDeskBlockEntity extends BlockEntity implements Harb
     }
 
     private void readStateTag(CompoundTag tag, HolderLookup.Provider registries) {
-        if (tag.contains("CoreSlots", Tag.TAG_COMPOUND)) {
-            coreSlots.deserializeNBT(registries, tag.getCompound("CoreSlots"));
-            if (coreSlots.getSlots() != TOTAL_CORE_SLOTS) coreSlots.setSize(TOTAL_CORE_SLOTS);
+        suppressSlotAuthReset = true;
+        try {
+            if (tag.contains("CoreSlots", Tag.TAG_COMPOUND)) {
+                coreSlots.deserializeNBT(registries, tag.getCompound("CoreSlots"));
+                if (coreSlots.getSlots() != TOTAL_CORE_SLOTS) coreSlots.setSize(TOTAL_CORE_SLOTS);
+            }
+        } finally {
+            suppressSlotAuthReset = false;
         }
         if (tag.contains("AmmoSlots", Tag.TAG_COMPOUND)) {
             ammoSlots.deserializeNBT(registries, tag.getCompound("AmmoSlots"));
@@ -911,8 +944,9 @@ public final class ExpeditionDeskBlockEntity extends BlockEntity implements Harb
             t.frozenRemainingTicks = Math.max(0, tt.getInt("FrozenRemaining"));
             t.autoRepeat = tt.getBoolean("AutoRepeat");
             t.visitedAbyssalWillCached = tt.getBoolean("VisitedAbyssalWill");
-            t.engDurationMultCached = tt.contains("EngDurationMult")
-                    ? Math.clamp(tt.getDouble("EngDurationMult"), ExpeditionSynergyMath.DURATION_MULTIPLIER_FLOOR, 1.0D)
+            double rawMult = tt.contains("EngDurationMult") ? tt.getDouble("EngDurationMult") : 1.0D;
+            t.engDurationMultCached = Double.isFinite(rawMult)
+                    ? Math.clamp(rawMult, ExpeditionSynergyMath.DURATION_MULTIPLIER_FLOOR, 1.0D)
                     : 1.0D;
             t.frozenSynergy = new SynergySummary(
                     tt.getDouble("SynSonar"), tt.getDouble("SynRadar"), tt.getDouble("SynProp"),

@@ -189,11 +189,69 @@ public final class HarborLogisticsEngine {
     }
 
     public static @Nullable BoundContainerNode findNode(HarborLogisticsSavedData data, UUID harborId, int nodeId) {
-        if (nodeId <= 0) return null;
-        for (BoundContainerNode node : data.nodes(harborId)) {
-            if (node.nodeId() == nodeId) return node;
+        if (data == null || nodeId <= 0) return null;
+        return data.findNode(harborId, nodeId);
+    }
+
+    // 按方块坐标将 20t 物流推送均匀错峰，消除全港机器在同一 tick 同步惊群（任意连续 20t 内必触发恰好 1 次）。
+    public static boolean isStaggeredLogisticsTick(long gameTime, BlockPos pos) {
+        long offset = (pos.hashCode() & 0x7FFF_FFFFL) % 20L;
+        return Math.floorMod(gameTime + offset, 20L) == 0L;
+    }
+
+    public record FuelSinks(
+            List<com.lex0v0.piranport.content.blockentity.ExpeditionDeskBlockEntity> desks,
+            List<com.lex0v0.piranport.content.blockentity.PortRefineryBlockEntity> portRefineries,
+            List<BlockEntity> storageMachines) {}
+
+    // 单遍扫齐同港已加载三类燃油下游（零区块强载，替代 OilRefinery 原 3 次独立区块扫描）。
+    public static FuelSinks collectFuelSinks(ServerLevel overworld, HarborRecord rec) {
+        if (overworld == null || rec == null || overworld.dimension() != Level.OVERWORLD) {
+            return new FuelSinks(List.of(), List.of(), List.of());
         }
-        return null;
+        BlockPos center = rec.admiraltyPos();
+        int r = rec.activeRadius();
+        int minCx = (center.getX() - r) >> 4;
+        int maxCx = (center.getX() + r) >> 4;
+        int minCz = (center.getZ() - r) >> 4;
+        int maxCz = (center.getZ() + r) >> 4;
+        UUID hid = rec.harborId();
+        List<com.lex0v0.piranport.content.blockentity.ExpeditionDeskBlockEntity> desks = null;
+        List<com.lex0v0.piranport.content.blockentity.PortRefineryBlockEntity> ports = null;
+        List<BlockEntity> storages = null;
+        for (int cx = minCx; cx <= maxCx; cx++) {
+            for (int cz = minCz; cz <= maxCz; cz++) {
+                LevelChunk chunk = overworld.getChunkSource().getChunkNow(cx, cz);
+                if (chunk == null) continue;
+                for (BlockEntity be : chunk.getBlockEntities().values()) {
+                    if (be instanceof com.lex0v0.piranport.content.blockentity.ExpeditionDeskBlockEntity d) {
+                        if (hid.equals(d.boundHarborId()) && isWithinHarbor(rec, d.getBlockPos())) {
+                            if (desks == null) desks = new ArrayList<>(4);
+                            desks.add(d);
+                        }
+                    } else if (be instanceof com.lex0v0.piranport.content.blockentity.PortRefineryBlockEntity p) {
+                        if (hid.equals(p.boundHarborId()) && isWithinHarbor(rec, p.getBlockPos())) {
+                            if (ports == null) ports = new ArrayList<>(4);
+                            ports.add(p);
+                        }
+                    } else if (be instanceof com.lex0v0.piranport.content.blockentity.FuelBarrelBlockEntity
+                            || be instanceof com.lex0v0.piranport.content.blockentity.ShipyardBlockEntity
+                            || be instanceof com.lex0v0.piranport.content.blockentity.DevelopmentFactoryBlockEntity) {
+                        if (isWithinHarbor(rec, be.getBlockPos())) {
+                            if (storages == null) storages = new ArrayList<>(8);
+                            storages.add(be);
+                        }
+                    }
+                }
+            }
+        }
+        if (desks != null && desks.size() > 1) desks.sort((a, b) -> POS_ORDER.compare(a.getBlockPos(), b.getBlockPos()));
+        if (ports != null && ports.size() > 1) ports.sort((a, b) -> POS_ORDER.compare(a.getBlockPos(), b.getBlockPos()));
+        if (storages != null && storages.size() > 1) storages.sort((a, b) -> POS_ORDER.compare(a.getBlockPos(), b.getBlockPos()));
+        return new FuelSinks(
+                desks == null ? List.of() : desks,
+                ports == null ? List.of() : ports,
+                storages == null ? List.of() : storages);
     }
 
     // 返回精确推入数量；目标未加载或超距直接跳过（绝不加载区块，也不删节点）；已加载且失去能力时标 offline=true。
@@ -237,7 +295,8 @@ public final class HarborLogisticsEngine {
         if (node.offline()) {
             data.addOrUpdateNode(rec.harborId(), node.pos(), node.label(), node.kind(), node.accessFace(), false);
         }
-        return Math.max(0, cap.fill(stack.copy(), IFluidHandler.FluidAction.EXECUTE));
+        // 夹紧第三方 IFluidHandler#fill 返回值至 [0, stack.getAmount()]，防异常模组容器超额抽干源罐（P1-11）。
+        return Math.clamp(cap.fill(stack.copy(), IFluidHandler.FluidAction.EXECUTE), 0, stack.getAmount());
     }
 
     public static <T extends BlockEntity> List<T> collectLoadedBlockEntities(
@@ -268,6 +327,32 @@ public final class HarborLogisticsEngine {
         return found;
     }
 
+    // D1 分级授权：强限港主的结构/标识管理（改名、调半径），OP >= 2 豁免；无主公共港仅 OP 可改。
+    public static boolean canManageHarborStructure(HarborRecord rec, net.minecraft.world.entity.player.Player player) {
+        if (rec == null || player == null) return false;
+        return (rec.ownerUuid() != null && rec.ownerUuid().equals(player.getUUID())) || player.hasPermissions(2);
+    }
+
+    // D1 分级授权：提督终端绑定（有主港仅限港主/OP；/setblock 生成的无主公共港允许绑定）。
+    public static boolean canBindTerminal(HarborRecord rec, net.minecraft.world.entity.player.Player player) {
+        if (rec == null || player == null) return false;
+        return rec.ownerUuid() == null || rec.ownerUuid().equals(player.getUUID()) || player.hasPermissions(2);
+    }
+
+    // D1 分级授权：永久注销港口（有主港限港主/OP；无主公共港禁止普通玩家注销，OP 豁免）。
+    public static boolean canDeregisterHarbor(HarborRecord rec, net.minecraft.world.entity.player.Player player) {
+        return canManageHarborStructure(rec, player);
+    }
+
+    // D1 分级授权：港区协作写操作（秘书舰、升级、远征调度、物流绑定/解绑），跟随 RESTRICT_LOGISTICS_TO_OWNER 开关，OP 豁免。
+    public static boolean canOperateHarbor(HarborRecord rec, net.minecraft.world.entity.player.Player player) {
+        if (rec == null || player == null) return false;
+        return !Config.RESTRICT_LOGISTICS_TO_OWNER.get()
+                || rec.ownerUuid() == null
+                || rec.ownerUuid().equals(player.getUUID())
+                || player.hasPermissions(2);
+    }
+
     // 提督终端潜行右键外部容器：≤8 格切换绑定/解绑（规范化大箱子坐标、允许跨重叠港共享中转箱、校验权限与容量上限）。
     public static InteractionResult handleTerminalUseOn(UseOnContext context) {
         Level level = context.getLevel();
@@ -296,9 +381,7 @@ public final class HarborLogisticsEngine {
             sp.displayClientMessage(Component.translatable("message.piranport.logistics.harbor_offline"), true);
             return InteractionResult.FAIL;
         }
-        if (Config.RESTRICT_LOGISTICS_TO_OWNER.get()
-                && rec.ownerUuid() != null
-                && !rec.ownerUuid().equals(sp.getUUID())) {
+        if (!canOperateHarbor(rec, sp)) {
             sp.displayClientMessage(Component.translatable("message.piranport.logistics.container_owner_only"), true);
             return InteractionResult.FAIL;
         }

@@ -40,8 +40,10 @@ public final class ExpeditionSynergyMath {
         double sonarBonus = route.hasOceanOrDeepTag() ? Math.min(SONAR_CAP, SONAR_PER_ITEM * sonar) : 0.0;
         double radarBonus = Math.min(RADAR_CAP, RADAR_PER_ITEM * radar);
         double propulsionReduction = Math.min(PROPULSION_CAP, PROPULSION_PER_ITEM * propulsion);
+        double safeEngMult = Double.isFinite(engineeringDurationMultiplier) && engineeringDurationMultiplier > 0.0
+                ? engineeringDurationMultiplier : 1.0;
         double durationMultiplier = Math.max(
-                DURATION_MULTIPLIER_FLOOR, engineeringDurationMultiplier * (1.0 - propulsionReduction));
+                DURATION_MULTIPLIER_FLOOR, safeEngMult * (1.0 - propulsionReduction));
         int durationTicks = Math.max(20, (int) Math.round(route.durationSeconds() * 20.0 * durationMultiplier));
         int memberCount = Math.max(1, members.size());
         double averageProficiency = (double) proficiency / memberCount;

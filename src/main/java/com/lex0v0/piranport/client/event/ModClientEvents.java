@@ -17,9 +17,7 @@ import com.lex0v0.piranport.client.render.combat.DepthChargeRenderer;
 import com.lex0v0.piranport.client.render.combat.NavalMissileRenderer;
 import com.lex0v0.piranport.client.render.combat.NavalShellRenderer;
 import com.lex0v0.piranport.client.render.combat.NavalTorpedoRenderer;
-import com.lex0v0.piranport.client.render.rigging.ConditionalArmorLayer;
-import com.lex0v0.piranport.client.render.rigging.ConditionalCapeLayer;
-import com.lex0v0.piranport.client.render.rigging.ConditionalHeldItemLayer;
+import com.lex0v0.piranport.client.render.rigging.ConditionalPlayerLayer;
 import com.lex0v0.piranport.client.render.rigging.PlayerRiggingRenderLayer;
 import com.lex0v0.piranport.client.render.rigging.RiggingAnimationManager;
 import com.lex0v0.piranport.client.render.rigging.RiggingAssetRegistry;
@@ -132,19 +130,19 @@ public final class ModClientEvents {
         event.registerEntityRenderer(ModEntityTypes.DEPTH_CHARGE.get(), DepthChargeRenderer::new);
         event.registerEntityRenderer(ModEntityTypes.NAVAL_TORPEDO.get(), NavalTorpedoRenderer::new);
         event.registerEntityRenderer(ModEntityTypes.NAVAL_MISSILE.get(), NavalMissileRenderer::new);
-        event.registerEntityRenderer(ModEntityTypes.NAVAL_TARGET_DUMMY.get(), AbyssalShipEntityRenderer::targetDummy);
+        event.registerEntityRenderer(ModEntityTypes.NAVAL_TARGET_DUMMY.get(), c -> AbyssalShipEntityRenderer.of(c, AbyssalShipEntityRenderer.Preset.TARGET_DUMMY));
         event.registerEntityRenderer(ModEntityTypes.AERIAL_TARGET_DUMMY.get(), AerialTargetDummyRenderer::new);
-        event.registerEntityRenderer(ModEntityTypes.ABYSSAL_CRUISER.get(), AbyssalShipEntityRenderer::abyssalCruiser);
-        event.registerEntityRenderer(ModEntityTypes.ABYSSAL_LIGHT_CARRIER.get(), AbyssalShipEntityRenderer::abyssalLightCarrier);
-        event.registerEntityRenderer(ModEntityTypes.ABYSSAL_SUPPLY_SHIP.get(), AbyssalShipEntityRenderer::abyssalSupplyShip);
-        event.registerEntityRenderer(ModEntityTypes.ABYSSAL_DESTROYER.get(), AbyssalShipEntityRenderer::abyssalDestroyer);
-        event.registerEntityRenderer(ModEntityTypes.ABYSSAL_LIGHT_CRUISER.get(), AbyssalShipEntityRenderer::abyssalLightCruiser);
-        event.registerEntityRenderer(ModEntityTypes.ABYSSAL_BATTLECRUISER.get(), AbyssalShipEntityRenderer::abyssalBattlecruiser);
-        event.registerEntityRenderer(ModEntityTypes.ABYSSAL_SUBMARINE.get(), AbyssalShipEntityRenderer::abyssalSubmarine);
-        event.registerEntityRenderer(ModEntityTypes.ABYSSAL_BATTLESHIP.get(), AbyssalShipEntityRenderer::abyssalBattleship);
-        event.registerEntityRenderer(ModEntityTypes.ABYSSAL_CARRIER.get(), AbyssalShipEntityRenderer::abyssalCarrier);
-        event.registerEntityRenderer(ModEntityTypes.ABYSSAL_FORTRESS_TURRET.get(), AbyssalShipEntityRenderer::abyssalFortressTurret);
-        event.registerEntityRenderer(ModEntityTypes.ABYSSAL_DECISIVE_BOSS.get(), AbyssalShipEntityRenderer::abyssalDecisiveBoss);
+        event.registerEntityRenderer(ModEntityTypes.ABYSSAL_CRUISER.get(), c -> AbyssalShipEntityRenderer.of(c, AbyssalShipEntityRenderer.Preset.CRUISER));
+        event.registerEntityRenderer(ModEntityTypes.ABYSSAL_LIGHT_CARRIER.get(), c -> AbyssalShipEntityRenderer.of(c, AbyssalShipEntityRenderer.Preset.LIGHT_CARRIER));
+        event.registerEntityRenderer(ModEntityTypes.ABYSSAL_SUPPLY_SHIP.get(), c -> AbyssalShipEntityRenderer.of(c, AbyssalShipEntityRenderer.Preset.SUPPLY_SHIP));
+        event.registerEntityRenderer(ModEntityTypes.ABYSSAL_DESTROYER.get(), c -> AbyssalShipEntityRenderer.of(c, AbyssalShipEntityRenderer.Preset.DESTROYER));
+        event.registerEntityRenderer(ModEntityTypes.ABYSSAL_LIGHT_CRUISER.get(), c -> AbyssalShipEntityRenderer.of(c, AbyssalShipEntityRenderer.Preset.LIGHT_CRUISER));
+        event.registerEntityRenderer(ModEntityTypes.ABYSSAL_BATTLECRUISER.get(), c -> AbyssalShipEntityRenderer.of(c, AbyssalShipEntityRenderer.Preset.BATTLECRUISER));
+        event.registerEntityRenderer(ModEntityTypes.ABYSSAL_SUBMARINE.get(), c -> AbyssalShipEntityRenderer.of(c, AbyssalShipEntityRenderer.Preset.SUBMARINE));
+        event.registerEntityRenderer(ModEntityTypes.ABYSSAL_BATTLESHIP.get(), c -> AbyssalShipEntityRenderer.of(c, AbyssalShipEntityRenderer.Preset.BATTLESHIP));
+        event.registerEntityRenderer(ModEntityTypes.ABYSSAL_CARRIER.get(), c -> AbyssalShipEntityRenderer.of(c, AbyssalShipEntityRenderer.Preset.CARRIER));
+        event.registerEntityRenderer(ModEntityTypes.ABYSSAL_FORTRESS_TURRET.get(), c -> AbyssalShipEntityRenderer.of(c, AbyssalShipEntityRenderer.Preset.FORTRESS_TURRET));
+        event.registerEntityRenderer(ModEntityTypes.ABYSSAL_DECISIVE_BOSS.get(), c -> AbyssalShipEntityRenderer.of(c, AbyssalShipEntityRenderer.Preset.DECISIVE_BOSS));
         event.registerEntityRenderer(ModEntityTypes.NAVAL_AIRCRAFT.get(),
                 com.lex0v0.piranport.client.render.combat.NavalAircraftRenderer::new);
         event.registerEntityRenderer(ModEntityTypes.PORT_ELLA.get(),
@@ -164,9 +162,7 @@ public final class ModClientEvents {
         for (PlayerSkin.Model skin : List.of(PlayerSkin.Model.WIDE, PlayerSkin.Model.SLIM)) {
             if (event.getSkin(skin) instanceof PlayerRenderer playerRenderer) {
                 playerRenderer.addLayer(new PlayerRiggingRenderLayer(playerRenderer));
-                ConditionalArmorLayer.wrapPlayerArmorLayer(playerRenderer);
-                ConditionalCapeLayer.wrapPlayerCapeLayer(playerRenderer);
-                ConditionalHeldItemLayer.wrapPlayerItemInHandLayer(playerRenderer);
+                ConditionalPlayerLayer.wrapDefaults(playerRenderer);
             }
         }
     }
@@ -202,6 +198,7 @@ public final class ModClientEvents {
             return;
         }
         boolean current = ClientConfig.ENABLE_CONNECTED_TEXTURES.get();
+        com.lex0v0.piranport.client.render.model.ConnectedTextureModel.setCachedEnabled(current);
         Boolean prev = lastConnectedTexturesEnabled;
         lastConnectedTexturesEnabled = current;
         if (prev != null && prev != current) {
@@ -219,7 +216,9 @@ public final class ModClientEvents {
     @SubscribeEvent
     public static void onClientConfigLoad(net.neoforged.fml.event.config.ModConfigEvent.Loading event) {
         if (event.getConfig().getSpec() == ClientConfig.SPEC) {
-            lastConnectedTexturesEnabled = ClientConfig.ENABLE_CONNECTED_TEXTURES.get();
+            boolean current = ClientConfig.ENABLE_CONNECTED_TEXTURES.get();
+            lastConnectedTexturesEnabled = current;
+            com.lex0v0.piranport.client.render.model.ConnectedTextureModel.setCachedEnabled(current);
         }
     }
 

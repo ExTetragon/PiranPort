@@ -78,10 +78,7 @@ public final class SalvageCrateItem extends Item {
                 stack.shrink(1);
             }
             for (ItemStack item : loot) {
-                player.getInventory().add(item);
-                if (!item.isEmpty()) {
-                    player.drop(item, false);
-                }
+                com.lex0v0.piranport.util.InventoryUtil.giveOrDrop(player, item);
             }
             level.playSound(null, player.blockPosition(), SoundEvents.BARREL_OPEN, SoundSource.PLAYERS, 0.7F, 1.15F);
             player.displayClientMessage(Component.translatable("message.piranport.salvage_crate.opened",

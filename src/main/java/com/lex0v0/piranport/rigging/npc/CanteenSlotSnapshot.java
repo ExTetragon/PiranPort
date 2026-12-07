@@ -4,22 +4,12 @@ package com.lex0v0.piranport.rigging.npc;
 import com.lex0v0.piranport.domain.npc.CanteenMath;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
 
 // 港区已绑定餐厅的只读摘要，加载状态仅用于运行时同步。
 public record CanteenSlotSnapshot(BlockPos pos, String activeCuisineId, int activeCuisineXp, int supplyPoints,
                                  boolean loaded) {
-    public static final StreamCodec<FriendlyByteBuf, CanteenSlotSnapshot> STREAM_CODEC = StreamCodec.composite(
-            BlockPos.STREAM_CODEC, CanteenSlotSnapshot::pos,
-            ByteBufCodecs.STRING_UTF8, CanteenSlotSnapshot::activeCuisineId,
-            ByteBufCodecs.VAR_INT, CanteenSlotSnapshot::activeCuisineXp,
-            ByteBufCodecs.VAR_INT, CanteenSlotSnapshot::supplyPoints,
-            ByteBufCodecs.BOOL, CanteenSlotSnapshot::loaded,
-            CanteenSlotSnapshot::new);
-
     public CanteenSlotSnapshot {
+        if (pos == null) throw new IllegalArgumentException("Missing canteen pos");
         pos = pos.immutable();
         if (activeCuisineId == null || activeCuisineId.isEmpty()) activeCuisineId = CanteenMath.DEFAULT_CUISINE_ID;
         activeCuisineXp = Math.max(0, activeCuisineXp);

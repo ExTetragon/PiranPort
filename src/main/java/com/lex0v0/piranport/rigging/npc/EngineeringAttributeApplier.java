@@ -34,25 +34,44 @@ public final class EngineeringAttributeApplier {
     public static final ResourceLocation LOGISTICS_SUBMERGED_MINING_ID = modId("eng_logistics_submerged_mining");
     public static final ResourceLocation TRANSFORMED_HEALTH_ID = modId("eng_transformed_health");
 
+    private static volatile @Nullable PlayerNpcLedgerData.Snapshot lastClientSnap;
+    private static volatile long lastClientCatalogRev = Long.MIN_VALUE;
+    private static volatile EngineeringTechMath.EngineeringBonuses @Nullable [] lastClientBonuses;
+
     private EngineeringAttributeApplier() {}
 
     private static ResourceLocation modId(String path) {
         return ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, path);
     }
 
-    // 统一读取玩家当前生效的工程局科技增益（自动适配服务端持久化账本与客户端镜像快照，并尊重现行数据包目录）。
+    // 统一读取玩家当前生效的工程局科技增益（按账本版本 / 客户端快照引用 / 目录版本记忆化，热路径零分配）。
     public static EngineeringTechMath.EngineeringBonuses bonusesFor(@Nullable Player player, @Nullable ShipSize activeTransformedSize) {
-        var activeCatalog = NpcCatalog.effectiveEngineeringNodes();
         if (player == null) {
-            return EngineeringTechMath.evaluate(Map.of(), activeTransformedSize, activeCatalog);
+            return EngineeringTechMath.EngineeringBonuses.EMPTY;
         }
-        Map<ResourceLocation, Integer> levels;
+        long catalogRev = NpcCatalog.revision();
         if (player.level().isClientSide) {
-            levels = NpcNetworking.clientSnapshot().engineeringLevels();
-        } else {
-            levels = player.getData(ModAttachments.PLAYER_NPC_LEDGER.get()).engineeringLevels();
+            PlayerNpcLedgerData.Snapshot snap = NpcNetworking.clientSnapshot();
+            if (snap.engineeringLevels().isEmpty()) {
+                return EngineeringTechMath.EngineeringBonuses.EMPTY;
+            }
+            int idx = activeTransformedSize == null ? 0 : activeTransformedSize.ordinal() + 1;
+            var cache = lastClientBonuses;
+            if (cache == null || lastClientSnap != snap || lastClientCatalogRev != catalogRev) {
+                cache = new EngineeringTechMath.EngineeringBonuses[ShipSize.values().length + 1];
+                lastClientSnap = snap;
+                lastClientCatalogRev = catalogRev;
+                lastClientBonuses = cache;
+            }
+            var hit = cache[idx];
+            if (hit == null) {
+                hit = EngineeringTechMath.evaluate(snap.engineeringLevels(), activeTransformedSize, NpcCatalog.effectiveEngineeringNodes());
+                cache[idx] = hit;
+            }
+            return hit;
         }
-        return EngineeringTechMath.evaluate(levels, activeTransformedSize, activeCatalog);
+        return player.getData(ModAttachments.PLAYER_NPC_LEDGER.get())
+                .cachedEngineeringBonuses(activeTransformedSize, catalogRev, NpcCatalog.effectiveEngineeringNodes());
     }
 
     public static EngineeringTechMath.EngineeringBonuses bonusesFor(@Nullable Player player) {
@@ -60,12 +79,8 @@ public final class EngineeringAttributeApplier {
     }
 
     public static @Nullable ShipSize activeTransformedShipSize(@Nullable Player player) {
-        if (player == null) return null;
         if (player instanceof ServerPlayer sp) {
-            if (!PlayerRiggingRules.hasData(sp)) return null;
-            PlayerRiggingData data = sp.getData(ModAttachments.PLAYER_RIGGING.get());
-            if (!data.transformed() || !data.hasCore()) return null;
-            return RiggingCoreRules.definition(PlayerRiggingRules.coreCopy(sp)).map(ShipDefinition::size).orElse(null);
+            return PlayerRiggingRules.activeTransformedShipSize(sp);
         }
         return null;
     }

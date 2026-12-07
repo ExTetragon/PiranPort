@@ -219,9 +219,7 @@ public final class AmmunitionFactoryMenu extends AbstractContainerMenu implement
     // 严禁在 stillValid 中放 layoutRevision 校验（每 tick 轮询返回 false 会导致高延迟切行直接踢关菜单）。
     @Override
     public boolean stillValid(Player p) {
-        return !factory.isRemoved()
-                && p.level().getBlockEntity(factory.getBlockPos()) == factory
-                && p.distanceToSqr(factory.getBlockPos().getCenter()) <= 64;
+        return AbstractBlockEntityMenu.isBlockEntityStillValid(factory, p, false);
     }
 
     @Override

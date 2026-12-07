@@ -157,7 +157,9 @@ public final class PlayerRiggingAircraftController {
     public static boolean setFighterTacticalMode(ServerPlayer player, PlayerRiggingData data, int slot,
                                                  AircraftTacticalMode targetMode) {
         if (targetMode == null) return false;
-        ItemStack stack = RiggingCoreRules.inventory(data.internalCore(), RiggingRegion.WEAPONS).getStackInSlot(slot);
+        var weapons = RiggingCoreRules.inventory(data.internalCore(), RiggingRegion.WEAPONS);
+        if (slot < 0 || slot >= weapons.getSlots()) return false;
+        ItemStack stack = weapons.getStackInSlot(slot);
         var specOpt = EquipmentRules.definition(stack).flatMap(def -> AircraftCombatCatalog.find(def.id()));
         if (specOpt.isEmpty() || specOpt.get().role() != AircraftRole.FIGHTER) {
             return false;

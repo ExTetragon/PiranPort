@@ -485,7 +485,7 @@ public final class PlayerRiggingSurvivalController {
             data.setDiveLastUpdateTick(now);
             player.setData(ModAttachments.PLAYER_RIGGING, data);
             if (isSubTransformed && (exhaustedFlip || prevSec != nextSec || next == maxDiveTicks)) {
-                PlayerRiggingNetworking.syncSelfThrottled(player);
+                PlayerRiggingNetworking.syncFuelHeartbeatThrottled(player);
             }
         }
     }

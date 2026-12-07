@@ -551,7 +551,7 @@ public final class NavalAircraftEntity extends Entity implements AbyssalProjecti
 
     @Override
     public boolean hurt(DamageSource source, float amount) {
-        if (level().isClientSide || isTerminated() || amount <= 0.0F) return false;
+        if (level().isClientSide || isTerminated() || !NavalCombatDamage.isPositiveFinite(amount)) return false;
         Entity attacker = source.getEntity() != null ? source.getEntity() : source.getDirectEntity();
         return hurtAircraft(source.getDirectEntity(), attacker, amount, false);
     }
@@ -562,7 +562,7 @@ public final class NavalAircraftEntity extends Entity implements AbyssalProjecti
     }
 
     public boolean hurtAircraft(@Nullable Entity direct, @Nullable Entity attacker, float rawDamage, boolean hostileAttack) {
-        if (level().isClientSide || isTerminated() || rawDamage <= 0.0F) return false;
+        if (level().isClientSide || isTerminated() || !NavalCombatDamage.isPositiveFinite(rawDamage)) return false;
         if (attacker != null && ownerUuid != null && attacker.getUUID().equals(ownerUuid)) return false;
         float finalDmg = rawDamage;
         if (isHostile() && AbyssalFriendlyFirePolicy.isAbyssalFriendlyPair(attacker, this, hostileAttack)) {
@@ -596,7 +596,7 @@ public final class NavalAircraftEntity extends Entity implements AbyssalProjecti
                         "aa_damage_mult", com.lex0v0.piranport.domain.rigging.CoreTacticMath.AIR_SUPREMACY_FIRST_PASS_AA_MULT), 0.1, 1.5);
             }
         }
-        if (finalDmg <= 0.0F) return false;
+        if (!NavalCombatDamage.isPositiveFinite(finalDmg)) return false;
 
         battleHp = Math.max(0.0F, battleHp - finalDmg);
         entityData.set(DATA_BATTLE_HP, battleHp);
@@ -1503,16 +1503,18 @@ public final class NavalAircraftEntity extends Entity implements AbyssalProjecti
             airScanCooldown--;
             return null;
         }
-        AABB box = getBoundingBox().inflate(radius);
-        List<NavalAircraftEntity> candidates = sl.getEntitiesOfClass(NavalAircraftEntity.class, box,
-                plane -> !plane.isTerminated() && !plane.isHostile());
         NavalAircraftEntity best = null;
-        double bestD2 = Double.MAX_VALUE;
-        for (NavalAircraftEntity cand : candidates) {
-            double d2 = distanceToSqr(cand);
-            if (d2 < bestD2 && NavalCombatDamage.hasClearBlockLine(sl, this, position(), cand.position())) {
-                bestD2 = d2;
-                best = cand;
+        if (ActiveAirspaceIndex.hasAircraft(sl)) {
+            AABB box = getBoundingBox().inflate(radius);
+            List<NavalAircraftEntity> candidates = ActiveAirspaceIndex.collectAircraft(sl, box,
+                    plane -> !plane.isTerminated() && !plane.isHostile());
+            double bestD2 = Double.MAX_VALUE;
+            for (NavalAircraftEntity cand : candidates) {
+                double d2 = distanceToSqr(cand);
+                if (d2 < bestD2 && NavalCombatDamage.hasClearBlockLine(sl, this, position(), cand.position())) {
+                    bestD2 = d2;
+                    best = cand;
+                }
             }
         }
         cachedAirTargetUuid = best != null ? best.getUUID() : null;

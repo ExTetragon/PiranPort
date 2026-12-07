@@ -25,7 +25,6 @@ import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.LevelEvent;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -84,10 +83,7 @@ public final class AdmiraltyBlock extends AbstractPortNpcAnchorBlock {
 
     /** 将玩家点击/绑定的提督府任意格位置归一化到持有 BE 的唯一主锚（LOWER）。 */
     public static BlockPos resolveAnchorPos(BlockState state, BlockPos pos) {
-        if (state.getBlock() instanceof AdmiraltyBlock && state.hasProperty(HALF)) {
-            return MultiBlockRules.anchorPosFor(state.getValue(HALF), pos);
-        }
-        return pos;
+        return VerticalDoubleBlockSupport.resolveAnchorPos(state, pos, AdmiraltyBlock.class);
     }
 
     @Override
@@ -123,33 +119,25 @@ public final class AdmiraltyBlock extends AbstractPortNpcAnchorBlock {
 
     @Override
     public @Nullable BlockState getStateForPlacement(BlockPlaceContext context) {
-        BlockPos pos = context.getClickedPos();
-        Level level = context.getLevel();
-        if (pos.getY() >= level.getMaxBuildHeight() - 1 || !level.getBlockState(pos.above()).canBeReplaced(context)) {
-            return null;
-        }
-        return this.defaultBlockState()
-                .setValue(FACING, context.getHorizontalDirection().getOpposite())
-                .setValue(HALF, DoubleBlockHalf.LOWER);
+        return VerticalDoubleBlockSupport.stateForPlacement(context, this.defaultBlockState(), FACING);
     }
 
     @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
-        if (state.getValue(HALF) == DoubleBlockHalf.LOWER) {
-            level.setBlock(pos.above(), state.setValue(HALF, DoubleBlockHalf.UPPER), Block.UPDATE_ALL);
-            if (!level.isClientSide && level instanceof ServerLevel sl && sl.dimension() == Level.OVERWORLD
-                    && placer instanceof ServerPlayer sp && !(sp instanceof FakePlayer)) {
-                AdmiraltyStorageData storage = stack.get(ModDataComponents.ADMIRALTY_STORAGE.get());
-                Component nameComp = stack.get(DataComponents.CUSTOM_NAME);
-                String customName = nameComp == null ? "" : HarborInfrastructureMath.sanitizeHarborName(nameComp.getString());
-                var res = HarborRegistrySavedData.get(sl).registerFromPlayerPlacement(
-                        sl, pos, sp.getUUID(), storage, customName);
-                if (sl.getBlockEntity(pos) instanceof AdmiraltyBlockEntity admBe) {
-                    admBe.applyStateFromRecord(res.record());
-                }
-                if (res.regeneratedDuplicateId()) {
-                    sp.displayClientMessage(Component.translatable("message.piranport.admiralty.duplicate_id_regenerated"), true);
-                }
+        if (state.getValue(HALF) != DoubleBlockHalf.LOWER) return;
+        VerticalDoubleBlockSupport.placeUpperHalf(level, pos, state);
+        if (!level.isClientSide && level instanceof ServerLevel sl && sl.dimension() == Level.OVERWORLD
+                && placer instanceof ServerPlayer sp && !(sp instanceof FakePlayer)) {
+            AdmiraltyStorageData storage = stack.get(ModDataComponents.ADMIRALTY_STORAGE.get());
+            Component nameComp = stack.get(DataComponents.CUSTOM_NAME);
+            String customName = nameComp == null ? "" : HarborInfrastructureMath.sanitizeHarborName(nameComp.getString());
+            var res = HarborRegistrySavedData.get(sl).registerFromPlayerPlacement(
+                    sl, pos, sp.getUUID(), storage, customName);
+            if (sl.getBlockEntity(pos) instanceof AdmiraltyBlockEntity admBe) {
+                admBe.applyStateFromRecord(res.record());
+            }
+            if (res.regeneratedDuplicateId()) {
+                sp.displayClientMessage(Component.translatable("message.piranport.admiralty.duplicate_id_regenerated"), true);
             }
         }
     }
@@ -157,29 +145,15 @@ public final class AdmiraltyBlock extends AbstractPortNpcAnchorBlock {
     @Override
     protected BlockState updateShape(BlockState state, Direction direction, BlockState neighborState,
                                      LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
-        DoubleBlockHalf half = state.getValue(HALF);
-        Direction partnerDir = half == DoubleBlockHalf.LOWER ? Direction.UP : Direction.DOWN;
-        if (direction == partnerDir) {
-            DoubleBlockHalf expectedPartner = half == DoubleBlockHalf.LOWER ? DoubleBlockHalf.UPPER : DoubleBlockHalf.LOWER;
-            if (!neighborState.is(this)
-                    || neighborState.getValue(HALF) != expectedPartner
-                    || neighborState.getValue(FACING) != state.getValue(FACING)) {
-                return Blocks.AIR.defaultBlockState();
-            }
+        if (!VerticalDoubleBlockSupport.isPartnerValid(this, state, direction, neighborState, FACING)) {
+            return Blocks.AIR.defaultBlockState();
         }
         return super.updateShape(state, direction, neighborState, level, pos, neighborPos);
     }
 
     @Override
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
-        if (!level.isClientSide && player.isCreative() && state.getValue(HALF) == DoubleBlockHalf.UPPER) {
-            BlockPos lowerPos = pos.below();
-            BlockState lowerState = level.getBlockState(lowerPos);
-            if (lowerState.is(this) && lowerState.getValue(HALF) == DoubleBlockHalf.LOWER) {
-                level.setBlock(lowerPos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS);
-                level.levelEvent(player, LevelEvent.PARTICLES_DESTROY_BLOCK, lowerPos, Block.getId(lowerState));
-            }
-        }
+        VerticalDoubleBlockSupport.handlePlayerWillDestroy(level, pos, state, player, this, null);
         return super.playerWillDestroy(level, pos, state, player);
     }
 

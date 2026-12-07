@@ -1,18 +1,22 @@
 {
   "id": "naval_target_dummy",
-  "max_health": 1000.0,
-  "armor": 0.0,
-  "armor_toughness": 0.0,
-  "cruise_speed": 0.2,
-  "sight_range": 0.0,
-  "min_engage_range": 0.0,
-  "max_engage_range": 0.0,
-  "fire_interval_ticks": 0,
-  "telegraph_ticks": 0,
-  "volley_size": 0,
-  "volley_stagger_ticks": 0,
-  "shell_damage": 0.0,
-  "shell_speed": 0.0,
-  "shell_gravity": 0.0,
-  "shell_splash_radius": 0.0
+  "hull": {
+    "max_health": 1000.0,
+    "armor": 0.0,
+    "armor_toughness": 0.0,
+    "cruise_speed": 0.2,
+    "sight_range": 0.0
+  },
+  "combat": {
+    "min_engage_range": 0.0,
+    "max_engage_range": 0.0,
+    "fire_interval_ticks": 0,
+    "telegraph_ticks": 0,
+    "volley_size": 0,
+    "volley_stagger_ticks": 0,
+    "shell_damage": 0.0,
+    "shell_speed": 0.0,
+    "shell_gravity": 0.0,
+    "shell_splash_radius": 0.0
+  }
 }

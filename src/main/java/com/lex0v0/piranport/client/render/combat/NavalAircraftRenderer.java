@@ -1,5 +1,6 @@
 package com.lex0v0.piranport.client.render.combat;
 
+import com.lex0v0.piranport.client.render.RenderPrimitives;
 import com.lex0v0.piranport.client.render.rigging.RiggingAssetRegistry;
 import com.lex0v0.piranport.domain.combat.AircraftRole;
 import com.lex0v0.piranport.content.entity.combat.NavalAircraftEntity;
@@ -10,15 +11,11 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
-import org.joml.Matrix4f;
 
 // 舰载机程序化几何渲染器（零 GeckoLib）：区分玩家四型机与深海机配色/翼型，并按战斗血量分段绘 1–3 架 V 字编队视觉僚机。
 public final class NavalAircraftRenderer extends EntityRenderer<NavalAircraftEntity> {
-    private static final ResourceLocation WHITE_TEX = ResourceLocation.withDefaultNamespace("textures/misc/white.png");
-
     public NavalAircraftRenderer(EntityRendererProvider.Context context) {
         super(context);
         this.shadowRadius = 0.45F;
@@ -41,7 +38,7 @@ public final class NavalAircraftRenderer extends EntityRenderer<NavalAircraftEnt
         RiggingAssetRegistry.AircraftVisualDef visual =
                 RiggingAssetRegistry.INSTANCE.resolveAircraft(entity.equipmentId(), role, hostile);
 
-        VertexConsumer vc = buffer.getBuffer(RenderType.entitySolid(WHITE_TEX));
+        VertexConsumer vc = buffer.getBuffer(RenderType.entitySolid(RenderPrimitives.WHITE_TEX));
         drawSinglePlane(poseStack, vc, packedLight, visual);
 
         float ox = Math.abs(visual.wingmanOffsetX());
@@ -69,51 +66,26 @@ public final class NavalAircraftRenderer extends EntityRenderer<NavalAircraftEnt
 
     private static void drawSinglePlane(PoseStack poseStack, VertexConsumer vc, int light,
                                         RiggingAssetRegistry.AircraftVisualDef visual) {
-        Matrix4f mat = poseStack.last().pose();
+        PoseStack.Pose pose = poseStack.last();
         float span = visual.wingSpan();
         float length = visual.bodyLength();
         int bodyColor = visual.bodyColor();
         int wingColor = visual.wingColor();
         int accentColor = visual.accentColor();
         // 机身
-        drawBox(mat, vc, light, -0.11F, -0.09F, -length, 0.11F, 0.10F, length, bodyColor);
+        RenderPrimitives.drawBox(pose, vc, -0.11F, -0.09F, -length, 0.11F, 0.10F, length, bodyColor, light);
         // 机翼
-        drawBox(mat, vc, light, -span, -0.03F, -0.18F, span, 0.04F, 0.24F, wingColor);
+        RenderPrimitives.drawBox(pose, vc, -span, -0.03F, -0.18F, span, 0.04F, 0.24F, wingColor, light);
         // 水平尾翼
-        drawBox(mat, vc, light, -0.34F, 0.00F, -length, 0.34F, 0.05F, -length + 0.18F, wingColor);
+        RenderPrimitives.drawBox(pose, vc, -0.34F, 0.00F, -length, 0.34F, 0.05F, -length + 0.18F, wingColor, light);
         // 垂直尾翼
-        drawBox(mat, vc, light, -0.03F, 0.05F, -length, 0.03F, 0.28F, -length + 0.20F, accentColor);
+        RenderPrimitives.drawBox(pose, vc, -0.03F, 0.05F, -length, 0.03F, 0.28F, -length + 0.20F, accentColor, light);
         // 座舱/机首点缀
-        drawBox(mat, vc, light, -0.08F, 0.09F, 0.05F, 0.08F, 0.17F, 0.34F, accentColor);
-    }
-
-    private static void drawBox(Matrix4f mat, VertexConsumer vc, int light,
-                                float x0, float y0, float z0, float x1, float y1, float z1, int argb) {
-        int a = (argb >>> 24) & 0xFF;
-        int r = (argb >>> 16) & 0xFF;
-        int g = (argb >>> 8) & 0xFF;
-        int b = argb & 0xFF;
-        quad(mat, vc, light, r, g, b, a, x0, y1, z0, x0, y1, z1, x1, y1, z1, x1, y1, z0, 0, 1, 0);
-        quad(mat, vc, light, r, g, b, a, x0, y0, z1, x0, y0, z0, x1, y0, z0, x1, y0, z1, 0, -1, 0);
-        quad(mat, vc, light, r, g, b, a, x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1, 0, 0, 1);
-        quad(mat, vc, light, r, g, b, a, x1, y0, z0, x0, y0, z0, x0, y1, z0, x1, y1, z0, 0, 0, -1);
-        quad(mat, vc, light, r, g, b, a, x1, y0, z1, x1, y0, z0, x1, y1, z0, x1, y1, z1, 1, 0, 0);
-        quad(mat, vc, light, r, g, b, a, x0, y0, z0, x0, y0, z1, x0, y1, z1, x0, y1, z0, -1, 0, 0);
-    }
-
-    private static void quad(Matrix4f mat, VertexConsumer vc, int light,
-                             int r, int g, int b, int a,
-                             float x0, float y0, float z0, float x1, float y1, float z1,
-                             float x2, float y2, float z2, float x3, float y3, float z3,
-                             float nx, float ny, float nz) {
-        vc.addVertex(mat, x0, y0, z0).setColor(r, g, b, a).setUv(0, 0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(nx, ny, nz);
-        vc.addVertex(mat, x1, y1, z1).setColor(r, g, b, a).setUv(0, 1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(nx, ny, nz);
-        vc.addVertex(mat, x2, y2, z2).setColor(r, g, b, a).setUv(1, 1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(nx, ny, nz);
-        vc.addVertex(mat, x3, y3, z3).setColor(r, g, b, a).setUv(1, 0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(nx, ny, nz);
+        RenderPrimitives.drawBox(pose, vc, -0.08F, 0.09F, 0.05F, 0.08F, 0.17F, 0.34F, accentColor, light);
     }
 
     @Override
     public ResourceLocation getTextureLocation(NavalAircraftEntity entity) {
-        return WHITE_TEX;
+        return RenderPrimitives.WHITE_TEX;
     }
 }

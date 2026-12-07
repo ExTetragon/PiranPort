@@ -1,8 +1,5 @@
 package com.lex0v0.piranport.data;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
-import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.lex0v0.piranport.domain.abyssal.AbyssalFleetCatalog;
@@ -14,9 +11,9 @@ import com.lex0v0.piranport.domain.abyssal.AbyssalFriendlyFireMode;
 import com.lex0v0.piranport.domain.abyssal.AbyssalFriendlyFireSpec;
 import com.lex0v0.piranport.domain.abyssal.AbyssalGarrisonSite;
 import com.lex0v0.piranport.domain.abyssal.AbyssalHullClass;
+import com.lex0v0.piranport.domain.codec.RecordCodec;
 import com.lex0v0.piranport.util.ModLog;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
+import com.mojang.serialization.Codec;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.resources.ResourceLocation;
@@ -29,99 +26,58 @@ import org.jetbrains.annotations.Nullable;
 // 纯服务端深海编队模板加载器：读取 data/<ns>/piranport/abyssal_fleets/*.json 并原子替换 AbyssalFleetCatalog。
 public final class AbyssalFleetDataLoader extends SimpleJsonResourceReloadListener {
     public static final String DIRECTORY = "piranport/abyssal_fleets";
-    private static final Gson GSON = new GsonBuilder().create();
+
+    private record MemberDto(AbyssalFormationRole role, boolean required, String minDifficulty,
+                             @Nullable Boolean flagshipCandidate, @Nullable ResourceLocation spec,
+                             @Nullable String hull, @Nullable String garrisonSite) {}
+    private record RootDto(@Nullable String id, AbyssalFormationType formation,
+                           boolean allowFlagshipHandover, List<MemberDto> members) {}
+
+    private static final Codec<MemberDto> MEMBER_CODEC = RecordCodec.builder(MemberDto.class)
+            .defaultValue("role", AbyssalFormationRole.MAIN_LINE).defaultValue("required", true)
+            .defaultValue("minDifficulty", "EASY").nullable("flagshipCandidate", "spec", "hull", "garrisonSite").build();
+    private static final Codec<RootDto> ROOT_CODEC = RecordCodec.builder(RootDto.class)
+            .nullable("id").defaultValue("formation", AbyssalFormationType.DOUBLE_LINE)
+            .defaultValue("allowFlagshipHandover", false).codec("members", MEMBER_CODEC.listOf()).build();
 
     public AbyssalFleetDataLoader() {
-        super(GSON, DIRECTORY);
+        super(CodecDataLoader.GSON, DIRECTORY);
     }
 
     @Override
     protected void apply(Map<ResourceLocation, JsonElement> objects, ResourceManager resourceManager, ProfilerFiller profiler) {
-        Map<ResourceLocation, AbyssalFleetTemplate> loaded = new LinkedHashMap<>();
-        int skipped = 0;
-        for (var entry : objects.entrySet()) {
-            ResourceLocation fileId = entry.getKey();
-            try {
-                if (!entry.getValue().isJsonObject()) {
-                    skipped++;
-                    continue;
-                }
-                AbyssalFleetTemplate template = parseTemplate(fileId, entry.getValue().getAsJsonObject());
-                if (template == null) {
-                    skipped++;
-                    continue;
-                }
-                loaded.put(template.id(), template);
-            } catch (Exception ex) {
-                skipped++;
-                ModLog.warn(ModLog.Event.DATA_CATALOG,
-                        "catalog", "abyssal_fleets",
-                        "id", fileId.toString(),
-                        "error", ex.getMessage());
-            }
-        }
+        Map<ResourceLocation, AbyssalFleetTemplate> loaded = CodecDataLoader.parseIdMap(
+                "abyssal_fleets", objects, AbyssalFleetDataLoader::parseTemplate, AbyssalFleetTemplate::id, false);
         AbyssalFleetCatalog.replaceFromData(loaded);
-        ModLog.debug(ModLog.Event.DATA_CATALOG,
-                "catalog", "abyssal_fleets",
-                "loaded", loaded.size(),
-                "totalActive", AbyssalFleetCatalog.allMap().size(),
-                "skipped", skipped);
+        ModLog.debug(ModLog.Event.DATA_CATALOG, "catalog", "abyssal_fleets",
+                "loaded", loaded.size(), "totalActive", AbyssalFleetCatalog.allMap().size());
     }
 
     public static @Nullable AbyssalFleetTemplate parseTemplate(ResourceLocation fileId, JsonObject root) {
-        ResourceLocation id = fileId;
-        if (root.has("id")) {
-            ResourceLocation parsed = ResourceLocation.tryParse(GsonHelper.getAsString(root, "id"));
-            if (parsed != null) id = parsed;
-        }
-        AbyssalFormationType formation = AbyssalFormationType.tryParse(GsonHelper.getAsString(root, "formation", "DOUBLE_LINE"));
-        if (formation == null) {
-            throw new IllegalArgumentException("Unknown formation in fleet template " + id);
-        }
-        boolean allowHandover = GsonHelper.getAsBoolean(root, "allow_flagship_handover", false);
-        AbyssalFriendlyFireSpec ffSpec = parseFriendlyFire(root);
-
-        JsonArray memberArr = GsonHelper.getAsJsonArray(root, "members", null);
-        if (memberArr == null || memberArr.isEmpty()) {
-            throw new IllegalArgumentException("Fleet template has no members: " + id);
-        }
-        List<AbyssalFleetMemberSpec> members = new ArrayList<>(memberArr.size());
-        for (JsonElement elem : memberArr) {
-            if (!elem.isJsonObject()) continue;
-            JsonObject obj = elem.getAsJsonObject();
-            AbyssalFormationRole role = AbyssalFormationRole.tryParse(GsonHelper.getAsString(obj, "role", "MAIN_LINE"));
-            if (role == null) {
-                throw new IllegalArgumentException("Unknown member role in fleet template " + id);
+        RootDto d = CodecDataLoader.decode(ROOT_CODEC, root);
+        ResourceLocation parsedId = d.id != null ? ResourceLocation.tryParse(d.id) : null;
+        ResourceLocation id = parsedId != null ? parsedId : fileId;
+        if (d.members.isEmpty()) throw new IllegalArgumentException("Fleet template has no members: " + id);
+        List<AbyssalFleetMemberSpec> members = d.members.stream().map(m -> {
+            int minDiff = AbyssalFleetMemberSpec.parseMinDifficulty(m.minDifficulty);
+            boolean flagCand = m.flagshipCandidate != null ? m.flagshipCandidate : m.role == AbyssalFormationRole.FLAGSHIP;
+            if (m.spec != null) {
+                return new AbyssalFleetMemberSpec(m.role, m.spec, null, null, flagCand, m.required, minDiff);
             }
-            boolean required = GsonHelper.getAsBoolean(obj, "required", true);
-            int minDiff = AbyssalFleetMemberSpec.parseMinDifficulty(GsonHelper.getAsString(obj, "min_difficulty", "EASY"));
-            boolean flagshipCandidate = GsonHelper.getAsBoolean(obj, "flagship_candidate", role == AbyssalFormationRole.FLAGSHIP);
-
-            if (obj.has("spec") && !obj.get("spec").isJsonNull()) {
-                ResourceLocation specId = ResourceLocation.tryParse(GsonHelper.getAsString(obj, "spec"));
-                if (specId == null) {
-                    throw new IllegalArgumentException("Invalid spec id in fleet template " + id);
-                }
-                members.add(new AbyssalFleetMemberSpec(role, specId, null, null, flagshipCandidate, required, minDiff));
-            } else {
-                AbyssalHullClass hull = AbyssalHullClass.tryParse(GsonHelper.getAsString(obj, "hull", ""));
-                if (hull == null || hull == AbyssalHullClass.TARGET_DUMMY) {
-                    throw new IllegalArgumentException("Invalid or missing hull in fleet template " + id);
-                }
-                AbyssalGarrisonSite site = AbyssalGarrisonSite.tryParse(GsonHelper.getAsString(obj, "garrison_site", "OUTPOST"));
-                if (site == null) site = AbyssalGarrisonSite.OUTPOST;
-                members.add(new AbyssalFleetMemberSpec(role, null, hull, site, flagshipCandidate, required, minDiff));
+            AbyssalHullClass hull = AbyssalHullClass.tryParse(m.hull != null ? m.hull : "");
+            if (hull == null || hull == AbyssalHullClass.TARGET_DUMMY) {
+                throw new IllegalArgumentException("Invalid or missing hull in fleet template " + id);
             }
-        }
-        if (members.isEmpty()) return null;
-        return new AbyssalFleetTemplate(id, formation, allowHandover, ffSpec, members);
+            AbyssalGarrisonSite site = AbyssalGarrisonSite.tryParse(m.garrisonSite != null ? m.garrisonSite : "OUTPOST");
+            return new AbyssalFleetMemberSpec(m.role, null, hull, site != null ? site : AbyssalGarrisonSite.OUTPOST,
+                    flagCand, m.required, minDiff);
+        }).toList();
+        return new AbyssalFleetTemplate(id, d.formation, d.allowFlagshipHandover, parseFriendlyFire(root), members);
     }
 
     private static AbyssalFriendlyFireSpec parseFriendlyFire(JsonObject root) {
-        if (!root.has("friendly_fire_override") || root.get("friendly_fire_override").isJsonNull()) {
-            return AbyssalFriendlyFireSpec.INHERIT;
-        }
         JsonElement elem = root.get("friendly_fire_override");
+        if (elem == null || elem.isJsonNull()) return AbyssalFriendlyFireSpec.INHERIT;
         if (elem.isJsonPrimitive()) {
             AbyssalFriendlyFireMode mode = AbyssalFriendlyFireMode.tryParse(elem.getAsString());
             return mode == null ? AbyssalFriendlyFireSpec.INHERIT

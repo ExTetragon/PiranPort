@@ -1,5 +1,7 @@
 package com.lex0v0.piranport.content.campaign;
 
+import static com.lex0v0.piranport.content.campaign.EncounterTrackerSupport.*;
+
 import com.lex0v0.piranport.Config;
 import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.content.block.CampaignCommandBuoyBlock;
@@ -31,7 +33,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.ChatFormatting;
-import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
@@ -198,25 +199,8 @@ public final class CampaignSiteTracker {
 
     // 战中 72 格野生深海巡逻/自然刷怪抑制口。
     public static boolean isInsideActiveCampaign(ServerLevel level, BlockPos pos, int radiusBlocks) {
-        if (level == null || pos == null || radiusBlocks <= 0) {
-            return false;
-        }
-        if (com.lex0v0.piranport.content.decisive.DecisiveBattleTracker.isInsideActiveBattle(level, pos, radiusBlocks)) {
-            return true;
-        }
-        Map<BlockPos, ActiveRun> dimRuns = ACTIVE_RUNS.get(level.dimension());
-        if (dimRuns == null || dimRuns.isEmpty()) {
-            return false;
-        }
-        long rSqr = (long) radiusBlocks * radiusBlocks;
-        for (BlockPos sitePos : dimRuns.keySet()) {
-            long dx = (long) sitePos.getX() - pos.getX();
-            long dz = (long) sitePos.getZ() - pos.getZ();
-            if (dx * dx + dz * dz <= rSqr) {
-                return true;
-            }
-        }
-        return false;
+        return com.lex0v0.piranport.content.decisive.DecisiveBattleTracker.isInsideActiveBattle(level, pos, radiusBlocks)
+                || isInsideActiveSite(ACTIVE_RUNS, level, pos, radiusBlocks);
     }
 
     // 战时 128 格远程提督终端干扰统一判定口（预留给 M4 决战主岛复用）。
@@ -503,12 +487,7 @@ public final class CampaignSiteTracker {
     private static void abortRun(ServerLevel sl, ActiveRun run, String messageKey) {
         run.bossEvent.removeAllPlayers();
         long now = sl.getGameTime();
-        for (UUID entityUuid : run.waveEntityUuids) {
-            Entity ent = sl.getEntity(entityUuid);
-            if (ent instanceof AbstractAbyssalShipEntity ship && ship.isAlive()) {
-                ship.discard();
-            }
-        }
+        discardAliveEntities(sl, run.waveEntityUuids);
         CampaignRewardSavedData.get(sl).setSiteCooldownUntil(
                 run.buoyPos, now + CampaignRewardMath.RETREAT_DEBOUNCE_TICKS, now);
         CampaignCommandBuoyBlockEntity be = getLoadedBuoy(sl, run.buoyPos);
@@ -756,46 +735,11 @@ public final class CampaignSiteTracker {
     }
 
     private static boolean hasAnyAliveParticipantWithin(ServerLevel sl, ActiveRun run) {
-        long rSqr = (long) CampaignRewardMath.LEASH_DISENGAGE_RADIUS * CampaignRewardMath.LEASH_DISENGAGE_RADIUS;
-        for (ServerPlayer player : sl.players()) {
-            if (run.participantUuids.contains(player.getUUID())
-                    && player.isAlive()
-                    && !player.isSpectator()
-                    && horizDistSqr(player.blockPosition(), run.buoyPos) <= rSqr) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static void broadcastNearby(ServerLevel sl, BlockPos center, int radius, Component msg, boolean actionBar) {
-        long rSqr = (long) radius * radius;
-        for (ServerPlayer player : sl.players()) {
-            if (horizDistSqr(player.blockPosition(), center) <= rSqr) {
-                player.displayClientMessage(msg, actionBar);
-            }
-        }
+        return hasAlivePlayerWithin(sl, run.buoyPos, CampaignRewardMath.LEASH_DISENGAGE_RADIUS, run.participantUuids);
     }
 
     private static @Nullable CampaignCommandBuoyBlockEntity getLoadedBuoy(ServerLevel sl, BlockPos pos) {
-        if (sl.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4) == null) {
-            return null;
-        }
-        return sl.getBlockEntity(pos) instanceof CampaignCommandBuoyBlockEntity be ? be : null;
-    }
-
-    private static void awardAdvancement(ServerPlayer player, ResourceLocation advId, String criterion) {
-        if (player.getServer() == null) return;
-        AdvancementHolder holder = player.getServer().getAdvancements().get(advId);
-        if (holder != null) {
-            player.getAdvancements().award(holder, criterion);
-        }
-    }
-
-    private static long horizDistSqr(BlockPos a, BlockPos b) {
-        long dx = (long) a.getX() - b.getX();
-        long dz = (long) a.getZ() - b.getZ();
-        return dx * dx + dz * dz;
+        return getLoadedBlockEntity(sl, pos, CampaignCommandBuoyBlockEntity.class);
     }
 
     @SubscribeEvent

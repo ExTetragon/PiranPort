@@ -6,6 +6,7 @@ import com.lex0v0.piranport.content.campaign.CampaignPhase;
 import com.lex0v0.piranport.content.campaign.CampaignRewardSavedData;
 import com.lex0v0.piranport.content.campaign.CampaignSiteTracker;
 import com.lex0v0.piranport.content.worldgen.dimension.AbyssalDimensions;
+import com.lex0v0.piranport.content.worldgen.structure.LoadedSeaMarkerIndex;
 import com.lex0v0.piranport.domain.campaign.CampaignDimensionScope;
 import com.lex0v0.piranport.domain.campaign.SeaCampaignCatalog;
 import com.lex0v0.piranport.domain.campaign.SeaCampaignDefinition;
@@ -208,6 +209,7 @@ public final class CampaignCommandBuoyBlockEntity extends BlockEntity {
     public void onLoad() {
         super.onLoad();
         if (level instanceof ServerLevel sl) {
+            LoadedSeaMarkerIndex.registerBuoy(sl, worldPosition);
             refreshDisplayMetadata();
             long now = sl.getGameTime();
             long savedUntil = CampaignRewardSavedData.get(sl).siteCooldownUntil(worldPosition, now);
@@ -236,6 +238,22 @@ public final class CampaignCommandBuoyBlockEntity extends BlockEntity {
                 setChanged();
             }
         }
+    }
+
+    @Override
+    public void setRemoved() {
+        if (level instanceof ServerLevel sl) {
+            LoadedSeaMarkerIndex.unregisterBuoy(sl, worldPosition);
+        }
+        super.setRemoved();
+    }
+
+    @Override
+    public void onChunkUnloaded() {
+        if (level instanceof ServerLevel sl) {
+            LoadedSeaMarkerIndex.unregisterBuoy(sl, worldPosition);
+        }
+        super.onChunkUnloaded();
     }
 
     private void applyPhaseBlockState(ServerLevel level, CampaignPhase targetPhase, int flags) {

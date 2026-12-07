@@ -89,6 +89,16 @@ public final class PlayerRiggingRules {
         return hasData(player) ? player.getData(ModAttachments.PLAYER_RIGGING).coreCopy() : ItemStack.EMPTY;
     }
 
+    // 零拷贝只读查询玩家当前变身态核心的船型尺度，避免热路径（EngineeringAttributeApplier）每 tick 深拷贝整枚核心 ItemStack。
+    public static @Nullable com.lex0v0.piranport.domain.ship.ShipSize activeTransformedShipSize(Player player) {
+        if (!hasData(player)) return null;
+        PlayerRiggingData data = player.getData(ModAttachments.PLAYER_RIGGING);
+        if (!data.transformed() || !data.hasCore()) return null;
+        return RiggingCoreRules.definition(data.internalCore())
+                .map(com.lex0v0.piranport.domain.ship.ShipDefinition::size)
+                .orElse(null);
+    }
+
     // 瞬态核心世代号：仅在核心槽发生实际装换取或整体替换附件时递增，日常耗油与物品改动不递增。
     public static long coreGeneration(Player player) {
         return hasData(player) ? player.getData(ModAttachments.PLAYER_RIGGING).coreGeneration() : 0L;
@@ -496,7 +506,7 @@ public final class PlayerRiggingRules {
         int filled = RiggingCoreRules.fuel(data.internalCore()).fill(resource.copy(), action);
         if (action.execute() && filled > 0) {
             player.setData(ModAttachments.PLAYER_RIGGING, data);
-            if (notifyClients) PlayerRiggingNetworking.syncSelfThrottled(player);
+            if (notifyClients) PlayerRiggingNetworking.syncFuelHeartbeatThrottled(player);
         }
         return filled;
     }
@@ -513,7 +523,7 @@ public final class PlayerRiggingRules {
         FluidStack drained = RiggingCoreRules.fuel(data.internalCore()).drain(maxDrain, action);
         if (action.execute() && !drained.isEmpty()) {
             player.setData(ModAttachments.PLAYER_RIGGING, data);
-            if (notifyClients) PlayerRiggingNetworking.syncSelfThrottled(player);
+            if (notifyClients) PlayerRiggingNetworking.syncFuelHeartbeatThrottled(player);
         }
         return drained;
     }
@@ -528,7 +538,22 @@ public final class PlayerRiggingRules {
 
     public static void notifyAfterFuelChange(ServerPlayer player) {
         if (!isEligiblePlayer(player) || player.level().isClientSide) return;
-        PlayerRiggingNetworking.syncSelfThrottled(player);
+        PlayerRiggingNetworking.syncFuelHeartbeatThrottled(player);
+    }
+
+    // 零拷贝构建轻量燃料/潜航心跳载荷（供 PlayerRiggingNetworking 节流通道复用，避免暴露 package-private internalCore）。
+    public static com.lex0v0.piranport.network.payload.RiggingFuelHeartbeatPayload fuelHeartbeat(ServerPlayer player, long now) {
+        int maxDive = PlayerRiggingSurvivalController.maxSubmarineDiveTicks(player);
+        if (player == null || !hasData(player)) {
+            return new com.lex0v0.piranport.network.payload.RiggingFuelHeartbeatPayload(0, 0, maxDive, maxDive, now);
+        }
+        PlayerRiggingData data = player.getData(ModAttachments.PLAYER_RIGGING);
+        ItemStack core = data.internalCore();
+        int fuelAmount = core.isEmpty() ? 0 : RiggingCoreRules.fuel(core).getFluid().getAmount();
+        int fuelCapacity = core.isEmpty() ? 0 : RiggingCoreRules.fuelCapacity(core);
+        int diveRemaining = data.resolvedDiveTicksRemaining(maxDive);
+        return new com.lex0v0.piranport.network.payload.RiggingFuelHeartbeatPayload(
+                fuelAmount, fuelCapacity, diveRemaining, maxDive, now);
     }
 
     // 受控抽油（按流体）：槽内异常核心与策略禁止抽油均在此硬性拦截。
@@ -539,7 +564,7 @@ public final class PlayerRiggingRules {
         FluidStack drained = RiggingCoreRules.fuel(data.internalCore()).drain(resource.copy(), action);
         if (action.execute() && !drained.isEmpty()) {
             player.setData(ModAttachments.PLAYER_RIGGING, data);
-            PlayerRiggingNetworking.syncSelfThrottled(player);
+            PlayerRiggingNetworking.syncFuelHeartbeatThrottled(player);
         }
         return drained;
     }

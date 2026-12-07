@@ -9,23 +9,24 @@ import com.lex0v0.piranport.content.item.SeaChartLocatorItem;
 import com.lex0v0.piranport.content.item.chart.SeaChartSettings;
 import com.lex0v0.piranport.content.worldgen.dimension.AbyssalDimensions;
 import com.lex0v0.piranport.content.worldgen.structure.ConfigurableSpreadPlacement;
+import com.lex0v0.piranport.content.worldgen.structure.LoadedSeaMarkerIndex;
 import com.lex0v0.piranport.content.worldgen.structure.MarineStructureHelper;
 import com.lex0v0.piranport.domain.world.AbyssalDimensionConstants;
 import com.lex0v0.piranport.network.SeaChartNetworking;
 import com.lex0v0.piranport.network.payload.SeaChartSyncPayload;
 import com.lex0v0.piranport.registry.ModBlocks;
 import com.lex0v0.piranport.registry.ModItems;
-import com.lex0v0.piranport.registry.ModPoiTypes;
 import com.lex0v0.piranport.util.ModLog;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import it.unimi.dsi.fastutil.longs.LongSet;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -47,8 +48,6 @@ import net.minecraft.tags.BiomeTags;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.ai.village.poi.PoiManager;
-import net.minecraft.world.entity.ai.village.poi.PoiRecord;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
@@ -167,8 +166,12 @@ public final class SeaChartScanner {
             @Nullable byte[] loadedCells,
             List<SeaChartSyncPayload.MarkerEntry> preCapturedPortalMarkers,
             Map<Byte, List<Candidate>> preCapturedLoadedStructures,
-            Set<Long> loadedChunkKeys
+            LongSet loadedChunkKeys
     ) {}
+
+    private record StructureKindCache(Registry<Structure> registry, IdentityHashMap<Structure, Byte> map) {}
+
+    private static volatile @Nullable StructureKindCache cachedStructureKinds;
 
     private static volatile long serverGeneration = 1L;
     private static final AtomicInteger GLOBAL_IN_FLIGHT = new AtomicInteger(0);
@@ -203,6 +206,7 @@ public final class SeaChartScanner {
         synchronized (TILE_CACHE_LOCK) {
             TERRAIN_TILE_CACHE.clear();
         }
+        cachedStructureKinds = null;
     }
 
     @Nullable
@@ -354,7 +358,7 @@ public final class SeaChartScanner {
             var server = level.getServer();
             if (server != null) {
                 server.execute(() -> finishAsyncScan(player, uuid, slot, dimId, px, pz, normalizedScale, gen, reqSeq, snapshot, !reuseMarkers));
-            } else {
+            } else if (gen == serverGeneration) {
                 GLOBAL_IN_FLIGHT.updateAndGet(v -> Math.max(0, v - 1));
             }
         });
@@ -375,10 +379,10 @@ public final class SeaChartScanner {
                                         String dimId, int px, int pz, int normalizedScale,
                                         long gen, long reqSeq, @Nullable SeaChartSyncPayload snapshot,
                                         boolean scannedFreshMarkers) {
-        GLOBAL_IN_FLIGHT.updateAndGet(v -> Math.max(0, v - 1));
         if (gen != serverGeneration) {
             return;
         }
+        GLOBAL_IN_FLIGHT.updateAndGet(v -> Math.max(0, v - 1));
         slot.inFlight = false;
         PendingRequest next = slot.pending;
         slot.pending = null;
@@ -470,12 +474,77 @@ public final class SeaChartScanner {
         int alignedCenterZ = Math.floorDiv(centerZ, stepBlocks) * stepBlocks;
         int cellOriginX = Math.floorDiv(alignedCenterX - normalizedScale, stepBlocks);
         int cellOriginZ = Math.floorDiv(alignedCenterZ - normalizedScale, stepBlocks);
-        // 仅在服务端主线程拍摄已加载区块快照（严格 getChunkNow 零加载），后台线程只读不可变数组。
-        byte[] loadedCells = snapshotLoadedCells(level, centerX, centerZ, seaLevel, deepOceanMinDepth, stepBlocks, cellOriginX, cellOriginZ);
-        List<SeaChartSyncPayload.MarkerEntry> portalMarkers = AbyssalDimensions.isAbyssalWill(level)
-                ? captureLoadedPortalMarkers(level, centerX, centerZ, 2)
+        // 单遍服务端主线程拍摄已加载区块地形、结构起点与事件驱动标记快照（严格 getChunkNow 零加载），后台线程只读不可变数据。
+        int viewDist = level.getServer() != null ? level.getServer().getPlayerList().getViewDistance() : 12;
+        int loadedRadius = Math.min(LOADED_SCAN_CHUNK_CAP, Math.max(12, viewDist + 2));
+        int centerCx = centerX >> 4;
+        int centerCz = centerZ >> 4;
+
+        int n = SeaChartSyncPayload.GRID_SIZE;
+        int halfStep = stepBlocks >> 1;
+        int firstWx = cellOriginX * stepBlocks + halfStep;
+        int firstWz = cellOriginZ * stepBlocks + halfStep;
+        int lastWx = (cellOriginX + n - 1) * stepBlocks + halfStep;
+        int lastWz = (cellOriginZ + n - 1) * stepBlocks + halfStep;
+        int minCx = Math.max(firstWx >> 4, centerCx - loadedRadius);
+        int maxCx = Math.min((lastWx + halfStep) >> 4, centerCx + loadedRadius);
+        int minCz = Math.max(firstWz >> 4, centerCz - loadedRadius);
+        int maxCz = Math.min((lastWz + halfStep) >> 4, centerCz + loadedRadius);
+        boolean hasCellBounds = minCx <= maxCx && minCz <= maxCz;
+        int spanX = hasCellBounds ? (maxCx - minCx + 1) : 0;
+        int spanZ = hasCellBounds ? (maxCz - minCz + 1) : 0;
+        LevelChunk[] chunkGrid = hasCellBounds ? new LevelChunk[spanX * spanZ] : null;
+        int gridLoadedCount = 0;
+
+        ServerChunkCache chunkSource = level.getChunkSource();
+        IdentityHashMap<Structure, Byte> kindMap = structureKindMap(level.registryAccess().registryOrThrow(Registries.STRUCTURE));
+        Map<Byte, List<Candidate>> byKind = new HashMap<>();
+        int diameter = loadedRadius * 2 + 1;
+        LongOpenHashSet loadedKeys = new LongOpenHashSet(Math.min(diameter * diameter, 1024));
+
+        for (int cz = centerCz - loadedRadius; cz <= centerCz + loadedRadius; cz++) {
+            boolean inZ = hasCellBounds && cz >= minCz && cz <= maxCz;
+            int row = inZ ? (cz - minCz) * spanX : 0;
+            for (int cx = centerCx - loadedRadius; cx <= centerCx + loadedRadius; cx++) {
+                LevelChunk chunk = chunkSource.getChunkNow(cx, cz);
+                if (chunk == null) continue;
+                loadedKeys.add(ChunkPos.asLong(cx, cz));
+                if (inZ && cx >= minCx && cx <= maxCx) {
+                    chunkGrid[row + (cx - minCx)] = chunk;
+                    gridLoadedCount++;
+                }
+                var starts = chunk.getAllStarts();
+                if (!starts.isEmpty()) {
+                    for (var entry : starts.entrySet()) {
+                        var start = entry.getValue();
+                        if (start == null || !start.isValid()) continue;
+                        Byte kindObj = kindMap.get(entry.getKey());
+                        if (kindObj == null) continue;
+                        BlockPos center = start.getBoundingBox().getCenter();
+                        byKind.computeIfAbsent(kindObj, k -> new ArrayList<>())
+                                .add(new Candidate(center.getX(), center.getZ(),
+                                        distSqr(center.getX(), center.getZ(), centerX, centerZ)));
+                    }
+                }
+            }
+        }
+
+        // 从事件驱动索引 O(已加载站点数) 读取指挥浮标、决战信标与深海传送门，避免遍历全区块 BlockEntity 与 POI Stream。
+        LoadedSeaMarkerIndex.DimState markerState = LoadedSeaMarkerIndex.stateIfPresent(level);
+        if (markerState != null) {
+            appendIndexedBlockEntityMarkers(chunkSource, loadedKeys, markerState.buoys(),
+                    centerX, centerZ, SeaChartSyncPayload.KIND_CAMPAIGN_SITE, CampaignCommandBuoyBlockEntity.class, byKind);
+            appendIndexedBlockEntityMarkers(chunkSource, loadedKeys, markerState.beacons(),
+                    centerX, centerZ, SeaChartSyncPayload.KIND_DECISIVE_MAIN_ISLAND, DecisiveCommandBeaconBlockEntity.class, byKind);
+        }
+
+        byte[] loadedCells = (chunkGrid != null && gridLoadedCount > 0)
+                ? classifyLoadedChunkGrid(chunkGrid, minCx, maxCx, minCz, maxCz, spanX, spanZ,
+                        seaLevel, deepOceanMinDepth, stepBlocks, halfStep, firstWx, firstWz)
+                : null;
+        List<SeaChartSyncPayload.MarkerEntry> portalMarkers = (markerState != null && AbyssalDimensions.isAbyssalWill(level))
+                ? captureLoadedPortalMarkers(level, loadedKeys, markerState.portals(), centerX, centerZ, 2)
                 : List.of();
-        LoadedStructureSnapshot loadedStructures = captureLoadedStructures(level, centerX, centerZ);
         return new ScanInputs(
                 dimId,
                 generator,
@@ -496,62 +565,46 @@ public final class SeaChartScanner {
                 cellOriginZ,
                 loadedCells,
                 portalMarkers,
-                loadedStructures.byKind(),
-                loadedStructures.loadedChunkKeys()
+                byKind,
+                loadedKeys
         );
     }
 
-    private record LoadedStructureSnapshot(Map<Byte, List<Candidate>> byKind, Set<Long> loadedChunkKeys) {}
-
-    // 主线程零加载扫描已加载区块内真实存在的遗迹起点与指挥浮标，确保已加载区块真点优先且密度调 0 时不隐藏老站。
-    private static LoadedStructureSnapshot captureLoadedStructures(ServerLevel level, int centerX, int centerZ) {
-        int viewDist = level.getServer() != null ? level.getServer().getPlayerList().getViewDistance() : 12;
-        int chunkRadius = Math.min(LOADED_SCAN_CHUNK_CAP, Math.max(12, viewDist + 2));
-        int centerCx = centerX >> 4;
-        int centerCz = centerZ >> 4;
-        ServerChunkCache chunkSource = level.getChunkSource();
-        Registry<Structure> structureRegistry = level.registryAccess().registryOrThrow(Registries.STRUCTURE);
-        Map<Byte, List<Candidate>> byKind = new HashMap<>();
-        Set<Long> loadedKeys = new HashSet<>();
-
-        for (int dx = -chunkRadius; dx <= chunkRadius; dx++) {
-            for (int dz = -chunkRadius; dz <= chunkRadius; dz++) {
-                int cx = centerCx + dx;
-                int cz = centerCz + dz;
-                LevelChunk chunk = chunkSource.getChunkNow(cx, cz);
-                if (chunk == null) continue;
-                loadedKeys.add(ChunkPos.asLong(cx, cz));
-
-                var starts = chunk.getAllStarts();
-                if (!starts.isEmpty()) {
-                    for (var entry : starts.entrySet()) {
-                        var start = entry.getValue();
-                        if (start == null || !start.isValid()) continue;
-                        ResourceLocation structId = structureRegistry.getKey(entry.getKey());
-                        byte kind = mapStructureIdToKind(structId);
-                        if (kind < 0) continue;
-                        BlockPos center = start.getBoundingBox().getCenter();
-                        byKind.computeIfAbsent(kind, k -> new ArrayList<>())
-                                .add(new Candidate(center.getX(), center.getZ(),
-                                        distSqr(center.getX(), center.getZ(), centerX, centerZ)));
-                    }
-                }
-                for (var be : chunk.getBlockEntities().values()) {
-                    if (be instanceof CampaignCommandBuoyBlockEntity) {
-                        BlockPos bp = be.getBlockPos();
-                        byKind.computeIfAbsent(SeaChartSyncPayload.KIND_CAMPAIGN_SITE, k -> new ArrayList<>())
-                                .add(new Candidate(bp.getX(), bp.getZ(),
-                                        distSqr(bp.getX(), bp.getZ(), centerX, centerZ)));
-                    } else if (be instanceof DecisiveCommandBeaconBlockEntity) {
-                        BlockPos bp = be.getBlockPos();
-                        byKind.computeIfAbsent(SeaChartSyncPayload.KIND_DECISIVE_MAIN_ISLAND, k -> new ArrayList<>())
-                                .add(new Candidate(bp.getX(), bp.getZ(),
-                                        distSqr(bp.getX(), bp.getZ(), centerX, centerZ)));
-                    }
-                }
+    private static IdentityHashMap<Structure, Byte> structureKindMap(Registry<Structure> registry) {
+        StructureKindCache cached = cachedStructureKinds;
+        if (cached != null && cached.registry() == registry) {
+            return cached.map();
+        }
+        IdentityHashMap<Structure, Byte> map = new IdentityHashMap<>(16);
+        for (var entry : registry.entrySet()) {
+            byte kind = mapStructureIdToKind(entry.getKey().location());
+            if (kind >= 0) {
+                map.put(entry.getValue(), kind);
             }
         }
-        return new LoadedStructureSnapshot(byKind, loadedKeys);
+        cachedStructureKinds = new StructureKindCache(registry, map);
+        return map;
+    }
+
+    private static void appendIndexedBlockEntityMarkers(
+            ServerChunkCache chunkSource, LongOpenHashSet loadedKeys, long[] positions,
+            int centerX, int centerZ, byte kind, Class<?> expectedType, Map<Byte, List<Candidate>> byKind) {
+        if (positions.length == 0) return;
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        for (long posLong : positions) {
+            int bx = BlockPos.getX(posLong);
+            int bz = BlockPos.getZ(posLong);
+            int cx = bx >> 4;
+            int cz = bz >> 4;
+            if (!loadedKeys.contains(ChunkPos.asLong(cx, cz))) continue;
+            LevelChunk chunk = chunkSource.getChunkNow(cx, cz);
+            if (chunk == null) continue;
+            cursor.set(bx, BlockPos.getY(posLong), bz);
+            if (expectedType.isInstance(chunk.getBlockEntity(cursor))) {
+                byKind.computeIfAbsent(kind, k -> new ArrayList<>())
+                        .add(new Candidate(bx, bz, distSqr(bx, bz, centerX, centerZ)));
+            }
+        }
     }
 
     private static byte mapStructureIdToKind(@Nullable ResourceLocation structId) {
@@ -571,31 +624,21 @@ public final class SeaChartScanner {
         };
     }
 
-    // 零区块加载扫描当前已加载区块内最近至多 limit 处己方活跃深海传送门 POI（同一门多格合并去重）。
+    // 零区块加载读取当前已加载区块内最近至多 limit 处己方活跃深海传送门（同一门多格合并去重）。
     private static List<SeaChartSyncPayload.MarkerEntry> captureLoadedPortalMarkers(
-            ServerLevel level, int centerX, int centerZ, int limit) {
-        int viewDist = level.getServer() != null ? level.getServer().getPlayerList().getViewDistance() : 12;
-        int chunkRadius = Math.min(LOADED_SCAN_CHUNK_CAP, Math.max(12, viewDist + 2));
-        int centerCx = centerX >> 4;
-        int centerCz = centerZ >> 4;
-        PoiManager poiManager = level.getPoiManager();
-        ServerChunkCache chunkSource = level.getChunkSource();
+            ServerLevel level, LongOpenHashSet loadedKeys, long[] portalPositions, int centerX, int centerZ, int limit) {
+        if (portalPositions.length == 0) return List.of();
         List<Candidate> found = new ArrayList<>();
-        for (int dx = -chunkRadius; dx <= chunkRadius; dx++) {
-            for (int dz = -chunkRadius; dz <= chunkRadius; dz++) {
-                int cx = centerCx + dx;
-                int cz = centerCz + dz;
-                if (chunkSource.getChunkNow(cx, cz) == null) continue;
-                poiManager.getInChunk(
-                                h -> h.is(ModPoiTypes.ABYSSAL_PORTAL),
-                                new ChunkPos(cx, cz),
-                                PoiManager.Occupancy.ANY)
-                        .map(PoiRecord::getPos)
-                        .forEach(p -> {
-                            if (level.getBlockState(p).is(ModBlocks.ABYSSAL_PORTAL.get())) {
-                                found.add(new Candidate(p.getX(), p.getZ(), distSqr(p.getX(), p.getZ(), centerX, centerZ)));
-                            }
-                        });
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        for (long posLong : portalPositions) {
+            int px = BlockPos.getX(posLong);
+            int pz = BlockPos.getZ(posLong);
+            if (!loadedKeys.contains(ChunkPos.asLong(px >> 4, pz >> 4))) continue;
+            cursor.set(px, BlockPos.getY(posLong), pz);
+            if (level.getBlockState(cursor).is(ModBlocks.ABYSSAL_PORTAL.get())) {
+                found.add(new Candidate(px, pz, distSqr(px, pz, centerX, centerZ)));
+            } else {
+                LoadedSeaMarkerIndex.unregisterPortal(level, cursor);
             }
         }
         if (found.isEmpty()) return List.of();
@@ -607,49 +650,10 @@ public final class SeaChartScanner {
         return List.copyOf(out);
     }
 
-    @Nullable
-    private static byte[] snapshotLoadedCells(ServerLevel level, int playerX, int playerZ,
-                                              int seaLevel, int deepOceanMinDepth,
-                                              int stepBlocks, int cellOriginX, int cellOriginZ) {
+    private static byte[] classifyLoadedChunkGrid(
+            LevelChunk[] chunkGrid, int minCx, int maxCx, int minCz, int maxCz, int spanX, int spanZ,
+            int seaLevel, int deepOceanMinDepth, int stepBlocks, int halfStep, int firstWx, int firstWz) {
         int n = SeaChartSyncPayload.GRID_SIZE;
-        int halfStep = stepBlocks >> 1;
-        int firstWx = cellOriginX * stepBlocks + halfStep;
-        int firstWz = cellOriginZ * stepBlocks + halfStep;
-        int lastWx = (cellOriginX + n - 1) * stepBlocks + halfStep;
-        int lastWz = (cellOriginZ + n - 1) * stepBlocks + halfStep;
-
-        int viewDist = level.getServer() != null ? level.getServer().getPlayerList().getViewDistance() : 12;
-        int loadedRadius = Math.min(LOADED_SCAN_CHUNK_CAP, Math.max(12, viewDist + 2));
-        int playerChunkX = playerX >> 4;
-        int playerChunkZ = playerZ >> 4;
-
-        int minCx = Math.max(firstWx >> 4, playerChunkX - loadedRadius);
-        int maxCx = Math.min((lastWx + halfStep) >> 4, playerChunkX + loadedRadius);
-        int minCz = Math.max(firstWz >> 4, playerChunkZ - loadedRadius);
-        int maxCz = Math.min((lastWz + halfStep) >> 4, playerChunkZ + loadedRadius);
-        if (minCx > maxCx || minCz > maxCz) {
-            return null;
-        }
-
-        int spanX = maxCx - minCx + 1;
-        int spanZ = maxCz - minCz + 1;
-        ServerChunkCache chunkSource = level.getChunkSource();
-        LevelChunk[] chunkGrid = new LevelChunk[spanX * spanZ];
-        int loadedCount = 0;
-        for (int cz = minCz; cz <= maxCz; cz++) {
-            int row = (cz - minCz) * spanX;
-            for (int cx = minCx; cx <= maxCx; cx++) {
-                LevelChunk chunk = chunkSource.getChunkNow(cx, cz);
-                if (chunk != null) {
-                    chunkGrid[row + (cx - minCx)] = chunk;
-                    loadedCount++;
-                }
-            }
-        }
-        if (loadedCount == 0) {
-            return null;
-        }
-
         byte[] loadedCells = new byte[n * n];
         Arrays.fill(loadedCells, CELL_UNLOADED);
         int minWorldX = minCx << 4;

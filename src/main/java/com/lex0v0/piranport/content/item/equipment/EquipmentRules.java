@@ -5,14 +5,19 @@ import com.lex0v0.piranport.Config;
 import com.lex0v0.piranport.domain.equipment.EquipmentCategory;
 import com.lex0v0.piranport.domain.equipment.EquipmentDefinition;
 import com.lex0v0.piranport.domain.equipment.EquipmentDefinitions;
+import com.lex0v0.piranport.content.item.DynamicFluidItemHandler;
 import com.lex0v0.piranport.content.item.EquipmentItem;
 import com.lex0v0.piranport.registry.ModDataComponents;
+import com.lex0v0.piranport.registry.ModFluids;
 import com.lex0v0.piranport.registry.ModItemTags;
 import com.lex0v0.piranport.registry.ModItems;
 import java.util.Optional;
+import java.util.function.BiPredicate;
+import java.util.function.Predicate;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.fluids.FluidStack;
 
 // 创建与纯查询不随机补身份，耗损只修改调用方持有的单件物品。
 public final class EquipmentRules {
@@ -48,7 +53,16 @@ public final class EquipmentRules {
                 || (stack.getItem() instanceof EquipmentItem item && item.category().group() == EquipmentCategory.Group.AIRCRAFT);
     }
     public static int fuelCapacity(ItemStack stack) { return definition(stack).map(EquipmentDefinition::fuelCapacity).orElse(0); }
-    public static AircraftFluidHandler fuel(ItemStack stack) { return new AircraftFluidHandler(stack); }
+    private static final Predicate<ItemStack> AIRCRAFT_READABLE =
+            s -> s.getItem() instanceof EquipmentItem item && item.category().group() == EquipmentCategory.Group.AIRCRAFT;
+    private static final BiPredicate<ItemStack, FluidStack> AIRCRAFT_FILLABLE =
+            (s, f) -> definition(s).filter(v -> v.category().group() == EquipmentCategory.Group.AIRCRAFT).isPresent()
+                    && f.is(ModFluids.FUEL_OIL.get());
+
+    public static DynamicFluidItemHandler fuel(ItemStack stack) {
+        return new DynamicFluidItemHandler(stack, ModLog.Event.AIRCRAFT_FILL, ModLog.Event.AIRCRAFT_DRAIN,
+                EquipmentRules::fuelCapacity, AIRCRAFT_READABLE, AIRCRAFT_FILLABLE);
+    }
     public static void damage(ItemStack stack, int amount) {
         if (amount <= 0 || definition(stack).isEmpty() || !stack.isDamageableItem()) return;
         var model = definition(stack).orElseThrow().id();

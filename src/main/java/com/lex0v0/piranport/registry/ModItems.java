@@ -10,12 +10,16 @@ import com.lex0v0.piranport.content.item.BlueprintItem;
 import com.lex0v0.piranport.content.item.blueprint.BlueprintFamily;
 import com.lex0v0.piranport.content.item.RiggingCoreItem;
 import com.lex0v0.piranport.content.item.AmmunitionItem;
-import com.lex0v0.piranport.content.item.AbyssalResonanceCoreItem;
-import com.lex0v0.piranport.content.item.NavalTargetBuoyItem;
 import com.lex0v0.piranport.content.item.NavalTrophyItem;
 import com.lex0v0.piranport.content.item.SeaChartLocatorItem;
+import com.lex0v0.piranport.content.item.TooltipItem;
+import com.lex0v0.piranport.content.item.WaterSurfaceBlockItem;
+import com.lex0v0.piranport.content.item.harbor.StorageTooltipBlockItem;
 import com.lex0v0.piranport.domain.ammunition.AmmunitionType;
+import com.lex0v0.piranport.domain.npc.NpcCatalog;
 
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.food.FoodProperties;
@@ -33,10 +37,14 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 // 集中注册食物、矿物、流体容器、蓝图及舰装核心。
 public final class ModItems {
     public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(PiranPort.MODID);
-    public static final DeferredItem<BlockItem> AMMUNITION_FACTORY = ITEMS.register("ammunition_factory", () -> new BlockItem(ModBlocks.AMMUNITION_FACTORY.get(), new Item.Properties().stacksTo(1)));
+    public static final DeferredItem<BlockItem> AMMUNITION_FACTORY = ITEMS.register("ammunition_factory", () -> nonNestableBlockItem(ModBlocks.AMMUNITION_FACTORY.get()));
     public static final DeferredItem<Item> COPPER_NUGGET = ITEMS.register("copper_nugget", () -> new Item(new Item.Properties()));
-    public static final DeferredItem<BlockItem> DEVELOPMENT_FACTORY = ITEMS.register("development_factory", () -> new BlockItem(ModBlocks.DEVELOPMENT_FACTORY.get(), new Item.Properties().stacksTo(1)));
-    public static final DeferredItem<BlockItem> SHIPYARD = ITEMS.register("shipyard", () -> new BlockItem(ModBlocks.SHIPYARD.get(), new Item.Properties().stacksTo(1)));
+    public static final DeferredItem<BlockItem> DEVELOPMENT_FACTORY = ITEMS.register("development_factory", () -> nonNestableBlockItem(ModBlocks.DEVELOPMENT_FACTORY.get()));
+    public static final DeferredItem<BlockItem> SHIPYARD = ITEMS.register("shipyard", () -> nonNestableBlockItem(ModBlocks.SHIPYARD.get()));
+
+    private static BlockItem nonNestableBlockItem(net.minecraft.world.level.block.Block block) {
+        return StorageTooltipBlockItem.nonNestable(block, new Item.Properties().stacksTo(1));
+    }
     public static final DeferredItem<AmmunitionItem> HIGH_EXPLOSIVE_SHELL = registerAmmunition(AmmunitionType.HIGH_EXPLOSIVE_SHELL);
     public static final DeferredItem<AmmunitionItem> ARMOR_PIERCING_SHELL = registerAmmunition(AmmunitionType.ARMOR_PIERCING_SHELL);
     public static final DeferredItem<AmmunitionItem> ANTI_AIRCRAFT_SHELL = registerAmmunition(AmmunitionType.ANTI_AIRCRAFT_SHELL);
@@ -281,8 +289,9 @@ public final class ModItems {
     public static final DeferredItem<EquipmentItem> SECONDARY_GUN = ITEMS.register("secondary_gun", () -> new EquipmentItem(EquipmentCategory.SECONDARY_GUN, new Item.Properties()));
 
     // 2.2.5 深海测试标靶与原型深海舰（演习靶场信标方块物品）
-    public static final DeferredItem<NavalTargetBuoyItem> NAVAL_TARGET_BUOY = ITEMS.register("naval_target_buoy",
-            () -> new NavalTargetBuoyItem(ModBlocks.TARGET_BEACON.get(), new Item.Properties().stacksTo(16)));
+    public static final DeferredItem<WaterSurfaceBlockItem> NAVAL_TARGET_BUOY = ITEMS.register("naval_target_buoy",
+            () -> new WaterSurfaceBlockItem(ModBlocks.TARGET_BEACON.get(), new Item.Properties().stacksTo(16),
+                    "tooltip.piranport.naval_target_buoy.use", "tooltip.piranport.naval_target_buoy.controls"));
     public static final DeferredItem<DeferredSpawnEggItem> ABYSSAL_CRUISER_SPAWN_EGG = ITEMS.register("abyssal_cruiser_spawn_egg",
             () -> new DeferredSpawnEggItem(ModEntityTypes.ABYSSAL_CRUISER, 0x1F2430, 0xC82838, new Item.Properties()));
     public static final DeferredItem<DeferredSpawnEggItem> ABYSSAL_LIGHT_CARRIER_SPAWN_EGG = ITEMS.register("abyssal_light_carrier_spawn_egg",
@@ -325,21 +334,18 @@ public final class ModItems {
             ITEMS.registerSimpleBlockItem(ModBlocks.RUNWAY_MARKING_DECK);
     public static final DeferredItem<BlockItem> ABYSSAL_WARNING_LAMP_ITEM =
             ITEMS.registerSimpleBlockItem(ModBlocks.ABYSSAL_WARNING_LAMP);
-    public static final DeferredItem<AbyssalResonanceCoreItem> ABYSSAL_RESONANCE_CORE = ITEMS.register("abyssal_resonance_core",
-            () -> new AbyssalResonanceCoreItem(new Item.Properties().stacksTo(16)));
+    public static final DeferredItem<TooltipItem> ABYSSAL_RESONANCE_CORE = ITEMS.register("abyssal_resonance_core",
+            () -> new TooltipItem(new Item.Properties().stacksTo(16), "tooltip.piranport.abyssal_resonance_core", ChatFormatting.AQUA));
     public static final DeferredItem<DeferredSpawnEggItem> ABYSSAL_BATTLECRUISER_SPAWN_EGG = ITEMS.register("abyssal_battlecruiser_spawn_egg",
             () -> new DeferredSpawnEggItem(ModEntityTypes.ABYSSAL_BATTLECRUISER, 0x1A1E2B, 0xD92B4B, new Item.Properties()));
 
     // 4.2.4 深海基地高阶产物、调谐密钥与主力编制/要塞炮台刷怪蛋（0.3.3）
-    public static final DeferredItem<com.lex0v0.piranport.content.item.ChaoticWillShardItem> CHAOTIC_WILL_SHARD =
-            ITEMS.register("chaotic_will_shard",
-                    () -> new com.lex0v0.piranport.content.item.ChaoticWillShardItem(new Item.Properties().stacksTo(16)));
-    public static final DeferredItem<com.lex0v0.piranport.content.item.AbyssalTuningKeyItem> ABYSSAL_TUNING_KEY =
-            ITEMS.register("abyssal_tuning_key",
-                    () -> new com.lex0v0.piranport.content.item.AbyssalTuningKeyItem(new Item.Properties().stacksTo(1)));
-    public static final DeferredItem<com.lex0v0.piranport.content.item.AbyssalCombatArchiveItem> ABYSSAL_COMBAT_ARCHIVE =
-            ITEMS.register("abyssal_combat_archive",
-                    () -> new com.lex0v0.piranport.content.item.AbyssalCombatArchiveItem(new Item.Properties().stacksTo(16)));
+    public static final DeferredItem<TooltipItem> CHAOTIC_WILL_SHARD = ITEMS.register("chaotic_will_shard",
+            () -> new TooltipItem(new Item.Properties().stacksTo(16), "tooltip.piranport.chaotic_will_shard", ChatFormatting.LIGHT_PURPLE));
+    public static final DeferredItem<TooltipItem> ABYSSAL_TUNING_KEY = ITEMS.register("abyssal_tuning_key",
+            () -> new TooltipItem(new Item.Properties().stacksTo(1), "tooltip.piranport.abyssal_tuning_key", ChatFormatting.GOLD));
+    public static final DeferredItem<TooltipItem> ABYSSAL_COMBAT_ARCHIVE = ITEMS.register("abyssal_combat_archive",
+            () -> new TooltipItem(new Item.Properties().stacksTo(16), "tooltip.piranport.abyssal_combat_archive", ChatFormatting.AQUA));
     public static final DeferredItem<DeferredSpawnEggItem> ABYSSAL_SUBMARINE_SPAWN_EGG = ITEMS.register("abyssal_submarine_spawn_egg",
             () -> new DeferredSpawnEggItem(ModEntityTypes.ABYSSAL_SUBMARINE, 0x142A36, 0x3CE0E6, new Item.Properties()));
     public static final DeferredItem<DeferredSpawnEggItem> ABYSSAL_BATTLESHIP_SPAWN_EGG = ITEMS.register("abyssal_battleship_spawn_egg",
@@ -410,78 +416,63 @@ public final class ModItems {
                     () -> new com.lex0v0.piranport.content.item.AdmiraltyTerminalItem(new Item.Properties().stacksTo(1)));
     public static final DeferredItem<BlockItem> HARBOR_SHOP_ITEM =
             ITEMS.registerSimpleBlockItem(ModBlocks.HARBOR_SHOP);
-    public static final DeferredItem<BlockItem> HARBOR_CANTEEN_ITEM =
-            ITEMS.register("harbor_canteen",
-                    () -> new com.lex0v0.piranport.content.item.harbor.HarborCanteenBlockItem(
-                            ModBlocks.HARBOR_CANTEEN.get(), new Item.Properties()));
+    public static final DeferredItem<BlockItem> HARBOR_CANTEEN_ITEM = ITEMS.register("harbor_canteen",
+            () -> StorageTooltipBlockItem.component(ModBlocks.HARBOR_CANTEEN.get(), new Item.Properties(), true,
+                    ModDataComponents.CANTEEN_STORAGE, s -> {
+                        Component cuisine = NpcCatalog.canteenCuisine(s.activeCuisineId())
+                                .map(c -> (Component) Component.translatable(c.titleKey()))
+                                .orElse(Component.literal(s.activeCuisineId()));
+                        return Component.translatable("tooltip.piranport.canteen.storage", cuisine, s.supplyPoints())
+                                .withStyle(ChatFormatting.GOLD);
+                    }));
 
     // 4.1.2 舾装图纸与夕张工程局工作台物品（0.3.6）
-    public static final DeferredItem<com.lex0v0.piranport.content.item.OutfittingBlueprintItem> OUTFITTING_BLUEPRINT =
-            ITEMS.register("outfitting_blueprint",
-                    () -> new com.lex0v0.piranport.content.item.OutfittingBlueprintItem(new Item.Properties().stacksTo(64)));
+    public static final DeferredItem<TooltipItem> OUTFITTING_BLUEPRINT = ITEMS.register("outfitting_blueprint",
+            () -> new TooltipItem(new Item.Properties().stacksTo(64),
+                    new TooltipItem.Line("tooltip.piranport.outfitting_blueprint.line1", ChatFormatting.AQUA),
+                    new TooltipItem.Line("tooltip.piranport.outfitting_blueprint.line2", ChatFormatting.GRAY)));
     public static final DeferredItem<BlockItem> ENGINEERING_BUREAU_ITEM =
             ITEMS.registerSimpleBlockItem(ModBlocks.ENGINEERING_BUREAU);
     public static final DeferredItem<BlockItem> HARBOR_ACADEMY_ITEM =
             ITEMS.registerSimpleBlockItem(ModBlocks.HARBOR_ACADEMY);
 
     // 3.3 远征与无线物流方块物品（0.4.7）
-    public static final DeferredItem<BlockItem> OIL_REFINERY_ITEM =
-            ITEMS.register("oil_refinery",
-                    () -> new com.lex0v0.piranport.content.item.harbor.OilRefineryBlockItem(
-                            ModBlocks.OIL_REFINERY.get(), new Item.Properties().stacksTo(1)));
-    public static final DeferredItem<BlockItem> EXPEDITION_DESK_ITEM =
-            ITEMS.register("expedition_desk",
-                    () -> new com.lex0v0.piranport.content.item.harbor.ExpeditionDeskBlockItem(
-                            ModBlocks.EXPEDITION_DESK.get(), new Item.Properties().stacksTo(1)));
-    public static final DeferredItem<BlockItem> PORT_REFINERY_ITEM =
-            ITEMS.register("port_refinery",
-                    () -> new com.lex0v0.piranport.content.item.harbor.PortRefineryBlockItem(
-                            ModBlocks.PORT_REFINERY.get(), new Item.Properties().stacksTo(1)));
+    public static final DeferredItem<BlockItem> OIL_REFINERY_ITEM = ITEMS.register("oil_refinery",
+            () -> StorageTooltipBlockItem.customData(ModBlocks.OIL_REFINERY.get(), new Item.Properties().stacksTo(1), true,
+                    ModDataComponents.OIL_REFINERY_STORAGE, cd -> {
+                        var tag = cd.copyTag();
+                        return Component.translatable("tooltip.piranport.oil_refinery.storage",
+                                tag.getInt("CrudeMb"), tag.getInt("FuelMb")).withStyle(ChatFormatting.AQUA);
+                    }));
+    public static final DeferredItem<BlockItem> EXPEDITION_DESK_ITEM = ITEMS.register("expedition_desk",
+            () -> StorageTooltipBlockItem.customData(ModBlocks.EXPEDITION_DESK.get(), new Item.Properties().stacksTo(1), false,
+                    ModDataComponents.EXPEDITION_DESK_STORAGE, cd ->
+                            Component.translatable("tooltip.piranport.expedition_desk.storage").withStyle(ChatFormatting.AQUA)));
+    public static final DeferredItem<BlockItem> PORT_REFINERY_ITEM = ITEMS.register("port_refinery",
+            () -> StorageTooltipBlockItem.customData(ModBlocks.PORT_REFINERY.get(), new Item.Properties().stacksTo(1), false,
+                    ModDataComponents.PORT_REFINERY_STORAGE, cd ->
+                            Component.translatable("tooltip.piranport.port_refinery.storage",
+                                    cd.copyTag().getInt("FuelMb")).withStyle(ChatFormatting.AQUA)));
     public static final DeferredItem<com.lex0v0.piranport.content.item.harbor.SalvageCrateItem> SALVAGE_CRATE =
             ITEMS.register("salvage_crate",
                     () -> new com.lex0v0.piranport.content.item.harbor.SalvageCrateItem(new Item.Properties().stacksTo(64)));
 
     // 4.3.1 双维陆海两栖归航浮标物品（0.4.0）
-    public static final DeferredItem<com.lex0v0.piranport.content.item.HomingBuoyBlockItem> HOMING_BUOY_ITEM =
-            ITEMS.register("homing_buoy",
-                    () -> new com.lex0v0.piranport.content.item.HomingBuoyBlockItem(
-                            ModBlocks.HOMING_BUOY.get(), new Item.Properties().stacksTo(16)));
+    public static final DeferredItem<WaterSurfaceBlockItem> HOMING_BUOY_ITEM = ITEMS.register("homing_buoy",
+            () -> new WaterSurfaceBlockItem(ModBlocks.HOMING_BUOY.get(), new Item.Properties().stacksTo(16),
+                    "tooltip.piranport.homing_buoy.use", "tooltip.piranport.homing_buoy.charge"));
 
     // 4.4 双维度海域战役战备券、跨维中继核心与指挥浮标方块物品
     public static final DeferredItem<Item> REQUISITION_TICKET = ITEMS.register("requisition_ticket",
-            () -> new Item(new Item.Properties().stacksTo(64)) {
-                @Override
-                public void appendHoverText(ItemStack stack, TooltipContext context,
-                                            java.util.List<net.minecraft.network.chat.Component> tooltipComponents,
-                                            net.minecraft.world.item.TooltipFlag tooltipFlag) {
-                    tooltipComponents.add(net.minecraft.network.chat.Component.translatable("tooltip.piranport.requisition_ticket")
-                            .withStyle(net.minecraft.ChatFormatting.GOLD));
-                }
-            });
+            () -> new TooltipItem(new Item.Properties().stacksTo(64), "tooltip.piranport.requisition_ticket", ChatFormatting.GOLD));
     public static final DeferredItem<Item> DIMENSIONAL_RELAY_CORE = ITEMS.register("dimensional_relay_core",
-            () -> new Item(new Item.Properties().stacksTo(16)) {
-                @Override
-                public void appendHoverText(ItemStack stack, TooltipContext context,
-                                            java.util.List<net.minecraft.network.chat.Component> tooltipComponents,
-                                            net.minecraft.world.item.TooltipFlag tooltipFlag) {
-                    tooltipComponents.add(net.minecraft.network.chat.Component.translatable("tooltip.piranport.dimensional_relay_core")
-                            .withStyle(net.minecraft.ChatFormatting.AQUA));
-                }
-            });
+            () -> new TooltipItem(new Item.Properties().stacksTo(16), "tooltip.piranport.dimensional_relay_core", ChatFormatting.AQUA));
     public static final DeferredItem<BlockItem> CAMPAIGN_COMMAND_BUOY_ITEM = ITEMS.register("campaign_command_buoy",
             () -> new BlockItem(ModBlocks.CAMPAIGN_COMMAND_BUOY.get(), new Item.Properties().stacksTo(16)));
 
     // 4.3.3 深海决战功勋货币与决战主岛中枢信标方块物品
     public static final DeferredItem<Item> MERIT_MEDAL = ITEMS.register("merit_medal",
-            () -> new Item(new Item.Properties().stacksTo(64)) {
-                @Override
-                public void appendHoverText(ItemStack stack, TooltipContext context,
-                                            java.util.List<net.minecraft.network.chat.Component> tooltipComponents,
-                                            net.minecraft.world.item.TooltipFlag tooltipFlag) {
-                    tooltipComponents.add(net.minecraft.network.chat.Component.translatable("tooltip.piranport.merit_medal")
-                            .withStyle(net.minecraft.ChatFormatting.GOLD));
-                }
-            });
+            () -> new TooltipItem(new Item.Properties().stacksTo(64), "tooltip.piranport.merit_medal", ChatFormatting.GOLD));
     public static final DeferredItem<BlockItem> DECISIVE_COMMAND_BEACON_ITEM = ITEMS.register("decisive_command_beacon",
             () -> new BlockItem(ModBlocks.DECISIVE_COMMAND_BEACON.get(), new Item.Properties().stacksTo(16)));
 

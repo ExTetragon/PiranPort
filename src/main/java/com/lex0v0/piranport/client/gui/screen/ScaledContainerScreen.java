@@ -53,6 +53,26 @@ public abstract class ScaledContainerScreen<T extends AbstractContainerMenu> ext
         try { return super.mouseScrolled(x, y, horizontal, vertical); } finally { scaledCallDepth--; }
     }
 
+    protected final void renderScaledInside(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        rawMouseX = mouseX;
+        rawMouseY = mouseY;
+        int smx = (int) (mouseX / screenScale);
+        int smy = (int) (mouseY / screenScale);
+        if (screenScale < 1.0F) {
+            g.pose().pushPose();
+            try {
+                g.pose().scale(screenScale, screenScale, 1.0F);
+                superRenderScaled(g, smx, smy, partialTick);
+                renderTooltip(g, smx, smy);
+            } finally {
+                g.pose().popPose();
+            }
+        } else {
+            super.render(g, mouseX, mouseY, partialTick);
+            renderTooltip(g, mouseX, mouseY);
+        }
+    }
+
     protected boolean blocksExternalHover() { return false; }
 
     @Override

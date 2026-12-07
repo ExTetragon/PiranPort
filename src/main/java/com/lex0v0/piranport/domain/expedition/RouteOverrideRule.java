@@ -7,6 +7,10 @@ import org.jetbrains.annotations.Nullable;
 
 // 依序选择首条命中的物品或标签覆盖规则。
 public record RouteOverrideRule(boolean isTag, @Nullable ResourceLocation targetId, int nodeId) {
+    public RouteOverrideRule {
+        nodeId = Math.max(0, nodeId);
+    }
+
     public boolean isActive() {
         return nodeId > 0 && targetId != null;
     }

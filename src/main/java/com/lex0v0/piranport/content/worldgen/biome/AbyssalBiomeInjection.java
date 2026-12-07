@@ -37,6 +37,31 @@ public final class AbyssalBiomeInjection {
 
     private static volatile @Nullable Holder<Biome> activeHolder;
     private static volatile long activeSeedSalt = 0x5EED_AB75_A10BL;
+    // 16×16 直接映射 2D quart 缓存（覆盖 4×4 连续区块零哈希冲突，消除同一 (qx,qz) 在 96 层 quartY 上的重复计算）。
+    private static final ThreadLocal<Quart2DCache> QUART_CACHE = ThreadLocal.withInitial(Quart2DCache::new);
+
+    private static final class Quart2DCache {
+        long seedSalt;
+        final long[] keys = new long[256];
+        final byte[] vals = new byte[256]; // 0=empty, 1=false, 2=true
+
+        boolean getOrCompute(int quartX, int quartZ, long salt) {
+            if (this.seedSalt != salt) {
+                this.seedSalt = salt;
+                java.util.Arrays.fill(this.vals, (byte) 0);
+            }
+            int slot = ((quartX & 15) << 4) | (quartZ & 15);
+            long key = ((long) quartX << 32) | (quartZ & 0xFFFFFFFFL);
+            byte cached = this.vals[slot];
+            if (cached != 0 && this.keys[slot] == key) {
+                return cached == 2;
+            }
+            boolean hit = isAbyssalRegion(quartX, quartZ, salt);
+            this.keys[slot] = key;
+            this.vals[slot] = hit ? (byte) 2 : (byte) 1;
+            return hit;
+        }
+    }
 
     private AbyssalBiomeInjection() {}
 
@@ -67,9 +92,9 @@ public final class AbyssalBiomeInjection {
         return activeHolder != null && shouldInjectAtQuartUnchecked(quartX, quartZ);
     }
 
-    // 调用方已持有非空 activeHolder 时直接采样，避免热路径二次读取 volatile。
+    // 调用方已持有非空 activeHolder 时直接采样，经 ThreadLocal 2D 缓存复用 96 层 quartY 结果。
     public static boolean shouldInjectAtQuartUnchecked(int quartX, int quartZ) {
-        return sampleRegionNoise(quartX, quartZ, activeSeedSalt) >= REGION_THRESHOLD;
+        return QUART_CACHE.get().getOrCompute(quartX, quartZ, activeSeedSalt);
     }
 
     // 纯数学 2D 蜂窝大海域盆地 + 域扭曲场：保证任意激活盆地均达到数百格连片尺度（不产生 10–25 格碎斑），同时保持 O(1) 无堆分配采样与完全确定性。
@@ -128,8 +153,37 @@ public final class AbyssalBiomeInjection {
         return Mth.lerp(tz, x0, x1);
     }
 
+    // REGION_THRESHOLD=0.50F 时 score=1-0.5*normDist >= 0.50F 等价于 ddx²+ddz² <= radius²，省去 Math.sqrt 并命中即早退。
     public static boolean isAbyssalRegion(int quartX, int quartZ, long seedSalt) {
-        return sampleRegionNoise(quartX, quartZ, seedSalt) >= REGION_THRESHOLD;
+        float wx = quartX + (sampleSmoothValueNoise(quartX, quartZ, WARP_SCALE, seedSalt ^ SALT_WARP_X) - 0.5F)
+                * 2.0F * WARP_AMPLITUDE;
+        float wz = quartZ + (sampleSmoothValueNoise(quartX, quartZ, WARP_SCALE, seedSalt ^ SALT_WARP_Z) - 0.5F)
+                * 2.0F * WARP_AMPLITUDE;
+
+        float gx = wx / CELL_QUARTS;
+        float gz = wz / CELL_QUARTS;
+        int cx = Mth.floor(gx);
+        int cz = Mth.floor(gz);
+
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                int nx = cx + dx;
+                int nz = cz + dz;
+                if (hash2d(nx, nz, seedSalt) >= ACTIVE_CELL_CHANCE) {
+                    continue;
+                }
+                float ox = 0.22F + hash2d(nx, nz, seedSalt ^ SALT_OFFSET_X) * 0.56F;
+                float oz = 0.22F + hash2d(nx, nz, seedSalt ^ SALT_OFFSET_Z) * 0.56F;
+                float radius = MIN_BASIN_RADIUS
+                        + hash2d(nx, nz, seedSalt ^ SALT_RADIUS) * (MAX_BASIN_RADIUS - MIN_BASIN_RADIUS);
+                float ddx = gx - (nx + ox);
+                float ddz = gz - (nz + oz);
+                if (ddx * ddx + ddz * ddz <= radius * radius) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private static float smoothstep(float t) {

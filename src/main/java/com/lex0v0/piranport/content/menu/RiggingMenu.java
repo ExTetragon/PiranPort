@@ -445,9 +445,7 @@ public final class RiggingMenu extends AbstractContainerMenu {
             remaining.shrink(1);
             setCarried(remaining);
             ItemStack converted = result.getResult().copy();
-            if (!converted.isEmpty() && !player.getInventory().add(converted)) {
-                player.drop(converted, false);
-            }
+            com.lex0v0.piranport.util.InventoryUtil.giveOrDrop(player, converted);
         }
         PlayerRiggingRules.notifyAfterFuelChange(player);
         player.level().playSound(null, player.blockPosition(),

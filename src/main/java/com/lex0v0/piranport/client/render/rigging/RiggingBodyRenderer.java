@@ -1,5 +1,6 @@
 package com.lex0v0.piranport.client.render.rigging;
 
+import com.lex0v0.piranport.client.render.geo.GeoCacheGuard;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import java.util.HashMap;
@@ -25,8 +26,7 @@ public final class RiggingBodyRenderer {
     // 绘制入口在客户端渲染线程；世界缓存不延长玩家实体的寿命。
     private final Map<Object, CachedAnimatable> worldAnimatables = new WeakHashMap<>();
     private final Map<ResourceLocation, CachedAnimatable> previewAnimatables = new HashMap<>();
-    private Map<?, ?> bakedModels;
-    private Map<?, ?> bakedAnimations;
+    private final GeoCacheGuard cacheGuard = new GeoCacheGuard();
 
     RiggingBodyRenderer() {}
 
@@ -87,15 +87,12 @@ public final class RiggingBodyRenderer {
 
     // GeckoLib 重载会替换两张烘焙表；即使资源 ID 没变，也不能沿用旧关键帧和骨骼。
     void refreshBakedResources(Map<?, ?> models, Map<?, ?> animations) {
-        if (models == bakedModels && animations == bakedAnimations) return;
-        if (bakedModels != null) {
+        cacheGuard.refreshOnReload(models, animations, () -> {
             worldAnimatables.clear();
             previewAnimatables.clear();
             worldRenderer = new RiggingGeoRenderer();
             previewRenderer = new RiggingGeoRenderer();
-        }
-        bakedModels = models;
-        bakedAnimations = animations;
+        });
     }
 
     // 跨舰换核时若 geoModel 或 animation 发生变化，立即新建 RiggingGeoAnimatable 替换缓存，消除动画控制器过渡残留。

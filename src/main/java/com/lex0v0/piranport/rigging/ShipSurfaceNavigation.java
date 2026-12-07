@@ -212,21 +212,19 @@ public final class ShipSurfaceNavigation {
         int by = Mth.floor(eyeY);
         int bz = Mth.floor(player.getZ());
         if (!level.hasChunk(bx >> 4, bz >> 4)) return Double.NaN;
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos(bx, by, bz);
+        FluidState fluid = level.getFluidState(cursor);
+        if (!fluid.is(FluidTags.WATER)) return Double.NaN;
         for (int dy = 0; dy <= 16; dy++) {
-            BlockPos check = new BlockPos(bx, by + dy, bz);
-            FluidState fluid = level.getFluidState(check);
-            if (!fluid.is(FluidTags.WATER)) {
-                if (dy == 0) return Double.NaN;
-                BlockPos top = check.below();
-                FluidState topFluid = level.getFluidState(top);
-                double surfaceY = top.getY() + topFluid.getHeight(level, top);
-                return Math.max(0.0, surfaceY - eyeY);
-            }
-            FluidState above = level.getFluidState(check.above());
+            int y = by + dy;
+            cursor.set(bx, y + 1, bz);
+            FluidState above = level.getFluidState(cursor);
             if (!above.is(FluidTags.WATER)) {
-                double surfaceY = check.getY() + fluid.getHeight(level, check);
+                cursor.set(bx, y, bz);
+                double surfaceY = y + fluid.getHeight(level, cursor);
                 return Math.max(0.0, surfaceY - eyeY);
             }
+            fluid = above;
         }
         // 水柱超过 16 格深，必然满足 >= 2 格潜深门槛。
         return 16.0;

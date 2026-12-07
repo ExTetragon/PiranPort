@@ -1,5 +1,6 @@
 package com.lex0v0.piranport.client.render.rigging;
 
+import com.lex0v0.piranport.client.render.geo.SimpleGeoModel;
 import com.lex0v0.piranport.domain.equipment.EquipmentCategory;
 import com.lex0v0.piranport.domain.equipment.EquipmentDefinitions;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -15,14 +16,13 @@ import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
-import software.bernie.geckolib.cache.object.BakedGeoModel;
+import software.bernie.geckolib.animation.AnimationState;
 import software.bernie.geckolib.cache.object.GeoBone;
-import software.bernie.geckolib.renderer.GeoObjectRenderer;
 import software.bernie.geckolib.util.Color;
 import software.bernie.geckolib.util.RenderUtil;
 
 // 舰装主体 GeckoLib 渲染器 + 策略化武器挂接：支持零污染局部隐骨留子骨，先提交骨架顶点再统一绘制武器杜绝缓冲切换冲突。
-public final class RiggingGeoRenderer extends GeoObjectRenderer<RiggingGeoAnimatable> {
+public final class RiggingGeoRenderer extends SimpleGeoModel.OriginRenderer<RiggingGeoAnimatable> {
     private final List<RiggingWeaponRenderer> weaponRenderers;
     private @Nullable RenderPassParams activePass;
 
@@ -31,7 +31,15 @@ public final class RiggingGeoRenderer extends GeoObjectRenderer<RiggingGeoAnimat
     }
 
     public RiggingGeoRenderer(List<RiggingWeaponRenderer> weaponRenderers) {
-        super(new RiggingGeoModel());
+        super(new SimpleGeoModel<>() {
+            private long renderSequence;
+            @Override
+            public void handleAnimations(RiggingGeoAnimatable animatable, long instanceId,
+                                         AnimationState<RiggingGeoAnimatable> state, float partialTick) {
+                // 两个渲染通道共享烘焙骨骼；每次重绘重放姿态，动画管理器仍由实例独占。
+                super.handleAnimations(animatable, ++renderSequence, state, partialTick);
+            }
+        });
         this.weaponRenderers = List.copyOf(weaponRenderers);
     }
 
@@ -60,22 +68,6 @@ public final class RiggingGeoRenderer extends GeoObjectRenderer<RiggingGeoAnimat
         } finally {
             this.activePass = previous;
         }
-    }
-
-    @Override
-    public void preRender(PoseStack poseStack,
-                          RiggingGeoAnimatable animatable,
-                          BakedGeoModel model,
-                          @Nullable MultiBufferSource bufferSource,
-                          @Nullable VertexConsumer buffer,
-                          boolean isReRender,
-                          float partialTick,
-                          int packedLight,
-                          int packedOverlay,
-                          int colour) {
-        // 覆写以去除 GeoObjectRenderer 默认的 (0.5, 0.51, 0.5) 方块居中偏移，直接锚定在玩家背部原点。
-        this.objectRenderTranslations = new Matrix4f(poseStack.last().pose());
-        scaleModelForRender(this.scaleWidth, this.scaleHeight, poseStack, animatable, model, isReRender, partialTick, packedLight, packedOverlay);
     }
 
     @Override

@@ -1,32 +1,39 @@
 package com.lex0v0.piranport.data;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
-import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.lex0v0.piranport.domain.codec.RecordCodec;
 import com.lex0v0.piranport.domain.npc.EngineeringBranch;
 import com.lex0v0.piranport.domain.npc.EngineeringNodeDefinition;
 import com.lex0v0.piranport.domain.npc.EngineeringTechMath;
 import com.lex0v0.piranport.domain.npc.NpcCatalog;
 import com.lex0v0.piranport.util.ModLog;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
+import com.mojang.serialization.Codec;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
-import net.minecraft.util.GsonHelper;
 import net.minecraft.util.profiling.ProfilerFiller;
+import org.jetbrains.annotations.Nullable;
 
 // 服务端工程局科技树节点数据包加载器：读取 data/<ns>/piranport/engineering_nodes/*.json，校验无环可达后原子切换活跃目录。
 public final class EngineeringNodeDataLoader extends SimpleJsonResourceReloadListener {
-    private static final Gson GSON = new GsonBuilder().create();
     public static final String DIRECTORY = "piranport/engineering_nodes";
 
+    private record Dto(@Nullable ResourceLocation id, EngineeringBranch branch, int slotIndex,
+                       @Nullable String titleKey, @Nullable String descKey, int maxLevel,
+                       @Nullable List<Integer> levelCosts, List<ResourceLocation> prerequisites,
+                       @Nullable Integer minBranchTotalLevel, Map<String, List<Double>> effects) {}
+
+    private static final Codec<Dto> CODEC = RecordCodec.builder(Dto.class)
+            .nullable("id", "titleKey", "descKey", "levelCosts", "minBranchTotalLevel")
+            .defaultValue("maxLevel", 3)
+            .defaultEmptyCollections()
+            .build();
+
     public EngineeringNodeDataLoader() {
-        super(GSON, DIRECTORY);
+        super(CodecDataLoader.GSON, DIRECTORY);
     }
 
     @Override
@@ -51,69 +58,21 @@ public final class EngineeringNodeDataLoader extends SimpleJsonResourceReloadLis
     }
 
     public static Map<ResourceLocation, EngineeringNodeDefinition> parseAll(Map<ResourceLocation, JsonElement> objects) {
-        Map<ResourceLocation, EngineeringNodeDefinition> result = new LinkedHashMap<>();
-        if (objects == null || objects.isEmpty()) {
-            return result;
-        }
-        for (var entry : objects.entrySet()) {
-            ResourceLocation id = entry.getKey();
-            JsonElement element = entry.getValue();
-            if (id == null || element == null || !element.isJsonObject()) {
-                ModLog.warn(ModLog.Event.DATA_CATALOG, "Skipping non-object engineering node {}", id);
-                continue;
-            }
-            try {
-                EngineeringNodeDefinition def = parseNode(id, element.getAsJsonObject());
-                if (def != null) {
-                    result.put(def.id(), def);
-                }
-            } catch (RuntimeException ex) {
-                ModLog.warn(ModLog.Event.DATA_CATALOG, "Skipping invalid engineering node {}: {}", id, ex.getMessage());
-            }
-        }
-        return result;
+        return CodecDataLoader.parseIdMap("engineering_nodes", objects, EngineeringNodeDataLoader::parseNode, EngineeringNodeDefinition::id, false);
     }
 
     public static EngineeringNodeDefinition parseNode(ResourceLocation fileId, JsonObject obj) {
-        ResourceLocation id = obj.has("id") ? ResourceLocation.parse(GsonHelper.getAsString(obj, "id")) : fileId;
-        var branchOpt = EngineeringBranch.tryParse(GsonHelper.getAsString(obj, "branch"));
-        if (branchOpt.isEmpty()) {
-            throw new IllegalArgumentException("unknown branch");
-        }
-        int slotIndex = GsonHelper.getAsInt(obj, "slot_index");
+        Dto d = CodecDataLoader.decode(CODEC, obj);
+        ResourceLocation id = d.id != null ? d.id : fileId;
         String defaultKey = "engineering.piranport.node." + id.getPath();
-        String titleKey = GsonHelper.getAsString(obj, "title_key", defaultKey);
-        String descKey = GsonHelper.getAsString(obj, "desc_key", defaultKey + ".desc");
-        int maxLevel = GsonHelper.getAsInt(obj, "max_level", 3);
-        List<Integer> costs = new ArrayList<>();
-        if (obj.has("level_costs")) {
-            for (JsonElement el : GsonHelper.getAsJsonArray(obj, "level_costs")) {
-                costs.add(el.getAsInt());
-            }
-        } else {
-            costs.addAll(List.of(1, 2, 3));
-        }
-        List<ResourceLocation> prereqs = new ArrayList<>();
-        if (obj.has("prerequisites")) {
-            for (JsonElement el : GsonHelper.getAsJsonArray(obj, "prerequisites")) {
-                prereqs.add(ResourceLocation.parse(el.getAsString()));
-            }
-        }
-        int minBranchTotal = GsonHelper.getAsInt(obj, "min_branch_total_level", slotIndex == 3 ? 4 : 0);
-        Map<String, List<Double>> effects = new LinkedHashMap<>();
-        if (obj.has("effects") && obj.get("effects").isJsonObject()) {
-            JsonObject effObj = obj.getAsJsonObject("effects");
-            for (var effEntry : effObj.entrySet()) {
-                JsonArray arr = effEntry.getValue().getAsJsonArray();
-                List<Double> values = new ArrayList<>(arr.size());
-                for (JsonElement v : arr) {
-                    values.add(v.getAsDouble());
-                }
-                effects.put(effEntry.getKey(), List.copyOf(values));
-            }
-        }
         return new EngineeringNodeDefinition(
-                id, branchOpt.get(), slotIndex, titleKey, descKey,
-                maxLevel, costs, prereqs, minBranchTotal, effects);
+                id, d.branch, d.slotIndex,
+                d.titleKey != null ? d.titleKey : defaultKey,
+                d.descKey != null ? d.descKey : defaultKey + ".desc",
+                d.maxLevel,
+                d.levelCosts != null ? d.levelCosts : List.of(1, 2, 3),
+                d.prerequisites,
+                d.minBranchTotalLevel != null ? d.minBranchTotalLevel : (d.slotIndex == 3 ? 4 : 0),
+                d.effects);
     }
 }

@@ -205,8 +205,7 @@ public abstract class ManufacturingMenu<M extends ManufacturingBlockEntity<?, B>
 
     @Override
     public boolean stillValid(Player player) {
-        return !machine.isRemoved() && player.level().getBlockEntity(machine.getBlockPos()) == machine
-                && player.distanceToSqr(machine.getBlockPos().getCenter()) <= 64;
+        return AbstractBlockEntityMenu.isBlockEntityStillValid(machine, player, false);
     }
 
     @Override

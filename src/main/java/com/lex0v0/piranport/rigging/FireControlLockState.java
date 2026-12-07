@@ -222,18 +222,20 @@ public final class FireControlLockState {
         }
         Entity targetRoot = target != null ? target.getRootVehicle() : null;
         AABB sweep = new AABB(start, end).inflate(0.25);
-        List<LivingEntity> blockers = shooter.level().getEntitiesOfClass(LivingEntity.class, sweep, e ->
-                e.isAlive()
+        // 保留单 tick 精确遮挡语义（满足即刻 OCCLUDED 契约），同时改用 maxResults=1 命中即停并避免分配全表。
+        List<LivingEntity> firstBlocker = new java.util.ArrayList<>(1);
+        shooter.level().getEntities(
+                net.minecraft.world.level.entity.EntityTypeTest.forClass(LivingEntity.class),
+                sweep,
+                e -> e.isAlive()
                         && !e.isSpectator()
                         && e != shooter
                         && e != target
-                        && (targetRoot == null || e.getRootVehicle() != targetRoot));
-        for (LivingEntity blocker : blockers) {
-            if (blocker.getBoundingBox().clip(start, end).isPresent()) {
-                return false;
-            }
-        }
-        return true;
+                        && (targetRoot == null || e.getRootVehicle() != targetRoot)
+                        && e.getBoundingBox().clip(start, end).isPresent(),
+                firstBlocker,
+                1);
+        return firstBlocker.isEmpty();
     }
 
     // 统一敌方潜艇水下隐匿/发雷破隐（80t）与普通水下目标的自身传感器量程判定。

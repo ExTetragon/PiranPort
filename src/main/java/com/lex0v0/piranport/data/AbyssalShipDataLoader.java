@@ -1,8 +1,5 @@
 package com.lex0v0.piranport.data;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
-import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.lex0v0.piranport.domain.abyssal.AbyssalAaMode;
@@ -21,29 +18,150 @@ import com.lex0v0.piranport.domain.abyssal.AbyssalShipVisual;
 import com.lex0v0.piranport.domain.abyssal.AbyssalTerrainDestructionMode;
 import com.lex0v0.piranport.domain.abyssal.AbyssalTier;
 import com.lex0v0.piranport.domain.abyssal.AbyssalWeaponLoadout;
+import com.lex0v0.piranport.domain.codec.RecordCodec;
 import com.lex0v0.piranport.domain.combat.AircraftRole;
 import com.lex0v0.piranport.util.ModLog;
+import com.mojang.serialization.Codec;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
-import net.minecraft.util.GsonHelper;
 import net.minecraft.util.profiling.ProfilerFiller;
 import org.jetbrains.annotations.Nullable;
 
-// 服务端深海具体型号与演习标靶规格加载器：读取 data/<ns>/piranport/abyssal_ships/*.json（兼容 v2 结构化与扁平写法）并原子替换 AbyssalShipSpecCatalog。
+// 服务端深海具体型号与演习标靶规格加载器：统一采用嵌套 hull/combat/identity/weapons 结构（已移除旧扁平回退）。
 public final class AbyssalShipDataLoader extends SimpleJsonResourceReloadListener {
     public static final String DIRECTORY = "piranport/abyssal_ships";
-    private static final Gson GSON = new GsonBuilder().create();
+
+    private record HullDto(double maxHealth, @Nullable Double armor, @Nullable Double armorToughness,
+                           @Nullable Double knockbackResistance, @Nullable Double cruiseSpeed, @Nullable Double sightRange) {}
+
+    private record CombatDto(@Nullable Double minEngageRange, @Nullable Double maxEngageRange,
+                             @Nullable Integer fireIntervalTicks, @Nullable Integer telegraphTicks,
+                             @Nullable Integer volleySize, @Nullable Integer volleyStaggerTicks,
+                             @Nullable Float shellDamage, @Nullable Float shellSpeed,
+                             @Nullable Float shellGravity, @Nullable Float shellSplashRadius) {
+        static final CombatDto EMPTY = new CombatDto(null, null, null, null, null, null, null, null, null, null);
+    }
+
+    private record IdentityDto(@Nullable AbyssalHullClass hullClass, @Nullable String modelCode,
+                               @Nullable AbyssalTier tier, @Nullable String displayNameKey,
+                               @Nullable Integer xpReward, @Nullable AbyssalKillRewardTier killRewardTier,
+                               @Nullable String lootTable, @Nullable List<String> tags) {}
+
+    private record VisualDto(@Nullable String geoModel, @Nullable String texture, @Nullable String animation,
+                             @Nullable Float renderScale, @Nullable Float shadowRadius, @Nullable String chargingTint) {}
+
+    private record DoctrineDto(@Nullable AbyssalDoctrineArchetype archetype, @Nullable Double minEngageRange,
+                               @Nullable Double maxEngageRange, @Nullable String preferredRole,
+                               @Nullable Double submergedCruiseDepth, @Nullable Double submergedEvadeDepth,
+                               @Nullable Integer submergedEvadeTicks) {}
+
+    private record FfDto(@Nullable AbyssalFriendlyFireMode mode, @Nullable Float damageMultiplier) {
+        AbyssalFriendlyFireSpec toSpec() {
+            return new AbyssalFriendlyFireSpec(
+                    mode != null ? mode : AbyssalFriendlyFireMode.INHERIT,
+                    damageMultiplier != null ? damageMultiplier : AbyssalFriendlyFireSpec.INHERIT_MULTIPLIER);
+        }
+    }
+
+    private record MainBatteryDto(@Nullable AbyssalAmmoPolicy ammoPolicy, @Nullable Float apArmorIgnore,
+                                  @Nullable Float adaptiveArmorThreshold, @Nullable Integer fireIntervalTicks,
+                                  @Nullable Integer telegraphTicks, @Nullable Integer volleySize,
+                                  @Nullable Integer volleyStaggerTicks, @Nullable Float damage,
+                                  @Nullable Float splashRadius, @Nullable Float shellSpeed,
+                                  @Nullable Float shellGravity, @Nullable Float dispersionDeg,
+                                  @Nullable Double leadFactor, @Nullable Float visualScale,
+                                  @Nullable Double minRange, @Nullable Double maxRange,
+                                  @Nullable FfDto friendlyFire, @Nullable AbyssalTerrainDestructionMode terrainDestruction) {}
+
+    private record SecondaryAaDto(@Nullable Double surfaceCloseRange, @Nullable Integer surfaceCooldownTicks,
+                                  @Nullable Float surfaceDamage, @Nullable Float surfaceShellSpeed,
+                                  @Nullable Float surfaceSplashRadius, @Nullable AbyssalAaMode aaMode,
+                                  @Nullable Double aaRange, @Nullable Integer aaCooldownTicks,
+                                  @Nullable Float aaDamage, @Nullable Float aaProximityRadius,
+                                  @Nullable Boolean interceptMissiles,
+                                  @Nullable FfDto friendlyFire, @Nullable AbyssalTerrainDestructionMode terrainDestruction) {}
+
+    private record TorpedoDto(@Nullable Integer salvoCount, @Nullable Float spreadAngleDeg, @Nullable Boolean guided,
+                              @Nullable Integer cooldownTicks, @Nullable Integer telegraphTicks,
+                              @Nullable Double minRange, @Nullable Double maxRange, @Nullable Float damage,
+                              @Nullable Float waterSpeed, @Nullable Integer maxWaterTicks,
+                              @Nullable Double floodingDurationMult, @Nullable Boolean requireWaterTarget,
+                              @Nullable FfDto friendlyFire, @Nullable AbyssalTerrainDestructionMode terrainDestruction) {}
+
+    private record AswDto(@Nullable Boolean hasSonar, @Nullable Double sonarRange,
+                          @Nullable Integer depthChargeCooldownTicks, @Nullable Double depthChargeRange,
+                          @Nullable Float landDamage, @Nullable Float underwaterDamage,
+                          @Nullable Float landRadius, @Nullable Float underwaterRadius,
+                          @Nullable FfDto friendlyFire, @Nullable AbyssalTerrainDestructionMode terrainDestruction) {}
+
+    private record AsmDto(@Nullable Integer cooldownTicks, @Nullable Integer telegraphTicks,
+                          @Nullable Integer salvoCount, @Nullable Integer maxActive,
+                          @Nullable Double minRange, @Nullable Double maxRange, @Nullable Float damage,
+                          @Nullable Float armorIgnore, @Nullable FfDto friendlyFire,
+                          @Nullable AbyssalTerrainDestructionMode terrainDestruction) {}
+
+    private record SamDto(@Nullable Integer cooldownTicks, @Nullable Double range, @Nullable Float damage,
+                          @Nullable Boolean interceptAircraft, @Nullable Boolean interceptMissiles,
+                          @Nullable FfDto friendlyFire) {}
+
+    private record MissilePodDto(@Nullable AsmDto antiShip, @Nullable SamDto antiAir) {}
+
+    private record AirProfileDto(@Nullable Float hp, @Nullable Float speed, @Nullable Integer payloadCount,
+                                 @Nullable Float damage, @Nullable Float splashRadius, @Nullable Integer patrolTicks,
+                                 @Nullable String visualEquipmentId, @Nullable FfDto friendlyFire,
+                                 @Nullable AbyssalTerrainDestructionMode terrainDestruction) {}
+
+    private record AirWingDto(@Nullable Integer maxConcurrentWaves, @Nullable Integer launchCooldownTicks,
+                              @Nullable Integer staggerCooldownTicks, @Nullable Integer telegraphTicks,
+                              @Nullable List<AircraftRole> sortieCycle, @Nullable Map<AircraftRole, AirProfileDto> profiles) {}
+
+    private record WeaponsDto(@Nullable MainBatteryDto mainBattery, @Nullable SecondaryAaDto secondaryAa,
+                              @Nullable TorpedoDto torpedoTube, @Nullable AswDto aswSuite,
+                              @Nullable MissilePodDto missilePod, @Nullable AirWingDto airWing) {}
+
+    private record RootDto(@Nullable String id, HullDto hull, @Nullable CombatDto combat,
+                           @Nullable IdentityDto identity, @Nullable VisualDto visual,
+                           @Nullable DoctrineDto doctrine, @Nullable FfDto friendlyFire, @Nullable WeaponsDto weapons) {}
+
+    private static final Codec<FfDto> FF_CODEC = RecordCodec.builder(FfDto.class).allOptionalNullable().build();
+    private static final Codec<HullDto> HULL_CODEC = RecordCodec.builder(HullDto.class).allOptionalNullable().build();
+    private static final Codec<CombatDto> COMBAT_CODEC = RecordCodec.builder(CombatDto.class).allOptionalNullable().build();
+    private static final Codec<IdentityDto> ID_CODEC = RecordCodec.builder(IdentityDto.class).allOptionalNullable().build();
+    private static final Codec<VisualDto> VIS_CODEC = RecordCodec.builder(VisualDto.class).allOptionalNullable().build();
+    private static final Codec<DoctrineDto> DOC_CODEC = RecordCodec.builder(DoctrineDto.class).allOptionalNullable().build();
+    private static final Codec<AirProfileDto> AIR_PROF_CODEC = RecordCodec.builder(AirProfileDto.class)
+            .allOptionalNullable().alias("payloadCount", "bomb_count").codec("friendlyFire", FF_CODEC).build();
+    private static final Codec<AirWingDto> AIR_WING_CODEC = RecordCodec.builder(AirWingDto.class)
+            .allOptionalNullable()
+            .codec("profiles", Codec.unboundedMap(RecordCodec.enumCodec(AircraftRole.class), AIR_PROF_CODEC))
+            .build();
+    private static final Codec<WeaponsDto> WEAPONS_CODEC = RecordCodec.builder(WeaponsDto.class)
+            .allOptionalNullable()
+            .codec("mainBattery", RecordCodec.builder(MainBatteryDto.class).allOptionalNullable().codec("friendlyFire", FF_CODEC).build())
+            .codec("secondaryAa", RecordCodec.builder(SecondaryAaDto.class).allOptionalNullable().codec("friendlyFire", FF_CODEC).build())
+            .codec("torpedoTube", RecordCodec.builder(TorpedoDto.class).allOptionalNullable().codec("friendlyFire", FF_CODEC).build())
+            .codec("aswSuite", RecordCodec.builder(AswDto.class).allOptionalNullable().codec("friendlyFire", FF_CODEC).build())
+            .codec("missilePod", RecordCodec.builder(MissilePodDto.class).allOptionalNullable()
+                    .codec("antiShip", RecordCodec.builder(AsmDto.class).allOptionalNullable().codec("friendlyFire", FF_CODEC).build())
+                    .codec("antiAir", RecordCodec.builder(SamDto.class).allOptionalNullable().codec("friendlyFire", FF_CODEC).build())
+                    .build())
+            .codec("airWing", AIR_WING_CODEC)
+            .build();
+    private static final Codec<RootDto> ROOT_CODEC = RecordCodec.builder(RootDto.class)
+            .nullable("id", "combat", "identity", "visual", "doctrine", "friendlyFire", "weapons")
+            .codec("hull", HULL_CODEC).codec("combat", COMBAT_CODEC).codec("identity", ID_CODEC)
+            .codec("visual", VIS_CODEC).codec("doctrine", DOC_CODEC).codec("friendlyFire", FF_CODEC)
+            .codec("weapons", WEAPONS_CODEC)
+            .build();
 
     public AbyssalShipDataLoader() {
-        super(GSON, DIRECTORY);
+        super(CodecDataLoader.GSON, DIRECTORY);
     }
 
     @Override
@@ -59,425 +177,197 @@ public final class AbyssalShipDataLoader extends SimpleJsonResourceReloadListene
     }
 
     public static Map<ResourceLocation, AbyssalShipSpec> parseAll(Map<ResourceLocation, JsonElement> objects) {
-        if (objects == null || objects.isEmpty()) return Map.of();
-        List<Map.Entry<ResourceLocation, JsonElement>> sorted = new ArrayList<>(objects.entrySet());
-        sorted.sort(Comparator.comparing(e -> e.getKey().toString()));
         Map<ResourceLocation, AbyssalShipSpec> out = new LinkedHashMap<>();
-        for (var entry : sorted) {
-            ResourceLocation id = entry.getKey();
-            JsonElement element = entry.getValue();
-            if (id == null || element == null || !element.isJsonObject()) {
-                ModLog.warn(ModLog.Event.DATA_CATALOG, "abyssal_ship", id, "reason", "non-object json");
-                continue;
-            }
-            AbyssalShipSpec spec = parseSpec(id, element.getAsJsonObject());
-            if (spec != null) {
-                out.put(id, spec);
-            }
-        }
+        CodecDataLoader.forEachObject("abyssal_ships", objects, true, (id, obj) -> {
+            AbyssalShipSpec spec = parseSpec(id, obj);
+            if (spec != null) out.put(id, spec);
+        });
         return Map.copyOf(out);
     }
 
     public static @Nullable AbyssalShipSpec parseSpec(ResourceLocation id, JsonObject obj) {
         try {
+            RootDto r = CodecDataLoader.decode(ROOT_CODEC, obj);
             AbyssalShipSpec builtin = AbyssalShipSpecCatalog.BUILTINS.get(id);
-            String specKey = GsonHelper.getAsString(obj, "id", id.getPath());
+            String specKey = r.id != null ? r.id : id.getPath();
+            HullDto h = r.hull;
+            CombatDto c = r.combat != null ? r.combat : CombatDto.EMPTY;
+            double armor = val(h.armor, 0.0), toughness = val(h.armorToughness, 0.0);
+            double kb = val(h.knockbackResistance, builtin != null ? builtin.knockbackResistance() : 0.5);
+            double speed = val(h.cruiseSpeed, 0.10), sight = val(h.sightRange, 0.0);
+            double minEng = val(c.minEngageRange, 0.0), maxEng = val(c.maxEngageRange, 0.0);
+            int interval = val(c.fireIntervalTicks, 0), tele = val(c.telegraphTicks, 0);
+            int volley = val(c.volleySize, 0), stagger = val(c.volleyStaggerTicks, 0);
+            float dmg = val(c.shellDamage, 0.0F), spd = val(c.shellSpeed, 0.0F);
+            float grav = val(c.shellGravity, 0.0F), splash = val(c.shellSplashRadius, 0.0F);
 
-            JsonObject hullObj = obj.has("hull") && obj.get("hull").isJsonObject()
-                    ? obj.getAsJsonObject("hull") : obj;
-            JsonObject combatObj = obj.has("combat") && obj.get("combat").isJsonObject()
-                    ? obj.getAsJsonObject("combat") : obj;
+            AbyssalHullClass defHull = builtin != null ? builtin.hullClass() : AbyssalHullClass.fromLegacySpecId(specKey);
+            int defXp = builtin != null ? builtin.identity().xpReward() : 20;
+            AbyssalShipIdentity identity = buildIdentity(r.identity, defHull, specKey, defXp);
+            AbyssalShipVisual visual = buildVisual(r.visual);
+            AbyssalShipDoctrine doc = buildDoctrine(r.doctrine, identity.hullClass(), minEng, maxEng);
+            AbyssalFriendlyFireSpec ff = r.friendlyFire != null ? r.friendlyFire.toSpec() : AbyssalFriendlyFireSpec.INHERIT;
+            AbyssalWeaponLoadout weapons = buildWeapons(r.weapons, identity.hullClass(), sight,
+                    doc.minEngageRange(), doc.maxEngageRange(), interval, tele, volley, stagger, dmg, spd, grav, splash);
 
-            double maxHealth = GsonHelper.getAsDouble(hullObj, "max_health");
-            double armor = GsonHelper.getAsDouble(hullObj, "armor", 0.0);
-            double armorToughness = GsonHelper.getAsDouble(hullObj, "armor_toughness", 0.0);
-            double defaultKb = builtin != null ? builtin.knockbackResistance() : 0.5;
-            double knockbackRes = GsonHelper.getAsDouble(hullObj, "knockback_resistance", defaultKb);
-            double cruiseSpeed = GsonHelper.getAsDouble(hullObj, "cruise_speed", 0.10);
-            double sightRange = GsonHelper.getAsDouble(hullObj, "sight_range", 0.0);
-
-            double minEngageRange = GsonHelper.getAsDouble(combatObj, "min_engage_range", 0.0);
-            double maxEngageRange = GsonHelper.getAsDouble(combatObj, "max_engage_range", 0.0);
-            int fireIntervalTicks = GsonHelper.getAsInt(combatObj, "fire_interval_ticks", 0);
-            int telegraphTicks = GsonHelper.getAsInt(combatObj, "telegraph_ticks", 0);
-            int volleySize = GsonHelper.getAsInt(combatObj, "volley_size", 0);
-            int volleyStaggerTicks = GsonHelper.getAsInt(combatObj, "volley_stagger_ticks", 0);
-            float shellDamage = GsonHelper.getAsFloat(combatObj, "shell_damage", 0.0F);
-            float shellSpeed = GsonHelper.getAsFloat(combatObj, "shell_speed", 0.0F);
-            float shellGravity = GsonHelper.getAsFloat(combatObj, "shell_gravity", 0.0F);
-            float shellSplashRadius = GsonHelper.getAsFloat(combatObj, "shell_splash_radius", 0.0F);
-
-            AbyssalShipIdentity identity = parseIdentity(id, specKey, obj, builtin);
-            AbyssalShipVisual visual = parseVisual(obj);
-            AbyssalShipDoctrine doctrine = parseDoctrine(obj, identity.hullClass(), minEngageRange, maxEngageRange);
-            double effectiveMinEngage = doctrine.minEngageRange();
-            double effectiveMaxEngage = doctrine.maxEngageRange();
-            AbyssalFriendlyFireSpec friendlyFire = parseFriendlyFire(obj, "friendly_fire");
-            AbyssalWeaponLoadout weapons = parseWeapons(
-                    obj, identity.hullClass(), sightRange, effectiveMinEngage, effectiveMaxEngage,
-                    fireIntervalTicks, telegraphTicks, volleySize, volleyStaggerTicks,
-                    shellDamage, shellSpeed, shellGravity, shellSplashRadius);
-
-            return new AbyssalShipSpec(
-                    specKey,
-                    maxHealth, armor, armorToughness, knockbackRes, cruiseSpeed, sightRange,
-                    effectiveMinEngage, effectiveMaxEngage,
-                    fireIntervalTicks, telegraphTicks, volleySize, volleyStaggerTicks,
-                    shellDamage, shellSpeed, shellGravity, shellSplashRadius,
-                    identity, visual, doctrine, friendlyFire, weapons);
+            return new AbyssalShipSpec(specKey, h.maxHealth, armor, toughness, kb, speed, sight,
+                    doc.minEngageRange(), doc.maxEngageRange(), interval, tele, volley, stagger,
+                    dmg, spd, grav, splash, identity, visual, doc, ff, weapons);
         } catch (RuntimeException ex) {
             ModLog.warn(ModLog.Event.DATA_CATALOG, "abyssal_ship", id, "error", ex.getMessage());
             return null;
         }
     }
 
-    private static AbyssalShipIdentity parseIdentity(ResourceLocation id, String specKey,
-                                                     JsonObject root, @Nullable AbyssalShipSpec builtin) {
-        JsonObject idObj = root.has("identity") && root.get("identity").isJsonObject()
-                ? root.getAsJsonObject("identity") : null;
-        AbyssalHullClass defaultHull = builtin != null
-                ? builtin.hullClass() : AbyssalHullClass.fromLegacySpecId(specKey);
-        int defaultXp = builtin != null ? builtin.identity().xpReward() : 20;
-
-        if (idObj == null) {
-            return AbyssalShipIdentity.defaultFor(defaultHull, specKey, defaultXp);
-        }
-
-        AbyssalHullClass hullClass = defaultHull;
-        if (idObj.has("hull_class")) {
-            AbyssalHullClass parsedHull = AbyssalHullClass.tryParse(GsonHelper.getAsString(idObj, "hull_class"));
-            if (parsedHull == null) {
-                throw new IllegalArgumentException("Unknown hull_class: " + idObj.get("hull_class"));
+    private static AbyssalShipIdentity buildIdentity(@Nullable IdentityDto d, AbyssalHullClass defHull, String specKey, int defXp) {
+        if (d == null) return AbyssalShipIdentity.defaultFor(defHull, specKey, defXp);
+        AbyssalHullClass hull = d.hullClass != null ? d.hullClass : defHull;
+        List<String> tags = new ArrayList<>();
+        if (d.tags != null) {
+            for (String s : d.tags) {
+                String t = s.trim();
+                if (!t.isEmpty() && !tags.contains(t)) tags.add(t);
             }
-            hullClass = parsedHull;
         }
-
-        String modelCode = GsonHelper.getAsString(idObj, "model_code", specKey);
-
-        AbyssalTier tier = AbyssalTier.TIER_1;
-        if (idObj.has("tier")) {
-            AbyssalTier parsedTier = AbyssalTier.tryParse(GsonHelper.getAsString(idObj, "tier"));
-            if (parsedTier == null) {
-                throw new IllegalArgumentException("Unknown tier: " + idObj.get("tier"));
-            }
-            tier = parsedTier;
-        }
-
-        String displayNameKey = GsonHelper.getAsString(idObj, "display_name_key", "");
-        int xpReward = GsonHelper.getAsInt(idObj, "xp_reward", defaultXp);
-
-        AbyssalKillRewardTier rewardTier = AbyssalKillRewardTier.defaultForHull(hullClass);
-        if (idObj.has("kill_reward_tier")) {
-            AbyssalKillRewardTier parsedReward = AbyssalKillRewardTier.tryParse(
-                    GsonHelper.getAsString(idObj, "kill_reward_tier"));
-            if (parsedReward == null) {
-                throw new IllegalArgumentException("Unknown kill_reward_tier: " + idObj.get("kill_reward_tier"));
-            }
-            rewardTier = parsedReward;
-        }
-
-        ResourceLocation lootTable = parseOptionalResourceLocation(idObj, "loot_table");
-        List<String> tags = parseStringList(idObj, "tags");
-        return new AbyssalShipIdentity(hullClass, modelCode, tier, displayNameKey, xpReward, rewardTier, lootTable, tags);
+        return new AbyssalShipIdentity(hull, d.modelCode != null ? d.modelCode : specKey,
+                d.tier != null ? d.tier : AbyssalTier.TIER_1, d.displayNameKey != null ? d.displayNameKey : "",
+                val(d.xpReward, defXp), d.killRewardTier != null ? d.killRewardTier : AbyssalKillRewardTier.defaultForHull(hull),
+                optRl("loot_table", d.lootTable), List.copyOf(tags));
     }
 
-    private static AbyssalShipVisual parseVisual(JsonObject root) {
-        if (!root.has("visual") || !root.get("visual").isJsonObject()) {
-            return AbyssalShipVisual.INHERIT;
-        }
-        JsonObject visObj = root.getAsJsonObject("visual");
-        ResourceLocation geoModel = parseOptionalResourceLocation(visObj, "geo_model");
-        ResourceLocation texture = parseOptionalResourceLocation(visObj, "texture");
-        ResourceLocation animation = parseOptionalResourceLocation(visObj, "animation");
-        float renderScale = GsonHelper.getAsFloat(visObj, "render_scale", 1.0F);
-        float shadowRadius = GsonHelper.getAsFloat(visObj, "shadow_radius", -1.0F);
-        int chargingTint = visObj.has("charging_tint")
-                ? AbyssalShipVisual.parseHexTint(GsonHelper.getAsString(visObj, "charging_tint"),
-                AbyssalShipVisual.DEFAULT_CHARGING_TINT)
+    private static AbyssalShipVisual buildVisual(@Nullable VisualDto v) {
+        if (v == null) return AbyssalShipVisual.INHERIT;
+        int tint = v.chargingTint != null
+                ? AbyssalShipVisual.parseHexTint(v.chargingTint, AbyssalShipVisual.DEFAULT_CHARGING_TINT)
                 : AbyssalShipVisual.DEFAULT_CHARGING_TINT;
-        return new AbyssalShipVisual(geoModel, texture, animation, renderScale, shadowRadius, chargingTint);
+        return new AbyssalShipVisual(optRl("geo_model", v.geoModel), optRl("texture", v.texture),
+                optRl("animation", v.animation), val(v.renderScale, 1.0F), val(v.shadowRadius, -1.0F), tint);
     }
 
-    private static AbyssalShipDoctrine parseDoctrine(
-            JsonObject root, AbyssalHullClass hullClass, double defaultMinEngage, double defaultMaxEngage) {
-        if (!root.has("doctrine") || !root.get("doctrine").isJsonObject()) {
-            return AbyssalShipDoctrine.defaultFor(hullClass, defaultMinEngage, defaultMaxEngage);
+    private static AbyssalShipDoctrine buildDoctrine(@Nullable DoctrineDto d, AbyssalHullClass hull, double defMin, double defMax) {
+        if (d == null) return AbyssalShipDoctrine.defaultFor(hull, defMin, defMax);
+        AbyssalDoctrineArchetype arch = d.archetype != null ? d.archetype : AbyssalDoctrineArchetype.defaultForHull(hull);
+        double minE = val(d.minEngageRange, defMin);
+        double maxE = val(d.maxEngageRange, Math.max(minE, defMax));
+        double cDepth = val(d.submergedCruiseDepth, AbyssalShipDoctrine.DEFAULT_SUBMERGED_CRUISE_DEPTH);
+        double eDepth = val(d.submergedEvadeDepth, Math.max(cDepth, AbyssalShipDoctrine.DEFAULT_SUBMERGED_EVADE_DEPTH));
+        return new AbyssalShipDoctrine(arch, minE, maxE,
+                d.preferredRole != null ? d.preferredRole : AbyssalShipDoctrine.defaultRoleForArchetype(arch),
+                cDepth, eDepth, val(d.submergedEvadeTicks, AbyssalShipDoctrine.DEFAULT_SUBMERGED_EVADE_TICKS));
+    }
+
+    private static AbyssalWeaponLoadout buildWeapons(
+            @Nullable WeaponsDto w, AbyssalHullClass hull, double sight, double minEng, double maxEng,
+            int defInt, int defTele, int defVolley, int defStagger, float defDmg, float defSpd, float defGrav, float defSplash) {
+        if (w == null) {
+            return AbyssalWeaponLoadout.deriveLegacyDefault(hull, sight, minEng, maxEng,
+                    defInt, defTele, defVolley, defStagger, defDmg, defSpd, defGrav, defSplash);
         }
-        JsonObject doc = root.getAsJsonObject("doctrine");
-        AbyssalDoctrineArchetype archetype = AbyssalDoctrineArchetype.defaultForHull(hullClass);
-        if (doc.has("archetype")) {
-            AbyssalDoctrineArchetype parsed = AbyssalDoctrineArchetype.tryParse(GsonHelper.getAsString(doc, "archetype"));
-            if (parsed == null) {
-                throw new IllegalArgumentException("Unknown doctrine archetype: " + doc.get("archetype"));
+        AbyssalWeaponLoadout.MainBatterySpec main = null;
+        if (w.mainBattery != null) {
+            var m = w.mainBattery;
+            float defDisp = hull == AbyssalHullClass.HEAVY_CRUISER || hull == AbyssalHullClass.BATTLESHIP ? 1.6F : 2.0F;
+            float defScale = hull == AbyssalHullClass.BATTLESHIP ? 1.30F : hull == AbyssalHullClass.DESTROYER ? 0.90F : 1.15F;
+            main = new AbyssalWeaponLoadout.MainBatterySpec(
+                    m.ammoPolicy != null ? m.ammoPolicy : AbyssalAmmoPolicy.HE_ONLY,
+                    val(m.apArmorIgnore, 0.0F), val(m.adaptiveArmorThreshold, 12.0F),
+                    val(m.fireIntervalTicks, Math.max(10, defInt)), val(m.telegraphTicks, defTele),
+                    val(m.volleySize, Math.max(1, defVolley)), val(m.volleyStaggerTicks, defStagger),
+                    val(m.damage, defDmg), val(m.splashRadius, Math.max(0.5F, defSplash)),
+                    val(m.shellSpeed, defSpd > 0.0F ? defSpd : 1.55F), val(m.shellGravity, defGrav > 0.0F ? defGrav : 0.030F),
+                    val(m.dispersionDeg, defDisp), val(m.leadFactor, 0.45), val(m.visualScale, defScale),
+                    val(m.minRange, 0.0), val(m.maxRange, Math.max(16.0, sight)), ff(m.friendlyFire), td(m.terrainDestruction));
+        }
+        AbyssalWeaponLoadout.SecondaryAaSpec sec = null;
+        if (w.secondaryAa != null) {
+            var s = w.secondaryAa;
+            double cr = val(s.surfaceCloseRange, 0.0);
+            AbyssalAaMode aa = s.aaMode != null ? s.aaMode : AbyssalAaMode.NONE;
+            sec = new AbyssalWeaponLoadout.SecondaryAaSpec(
+                    cr, val(s.surfaceCooldownTicks, cr > 0.0 ? 36 : 0), val(s.surfaceDamage, cr > 0.0 ? 6.0F : 0.0F),
+                    val(s.surfaceShellSpeed, 1.50F), val(s.surfaceSplashRadius, 1.5F), aa,
+                    val(s.aaRange, aa == AbyssalAaMode.NONE ? 0.0 : Math.min(48.0, Math.max(28.0, sight))),
+                    val(s.aaCooldownTicks, aa == AbyssalAaMode.NONE ? 0 : 24), val(s.aaDamage, aa == AbyssalAaMode.NONE ? 0.0F : 7.0F),
+                    val(s.aaProximityRadius, 3.0F), val(s.interceptMissiles, false), ff(s.friendlyFire), td(s.terrainDestruction));
+        }
+        AbyssalWeaponLoadout.TorpedoTubeSpec torp = null;
+        if (w.torpedoTube != null) {
+            var t = w.torpedoTube;
+            int salvo = val(t.salvoCount, 1);
+            torp = new AbyssalWeaponLoadout.TorpedoTubeSpec(
+                    salvo, val(t.spreadAngleDeg, salvo > 1 ? 6.0F : 0.0F), val(t.guided, false),
+                    val(t.cooldownTicks, 160), val(t.telegraphTicks, 0), val(t.minRange, 6.0),
+                    val(t.maxRange, Math.max(28.0, maxEng + 4.0)), val(t.damage, 14.0F), val(t.waterSpeed, 0.76F),
+                    val(t.maxWaterTicks, 95), val(t.floodingDurationMult, 1.0), val(t.requireWaterTarget, true),
+                    ff(t.friendlyFire), td(t.terrainDestruction));
+        }
+        AbyssalWeaponLoadout.AswSuiteSpec asw = null;
+        if (w.aswSuite != null) {
+            var a = w.aswSuite;
+            int cd = val(a.depthChargeCooldownTicks, 0);
+            asw = new AbyssalWeaponLoadout.AswSuiteSpec(
+                    val(a.hasSonar, true), val(a.sonarRange, sight), cd,
+                    val(a.depthChargeRange, cd > 0 ? 18.0 : 0.0), val(a.landDamage, cd > 0 ? 6.0F : 0.0F),
+                    val(a.underwaterDamage, cd > 0 ? 16.0F : 0.0F), val(a.landRadius, 2.0F),
+                    val(a.underwaterRadius, 4.0F), ff(a.friendlyFire), td(a.terrainDestruction));
+        }
+        AbyssalWeaponLoadout.MissilePodSpec mp = null;
+        if (w.missilePod != null && (w.missilePod.antiShip != null || w.missilePod.antiAir != null)) {
+            var a = w.missilePod.antiShip;
+            var s = w.missilePod.antiAir;
+            mp = new AbyssalWeaponLoadout.MissilePodSpec(
+                    a == null ? null : new AbyssalWeaponLoadout.AntiShipMissileSpec(
+                            val(a.cooldownTicks, 260), val(a.telegraphTicks, 20), val(a.salvoCount, 1),
+                            val(a.maxActive, 1), val(a.minRange, 20.0), val(a.maxRange, 76.0),
+                            val(a.damage, 24.0F), val(a.armorIgnore, 0.35F), ff(a.friendlyFire), td(a.terrainDestruction)),
+                    s == null ? null : new AbyssalWeaponLoadout.AntiAirMissileSpec(
+                            val(s.cooldownTicks, 90), val(s.range, 60.0), val(s.damage, 16.0F),
+                            val(s.interceptAircraft, true), val(s.interceptMissiles, true), ff(s.friendlyFire)));
+        }
+        AbyssalWeaponLoadout.AirWingSpec air = null;
+        if (w.airWing != null) {
+            var aw = w.airWing;
+            int maxWaves = val(aw.maxConcurrentWaves, Math.clamp(defVolley > 0 ? defVolley : 1, 1, 4));
+            List<AircraftRole> cycle = aw.sortieCycle != null && !aw.sortieCycle.isEmpty()
+                    ? aw.sortieCycle : List.of(AircraftRole.BOMBER, AircraftRole.FIGHTER);
+            EnumMap<AircraftRole, AbyssalAirWingProfile> profiles = new EnumMap<>(AircraftRole.class);
+            if (aw.profiles != null) {
+                for (var e : aw.profiles.entrySet()) {
+                    AircraftRole role = e.getKey();
+                    AirProfileDto p = e.getValue();
+                    AbyssalAirWingProfile base = AbyssalAirWingProfile.defaultFor(role);
+                    profiles.put(role, new AbyssalAirWingProfile(role, val(p.hp, base.battleHp()),
+                            val(p.speed, base.speed()), val(p.payloadCount, base.payloadCount()),
+                            val(p.damage, base.damage()), val(p.splashRadius, base.splashRadius()),
+                            val(p.patrolTicks, base.patrolTicks()), optRl("visual_equipment_id", p.visualEquipmentId),
+                            ff(p.friendlyFire), p.terrainDestruction != null ? p.terrainDestruction : base.terrainDestruction()));
+                }
             }
-            archetype = parsed;
+            air = new AbyssalWeaponLoadout.AirWingSpec(maxWaves, val(aw.launchCooldownTicks, Math.max(40, defInt)),
+                    val(aw.staggerCooldownTicks, maxWaves > 1 ? 45 : 0), val(aw.telegraphTicks, defTele), cycle, profiles);
         }
-        double minEngage = GsonHelper.getAsDouble(doc, "min_engage_range", defaultMinEngage);
-        double maxEngage = GsonHelper.getAsDouble(doc, "max_engage_range", Math.max(minEngage, defaultMaxEngage));
-        String role = GsonHelper.getAsString(doc, "preferred_role", AbyssalShipDoctrine.defaultRoleForArchetype(archetype));
-        double cruiseDepth = GsonHelper.getAsDouble(doc, "submerged_cruise_depth", AbyssalShipDoctrine.DEFAULT_SUBMERGED_CRUISE_DEPTH);
-        double evadeDepth = GsonHelper.getAsDouble(doc, "submerged_evade_depth", Math.max(cruiseDepth, AbyssalShipDoctrine.DEFAULT_SUBMERGED_EVADE_DEPTH));
-        int evadeTicks = GsonHelper.getAsInt(doc, "submerged_evade_ticks", AbyssalShipDoctrine.DEFAULT_SUBMERGED_EVADE_TICKS);
-        return new AbyssalShipDoctrine(archetype, minEngage, maxEngage, role, cruiseDepth, evadeDepth, evadeTicks);
+        return new AbyssalWeaponLoadout(main, sec, torp, asw, mp, air);
     }
 
-    private static AbyssalFriendlyFireSpec parseFriendlyFire(JsonObject parent, String key) {
-        if (!parent.has(key) || !parent.get(key).isJsonObject()) {
-            return AbyssalFriendlyFireSpec.INHERIT;
-        }
-        JsonObject ff = parent.getAsJsonObject(key);
-        AbyssalFriendlyFireMode mode = AbyssalFriendlyFireMode.INHERIT;
-        if (ff.has("mode")) {
-            AbyssalFriendlyFireMode parsed = AbyssalFriendlyFireMode.tryParse(GsonHelper.getAsString(ff, "mode"));
-            if (parsed == null) {
-                throw new IllegalArgumentException("Unknown friendly_fire mode: " + ff.get("mode"));
-            }
-            mode = parsed;
-        }
-        float mult = ff.has("damage_multiplier")
-                ? GsonHelper.getAsFloat(ff, "damage_multiplier")
-                : AbyssalFriendlyFireSpec.INHERIT_MULTIPLIER;
-        return new AbyssalFriendlyFireSpec(mode, mult);
+    private static AbyssalFriendlyFireSpec ff(@Nullable FfDto d) {
+        return d != null ? d.toSpec() : AbyssalFriendlyFireSpec.INHERIT;
     }
 
-    private static AbyssalTerrainDestructionMode parseTerrainMode(JsonObject obj, AbyssalTerrainDestructionMode fallback) {
-        if (!obj.has("terrain_destruction")) return fallback;
-        AbyssalTerrainDestructionMode parsed = AbyssalTerrainDestructionMode.tryParse(GsonHelper.getAsString(obj, "terrain_destruction"));
-        if (parsed == null) {
-            throw new IllegalArgumentException("Unknown terrain_destruction mode: " + obj.get("terrain_destruction"));
-        }
+    private static AbyssalTerrainDestructionMode td(@Nullable AbyssalTerrainDestructionMode m) {
+        return m != null ? m : AbyssalTerrainDestructionMode.INHERIT;
+    }
+
+    private static @Nullable ResourceLocation optRl(String key, @Nullable String raw) {
+        if (raw == null) return null;
+        String trimmed = raw.trim();
+        if (trimmed.isEmpty()) return null;
+        ResourceLocation parsed = ResourceLocation.tryParse(trimmed);
+        if (parsed == null) throw new IllegalArgumentException("Invalid ResourceLocation for " + key + ": " + raw);
         return parsed;
     }
 
-    private static AbyssalWeaponLoadout parseWeapons(
-            JsonObject root, AbyssalHullClass hullClass, double sightRange, double minEngage, double maxEngage,
-            int fireInterval, int telegraph, int volleySize, int volleyStagger,
-            float shellDamage, float shellSpeed, float shellGravity, float shellSplashRadius) {
-        if (!root.has("weapons") || !root.get("weapons").isJsonObject()) {
-            return AbyssalWeaponLoadout.deriveLegacyDefault(
-                    hullClass, sightRange, minEngage, maxEngage,
-                    fireInterval, telegraph, volleySize, volleyStagger,
-                    shellDamage, shellSpeed, shellGravity, shellSplashRadius);
-        }
-        JsonObject w = root.getAsJsonObject("weapons");
-        AbyssalWeaponLoadout.MainBatterySpec main = parseMainBattery(w, hullClass, sightRange,
-                fireInterval, telegraph, volleySize, volleyStagger, shellDamage, shellSpeed, shellGravity, shellSplashRadius);
-        AbyssalWeaponLoadout.SecondaryAaSpec secondary = parseSecondaryAa(w, sightRange);
-        AbyssalWeaponLoadout.TorpedoTubeSpec torpedo = parseTorpedoTube(w, maxEngage);
-        AbyssalWeaponLoadout.AswSuiteSpec asw = parseAswSuite(w, sightRange);
-        AbyssalWeaponLoadout.MissilePodSpec missile = parseMissilePod(w);
-        AbyssalWeaponLoadout.AirWingSpec air = parseAirWing(w, fireInterval, telegraph, volleySize);
-        return new AbyssalWeaponLoadout(main, secondary, torpedo, asw, missile, air);
-    }
-
-    private static @Nullable AbyssalWeaponLoadout.MainBatterySpec parseMainBattery(
-            JsonObject w, AbyssalHullClass hull, double sightRange,
-            int defInterval, int defTelegraph, int defVolley, int defStagger,
-            float defDamage, float defSpeed, float defGravity, float defSplash) {
-        if (!w.has("main_battery") || !w.get("main_battery").isJsonObject()) return null;
-        JsonObject mb = w.getAsJsonObject("main_battery");
-        AbyssalAmmoPolicy policy = AbyssalAmmoPolicy.HE_ONLY;
-        if (mb.has("ammo_policy")) {
-            AbyssalAmmoPolicy parsed = AbyssalAmmoPolicy.tryParse(GsonHelper.getAsString(mb, "ammo_policy"));
-            if (parsed == null) throw new IllegalArgumentException("Unknown ammo_policy: " + mb.get("ammo_policy"));
-            policy = parsed;
-        }
-        float apIgnore = GsonHelper.getAsFloat(mb, "ap_armor_ignore", 0.0F);
-        float adaptiveArmor = GsonHelper.getAsFloat(mb, "adaptive_armor_threshold", 12.0F);
-        int interval = GsonHelper.getAsInt(mb, "fire_interval_ticks", Math.max(10, defInterval));
-        int tele = GsonHelper.getAsInt(mb, "telegraph_ticks", defTelegraph);
-        int volley = GsonHelper.getAsInt(mb, "volley_size", Math.max(1, defVolley));
-        int stagger = GsonHelper.getAsInt(mb, "volley_stagger_ticks", defStagger);
-        float damage = GsonHelper.getAsFloat(mb, "damage", defDamage);
-        float splash = GsonHelper.getAsFloat(mb, "splash_radius", Math.max(0.5F, defSplash));
-        float speed = GsonHelper.getAsFloat(mb, "shell_speed", defSpeed > 0.0F ? defSpeed : 1.55F);
-        float gravity = GsonHelper.getAsFloat(mb, "shell_gravity", defGravity > 0.0F ? defGravity : 0.030F);
-        float defaultDisp = hull == AbyssalHullClass.HEAVY_CRUISER || hull == AbyssalHullClass.BATTLESHIP ? 1.6F : 2.0F;
-        float dispersion = GsonHelper.getAsFloat(mb, "dispersion_deg", defaultDisp);
-        double lead = GsonHelper.getAsDouble(mb, "lead_factor", 0.45);
-        float defaultScale = hull == AbyssalHullClass.BATTLESHIP ? 1.30F : hull == AbyssalHullClass.DESTROYER ? 0.90F : 1.15F;
-        float scale = GsonHelper.getAsFloat(mb, "visual_scale", defaultScale);
-        double minR = GsonHelper.getAsDouble(mb, "min_range", 0.0);
-        double maxR = GsonHelper.getAsDouble(mb, "max_range", Math.max(16.0, sightRange));
-        AbyssalFriendlyFireSpec ff = parseFriendlyFire(mb, "friendly_fire");
-        AbyssalTerrainDestructionMode td = parseTerrainMode(mb, AbyssalTerrainDestructionMode.INHERIT);
-        return new AbyssalWeaponLoadout.MainBatterySpec(
-                policy, apIgnore, adaptiveArmor, interval, tele, volley, stagger,
-                damage, splash, speed, gravity, dispersion, lead, scale, minR, maxR, ff, td);
-    }
-
-    private static @Nullable AbyssalWeaponLoadout.SecondaryAaSpec parseSecondaryAa(JsonObject w, double sightRange) {
-        if (!w.has("secondary_aa") || !w.get("secondary_aa").isJsonObject()) return null;
-        JsonObject sec = w.getAsJsonObject("secondary_aa");
-        double closeRange = GsonHelper.getAsDouble(sec, "surface_close_range", 0.0);
-        int closeCd = GsonHelper.getAsInt(sec, "surface_cooldown_ticks", closeRange > 0.0 ? 36 : 0);
-        float closeDmg = GsonHelper.getAsFloat(sec, "surface_damage", closeRange > 0.0 ? 6.0F : 0.0F);
-        float closeSpeed = GsonHelper.getAsFloat(sec, "surface_shell_speed", 1.50F);
-        float closeSplash = GsonHelper.getAsFloat(sec, "surface_splash_radius", 1.5F);
-        AbyssalAaMode aaMode = AbyssalAaMode.NONE;
-        if (sec.has("aa_mode")) {
-            AbyssalAaMode parsed = AbyssalAaMode.tryParse(GsonHelper.getAsString(sec, "aa_mode"));
-            if (parsed == null) throw new IllegalArgumentException("Unknown aa_mode: " + sec.get("aa_mode"));
-            aaMode = parsed;
-        }
-        double aaRange = GsonHelper.getAsDouble(sec, "aa_range", aaMode == AbyssalAaMode.NONE ? 0.0 : Math.min(48.0, Math.max(28.0, sightRange)));
-        int aaCd = GsonHelper.getAsInt(sec, "aa_cooldown_ticks", aaMode == AbyssalAaMode.NONE ? 0 : 24);
-        float aaDmg = GsonHelper.getAsFloat(sec, "aa_damage", aaMode == AbyssalAaMode.NONE ? 0.0F : 7.0F);
-        float aaProx = GsonHelper.getAsFloat(sec, "aa_proximity_radius", 3.0F);
-        boolean interceptMissiles = GsonHelper.getAsBoolean(sec, "intercept_missiles", false);
-        AbyssalFriendlyFireSpec ff = parseFriendlyFire(sec, "friendly_fire");
-        AbyssalTerrainDestructionMode td = parseTerrainMode(sec, AbyssalTerrainDestructionMode.INHERIT);
-        return new AbyssalWeaponLoadout.SecondaryAaSpec(
-                closeRange, closeCd, closeDmg, closeSpeed, closeSplash,
-                aaMode, aaRange, aaCd, aaDmg, aaProx, interceptMissiles, ff, td);
-    }
-
-    private static @Nullable AbyssalWeaponLoadout.TorpedoTubeSpec parseTorpedoTube(JsonObject w, double maxEngage) {
-        if (!w.has("torpedo_tube") || !w.get("torpedo_tube").isJsonObject()) return null;
-        JsonObject tt = w.getAsJsonObject("torpedo_tube");
-        int salvo = GsonHelper.getAsInt(tt, "salvo_count", 1);
-        float spread = GsonHelper.getAsFloat(tt, "spread_angle_deg", salvo > 1 ? 6.0F : 0.0F);
-        boolean guided = GsonHelper.getAsBoolean(tt, "guided", false);
-        int cd = GsonHelper.getAsInt(tt, "cooldown_ticks", 160);
-        int tele = GsonHelper.getAsInt(tt, "telegraph_ticks", 0);
-        double minR = GsonHelper.getAsDouble(tt, "min_range", 6.0);
-        double maxR = GsonHelper.getAsDouble(tt, "max_range", Math.max(28.0, maxEngage + 4.0));
-        float dmg = GsonHelper.getAsFloat(tt, "damage", 14.0F);
-        float speed = GsonHelper.getAsFloat(tt, "water_speed", 0.76F);
-        int maxTicks = GsonHelper.getAsInt(tt, "max_water_ticks", 95);
-        double floodMult = GsonHelper.getAsDouble(tt, "flooding_duration_mult", 1.0);
-        boolean reqWater = GsonHelper.getAsBoolean(tt, "require_water_target", true);
-        AbyssalFriendlyFireSpec ff = parseFriendlyFire(tt, "friendly_fire");
-        AbyssalTerrainDestructionMode td = parseTerrainMode(tt, AbyssalTerrainDestructionMode.INHERIT);
-        return new AbyssalWeaponLoadout.TorpedoTubeSpec(
-                salvo, spread, guided, cd, tele, minR, maxR, dmg, speed, maxTicks, floodMult, reqWater, ff, td);
-    }
-
-    private static @Nullable AbyssalWeaponLoadout.AswSuiteSpec parseAswSuite(JsonObject w, double sightRange) {
-        if (!w.has("asw_suite") || !w.get("asw_suite").isJsonObject()) return null;
-        JsonObject asw = w.getAsJsonObject("asw_suite");
-        boolean hasSonar = GsonHelper.getAsBoolean(asw, "has_sonar", true);
-        double sonarRange = GsonHelper.getAsDouble(asw, "sonar_range", sightRange);
-        int dcCd = GsonHelper.getAsInt(asw, "depth_charge_cooldown_ticks", 0);
-        double dcRange = GsonHelper.getAsDouble(asw, "depth_charge_range", dcCd > 0 ? 18.0 : 0.0);
-        float landDmg = GsonHelper.getAsFloat(asw, "land_damage", dcCd > 0 ? 6.0F : 0.0F);
-        float uwDmg = GsonHelper.getAsFloat(asw, "underwater_damage", dcCd > 0 ? 16.0F : 0.0F);
-        float landRad = GsonHelper.getAsFloat(asw, "land_radius", 2.0F);
-        float uwRad = GsonHelper.getAsFloat(asw, "underwater_radius", 4.0F);
-        AbyssalFriendlyFireSpec ff = parseFriendlyFire(asw, "friendly_fire");
-        AbyssalTerrainDestructionMode td = parseTerrainMode(asw, AbyssalTerrainDestructionMode.INHERIT);
-        return new AbyssalWeaponLoadout.AswSuiteSpec(
-                hasSonar, sonarRange, dcCd, dcRange, landDmg, uwDmg, landRad, uwRad, ff, td);
-    }
-
-    private static @Nullable AbyssalWeaponLoadout.MissilePodSpec parseMissilePod(JsonObject w) {
-        if (!w.has("missile_pod") || !w.get("missile_pod").isJsonObject()) return null;
-        JsonObject mp = w.getAsJsonObject("missile_pod");
-        AbyssalWeaponLoadout.AntiShipMissileSpec asm = null;
-        if (mp.has("anti_ship") && mp.get("anti_ship").isJsonObject()) {
-            JsonObject a = mp.getAsJsonObject("anti_ship");
-            asm = new AbyssalWeaponLoadout.AntiShipMissileSpec(
-                    GsonHelper.getAsInt(a, "cooldown_ticks", 260),
-                    GsonHelper.getAsInt(a, "telegraph_ticks", 20),
-                    GsonHelper.getAsInt(a, "salvo_count", 1),
-                    GsonHelper.getAsInt(a, "max_active", 1),
-                    GsonHelper.getAsDouble(a, "min_range", 20.0),
-                    GsonHelper.getAsDouble(a, "max_range", 76.0),
-                    GsonHelper.getAsFloat(a, "damage", 24.0F),
-                    GsonHelper.getAsFloat(a, "armor_ignore", 0.35F),
-                    parseFriendlyFire(a, "friendly_fire"),
-                    parseTerrainMode(a, AbyssalTerrainDestructionMode.INHERIT));
-        }
-        AbyssalWeaponLoadout.AntiAirMissileSpec sam = null;
-        if (mp.has("anti_air") && mp.get("anti_air").isJsonObject()) {
-            JsonObject a = mp.getAsJsonObject("anti_air");
-            sam = new AbyssalWeaponLoadout.AntiAirMissileSpec(
-                    GsonHelper.getAsInt(a, "cooldown_ticks", 90),
-                    GsonHelper.getAsDouble(a, "range", 60.0),
-                    GsonHelper.getAsFloat(a, "damage", 16.0F),
-                    GsonHelper.getAsBoolean(a, "intercept_aircraft", true),
-                    GsonHelper.getAsBoolean(a, "intercept_missiles", true),
-                    parseFriendlyFire(a, "friendly_fire"));
-        }
-        if (asm == null && sam == null) return null;
-        return new AbyssalWeaponLoadout.MissilePodSpec(asm, sam);
-    }
-
-    private static @Nullable AbyssalWeaponLoadout.AirWingSpec parseAirWing(
-            JsonObject w, int defInterval, int defTelegraph, int defVolley) {
-        if (!w.has("air_wing") || !w.get("air_wing").isJsonObject()) return null;
-        JsonObject aw = w.getAsJsonObject("air_wing");
-        int maxWaves = GsonHelper.getAsInt(aw, "max_concurrent_waves", Math.clamp(defVolley > 0 ? defVolley : 1, 1, 4));
-        int launchCd = GsonHelper.getAsInt(aw, "launch_cooldown_ticks", Math.max(40, defInterval));
-        int staggerCd = GsonHelper.getAsInt(aw, "stagger_cooldown_ticks", maxWaves > 1 ? 45 : 0);
-        int tele = GsonHelper.getAsInt(aw, "telegraph_ticks", defTelegraph);
-        List<AircraftRole> cycle = new ArrayList<>();
-        if (aw.has("sortie_cycle") && aw.get("sortie_cycle").isJsonArray()) {
-            for (JsonElement el : aw.getAsJsonArray("sortie_cycle")) {
-                if (el != null && el.isJsonPrimitive()) {
-                    cycle.add(parseAircraftRole(el.getAsString()));
-                }
-            }
-        }
-        if (cycle.isEmpty()) {
-            cycle.add(AircraftRole.BOMBER);
-            cycle.add(AircraftRole.FIGHTER);
-        }
-        EnumMap<AircraftRole, AbyssalAirWingProfile> profiles = new EnumMap<>(AircraftRole.class);
-        if (aw.has("profiles") && aw.get("profiles").isJsonObject()) {
-            JsonObject pObj = aw.getAsJsonObject("profiles");
-            for (var entry : pObj.entrySet()) {
-                if (!entry.getValue().isJsonObject()) continue;
-                AircraftRole role = parseAircraftRole(entry.getKey());
-                AbyssalAirWingProfile base = AbyssalAirWingProfile.defaultFor(role);
-                JsonObject po = entry.getValue().getAsJsonObject();
-                profiles.put(role, new AbyssalAirWingProfile(
-                        role,
-                        GsonHelper.getAsFloat(po, "hp", base.battleHp()),
-                        GsonHelper.getAsFloat(po, "speed", base.speed()),
-                        GsonHelper.getAsInt(po, "payload_count", GsonHelper.getAsInt(po, "bomb_count", base.payloadCount())),
-                        GsonHelper.getAsFloat(po, "damage", base.damage()),
-                        GsonHelper.getAsFloat(po, "splash_radius", base.splashRadius()),
-                        GsonHelper.getAsInt(po, "patrol_ticks", base.patrolTicks()),
-                        parseOptionalResourceLocation(po, "visual_equipment_id"),
-                        parseFriendlyFire(po, "friendly_fire"),
-                        parseTerrainMode(po, base.terrainDestruction())));
-            }
-        }
-        return new AbyssalWeaponLoadout.AirWingSpec(maxWaves, launchCd, staggerCd, tele, cycle, profiles);
-    }
-
-    private static AircraftRole parseAircraftRole(String raw) {
-        String norm = raw == null ? "" : raw.trim().toUpperCase(Locale.ROOT);
-        for (AircraftRole r : AircraftRole.values()) {
-            if (r.name().equals(norm)) return r;
-        }
-        throw new IllegalArgumentException("Unknown AircraftRole: " + raw);
-    }
-
-    private static @Nullable ResourceLocation parseOptionalResourceLocation(JsonObject obj, String key) {
-        if (!obj.has(key) || obj.get(key).isJsonNull()) return null;
-        String raw = GsonHelper.getAsString(obj, key).trim();
-        if (raw.isEmpty()) return null;
-        ResourceLocation parsed = ResourceLocation.tryParse(raw);
-        if (parsed == null) {
-            throw new IllegalArgumentException("Invalid ResourceLocation for " + key + ": " + raw);
-        }
-        return parsed;
-    }
-
-    private static List<String> parseStringList(JsonObject obj, String key) {
-        if (!obj.has(key) || !obj.get(key).isJsonArray()) return List.of();
-        JsonArray arr = obj.getAsJsonArray(key);
-        List<String> list = new ArrayList<>(arr.size());
-        for (JsonElement el : arr) {
-            if (el != null && el.isJsonPrimitive()) {
-                String s = el.getAsString().trim();
-                if (!s.isEmpty() && !list.contains(s)) {
-                    list.add(s);
-                }
-            }
-        }
-        return List.copyOf(list);
-    }
+    private static int val(@Nullable Integer v, int def) { return v != null ? v : def; }
+    private static float val(@Nullable Float v, float def) { return v != null ? v : def; }
+    private static double val(@Nullable Double v, double def) { return v != null ? v : def; }
+    private static boolean val(@Nullable Boolean v, boolean def) { return v != null ? v : def; }
 }

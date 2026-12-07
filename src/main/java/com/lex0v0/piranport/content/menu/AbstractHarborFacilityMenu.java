@@ -9,6 +9,7 @@ import com.lex0v0.piranport.content.item.AdmiraltyTerminalItem;
 import com.lex0v0.piranport.domain.npc.HarborFacilityType;
 import com.lex0v0.piranport.domain.npc.HarborInfrastructureMath;
 import com.lex0v0.piranport.network.NpcNetworking;
+import com.lex0v0.piranport.registry.ModMenus;
 import java.util.Objects;
 import java.util.UUID;
 import net.minecraft.ChatFormatting;
@@ -28,8 +29,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
-// 港区四大设施（提督府/商店/工程局/餐厅，含 0.3.8 学院扩展）共享容器基类：统一零强载远程校验、本地提督府跳转距离绑定与底部 3×9+1×9 背包。
-public abstract class AbstractHarborFacilityMenu extends AbstractContainerMenu {
+// 港区五大设施（提督府/商店/工程局/餐厅/学院）统一容器：保留 5 个独立 MenuType 映射各自 Screen，统一零强载远程校验、本地提督府跳转距离绑定与底部 3×9+1×9 背包。
+public class AbstractHarborFacilityMenu extends AbstractContainerMenu {
     public static final int GUI_WIDTH = 384;
     public static final int GUI_HEIGHT = 236;
     public static final int INV_X = 111;
@@ -79,7 +80,30 @@ public abstract class AbstractHarborFacilityMenu extends AbstractContainerMenu {
         buf.writeBoolean(remoteMode);
     }
 
-    protected AbstractHarborFacilityMenu(
+    public static MenuType<AbstractHarborFacilityMenu> menuTypeFor(HarborFacilityType type) {
+        return switch (type) {
+            case ADMIRALTY -> ModMenus.ADMIRALTY.get();
+            case SHOP -> ModMenus.HARBOR_SHOP.get();
+            case ENGINEERING -> ModMenus.ENGINEERING_BUREAU.get();
+            case CANTEEN -> ModMenus.HARBOR_CANTEEN.get();
+            case ACADEMY -> ModMenus.HARBOR_ACADEMY.get();
+        };
+    }
+
+    public static AbstractHarborFacilityMenu create(
+            HarborFacilityType facilityType, int containerId, Inventory playerInventory,
+            BlockPos anchorPos, @Nullable BlockPos admiraltyPos, boolean remoteMode) {
+        return new AbstractHarborFacilityMenu(
+                menuTypeFor(facilityType), containerId, playerInventory, facilityType, anchorPos, admiraltyPos, remoteMode);
+    }
+
+    public static AbstractHarborFacilityMenu fromNetwork(
+            HarborFacilityType facilityType, int containerId, Inventory playerInventory, FriendlyByteBuf extraData) {
+        OpenData data = readOpenData(extraData);
+        return create(facilityType, containerId, playerInventory, data.anchorPos(), data.admiraltyPos(), data.remoteMode());
+    }
+
+    public AbstractHarborFacilityMenu(
             MenuType<?> menuType,
             int containerId,
             Inventory playerInventory,
@@ -93,15 +117,7 @@ public abstract class AbstractHarborFacilityMenu extends AbstractContainerMenu {
         this.admiraltyPos = admiraltyPos == null ? null : admiraltyPos.immutable();
         this.remoteMode = remoteMode;
         this.viewer = playerInventory.player;
-
-        for (int row = 0; row < 3; row++) {
-            for (int col = 0; col < 9; col++) {
-                this.addSlot(new Slot(playerInventory, col + row * 9 + 9, INV_X + col * 18, INV_Y + row * 18));
-            }
-        }
-        for (int col = 0; col < 9; col++) {
-            this.addSlot(new Slot(playerInventory, col, INV_X + col * 18, HOTBAR_Y));
-        }
+        AbstractBlockEntityMenu.addPlayerInventorySlots(this::addSlot, playerInventory, INV_X, INV_Y, null);
     }
 
     public HarborFacilityType facilityType() { return facilityType; }

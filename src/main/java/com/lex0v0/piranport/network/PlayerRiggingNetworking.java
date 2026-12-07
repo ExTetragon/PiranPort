@@ -10,6 +10,7 @@ import com.lex0v0.piranport.client.ClientRiggingCache;
 import com.lex0v0.piranport.network.payload.RiggingAppearanceSyncPayload;
 import com.lex0v0.piranport.network.payload.RiggingCombatActionPayload;
 import com.lex0v0.piranport.network.payload.RiggingFireEffectPayload;
+import com.lex0v0.piranport.network.payload.RiggingFuelHeartbeatPayload;
 import com.lex0v0.piranport.network.payload.RiggingHitFeedbackPayload;
 import com.lex0v0.piranport.network.payload.RiggingSelfSyncPayload;
 import com.lex0v0.piranport.network.payload.RiggingSensorSnapshotPayload;
@@ -25,6 +26,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -33,10 +35,12 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 // 玩家舰装分级同步注册与推送：节流窗口内记待发并到期冲刷，外观广播逐追踪者校验接收通道。
 @EventBusSubscriber(modid = PiranPort.MODID)
 public final class PlayerRiggingNetworking {
-    public static final String PROTOCOL_VERSION = "14";
+    public static final String PROTOCOL_VERSION = "15";
     public static final long SELF_SUMMARY_THROTTLE_TICKS = 5L;
     private static final Map<UUID, Long> LAST_THROTTLED_SYNC = new ConcurrentHashMap<>();
     private static final Set<UUID> PENDING_SELF_SYNC = ConcurrentHashMap.newKeySet();
+    private static final Set<UUID> PENDING_FUEL_HEARTBEAT = ConcurrentHashMap.newKeySet();
+    private static final Set<UUID> SENT_INITIAL_SELF_SYNC = ConcurrentHashMap.newKeySet();
     private static final Map<UUID, Set<UUID>> TRACKERS = new ConcurrentHashMap<>();
 
     private PlayerRiggingNetworking() {}
@@ -52,6 +56,12 @@ public final class PlayerRiggingNetworking {
                     if (payload.summary().fireControlActive() && player != null && player.isUsingItem()) {
                         player.stopUsingItem();
                     }
+                }));
+        registrar.playToClient(RiggingFuelHeartbeatPayload.TYPE, RiggingFuelHeartbeatPayload.STREAM_CODEC, (payload, context) ->
+                context.enqueueWork(() -> {
+                    var player = context.player();
+                    long localTick = player != null && player.level() != null ? player.level().getGameTime() : 0L;
+                    ClientRiggingCache.applyFuelHeartbeat(payload, localTick);
                 }));
         registrar.playToClient(RiggingSensorSnapshotPayload.TYPE, RiggingSensorSnapshotPayload.STREAM_CODEC, (payload, context) ->
                 context.enqueueWork(() -> {
@@ -168,9 +178,22 @@ public final class PlayerRiggingNetworking {
     }
 
     @SubscribeEvent
+    public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
+        if (event.getEntity() != null) {
+            UUID id = event.getEntity().getUUID();
+            PENDING_SELF_SYNC.remove(id);
+            PENDING_FUEL_HEARTBEAT.remove(id);
+            LAST_THROTTLED_SYNC.remove(id);
+            SENT_INITIAL_SELF_SYNC.remove(id);
+        }
+    }
+
+    @SubscribeEvent
     public static void onServerStopped(ServerStoppedEvent event) {
         LAST_THROTTLED_SYNC.clear();
         PENDING_SELF_SYNC.clear();
+        PENDING_FUEL_HEARTBEAT.clear();
+        SENT_INITIAL_SELF_SYNC.clear();
         TRACKERS.clear();
         SensorContactTracker.clearAll();
         CoreTacticRuntime.clearAll();
@@ -186,23 +209,62 @@ public final class PlayerRiggingNetworking {
         if (!PlayerRiggingRules.isEligiblePlayer(player) || player.level().isClientSide) return;
         UUID id = player.getUUID();
         PENDING_SELF_SYNC.remove(id);
+        PENDING_FUEL_HEARTBEAT.remove(id);
+        SENT_INITIAL_SELF_SYNC.add(id);
         LAST_THROTTLED_SYNC.put(id, PlayerRiggingRules.overworldGameTime(player));
         if (canSend(player, RiggingSelfSyncPayload.TYPE)) {
             PacketDistributor.sendToPlayer(player, new RiggingSelfSyncPayload(PlayerRiggingRules.selfSummary(player)));
         }
     }
 
-    // 节流窗口内记录待发标记，确保最后一次油量变化在窗口到期后补发最新摘要而非静默丢失。
+    // 节流窗口内记录待发标记，确保最后一次完整状态变化在窗口到期后补发最新摘要而非静默丢失。
     public static void syncSelfThrottled(ServerPlayer player) {
         if (!PlayerRiggingRules.isEligiblePlayer(player) || player.level().isClientSide) return;
         UUID id = player.getUUID();
         long now = PlayerRiggingRules.overworldGameTime(player);
         Long previous = LAST_THROTTLED_SYNC.get(id);
         if (previous != null && now - previous >= 0L && now - previous < SELF_SUMMARY_THROTTLE_TICKS) {
+            PENDING_FUEL_HEARTBEAT.remove(id);
             PENDING_SELF_SYNC.add(id);
             return;
         }
         syncSelfImmediate(player);
+    }
+
+    // 仅燃料/潜航变化走的轻量节流心跳（~10–18B）；若尚未下发过首份完整摘要则自动升级为全量同步。
+    public static void syncFuelHeartbeatThrottled(ServerPlayer player) {
+        if (!PlayerRiggingRules.isEligiblePlayer(player) || player.level().isClientSide) return;
+        UUID id = player.getUUID();
+        if (!SENT_INITIAL_SELF_SYNC.contains(id)) {
+            syncSelfImmediate(player);
+            return;
+        }
+        long now = PlayerRiggingRules.overworldGameTime(player);
+        Long previous = LAST_THROTTLED_SYNC.get(id);
+        if (previous != null && now - previous >= 0L && now - previous < SELF_SUMMARY_THROTTLE_TICKS) {
+            if (!PENDING_SELF_SYNC.contains(id)) {
+                PENDING_FUEL_HEARTBEAT.add(id);
+            }
+            return;
+        }
+        if (PENDING_SELF_SYNC.contains(id)) {
+            syncSelfImmediate(player);
+            return;
+        }
+        sendFuelHeartbeatNow(player, now);
+    }
+
+    public static RiggingFuelHeartbeatPayload buildFuelHeartbeat(ServerPlayer player, long now) {
+        return PlayerRiggingRules.fuelHeartbeat(player, now);
+    }
+
+    private static void sendFuelHeartbeatNow(ServerPlayer player, long now) {
+        UUID id = player.getUUID();
+        PENDING_FUEL_HEARTBEAT.remove(id);
+        LAST_THROTTLED_SYNC.put(id, now);
+        if (canSend(player, RiggingFuelHeartbeatPayload.TYPE)) {
+            PacketDistributor.sendToPlayer(player, buildFuelHeartbeat(player, now));
+        }
     }
 
     public static int flushPendingSelfSyncs(MinecraftServer server) {
@@ -210,30 +272,56 @@ public final class PlayerRiggingNetworking {
     }
 
     public static int flushPendingSelfSyncs(MinecraftServer server, long now) {
-        if (server == null || PENDING_SELF_SYNC.isEmpty()) return 0;
+        if (server == null || (PENDING_SELF_SYNC.isEmpty() && PENDING_FUEL_HEARTBEAT.isEmpty())) return 0;
         int flushed = 0;
-        for (UUID id : Set.copyOf(PENDING_SELF_SYNC)) {
-            ServerPlayer player = server.getPlayerList().getPlayer(id);
-            if (player == null) {
-                PENDING_SELF_SYNC.remove(id);
-                LAST_THROTTLED_SYNC.remove(id);
-                continue;
-            }
-            Long previous = LAST_THROTTLED_SYNC.get(id);
-            if (previous == null || now - previous < 0L || now - previous >= SELF_SUMMARY_THROTTLE_TICKS) {
-                PENDING_SELF_SYNC.remove(id);
-                LAST_THROTTLED_SYNC.put(id, now);
-                if (canSend(player, RiggingSelfSyncPayload.TYPE)) {
-                    PacketDistributor.sendToPlayer(player, new RiggingSelfSyncPayload(PlayerRiggingRules.selfSummary(player)));
+        if (!PENDING_SELF_SYNC.isEmpty()) {
+            for (UUID id : Set.copyOf(PENDING_SELF_SYNC)) {
+                ServerPlayer player = server.getPlayerList().getPlayer(id);
+                if (player == null) {
+                    PENDING_SELF_SYNC.remove(id);
+                    PENDING_FUEL_HEARTBEAT.remove(id);
+                    LAST_THROTTLED_SYNC.remove(id);
+                    SENT_INITIAL_SELF_SYNC.remove(id);
+                    continue;
                 }
-                flushed++;
+                Long previous = LAST_THROTTLED_SYNC.get(id);
+                if (previous == null || now - previous < 0L || now - previous >= SELF_SUMMARY_THROTTLE_TICKS) {
+                    PENDING_SELF_SYNC.remove(id);
+                    PENDING_FUEL_HEARTBEAT.remove(id);
+                    SENT_INITIAL_SELF_SYNC.add(id);
+                    LAST_THROTTLED_SYNC.put(id, now);
+                    if (canSend(player, RiggingSelfSyncPayload.TYPE)) {
+                        PacketDistributor.sendToPlayer(player, new RiggingSelfSyncPayload(PlayerRiggingRules.selfSummary(player)));
+                    }
+                    flushed++;
+                }
+            }
+        }
+        if (!PENDING_FUEL_HEARTBEAT.isEmpty()) {
+            for (UUID id : Set.copyOf(PENDING_FUEL_HEARTBEAT)) {
+                if (PENDING_SELF_SYNC.contains(id)) {
+                    PENDING_FUEL_HEARTBEAT.remove(id);
+                    continue;
+                }
+                ServerPlayer player = server.getPlayerList().getPlayer(id);
+                if (player == null) {
+                    PENDING_FUEL_HEARTBEAT.remove(id);
+                    LAST_THROTTLED_SYNC.remove(id);
+                    SENT_INITIAL_SELF_SYNC.remove(id);
+                    continue;
+                }
+                Long previous = LAST_THROTTLED_SYNC.get(id);
+                if (previous == null || now - previous < 0L || now - previous >= SELF_SUMMARY_THROTTLE_TICKS) {
+                    sendFuelHeartbeatNow(player, now);
+                    flushed++;
+                }
             }
         }
         return flushed;
     }
 
     public static boolean hasPendingSelfSync(UUID playerId) {
-        return playerId != null && PENDING_SELF_SYNC.contains(playerId);
+        return playerId != null && (PENDING_SELF_SYNC.contains(playerId) || PENDING_FUEL_HEARTBEAT.contains(playerId));
     }
 
     public static void addTracker(ServerPlayer viewer, ServerPlayer target) {

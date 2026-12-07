@@ -1,6 +1,7 @@
 package com.lex0v0.piranport.network.payload;
 
 import com.lex0v0.piranport.PiranPort;
+import com.lex0v0.piranport.network.codec.RecordStreamCodec;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -12,8 +13,7 @@ public record ManufacturingSyncPayload(int containerId, CompoundTag data) implem
     public static final Type<ManufacturingSyncPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "manufacturing_sync"));
     public static final StreamCodec<RegistryFriendlyByteBuf, ManufacturingSyncPayload> STREAM_CODEC = new StreamCodec<>() {
         @Override public ManufacturingSyncPayload decode(RegistryFriendlyByteBuf buffer) {
-            int id = buffer.readVarInt(); CompoundTag data = buffer.readNbt();
-            return new ManufacturingSyncPayload(id, data == null ? new CompoundTag() : data);
+            return new ManufacturingSyncPayload(buffer.readVarInt(), RecordStreamCodec.readBoundedNbt(buffer, 262144L));
         }
         @Override public void encode(RegistryFriendlyByteBuf buffer, ManufacturingSyncPayload payload) {
             buffer.writeVarInt(payload.containerId); buffer.writeNbt(payload.data);

@@ -54,7 +54,8 @@ public final class StarterShipPackItem extends Item {
 
     // 服务端校验并兑现初始舰礼包；任何非法/未实装选项原子拒收，绝不吞道具。
     public static boolean claimOption(ServerPlayer player, InteractionHand hand, String optionId) {
-        if (player == null || hand == null || optionId == null || optionId.isBlank()) {
+        if (player == null || player.isSpectator() || !player.isAlive()
+                || hand == null || optionId == null || optionId.isBlank()) {
             return false;
         }
         ItemStack held = player.getItemInHand(hand);

@@ -31,16 +31,91 @@ public final class ConnectedTextureModel extends BakedModelWrapper<BakedModel> {
 
     private static final int VERTEX_STRIDE = 8; // DefaultVertexFormat.BLOCK: x,y,z,color,u,v,light,normal
     private static final float FULL_FACE_EPS = 0.02F;
+    private static final Direction[] DIRECTIONS = Direction.values();
+    private static final Object NULL_RENDER_TYPE_KEY = new Object();
+
+    // 预计算 6 面局部方向索引与 12 条无序棱对角共享索引，COMPACT_47 单方块最多查 18 次（6 正交 + <=12 棱）且零 BlockPos 分配。
+    private static final int[] DIR_STEP_X = new int[6];
+    private static final int[] DIR_STEP_Y = new int[6];
+    private static final int[] DIR_STEP_Z = new int[6];
+    private static final int[] FACE_UP = new int[6];
+    private static final int[] FACE_DOWN = new int[6];
+    private static final int[] FACE_LEFT = new int[6];
+    private static final int[] FACE_RIGHT = new int[6];
+    private static final int[] FACE_EDGE_UL = new int[6];
+    private static final int[] FACE_EDGE_UR = new int[6];
+    private static final int[] FACE_EDGE_DL = new int[6];
+    private static final int[] FACE_EDGE_DR = new int[6];
+
+    static {
+        int[][] edgeIndex = new int[6][6];
+        int nextEdge = 0;
+        for (int a = 0; a < 6; a++) {
+            Direction da = Direction.from3DDataValue(a);
+            DIR_STEP_X[a] = da.getStepX();
+            DIR_STEP_Y[a] = da.getStepY();
+            DIR_STEP_Z[a] = da.getStepZ();
+            for (int b = 0; b < 6; b++) {
+                edgeIndex[a][b] = -1;
+            }
+        }
+        for (int a = 0; a < 6; a++) {
+            Direction da = Direction.from3DDataValue(a);
+            for (int b = a + 1; b < 6; b++) {
+                Direction db = Direction.from3DDataValue(b);
+                if (da.getAxis() != db.getAxis()) {
+                    edgeIndex[a][b] = nextEdge;
+                    edgeIndex[b][a] = nextEdge;
+                    nextEdge++;
+                }
+            }
+        }
+        for (int f = 0; f < 6; f++) {
+            Direction face = Direction.from3DDataValue(f);
+            Direction right = ConnectedTextureMath.rightAxis(face);
+            Direction down = ConnectedTextureMath.downAxis(face);
+            int up = down.getOpposite().get3DDataValue();
+            int dn = down.get3DDataValue();
+            int lt = right.getOpposite().get3DDataValue();
+            int rt = right.get3DDataValue();
+            FACE_UP[f] = up;
+            FACE_DOWN[f] = dn;
+            FACE_LEFT[f] = lt;
+            FACE_RIGHT[f] = rt;
+            FACE_EDGE_UL[f] = edgeIndex[up][lt];
+            FACE_EDGE_UR[f] = edgeIndex[up][rt];
+            FACE_EDGE_DL[f] = edgeIndex[dn][lt];
+            FACE_EDGE_DR[f] = edgeIndex[dn][rt];
+        }
+    }
+
+    private static volatile boolean cachedEnabled = true;
+    private static volatile boolean configCacheInitialized;
 
     private final ConnectedTextureSpec spec;
-    private final Map<Long, List<BakedQuad>> sideQuadCache = new ConcurrentHashMap<>();
+    private final int sideStateStride;
+    private final List<BakedQuad>[] primarySideQuads;
+    private volatile @Nullable Object primaryRenderTypeKey;
+    private volatile @Nullable Map<Long, List<BakedQuad>> fallbackSideQuadCache;
     private final Map<Long, List<BakedQuad>> uncullableQuadCache = new ConcurrentHashMap<>();
     private volatile @Nullable TextureAtlasSprite cachedCtmSprite;
     private volatile boolean spriteResolved;
 
+    @SuppressWarnings("unchecked")
     public ConnectedTextureModel(BakedModel originalModel, ConnectedTextureSpec spec) {
         super(originalModel);
         this.spec = spec;
+        this.sideStateStride = switch (spec.mode()) {
+            case COMPACT_47 -> ConnectedTextureMath.COMPACT_47_STATE_COUNT;
+            case VERTICAL_1D -> 16;
+            case REPEAT_2X2 -> 4;
+        };
+        this.primarySideQuads = (List<BakedQuad>[]) new List[6 * this.sideStateStride];
+    }
+
+    public static void setCachedEnabled(boolean enabled) {
+        cachedEnabled = enabled;
+        configCacheInitialized = true;
     }
 
     @Override
@@ -67,12 +142,29 @@ public final class ConnectedTextureModel extends BakedModelWrapper<BakedModel> {
         if (packedObj == null) {
             return baseQuads;
         }
-        long rtTag = renderType != null ? (renderType.name.hashCode() & 0xFFFFL) : 0L;
         if (side != null) {
             int faceBits = ConnectedTextureMath.getFaceBits(packedObj, side);
+            int stateIdx = sideStateIndex(faceBits);
+            Object rtKey = renderType != null ? renderType : NULL_RENDER_TYPE_KEY;
+            Object primary = primaryRenderTypeKey;
+            if (primary == null) {
+                primaryRenderTypeKey = rtKey;
+                primary = rtKey;
+            }
+            if (primary == rtKey && stateIdx >= 0 && stateIdx < sideStateStride) {
+                int flatIdx = side.get3DDataValue() * sideStateStride + stateIdx;
+                List<BakedQuad> cached = primarySideQuads[flatIdx];
+                if (cached == null) {
+                    cached = buildSideConnectedQuads(baseQuads, faceBits, ctmSprite);
+                    primarySideQuads[flatIdx] = cached;
+                }
+                return cached;
+            }
+            long rtTag = renderType != null ? (renderType.name.hashCode() & 0xFFFFL) : 0L;
             long cacheKey = (rtTag << 24) | (((long) side.get3DDataValue()) << 8) | (faceBits & 0xFFL);
-            return sideQuadCache.computeIfAbsent(cacheKey, k -> buildSideConnectedQuads(baseQuads, faceBits, ctmSprite));
+            return fallbackSideCache().computeIfAbsent(cacheKey, k -> buildSideConnectedQuads(baseQuads, faceBits, ctmSprite));
         }
+        long rtTag = renderType != null ? (renderType.name.hashCode() & 0xFFFFL) : 0L;
         // 非剔除面（如深海传送门薄片等未声明 cullface 的 Quad）按各自 quad.getDirection() 查表并按涉及面位掩码缓存。
         long dirMask = 0L;
         boolean anyTarget = false;
@@ -90,9 +182,32 @@ public final class ConnectedTextureModel extends BakedModelWrapper<BakedModel> {
         return uncullableQuadCache.computeIfAbsent(cacheKey, k -> buildUncullableConnectedQuads(baseQuads, masked, ctmSprite));
     }
 
+    private int sideStateIndex(int faceBits) {
+        return switch (spec.mode()) {
+            case COMPACT_47 -> ConnectedTextureMath.compactMaskToIndex(faceBits);
+            case VERTICAL_1D -> faceBits & 0x0F;
+            case REPEAT_2X2 -> faceBits & 0x03;
+        };
+    }
+
+    private Map<Long, List<BakedQuad>> fallbackSideCache() {
+        Map<Long, List<BakedQuad>> map = fallbackSideQuadCache;
+        if (map == null) {
+            map = new ConcurrentHashMap<>();
+            fallbackSideQuadCache = map;
+        }
+        return map;
+    }
+
     private static boolean isEnabled() {
+        if (configCacheInitialized) {
+            return cachedEnabled;
+        }
         try {
-            return ClientConfig.ENABLE_CONNECTED_TEXTURES.get();
+            boolean val = ClientConfig.ENABLE_CONNECTED_TEXTURES.get();
+            cachedEnabled = val;
+            configCacheInitialized = true;
+            return val;
         } catch (IllegalStateException ignored) {
             return true;
         }
@@ -118,6 +233,9 @@ public final class ConnectedTextureModel extends BakedModelWrapper<BakedModel> {
 
     private long computePackedData(BlockAndTintGetter level, BlockPos pos, BlockState state) {
         long packed = 0L;
+        int px = pos.getX();
+        int py = pos.getY();
+        int pz = pos.getZ();
         switch (spec.mode()) {
             case VERTICAL_1D -> {
                 Direction.Axis axis = state.hasProperty(RotatedPillarBlock.AXIS)
@@ -125,39 +243,94 @@ public final class ConnectedTextureModel extends BakedModelWrapper<BakedModel> {
                         : Direction.Axis.Y;
                 Direction posDir = Direction.fromAxisAndDirection(axis, Direction.AxisDirection.POSITIVE);
                 Direction negDir = Direction.fromAxisAndDirection(axis, Direction.AxisDirection.NEGATIVE);
-                boolean connPos = spec.connectsTo().test(state, level.getBlockState(posDir == Direction.UP ? pos.above() : pos.relative(posDir)));
-                boolean connNeg = spec.connectsTo().test(state, level.getBlockState(negDir == Direction.DOWN ? pos.below() : pos.relative(negDir)));
+                BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+                cursor.set(px + posDir.getStepX(), py + posDir.getStepY(), pz + posDir.getStepZ());
+                boolean connPos = connects(level, cursor, state);
+                cursor.set(px + negDir.getStepX(), py + negDir.getStepY(), pz + negDir.getStepZ());
+                boolean connNeg = connects(level, cursor, state);
                 // 打包正负端邻接与旋转轴序号（4 bit），由烘焙阶段根据实际顶点 UV 方向精准绑定柱头/柱础。
                 int axisBits = (connPos ? 1 : 0) | (connNeg ? 2 : 0) | (axis.ordinal() << 2);
-                for (Direction face : Direction.values()) {
+                for (Direction face : DIRECTIONS) {
                     if (face.getAxis() != axis) {
                         packed = ConnectedTextureMath.setFaceBits(packed, face, axisBits);
                     }
                 }
             }
             case REPEAT_2X2 -> {
-                for (Direction face : Direction.values()) {
-                    int cell = ConnectedTextureMath.selectRepeat2x2Cell(face, pos.getX(), pos.getY(), pos.getZ());
+                for (Direction face : DIRECTIONS) {
+                    int cell = ConnectedTextureMath.selectRepeat2x2Cell(face, px, py, pz);
                     packed = ConnectedTextureMath.setFaceBits(packed, face, cell);
                 }
             }
             case COMPACT_47 -> {
-                for (Direction face : Direction.values()) {
-                    Direction right = ConnectedTextureMath.rightAxis(face);
-                    Direction down = ConnectedTextureMath.downAxis(face);
-                    Direction left = right.getOpposite();
-                    Direction up = down.getOpposite();
-                    boolean cUp = connects(level, pos.relative(up), state);
-                    boolean cDown = connects(level, pos.relative(down), state);
-                    boolean cLeft = connects(level, pos.relative(left), state);
-                    boolean cRight = connects(level, pos.relative(right), state);
-                    // 仅当两条相邻正交边均连通时才需查询对角邻居，减少区块烘焙期方块查询次数。
-                    boolean cUL = cUp && cLeft && connects(level, pos.relative(up).relative(left), state);
-                    boolean cUR = cUp && cRight && connects(level, pos.relative(up).relative(right), state);
-                    boolean cDL = cDown && cLeft && connects(level, pos.relative(down).relative(left), state);
-                    boolean cDR = cDown && cRight && connects(level, pos.relative(down).relative(right), state);
-                    int mask = ConnectedTextureMath.packFaceMask(cUp, cDown, cLeft, cRight, cUL, cUR, cDL, cDR);
-                    packed = ConnectedTextureMath.setFaceBits(packed, face, mask);
+                BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+                int orthoMask = 0;
+                for (int d = 0; d < 6; d++) {
+                    cursor.set(px + DIR_STEP_X[d], py + DIR_STEP_Y[d], pz + DIR_STEP_Z[d]);
+                    if (connects(level, cursor, state)) {
+                        orthoMask |= (1 << d);
+                    }
+                }
+                if (orthoMask == 0) {
+                    return 0L;
+                }
+                // 每条棱占 2 bit（0=未查、1=不连、2=连通），12 条棱共 24 bit，零堆分配且相邻两面复用同一查询。
+                int edgeState = 0;
+                for (int f = 0; f < 6; f++) {
+                    int up = FACE_UP[f];
+                    int dn = FACE_DOWN[f];
+                    int lt = FACE_LEFT[f];
+                    int rt = FACE_RIGHT[f];
+                    boolean cUp = (orthoMask & (1 << up)) != 0;
+                    boolean cDown = (orthoMask & (1 << dn)) != 0;
+                    boolean cLeft = (orthoMask & (1 << lt)) != 0;
+                    boolean cRight = (orthoMask & (1 << rt)) != 0;
+                    int mask = 0;
+                    if (cUp) mask |= ConnectedTextureMath.BIT_UP;
+                    if (cDown) mask |= ConnectedTextureMath.BIT_DOWN;
+                    if (cLeft) mask |= ConnectedTextureMath.BIT_LEFT;
+                    if (cRight) mask |= ConnectedTextureMath.BIT_RIGHT;
+                    if (cUp && cLeft) {
+                        int shift = FACE_EDGE_UL[f] << 1;
+                        int st = (edgeState >>> shift) & 3;
+                        if (st == 0) {
+                            cursor.set(px + DIR_STEP_X[up] + DIR_STEP_X[lt], py + DIR_STEP_Y[up] + DIR_STEP_Y[lt], pz + DIR_STEP_Z[up] + DIR_STEP_Z[lt]);
+                            st = connects(level, cursor, state) ? 2 : 1;
+                            edgeState |= (st << shift);
+                        }
+                        if (st == 2) mask |= ConnectedTextureMath.BIT_UP_LEFT;
+                    }
+                    if (cUp && cRight) {
+                        int shift = FACE_EDGE_UR[f] << 1;
+                        int st = (edgeState >>> shift) & 3;
+                        if (st == 0) {
+                            cursor.set(px + DIR_STEP_X[up] + DIR_STEP_X[rt], py + DIR_STEP_Y[up] + DIR_STEP_Y[rt], pz + DIR_STEP_Z[up] + DIR_STEP_Z[rt]);
+                            st = connects(level, cursor, state) ? 2 : 1;
+                            edgeState |= (st << shift);
+                        }
+                        if (st == 2) mask |= ConnectedTextureMath.BIT_UP_RIGHT;
+                    }
+                    if (cDown && cLeft) {
+                        int shift = FACE_EDGE_DL[f] << 1;
+                        int st = (edgeState >>> shift) & 3;
+                        if (st == 0) {
+                            cursor.set(px + DIR_STEP_X[dn] + DIR_STEP_X[lt], py + DIR_STEP_Y[dn] + DIR_STEP_Y[lt], pz + DIR_STEP_Z[dn] + DIR_STEP_Z[lt]);
+                            st = connects(level, cursor, state) ? 2 : 1;
+                            edgeState |= (st << shift);
+                        }
+                        if (st == 2) mask |= ConnectedTextureMath.BIT_DOWN_LEFT;
+                    }
+                    if (cDown && cRight) {
+                        int shift = FACE_EDGE_DR[f] << 1;
+                        int st = (edgeState >>> shift) & 3;
+                        if (st == 0) {
+                            cursor.set(px + DIR_STEP_X[dn] + DIR_STEP_X[rt], py + DIR_STEP_Y[dn] + DIR_STEP_Y[rt], pz + DIR_STEP_Z[dn] + DIR_STEP_Z[rt]);
+                            st = connects(level, cursor, state) ? 2 : 1;
+                            edgeState |= (st << shift);
+                        }
+                        if (st == 2) mask |= ConnectedTextureMath.BIT_DOWN_RIGHT;
+                    }
+                    packed |= ((mask & 0xFFL) << (f * 8));
                 }
             }
         }

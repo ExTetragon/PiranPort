@@ -4,19 +4,25 @@ import com.lex0v0.piranport.client.gui.theme.NavalGuiTheme;
 import com.lex0v0.piranport.client.gui.theme.NavalWindowStyle;
 import com.lex0v0.piranport.content.menu.AbstractHarborFacilityMenu;
 import com.lex0v0.piranport.domain.npc.HarborFacilityType;
+import com.lex0v0.piranport.domain.npc.NpcCatalog;
+import com.lex0v0.piranport.domain.npc.NpcProfileDefinition;
 import com.lex0v0.piranport.network.NpcNetworking;
 import com.lex0v0.piranport.network.payload.PortNpcActionPayload;
 import com.lex0v0.piranport.rigging.npc.PlayerNpcLedgerData;
+import com.lex0v0.piranport.util.InventoryUtil;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.sounds.SoundEvents;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
 import org.jetbrains.annotations.Nullable;
 
-// 全港区设施界面共享等比缩放基类（384×236，继承 ScaledContainerScreen 完整适配 854×480 小窗与顶部返回提督府/传召/关闭顶栏）。
+// 全港区设施界面共享等比缩放基类（384×236）：内置 UiFrame 命中区/提示/滚轮录制、顶栏按钮、侧边立绘栏与背包槽位。
 public abstract class AbstractHarborScreen<M extends AbstractHarborFacilityMenu> extends ScaledContainerScreen<M> {
     protected static final int LEFT_X = 8;
     protected static final int LEFT_Y = 25;
@@ -33,6 +39,8 @@ public abstract class AbstractHarborScreen<M extends AbstractHarborFacilityMenu>
     protected static final int COLOR_GREEN = 0xFF8ACB98;
     protected static final int COLOR_RED = 0xFFEC7979;
     protected static final int COLOR_ORANGE = 0xFFEDB05D;
+
+    protected final UiFrame ui = new UiFrame().withClickSound();
 
     protected AbstractHarborScreen(M menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
@@ -79,16 +87,15 @@ public abstract class AbstractHarborScreen<M extends AbstractHarborFacilityMenu>
         renderHarborTooltips(g, smx, smy, mouseX, mouseY);
     }
 
-    protected void renderHarborTooltips(GuiGraphics g, int scaledMouseX, int scaledMouseY, int screenMouseX, int screenMouseY) {}
+    protected void renderHarborTooltips(GuiGraphics g, int scaledMouseX, int scaledMouseY, int screenMouseX, int screenMouseY) {
+        ui.renderTooltips(g, font, scaledMouseX, scaledMouseY, screenMouseX, screenMouseY);
+    }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         double smx = mouseX / screenScale;
         double smy = mouseY / screenScale;
-        if (button == 0 && handleTopBarClick(smx, smy)) {
-            return true;
-        }
-        if (handleHarborMouseClicked(smx, smy, button)) {
+        if (ui.click(smx, smy, button) || handleHarborMouseClicked(smx, smy, button)) {
             return true;
         }
         return superMouseClickedScaled(smx, smy, button);
@@ -112,7 +119,7 @@ public abstract class AbstractHarborScreen<M extends AbstractHarborFacilityMenu>
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         double smx = mouseX / screenScale;
         double smy = mouseY / screenScale;
-        if (handleHarborMouseScrolled(smx, smy, scrollY)) {
+        if (ui.scroll(smx, smy, scrollY) || handleHarborMouseScrolled(smx, smy, scrollY)) {
             return true;
         }
         return superMouseScrolledScaled(smx, smy, scrollX, scrollY);
@@ -124,6 +131,7 @@ public abstract class AbstractHarborScreen<M extends AbstractHarborFacilityMenu>
 
     protected final void renderHarborChrome(
             GuiGraphics g, NavalWindowStyle style, int mouseX, int mouseY, PlayerNpcLedgerData.Snapshot snap) {
+        ui.begin(g, font, style, mouseX, mouseY);
         int x = leftPos;
         int y = topPos;
         int liveCooldownSec = NpcNetworking.liveClientCooldownSeconds();
@@ -136,84 +144,55 @@ public abstract class AbstractHarborScreen<M extends AbstractHarborFacilityMenu>
         NavalGuiTheme.drawTitleBand(g, font, style, x, y, imageWidth, fullTitle);
 
         int closeX = x + imageWidth - 18;
-        int closeY = y + 3;
-        NavalGuiTheme.drawButton(g, font, style, closeX, closeY, 14, 14,
-                Component.literal("×"), inRect(mouseX, mouseY, closeX, closeY, 14, 14), true, false);
+        ui.button(closeX, y + 3, 14, 14, Component.literal("×"), true, false, this::onClose);
 
         int nextRight = closeX - 4;
         if (showSummonButton()) {
             int summonX = nextRight - 42;
-            int summonY = y + 3;
             String summonText = liveCooldownSec > 0
                     ? liveCooldownSec + "s"
                     : Component.translatable("gui.piranport.port_ella.summon").getString();
-            NavalGuiTheme.drawButton(g, font, style, summonX, summonY, 42, 14,
-                    Component.literal(summonText), inRect(mouseX, mouseY, summonX, summonY, 42, 14),
-                    liveCooldownSec == 0, false);
+            ui.button(summonX, y + 3, 42, 14, Component.literal(summonText), liveCooldownSec == 0, false,
+                    () -> sendAction(PortNpcActionPayload.ActionType.SUMMON_NPC, PortNpcActionPayload.NONE_ID));
             nextRight = summonX - 4;
         }
         if (showBackToAdmiraltyButton(snap)) {
-            int backW = 60;
-            int backX = nextRight - backW;
-            int backY = y + 3;
-            NavalGuiTheme.drawButton(g, font, style, backX, backY, backW, 14,
-                    Component.translatable("gui.piranport.harbor.back_admiralty"),
-                    inRect(mouseX, mouseY, backX, backY, backW, 14), true, true);
+            int backX = nextRight - 60;
+            ui.button(backX, y + 3, 60, 14, Component.translatable("gui.piranport.harbor.back_admiralty"), true, true,
+                    () -> sendAction(PortNpcActionPayload.ActionType.SWITCH_FACILITY, HarborFacilityType.ADMIRALTY.actionId()));
         }
 
         // 底部玩家物品栏凹槽
         g.fill(x + RIGHT_X, y + 148, x + RIGHT_X + RIGHT_W, y + 149, NavalGuiTheme.DIVIDER);
-        for (int row = 0; row < 3; row++) {
-            for (int col = 0; col < 9; col++) {
-                NavalGuiTheme.drawSlot(g, x + AbstractHarborFacilityMenu.INV_X - 1 + col * 18,
-                        y + AbstractHarborFacilityMenu.INV_Y - 1 + row * 18);
-            }
-        }
-        for (int col = 0; col < 9; col++) {
-            NavalGuiTheme.drawSlot(g, x + AbstractHarborFacilityMenu.INV_X - 1 + col * 18,
-                    y + AbstractHarborFacilityMenu.HOTBAR_Y - 1);
-        }
+        UiFrame.drawPlayerInventorySlots(g, x + AbstractHarborFacilityMenu.INV_X - 1,
+                y + AbstractHarborFacilityMenu.INV_Y - 1, y + AbstractHarborFacilityMenu.HOTBAR_Y - 1);
     }
 
-    private boolean handleTopBarClick(double smx, double smy) {
-        int x = leftPos;
-        int y = topPos;
-        PlayerNpcLedgerData.Snapshot snap = NpcNetworking.clientSnapshot();
-        int liveCooldownSec = NpcNetworking.liveClientCooldownSeconds();
+    protected final void sendAction(PortNpcActionPayload.ActionType type, ResourceLocation target) {
+        NpcNetworking.sendAction(menu.containerId, type, target);
+    }
 
-        int closeX = x + imageWidth - 18;
-        int closeY = y + 3;
-        if (inRect(smx, smy, closeX, closeY, 14, 14)) {
-            playClick();
-            onClose();
-            return true;
-        }
-        int nextRight = closeX - 4;
-        if (showSummonButton()) {
-            int summonX = nextRight - 42;
-            int summonY = y + 3;
-            if (inRect(smx, smy, summonX, summonY, 42, 14)) {
-                if (liveCooldownSec == 0) {
-                    playClick();
-                    NpcNetworking.sendAction(menu.containerId,
-                            PortNpcActionPayload.ActionType.SUMMON_NPC, PortNpcActionPayload.NONE_ID);
-                }
-                return true;
-            }
-            nextRight = summonX - 4;
-        }
-        if (showBackToAdmiraltyButton(snap)) {
-            int backW = 60;
-            int backX = nextRight - backW;
-            int backY = y + 3;
-            if (inRect(smx, smy, backX, backY, backW, 14)) {
-                playClick();
-                NpcNetworking.sendAction(menu.containerId,
-                        PortNpcActionPayload.ActionType.SWITCH_FACILITY, HarborFacilityType.ADMIRALTY.actionId());
-                return true;
-            }
-        }
-        return false;
+    protected final void sendAction(PortNpcActionPayload.ActionType type, ResourceLocation target, int count) {
+        NpcNetworking.sendAction(menu.containerId, type, target, count);
+    }
+
+    // 左侧档案面板 + 3D 预览框 + 分割线，返回分割线 Y 坐标。
+    protected final int renderPortraitSidebar(
+            GuiGraphics g, NavalWindowStyle style, int portraitH,
+            @Nullable LivingEntity previewEntity, Component fallbackLabel) {
+        int lx = leftPos + LEFT_X;
+        int ly = topPos + LEFT_Y;
+        NavalGuiTheme.drawPanel(g, style, lx, ly, LEFT_W, LEFT_H);
+        renderScaledPortrait(g, style, lx + 5, ly + 5, LEFT_W - 10, portraitH, previewEntity, fallbackLabel);
+        int divY = ly + portraitH + (portraitH >= 77 ? 9 : 8);
+        g.fill(lx + 4, divY, lx + LEFT_W - 4, divY + 1, NavalGuiTheme.DIVIDER);
+        return divY;
+    }
+
+    protected final void renderSpeechBox(GuiGraphics g, int speechTop, Component text, int maxLines, int textOffsetY) {
+        int lx = leftPos + LEFT_X;
+        g.fill(lx + 4, speechTop - 2, lx + LEFT_W - 4, speechTop - 1, NavalGuiTheme.DIVIDER);
+        UiFrame.drawWrappedText(g, font, text, lx + 6, speechTop + textOffsetY, LEFT_W - 12, maxLines, 10, NavalGuiTheme.TEXT_MAIN);
     }
 
     // 兼容 ScaledContainerScreen 等比缩放的 3D 实体预览渲染（与 ShipyardScreen 同源反解 pose 缩放）。
@@ -244,6 +223,35 @@ public abstract class AbstractHarborScreen<M extends AbstractHarborFacilityMenu>
         }
     }
 
+    protected static Component resolveProfileGreeting(
+            ResourceLocation profileId, String defaultKey,
+            @Nullable PlayerNpcLedgerData.Snapshot snap, @Nullable Boolean hasCore) {
+        NpcProfileDefinition profile = NpcCatalog.profile(profileId).orElse(null);
+        if (profile == null || profile.greetingStages().isEmpty()) {
+            return Component.translatable(defaultKey);
+        }
+        for (var stage : profile.greetingStages()) {
+            if (hasCore != null && stage.requireHasCore() != null && stage.requireHasCore() != hasCore) continue;
+            if (stage.requireItemId() != null) {
+                Item req = BuiltInRegistries.ITEM.getOptional(stage.requireItemId()).orElse(Items.AIR);
+                if (req == Items.AIR || countPlayerItem(req) <= 0) continue;
+            }
+            if (snap != null) {
+                if (hasCore != null && stage.requireUnlockedBriefing() != null
+                        && !snap.unlockedBriefings().contains(stage.requireUnlockedBriefing())) continue;
+                if (snap.totalCommissionsCompleted() < stage.minCommissionsCompleted()) continue;
+            }
+            return Component.translatable(stage.textKey());
+        }
+        return Component.translatable(defaultKey);
+    }
+
+    protected static int countPlayerItem(Item item) {
+        var player = Minecraft.getInstance().player;
+        if (player == null || item == null || item == Items.AIR) return 0;
+        return InventoryUtil.countMatching(player.getInventory(), s -> s.is(item));
+    }
+
     protected static void drawScrollbar(GuiGraphics g, int x, int y, int h, int total, int visible, int scroll) {
         if (total <= visible || h <= 6) return;
         g.fill(x, y, x + 2, y + h, 0xFF0A1D2D);
@@ -254,13 +262,10 @@ public abstract class AbstractHarborScreen<M extends AbstractHarborFacilityMenu>
     }
 
     protected static boolean inRect(double mx, double my, int x, int y, int w, int h) {
-        return mx >= x && mx < x + w && my >= y && my < y + h;
+        return UiHitRecorder.contains(mx, my, x, y, w, h);
     }
 
     protected static void playClick() {
-        var player = Minecraft.getInstance().player;
-        if (player != null) {
-            player.playSound(SoundEvents.UI_BUTTON_CLICK.value(), 0.45F, 1.15F);
-        }
+        UiFrame.playClick();
     }
 }

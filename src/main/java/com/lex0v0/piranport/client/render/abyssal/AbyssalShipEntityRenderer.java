@@ -1,6 +1,10 @@
 package com.lex0v0.piranport.client.render.abyssal;
 
 import com.lex0v0.piranport.PiranPort;
+import com.lex0v0.piranport.client.render.RenderPrimitives;
+import com.lex0v0.piranport.client.render.geo.GeoCacheGuard;
+import com.lex0v0.piranport.client.render.geo.SimpleGeoAnimatable;
+import com.lex0v0.piranport.client.render.geo.SimpleGeoModel;
 import com.lex0v0.piranport.content.entity.abyssal.AbstractAbyssalShipEntity;
 import com.lex0v0.piranport.content.entity.abyssal.AbstractNavalSurfaceEntity;
 import com.lex0v0.piranport.content.entity.abyssal.AbyssalFortressTurretEntity;
@@ -18,182 +22,115 @@ import java.util.Map;
 import java.util.Set;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.blockentity.BeaconRenderer;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
-import org.jetbrains.annotations.Nullable;
-import org.joml.Matrix4f;
+import software.bernie.geckolib.animation.AnimationState;
+import software.bernie.geckolib.animation.PlayState;
+import software.bernie.geckolib.animation.RawAnimation;
 import software.bernie.geckolib.cache.GeckoLibCache;
-import software.bernie.geckolib.cache.object.BakedGeoModel;
+import software.bernie.geckolib.cache.object.GeoBone;
+import software.bernie.geckolib.loading.object.BakedAnimations;
 import software.bernie.geckolib.renderer.GeoObjectRenderer;
 import software.bernie.geckolib.util.Color;
 
-// 深海人形与演习标靶统一客户端渲染器：以 GeoObjectRenderer 包装纯 PathfinderMob，烘焙资产缺失时安全回退至对应几何占位体。
+// 深海人形与演习标靶统一客户端渲染器：表驱动 12 预设 + GeoObjectRenderer 包装，烘焙资产缺失时安全回退至几何占位体。
 public final class AbyssalShipEntityRenderer extends EntityRenderer<AbstractNavalSurfaceEntity> {
-    private static final ResourceLocation WHITE_TEX = ResourceLocation.withDefaultNamespace("textures/misc/white.png");
-    private static final ResourceLocation SURFACE_SHIP_ANIM = ResourceLocation.fromNamespaceAndPath(
-            PiranPort.MODID, "animations/abyssal/naval_surface_ship.animation.json");
-    private static final ResourceLocation HUMANOID_ANIM = ResourceLocation.fromNamespaceAndPath(
-            PiranPort.MODID, "animations/abyssal/naval_humanoid.animation.json");
-
-    public static final ResourceLocation DUMMY_GEO = ResourceLocation.fromNamespaceAndPath(
-            PiranPort.MODID, "geo/abyssal/target_dummy.geo.json");
-    public static final ResourceLocation DUMMY_TEX = ResourceLocation.fromNamespaceAndPath(
-            PiranPort.MODID, "textures/abyssal/target_dummy.png");
-
-    public static final ResourceLocation CRUISER_GEO = ResourceLocation.fromNamespaceAndPath(
-            PiranPort.MODID, "geo/abyssal/abyssal_cruiser.geo.json");
-    public static final ResourceLocation CRUISER_TEX = ResourceLocation.fromNamespaceAndPath(
-            PiranPort.MODID, "textures/abyssal/abyssal_cruiser.png");
-
-    public static final ResourceLocation LIGHT_CARRIER_GEO = ResourceLocation.fromNamespaceAndPath(
-            PiranPort.MODID, "geo/abyssal/abyssal_light_carrier.geo.json");
-    public static final ResourceLocation LIGHT_CARRIER_TEX = ResourceLocation.fromNamespaceAndPath(
-            PiranPort.MODID, "textures/abyssal/abyssal_light_carrier.png");
-
-    public static final ResourceLocation SUPPLY_SHIP_GEO = ResourceLocation.fromNamespaceAndPath(
-            PiranPort.MODID, "geo/abyssal/abyssal_supply_ship.geo.json");
-    public static final ResourceLocation SUPPLY_SHIP_TEX = ResourceLocation.fromNamespaceAndPath(
-            PiranPort.MODID, "textures/abyssal/abyssal_supply_ship.png");
-
-    public static final ResourceLocation DESTROYER_GEO = ResourceLocation.fromNamespaceAndPath(
-            PiranPort.MODID, "geo/abyssal/abyssal_destroyer.geo.json");
-    public static final ResourceLocation DESTROYER_TEX = ResourceLocation.fromNamespaceAndPath(
-            PiranPort.MODID, "textures/abyssal/abyssal_destroyer.png");
-
-    public static final ResourceLocation LIGHT_CRUISER_GEO = ResourceLocation.fromNamespaceAndPath(
-            PiranPort.MODID, "geo/abyssal/abyssal_light_cruiser.geo.json");
-    public static final ResourceLocation LIGHT_CRUISER_TEX = ResourceLocation.fromNamespaceAndPath(
-            PiranPort.MODID, "textures/abyssal/abyssal_light_cruiser.png");
-
-    public static final ResourceLocation BATTLECRUISER_GEO = ResourceLocation.fromNamespaceAndPath(
-            PiranPort.MODID, "geo/abyssal/abyssal_battlecruiser.geo.json");
-    public static final ResourceLocation BATTLECRUISER_TEX = ResourceLocation.fromNamespaceAndPath(
-            PiranPort.MODID, "textures/abyssal/abyssal_battlecruiser.png");
-
-    public static final ResourceLocation SUBMARINE_GEO = ResourceLocation.fromNamespaceAndPath(
-            PiranPort.MODID, "geo/abyssal/abyssal_submarine.geo.json");
-    public static final ResourceLocation SUBMARINE_TEX = ResourceLocation.fromNamespaceAndPath(
-            PiranPort.MODID, "textures/abyssal/abyssal_submarine.png");
-
-    public static final ResourceLocation BATTLESHIP_GEO = ResourceLocation.fromNamespaceAndPath(
-            PiranPort.MODID, "geo/abyssal/abyssal_battleship.geo.json");
-    public static final ResourceLocation BATTLESHIP_TEX = ResourceLocation.fromNamespaceAndPath(
-            PiranPort.MODID, "textures/abyssal/abyssal_battleship.png");
-
-    public static final ResourceLocation CARRIER_GEO = ResourceLocation.fromNamespaceAndPath(
-            PiranPort.MODID, "geo/abyssal/abyssal_carrier.geo.json");
-    public static final ResourceLocation CARRIER_TEX = ResourceLocation.fromNamespaceAndPath(
-            PiranPort.MODID, "textures/abyssal/abyssal_carrier.png");
-
-    public static final ResourceLocation FORTRESS_TURRET_GEO = ResourceLocation.fromNamespaceAndPath(
-            PiranPort.MODID, "geo/abyssal/abyssal_fortress_turret.geo.json");
-    public static final ResourceLocation FORTRESS_TURRET_TEX = ResourceLocation.fromNamespaceAndPath(
-            PiranPort.MODID, "textures/abyssal/abyssal_fortress_turret.png");
-    public static final ResourceLocation BOSS_PACHINA_TEX = ResourceLocation.fromNamespaceAndPath(
-            PiranPort.MODID, "textures/abyssal/boss_pachina.png");
+    private static final ResourceLocation SURFACE_SHIP_ANIM =
+            ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "animations/abyssal/naval_surface_ship.animation.json");
+    private static final ResourceLocation HUMANOID_ANIM =
+            ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "animations/abyssal/naval_humanoid.animation.json");
     private static final int RELAY_BEAM_HEIGHT = 96;
 
-    private static final Map<Integer, AbyssalGeoAnimatable> ANIMATABLES = new HashMap<>();
+    public enum Preset {
+        TARGET_DUMMY("target_dummy", "target_dummy", false, true, 0xFF3E7CB1, 0.85F),
+        CRUISER("abyssal_cruiser", true, 0xFF2B2D3A, 0.55F),
+        LIGHT_CARRIER("abyssal_light_carrier", true, 0xFF243044, 0.55F),
+        SUPPLY_SHIP("abyssal_supply_ship", true, 0xFFD9E6F2, 0.50F),
+        DESTROYER("abyssal_destroyer", true, 0xFF262D3E, 0.48F),
+        LIGHT_CRUISER("abyssal_light_cruiser", true, 0xFF243448, 0.52F),
+        BATTLECRUISER("abyssal_battlecruiser", true, 0xFF221E2E, 0.60F),
+        SUBMARINE("abyssal_submarine", true, 0xFF163242, 0.45F),
+        BATTLESHIP("abyssal_battleship", true, 0xFF211626, 0.68F),
+        CARRIER("abyssal_carrier", true, 0xFF201D3A, 0.66F),
+        FORTRESS_TURRET("abyssal_fortress_turret", false, 0xFF2C3444, 0.90F),
+        DECISIVE_BOSS("abyssal_battleship", "boss_pachina", true, false, 0xFF3A1230, 0.95F);
+
+        final ResourceLocation geoModel;
+        final ResourceLocation texture;
+        final ResourceLocation animation;
+        final boolean humanoid;
+        final boolean showPresetLabel;
+        final int fallbackColor;
+        final float shadowRadius;
+
+        Preset(String id, boolean humanoid, int fallbackColor, float shadowRadius) {
+            this(id, id, humanoid, false, fallbackColor, shadowRadius);
+        }
+
+        Preset(String geoId, String texId, boolean humanoid, boolean showPresetLabel, int fallbackColor, float shadowRadius) {
+            this.geoModel = ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "geo/abyssal/" + geoId + ".geo.json");
+            this.texture = ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "textures/abyssal/" + texId + ".png");
+            this.animation = humanoid ? HUMANOID_ANIM : SURFACE_SHIP_ANIM;
+            this.humanoid = humanoid;
+            this.showPresetLabel = showPresetLabel;
+            this.fallbackColor = fallbackColor;
+            this.shadowRadius = shadowRadius;
+        }
+    }
+
+    private static final Map<Integer, ShipAnimatable> ANIMATABLES = new HashMap<>();
     private static final Set<ResourceLocation> WARNED_MISSING_MODELS = new HashSet<>();
-    private static Object bakedModels;
-    private static Object bakedAnimations;
+    private static final GeoCacheGuard CACHE_GUARD = new GeoCacheGuard();
 
-    private static void refreshBakedResources(Object models, Object animations) {
-        if (models == bakedModels && animations == bakedAnimations) return;
-        clearCache();
-        WARNED_MISSING_MODELS.clear();
-        bakedModels = models;
-        bakedAnimations = animations;
-    }
+    private final Preset preset;
+    private final GeoObjectRenderer<ShipAnimatable> geoRenderer = new SimpleGeoModel.OriginRenderer<>(new SimpleGeoModel<>() {
+        @Override
+        public void setCustomAnimations(ShipAnimatable a, long instanceId, AnimationState<ShipAnimatable> state) {
+            super.setCustomAnimations(a, instanceId, state);
+            var processor = getAnimationProcessor();
+            GeoBone head = processor.getBone("head");
+            if (head != null) {
+                head.setRotY(a.relHeadYawRad);
+                head.setRotX(a.headPitchRad);
+            }
+            rotateBoneY(processor.getBone("turret"), a.relTurretYawRad);
+            rotateBoneY(processor.getBone("turret_left"), a.relTurretYawRad);
+            rotateBoneY(processor.getBone("turret_right"), a.relTurretYawRad);
+        }
+    }) {
+        @Override
+        public Color getRenderColor(ShipAnimatable a, float partialTick, int packedLight) {
+            if (!a.charging) return Color.WHITE;
+            int argb = a.chargingTintArgb;
+            return Color.ofRGB(((argb >> 16) & 0xFF) / 255.0F, ((argb >> 8) & 0xFF) / 255.0F, (argb & 0xFF) / 255.0F);
+        }
+    };
 
-    private final ResourceLocation geoModel;
-    private final ResourceLocation texture;
-    private final ResourceLocation animation;
-    private final boolean humanoid;
-    private final boolean showPresetLabel;
-    private final int fallbackColor;
-    private final GeoObjectRenderer<AbyssalGeoAnimatable> geoRenderer;
-
-    private AbyssalShipEntityRenderer(EntityRendererProvider.Context context,
-                                      ResourceLocation geoModel, ResourceLocation texture,
-                                      ResourceLocation animation, boolean humanoid,
-                                      boolean showPresetLabel, int fallbackColor, float shadowRadius) {
+    private AbyssalShipEntityRenderer(EntityRendererProvider.Context context, Preset preset) {
         super(context);
-        this.geoModel = geoModel;
-        this.texture = texture;
-        this.animation = animation;
-        this.humanoid = humanoid;
-        this.showPresetLabel = showPresetLabel;
-        this.fallbackColor = fallbackColor;
-        this.shadowRadius = shadowRadius;
-        this.geoRenderer = new ShipGeoObjectRenderer();
+        this.preset = preset;
+        this.shadowRadius = preset.shadowRadius;
     }
 
-    public static AbyssalShipEntityRenderer targetDummy(EntityRendererProvider.Context context) {
-        return new AbyssalShipEntityRenderer(
-                context, DUMMY_GEO, DUMMY_TEX, SURFACE_SHIP_ANIM, false, true, 0xFF3E7CB1, 0.85F);
+    public static AbyssalShipEntityRenderer of(EntityRendererProvider.Context context, Preset preset) {
+        return new AbyssalShipEntityRenderer(context, preset);
     }
 
-    public static AbyssalShipEntityRenderer abyssalCruiser(EntityRendererProvider.Context context) {
-        return new AbyssalShipEntityRenderer(
-                context, CRUISER_GEO, CRUISER_TEX, HUMANOID_ANIM, true, false, 0xFF2B2D3A, 0.55F);
+    public static void removeCached(int entityId) {
+        ANIMATABLES.remove(entityId);
     }
 
-    public static AbyssalShipEntityRenderer abyssalLightCarrier(EntityRendererProvider.Context context) {
-        return new AbyssalShipEntityRenderer(
-                context, LIGHT_CARRIER_GEO, LIGHT_CARRIER_TEX, HUMANOID_ANIM, true, false, 0xFF243044, 0.55F);
+    public static void clearCache() {
+        ANIMATABLES.clear();
     }
 
-    public static AbyssalShipEntityRenderer abyssalSupplyShip(EntityRendererProvider.Context context) {
-        return new AbyssalShipEntityRenderer(
-                context, SUPPLY_SHIP_GEO, SUPPLY_SHIP_TEX, HUMANOID_ANIM, true, false, 0xFFD9E6F2, 0.50F);
-    }
-
-    public static AbyssalShipEntityRenderer abyssalDestroyer(EntityRendererProvider.Context context) {
-        return new AbyssalShipEntityRenderer(
-                context, DESTROYER_GEO, DESTROYER_TEX, HUMANOID_ANIM, true, false, 0xFF262D3E, 0.48F);
-    }
-
-    public static AbyssalShipEntityRenderer abyssalLightCruiser(EntityRendererProvider.Context context) {
-        return new AbyssalShipEntityRenderer(
-                context, LIGHT_CRUISER_GEO, LIGHT_CRUISER_TEX, HUMANOID_ANIM, true, false, 0xFF243448, 0.52F);
-    }
-
-    public static AbyssalShipEntityRenderer abyssalBattlecruiser(EntityRendererProvider.Context context) {
-        return new AbyssalShipEntityRenderer(
-                context, BATTLECRUISER_GEO, BATTLECRUISER_TEX, HUMANOID_ANIM, true, false, 0xFF221E2E, 0.60F);
-    }
-
-    public static AbyssalShipEntityRenderer abyssalSubmarine(EntityRendererProvider.Context context) {
-        return new AbyssalShipEntityRenderer(
-                context, SUBMARINE_GEO, SUBMARINE_TEX, HUMANOID_ANIM, true, false, 0xFF163242, 0.45F);
-    }
-
-    public static AbyssalShipEntityRenderer abyssalBattleship(EntityRendererProvider.Context context) {
-        return new AbyssalShipEntityRenderer(
-                context, BATTLESHIP_GEO, BATTLESHIP_TEX, HUMANOID_ANIM, true, false, 0xFF211626, 0.68F);
-    }
-
-    public static AbyssalShipEntityRenderer abyssalCarrier(EntityRendererProvider.Context context) {
-        return new AbyssalShipEntityRenderer(
-                context, CARRIER_GEO, CARRIER_TEX, HUMANOID_ANIM, true, false, 0xFF201D3A, 0.66F);
-    }
-
-    public static AbyssalShipEntityRenderer abyssalFortressTurret(EntityRendererProvider.Context context) {
-        return new AbyssalShipEntityRenderer(
-                context, FORTRESS_TURRET_GEO, FORTRESS_TURRET_TEX, SURFACE_SHIP_ANIM, false, false, 0xFF2C3444, 0.90F);
-    }
-
-    public static AbyssalShipEntityRenderer abyssalDecisiveBoss(EntityRendererProvider.Context context) {
-        return new AbyssalShipEntityRenderer(
-                context, BATTLESHIP_GEO, BOSS_PACHINA_TEX, HUMANOID_ANIM, true, false, 0xFF3A1230, 0.95F);
+    private static void rotateBoneY(GeoBone bone, float rad) {
+        if (bone != null) bone.setRotY(rad);
     }
 
     @Override
@@ -205,33 +142,21 @@ public final class AbyssalShipEntityRenderer extends EntityRenderer<AbstractNava
         return super.shouldRender(entity, frustum, camX, camY, camZ);
     }
 
-    public static void removeCached(int entityId) {
-        ANIMATABLES.remove(entityId);
-    }
-
-    public static void clearCache() {
-        ANIMATABLES.clear();
-    }
-
     @Override
     public void render(AbstractNavalSurfaceEntity entity, float entityYaw, float partialTick, PoseStack poseStack,
                        MultiBufferSource bufferSource, int packedLight) {
         float bodyYaw = Mth.rotLerp(partialTick, entity.yBodyRotO, entity.yBodyRot);
         float headYaw = Mth.rotLerp(partialTick, entity.yHeadRotO, entity.yHeadRot);
         float headPitch = Mth.lerp(partialTick, entity.xRotO, entity.getXRot());
-        float clampedTurretDeg = Mth.clamp(Mth.wrapDegrees(entity.turretYawDeg() - bodyYaw), -110.0F, 110.0F);
-        float clampedHeadYawDeg = Mth.clamp(Mth.wrapDegrees(headYaw - bodyYaw), -65.0F, 65.0F);
-        float clampedHeadPitchDeg = Mth.clamp(headPitch, -35.0F, 35.0F);
-
-        float relTurretRad = -clampedTurretDeg * Mth.DEG_TO_RAD;
-        float relHeadYawRad = -clampedHeadYawDeg * Mth.DEG_TO_RAD;
-        float headPitchRad = -clampedHeadPitchDeg * Mth.DEG_TO_RAD;
+        float relTurretRad = -Mth.clamp(Mth.wrapDegrees(entity.turretYawDeg() - bodyYaw), -110.0F, 110.0F) * Mth.DEG_TO_RAD;
+        float relHeadYawRad = -Mth.clamp(Mth.wrapDegrees(headYaw - bodyYaw), -65.0F, 65.0F) * Mth.DEG_TO_RAD;
+        float headPitchRad = -Mth.clamp(headPitch, -35.0F, 35.0F) * Mth.DEG_TO_RAD;
         boolean cruising = entity.getDeltaMovement().horizontalDistanceSqr() > 0.0009;
         boolean charging = entity.isChargingSalvo();
 
-        ResourceLocation resolvedGeo = geoModel;
-        ResourceLocation resolvedTex = texture;
-        ResourceLocation resolvedAnim = animation;
+        ResourceLocation resolvedGeo = preset.geoModel;
+        ResourceLocation resolvedTex = preset.texture;
+        ResourceLocation resolvedAnim = preset.animation;
         float resolvedScale = 1.0F;
         int resolvedTint = AbyssalShipVisual.DEFAULT_CHARGING_TINT;
         if (entity instanceof AbstractAbyssalShipEntity abyssal) {
@@ -253,28 +178,27 @@ public final class AbyssalShipEntityRenderer extends EntityRenderer<AbstractNava
                 poseStack.scale(resolvedScale, resolvedScale, resolvedScale);
             }
             var models = GeckoLibCache.getBakedModels();
-            refreshBakedResources(models, GeckoLibCache.getBakedAnimations());
+            CACHE_GUARD.refresh(models, GeckoLibCache.getBakedAnimations(), () -> {
+                clearCache();
+                WARNED_MISSING_MODELS.clear();
+            });
             ResourceLocation activeGeo = models.containsKey(resolvedGeo) ? resolvedGeo
-                    : (models.containsKey(geoModel) ? geoModel : null);
+                    : (models.containsKey(preset.geoModel) ? preset.geoModel : null);
             if (activeGeo != null) {
-                AbyssalGeoAnimatable animatable = ANIMATABLES.get(entity.getId());
+                ShipAnimatable animatable = ANIMATABLES.get(entity.getId());
                 if (animatable == null || !animatable.matchesAssets(activeGeo, resolvedTex, resolvedAnim)) {
-                    animatable = new AbyssalGeoAnimatable(activeGeo, resolvedTex, resolvedAnim);
+                    animatable = new ShipAnimatable(activeGeo, resolvedTex, resolvedAnim);
                     ANIMATABLES.put(entity.getId(), animatable);
                 }
                 animatable.updateFrameState(cruising, charging, relTurretRad, relHeadYawRad, headPitchRad, resolvedTint);
                 RenderType renderType = RenderType.entityCutoutNoCull(resolvedTex);
-                VertexConsumer buffer = bufferSource.getBuffer(renderType);
-                geoRenderer.render(poseStack, animatable, bufferSource, renderType, buffer, packedLight, partialTick);
+                geoRenderer.render(poseStack, animatable, bufferSource, renderType, bufferSource.getBuffer(renderType),
+                        packedLight, partialTick);
             } else {
                 if (WARNED_MISSING_MODELS.add(resolvedGeo)) {
                     ModLog.warn(ModLog.Event.ABYSSAL_COMBAT, "action", "fallback_missing_model", "model", resolvedGeo);
                 }
-                if (humanoid) {
-                    renderFallbackHumanoid(poseStack, bufferSource, packedLight, charging ? 0xFFE04858 : fallbackColor);
-                } else {
-                    renderFallbackHull(poseStack, bufferSource, packedLight, charging ? 0xFFE04858 : fallbackColor);
-                }
+                renderFallback(poseStack, bufferSource, packedLight, charging ? 0xFFE04858 : preset.fallbackColor, preset.humanoid);
             }
         } finally {
             poseStack.popPose();
@@ -283,15 +207,12 @@ public final class AbyssalShipEntityRenderer extends EntityRenderer<AbstractNava
         if (entity instanceof AbyssalFortressTurretEntity turret && turret.decisiveNodeBit() != 0) {
             DecisiveSubNodeType.fromBitMask(turret.decisiveNodeBit()).ifPresent(node -> {
                 long gameTime = entity.level() != null ? entity.level().getGameTime() : 0L;
-                poseStack.pushPose();
-                poseStack.translate(-0.5, 1.5, -0.5);
-                BeaconRenderer.renderBeaconBeam(
-                        poseStack, bufferSource, BeaconRenderer.BEAM_LOCATION, partialTick,
-                        1.0F, gameTime, 0, RELAY_BEAM_HEIGHT, node.beamColorArgb(), 0.16F, 0.24F);
-                poseStack.popPose();
+                RenderPrimitives.renderBeaconBeam(poseStack, bufferSource, partialTick, gameTime,
+                        -0.5, 1.5, -0.5, RELAY_BEAM_HEIGHT, node.beamColorArgb(), 0.16F, 0.24F);
             });
         }
-        if (showPresetLabel && entity instanceof NavalTargetDummyEntity dummy && shouldShowPresetTag(dummy)) {
+        if (preset.showPresetLabel && entity instanceof NavalTargetDummyEntity dummy
+                && entityRenderDispatcher.distanceToSqr(dummy) <= 64.0 * 64.0) {
             Component label = Component.translatable(dummy.preset().translationKey())
                     .append(Component.literal(" [" + (int) dummy.preset().armor() + "]"));
             renderNameTag(entity, label, poseStack, bufferSource, packedLight, partialTick);
@@ -299,43 +220,17 @@ public final class AbyssalShipEntityRenderer extends EntityRenderer<AbstractNava
         super.render(entity, entityYaw, partialTick, poseStack, bufferSource, packedLight);
     }
 
-    private boolean shouldShowPresetTag(NavalTargetDummyEntity dummy) {
-        return entityRenderDispatcher.distanceToSqr(dummy) <= 64.0 * 64.0;
-    }
-
-    private static void renderFallbackHull(PoseStack poseStack, MultiBufferSource bufferSource, int packedLight, int argb) {
-        VertexConsumer vc = bufferSource.getBuffer(RenderType.entityCutoutNoCull(WHITE_TEX));
+    private static void renderFallback(PoseStack poseStack, MultiBufferSource bufferSource, int light, int argb, boolean humanoid) {
+        VertexConsumer vc = bufferSource.getBuffer(RenderType.entityCutoutNoCull(RenderPrimitives.WHITE_TEX));
         PoseStack.Pose pose = poseStack.last();
-        drawBox(pose, vc, -0.65F, 0.05F, -1.05F, 0.65F, 0.70F, 1.05F, argb, packedLight);
-        drawBox(pose, vc, -0.35F, 0.70F, -0.45F, 0.35F, 1.15F, 0.35F, 0xFFCFD8E3, packedLight);
-    }
-
-    private static void renderFallbackHumanoid(PoseStack poseStack, MultiBufferSource bufferSource, int packedLight, int argb) {
-        VertexConsumer vc = bufferSource.getBuffer(RenderType.entityCutoutNoCull(WHITE_TEX));
-        PoseStack.Pose pose = poseStack.last();
-        drawBox(pose, vc, -0.25F, 0.0F, -0.15F, 0.25F, 1.50F, 0.15F, argb, packedLight);
-        drawBox(pose, vc, -0.25F, 1.50F, -0.25F, 0.25F, 2.00F, 0.25F, 0xFFDCE2EA, packedLight);
-        drawBox(pose, vc, -0.75F, 0.85F, 0.15F, 0.75F, 1.45F, 0.45F, 0xFF232734, packedLight);
-    }
-
-    private static void drawBox(PoseStack.Pose pose, VertexConsumer vc,
-                                float x0, float y0, float z0, float x1, float y1, float z1, int color, int light) {
-        quad(pose, vc, x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1, 0, 0, 1, color, light);
-        quad(pose, vc, x1, y0, z0, x0, y0, z0, x0, y1, z0, x1, y1, z0, 0, 0, -1, color, light);
-        quad(pose, vc, x0, y0, z0, x0, y0, z1, x0, y1, z1, x0, y1, z0, -1, 0, 0, color, light);
-        quad(pose, vc, x1, y0, z1, x1, y0, z0, x1, y1, z0, x1, y1, z1, 1, 0, 0, color, light);
-        quad(pose, vc, x0, y1, z1, x1, y1, z1, x1, y1, z0, x0, y1, z0, 0, 1, 0, color, light);
-        quad(pose, vc, x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1, 0, -1, 0, color, light);
-    }
-
-    private static void quad(PoseStack.Pose pose, VertexConsumer vc,
-                             float x0, float y0, float z0, float x1, float y1, float z1,
-                             float x2, float y2, float z2, float x3, float y3, float z3,
-                             float nx, float ny, float nz, int color, int light) {
-        vc.addVertex(pose, x0, y0, z0).setColor(color).setUv(0, 0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, nx, ny, nz);
-        vc.addVertex(pose, x1, y1, z1).setColor(color).setUv(1, 0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, nx, ny, nz);
-        vc.addVertex(pose, x2, y2, z2).setColor(color).setUv(1, 1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, nx, ny, nz);
-        vc.addVertex(pose, x3, y3, z3).setColor(color).setUv(0, 1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, nx, ny, nz);
+        if (humanoid) {
+            RenderPrimitives.drawBox(pose, vc, -0.25F, 0.0F, -0.15F, 0.25F, 1.50F, 0.15F, argb, light);
+            RenderPrimitives.drawBox(pose, vc, -0.25F, 1.50F, -0.25F, 0.25F, 2.00F, 0.25F, 0xFFDCE2EA, light);
+            RenderPrimitives.drawBox(pose, vc, -0.75F, 0.85F, 0.15F, 0.75F, 1.45F, 0.45F, 0xFF232734, light);
+        } else {
+            RenderPrimitives.drawBox(pose, vc, -0.65F, 0.05F, -1.05F, 0.65F, 0.70F, 1.05F, argb, light);
+            RenderPrimitives.drawBox(pose, vc, -0.35F, 0.70F, -0.45F, 0.35F, 1.15F, 0.35F, 0xFFCFD8E3, light);
+        }
     }
 
     @Override
@@ -346,28 +241,53 @@ public final class AbyssalShipEntityRenderer extends EntityRenderer<AbstractNava
                 return vis.visual().texture();
             }
         }
-        return texture;
+        return preset.texture;
     }
 
-    private static final class ShipGeoObjectRenderer extends GeoObjectRenderer<AbyssalGeoAnimatable> {
-        ShipGeoObjectRenderer() {
-            super(new AbyssalGeoModel());
+    private static final class ShipAnimatable extends SimpleGeoAnimatable {
+        private static final RawAnimation CRUISE_LOOP = RawAnimation.begin().thenLoop("cruise");
+        private static final RawAnimation CHARGE_LOOP = RawAnimation.begin().thenLoop("charge");
+
+        final ResourceLocation geoModel;
+        final ResourceLocation texture;
+        final ResourceLocation animation;
+        int chargingTintArgb = AbyssalShipVisual.DEFAULT_CHARGING_TINT;
+        boolean cruising;
+        boolean charging;
+        float relTurretYawRad;
+        float relHeadYawRad;
+        float headPitchRad;
+
+        ShipAnimatable(ResourceLocation geoModel, ResourceLocation texture, ResourceLocation animation) {
+            super("hull_motion", 3);
+            this.geoModel = geoModel;
+            this.texture = texture;
+            this.animation = animation;
         }
 
-        @Override
-        public void preRender(PoseStack poseStack, AbyssalGeoAnimatable animatable, BakedGeoModel model,
-                              @Nullable MultiBufferSource bufferSource, @Nullable VertexConsumer buffer,
-                              boolean isReRender, float partialTick, int packedLight, int packedOverlay, int colour) {
-            // 去除 GeoObjectRenderer 默认的方块中心偏移，直接锚定于实体脚底中心。
-            this.objectRenderTranslations = new Matrix4f(poseStack.last().pose());
-            scaleModelForRender(this.scaleWidth, this.scaleHeight, poseStack, animatable, model, isReRender, partialTick, packedLight, packedOverlay);
+        boolean matchesAssets(ResourceLocation geo, ResourceLocation tex, ResourceLocation anim) {
+            return geoModel.equals(geo) && texture.equals(tex) && animation.equals(anim);
         }
 
+        void updateFrameState(boolean cruising, boolean charging, float relTurretYawRad,
+                              float relHeadYawRad, float headPitchRad, int chargingTintArgb) {
+            this.cruising = cruising;
+            this.charging = charging;
+            this.relTurretYawRad = relTurretYawRad;
+            this.relHeadYawRad = relHeadYawRad;
+            this.headPitchRad = headPitchRad;
+            this.chargingTintArgb = chargingTintArgb;
+        }
+
+        @Override public ResourceLocation geoModel() { return geoModel; }
+        @Override public ResourceLocation texture() { return texture; }
+        @Override public ResourceLocation animation() { return animation; }
+
         @Override
-        public Color getRenderColor(AbyssalGeoAnimatable animatable, float partialTick, int packedLight) {
-            if (!animatable.charging()) return Color.WHITE;
-            int argb = animatable.chargingTintArgb();
-            return Color.ofRGB(((argb >> 16) & 0xFF) / 255.0F, ((argb >> 8) & 0xFF) / 255.0F, (argb & 0xFF) / 255.0F);
+        protected PlayState selectAnimation(BakedAnimations anims, AnimationState<? extends SimpleGeoAnimatable> state) {
+            if (charging && anims.getAnimation("charge") != null) return state.setAndContinue(CHARGE_LOOP);
+            if (cruising && anims.getAnimation("cruise") != null) return state.setAndContinue(CRUISE_LOOP);
+            return super.selectAnimation(anims, state);
         }
     }
 }

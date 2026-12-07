@@ -1,12 +1,11 @@
 package com.lex0v0.piranport.domain.abyssal;
 
 import com.lex0v0.piranport.PiranPort;
-import java.util.Collections;
+import com.lex0v0.piranport.domain.ReloadableCatalog;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.atomic.AtomicLong;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
 
@@ -21,9 +20,7 @@ public final class AbyssalFleetCatalog {
     public static final ResourceLocation PATROL_VANGUARD_MINI_ID = id("patrol_vanguard_mini");
     public static final ResourceLocation PATROL_FJORD_ASW_MINI_ID = id("patrol_fjord_asw_mini");
 
-    private static final Map<ResourceLocation, AbyssalFleetTemplate> BUILTINS;
-    private static volatile Map<ResourceLocation, AbyssalFleetTemplate> active;
-    private static final AtomicLong REVISION = new AtomicLong(1L);
+    private static final ReloadableCatalog<ResourceLocation, AbyssalFleetTemplate> CATALOG;
 
     static {
         Map<ResourceLocation, AbyssalFleetTemplate> m = new LinkedHashMap<>();
@@ -135,8 +132,7 @@ public final class AbyssalFleetCatalog {
                         AbyssalFleetMemberSpec.fixed(AbyssalFormationRole.SUB_FLANK, id("ss_chi_iii"), false, AbyssalFleetMemberSpec.DIFFICULTY_NORMAL)
                 )));
 
-        BUILTINS = Collections.unmodifiableMap(m);
-        active = BUILTINS;
+        CATALOG = ReloadableCatalog.withMapBuiltins(m, false, null, 1L);
     }
 
     private AbyssalFleetCatalog() {}
@@ -149,42 +145,19 @@ public final class AbyssalFleetCatalog {
         map.put(template.id(), template);
     }
 
-    public static Optional<AbyssalFleetTemplate> find(@Nullable ResourceLocation id) {
-        if (id == null) return Optional.empty();
-        return Optional.ofNullable(active.get(id));
-    }
+    public static Optional<AbyssalFleetTemplate> find(@Nullable ResourceLocation id) { return CATALOG.find(id); }
 
     public static AbyssalFleetTemplate requireOrBuiltin(ResourceLocation id) {
-        AbyssalFleetTemplate found = active.get(id);
+        AbyssalFleetTemplate found = CATALOG.get(id);
         if (found != null) return found;
-        AbyssalFleetTemplate builtin = BUILTINS.get(id);
+        AbyssalFleetTemplate builtin = CATALOG.builtinsMap().get(id);
         if (builtin != null) return builtin;
         throw new IllegalArgumentException("Unknown abyssal fleet template: " + id);
     }
 
-    public static Map<ResourceLocation, AbyssalFleetTemplate> allMap() {
-        return active;
-    }
-
-    public static Map<ResourceLocation, AbyssalFleetTemplate> builtins() {
-        return BUILTINS;
-    }
-
-    public static long revision() {
-        return REVISION.get();
-    }
-
-    public static void replaceFromData(Map<ResourceLocation, AbyssalFleetTemplate> loaded) {
-        Map<ResourceLocation, AbyssalFleetTemplate> merged = new LinkedHashMap<>(BUILTINS);
-        if (loaded != null) {
-            merged.putAll(loaded);
-        }
-        active = Collections.unmodifiableMap(merged);
-        REVISION.incrementAndGet();
-    }
-
-    public static void resetToBuiltins() {
-        active = BUILTINS;
-        REVISION.incrementAndGet();
-    }
+    public static Map<ResourceLocation, AbyssalFleetTemplate> allMap() { return CATALOG.allMap(); }
+    public static Map<ResourceLocation, AbyssalFleetTemplate> builtins() { return CATALOG.builtinsMap(); }
+    public static long revision() { return CATALOG.revision(); }
+    public static void replaceFromData(Map<ResourceLocation, AbyssalFleetTemplate> loaded) { CATALOG.mergeWithBuiltins(loaded); }
+    public static void resetToBuiltins() { CATALOG.resetToBuiltins(); }
 }

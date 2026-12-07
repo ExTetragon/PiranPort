@@ -63,6 +63,8 @@ public final class AbyssalFleetSquad {
     private double forwardZ = 1.0;
     private final Map<UUID, Vec3> computedSlots = new HashMap<>();
     private final Set<UUID> interceptingEscorts = new HashSet<>();
+    private long cachedSurfaceMembersTick = Long.MIN_VALUE;
+    private final List<AbstractAbyssalShipEntity> cachedSurfaceMembers = new ArrayList<>();
 
     public AbyssalFleetSquad(
             UUID squadId,
@@ -191,6 +193,8 @@ public final class AbyssalFleetSquad {
         }
         if (added) {
             lastRefreshTick = Long.MIN_VALUE;
+            cachedSurfaceMembersTick = Long.MIN_VALUE;
+            cachedSurfaceMembers.clear();
         }
     }
 
@@ -199,6 +203,8 @@ public final class AbyssalFleetSquad {
         memberUuids.remove(uuid);
         computedSlots.remove(uuid);
         interceptingEscorts.remove(uuid);
+        cachedSurfaceMembersTick = Long.MIN_VALUE;
+        cachedSurfaceMembers.clear();
     }
 
     // 战斗阵亡：触发侦察情报快速衰减；若阵亡者为当前旗舰则立即触发斩首破阵状态机。
@@ -207,6 +213,8 @@ public final class AbyssalFleetSquad {
         memberUuids.remove(uuid);
         computedSlots.remove(uuid);
         interceptingEscorts.remove(uuid);
+        cachedSurfaceMembersTick = Long.MIN_VALUE;
+        cachedSurfaceMembers.clear();
         long now = sl.getGameTime();
         clampContactsByLostSpotter(uuid, now);
 
@@ -605,11 +613,10 @@ public final class AbyssalFleetSquad {
         double radiusSq = radius * radius;
         double sx = 0.0;
         double sz = 0.0;
-        for (UUID otherId : memberUuids) {
-            if (otherId.equals(self.getUUID())) continue;
-            Entity ent = sl.getEntity(otherId);
-            if (!(ent instanceof AbstractAbyssalShipEntity other) || !other.isAlive()) continue;
-            if (other instanceof AbyssalSubmarineEntity || other instanceof AbyssalFortressTurretEntity) continue;
+        List<AbstractAbyssalShipEntity> surfaceMembers = resolveSurfaceMembersForTick(sl);
+        for (int i = 0; i < surfaceMembers.size(); i++) {
+            AbstractAbyssalShipEntity other = surfaceMembers.get(i);
+            if (other == self || !other.isAlive() || other.isRemoved()) continue;
             double dx = self.getX() - other.getX();
             double dz = self.getZ() - other.getZ();
             double d2 = dx * dx + dz * dz;
@@ -627,6 +634,27 @@ public final class AbyssalFleetSquad {
             }
         }
         return new AbyssalFormationGeometry.Offset2D(sx, sz);
+    }
+
+    // 同 tick 缓存已解析的水面编队成员，避免 k 艘舰互相计算分离向量时触发 O(k²) sl.getEntity(uuid)。
+    private List<AbstractAbyssalShipEntity> resolveSurfaceMembersForTick(ServerLevel sl) {
+        long now = sl.getGameTime();
+        if (cachedSurfaceMembersTick == now) {
+            return cachedSurfaceMembers;
+        }
+        cachedSurfaceMembers.clear();
+        for (UUID id : memberUuids) {
+            Entity ent = sl.getEntity(id);
+            if (ent instanceof AbstractAbyssalShipEntity ship
+                    && ship.isAlive()
+                    && !ship.isRemoved()
+                    && !(ship instanceof AbyssalSubmarineEntity)
+                    && !(ship instanceof AbyssalFortressTurretEntity)) {
+                cachedSurfaceMembers.add(ship);
+            }
+        }
+        cachedSurfaceMembersTick = now;
+        return cachedSurfaceMembers;
     }
 
     public List<AbstractAbyssalShipEntity> collectLoadedAliveMembers(ServerLevel sl) {

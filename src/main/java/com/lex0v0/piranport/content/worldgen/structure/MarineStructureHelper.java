@@ -5,6 +5,7 @@ import com.lex0v0.piranport.content.blockentity.FuelBarrelBlockEntity;
 import com.lex0v0.piranport.content.worldgen.biome.AbyssalBiomeInjection;
 import com.lex0v0.piranport.registry.ModBlocks;
 import com.lex0v0.piranport.registry.ModFluids;
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
@@ -37,7 +38,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.chunk.ChunkGenerator;
+import net.minecraft.world.level.levelgen.DensityFunction;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.Structure;
@@ -191,17 +194,99 @@ public final class MarineStructureHelper {
         return checkWaterPoints(generator, heightAccessor, randomState, points, minWaterDepth);
     }
 
+    private static final double FAST_SOLID_DENSITY_THRESHOLD = 0.05;
+    private static final double FAST_OPEN_DENSITY_THRESHOLD = -0.05;
+    private static final Direction[] CARDINALS = {Direction.SOUTH, Direction.WEST, Direction.NORTH, Direction.EAST};
+    private static final int[] SEA_DISTS_LARGE = {12, 24, 34};
+    private static final int[] SEA_DISTS_SMALL = {10, 20};
+    private static final int[] LAND_DISTS = {6, 12};
+
+    private static final class MutablePointContext implements DensityFunction.FunctionContext {
+        private int x;
+        private int y;
+        private int z;
+
+        MutablePointContext set(int x, int y, int z) {
+            this.x = x;
+            this.y = y;
+            this.z = z;
+            return this;
+        }
+
+        @Override public int blockX() { return x; }
+        @Override public int blockY() { return y; }
+        @Override public int blockZ() { return z; }
+    }
+
+    private static final class ColumnHeightCache {
+        private final ChunkGenerator generator;
+        private final LevelHeightAccessor heightAccessor;
+        private final RandomState randomState;
+        private final Long2IntOpenHashMap floorCache;
+        private final Long2IntOpenHashMap surfaceCache;
+
+        ColumnHeightCache(ChunkGenerator generator, LevelHeightAccessor heightAccessor, RandomState randomState, int expectedColumns) {
+            this.generator = generator;
+            this.heightAccessor = heightAccessor;
+            this.randomState = randomState;
+            this.floorCache = new Long2IntOpenHashMap(expectedColumns);
+            this.floorCache.defaultReturnValue(Integer.MIN_VALUE);
+            this.surfaceCache = new Long2IntOpenHashMap(expectedColumns);
+            this.surfaceCache.defaultReturnValue(Integer.MIN_VALUE);
+        }
+
+        private static long key(int x, int z) {
+            return (((long) x) << 32) | (z & 0xFFFFFFFFL);
+        }
+
+        int floor(int x, int z) {
+            long k = key(x, z);
+            int cached = floorCache.get(k);
+            if (cached != Integer.MIN_VALUE) return cached;
+            int val = sampleFloor(generator, heightAccessor, randomState, x, z);
+            floorCache.put(k, val);
+            return val;
+        }
+
+        int surface(int x, int z) {
+            long k = key(x, z);
+            int cached = surfaceCache.get(k);
+            if (cached != Integer.MIN_VALUE) return cached;
+            int val = sampleSurface(generator, heightAccessor, randomState, x, z);
+            surfaceCache.put(k, val);
+            return val;
+        }
+    }
+
     private static boolean checkWaterPoints(ChunkGenerator generator, LevelHeightAccessor heightAccessor,
                                             RandomState randomState, int[][] points, int minWaterDepth) {
         int seaLevel = generator.getSeaLevel();
+        int maxFloorY = seaLevel - minWaterDepth;
+        if (generator instanceof NoiseBasedChunkGenerator) {
+            DensityFunction density = randomState.router().finalDensity();
+            MutablePointContext ctx = new MutablePointContext();
+            int waterCheckY = maxFloorY + 1;
+            int aboveSeaY = seaLevel + 2;
+            for (int[] pt : points) {
+                if (density.compute(ctx.set(pt[0], waterCheckY, pt[1])) > FAST_SOLID_DENSITY_THRESHOLD
+                        || density.compute(ctx.set(pt[0], aboveSeaY, pt[1])) > FAST_SOLID_DENSITY_THRESHOLD) {
+                    return false;
+                }
+            }
+        }
+        ColumnHeightCache cache = points.length > 5
+                ? new ColumnHeightCache(generator, heightAccessor, randomState, points.length)
+                : null;
         for (int[] pt : points) {
-            int oceanFloor = generator.getFirstOccupiedHeight(
-                    pt[0], pt[1], Heightmap.Types.OCEAN_FLOOR_WG, heightAccessor, randomState);
-            int surface = generator.getFirstOccupiedHeight(
-                    pt[0], pt[1], Heightmap.Types.WORLD_SURFACE_WG, heightAccessor, randomState);
-            if (oceanFloor > seaLevel - minWaterDepth) {
+            int oceanFloor = cache != null
+                    ? cache.floor(pt[0], pt[1])
+                    : sampleFloor(generator, heightAccessor, randomState, pt[0], pt[1]);
+            if (oceanFloor > maxFloorY) {
                 return false;
             }
+            int surface = cache != null
+                    ? cache.surface(pt[0], pt[1])
+                    : sampleSurface(generator, heightAccessor, randomState, pt[0], pt[1]);
             if (surface > seaLevel + 1) {
                 return false;
             }
@@ -283,29 +368,58 @@ public final class MarineStructureHelper {
                                                                   int centerX, int centerZ,
                                                                   int footprintX, int footprintZ) {
         int seaLevel = generator.getSeaLevel();
-        Direction[] dirs = {Direction.SOUTH, Direction.WEST, Direction.NORTH, Direction.EAST};
         Direction bestSeaward = null;
         int bestSnapShift = 0;
         int bestScore = Integer.MIN_VALUE;
 
         int seaHalfLat = Math.max(10, Math.min(18, footprintX / 2));
         int landHalfLat = Math.max(8, Math.min(16, footprintX / 2));
-        int[] seaDists = footprintZ >= 24 ? new int[]{12, 24, 34} : new int[]{10, 20};
+        int[] seaDists = footprintZ >= 24 ? SEA_DISTS_LARGE : SEA_DISTS_SMALL;
         int[] seaLats = {-seaHalfLat, 0, seaHalfLat};
         int[] landLats = {-landHalfLat, 0, landHalfLat};
+        DensityFunction density = generator instanceof NoiseBasedChunkGenerator
+                ? randomState.router().finalDensity()
+                : null;
+        MutablePointContext ctx = density != null ? new MutablePointContext() : null;
+        ColumnHeightCache cache = new ColumnHeightCache(generator, heightAccessor, randomState, 64);
 
-        for (Direction seaward : dirs) {
+        for (Direction seaward : CARDINALS) {
             Direction landward = seaward.getOpposite();
             Direction lateral = seaward.getClockWise();
+            int seaStepX = seaward.getStepX();
+            int seaStepZ = seaward.getStepZ();
+            int landStepX = landward.getStepX();
+            int landStepZ = landward.getStepZ();
+            int latStepX = lateral.getStepX();
+            int latStepZ = lateral.getStepZ();
 
             int snapShift = 0;
             boolean foundTransition = false;
             for (int shift = -16; shift <= 16; shift += 4) {
-                int sx = centerX + seaward.getStepX() * shift;
-                int sz = centerZ + seaward.getStepZ() * shift;
-                int seaNearFloor = sampleFloor(generator, heightAccessor, randomState, sx + seaward.getStepX() * 8, sz + seaward.getStepZ() * 8);
-                int landNearSurf = sampleSurface(generator, heightAccessor, randomState, sx + landward.getStepX() * 8, sz + landward.getStepZ() * 8);
-                if (seaNearFloor <= seaLevel - 2 && landNearSurf >= seaLevel && landNearSurf <= seaLevel + 9) {
+                int sx = centerX + seaStepX * shift;
+                int sz = centerZ + seaStepZ * shift;
+                int seaNearX = sx + seaStepX * 8;
+                int seaNearZ = sz + seaStepZ * 8;
+                int landNearX = sx + landStepX * 8;
+                int landNearZ = sz + landStepZ * 8;
+                if (density != null) {
+                    if (density.compute(ctx.set(seaNearX, seaLevel - 1, seaNearZ)) > FAST_SOLID_DENSITY_THRESHOLD) {
+                        continue;
+                    }
+                    if (density.compute(ctx.set(landNearX, seaLevel, landNearZ)) < FAST_OPEN_DENSITY_THRESHOLD
+                            && density.compute(ctx.set(landNearX, seaLevel + 4, landNearZ)) < FAST_OPEN_DENSITY_THRESHOLD) {
+                        continue;
+                    }
+                    if (density.compute(ctx.set(landNearX, seaLevel + 10, landNearZ)) > FAST_SOLID_DENSITY_THRESHOLD) {
+                        continue;
+                    }
+                }
+                int seaNearFloor = cache.floor(seaNearX, seaNearZ);
+                if (seaNearFloor > seaLevel - 2) {
+                    continue;
+                }
+                int landNearSurf = cache.surface(landNearX, landNearZ);
+                if (landNearSurf >= seaLevel && landNearSurf <= seaLevel + 9) {
                     snapShift = shift;
                     foundTransition = true;
                     break;
@@ -315,18 +429,28 @@ public final class MarineStructureHelper {
                 continue;
             }
 
-            int ax = centerX + seaward.getStepX() * snapShift;
-            int az = centerZ + seaward.getStepZ() * snapShift;
+            int ax = centerX + seaStepX * snapShift;
+            int az = centerZ + seaStepZ * snapShift;
 
             boolean seaValid = true;
             for (int dist : seaDists) {
                 int minDepth = dist >= 20 ? 3 : 2;
+                int maxFloorY = seaLevel - minDepth;
                 for (int lat : seaLats) {
-                    int px = ax + seaward.getStepX() * dist + lateral.getStepX() * lat;
-                    int pz = az + seaward.getStepZ() * dist + lateral.getStepZ() * lat;
-                    int floor = sampleFloor(generator, heightAccessor, randomState, px, pz);
-                    int surf = sampleSurface(generator, heightAccessor, randomState, px, pz);
-                    if (floor > seaLevel - minDepth || surf > seaLevel + 1) {
+                    int px = ax + seaStepX * dist + latStepX * lat;
+                    int pz = az + seaStepZ * dist + latStepZ * lat;
+                    if (density != null && (density.compute(ctx.set(px, maxFloorY + 1, pz)) > FAST_SOLID_DENSITY_THRESHOLD
+                            || density.compute(ctx.set(px, seaLevel + 2, pz)) > FAST_SOLID_DENSITY_THRESHOLD)) {
+                        seaValid = false;
+                        break;
+                    }
+                    int floor = cache.floor(px, pz);
+                    if (floor > maxFloorY) {
+                        seaValid = false;
+                        break;
+                    }
+                    int surf = cache.surface(px, pz);
+                    if (surf > seaLevel + 1) {
                         seaValid = false;
                         break;
                     }
@@ -338,12 +462,14 @@ public final class MarineStructureHelper {
             }
 
             int landPoints = 0;
+            int remaining = LAND_DISTS.length * landLats.length;
             int maxLandY = Integer.MIN_VALUE;
-            for (int dist : new int[]{6, 12}) {
+            for (int dist : LAND_DISTS) {
                 for (int lat : landLats) {
-                    int px = ax + landward.getStepX() * dist + lateral.getStepX() * lat;
-                    int pz = az + landward.getStepZ() * dist + lateral.getStepZ() * lat;
-                    int surf = sampleSurface(generator, heightAccessor, randomState, px, pz);
+                    int px = ax + landStepX * dist + latStepX * lat;
+                    int pz = az + landStepZ * dist + latStepZ * lat;
+                    int surf = cache.surface(px, pz);
+                    remaining--;
                     if (surf > seaLevel + 10) {
                         maxLandY = surf;
                         break;
@@ -352,8 +478,11 @@ public final class MarineStructureHelper {
                         landPoints++;
                     }
                     maxLandY = Math.max(maxLandY, surf);
+                    if (landPoints + remaining < 3) {
+                        break;
+                    }
                 }
-                if (maxLandY > seaLevel + 10) break;
+                if (maxLandY > seaLevel + 10 || landPoints + remaining < 3) break;
             }
             if (maxLandY > seaLevel + 10 || landPoints < 3) {
                 continue;
@@ -418,11 +547,22 @@ public final class MarineStructureHelper {
         int[][] points = {
                 {minX, minZ}, {maxX, minZ}, {minX, maxZ}, {maxX, maxZ}, {midX, midZ}
         };
+        int maxFloorY = seaLevel - minSubmergedDepth;
+        if (generator instanceof NoiseBasedChunkGenerator) {
+            DensityFunction density = randomState.router().finalDensity();
+            MutablePointContext ctx = new MutablePointContext();
+            int checkY = maxFloorY + 1;
+            for (int[] pt : points) {
+                if (density.compute(ctx.set(pt[0], checkY, pt[1])) > FAST_SOLID_DENSITY_THRESHOLD) {
+                    return OptionalInt.empty();
+                }
+            }
+        }
         int minY = Integer.MAX_VALUE;
         int maxY = Integer.MIN_VALUE;
         for (int[] pt : points) {
             int floorY = sampleFloor(generator, heightAccessor, randomState, pt[0], pt[1]);
-            if (floorY > seaLevel - minSubmergedDepth) {
+            if (floorY > maxFloorY) {
                 return OptionalInt.empty();
             }
             minY = Math.min(minY, floorY);

@@ -93,6 +93,54 @@ public final class PlayerRiggingData {
     ).apply(instance, PlayerRiggingData::new));
 
     private ItemStack core;
+    private transient @Nullable net.minecraft.world.item.component.ItemContainerContents cachedConsumableEquip;
+    private transient @Nullable net.minecraft.world.item.component.ItemContainerContents cachedConsumableCargo;
+    private transient int cachedConsumableInvTimes = Integer.MIN_VALUE;
+    private transient byte cachedConsumableFlags = -1;
+    private transient long cachedConsumablesPacked;
+    private transient @Nullable net.minecraft.world.item.component.ItemContainerContents cachedAmmoComponent;
+    private transient int @Nullable [] cachedAmmoCounts;
+
+    long cachedOrComputeConsumables(ItemStack coreStack, @Nullable net.minecraft.world.entity.player.Inventory playerInventory,
+                                    net.minecraft.world.item.Item quickRepairItem, boolean allowAutoQr,
+                                    net.minecraft.world.item.Item damageControlItem, boolean allowInvDc) {
+        var equipComp = coreStack.isEmpty() ? null : coreStack.get(RiggingRegion.EQUIPMENT.component());
+        var cargoComp = coreStack.isEmpty() ? null : coreStack.get(RiggingRegion.CARGO.component());
+        int invTimes = playerInventory != null ? playerInventory.getTimesChanged() : -1;
+        byte flags = (byte) ((allowAutoQr ? 1 : 0) | (allowInvDc ? 2 : 0) | (playerInventory != null ? 4 : 0));
+        if (cachedConsumableFlags == flags
+                && cachedConsumableInvTimes == invTimes
+                && cachedConsumableEquip == equipComp
+                && cachedConsumableCargo == cargoComp) {
+            return cachedConsumablesPacked;
+        }
+        long packed = PlayerRiggingSurvivalController.countAvailableConsumablesPacked(
+                coreStack, playerInventory, quickRepairItem, allowAutoQr, damageControlItem, allowInvDc);
+        cachedConsumableEquip = equipComp;
+        cachedConsumableCargo = cargoComp;
+        cachedConsumableInvTimes = invTimes;
+        cachedConsumableFlags = flags;
+        cachedConsumablesPacked = packed;
+        return packed;
+    }
+
+    int[] cachedOrComputeAmmoCounts(ItemStack coreStack) {
+        var ammoComp = coreStack.isEmpty() ? null : coreStack.get(RiggingRegion.AMMUNITION.component());
+        if (cachedAmmoCounts != null && cachedAmmoComponent == ammoComp) {
+            return cachedAmmoCounts;
+        }
+        int[] totals = new int[AmmunitionType.values().length];
+        if (ammoComp != null) {
+            for (ItemStack stack : ammoComp.nonEmptyItems()) {
+                if (!stack.isEmpty() && stack.getItem() instanceof com.lex0v0.piranport.content.item.AmmunitionItem item) {
+                    totals[item.type().ordinal()] += stack.getCount();
+                }
+            }
+        }
+        cachedAmmoComponent = ammoComp;
+        cachedAmmoCounts = totals;
+        return totals;
+    }
     private boolean transformed;
     private long cooldownEndTick;
     private final long[] weaponWarmupEndTicks = new long[WEAPON_WARMUP_SLOTS];

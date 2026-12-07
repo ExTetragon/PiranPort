@@ -1,5 +1,6 @@
 package com.lex0v0.piranport.client.render.combat;
 
+import com.lex0v0.piranport.client.render.RenderPrimitives;
 import com.lex0v0.piranport.content.entity.combat.DepthChargeEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -12,8 +13,6 @@ import net.minecraft.resources.ResourceLocation;
 
 // 深水炸弹抛射体渲染器：绘制旋转的军灰桶身与黄色警戒箍环。
 public final class DepthChargeRenderer extends EntityRenderer<DepthChargeEntity> {
-    private static final ResourceLocation WHITE_TEX = ResourceLocation.withDefaultNamespace("textures/misc/white.png");
-
     public DepthChargeRenderer(EntityRendererProvider.Context context) {
         super(context);
     }
@@ -27,9 +26,9 @@ public final class DepthChargeRenderer extends EntityRenderer<DepthChargeEntity>
             poseStack.translate(0.0F, 0.2F, 0.0F);
             poseStack.mulPose(Axis.XP.rotationDegrees(spin));
             poseStack.mulPose(Axis.ZP.rotationDegrees(spin * 0.5F));
-            VertexConsumer vc = bufferSource.getBuffer(RenderType.entityCutoutNoCull(WHITE_TEX));
-            NavalShellRenderer.drawBox(poseStack.last(), vc, -0.14F, -0.14F, -0.20F, 0.14F, 0.14F, 0.20F, 0xFF4B5B6B, packedLight);
-            NavalShellRenderer.drawBox(poseStack.last(), vc, -0.15F, -0.15F, -0.05F, 0.15F, 0.15F, 0.05F, 0xFFE4B949, packedLight);
+            VertexConsumer vc = bufferSource.getBuffer(RenderType.entityCutoutNoCull(RenderPrimitives.WHITE_TEX));
+            RenderPrimitives.drawBox(poseStack.last(), vc, -0.14F, -0.14F, -0.20F, 0.14F, 0.14F, 0.20F, 0xFF4B5B6B, packedLight);
+            RenderPrimitives.drawBox(poseStack.last(), vc, -0.15F, -0.15F, -0.05F, 0.15F, 0.15F, 0.05F, 0xFFE4B949, packedLight);
         } finally {
             poseStack.popPose();
         }
@@ -38,6 +37,6 @@ public final class DepthChargeRenderer extends EntityRenderer<DepthChargeEntity>
 
     @Override
     public ResourceLocation getTextureLocation(DepthChargeEntity entity) {
-        return WHITE_TEX;
+        return RenderPrimitives.WHITE_TEX;
     }
 }

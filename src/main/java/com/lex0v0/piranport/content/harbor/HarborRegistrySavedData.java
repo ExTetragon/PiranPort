@@ -3,11 +3,14 @@ package com.lex0v0.piranport.content.harbor;
 import com.lex0v0.piranport.content.blockentity.AbstractPortNpcAnchorBlockEntity;
 import com.lex0v0.piranport.content.blockentity.HarborCanteenBlockEntity;
 import com.lex0v0.piranport.content.item.harbor.AdmiraltyStorageData;
+import com.lex0v0.piranport.domain.codec.RecordCodec;
 import com.lex0v0.piranport.domain.npc.CanteenMath;
 import com.lex0v0.piranport.domain.npc.HarborFacilityType;
 import com.lex0v0.piranport.domain.npc.HarborInfrastructureMath;
 import com.lex0v0.piranport.domain.npc.NpcLedgerMath;
 import com.lex0v0.piranport.rigging.npc.CanteenSlotSnapshot;
+import com.lex0v0.piranport.util.SavedDataCodecs;
+import com.mojang.serialization.Codec;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -22,8 +25,6 @@ import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.datafix.DataFixTypes;
@@ -706,63 +707,35 @@ public final class HarborRegistrySavedData extends SavedData {
         return Map.copyOf(records);
     }
 
+    private static final Codec<CanteenSlotSnapshot> CANTEEN_CODEC = RecordCodec.builder(CanteenSlotSnapshot.class)
+            .codec("pos", SavedDataCodecs.PACKED_POS)
+            .defaultValue("activeCuisineId", CanteenMath.DEFAULT_CUISINE_ID)
+            .defaultValue("activeCuisineXp", 0).defaultValue("supplyPoints", 0)
+            .defaultValue("loaded", false).build();
+    private static final Codec<HarborRecord> RECORD_CODEC = RecordCodec.builder(HarborRecord.class)
+            .codec("admiraltyPos", SavedDataCodecs.PACKED_POS)
+            .nullable("ownerUuid", "secretaryShipId")
+            .defaultValue("harborLevel", 0)
+            .defaultValue("activeRadius", HarborInfrastructureMath.DEFAULT_RADIUS)
+            .defaultValue("facilitiesMask", 0).defaultValue("customName", "")
+            .codec("canteens", SavedDataCodecs.lenientList(CANTEEN_CODEC, "HarborRegistry.canteens"))
+            .defaultValue("canteens", List.of()).build();
+
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
-        ListTag list = new ListTag();
-        for (HarborRecord rec : records.values()) {
-            CompoundTag entry = new CompoundTag();
-            entry.putLong("Pos", rec.admiraltyPos().asLong());
-            entry.putUUID("HarborId", rec.harborId());
-            if (rec.ownerUuid() != null) {
-                entry.putUUID("Owner", rec.ownerUuid());
-            }
-            entry.putInt("Level", rec.harborLevel());
-            entry.putInt("Radius", rec.activeRadius());
-            entry.putInt("Mask", rec.facilitiesMask());
-            if (rec.secretaryShipId() != null) {
-                entry.putString("Secretary", rec.secretaryShipId().toString());
-            }
-            if (!rec.customName().isEmpty()) {
-                entry.putString("Name", rec.customName());
-            }
-            if (!rec.canteens().isEmpty()) {
-                ListTag canteenTags = new ListTag();
-                for (CanteenSlotSnapshot c : rec.canteens()) {
-                    canteenTags.add(c.toTag());
-                }
-                entry.put("Canteens", canteenTags);
-            }
-            list.add(entry);
-        }
-        tag.put("Harbors", list);
+        SavedDataCodecs.writeList(tag, "Harbors", RECORD_CODEC, records.values());
         return tag;
     }
 
     public static HarborRegistrySavedData load(CompoundTag tag, HolderLookup.Provider registries) {
         HarborRegistrySavedData data = new HarborRegistrySavedData();
-        ListTag list = tag.getList("Harbors", Tag.TAG_COMPOUND);
-        for (int i = 0; i < list.size(); i++) {
-            CompoundTag entry = list.getCompound(i);
-            BlockPos pos = BlockPos.of(entry.getLong("Pos"));
-            UUID harborId = entry.hasUUID("HarborId") ? entry.getUUID("HarborId") : UUID.randomUUID();
-            UUID owner = entry.hasUUID("Owner") ? entry.getUUID("Owner") : null;
-            int level = entry.getInt("Level");
-            int radius = entry.contains("Radius", Tag.TAG_INT)
-                    ? entry.getInt("Radius") : HarborInfrastructureMath.DEFAULT_RADIUS;
-            int mask = entry.getInt("Mask");
-            ResourceLocation sec = entry.contains("Secretary", Tag.TAG_STRING)
-                    ? ResourceLocation.tryParse(entry.getString("Secretary")) : null;
-            String name = entry.getString("Name");
-            List<CanteenSlotSnapshot> canteens = new ArrayList<>();
-            ListTag canteenTags = entry.getList("Canteens", Tag.TAG_COMPOUND);
-            for (int j = 0; j < canteenTags.size(); j++) {
-                canteens.add(CanteenSlotSnapshot.fromTag(canteenTags.getCompound(j)));
-            }
-            HarborRecord rec = new HarborRecord(pos, harborId, owner, level, radius, mask, sec, name, canteens);
-            data.records.put(pos, rec);
-            data.byHarborId.put(rec.harborId(), pos);
+        for (HarborRecord raw : SavedDataCodecs.readList(tag, "Harbors", RECORD_CODEC)) {
+            HarborRecord rec = raw.canteens().isEmpty() ? raw
+                    : raw.withCanteens(raw.canteens().stream().map(c -> c.withLoaded(false)).toList());
+            data.records.put(rec.admiraltyPos(), rec);
+            data.byHarborId.put(rec.harborId(), rec.admiraltyPos());
             if (rec.ownerUuid() != null) {
-                data.byOwnerUuid.computeIfAbsent(rec.ownerUuid(), ignored -> new LinkedHashSet<>()).add(pos);
+                data.byOwnerUuid.computeIfAbsent(rec.ownerUuid(), ignored -> new LinkedHashSet<>()).add(rec.admiraltyPos());
             }
         }
         return data;

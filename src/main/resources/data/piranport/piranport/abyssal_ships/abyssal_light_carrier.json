@@ -1,18 +1,22 @@
 {
   "id": "abyssal_light_carrier",
-  "max_health": 110.0,
-  "armor": 6.0,
-  "armor_toughness": 0.0,
-  "cruise_speed": 0.09,
-  "sight_range": 88.0,
-  "min_engage_range": 48.0,
-  "max_engage_range": 72.0,
-  "fire_interval_ticks": 220,
-  "telegraph_ticks": 16,
-  "volley_size": 1,
-  "volley_stagger_ticks": 0,
-  "shell_damage": 8.0,
-  "shell_speed": 1.45,
-  "shell_gravity": 0.028,
-  "shell_splash_radius": 1.5
+  "hull": {
+    "max_health": 110.0,
+    "armor": 6.0,
+    "armor_toughness": 0.0,
+    "cruise_speed": 0.09,
+    "sight_range": 88.0
+  },
+  "combat": {
+    "min_engage_range": 48.0,
+    "max_engage_range": 72.0,
+    "fire_interval_ticks": 220,
+    "telegraph_ticks": 16,
+    "volley_size": 1,
+    "volley_stagger_ticks": 0,
+    "shell_damage": 8.0,
+    "shell_speed": 1.45,
+    "shell_gravity": 0.028,
+    "shell_splash_radius": 1.5
+  }
 }

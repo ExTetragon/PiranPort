@@ -5,6 +5,7 @@ import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.content.entity.abyssal.AerialTargetDummyEntity;
 import com.lex0v0.piranport.content.entity.abyssal.NavalTargetDummyEntity;
 import com.lex0v0.piranport.content.worldgen.structure.AbyssalSpawnGuard;
+import com.lex0v0.piranport.content.worldgen.structure.LoadedSeaMarkerIndex;
 import com.lex0v0.piranport.domain.npc.NpcBriefingDefinition;
 import com.lex0v0.piranport.domain.npc.NpcCatalog;
 import com.lex0v0.piranport.domain.npc.NpcCommissionDefinition;
@@ -14,10 +15,15 @@ import com.lex0v0.piranport.registry.ModDamageTypes;
 import com.lex0v0.piranport.registry.ModItems;
 import com.lex0v0.piranport.rigging.npc.PlayerNpcLedgerData;
 import com.lex0v0.piranport.util.InventoryUtil;
+import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -26,10 +32,13 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 // Game 总线港区 NPC 事件：首登初始舰礼包、击杀/防空/制造委托推进、零强载遗迹简报自动解锁。
@@ -38,7 +47,29 @@ public final class NpcGameEvents {
     private static final ResourceLocation VANILLA_KILL_A_MOB =
             ResourceLocation.withDefaultNamespace("adventure/kill_a_mob");
 
+    private record BriefingCheckState(
+            ResourceKey<Level> dimension,
+            long chunkKey,
+            long blockPosLong,
+            long structureGen,
+            long catalogRev,
+            boolean chunkClear) {}
+
+    private static final Map<UUID, BriefingCheckState> BRIEFING_CHECK_CACHE = new ConcurrentHashMap<>();
+
     private NpcGameEvents() {}
+
+    @SubscribeEvent
+    public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
+        if (event.getEntity() != null) {
+            BRIEFING_CHECK_CACHE.remove(event.getEntity().getUUID());
+        }
+    }
+
+    @SubscribeEvent
+    public static void onServerStopped(ServerStoppedEvent event) {
+        BRIEFING_CHECK_CACHE.clear();
+    }
 
     @SubscribeEvent
     public static void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
@@ -152,17 +183,52 @@ public final class NpcGameEvents {
         }
     }
 
-    // 低频（40t）零强载检测玩家是否踏入遗迹结构包围盒，自动免费解锁对应调查简报。
+    // 低频（40t）零强载检测玩家是否踏入遗迹结构包围盒，自动免费解锁对应调查简报；按全解锁/无结构区块/坐标早退。
     @SubscribeEvent
     public static void onPlayerTick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer sp)) return;
         if (sp.tickCount % 40 != 0 || !(sp.level() instanceof ServerLevel sl)) return;
-        Set<ResourceLocation> structures = AbyssalSpawnGuard.findLoadedStructureIdsAt(sl, sp.blockPosition());
+
+        NpcCatalog.Snapshot catalog = NpcCatalog.snapshot();
+        PlayerNpcLedgerData ledger = sp.getData(ModAttachments.PLAYER_NPC_LEDGER);
+        boolean hasPendingBriefing = false;
+        for (NpcBriefingDefinition briefing : catalog.briefings().values()) {
+            if (!briefing.autoUnlockStructures().isEmpty() && !ledger.isBriefingUnlocked(briefing.id())) {
+                hasPendingBriefing = true;
+                break;
+            }
+        }
+        if (!hasPendingBriefing) {
+            return;
+        }
+
+        BlockPos pos = sp.blockPosition();
+        int cx = pos.getX() >> 4;
+        int cz = pos.getZ() >> 4;
+        long chunkKey = ChunkPos.asLong(cx, cz);
+        long posLong = pos.asLong();
+        long structGen = LoadedSeaMarkerIndex.structureGeneration(sl);
+        long catalogRev = catalog.revision();
+        ResourceKey<Level> dim = sl.dimension();
+        UUID playerId = sp.getUUID();
+        BriefingCheckState prev = BRIEFING_CHECK_CACHE.get(playerId);
+        if (prev != null && prev.dimension() == dim && prev.structureGen() == structGen && prev.catalogRev() == catalogRev) {
+            if (prev.chunkKey() == chunkKey && (prev.chunkClear() || prev.blockPosLong() == posLong)) {
+                return;
+            }
+        }
+
+        if (!AbyssalSpawnGuard.chunkIntersectsAnyExpandedStructure(sl, cx, cz)) {
+            BRIEFING_CHECK_CACHE.put(playerId, new BriefingCheckState(dim, chunkKey, posLong, structGen, catalogRev, true));
+            return;
+        }
+        BRIEFING_CHECK_CACHE.put(playerId, new BriefingCheckState(dim, chunkKey, posLong, structGen, catalogRev, false));
+
+        Set<ResourceLocation> structures = AbyssalSpawnGuard.findLoadedStructureIdsAt(sl, pos);
         if (structures.isEmpty()) return;
 
-        PlayerNpcLedgerData ledger = sp.getData(ModAttachments.PLAYER_NPC_LEDGER);
         boolean unlockedAny = false;
-        for (NpcBriefingDefinition briefing : NpcCatalog.snapshot().briefings().values()) {
+        for (NpcBriefingDefinition briefing : catalog.briefings().values()) {
             if (ledger.isBriefingUnlocked(briefing.id())) continue;
             for (ResourceLocation structId : briefing.autoUnlockStructures()) {
                 if (structures.contains(structId)) {

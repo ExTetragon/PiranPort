@@ -304,10 +304,12 @@ public final class CoreTacticRuntime {
         if (player == null || data == null || !data.transformed() || !data.hasCore()) return false;
         if (!RiggingCoreRules.hasActiveTactic(data.internalCore(), CoreTacticMath.AA_BARRAGE)) return false;
         if (data.mawsThreat() != null) return true;
+        if (!com.lex0v0.piranport.content.entity.combat.ActiveAirspaceIndex.hasAircraft(player.level())) {
+            return false;
+        }
         AABB box = player.getBoundingBox().inflate(CoreTacticMath.AA_BARRAGE_AIRCRAFT_ALERT_RANGE);
-        List<NavalAircraftEntity> hostiles = player.level().getEntitiesOfClass(NavalAircraftEntity.class, box,
-                p -> !p.isTerminated() && p.isHostileTo(player));
-        return !hostiles.isEmpty();
+        return com.lex0v0.piranport.content.entity.combat.ActiveAirspaceIndex.anyAircraft(
+                player.level(), box, p -> !p.isTerminated() && p.isHostileTo(player));
     }
 
     public static boolean onAaBarrageInterceptOrShootdown(ServerPlayer player) {

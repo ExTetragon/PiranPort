@@ -23,14 +23,8 @@ public final class PiranPortDataEvents {
         event.addListener(new AbyssalShipDataLoader());
         event.addListener(new AbyssalFleetDataLoader());
         event.addListener(new RiggingFitExceptionDataLoader());
-        event.addListener(new NpcProfileDataLoader());
         event.addListener(new EngineeringNodeDataLoader());
-        event.addListener(new NpcTradeDataLoader());
-        event.addListener(new NpcCommissionDataLoader());
-        event.addListener(new NpcBriefingDataLoader());
-        event.addListener(new StarterPackDataLoader());
-        event.addListener(new CanteenCuisineDataLoader());
-        event.addListener(new CanteenIngredientDataLoader());
+        HarborCatalogDataLoaders.registerAll(event::addListener);
         event.addListener(new CoreTacticDataLoader());
         event.addListener(new SeaCampaignDataLoader());
         event.addListener(new ExpeditionDataLoader());
@@ -50,9 +44,18 @@ public final class PiranPortDataEvents {
         }
     }
 
+    @SubscribeEvent
+    public static void onTagsUpdated(net.neoforged.neoforge.event.TagsUpdatedEvent event) {
+        if (event.getUpdateCause() == net.neoforged.neoforge.event.TagsUpdatedEvent.UpdateCause.SERVER_DATA_LOAD) {
+            com.lex0v0.piranport.content.blockentity.PortRefineryBlockEntity.invalidateCompiledCatalog();
+            DataCatalogNetworking.invalidateCachedPayload();
+        }
+    }
+
     // 集成服务端与专用服务端彻底停止后再复位目录至内置默认，防止单人登出期间提前改写仍在存盘的集成服务端快照。
     @SubscribeEvent
     public static void onServerStopped(ServerStoppedEvent event) {
+        com.lex0v0.piranport.content.blockentity.PortRefineryBlockEntity.invalidateCompiledCatalog();
         DataCatalogNetworking.resetAllOnServerStop();
     }
 }

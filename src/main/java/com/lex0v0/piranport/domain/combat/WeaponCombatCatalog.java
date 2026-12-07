@@ -1,14 +1,11 @@
 package com.lex0v0.piranport.domain.combat;
 
+import com.lex0v0.piranport.domain.ReloadableCatalog;
 import com.lex0v0.piranport.domain.equipment.EquipmentCategory;
 import com.lex0v0.piranport.domain.equipment.MissileSpec;
-import java.util.AbstractList;
 import java.util.Collection;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
-import java.util.RandomAccess;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
 
@@ -107,59 +104,19 @@ public final class WeaponCombatCatalog {
                     1, GuidanceKind.GUIDED, false)
     );
 
-    private record Snapshot(List<WeaponCombatSpec> list, Map<ResourceLocation, WeaponCombatSpec> byId) {
-        static Snapshot of(Collection<WeaponCombatSpec> entries) {
-            LinkedHashMap<ResourceLocation, WeaponCombatSpec> map = new LinkedHashMap<>();
-            if (entries != null) {
-                for (WeaponCombatSpec spec : entries) {
-                    if (spec != null && spec.equipmentId() != null) {
-                        map.put(spec.equipmentId(), spec);
-                    }
-                }
-            }
-            return new Snapshot(List.copyOf(map.values()), Map.copyOf(map));
-        }
-    }
+    private static final ReloadableCatalog<ResourceLocation, WeaponCombatSpec> CATALOG =
+            ReloadableCatalog.withBuiltins(BUILTINS, WeaponCombatSpec::equipmentId, 1L);
 
-    private static final Snapshot BUILTIN_SNAPSHOT = Snapshot.of(BUILTINS);
-    private static volatile Snapshot active = BUILTIN_SNAPSHOT;
+    public static final List<WeaponCombatSpec> ALL = CATALOG.dynamicList();
 
-    public static final List<WeaponCombatSpec> ALL = new DynamicList();
-
-    private static final class DynamicList extends AbstractList<WeaponCombatSpec> implements RandomAccess {
-        @Override
-        public WeaponCombatSpec get(int index) {
-            return active.list().get(index);
-        }
-
-        @Override
-        public int size() {
-            return active.list().size();
-        }
-    }
-
-    public static List<WeaponCombatSpec> all() {
-        return active.list();
-    }
-
-    public static List<WeaponCombatSpec> builtins() {
-        return BUILTIN_SNAPSHOT.list();
-    }
-
-    public static Optional<WeaponCombatSpec> find(@Nullable ResourceLocation equipmentId) {
-        return equipmentId == null ? Optional.empty() : Optional.ofNullable(active.byId().get(equipmentId));
-    }
+    public static List<WeaponCombatSpec> all() { return CATALOG.all(); }
+    public static List<WeaponCombatSpec> builtins() { return CATALOG.builtins(); }
+    public static Optional<WeaponCombatSpec> find(@Nullable ResourceLocation equipmentId) { return CATALOG.find(equipmentId); }
 
     public static boolean isActiveManualWeapon(@Nullable ResourceLocation equipmentId) {
         return find(equipmentId).map(spec -> spec.combatChannel().isActiveManualChannel()).orElse(false);
     }
 
-    public static void replaceAll(@Nullable Collection<WeaponCombatSpec> entries) {
-        Snapshot next = Snapshot.of(entries);
-        active = next.list().isEmpty() ? BUILTIN_SNAPSHOT : next;
-    }
-
-    public static void resetToBuiltins() {
-        active = BUILTIN_SNAPSHOT;
-    }
+    public static void replaceAll(@Nullable Collection<WeaponCombatSpec> entries) { CATALOG.replaceAll(entries); }
+    public static void resetToBuiltins() { CATALOG.resetToBuiltins(); }
 }

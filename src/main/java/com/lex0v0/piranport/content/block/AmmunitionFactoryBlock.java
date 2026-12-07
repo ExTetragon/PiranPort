@@ -55,6 +55,10 @@ public final class AmmunitionFactoryBlock extends FacingMachineBlock {
             for(ItemStack stack:drops)stack.remove(ModDataComponents.AMMUNITION_FACTORY_STORAGE.get());
         return drops;
     }
+    @Override protected void neighborChanged(BlockState s,Level l,BlockPos p,net.minecraft.world.level.block.Block neighbor,BlockPos fromPos,boolean moved){
+        super.neighborChanged(s,l,p,neighbor,fromPos,moved);
+        if(!l.isClientSide&&l.getBlockEntity(p) instanceof AmmunitionFactoryBlockEntity f)f.onRedstoneChanged();
+    }
     @Override protected void onRemove(BlockState s,Level l,BlockPos p,BlockState next,boolean moved){
         if(!s.is(next.getBlock())&&!l.isClientSide&&l.getBlockEntity(p) instanceof AmmunitionFactoryBlockEntity f)f.discardForRemoval();
         super.onRemove(s,l,p,next,moved);

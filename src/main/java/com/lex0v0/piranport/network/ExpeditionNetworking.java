@@ -37,9 +37,9 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import org.jetbrains.annotations.Nullable;
 
-// 远征调度台、原油精炼釜与无线物流按需叠加层独立网络通道（协议 "1"，零 client 包直连以满足 ArchUnit R2）。
+// 远征调度台、原油精炼釜与无线物流按需叠加层独立网络通道（协议 "3"，零 client 包直连以满足 ArchUnit R2）。
 public final class ExpeditionNetworking {
-    public static final String PROTOCOL_VERSION = "2";
+    public static final String PROTOCOL_VERSION = "3";
 
     private static volatile @Nullable ExpeditionDeskSyncPayload clientDeskSync;
     private static volatile @Nullable OilRefinerySyncPayload clientOilSync;
@@ -92,6 +92,10 @@ public final class ExpeditionNetworking {
         if (payload.action() == ExpeditionDeskActionPayload.Action.SET_OIL_OVERFLOW) {
             if (sp.containerMenu instanceof OilRefineryMenu menu && menu.blockEntity() != null) {
                 OilRefineryBlockEntity ref = menu.blockEntity();
+                if (!canOperateMachine(sp, ref.boundHarborId(), ref.getBlockPos())) {
+                    syncOilRefineryTo(sp, ref);
+                    return;
+                }
                 int target = payload.value();
                 if (target <= 0 || isValidRouteNode(sp.serverLevel(), ref.boundHarborId(), ref.getBlockPos(), target, true)) {
                     ref.setOverflowNodeId(Math.max(0, target));
@@ -102,6 +106,10 @@ public final class ExpeditionNetworking {
         }
         if (sp.containerMenu instanceof PortRefineryMenu pm && pm.blockEntity() != null) {
             PortRefineryBlockEntity pr = pm.blockEntity();
+            if (!canOperateMachine(sp, pr.boundHarborId(), pr.getBlockPos())) {
+                syncPortRefineryTo(sp, pr);
+                return;
+            }
             switch (payload.action()) {
                 case SET_PORT_REFINERY_ROUTE -> {
                     RouteCategory[] cats = RouteCategory.values();
@@ -151,6 +159,11 @@ public final class ExpeditionNetworking {
         }
         if (!(sp.containerMenu instanceof ExpeditionDeskMenu menu) || menu.blockEntity() == null) return;
         ExpeditionDeskBlockEntity desk = menu.blockEntity();
+        if (payload.action() != ExpeditionDeskActionPayload.Action.CLAIM
+                && !canOperateMachine(sp, desk.boundHarborId(), desk.getBlockPos())) {
+            syncDeskTo(sp, desk);
+            return;
+        }
         switch (payload.action()) {
             case SELECT_ROUTE -> desk.setTeamRoute(payload.index(), payload.routeId());
             case LAUNCH -> desk.launchTeam(payload.index(), payload.routeId(), sp);
@@ -171,6 +184,14 @@ public final class ExpeditionNetworking {
             default -> {}
         }
         syncDeskTo(sp, desk);
+    }
+
+    private static boolean canOperateMachine(ServerPlayer sp, @Nullable java.util.UUID harborId,
+                                             net.minecraft.core.BlockPos machinePos) {
+        HarborRecord rec = HarborLogisticsEngine.activeCoveringHarbor(sp.serverLevel(), harborId, machinePos);
+        if (rec == null || HarborLogisticsEngine.canOperateHarbor(rec, sp)) return true;
+        sp.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.piranport.admiralty.owner_only"), true);
+        return false;
     }
 
     private static boolean isValidRouteNode(ServerLevel sl, @Nullable java.util.UUID harborId,

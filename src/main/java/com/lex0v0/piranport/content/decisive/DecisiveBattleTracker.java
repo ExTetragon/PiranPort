@@ -47,6 +47,8 @@ import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import static com.lex0v0.piranport.content.campaign.EncounterTrackerSupport.*;
+
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -60,6 +62,7 @@ import org.jetbrains.annotations.Nullable;
 // 维度级深海决战主岛运行时钟：管理帕奇娜战局、动态外围 4 炮台（零改块寻空+浮台）、副岛战中实时削弱、脱战复位与共享宝库结算。
 @EventBusSubscriber(modid = PiranPort.MODID)
 public final class DecisiveBattleTracker {
+    private static final int BOSS_MISSING_ABORT_TICKS = 60;
     private static final ResourceLocation ADV_FIRST_DECISIVE =
             ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "exploration/first_decisive_victory");
     private static final ResourceLocation ADV_UNWEAKENED_CLEAR =
@@ -92,6 +95,7 @@ public final class DecisiveBattleTracker {
         byte liveWeakenedMask;
         boolean unweakenedEligible;
         int disengageTicks;
+        int bossMissingTicks;
 
         ActiveDecisiveRun(UUID runId, BlockPos beaconPos, long clusterKey, boolean rematch,
                           UUID bossUuid, byte initialWeakenedMask) {
@@ -399,18 +403,7 @@ public final class DecisiveBattleTracker {
     }
 
     public static boolean isInsideActiveBattle(ServerLevel sl, @Nullable BlockPos pos, int radiusBlocks) {
-        if (sl == null || pos == null || radiusBlocks <= 0) return false;
-        Map<BlockPos, ActiveDecisiveRun> dimRuns = ACTIVE_RUNS.get(sl.dimension());
-        if (dimRuns == null || dimRuns.isEmpty()) return false;
-        long rSqr = (long) radiusBlocks * radiusBlocks;
-        for (BlockPos sitePos : dimRuns.keySet()) {
-            long dx = (long) sitePos.getX() - pos.getX();
-            long dz = (long) sitePos.getZ() - pos.getZ();
-            if (dx * dx + dz * dz <= rSqr) {
-                return true;
-            }
-        }
-        return false;
+        return isInsideActiveSite(ACTIVE_RUNS, sl, pos, radiusBlocks);
     }
 
     public static Component describeActiveProgress(ServerLevel sl, BlockPos beaconPos) {
@@ -473,7 +466,19 @@ public final class DecisiveBattleTracker {
                 abortRun(sl, run, "message.piranport.decisive.aborted_peaceful");
                 continue;
             }
-            if (hasAlivePlayerNearby(sl, run)) {
+            if (sl.isPositionEntityTicking(run.beaconPos)) {
+                Entity boss = sl.getEntity(run.bossUuid);
+                if (boss == null || !boss.isAlive()) {
+                    if (++run.bossMissingTicks >= BOSS_MISSING_ABORT_TICKS) {
+                        it.remove();
+                        abortRun(sl, run, "message.piranport.decisive.aborted_retreat");
+                        continue;
+                    }
+                } else {
+                    run.bossMissingTicks = 0;
+                }
+            }
+            if (hasAlivePlayerWithin(sl, run.beaconPos, DecisiveBossPhase.TERMINAL_JAM_RADIUS, null)) {
                 run.disengageTicks = 0;
             } else {
                 run.disengageTicks++;
@@ -483,17 +488,6 @@ public final class DecisiveBattleTracker {
                 }
             }
         }
-    }
-
-    private static boolean hasAlivePlayerNearby(ServerLevel sl, ActiveDecisiveRun run) {
-        long maxDistSqr = (long) DecisiveBossPhase.TERMINAL_JAM_RADIUS * DecisiveBossPhase.TERMINAL_JAM_RADIUS;
-        for (ServerPlayer sp : sl.players()) {
-            if (sp.isAlive() && !sp.isSpectator()
-                    && horizDistSqr(sp.blockPosition(), run.beaconPos) <= maxDistSqr) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private static void completeVictory(ServerLevel sl, ActiveDecisiveRun run) {
@@ -523,8 +517,8 @@ public final class DecisiveBattleTracker {
             }
         }
 
-        if (sl.getChunkSource().getChunkNow(run.beaconPos.getX() >> 4, run.beaconPos.getZ() >> 4) != null
-                && sl.getBlockEntity(run.beaconPos) instanceof DecisiveCommandBeaconBlockEntity be) {
+        DecisiveCommandBeaconBlockEntity be = getLoadedBlockEntity(sl, run.beaconPos, DecisiveCommandBeaconBlockEntity.class);
+        if (be != null) {
             be.finishVictory(sl);
         }
         sl.playSound(null, run.beaconPos, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.BLOCKS, 1.0F, 1.0F);
@@ -537,8 +531,8 @@ public final class DecisiveBattleTracker {
     private static void abortRun(ServerLevel sl, ActiveDecisiveRun run, String msgKey) {
         cleanupRunEntities(sl, run);
         boolean conquered = DecisiveClusterSavedData.get(sl).isConquered(run.clusterKey);
-        if (sl.getChunkSource().getChunkNow(run.beaconPos.getX() >> 4, run.beaconPos.getZ() >> 4) != null
-                && sl.getBlockEntity(run.beaconPos) instanceof DecisiveCommandBeaconBlockEntity be) {
+        DecisiveCommandBeaconBlockEntity be = getLoadedBlockEntity(sl, run.beaconPos, DecisiveCommandBeaconBlockEntity.class);
+        if (be != null) {
             be.resetToPreBattle(sl, conquered);
         }
         broadcastNearby(sl, run.beaconPos, DecisiveBossPhase.TERMINAL_JAM_RADIUS,
@@ -549,18 +543,8 @@ public final class DecisiveBattleTracker {
         if (sl.getEntity(run.bossUuid) instanceof AbyssalDecisiveBossEntity boss && boss.isAlive()) {
             boss.discard();
         }
-        for (UUID id : run.escortUuids) {
-            Entity ent = sl.getEntity(id);
-            if (ent != null && ent.isAlive()) {
-                ent.discard();
-            }
-        }
-        for (UUID id : run.turretUuids) {
-            Entity ent = sl.getEntity(id);
-            if (ent != null && ent.isAlive()) {
-                ent.discard();
-            }
-        }
+        discardAliveEntities(sl, run.escortUuids);
+        discardAliveEntities(sl, run.turretUuids);
     }
 
     public static void forceAbort(ServerLevel sl, BlockPos beaconPos) {
@@ -582,32 +566,5 @@ public final class DecisiveBattleTracker {
     @SubscribeEvent
     public static void onServerStopped(ServerStoppedEvent event) {
         ACTIVE_RUNS.clear();
-    }
-
-    private static void grantAdvancement(ServerPlayer player, ResourceLocation advId) {
-        if (player.getServer() == null) return;
-        AdvancementHolder holder = player.getServer().getAdvancements().get(advId);
-        if (holder == null) return;
-        var progress = player.getAdvancements().getOrStartProgress(holder);
-        if (!progress.isDone()) {
-            for (String criterion : progress.getRemainingCriteria()) {
-                player.getAdvancements().award(holder, criterion);
-            }
-        }
-    }
-
-    private static void broadcastNearby(ServerLevel sl, BlockPos center, int radius, Component msg, boolean actionBar) {
-        long rSqr = (long) radius * radius;
-        for (ServerPlayer sp : sl.players()) {
-            if (horizDistSqr(sp.blockPosition(), center) <= rSqr) {
-                sp.displayClientMessage(msg, actionBar);
-            }
-        }
-    }
-
-    private static long horizDistSqr(BlockPos a, BlockPos b) {
-        long dx = (long) a.getX() - b.getX();
-        long dz = (long) a.getZ() - b.getZ();
-        return dx * dx + dz * dz;
     }
 }

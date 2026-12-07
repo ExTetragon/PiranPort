@@ -27,9 +27,9 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import org.jetbrains.annotations.Nullable;
 
-// 港区 NPC、中枢切换、基建改名/注销、公共食堂与初始舰礼包网络通道（协议 "6"，由 PiranPort 在 Mod 总线显式注册）。
+// 港区 NPC、中枢切换、基建改名/注销、公共食堂与初始舰礼包网络通道（协议 "7"，由 PiranPort 在 Mod 总线显式注册）。
 public final class NpcNetworking {
-    public static final String PROTOCOL_VERSION = "6";
+    public static final String PROTOCOL_VERSION = "7";
 
     private static volatile PlayerNpcLedgerData.Snapshot clientSnapshot = PlayerNpcLedgerData.Snapshot.EMPTY;
     private static volatile long clientSnapshotReceivedMillis = 0L;
@@ -70,7 +70,12 @@ public final class NpcNetworking {
         });
         registrar.playToServer(StarterPackSelectPayload.TYPE, StarterPackSelectPayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> {
-                if (ctx.player() instanceof ServerPlayer sp) {
+                if (ctx.player() instanceof ServerPlayer sp
+                        && !sp.isSpectator()
+                        && sp.isAlive()
+                        && sp.containerMenu instanceof com.lex0v0.piranport.content.menu.StarterShipPackMenu sm
+                        && sm.hand() == payload.hand()
+                        && sm.stillValid(sp)) {
                     if (StarterShipPackItem.claimOption(sp, payload.hand(), payload.optionId())) {
                         sp.closeContainer();
                     }

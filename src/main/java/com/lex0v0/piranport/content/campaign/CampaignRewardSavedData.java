@@ -4,14 +4,19 @@ import com.lex0v0.piranport.content.item.equipment.EquipmentRules;
 import com.lex0v0.piranport.content.item.rigging.RiggingCoreRules;
 import com.lex0v0.piranport.domain.NavalTier;
 import com.lex0v0.piranport.domain.campaign.CampaignRewardMath;
+import com.lex0v0.piranport.domain.codec.RecordCodec;
 import com.lex0v0.piranport.domain.decisive.DecisiveRewardMath;
 import com.lex0v0.piranport.domain.equipment.EquipmentDefinition;
 import com.lex0v0.piranport.domain.equipment.EquipmentDefinitions;
+import com.lex0v0.piranport.domain.ship.ShipDefinitions;
 import com.lex0v0.piranport.network.NpcNetworking;
 import com.lex0v0.piranport.registry.ModAttachments;
 import com.lex0v0.piranport.registry.ModItems;
 import com.lex0v0.piranport.rigging.npc.PlayerNpcLedgerData;
 import com.lex0v0.piranport.util.InventoryUtil;
+import com.lex0v0.piranport.util.ModLog;
+import com.lex0v0.piranport.util.SavedDataCodecs;
+import com.mojang.serialization.Codec;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -23,10 +28,8 @@ import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.StringTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -64,7 +67,8 @@ public final class CampaignRewardSavedData extends SavedData {
 
         public PendingReward {
             sitePos = sitePos.immutable();
-            extraItems = extraItems == null ? List.of() : List.copyOf(extraItems);
+            tickets = Math.max(0, tickets);
+            extraItems = extraItems == null ? List.of() : extraItems.stream().filter(s -> s != null && !s.isEmpty()).toList();
             meritMedals = Math.max(0, meritMedals);
         }
 
@@ -205,18 +209,14 @@ public final class CampaignRewardSavedData extends SavedData {
         purgeExpired(now);
 
         List<PendingReward> matched = new ArrayList<>();
-        Iterator<PendingReward> it = pendingRewards.iterator();
-        while (it.hasNext()) {
-            PendingReward reward = it.next();
+        for (PendingReward reward : pendingRewards) {
             if (reward.sitePos().equals(sitePos) && reward.playerUuid().equals(player.getUUID())) {
                 matched.add(reward);
-                it.remove();
             }
         }
         if (matched.isEmpty()) {
             return ClaimResult.EMPTY;
         }
-        setDirty();
 
         int totalTickets = 0;
         int extraStacks = 0;
@@ -228,13 +228,18 @@ public final class CampaignRewardSavedData extends SavedData {
         int legendaryCores = 0;
 
         PlayerNpcLedgerData ledger = player.getData(ModAttachments.PLAYER_NPC_LEDGER);
-        boolean ledgerChanged = false;
+        boolean firstCoilgunClaimed = ledger.firstDecisiveCoilgunClaimed();
+        boolean firstRelayClaimed = ledger.abyssalCampaignRelayClaimed();
+        boolean markFirstCoilgun = false;
+        boolean markFirstRelay = false;
+        List<ItemStack> toGrant = new ArrayList<>();
         RandomSource rng = level.getRandom();
 
+        // 原子预构建全部待发物品，校验 /reload 后目录定义是否仍存在，成功后再扣减 pendingRewards 并 setDirty()。
         for (PendingReward reward : matched) {
             for (ItemStack extra : reward.extraItems()) {
                 if (!extra.isEmpty()) {
-                    InventoryUtil.giveOrDrop(player, extra.copy());
+                    toGrant.add(extra.copy());
                     extraStacks++;
                 }
             }
@@ -242,36 +247,74 @@ public final class CampaignRewardSavedData extends SavedData {
                 // 决战主岛宝库严格独立分支：绝不触发 M3 跨维中继核心保底，专职结算功勋、首次实验电磁炮保底与 6★/T4 抽取。
                 totalMeritMedals += Math.max(0, reward.meritMedals());
                 boolean unweakened = reward.ominous();
-                if (!ledger.firstDecisiveCoilgunClaimed()) {
-                    InventoryUtil.giveOrDrop(player, EquipmentRules.create(DecisiveRewardMath.EXPERIMENTAL_COILGUN_ID));
-                    ledger.markFirstDecisiveCoilgunClaimed();
-                    ledgerChanged = true;
-                    grantedFirstCoilgun = true;
+                boolean coilgunPresent = EquipmentDefinitions.find(DecisiveRewardMath.EXPERIMENTAL_COILGUN_ID).isPresent();
+                if (!firstCoilgunClaimed) {
+                    if (coilgunPresent) {
+                        toGrant.add(EquipmentRules.create(DecisiveRewardMath.EXPERIMENTAL_COILGUN_ID));
+                        firstCoilgunClaimed = true;
+                        markFirstCoilgun = true;
+                        grantedFirstCoilgun = true;
+                    } else {
+                        ModLog.warn(ModLog.Event.DECISIVE_BATTLE, "action", "claim_missing_equipment",
+                                "id", DecisiveRewardMath.EXPERIMENTAL_COILGUN_ID, "site", sitePos.toShortString());
+                    }
                 } else if (rng.nextDouble() < DecisiveRewardMath.bonusCoilgunChance(unweakened)) {
-                    InventoryUtil.giveOrDrop(player, EquipmentRules.create(DecisiveRewardMath.EXPERIMENTAL_COILGUN_ID));
-                    bonusCoilguns++;
+                    if (coilgunPresent) {
+                        toGrant.add(EquipmentRules.create(DecisiveRewardMath.EXPERIMENTAL_COILGUN_ID));
+                        bonusCoilguns++;
+                    } else {
+                        ModLog.warn(ModLog.Event.DECISIVE_BATTLE, "action", "claim_missing_equipment",
+                                "id", DecisiveRewardMath.EXPERIMENTAL_COILGUN_ID, "site", sitePos.toShortString());
+                    }
                 }
                 if (rng.nextDouble() < DecisiveRewardMath.legendaryCoreChance(unweakened)) {
                     ResourceLocation shipId = DecisiveRewardMath.pickLegendaryShip(rng.nextDouble());
-                    InventoryUtil.giveOrDrop(player, RiggingCoreRules.create(shipId));
-                    legendaryCores++;
+                    if (ShipDefinitions.byId(shipId) != null) {
+                        toGrant.add(RiggingCoreRules.create(shipId));
+                        legendaryCores++;
+                    } else {
+                        ModLog.warn(ModLog.Event.DECISIVE_BATTLE, "action", "claim_missing_ship",
+                                "id", shipId, "site", sitePos.toShortString());
+                    }
                 }
                 continue;
             }
             totalTickets += Math.max(0, reward.tickets());
             if (reward.abyssalDimension()) {
-                if (!ledger.abyssalCampaignRelayClaimed()) {
-                    InventoryUtil.giveOrDrop(player, new ItemStack(ModItems.DIMENSIONAL_RELAY_CORE.get(), 1));
-                    ledger.markAbyssalCampaignRelayClaimed();
-                    ledgerChanged = true;
+                if (!firstRelayClaimed) {
+                    toGrant.add(new ItemStack(ModItems.DIMENSIONAL_RELAY_CORE.get(), 1));
+                    firstRelayClaimed = true;
+                    markFirstRelay = true;
                     grantedFirstRelay = true;
                 } else if (rng.nextDouble() < CampaignRewardMath.FIRST_CLEAR_RELAY_FALLBACK_CHANCE) {
-                    InventoryUtil.giveOrDrop(player, new ItemStack(ModItems.DIMENSIONAL_RELAY_CORE.get(), 1));
+                    toGrant.add(new ItemStack(ModItems.DIMENSIONAL_RELAY_CORE.get(), 1));
                     bonusRelayCores++;
                 }
             }
         }
 
+        // 所有物品构建完成后再原子移除记录并落盘。
+        Iterator<PendingReward> it = pendingRewards.iterator();
+        while (it.hasNext()) {
+            PendingReward reward = it.next();
+            if (reward.sitePos().equals(sitePos) && reward.playerUuid().equals(player.getUUID())) {
+                it.remove();
+            }
+        }
+        setDirty();
+
+        boolean ledgerChanged = false;
+        if (markFirstCoilgun) {
+            ledger.markFirstDecisiveCoilgunClaimed();
+            ledgerChanged = true;
+        }
+        if (markFirstRelay) {
+            ledger.markAbyssalCampaignRelayClaimed();
+            ledgerChanged = true;
+        }
+        for (ItemStack grant : toGrant) {
+            InventoryUtil.giveOrDrop(player, grant);
+        }
         if (totalTickets > 0) {
             InventoryUtil.giveOrDropCount(player, new ItemStack(ModItems.REQUISITION_TICKET.get()), totalTickets);
         }
@@ -355,120 +398,48 @@ public final class CampaignRewardSavedData extends SavedData {
         return extras;
     }
 
+    private record CooldownEntry(BlockPos pos, long until) {}
+    private record FirstClearEntry(BlockPos pos, List<UUID> players) {}
+
+    private static final ResourceLocation DEFAULT_CAMPAIGN_ID =
+            ResourceLocation.fromNamespaceAndPath("piranport", "overworld_destroyer_raid");
+    private static final Codec<PendingReward> REWARD_CODEC = RecordCodec.builder(PendingReward.class)
+            .codec("sitePos", SavedDataCodecs.PACKED_POS)
+            .defaultValue("campaignId", DEFAULT_CAMPAIGN_ID)
+            .defaultValue("abyssalDimension", false).defaultValue("ominous", false)
+            .defaultValue("firstClearAtSite", false).defaultValue("tickets", 0)
+            .codec("extraItems", SavedDataCodecs.lenientList(ItemStack.CODEC, "CampaignReward.extraItems"))
+            .defaultValue("extraItems", List.of())
+            .defaultValue("decisiveReward", false).defaultValue("meritMedals", 0).build();
+    private static final Codec<CooldownEntry> COOLDOWN_CODEC = RecordCodec.builder(CooldownEntry.class)
+            .codec("pos", SavedDataCodecs.PACKED_POS).build();
+    private static final Codec<FirstClearEntry> FIRST_CLEAR_CODEC = RecordCodec.builder(FirstClearEntry.class)
+            .codec("pos", SavedDataCodecs.PACKED_POS)
+            .codec("players", SavedDataCodecs.lenientList(UUIDUtil.STRING_CODEC, "CampaignReward.players"))
+            .defaultValue("players", List.of()).build();
+
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
-        ListTag list = new ListTag();
-        for (PendingReward reward : pendingRewards) {
-            CompoundTag entry = new CompoundTag();
-            entry.putInt("X", reward.sitePos().getX());
-            entry.putInt("Y", reward.sitePos().getY());
-            entry.putInt("Z", reward.sitePos().getZ());
-            entry.putUUID("RunId", reward.runId());
-            entry.putUUID("PlayerUuid", reward.playerUuid());
-            entry.putString("CampaignId", reward.campaignId().toString());
-            entry.putBoolean("AbyssalDim", reward.abyssalDimension());
-            entry.putBoolean("Ominous", reward.ominous());
-            entry.putBoolean("FirstClear", reward.firstClearAtSite());
-            entry.putInt("Tickets", reward.tickets());
-            entry.putBoolean("Decisive", reward.decisiveReward());
-            entry.putInt("MeritMedals", reward.meritMedals());
-            entry.putLong("Created", reward.createdGameTime());
-            entry.putLong("Expires", reward.expiresAtGameTime());
-            ListTag itemsTag = new ListTag();
-            for (ItemStack stack : reward.extraItems()) {
-                if (!stack.isEmpty()) {
-                    itemsTag.add(stack.save(registries));
-                }
-            }
-            entry.put("Extras", itemsTag);
-            list.add(entry);
-        }
-        tag.put("PendingRewards", list);
-        ListTag cooldownList = new ListTag();
-        for (var entry : siteCooldownUntil.entrySet()) {
-            CompoundTag ct = new CompoundTag();
-            ct.putInt("X", entry.getKey().getX());
-            ct.putInt("Y", entry.getKey().getY());
-            ct.putInt("Z", entry.getKey().getZ());
-            ct.putLong("Until", entry.getValue());
-            cooldownList.add(ct);
-        }
-        tag.put("SiteCooldowns", cooldownList);
-        ListTag firstClearList = new ListTag();
-        for (var entry : siteFirstClears.entrySet()) {
-            if (entry.getValue().isEmpty()) continue;
-            CompoundTag ft = new CompoundTag();
-            ft.putInt("X", entry.getKey().getX());
-            ft.putInt("Y", entry.getKey().getY());
-            ft.putInt("Z", entry.getKey().getZ());
-            ListTag players = new ListTag();
-            for (UUID uuid : entry.getValue()) {
-                players.add(StringTag.valueOf(uuid.toString()));
-            }
-            ft.put("Players", players);
-            firstClearList.add(ft);
-        }
-        tag.put("SiteFirstClears", firstClearList);
+        SavedDataCodecs.writeList(tag, "PendingRewards", REWARD_CODEC, pendingRewards, registries);
+        List<CooldownEntry> cooldowns = new ArrayList<>(siteCooldownUntil.size());
+        siteCooldownUntil.forEach((pos, until) -> cooldowns.add(new CooldownEntry(pos, until)));
+        SavedDataCodecs.writeList(tag, "SiteCooldowns", COOLDOWN_CODEC, cooldowns);
+        List<FirstClearEntry> firstClears = new ArrayList<>(siteFirstClears.size());
+        siteFirstClears.forEach((pos, players) -> {
+            if (!players.isEmpty()) firstClears.add(new FirstClearEntry(pos, List.copyOf(players)));
+        });
+        SavedDataCodecs.writeList(tag, "SiteFirstClears", FIRST_CLEAR_CODEC, firstClears);
         return tag;
     }
 
     public static CampaignRewardSavedData load(CompoundTag tag, HolderLookup.Provider registries) {
         CampaignRewardSavedData data = new CampaignRewardSavedData();
-        ListTag list = tag.getList("PendingRewards", Tag.TAG_COMPOUND);
-        for (int i = 0; i < list.size(); i++) {
-            CompoundTag entry = list.getCompound(i);
-            if (!entry.hasUUID("RunId") || !entry.hasUUID("PlayerUuid")) {
-                continue;
-            }
-            BlockPos sitePos = new BlockPos(entry.getInt("X"), entry.getInt("Y"), entry.getInt("Z"));
-            UUID runId = entry.getUUID("RunId");
-            UUID playerUuid = entry.getUUID("PlayerUuid");
-            ResourceLocation campaignId = Objects.requireNonNullElse(
-                    ResourceLocation.tryParse(entry.getString("CampaignId")),
-                    ResourceLocation.fromNamespaceAndPath("piranport", "overworld_destroyer_raid"));
-            boolean abyssalDim = entry.getBoolean("AbyssalDim");
-            boolean ominous = entry.getBoolean("Ominous");
-            boolean firstClear = entry.getBoolean("FirstClear");
-            int tickets = Math.max(0, entry.getInt("Tickets"));
-            boolean decisiveReward = entry.getBoolean("Decisive");
-            int meritMedals = Math.max(0, entry.getInt("MeritMedals"));
-            long created = entry.getLong("Created");
-            long expires = entry.getLong("Expires");
-            List<ItemStack> extras = new ArrayList<>();
-            ListTag itemsTag = entry.getList("Extras", Tag.TAG_COMPOUND);
-            for (int j = 0; j < itemsTag.size(); j++) {
-                ItemStack parsed = ItemStack.parseOptional(registries, itemsTag.getCompound(j));
-                if (!parsed.isEmpty()) {
-                    extras.add(parsed);
-                }
-            }
-            data.pendingRewards.add(new PendingReward(
-                    sitePos, runId, playerUuid, campaignId, abyssalDim, ominous, firstClear,
-                    tickets, created, expires, extras, decisiveReward, meritMedals));
+        data.pendingRewards.addAll(SavedDataCodecs.readList(tag, "PendingRewards", REWARD_CODEC, registries));
+        for (CooldownEntry entry : SavedDataCodecs.readList(tag, "SiteCooldowns", COOLDOWN_CODEC)) {
+            if (entry.until() > 0L) data.siteCooldownUntil.put(entry.pos().immutable(), entry.until());
         }
-        ListTag cooldownList = tag.getList("SiteCooldowns", Tag.TAG_COMPOUND);
-        for (int i = 0; i < cooldownList.size(); i++) {
-            CompoundTag ct = cooldownList.getCompound(i);
-            long until = ct.getLong("Until");
-            if (until > 0L) {
-                data.siteCooldownUntil.put(new BlockPos(ct.getInt("X"), ct.getInt("Y"), ct.getInt("Z")), until);
-            }
-        }
-        ListTag firstClearList = tag.getList("SiteFirstClears", Tag.TAG_COMPOUND);
-        for (int i = 0; i < firstClearList.size(); i++) {
-            CompoundTag ft = firstClearList.getCompound(i);
-            BlockPos sitePos = new BlockPos(ft.getInt("X"), ft.getInt("Y"), ft.getInt("Z"));
-            ListTag players = ft.getList("Players", Tag.TAG_STRING);
-            Set<UUID> set = new HashSet<>();
-            for (int j = 0; j < players.size(); j++) {
-                try {
-                    set.add(UUID.fromString(players.getString(j)));
-                } catch (IllegalArgumentException ignored) {
-                }
-            }
-            if (!set.isEmpty()) {
-                data.siteFirstClears.put(sitePos, set);
-            }
+        for (FirstClearEntry entry : SavedDataCodecs.readList(tag, "SiteFirstClears", FIRST_CLEAR_CODEC)) {
+            if (!entry.players().isEmpty()) data.siteFirstClears.put(entry.pos().immutable(), new HashSet<>(entry.players()));
         }
         return data;
     }

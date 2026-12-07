@@ -1,5 +1,6 @@
 package com.lex0v0.piranport.domain.abyssal;
 
+import com.lex0v0.piranport.domain.ReloadableCatalog;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EnumMap;
@@ -76,46 +77,29 @@ public final class AbyssalShipSpecCatalog {
 
     private static final Snapshot BUILTIN_SNAPSHOT = Snapshot.of(BUILTINS);
     private static volatile Snapshot active = BUILTIN_SNAPSHOT;
-    private static volatile Map<ResourceLocation, AbyssalShipClientVisualSpec> syncedClientVisuals = BUILTIN_SNAPSHOT.visualsById();
+    private static final ReloadableCatalog<ResourceLocation, AbyssalShipClientVisualSpec> CLIENT_VISUALS =
+            ReloadableCatalog.withMapBuiltins(BUILTIN_SNAPSHOT.visualsById(), true, null, 0L);
     private static final AtomicLong REVISION = new AtomicLong(0L);
-    private static final AtomicLong CLIENT_VISUAL_REVISION = new AtomicLong(0L);
 
     private AbyssalShipSpecCatalog() {}
 
-    public static long revision() {
-        return REVISION.get();
-    }
-
-    public static long clientVisualRevision() {
-        return CLIENT_VISUAL_REVISION.get();
-    }
-
-    public static Map<ResourceLocation, AbyssalShipSpec> allMap() {
-        return active.byId();
-    }
-
-    public static List<AbyssalShipSpec> all() {
-        return active.list();
-    }
-
-    public static Map<ResourceLocation, AbyssalShipClientVisualSpec> allClientVisuals() {
-        return active.visualsById();
-    }
-
+    public static long revision() { return REVISION.get(); }
+    public static long clientVisualRevision() { return CLIENT_VISUALS.revision(); }
+    public static Map<ResourceLocation, AbyssalShipSpec> allMap() { return active.byId(); }
+    public static List<AbyssalShipSpec> all() { return active.list(); }
+    public static Map<ResourceLocation, AbyssalShipClientVisualSpec> allClientVisuals() { return active.visualsById(); }
     public static Optional<AbyssalShipSpec> find(@Nullable ResourceLocation specId) {
         return specId == null ? Optional.empty() : Optional.ofNullable(active.byId().get(specId));
     }
 
     public static Optional<AbyssalShipClientVisualSpec> findClientVisual(@Nullable ResourceLocation specId) {
         if (specId == null) return Optional.empty();
-        AbyssalShipClientVisualSpec synced = syncedClientVisuals.get(specId);
-        if (synced != null) return Optional.of(synced);
-        return Optional.ofNullable(BUILTIN_SNAPSHOT.visualsById().get(specId));
+        AbyssalShipClientVisualSpec synced = CLIENT_VISUALS.get(specId);
+        return Optional.ofNullable(synced != null ? synced : CLIENT_VISUALS.builtinsMap().get(specId));
     }
 
     public static List<ResourceLocation> idsForHullClass(@Nullable AbyssalHullClass hullClass) {
-        if (hullClass == null) return List.of();
-        return active.idsByHullClass().getOrDefault(hullClass, List.of());
+        return hullClass == null ? List.of() : active.idsByHullClass().getOrDefault(hullClass, List.of());
     }
 
     public static AbyssalShipSpec orDefault(@Nullable ResourceLocation specId, AbyssalShipSpec fallback) {
@@ -126,40 +110,22 @@ public final class AbyssalShipSpecCatalog {
     public static void replaceAll(@Nullable Map<ResourceLocation, AbyssalShipSpec> entries) {
         Snapshot next = Snapshot.of(entries);
         active = next.byId().isEmpty() ? BUILTIN_SNAPSHOT : next;
-        syncedClientVisuals = active.visualsById();
         REVISION.incrementAndGet();
-        CLIENT_VISUAL_REVISION.incrementAndGet();
+        CLIENT_VISUALS.replaceAllMap(active.visualsById());
     }
 
     // 联机客户端仅接收轻量视觉与显示名视图；不覆盖服务端完整 active 目录（保护单机集成服同 JVM 状态）。
     public static void replaceClientVisuals(@Nullable Map<ResourceLocation, AbyssalShipClientVisualSpec> visuals) {
-        if (visuals == null || visuals.isEmpty()) {
-            syncedClientVisuals = BUILTIN_SNAPSHOT.visualsById();
-        } else {
-            LinkedHashMap<ResourceLocation, AbyssalShipClientVisualSpec> copy = new LinkedHashMap<>();
-            for (var e : visuals.entrySet()) {
-                if (e.getKey() != null && e.getValue() != null) {
-                    copy.put(e.getKey(), e.getValue());
-                }
-            }
-            syncedClientVisuals = copy.isEmpty() ? BUILTIN_SNAPSHOT.visualsById() : Map.copyOf(copy);
-        }
-        CLIENT_VISUAL_REVISION.incrementAndGet();
+        CLIENT_VISUALS.replaceAllMap(visuals);
     }
 
-    public static void resetClientVisualsToBuiltins() {
-        syncedClientVisuals = BUILTIN_SNAPSHOT.visualsById();
-        CLIENT_VISUAL_REVISION.incrementAndGet();
-    }
+    public static void resetClientVisualsToBuiltins() { CLIENT_VISUALS.resetToBuiltins(); }
 
     public static void resetToBuiltins() {
         active = BUILTIN_SNAPSHOT;
-        syncedClientVisuals = BUILTIN_SNAPSHOT.visualsById();
         REVISION.incrementAndGet();
-        CLIENT_VISUAL_REVISION.incrementAndGet();
+        CLIENT_VISUALS.resetToBuiltins();
     }
 
-    public static Collection<ResourceLocation> builtinIds() {
-        return BUILTINS.keySet();
-    }
+    public static Collection<ResourceLocation> builtinIds() { return BUILTINS.keySet(); }
 }

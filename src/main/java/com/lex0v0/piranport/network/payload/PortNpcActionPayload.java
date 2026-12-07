@@ -1,6 +1,7 @@
 package com.lex0v0.piranport.network.payload;
 
 import com.lex0v0.piranport.PiranPort;
+import com.lex0v0.piranport.network.codec.RecordStreamCodec;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -42,30 +43,16 @@ public record PortNpcActionPayload(
             new Type<>(ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "port_npc_action"));
 
     public static final StreamCodec<FriendlyByteBuf, PortNpcActionPayload> STREAM_CODEC =
-            StreamCodec.of(PortNpcActionPayload::encode, PortNpcActionPayload::decode);
+            RecordStreamCodec.ofFriendly(PortNpcActionPayload.class, 0, 128);
 
     public PortNpcActionPayload(int containerId, ActionType action, ResourceLocation entryId) {
         this(containerId, action, entryId, 1);
     }
 
     public PortNpcActionPayload {
+        if (action == null) throw new IllegalArgumentException("Missing port NPC action");
         entryId = entryId == null ? NONE_ID : entryId;
         amount = Math.max(1, Math.min(64, amount));
-    }
-
-    private static void encode(FriendlyByteBuf buf, PortNpcActionPayload p) {
-        buf.writeVarInt(p.containerId);
-        buf.writeEnum(p.action);
-        buf.writeResourceLocation(p.entryId == null ? NONE_ID : p.entryId);
-        buf.writeVarInt(p.amount);
-    }
-
-    private static PortNpcActionPayload decode(FriendlyByteBuf buf) {
-        int containerId = buf.readVarInt();
-        ActionType action = buf.readEnum(ActionType.class);
-        ResourceLocation id = buf.readResourceLocation();
-        int amount = Math.max(1, Math.min(64, buf.readVarInt()));
-        return new PortNpcActionPayload(containerId, action, id, amount);
     }
 
     @Override

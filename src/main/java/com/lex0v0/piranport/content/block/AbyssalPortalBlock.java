@@ -10,6 +10,7 @@ import com.lex0v0.piranport.content.entity.combat.NavalShellEntity;
 import com.lex0v0.piranport.content.entity.combat.NavalTorpedoEntity;
 import com.lex0v0.piranport.content.worldgen.dimension.AbyssalDimensions;
 import com.lex0v0.piranport.content.worldgen.dimension.AbyssalPortalForcer;
+import com.lex0v0.piranport.content.worldgen.structure.LoadedSeaMarkerIndex;
 import com.lex0v0.piranport.domain.abyssal.AbyssalTier;
 import com.lex0v0.piranport.domain.world.AbyssalDimensionConstants;
 import com.mojang.serialization.MapCodec;
@@ -87,6 +88,22 @@ public final class AbyssalPortalBlock extends Block implements Portal, SimpleWat
                     state.getValue(AXIS) == Direction.Axis.X ? Direction.Axis.Z : Direction.Axis.X);
             default -> state;
         };
+    }
+
+    @Override
+    protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean movedByPiston) {
+        super.onPlace(state, level, pos, oldState, movedByPiston);
+        if (level instanceof ServerLevel sl && !oldState.is(this)) {
+            LoadedSeaMarkerIndex.registerPortal(sl, pos);
+        }
+    }
+
+    @Override
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (level instanceof ServerLevel sl && !newState.is(this)) {
+            LoadedSeaMarkerIndex.unregisterPortal(sl, pos);
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
     }
 
     @Override

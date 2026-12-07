@@ -436,7 +436,8 @@ public final class TargetBeaconBlockEntity extends BlockEntity implements MenuPr
     }
 
     @Override
-    public AbstractContainerMenu createMenu(int containerId, Inventory playerInventory, Player player) {
+    public @Nullable AbstractContainerMenu createMenu(int containerId, Inventory playerInventory, Player player) {
+        if (player.isSpectator()) return null;
         return new TargetBeaconMenu(containerId, playerInventory, this, containerData);
     }
 }

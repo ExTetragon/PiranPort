@@ -1,8 +1,10 @@
 package com.lex0v0.piranport.content.item.rigging;
 
 import com.lex0v0.piranport.util.ModLog;
+import com.lex0v0.piranport.content.item.DynamicFluidItemHandler;
 import com.lex0v0.piranport.content.item.RiggingCoreItem;
 import com.lex0v0.piranport.registry.ModDataComponents;
+import com.lex0v0.piranport.registry.ModFluids;
 import com.lex0v0.piranport.registry.ModItems;
 import com.lex0v0.piranport.domain.npc.NpcCatalog;
 import com.lex0v0.piranport.domain.rigging.CoreTacticMath;
@@ -11,8 +13,10 @@ import com.lex0v0.piranport.domain.ship.ShipDefinitions;
 import com.lex0v0.piranport.domain.ship.ShipType;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.BiPredicate;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.fluids.FluidStack;
 import org.jetbrains.annotations.Nullable;
 
 // 集中创建、校验和查询核心，读取不会初始化或清除存档。
@@ -145,5 +149,11 @@ public final class RiggingCoreRules {
     }
     public static RiggingItemHandler inventory(ItemStack stack, RiggingRegion region) { return new RiggingItemHandler(stack, region); }
     public static RiggingInventory inventory(ItemStack stack) { return new RiggingInventory(stack); }
-    public static RiggingFluidHandler fuel(ItemStack stack) { return new RiggingFluidHandler(stack); }
+    private static final BiPredicate<ItemStack, FluidStack> CORE_FILLABLE =
+            (s, f) -> status(s) == IdentityStatus.VALID && f.is(ModFluids.FUEL_OIL.get());
+
+    public static DynamicFluidItemHandler fuel(ItemStack stack) {
+        return new DynamicFluidItemHandler(stack, ModLog.Event.CORE_FILL, ModLog.Event.CORE_DRAIN,
+                RiggingCoreRules::fuelCapacity, RiggingCoreRules::isCore, CORE_FILLABLE);
+    }
 }

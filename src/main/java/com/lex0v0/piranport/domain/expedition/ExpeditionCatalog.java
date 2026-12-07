@@ -1,5 +1,6 @@
 package com.lex0v0.piranport.domain.expedition;
 
+import com.lex0v0.piranport.domain.ReloadableCatalog;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -9,35 +10,15 @@ import org.jetbrains.annotations.Nullable;
 
 // 按航线顺序发布不可变目录，重载一次替换整份快照。
 public final class ExpeditionCatalog {
-    private static volatile Snapshot active = new Snapshot(Map.of(), List.of(), 0);
-
-    private record Snapshot(Map<ResourceLocation, ExpeditionRouteDefinition> byId,
-                            List<ExpeditionRouteDefinition> ordered, long revision) {}
+    private static final ReloadableCatalog<ResourceLocation, ExpeditionRouteDefinition> CATALOG =
+            ReloadableCatalog.emptySorted(Comparator.comparingInt(ExpeditionRouteDefinition::sortOrder)
+                    .thenComparing(ExpeditionRouteDefinition::id));
 
     private ExpeditionCatalog() {}
 
-    public static synchronized void replaceAll(Map<ResourceLocation, ExpeditionRouteDefinition> definitions) {
-        Map<ResourceLocation, ExpeditionRouteDefinition> byId = Map.copyOf(definitions);
-        List<ExpeditionRouteDefinition> ordered = byId.values().stream()
-                .sorted(Comparator.comparingInt(ExpeditionRouteDefinition::sortOrder)
-                        .thenComparing(ExpeditionRouteDefinition::id))
-                .toList();
-        active = new Snapshot(byId, ordered, active.revision() + 1);
-    }
-
-    public static List<ExpeditionRouteDefinition> all() {
-        return active.ordered();
-    }
-
-    public static Optional<ExpeditionRouteDefinition> find(@Nullable ResourceLocation id) {
-        return id == null ? Optional.empty() : Optional.ofNullable(active.byId().get(id));
-    }
-
-    public static long revision() {
-        return active.revision();
-    }
-
-    public static void clear() {
-        replaceAll(Map.of());
-    }
+    public static void replaceAll(Map<ResourceLocation, ExpeditionRouteDefinition> definitions) { CATALOG.replaceAllMap(definitions); }
+    public static List<ExpeditionRouteDefinition> all() { return CATALOG.all(); }
+    public static Optional<ExpeditionRouteDefinition> find(@Nullable ResourceLocation id) { return CATALOG.find(id); }
+    public static long revision() { return CATALOG.revision(); }
+    public static void clear() { CATALOG.clear(); }
 }

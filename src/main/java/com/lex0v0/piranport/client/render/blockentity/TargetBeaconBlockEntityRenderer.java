@@ -1,10 +1,10 @@
 package com.lex0v0.piranport.client.render.blockentity;
 
-import com.lex0v0.piranport.content.blockentity.TargetBeaconBlockEntity;
 import com.lex0v0.piranport.client.ClientConfig;
+import com.lex0v0.piranport.client.render.RenderPrimitives;
+import com.lex0v0.piranport.content.blockentity.TargetBeaconBlockEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.blockentity.BeaconRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.world.phys.AABB;
@@ -24,12 +24,8 @@ public final class TargetBeaconBlockEntityRenderer implements BlockEntityRendere
             return;
         }
         long gameTime = be.getLevel() != null ? be.getLevel().getGameTime() : 0L;
-        poseStack.pushPose();
-        poseStack.translate(0.0, 0.75, 0.0);
-        BeaconRenderer.renderBeaconBeam(
-                poseStack, buffer, BeaconRenderer.BEAM_LOCATION, partialTick,
-                1.0F, gameTime, 0, BEAM_HEIGHT, BEAM_COLOR_ACTIVE, 0.14F, 0.20F);
-        poseStack.popPose();
+        RenderPrimitives.renderBeaconBeam(poseStack, buffer, partialTick, gameTime,
+                0.0, 0.75, 0.0, BEAM_HEIGHT, BEAM_COLOR_ACTIVE, 0.14F, 0.20F);
     }
 
     @Override
@@ -44,8 +40,7 @@ public final class TargetBeaconBlockEntityRenderer implements BlockEntityRendere
 
     @Override
     public boolean shouldRender(TargetBeaconBlockEntity blockEntity, Vec3 cameraPos) {
-        return Vec3.atCenterOf(blockEntity.getBlockPos()).multiply(1.0, 0.0, 1.0)
-                .closerThan(cameraPos.multiply(1.0, 0.0, 1.0), getViewDistance());
+        return RenderPrimitives.isWithinHorizontalRange(blockEntity.getBlockPos(), cameraPos, getViewDistance());
     }
 
     @Override

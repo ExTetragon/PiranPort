@@ -1,21 +1,14 @@
 package com.lex0v0.piranport.content.worldgen.structure;
 
-import com.lex0v0.piranport.PiranPort;
-import com.lex0v0.piranport.content.entity.abyssal.AbstractAbyssalShipEntity;
 import com.lex0v0.piranport.content.entity.abyssal.AbyssalShipSpawner;
 import com.lex0v0.piranport.domain.abyssal.AbyssalFleetCatalog;
-import com.lex0v0.piranport.domain.abyssal.AbyssalFleetMemberSpec;
-import com.lex0v0.piranport.domain.abyssal.AbyssalFleetTemplate;
 import com.lex0v0.piranport.registry.ModStructurePieceTypes;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-import net.minecraft.world.phys.Vec3;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
@@ -23,52 +16,27 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.WorldGenLevel;
-import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
-import net.minecraft.world.level.levelgen.structure.TemplateStructurePiece;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
-import net.minecraft.world.level.levelgen.structure.templatesystem.BlockIgnoreProcessor;
-import net.minecraft.world.level.levelgen.structure.templatesystem.LiquidSettings;
-import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
 import net.minecraft.world.level.storage.loot.LootTable;
 import org.jetbrains.annotations.Nullable;
 
-// 0.3.2 / 0.3.4 前哨站多片拼装模板片（海上版与沿海版共用）：
-// 严格遵循 9 步后处理流水线：动态净空 -> 落模板+斑块风化 -> 混凝土时代桩基/陆侧护坡 -> 破冰 -> 连接边保护确定性战损 -> 群系适配 -> 避让泊位浮木 -> 箱桶绑定 -> totalBox 排斥驻军。
-public final class AbyssalOutpostPiece extends TemplateStructurePiece {
-    public static final ResourceKey<LootTable> COMMAND_LOOT = ResourceKey.create(
-            Registries.LOOT_TABLE,
-            ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "chests/abyssal_outpost_command"));
-    public static final ResourceKey<LootTable> SUPPLY_LOOT = ResourceKey.create(
-            Registries.LOOT_TABLE,
-            ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "chests/abyssal_outpost_supply"));
+// 0.3.2 / 0.3.4 前哨站多片拼装模板片（海上版与沿海版共用）：9 步后处理流水线与 totalBox 排斥驻军。
+public final class AbyssalOutpostPiece extends AbstractAbyssalTemplatePiece {
+    public static final ResourceKey<LootTable> COMMAND_LOOT = lootTable("chests/abyssal_outpost_command");
+    public static final ResourceKey<LootTable> SUPPLY_LOOT = lootTable("chests/abyssal_outpost_supply");
 
-    public enum PieceRole {
-        CORE_RUNWAY,
-        COMMAND_TOWER,
-        HANGAR,
-        BERTH,
-        LAND_GATE
-    }
+    public enum PieceRole { CORE_RUNWAY, COMMAND_TOWER, HANGAR, BERTH, LAND_GATE }
 
-    private static final String TAG_ROTATION = "Rot";
-    private static final String TAG_ROLE = "Role";
     private static final String TAG_COASTAL = "Coastal";
     private static final String TAG_SEAWARD = "Seaward";
-    private static final String TAG_WEATHER = "Weather";
-    private static final String TAG_GARRISON = "GarrisonSpawned";
-    private static final String TAG_GARRISON_MASK = "GarrisonMask";
-    private static final String TAG_CONN_MASK = "ConnMask";
-    private static final String TAG_TOTAL_BOX = "TotalBox";
-    private static final String TAG_SQUAD_ID = "SquadId";
 
     private final PieceRole role;
     private final boolean coastal;
@@ -77,7 +45,7 @@ public final class AbyssalOutpostPiece extends TemplateStructurePiece {
     private final Set<Direction> connectedSides;
     private @Nullable BoundingBox totalBox;
     private int garrisonSpawnedMask;
-    private UUID squadId;
+    private final UUID squadId;
 
     public AbyssalOutpostPiece(StructureTemplateManager manager, ResourceLocation templateId,
                                BlockPos pos, Rotation rotation, PieceRole role,
@@ -89,91 +57,49 @@ public final class AbyssalOutpostPiece extends TemplateStructurePiece {
                                BlockPos pos, Rotation rotation, PieceRole role,
                                boolean coastal, Direction seawardDirection, float weatheringStrength,
                                Set<Direction> connectedSides) {
-        super(ModStructurePieceTypes.ABYSSAL_OUTPOST.get(), 0, manager, templateId, templateId.toString(),
-                makeSettings(rotation, weatheringStrength), pos);
+        super(ModStructurePieceTypes.ABYSSAL_OUTPOST.get(), manager, templateId, pos,
+                standardSettings(rotation, AbyssalMarineWeatheringProcessor.of(weatheringStrength)));
         this.role = role;
         this.coastal = coastal;
         this.seawardDirection = seawardDirection.getAxis().isHorizontal() ? seawardDirection : Direction.SOUTH;
         this.weatheringStrength = Math.clamp(weatheringStrength, 0.25F, 0.70F);
-        this.connectedSides = Collections.unmodifiableSet(
-                connectedSides.isEmpty() ? Set.of() : java.util.EnumSet.copyOf(connectedSides));
+        this.connectedSides = copyDirections(connectedSides);
         this.garrisonSpawnedMask = 0;
         this.squadId = UUID.randomUUID();
     }
 
     public AbyssalOutpostPiece(StructureTemplateManager manager, CompoundTag tag) {
-        super(ModStructurePieceTypes.ABYSSAL_OUTPOST.get(), tag, manager,
-                id -> makeSettings(
-                        Rotation.valueOf(tag.getString(TAG_ROTATION)),
-                        tag.contains(TAG_WEATHER) ? tag.getFloat(TAG_WEATHER) : 0.45F));
-        this.role = tag.contains(TAG_ROLE) ? PieceRole.valueOf(tag.getString(TAG_ROLE)) : PieceRole.CORE_RUNWAY;
+        super(ModStructurePieceTypes.ABYSSAL_OUTPOST.get(), manager, tag,
+                id -> standardSettings(readRotation(tag),
+                        AbyssalMarineWeatheringProcessor.of(tag.contains(TAG_WEATHER) ? tag.getFloat(TAG_WEATHER) : 0.45F)));
+        this.role = parseEnum(tag, TAG_ROLE, PieceRole.class, PieceRole.CORE_RUNWAY);
         this.coastal = tag.getBoolean(TAG_COASTAL);
         Direction parsed = tag.contains(TAG_SEAWARD) ? Direction.byName(tag.getString(TAG_SEAWARD)) : Direction.SOUTH;
         this.seawardDirection = (parsed != null && parsed.getAxis().isHorizontal()) ? parsed : Direction.SOUTH;
         this.weatheringStrength = tag.contains(TAG_WEATHER) ? tag.getFloat(TAG_WEATHER) : 0.45F;
-        this.connectedSides = Collections.unmodifiableSet(
-                MarineStructureHelper.decodeHorizontalSides(tag.getInt(TAG_CONN_MASK)));
-        this.totalBox = tag.contains(TAG_TOTAL_BOX)
-                ? MarineStructureHelper.decodeBox(tag.getIntArray(TAG_TOTAL_BOX))
-                : null;
-        if (tag.contains(TAG_GARRISON_MASK)) {
-            this.garrisonSpawnedMask = tag.getInt(TAG_GARRISON_MASK);
-        } else {
-            this.garrisonSpawnedMask = tag.getBoolean(TAG_GARRISON) ? ~0 : 0;
-        }
-        this.squadId = tag.hasUUID(TAG_SQUAD_ID) ? tag.getUUID(TAG_SQUAD_ID) : UUID.randomUUID();
+        this.connectedSides = readConnectedSides(tag);
+        this.totalBox = readOptionalBox(tag, TAG_TOTAL_BOX);
+        this.garrisonSpawnedMask = tag.getInt(TAG_GARRISON_MASK);
+        this.squadId = readOrCreateUuid(tag, TAG_SQUAD_ID);
     }
 
-    private static StructurePlaceSettings makeSettings(Rotation rotation, float weatheringStrength) {
-        return new StructurePlaceSettings()
-                .setRotation(rotation)
-                .setMirror(Mirror.NONE)
-                .setLiquidSettings(LiquidSettings.IGNORE_WATERLOGGING)
-                .addProcessor(BlockIgnoreProcessor.STRUCTURE_BLOCK)
-                .addProcessor(AbyssalMarineWeatheringProcessor.of(weatheringStrength));
-    }
-
-    public void setTotalBox(@Nullable BoundingBox totalBox) {
-        this.totalBox = totalBox;
-    }
-
-    public Set<Direction> connectedSides() {
-        return connectedSides;
-    }
-
-    public PieceRole role() {
-        return role;
-    }
-
-    public boolean isCoastal() {
-        return coastal;
-    }
-
-    public Direction seawardDirection() {
-        return seawardDirection;
-    }
+    public void setTotalBox(@Nullable BoundingBox totalBox) { this.totalBox = totalBox; }
+    public Set<Direction> connectedSides() { return connectedSides; }
+    public PieceRole role() { return role; }
+    public boolean isCoastal() { return coastal; }
+    public Direction seawardDirection() { return seawardDirection; }
 
     @Override
     protected void addAdditionalSaveData(StructurePieceSerializationContext context, CompoundTag tag) {
         super.addAdditionalSaveData(context, tag);
-        tag.putString(TAG_ROTATION, this.placeSettings.getRotation().name());
         tag.putString(TAG_ROLE, this.role.name());
         tag.putBoolean(TAG_COASTAL, this.coastal);
         tag.putString(TAG_SEAWARD, this.seawardDirection.getSerializedName());
         tag.putFloat(TAG_WEATHER, this.weatheringStrength);
         tag.putInt(TAG_CONN_MASK, MarineStructureHelper.encodeHorizontalSides(this.connectedSides));
-        if (this.totalBox != null) {
-            tag.putIntArray(TAG_TOTAL_BOX, MarineStructureHelper.encodeBox(this.totalBox));
-        }
+        writeOptionalBox(tag, TAG_TOTAL_BOX, this.totalBox);
         tag.putInt(TAG_GARRISON_MASK, this.garrisonSpawnedMask);
-        tag.putBoolean(TAG_GARRISON, this.garrisonSpawnedMask != 0);
         tag.putUUID(TAG_SQUAD_ID, this.squadId);
-    }
-
-    @Override
-    protected void handleDataMarker(String name, BlockPos pos, ServerLevelAccessor level,
-                                    RandomSource random, BoundingBox box) {
-        // 宝箱绑定在 postProcess 统一按 PieceRole 分配。
     }
 
     @Override
@@ -184,46 +110,30 @@ public final class AbyssalOutpostPiece extends TemplateStructurePiece {
         BoundingBox exclusionBox = this.totalBox != null ? this.totalBox : structBox;
         long worldSeed = level.getSeed();
 
-        // 1. 沿海落模板前动态净空清理（覆盖 18–24 格新塔台及石岸自然岩石）
         if (coastal) {
             MarineStructureHelper.clearCoastalHeadroom(level, chunkBox, structBox, seaLevel + 1, 10);
         }
-
-        // 2. 落模板与斑块风化
         super.postProcess(level, structureManager, generator, random, chunkBox, chunkPos, pivot);
 
-        // 3. 时代匹配高脚柱基 / 沿海陆侧局部护坡（替代会向海上跑道垫岛的原版 beard_thin）
         RandomSource pillarRng = MarineStructureHelper.pieceRandom(worldSeed, structBox, 0xC1L);
         if (coastal && role == PieceRole.LAND_GATE) {
             MarineStructureHelper.extendLandEmbankment(level, chunkBox, structBox, structBox.minY(),
                     MarineStructureHelper.MAX_LAND_FOUNDATION_EXTEND, pillarRng, seawardDirection);
         } else {
-            BoundingBox deckBox = (role == PieceRole.COMMAND_TOWER && structBox.getXSpan() > 4 && structBox.getZSpan() > 4)
-                    ? new BoundingBox(structBox.minX() + 1, structBox.minY(), structBox.minZ() + 1,
-                    structBox.maxX() - 1, structBox.maxY(), structBox.maxZ() - 1)
-                    : structBox;
+            BoundingBox deckBox = role == PieceRole.COMMAND_TOWER ? insetDeckBox(structBox) : structBox;
             MarineStructureHelper.extendOffshorePillarsToSeabed(level, chunkBox, structBox, deckBox, structBox.minY(),
                     MarineStructureHelper.MAX_PILLAR_EXTEND, pillarRng,
                     MarineStructureHelper.PillarEra.MILITARY_CONCRETE, false);
         }
 
-        // 4. 航道与登岸口破冰
         MarineStructureHelper.clearOverheadIce(level, chunkBox, structBox, seaLevel);
-
-        // 5. 片级确定性克制战损（严格跳过内部拼缝 connectedSides 与桅杆/边灯/标线）
         MarineStructureHelper.applyTieredStructuralDecay(level, chunkBox, structBox, seaLevel,
                 worldSeed, MarineStructureHelper.DecayProfile.ACTIVE_OUTPOST, connectedSides);
-
-        // 6. 群系变体（温暖海域保混凝土仅桩基附珊瑚 / 冰冻海域非连接桩基补浮冰与非跑道薄雪）
         MarineStructureHelper.applyBiomeAdaptation(level, chunkBox, structBox, seaLevel, worldSeed,
                 MarineStructureHelper.BiomeThemeKind.OUTPOST, connectedSides);
+        MarineStructureHelper.bindStructureContainers(level, chunkBox, structBox, random, worldSeed,
+                role == PieceRole.COMMAND_TOWER ? COMMAND_LOOT : SUPPLY_LOOT, 6000, 2001, null);
 
-        // 7. 战利品箱与燃料桶注油绑定
-        ResourceKey<LootTable> chestLoot = (role == PieceRole.COMMAND_TOWER) ? COMMAND_LOOT : SUPPLY_LOOT;
-        MarineStructureHelper.bindStructureContainers(
-                level, chunkBox, structBox, random, worldSeed, chestLoot, 6000, 2001, null);
-
-        // 9. 核心跑道片跨覆盖区块按槽位掩码以 totalBox 为排斥区刷出持久化复纵编队守军（共享持久化 SquadId）
         if (role == PieceRole.CORE_RUNWAY) {
             this.garrisonSpawnedMask = spawnRemainingGarrison(
                     level, exclusionBox, seaLevel, coastal ? seawardDirection : null,
@@ -244,92 +154,39 @@ public final class AbyssalOutpostPiece extends TemplateStructurePiece {
     }
 
     private static int spawnRemainingGarrison(ServerLevelAccessor level, BoundingBox exclusionBox, int seaLevel,
-                                              @Nullable Direction coastalSeaward,
-                                              RandomSource spotRng, @Nullable ChunkPos writeCenterChunk,
-                                              int spawnedMask, UUID squadId, @Nullable List<Mob> outSpawned) {
-        if (level.getDifficulty() == Difficulty.PEACEFUL) return spawnedMask;
-        AbyssalFleetTemplate template = AbyssalFleetCatalog.requireOrBuiltin(AbyssalFleetCatalog.OUTPOST_PATROL_DOUBLE_ID);
-        List<AbyssalFleetMemberSpec> members = template.membersForDifficulty(level.getDifficulty().getId());
-        if (members.isEmpty()) return spawnedMask;
-        int allMask = members.size() >= 31 ? ~0 : ((1 << members.size()) - 1);
-        if ((spawnedMask & allMask) == allMask) return spawnedMask;
-
-        BlockPos anchor = new BlockPos(exclusionBox.getCenter().getX(), seaLevel, exclusionBox.getCenter().getZ());
-        List<BlockPos> occupied = new ArrayList<>();
-        int total = members.size();
-        int flagshipIdx = AbyssalShipSpawner.selectFlagshipIndex(members);
-        int updatedMask = spawnedMask;
+                                              @Nullable Direction coastalSeaward, RandomSource spotRng,
+                                              @Nullable ChunkPos writeCenterChunk, int spawnedMask,
+                                              UUID squadId, @Nullable List<Mob> outSpawned) {
         double centerAngle = coastalSeaward != null
-                ? Math.atan2(coastalSeaward.getStepZ(), coastalSeaward.getStepX())
-                : 0.0;
-
-        for (int idx = 0; idx < total; idx++) {
-            int bit = 1 << idx;
-            if ((updatedMask & bit) != 0) continue;
-            AbyssalFleetMemberSpec member = members.get(idx);
-            double baseAngle;
-            if (coastalSeaward != null) {
-                double frac = total <= 1 ? 0.0 : ((double) idx / (total - 1)) * 2.0 - 1.0;
-                baseAngle = centerAngle + frac * Math.toRadians(70.0) + (spotRng.nextDouble() - 0.5) * 0.25;
-            } else {
-                baseAngle = (Math.PI * 2.0 * idx) / total + spotRng.nextDouble() * 0.5;
-            }
-            BlockPos waterPos = findWaterSpot(level, exclusionBox, anchor, seaLevel, baseAngle, coastalSeaward, spotRng, writeCenterChunk, occupied);
-            if (waterPos == null) continue;
-            Vec3 spawnPos = new Vec3(waterPos.getX() + 0.5, seaLevel - 0.02, waterPos.getZ() + 0.5);
-            AbstractAbyssalShipEntity ship = AbyssalShipSpawner.spawnTemplateMemberAt(
-                    level, template, member, idx, idx == flagshipIdx, squadId, null,
-                    spawnPos, anchor, MobSpawnType.STRUCTURE, spotRng, true);
-            if (ship != null) {
-                updatedMask |= bit;
-                occupied.add(waterPos);
-                if (outSpawned != null) {
-                    outSpawned.add(ship);
-                }
-            }
-        }
-        return updatedMask;
+                ? Math.atan2(coastalSeaward.getStepZ(), coastalSeaward.getStepX()) : 0.0;
+        return spawnSingleSquadGarrison(level, AbyssalFleetCatalog.OUTPOST_PATROL_DOUBLE_ID,
+                exclusionBox, seaLevel, spotRng, spawnedMask, squadId, outSpawned,
+                (anchor, idx, total, occupied) -> {
+                    double baseAngle = coastalSeaward != null
+                            ? centerAngle + (total <= 1 ? 0.0 : ((double) idx / (total - 1)) * 2.0 - 1.0)
+                                    * Math.toRadians(70.0) + (spotRng.nextDouble() - 0.5) * 0.25
+                            : (Math.PI * 2.0 * idx) / total + spotRng.nextDouble() * 0.5;
+                    return findWaterSpot(level, exclusionBox, anchor, seaLevel, baseAngle,
+                            coastalSeaward != null, centerAngle, spotRng, writeCenterChunk, occupied);
+                });
     }
 
     private static @Nullable BlockPos findWaterSpot(ServerLevelAccessor level, BoundingBox exclusionBox,
                                                     BlockPos anchor, int seaLevel, double baseAngle,
-                                                    @Nullable Direction coastalSeaward, RandomSource random,
+                                                    boolean isCoastal, double centerAngle, RandomSource random,
                                                     @Nullable ChunkPos writeCenterChunk, List<BlockPos> occupied) {
         double minRadius = 12.0;
         double maxRadius = writeCenterChunk != null ? 30.0 : 32.0;
-        double centerAngle = coastalSeaward != null
-                ? Math.atan2(coastalSeaward.getStepZ(), coastalSeaward.getStepX())
-                : 0.0;
-
         for (int attempt = 0; attempt < 36; attempt++) {
-            double angle = coastalSeaward != null
-                    ? centerAngle + (random.nextDouble() * 2.0 - 1.0) * Math.toRadians(80.0)
+            double angle = attempt == 0 ? baseAngle
+                    : isCoastal ? centerAngle + (random.nextDouble() * 2.0 - 1.0) * Math.toRadians(80.0)
                     : baseAngle + attempt * 0.35 + (random.nextDouble() - 0.5) * 0.25;
-            if (attempt == 0) angle = baseAngle;
             double radius = minRadius + random.nextDouble() * (maxRadius - minRadius);
             int x = anchor.getX() + (int) Math.round(Math.cos(angle) * radius);
             int z = anchor.getZ() + (int) Math.round(Math.sin(angle) * radius);
-            if (writeCenterChunk != null) {
-                if (Math.abs((x >> 4) - writeCenterChunk.x) > 1 || Math.abs((z >> 4) - writeCenterChunk.z) > 1) {
-                    continue;
-                }
+            if (isValidGarrisonSpot(level, exclusionBox, x, z, seaLevel, false, writeCenterChunk, occupied)) {
+                return new BlockPos(x, seaLevel, z);
             }
-            if (x >= exclusionBox.minX() - 2 && x <= exclusionBox.maxX() + 2
-                    && z >= exclusionBox.minZ() - 2 && z <= exclusionBox.maxZ() + 2) {
-                continue;
-            }
-            boolean tooClose = false;
-            for (BlockPos p : occupied) {
-                int dx = p.getX() - x;
-                int dz = p.getZ() - z;
-                if (dx * dx + dz * dz < 9) {
-                    tooClose = true;
-                    break;
-                }
-            }
-            if (tooClose) continue;
-            if (!MarineStructureHelper.isGarrisonWaterClear(level, x, z, seaLevel, false)) continue;
-            return new BlockPos(x, seaLevel, z);
         }
         return null;
     }

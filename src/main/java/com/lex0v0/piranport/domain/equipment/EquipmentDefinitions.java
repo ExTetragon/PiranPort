@@ -1,23 +1,17 @@
 package com.lex0v0.piranport.domain.equipment;
 
 import com.lex0v0.piranport.domain.NavalTier;
+import com.lex0v0.piranport.domain.ReloadableCatalog;
 import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.domain.ship.ShipStats;
-import java.util.AbstractList;
 import java.util.Collection;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
-import java.util.RandomAccess;
-import java.util.concurrent.atomic.AtomicLong;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
 
 // 耐久装备目录动态只读门面：内置 21 型装备供测试与登出兜底，运行期由统一装备数据包加载器与同步包原子替换。
 public final class EquipmentDefinitions {
-    private static final AtomicLong REVISION = new AtomicLong(1L);
-
     private EquipmentDefinitions() {}
 
     private static ResourceLocation id(String path) {
@@ -68,62 +62,16 @@ public final class EquipmentDefinitions {
             new EquipmentDefinition(id("us_twin_3in_secondary"), EquipmentCategory.SECONDARY_GUN,
                     List.of("美国双联3英寸副炮", "US Twin 3-inch Secondary Guns", "美国双联3英寸防空炮", "双联3英寸", "3in AA"), 1561, ShipStats.ZERO, 0, Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), NavalTier.T2));
 
-    private record Snapshot(List<EquipmentDefinition> list, Map<ResourceLocation, EquipmentDefinition> byId) {
-        static Snapshot of(Collection<EquipmentDefinition> entries) {
-            LinkedHashMap<ResourceLocation, EquipmentDefinition> map = new LinkedHashMap<>();
-            if (entries != null) {
-                for (EquipmentDefinition def : entries) {
-                    if (def != null && def.id() != null) {
-                        map.put(def.id(), def);
-                    }
-                }
-            }
-            return new Snapshot(List.copyOf(map.values()), Map.copyOf(map));
-        }
-    }
-
-    private static final Snapshot BUILTIN_SNAPSHOT = Snapshot.of(BUILTINS);
-    private static volatile Snapshot active = BUILTIN_SNAPSHOT;
+    private static final ReloadableCatalog<ResourceLocation, EquipmentDefinition> CATALOG =
+            ReloadableCatalog.withBuiltins(BUILTINS, EquipmentDefinition::id, 1L);
 
     // 动态只读列表视图：兼容历史 EquipmentDefinitions.ALL 调用并始终反映当前活跃数据包快照。
-    public static final List<EquipmentDefinition> ALL = new DynamicList();
+    public static final List<EquipmentDefinition> ALL = CATALOG.dynamicList();
 
-    private static final class DynamicList extends AbstractList<EquipmentDefinition> implements RandomAccess {
-        @Override
-        public EquipmentDefinition get(int index) {
-            return active.list().get(index);
-        }
-
-        @Override
-        public int size() {
-            return active.list().size();
-        }
-    }
-
-    public static List<EquipmentDefinition> all() {
-        return active.list();
-    }
-
-    public static List<EquipmentDefinition> builtins() {
-        return BUILTIN_SNAPSHOT.list();
-    }
-
-    public static long revision() {
-        return REVISION.get();
-    }
-
-    public static Optional<EquipmentDefinition> find(@Nullable ResourceLocation id) {
-        return id == null ? Optional.empty() : Optional.ofNullable(active.byId().get(id));
-    }
-
-    public static void replaceAll(@Nullable Collection<EquipmentDefinition> entries) {
-        Snapshot next = Snapshot.of(entries);
-        active = next.list().isEmpty() ? BUILTIN_SNAPSHOT : next;
-        REVISION.incrementAndGet();
-    }
-
-    public static void resetToBuiltins() {
-        active = BUILTIN_SNAPSHOT;
-        REVISION.incrementAndGet();
-    }
+    public static List<EquipmentDefinition> all() { return CATALOG.all(); }
+    public static List<EquipmentDefinition> builtins() { return CATALOG.builtins(); }
+    public static long revision() { return CATALOG.revision(); }
+    public static Optional<EquipmentDefinition> find(@Nullable ResourceLocation id) { return CATALOG.find(id); }
+    public static void replaceAll(@Nullable Collection<EquipmentDefinition> entries) { CATALOG.replaceAll(entries); }
+    public static void resetToBuiltins() { CATALOG.resetToBuiltins(); }
 }

@@ -42,7 +42,44 @@ public final class ConnectedTextureMath {
     public static final int PILLAR_MIDDLE = 2;
     public static final int PILLAR_CAP_BOTTOM = 3;
 
+    // 47 种规范化 2D 连通形态的紧凑索引查表（用于扁平 List<BakedQuad>[6 * 47] 缓存，零装箱/零 ConcurrentHashMap）。
+    public static final int COMPACT_47_STATE_COUNT = 47;
+    private static final int[] COMPACT_47_INDEX = new int[256];
+
+    static {
+        int[] canonicalToIdx = new int[256];
+        java.util.Arrays.fill(canonicalToIdx, -1);
+        int next = 0;
+        for (int mask = 0; mask < 256; mask++) {
+            int canon = canonicalizeCompactMask(mask);
+            int idx = canonicalToIdx[canon];
+            if (idx < 0) {
+                idx = next++;
+                canonicalToIdx[canon] = idx;
+            }
+            COMPACT_47_INDEX[mask] = idx;
+        }
+        if (next != COMPACT_47_STATE_COUNT) {
+            throw new IllegalStateException("Expected 47 canonical CTM masks, got " + next);
+        }
+    }
+
     private ConnectedTextureMath() {}
+
+    /** 屏蔽未同时满足双相邻正交连通的冗余对角位，将任意 8-bit 掩码规范化为 47 种合法形态之一。 */
+    public static int canonicalizeCompactMask(int faceMask) {
+        int m = faceMask & 0x0F;
+        if ((m & (BIT_UP | BIT_LEFT)) == (BIT_UP | BIT_LEFT) && (faceMask & BIT_UP_LEFT) != 0) m |= BIT_UP_LEFT;
+        if ((m & (BIT_UP | BIT_RIGHT)) == (BIT_UP | BIT_RIGHT) && (faceMask & BIT_UP_RIGHT) != 0) m |= BIT_UP_RIGHT;
+        if ((m & (BIT_DOWN | BIT_LEFT)) == (BIT_DOWN | BIT_LEFT) && (faceMask & BIT_DOWN_LEFT) != 0) m |= BIT_DOWN_LEFT;
+        if ((m & (BIT_DOWN | BIT_RIGHT)) == (BIT_DOWN | BIT_RIGHT) && (faceMask & BIT_DOWN_RIGHT) != 0) m |= BIT_DOWN_RIGHT;
+        return m;
+    }
+
+    /** 将任意 8-bit 掩码映射到紧凑索引 0..46（O(1) 数组查表）。 */
+    public static int compactMaskToIndex(int faceMask) {
+        return COMPACT_47_INDEX[faceMask & 0xFF];
+    }
 
     /** 返回指定方块面在原版默认 UV 投影下的 +U（向右）世界方向。 */
     public static Direction rightAxis(Direction face) {

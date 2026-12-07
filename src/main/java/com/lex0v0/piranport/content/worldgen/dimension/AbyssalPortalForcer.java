@@ -130,7 +130,7 @@ public final class AbyssalPortalForcer {
     public static Optional<BlockUtil.FoundRectangle> createOverworldLightPortal(
             ServerLevel targetLevel, BlockPos anchorPos, Direction.Axis axis, WorldBorder border) {
         int seaLevel = targetLevel.getChunkSource().getGenerator().getSeaLevel();
-        int minY = targetLevel.getMinBuildHeight() + 4;
+        int minY = targetLevel.getMinBuildHeight() + 5;
         int maxY = Math.min(targetLevel.getMaxBuildHeight(), targetLevel.getMinBuildHeight() + targetLevel.getLogicalHeight()) - 8;
         Direction alongDir = axis == Direction.Axis.X ? Direction.EAST : Direction.SOUTH;
         Direction sideDir = axis == Direction.Axis.X ? Direction.SOUTH : Direction.EAST;
@@ -147,13 +147,19 @@ public final class AbyssalPortalForcer {
         double fallbackDist = Double.MAX_VALUE;
 
         // 阶段 1：±16 格内按原版节奏优先寻干净可替换陆地或水面；同时顺带记录无 BlockEntity 的安全兜底位。
+        // spiralAround 按切比雪夫环半径单调递增：命中 bestLand 后，外环 ring² >= bestLandDist 时绝无更优解，直接早退。
         for (BlockPos.MutableBlockPos cand : BlockPos.spiralAround(searchOrigin, 16, Direction.EAST, Direction.SOUTH)) {
             int cx = cand.getX();
             int cz = cand.getZ();
+            int ring = Math.max(Math.abs(cx - searchOrigin.getX()), Math.abs(cz - searchOrigin.getZ()));
+            if (bestLand != null && (double) ring * ring >= bestLandDist) {
+                break;
+            }
             if (!isPortalBoxWithinBorder(cx, cz, alongDir, sideDir, border)) continue;
+            double d2 = horizontalDistSqr(cand, searchOrigin);
+            if (bestLand != null && d2 >= bestLandDist) continue;
             targetLevel.getChunk(cx >> 4, cz >> 4);
             int topY = targetLevel.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, cx, cz);
-            double d2 = horizontalDistSqr(cand, searchOrigin);
 
             // 干净陆地：底框下方实心（非方块实体），门体与前后 1 格全为可替换非流体块。
             int landInnerY = Mth.clamp(topY, minY, maxY);
@@ -161,7 +167,9 @@ public final class AbyssalPortalForcer {
             if (d2 < bestLandDist && isCleanLandPortalSpot(targetLevel, landOrigin, alongDir, sideDir)) {
                 bestLandDist = d2;
                 bestLand = landOrigin;
+                continue;
             }
+            if (bestLand != null) continue;
 
             // 干净水面：底框嵌入顶层水面（seaLevel - 1）齐水起门，仅垫门底紧贴 1 格窄浮踏板。
             int waterInnerY = Mth.clamp(seaLevel, minY, maxY);
@@ -169,10 +177,11 @@ public final class AbyssalPortalForcer {
             if (d2 < bestWaterDist && isCleanWaterPortalSpot(targetLevel, waterOrigin, alongDir, sideDir, seaLevel)) {
                 bestWaterDist = d2;
                 bestWater = waterOrigin;
+                continue;
             }
 
             // 次优无 BlockEntity 兜底位（避免覆盖箱子/机器/港区设施）。
-            if (d2 < fallbackDist && !hasBlockEntityInPortalBox(targetLevel, landOrigin, alongDir, sideDir)) {
+            if (bestWater == null && d2 < fallbackDist && !hasBlockEntityInPortalBox(targetLevel, landOrigin, alongDir, sideDir)) {
                 fallbackDist = d2;
                 fallbackNoBe = landOrigin;
             }
@@ -357,18 +366,18 @@ public final class AbyssalPortalForcer {
                     } else {
                         fill = (dy == -2) ? concrete : stoneBricks;
                     }
-                    targetLevel.setBlock(cursor, fill, 2);
+                    setBlockPreservingEntity(targetLevel, cursor, fill);
                 }
 
                 // 主甲板表面（dy = 0）。
                 cursor.set(cx + dx, deckY, cz + dz);
                 BlockState deckState = outerRim ? stoneBricks : (walkway ? steelDeck : polishedStone);
-                targetLevel.setBlock(cursor, deckState, 2);
+                setBlockPreservingEntity(targetLevel, cursor, deckState);
 
                 // 清空泊位上方 6 格净空，确保高礁地形绝不卡山窒息。
                 for (int dy = 1; dy <= 6; dy++) {
                     cursor.set(cx + dx, deckY + dy, cz + dz);
-                    targetLevel.setBlock(cursor, Blocks.AIR.defaultBlockState(), 2);
+                    setBlockPreservingEntity(targetLevel, cursor, Blocks.AIR.defaultBlockState());
                 }
             }
         }
@@ -442,27 +451,53 @@ public final class AbyssalPortalForcer {
             }
         }
 
-        // 3. 纯陆地高岛兜底：贴地表起台并清空上方 6 格净空，绝不卡山窒息、绝不拒绝传送。
+        // 3. 纯陆地高岛兜底：贴地表起台并清空上方 6 格净空；若足迹内存在方块实体则优先抬升至其上方避让。
         level.getChunk(clampedX >> 4, clampedZ >> 4);
         int groundY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, clampedX, clampedZ);
         int deckY = Mth.clamp(Math.max(seaLevel, groundY - 1), minY, maxY);
+        int highestBeY = findHighestBlockEntityYInDockArea(level, clampedX, deckY, clampedZ, half);
+        if (highestBeY != Integer.MIN_VALUE) {
+            int lifted = highestBeY + 4;
+            if (lifted <= maxY && !hasBlockEntityInDockArea(level, clampedX, lifted, clampedZ, half)) {
+                deckY = lifted;
+            }
+        }
         return new BlockPos(clampedX, deckY, clampedZ);
     }
 
+    private static void setBlockPreservingEntity(ServerLevel level, BlockPos pos, BlockState state) {
+        if (level.getBlockEntity(pos) == null) {
+            level.setBlock(pos, state, 2);
+        }
+    }
+
+    // 直接检查覆盖 1–4 个区块的 BlockEntity 键集，替代 11×11×10（1,170 次）逐格 getBlockEntity 扫描。
     private static boolean hasBlockEntityInDockArea(ServerLevel level, int cx, int deckY, int cz, int half) {
-        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
-        for (int dx = -half; dx <= half; dx++) {
-            for (int dz = -half; dz <= half; dz++) {
-                if (Math.abs(dx) == half && Math.abs(dz) == half) continue;
-                for (int dy = -3; dy <= 6; dy++) {
-                    cursor.set(cx + dx, deckY + dy, cz + dz);
-                    if (level.getBlockEntity(cursor) != null) {
-                        return true;
-                    }
+        return findHighestBlockEntityYInDockArea(level, cx, deckY, cz, half) != Integer.MIN_VALUE;
+    }
+
+    private static int findHighestBlockEntityYInDockArea(ServerLevel level, int cx, int deckY, int cz, int half) {
+        int minX = cx - half;
+        int maxX = cx + half;
+        int minZ = cz - half;
+        int maxZ = cz + half;
+        int minY = deckY - 3;
+        int maxY = deckY + 6;
+        int highest = Integer.MIN_VALUE;
+        for (int chX = minX >> 4; chX <= maxX >> 4; chX++) {
+            for (int chZ = minZ >> 4; chZ <= maxZ >> 4; chZ++) {
+                var chunk = level.getChunk(chX, chZ);
+                for (BlockPos bePos : chunk.getBlockEntities().keySet()) {
+                    int bx = bePos.getX();
+                    int by = bePos.getY();
+                    int bz = bePos.getZ();
+                    if (bx < minX || bx > maxX || bz < minZ || bz > maxZ || by < minY || by > maxY) continue;
+                    if (Math.abs(bx - cx) == half && Math.abs(bz - cz) == half) continue;
+                    if (by > highest) highest = by;
                 }
             }
         }
-        return false;
+        return highest;
     }
 
     private static boolean isWaterSurfaceSpot(ServerLevel level, int x, int z, int seaLevel) {

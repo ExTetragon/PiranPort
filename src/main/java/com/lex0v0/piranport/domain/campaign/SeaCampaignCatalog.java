@@ -1,12 +1,12 @@
 package com.lex0v0.piranport.domain.campaign;
 
+import com.lex0v0.piranport.domain.ReloadableCatalog;
 import com.lex0v0.piranport.domain.abyssal.AbyssalFormationType;
-import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.SplittableRandom;
-import java.util.TreeMap;
 import net.minecraft.resources.ResourceLocation;
 
 import static com.lex0v0.piranport.domain.abyssal.AbyssalFormationType.*;
@@ -15,46 +15,27 @@ import static com.lex0v0.piranport.domain.campaign.CampaignOminousAffix.*;
 
 // 战役目录按 ID 排序，重载时一次发布不可变快照。
 public final class SeaCampaignCatalog {
-    private static final Map<ResourceLocation, SeaCampaignDefinition> BUILTINS = createBuiltins();
-    private static volatile Snapshot active = new Snapshot(BUILTINS, 1L);
-
-    private record Snapshot(Map<ResourceLocation, SeaCampaignDefinition> definitions, long revision) {}
+    private static final ReloadableCatalog<ResourceLocation, SeaCampaignDefinition> CATALOG =
+            ReloadableCatalog.withMapBuiltins(createBuiltins(), false, Comparator.naturalOrder(), 1L);
 
     private SeaCampaignCatalog() {}
 
-    public static Optional<SeaCampaignDefinition> byId(ResourceLocation id) {
-        return Optional.ofNullable(id == null ? null : active.definitions().get(id));
-    }
-
-    public static List<SeaCampaignDefinition> all() {
-        return List.copyOf(active.definitions().values());
-    }
+    public static Optional<SeaCampaignDefinition> byId(ResourceLocation id) { return CATALOG.find(id); }
+    public static List<SeaCampaignDefinition> all() { return CATALOG.all(); }
 
     public static List<SeaCampaignDefinition> forScope(CampaignDimensionScope scope) {
-        return active.definitions().values().stream()
-                .filter(definition -> definition.dimensionScope() == scope)
-                .toList();
+        return CATALOG.all().stream().filter(definition -> definition.dimensionScope() == scope).toList();
     }
 
     public static Optional<SeaCampaignDefinition> pickDeterministic(CampaignDimensionScope scope, long seed) {
         List<SeaCampaignDefinition> candidates = forScope(scope);
-        if (candidates.isEmpty()) {
-            return Optional.empty();
-        }
-        return Optional.of(candidates.get(new SplittableRandom(seed).nextInt(candidates.size())));
+        return candidates.isEmpty() ? Optional.empty()
+                : Optional.of(candidates.get(new SplittableRandom(seed).nextInt(candidates.size())));
     }
 
-    public static synchronized void replaceAll(Map<ResourceLocation, SeaCampaignDefinition> definitions) {
-        active = new Snapshot(Collections.unmodifiableMap(new TreeMap<>(definitions)), active.revision() + 1);
-    }
-
-    public static synchronized void resetToBuiltins() {
-        active = new Snapshot(BUILTINS, active.revision() + 1);
-    }
-
-    public static long revision() {
-        return active.revision();
-    }
+    public static void replaceAll(Map<ResourceLocation, SeaCampaignDefinition> definitions) { CATALOG.replaceAllMap(definitions); }
+    public static void resetToBuiltins() { CATALOG.resetToBuiltins(); }
+    public static long revision() { return CATALOG.revision(); }
 
     private static Map<ResourceLocation, SeaCampaignDefinition> createBuiltins() {
         List<SeaCampaignDefinition> definitions = List.of(
@@ -136,11 +117,7 @@ public final class SeaCampaignCatalog {
                         wave(3, DIAMOND, true,
                                 List.of("bb_xi_iv", "cv_sigma_iv", "ca_kappa_iv", "cl_theta_iii"),
                                 List.of("bb_xi_iv", "cv_sigma_iv", "ca_kappa_iv", "cl_theta_iv"))));
-        Map<ResourceLocation, SeaCampaignDefinition> byId = new TreeMap<>();
-        for (SeaCampaignDefinition definition : definitions) {
-            byId.put(definition.id(), definition);
-        }
-        return Collections.unmodifiableMap(byId);
+        return ReloadableCatalog.indexBy(definitions, SeaCampaignDefinition::id);
     }
 
     private static SeaCampaignDefinition campaign(String path, CampaignDimensionScope scope, int color,

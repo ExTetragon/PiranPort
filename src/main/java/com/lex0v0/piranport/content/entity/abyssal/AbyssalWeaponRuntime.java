@@ -623,9 +623,13 @@ public final class AbyssalWeaponRuntime {
 
         Entity best = null;
         double bestScore = Double.MAX_VALUE;
-        AABB box = owner.getBoundingBox().inflate(range);
-        if (interceptMissiles) {
-            for (NavalMissileEntity m : sl.getEntitiesOfClass(NavalMissileEntity.class, box,
+        boolean checkMissiles = interceptMissiles
+                && com.lex0v0.piranport.content.entity.combat.ActiveAirspaceIndex.hasMissiles(sl);
+        boolean checkAircraft = interceptAircraft
+                && com.lex0v0.piranport.content.entity.combat.ActiveAirspaceIndex.hasAircraft(sl);
+        AABB box = (checkMissiles || checkAircraft) ? owner.getBoundingBox().inflate(range) : null;
+        if (checkMissiles) {
+            for (NavalMissileEntity m : com.lex0v0.piranport.content.entity.combat.ActiveAirspaceIndex.collectMissiles(sl, box,
                     cand -> !cand.isTerminated() && cand.isAntiShip() && !cand.isHostile())) {
                 double d2 = owner.distanceToSqr(m);
                 if (d2 > range * range) continue;
@@ -638,8 +642,8 @@ public final class AbyssalWeaponRuntime {
                 }
             }
         }
-        if (interceptAircraft) {
-            for (NavalAircraftEntity plane : sl.getEntitiesOfClass(NavalAircraftEntity.class, box,
+        if (checkAircraft) {
+            for (NavalAircraftEntity plane : com.lex0v0.piranport.content.entity.combat.ActiveAirspaceIndex.collectAircraft(sl, box,
                     p -> !p.isTerminated() && !p.isHostile())) {
                 double d2 = owner.distanceToSqr(plane);
                 if (d2 > range * range || d2 >= bestScore) continue;

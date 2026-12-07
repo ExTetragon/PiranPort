@@ -1,7 +1,7 @@
 package com.lex0v0.piranport.network.payload;
 
 import com.lex0v0.piranport.PiranPort;
-import java.util.ArrayList;
+import com.lex0v0.piranport.network.codec.RecordStreamCodec;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
@@ -30,62 +30,47 @@ public record HarborOverlaySyncPayload(
     private static final int MAX_NODES = 64;
     private static final int MAX_EDGES = 256;
 
-    public record NodeEntry(int nodeId, BlockPos pos, byte status) {}
-    public record FlowEdge(BlockPos fromPos, BlockPos toPos, byte colorKind) {}
+    public record NodeEntry(int nodeId, BlockPos pos, byte status) {
+        public NodeEntry {
+            if (pos == null) throw new IllegalArgumentException("Missing overlay node pos");
+            pos = pos.immutable();
+        }
+    }
+
+    public record FlowEdge(BlockPos fromPos, BlockPos toPos, byte colorKind) {
+        public FlowEdge {
+            if (fromPos == null || toPos == null) throw new IllegalArgumentException("Missing overlay edge pos");
+            fromPos = fromPos.immutable();
+            toPos = toPos.immutable();
+        }
+    }
 
     public static final Type<HarborOverlaySyncPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "harbor_overlay_sync"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, HarborOverlaySyncPayload> STREAM_CODEC =
-            StreamCodec.of(HarborOverlaySyncPayload::encode, HarborOverlaySyncPayload::decode);
+            RecordStreamCodec.of(HarborOverlaySyncPayload.class, MAX_EDGES, 32).map(
+                    p -> {
+                        if (p.nodes.size() > MAX_NODES) {
+                            throw new IllegalArgumentException("Invalid overlay nodes: " + p.nodes.size());
+                        }
+                        return p;
+                    },
+                    p -> p.nodes.size() <= MAX_NODES && p.edges.size() <= MAX_EDGES ? p
+                            : new HarborOverlaySyncPayload(p.harborId, p.admiraltyPos, p.activeRadius,
+                                    p.nodes.size() > MAX_NODES ? p.nodes.subList(0, MAX_NODES) : p.nodes,
+                                    p.edges.size() > MAX_EDGES ? p.edges.subList(0, MAX_EDGES) : p.edges));
 
     public HarborOverlaySyncPayload {
+        if (harborId == null || admiraltyPos == null) {
+            throw new IllegalArgumentException("Missing harbor overlay header");
+        }
         admiraltyPos = admiraltyPos.immutable();
+        activeRadius = Math.clamp(activeRadius, 1, 64);
         nodes = nodes == null ? List.of() : List.copyOf(nodes);
         edges = edges == null ? List.of() : List.copyOf(edges);
     }
 
     @Override
     public Type<? extends CustomPacketPayload> type() { return TYPE; }
-
-    private static void encode(RegistryFriendlyByteBuf buf, HarborOverlaySyncPayload p) {
-        buf.writeUUID(p.harborId);
-        buf.writeBlockPos(p.admiraltyPos);
-        buf.writeVarInt(p.activeRadius);
-        int nn = Math.min(p.nodes.size(), MAX_NODES);
-        buf.writeVarInt(nn);
-        for (int i = 0; i < nn; i++) {
-            NodeEntry n = p.nodes.get(i);
-            buf.writeVarInt(n.nodeId());
-            buf.writeBlockPos(n.pos());
-            buf.writeByte(n.status());
-        }
-        int ne = Math.min(p.edges.size(), MAX_EDGES);
-        buf.writeVarInt(ne);
-        for (int i = 0; i < ne; i++) {
-            FlowEdge e = p.edges.get(i);
-            buf.writeBlockPos(e.fromPos());
-            buf.writeBlockPos(e.toPos());
-            buf.writeByte(e.colorKind());
-        }
-    }
-
-    private static HarborOverlaySyncPayload decode(RegistryFriendlyByteBuf buf) {
-        UUID harborId = buf.readUUID();
-        BlockPos admPos = buf.readBlockPos();
-        int radius = Math.clamp(buf.readVarInt(), 1, 64);
-        int nn = buf.readVarInt();
-        if (nn < 0 || nn > MAX_NODES) throw new IllegalArgumentException("Invalid overlay nodes: " + nn);
-        List<NodeEntry> nodes = new ArrayList<>(nn);
-        for (int i = 0; i < nn; i++) {
-            nodes.add(new NodeEntry(buf.readVarInt(), buf.readBlockPos(), buf.readByte()));
-        }
-        int ne = buf.readVarInt();
-        if (ne < 0 || ne > MAX_EDGES) throw new IllegalArgumentException("Invalid overlay edges: " + ne);
-        List<FlowEdge> edges = new ArrayList<>(ne);
-        for (int i = 0; i < ne; i++) {
-            edges.add(new FlowEdge(buf.readBlockPos(), buf.readBlockPos(), buf.readByte()));
-        }
-        return new HarborOverlaySyncPayload(harborId, admPos, radius, nodes, edges);
-    }
 }

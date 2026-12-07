@@ -8,8 +8,6 @@ import com.lex0v0.piranport.domain.expedition.RouteCategory;
 import com.lex0v0.piranport.domain.expedition.RouteOverrideRule;
 import com.lex0v0.piranport.network.ExpeditionNetworking;
 import com.lex0v0.piranport.network.payload.ExpeditionDeskActionPayload.Action;
-import com.lex0v0.piranport.network.payload.ExpeditionDeskSyncPayload.NodeSummary;
-import com.lex0v0.piranport.network.payload.HarborOverlaySyncPayload;
 import com.lex0v0.piranport.network.payload.PortRefinerySyncPayload;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphics;
@@ -28,7 +26,12 @@ public final class PortRefineryScreen extends ScaledContainerScreen<PortRefinery
     private static final int WIN_H = 228;
     private static final int TAB_H = 18;
     private static final List<RouteCategory> ITEM_CATS = RouteCategory.itemCategories();
+    private static final String[] TAB_KEYS = {
+            "gui.piranport.port_refinery.tab.process",
+            "gui.piranport.port_refinery.tab.routing"
+    };
 
+    private final UiFrame ui = new UiFrame();
     private int activeTab = PortRefineryMenu.TAB_PROCESS;
 
     public PortRefineryScreen(PortRefineryMenu menu, Inventory inventory, Component title) {
@@ -54,15 +57,15 @@ public final class PortRefineryScreen extends ScaledContainerScreen<PortRefinery
     protected void renderBg(GuiGraphics g, float partialTick, int mx, int my) {
         int x = leftPos;
         int y = topPos;
-        Component[] tabs = {
-                Component.translatable("gui.piranport.port_refinery.tab.process"),
-                Component.translatable("gui.piranport.port_refinery.tab.routing")
-        };
-        for (int i = 0; i < 2; i++) {
-            int tx = x + 6 + i * 86;
-            int ty = y - TAB_H + 1;
-            NavalGuiTheme.drawTab(g, font, NavalWindowStyle.HARBOR_NAVY, tx, ty, 82, TAB_H,
-                    tabs[i], activeTab == i, inRect(mx, my, tx, ty, 82, TAB_H));
+        ui.begin(g, font, NavalWindowStyle.HARBOR_NAVY, mx, my);
+
+        for (int i = 0; i < TAB_KEYS.length; i++) {
+            int tabIdx = i;
+            ui.tab(x + 6 + i * 86, y - TAB_H + 1, 82, TAB_H,
+                    Component.translatable(TAB_KEYS[i]), activeTab == i, true, () -> {
+                        activeTab = tabIdx;
+                        menu.setActiveTab(activeTab);
+                    });
         }
 
         NavalGuiTheme.drawWindow(g, NavalWindowStyle.HARBOR_NAVY, x, y, WIN_W, WIN_H);
@@ -80,7 +83,7 @@ public final class PortRefineryScreen extends ScaledContainerScreen<PortRefinery
         if (activeTab == PortRefineryMenu.TAB_PROCESS) {
             renderProcessTab(g, x, y, s);
         } else {
-            renderRoutingTab(g, x, y, mx, my, s);
+            renderRoutingTab(g, x, y, s);
         }
     }
 
@@ -89,67 +92,43 @@ public final class PortRefineryScreen extends ScaledContainerScreen<PortRefinery
         int prog = s != null ? s.progress() : 0;
         int total = s != null ? s.jobTicks() : 1;
 
-        // 燃油竖罐
-        NavalGuiTheme.drawPanel(g, NavalWindowStyle.HARBOR_NAVY, x + 14, y + 32, 26, 92);
-        if (fuel > 0) {
-            int fh = Math.max(1, Math.min(88, Math.round(88 * (fuel / (float) PortRefineryMath.FUEL_TANK_CAPACITY))));
-            g.fillGradient(x + 16, y + 122 - fh, x + 38, y + 122, 0xFFF2BE54, 0xFFD99528);
-        }
-
-        // 值班舰槽 + 输入 2×6 + 进度条 + 输出 2×6
+        UiFrame.drawFluidTank(g, x + 14, y + 32, 26, 92, fuel, PortRefineryMath.FUEL_TANK_CAPACITY, 0xFFD99528, 0xFFF2BE54);
         NavalGuiTheme.drawPanel(g, NavalWindowStyle.HARBOR_NAVY, x + 48, y + 32, 306, 92);
         NavalGuiTheme.drawSlot(g, x + 55, y + 47);
-        for (int row = 0; row < 2; row++) {
-            for (int col = 0; col < 6; col++) {
-                NavalGuiTheme.drawSlot(g, x + 95 + col * 18, y + 47 + row * 18);
-                NavalGuiTheme.drawSlot(g, x + 239 + col * 18, y + 47 + row * 18);
-            }
-        }
-        // 中央进度条
+        UiFrame.drawSlotGrid(g, x + 95, y + 47, 6, 2, 18, 18);
+        UiFrame.drawSlotGrid(g, x + 239, y + 47, 6, 2, 18, 18);
+
         NavalGuiTheme.drawPanel(g, NavalWindowStyle.HARBOR_NAVY, x + 207, y + 60, 28, 10);
         int fill = Math.round(24 * Math.min(1.0F, prog / (float) Math.max(1, total)));
         if (fill > 0) g.fill(x + 209, y + 62, x + 209 + fill, y + 68, 0xFF55D6FF);
 
         g.drawString(font, Component.translatable("gui.piranport.port_refinery.fuel", fuel, PortRefineryMath.FUEL_TANK_CAPACITY),
                 x + 56, y + 92, 0xFFF2C96B, false);
-        Component dutyText = (s != null && s.hasDutyCore())
+        boolean hasDuty = s != null && s.hasDutyCore();
+        Component dutyText = hasDuty
                 ? Component.translatable("gui.piranport.port_refinery.duty_active",
                 String.format("%.2f", PortRefineryMath.speedMultiplier(s.dutyProficiency(), true)),
                 Math.round(PortRefineryMath.bonusRatio(s.dutyProficiency(), true) * 100))
                 : Component.translatable("gui.piranport.port_refinery.duty_none");
-        g.drawString(font, dutyText, x + 56, y + 106, s != null && s.hasDutyCore() ? 0xFF7CE0FF : NavalGuiTheme.TEXT_MUTED, false);
+        g.drawString(font, dutyText, x + 56, y + 106, hasDuty ? 0xFF7CE0FF : NavalGuiTheme.TEXT_MUTED, false);
 
-        // 玩家物品栏
-        for (int row = 0; row < 3; row++) {
-            for (int col = 0; col < 9; col++) {
-                NavalGuiTheme.drawSlot(g, x + 100 + col * 18, y + 139 + row * 18);
-            }
-        }
-        for (int col = 0; col < 9; col++) {
-            NavalGuiTheme.drawSlot(g, x + 100 + col * 18, y + 197);
-        }
+        UiFrame.drawPlayerInventorySlots(g, x + 100, y + 139, y + 197);
     }
 
-    private void renderRoutingTab(GuiGraphics g, int x, int y, int mx, int my, @Nullable PortRefinerySyncPayload s) {
+    private void renderRoutingTab(GuiGraphics g, int x, int y, @Nullable PortRefinerySyncPayload s) {
         boolean online = s != null && s.harborOnline();
-        // 左栏：7 物品大类路由
         NavalGuiTheme.drawPanel(g, NavalWindowStyle.HARBOR_NAVY, x + 8, y + 26, 170, 192);
-        for (int i = 0; i < ITEM_CATS.size(); i++) {
-            RouteCategory cat = ITEM_CATS.get(i);
-            int ry = y + 32 + i * 25;
-            g.drawString(font, font.plainSubstrByWidth(Component.translatable(cat.translationKey()).getString(), 68),
-                    x + 14, ry + 5, NavalGuiTheme.TEXT_MAIN, false);
-            int targetId = s != null ? s.routeTarget(cat) : 0;
-            NavalGuiTheme.drawButton(g, font, NavalWindowStyle.HARBOR_NAVY, x + 84, ry, 88, 18,
-                    formatNode(targetId, s), inRect(mx, my, x + 84, ry, 88, 18), online, targetId > 0);
-        }
+        HarborRoutingUi.renderCategoryRows(g, ui, font, x + 14, y + 32, 25, 68, x + 84, 88,
+                ITEM_CATS, cat -> s != null ? s.routeTarget(cat) : 0,
+                s != null ? s.itemNodes() : null, online, false,
+                (cat, next) -> ExpeditionNetworking.sendAction(menu.containerId, Action.SET_PORT_REFINERY_ROUTE, cat.ordinal(), next, null));
 
-        // 右栏：6 条精确物品 / 标签覆盖规则
         NavalGuiTheme.drawPanel(g, NavalWindowStyle.HARBOR_NAVY, x + 184, y + 26, 172, 192);
         g.drawString(font, font.plainSubstrByWidth(
                 Component.translatable("gui.piranport.port_refinery.overrides_title").getString(), 162),
                 x + 190, y + 32, 0xFF8CD6FF, false);
         for (int i = 0; i < PortRefineryMath.MAX_OVERRIDE_RULES; i++) {
+            int slotIdx = i;
             int ry = y + 48 + i * 27;
             RouteOverrideRule r = (s != null && i < s.overrides().size())
                     ? s.overrides().get(i) : new RouteOverrideRule(false, null, 0);
@@ -157,125 +136,51 @@ public final class PortRefineryScreen extends ScaledContainerScreen<PortRefinery
             if (r.targetId() == null) {
                 label = Component.translatable("gui.piranport.port_refinery.override_empty");
             } else {
-                String shortId = r.targetId().getPath();
+                String nodeStr = HarborRoutingUi.formatNodeLabel(r.nodeId(), s != null ? s.itemNodes() : null,
+                        "gui.piranport.expedition_desk.route_none").getString();
                 label = Component.translatable(
                         r.isTag() ? "gui.piranport.port_refinery.override_tag" : "gui.piranport.port_refinery.override_item",
-                        shortId, formatNode(r.nodeId(), s).getString());
+                        r.targetId().getPath(), nodeStr);
             }
             String clipped = font.plainSubstrByWidth(label.getString(), 152);
-            NavalGuiTheme.drawButton(g, font, NavalWindowStyle.HARBOR_NAVY, x + 190, ry, 160, 21,
-                    Component.literal(clipped), inRect(mx, my, x + 190, ry, 160, 21), online || r.targetId() != null, r.isActive());
+            ui.buttonMask(x + 190, ry, 160, 21, Component.literal(clipped),
+                    online || r.targetId() != null || (s != null && !menu.getCarried().isEmpty()),
+                    r.isActive(), UiHitRecorder.BUTTON_ALL, false, button -> {
+                        if (s != null) handleOverrideClick(slotIdx, r, s, button);
+                    });
         }
     }
 
-    private Component formatNode(int nodeId, @Nullable PortRefinerySyncPayload s) {
-        if (nodeId <= 0) return Component.translatable("gui.piranport.expedition_desk.route_none");
-        if (s != null) {
-            for (NodeSummary n : s.itemNodes()) {
-                if (n.nodeId() == nodeId) {
-                    String suffix = n.status() == HarborOverlaySyncPayload.STATUS_OFFLINE
-                            ? " " + Component.translatable("gui.piranport.expedition_desk.route_offline").getString()
-                            : (n.status() == HarborOverlaySyncPayload.STATUS_OOR
-                            ? " " + Component.translatable("gui.piranport.expedition_desk.route_oor").getString() : "");
-                    return Component.literal("#" + n.nodeId() + " " + n.label() + suffix);
+    private void handleOverrideClick(int idx, RouteOverrideRule cur, PortRefinerySyncPayload s, int button) {
+        if (button == 1) {
+            ExpeditionNetworking.sendAction(menu.containerId, Action.CLEAR_PORT_REFINERY_OVERRIDE, idx, 0, null);
+            return;
+        }
+        ItemStack carried = menu.getCarried();
+        if (!carried.isEmpty()) {
+            ExpeditionNetworking.sendAction(menu.containerId, Action.SET_PORT_REFINERY_OVERRIDE_SPEC, idx, 0,
+                    BuiltInRegistries.ITEM.getKey(carried.getItem()));
+            return;
+        }
+        if (button == 2 && cur.targetId() != null) {
+            if (!cur.isTag()) {
+                ResourceLocation tagId = firstCommonTag(BuiltInRegistries.ITEM.get(cur.targetId()));
+                if (tagId != null) {
+                    ExpeditionNetworking.sendAction(menu.containerId, Action.SET_PORT_REFINERY_OVERRIDE_SPEC, idx, 1, tagId);
                 }
+            } else {
+                ExpeditionNetworking.sendAction(menu.containerId, Action.CLEAR_PORT_REFINERY_OVERRIDE, idx, 0, null);
             }
+            return;
         }
-        return Component.literal("#" + nodeId);
-    }
-
-    private static boolean inRect(double mx, double my, int x, int y, int w, int h) {
-        return mx >= x && mx < x + w && my >= y && my < y + h;
-    }
-
-    @Override protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {}
-
-    @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        rawMouseX = mouseX;
-        rawMouseY = mouseY;
-        int smx = (int) (mouseX / screenScale);
-        int smy = (int) (mouseY / screenScale);
-        if (screenScale < 1.0F) {
-            g.pose().pushPose();
-            g.pose().scale(screenScale, screenScale, 1.0F);
-            superRenderScaled(g, smx, smy, partialTick);
-            renderTooltip(g, smx, smy);
-            g.pose().popPose();
-        } else {
-            super.render(g, mouseX, mouseY, partialTick);
-            renderTooltip(g, mouseX, mouseY);
+        if (button == 0 && s.harborOnline() && cur.targetId() != null) {
+            int next = HarborRoutingUi.nextNodeId(cur.nodeId(), s.itemNodes(), true);
+            ExpeditionNetworking.sendAction(menu.containerId, Action.SET_PORT_REFINERY_OVERRIDE_TARGET, idx, next, null);
         }
-    }
-
-    @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        double smx = mouseX / screenScale;
-        double smy = mouseY / screenScale;
-        int x = leftPos;
-        int y = topPos;
-
-        for (int i = 0; i < 2; i++) {
-            if (inRect(smx, smy, x + 6 + i * 86, y - TAB_H + 1, 82, TAB_H)) {
-                activeTab = i;
-                menu.setActiveTab(activeTab);
-                return true;
-            }
-        }
-
-        PortRefinerySyncPayload s = sync();
-        if (activeTab == PortRefineryMenu.TAB_ROUTING && s != null) {
-            if (s.harborOnline()) {
-                for (int i = 0; i < ITEM_CATS.size(); i++) {
-                    RouteCategory cat = ITEM_CATS.get(i);
-                    int ry = y + 32 + i * 25;
-                    if (inRect(smx, smy, x + 84, ry, 88, 18)) {
-                        int next = button == 1 ? 0 : nextNode(s.routeTarget(cat), s.itemNodes());
-                        ExpeditionNetworking.sendAction(menu.containerId, Action.SET_PORT_REFINERY_ROUTE, cat.ordinal(), next, null);
-                        return true;
-                    }
-                }
-            }
-            for (int i = 0; i < PortRefineryMath.MAX_OVERRIDE_RULES; i++) {
-                int ry = y + 48 + i * 27;
-                if (inRect(smx, smy, x + 190, ry, 160, 21)) {
-                    if (button == 1) {
-                        ExpeditionNetworking.sendAction(menu.containerId, Action.CLEAR_PORT_REFINERY_OVERRIDE, i, 0, null);
-                        return true;
-                    }
-                    ItemStack carried = menu.getCarried();
-                    if (!carried.isEmpty()) {
-                        ResourceLocation id = BuiltInRegistries.ITEM.getKey(carried.getItem());
-                        ExpeditionNetworking.sendAction(menu.containerId, Action.SET_PORT_REFINERY_OVERRIDE_SPEC, i, 0, id);
-                        return true;
-                    }
-                    RouteOverrideRule cur = i < s.overrides().size() ? s.overrides().get(i) : new RouteOverrideRule(false, null, 0);
-                    if (button == 2 && cur.targetId() != null) {
-                        if (!cur.isTag()) {
-                            Item item = BuiltInRegistries.ITEM.get(cur.targetId());
-                            ResourceLocation tagId = firstCommonTag(item);
-                            if (tagId != null) {
-                                ExpeditionNetworking.sendAction(menu.containerId, Action.SET_PORT_REFINERY_OVERRIDE_SPEC, i, 1, tagId);
-                            }
-                        } else {
-                            ExpeditionNetworking.sendAction(menu.containerId, Action.CLEAR_PORT_REFINERY_OVERRIDE, i, 0, null);
-                        }
-                        return true;
-                    }
-                    if (button == 0 && s.harborOnline() && cur.targetId() != null) {
-                        int next = nextNode(cur.nodeId(), s.itemNodes());
-                        ExpeditionNetworking.sendAction(menu.containerId, Action.SET_PORT_REFINERY_OVERRIDE_TARGET, i, next, null);
-                        return true;
-                    }
-                }
-            }
-        }
-        return superMouseClickedScaled(smx, smy, button);
     }
 
     private static @Nullable ResourceLocation firstCommonTag(Item item) {
-        ItemStack probe = new ItemStack(item);
-        for (TagKey<Item> tag : probe.getTags().toList()) {
+        for (TagKey<Item> tag : new ItemStack(item).getTags().toList()) {
             if ("c".equals(tag.location().getNamespace()) && tag.location().getPath().contains("/")) {
                 return tag.location();
             }
@@ -283,15 +188,18 @@ public final class PortRefineryScreen extends ScaledContainerScreen<PortRefinery
         return null;
     }
 
-    private static int nextNode(int cur, List<NodeSummary> nodes) {
-        if (nodes.isEmpty()) return 0;
-        if (cur <= 0) return nodes.getFirst().nodeId();
-        for (int i = 0; i < nodes.size(); i++) {
-            if (nodes.get(i).nodeId() == cur) {
-                return (i + 1 < nodes.size()) ? nodes.get(i + 1).nodeId() : 0;
-            }
-        }
-        return nodes.getFirst().nodeId();
+    @Override protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {}
+
+    @Override
+    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        renderScaledInside(g, mouseX, mouseY, partialTick);
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        double smx = mouseX / screenScale;
+        double smy = mouseY / screenScale;
+        return ui.click(smx, smy, button) || superMouseClickedScaled(smx, smy, button);
     }
 
     @Override

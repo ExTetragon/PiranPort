@@ -242,5 +242,5 @@ public final class DevelopmentFactoryBlockEntity extends ManufacturingBlockEntit
     }
 
     @Override public Component getDisplayName() { return Component.translatable("block.piranport.development_factory"); }
-    @Override public AbstractContainerMenu createMenu(int id, Inventory playerInventory, Player player) { return new DevelopmentFactoryMenu(id, playerInventory, this); }
+    @Override public AbstractContainerMenu createMenu(int id, Inventory playerInventory, Player player) { return player.isSpectator() ? null : new DevelopmentFactoryMenu(id, playerInventory, this); }
 }

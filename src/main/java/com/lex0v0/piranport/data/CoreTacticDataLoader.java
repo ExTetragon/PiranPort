@@ -1,29 +1,43 @@
 package com.lex0v0.piranport.data;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.lex0v0.piranport.domain.codec.RecordCodec;
 import com.lex0v0.piranport.domain.npc.NpcCatalog;
 import com.lex0v0.piranport.domain.rigging.CoreTacticDefinition;
 import com.lex0v0.piranport.util.ModLog;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
+import com.mojang.serialization.Codec;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
-import net.minecraft.util.GsonHelper;
 import net.minecraft.util.profiling.ProfilerFiller;
+import org.jetbrains.annotations.Nullable;
 
 // 服务端单核核心战术数据包加载器：读取 data/<ns>/piranport/core_tactics/*.json，热重载原子切换目录。
 public final class CoreTacticDataLoader extends SimpleJsonResourceReloadListener {
-    private static final Gson GSON = new GsonBuilder().create();
     public static final String DIRECTORY = "piranport/core_tactics";
 
+    private static final Codec<CoreTacticDefinition.ItemCost> COST_CODEC =
+            RecordCodec.builder(CoreTacticDefinition.ItemCost.class)
+                    .key("itemId", "item").defaultValue("count", 1).build();
+
+    private record Dto(@Nullable ResourceLocation id, @Nullable String category,
+                       @Nullable String titleKey, @Nullable String summaryKey,
+                       @Nullable String triggerKey, @Nullable String descKey,
+                       int sortOrder, List<CoreTacticDefinition.ItemCost> enrollCosts,
+                       Map<String, Double> effects) {}
+
+    private static final Codec<Dto> CODEC = RecordCodec.builder(Dto.class)
+            .nullable("id", "category", "titleKey", "summaryKey", "triggerKey", "descKey")
+            .defaultValue("sortOrder", 100)
+            .codec("enrollCosts", COST_CODEC.listOf())
+            .defaultEmptyCollections()
+            .build();
+
     public CoreTacticDataLoader() {
-        super(GSON, DIRECTORY);
+        super(CodecDataLoader.GSON, DIRECTORY);
     }
 
     @Override
@@ -43,56 +57,20 @@ public final class CoreTacticDataLoader extends SimpleJsonResourceReloadListener
     }
 
     public static Map<ResourceLocation, CoreTacticDefinition> parseAll(Map<ResourceLocation, JsonElement> objects) {
-        Map<ResourceLocation, CoreTacticDefinition> result = new LinkedHashMap<>();
-        if (objects == null || objects.isEmpty()) return result;
-        for (var entry : objects.entrySet()) {
-            ResourceLocation id = entry.getKey();
-            JsonElement el = entry.getValue();
-            if (id == null || el == null || !el.isJsonObject()) {
-                ModLog.warn(ModLog.Event.DATA_CATALOG, "Skipping non-object core tactic {}", id);
-                continue;
-            }
-            try {
-                CoreTacticDefinition def = parseTactic(id, el.getAsJsonObject());
-                if (def != null) {
-                    result.put(def.id(), def);
-                }
-            } catch (RuntimeException ex) {
-                ModLog.warn(ModLog.Event.DATA_CATALOG, "Skipping invalid core tactic {}: {}", id, ex.getMessage());
-            }
-        }
-        return result;
+        return CodecDataLoader.parseIdMap("core_tactics", objects, CoreTacticDataLoader::parseTactic, CoreTacticDefinition::id, false);
     }
 
     public static CoreTacticDefinition parseTactic(ResourceLocation fileId, JsonObject obj) {
-        ResourceLocation id = obj.has("id") ? ResourceLocation.parse(GsonHelper.getAsString(obj, "id")) : fileId;
-        var category = CoreTacticDefinition.Category.tryParse(GsonHelper.getAsString(obj, "category", "combat"))
+        Dto d = CodecDataLoader.decode(CODEC, obj);
+        ResourceLocation id = d.id != null ? d.id : fileId;
+        var category = CoreTacticDefinition.Category.tryParse(d.category != null ? d.category : "combat")
                 .orElse(CoreTacticDefinition.Category.COMBAT);
         String base = "tactic.piranport." + id.getPath();
-        String titleKey = GsonHelper.getAsString(obj, "title_key", base);
-        String summaryKey = GsonHelper.getAsString(obj, "summary_key", base + ".summary");
-        String triggerKey = GsonHelper.getAsString(obj, "trigger_key", base + ".trigger");
-        String descKey = GsonHelper.getAsString(obj, "desc_key", base + ".desc");
-        int sortOrder = GsonHelper.getAsInt(obj, "sort_order", 100);
-        List<CoreTacticDefinition.ItemCost> costs = new ArrayList<>();
-        if (obj.has("enroll_costs") && obj.get("enroll_costs").isJsonArray()) {
-            for (JsonElement ce : GsonHelper.getAsJsonArray(obj, "enroll_costs")) {
-                if (!ce.isJsonObject()) continue;
-                JsonObject cObj = ce.getAsJsonObject();
-                ResourceLocation itemId = ResourceLocation.parse(GsonHelper.getAsString(cObj, "item"));
-                int count = GsonHelper.getAsInt(cObj, "count", 1);
-                costs.add(new CoreTacticDefinition.ItemCost(itemId, count));
-            }
-        }
-        Map<String, Double> effects = new LinkedHashMap<>();
-        if (obj.has("effects") && obj.get("effects").isJsonObject()) {
-            JsonObject effObj = obj.getAsJsonObject("effects");
-            for (var effEntry : effObj.entrySet()) {
-                if (effEntry.getValue().isJsonPrimitive()) {
-                    effects.put(effEntry.getKey(), effEntry.getValue().getAsDouble());
-                }
-            }
-        }
-        return new CoreTacticDefinition(id, category, titleKey, summaryKey, triggerKey, descKey, sortOrder, costs, effects);
+        return new CoreTacticDefinition(id, category,
+                d.titleKey != null ? d.titleKey : base,
+                d.summaryKey != null ? d.summaryKey : base + ".summary",
+                d.triggerKey != null ? d.triggerKey : base + ".trigger",
+                d.descKey != null ? d.descKey : base + ".desc",
+                d.sortOrder, d.enrollCosts, d.effects);
     }
 }

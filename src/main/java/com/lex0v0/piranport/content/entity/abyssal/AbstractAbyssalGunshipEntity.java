@@ -2,7 +2,6 @@ package com.lex0v0.piranport.content.entity.abyssal;
 
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpec;
 import com.lex0v0.piranport.domain.abyssal.AbyssalSquadState;
-import com.lex0v0.piranport.domain.combat.UnderwaterStealthPolicy;
 import com.lex0v0.piranport.rigging.RiggingTransformRules;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.core.particles.ParticleTypes;
@@ -24,6 +23,20 @@ public abstract class AbstractAbyssalGunshipEntity extends AbstractAbyssalShipEn
     private static final double HOME_PATROL_MAX_RADIUS = 38.0;
     public static final float SHARED_BOARD_EXTRA_DISPERSION_DEG = 2.2F;
 
+    protected record GunshipProfile(int initialFireCooldown, int initialTorpedoCooldown,
+                                      float turretTurnStep, float headTurnStep, float pitchTurnStep,
+                                      int strafeFlipDuration, String fireLogAction,
+                                      double muzzleSideOffset, double muzzleForwardOffset, double muzzleYOffset) {
+        static final GunshipProfile DEFAULT = new GunshipProfile(
+                25, 75, 16.0F, 20.0F, 14.0F, 24, "light_gunship_fire", 0.58, 0.55, 1.32);
+
+        GunshipProfile withTorpedoCooldown(int cooldown) {
+            return new GunshipProfile(initialFireCooldown, cooldown, turretTurnStep, headTurnStep,
+                    pitchTurnStep, strafeFlipDuration, fireLogAction, muzzleSideOffset, muzzleForwardOffset, muzzleYOffset);
+        }
+    }
+
+    private final GunshipProfile profile;
     protected final AbyssalWeaponRuntime weaponRuntime;
     private boolean strafeRight = true;
     private int strafeFlipCooldown;
@@ -34,48 +47,19 @@ public abstract class AbstractAbyssalGunshipEntity extends AbstractAbyssalShipEn
 
     protected AbstractAbyssalGunshipEntity(EntityType<? extends PathfinderMob> type, Level level,
                                            ResourceLocation defaultSpecId, AbyssalShipSpec fallbackSpec, int xpReward) {
+        this(type, level, defaultSpecId, fallbackSpec, xpReward, GunshipProfile.DEFAULT);
+    }
+
+    protected AbstractAbyssalGunshipEntity(EntityType<? extends PathfinderMob> type, Level level,
+                                           ResourceLocation defaultSpecId, AbyssalShipSpec fallbackSpec,
+                                           int xpReward, GunshipProfile profile) {
         super(type, level, defaultSpecId, fallbackSpec, xpReward);
-        this.weaponRuntime = new AbyssalWeaponRuntime(initialFireCooldown(), initialTorpedoCooldown());
+        this.profile = profile;
+        this.weaponRuntime = new AbyssalWeaponRuntime(profile.initialFireCooldown(), profile.initialTorpedoCooldown());
     }
 
     protected static AttributeSupplier.Builder createGunshipAttributes(AbyssalShipSpec spec, double knockbackRes) {
         return createShipAttributes(spec, knockbackRes);
-    }
-
-    protected int initialFireCooldown() {
-        return 25;
-    }
-
-    protected int initialTorpedoCooldown() {
-        return 75;
-    }
-
-    protected double leadFactor() {
-        return 0.42;
-    }
-
-    protected float dispersionDeg() {
-        return 2.0F;
-    }
-
-    protected float turretTurnStep() {
-        return 16.0F;
-    }
-
-    protected float headTurnStep() {
-        return 20.0F;
-    }
-
-    protected float pitchTurnStep() {
-        return 14.0F;
-    }
-
-    protected int strafeFlipDuration() {
-        return 24;
-    }
-
-    protected String fireLogAction() {
-        return "light_gunship_fire";
     }
 
     public AbyssalWeaponRuntime weaponRuntime() {
@@ -159,18 +143,8 @@ public abstract class AbstractAbyssalGunshipEntity extends AbstractAbyssalShipEn
                 && (target == candidate || isValidCombatTarget(sl, target, spec.sightRange(), true, false, null, false, hasSonar));
         if (directVisualTarget) {
             reportDirectContactToSquad(sl, target);
-            if (target != combatTarget) {
-                resetCombatCycle();
-                combatTarget = target;
-            }
-            updateTargetVelocity(target);
-            updateTurretFacing(target);
-            if (isSurfaceFloating()) {
-                if (!driveCampaignReturnIfFar(spec)) {
-                    driveDoctrineManeuver(target, spec, squad);
-                }
-            }
-            weaponRuntime.tickMainBattery(sl, this, target, targetVelocity, spec, this::computeMuzzlePosition, fireLogAction(), 0.0F, squad);
+            trackAndManeuver(target, spec, squad);
+            weaponRuntime.tickMainBattery(sl, this, target, targetVelocity, spec, this::computeMuzzlePosition, profile.fireLogAction(), 0.0F, squad);
             weaponRuntime.tickCloseDefenseSecondary(sl, this, target, spec.weapons().secondaryAa(), position().add(0.0, 1.32, 0.0));
             weaponRuntime.tickTorpedoTube(sl, this, target, targetVelocity, spec.weapons().torpedoTube(), false, position().add(0.0, 0.25, 0.0));
             weaponRuntime.tickDepthCharge(sl, this, target, targetVelocity, spec.weapons().aswSuite());
@@ -189,19 +163,9 @@ public abstract class AbstractAbyssalGunshipEntity extends AbstractAbyssalShipEn
                 boolean canRelayFire = sharedLiving != null
                         && isValidCombatTarget(sl, sharedLiving, relayRange, true, true, getEyePosition(), false, true, false);
                 if (canRelayFire) {
-                    if (sharedLiving != combatTarget) {
-                        resetCombatCycle();
-                        combatTarget = sharedLiving;
-                    }
-                    updateTargetVelocity(sharedLiving);
-                    updateTurretFacing(sharedLiving);
-                    if (isSurfaceFloating()) {
-                        if (!driveCampaignReturnIfFar(spec)) {
-                            driveDoctrineManeuver(sharedLiving, spec, squad);
-                        }
-                    }
+                    trackAndManeuver(sharedLiving, spec, squad);
                     weaponRuntime.tickMainBattery(sl, this, sharedLiving, targetVelocity, spec,
-                            this::computeMuzzlePosition, fireLogAction(), SHARED_BOARD_EXTRA_DISPERSION_DEG, squad);
+                            this::computeMuzzlePosition, profile.fireLogAction(), SHARED_BOARD_EXTRA_DISPERSION_DEG, squad);
                     if (shared.submerged()) {
                         weaponRuntime.tickDepthCharge(sl, this, sharedLiving, targetVelocity, spec.weapons().aswSuite());
                     }
@@ -236,6 +200,18 @@ public abstract class AbstractAbyssalGunshipEntity extends AbstractAbyssalShipEn
             }
         } else {
             clearSurfaceDrive();
+        }
+    }
+
+    private void trackAndManeuver(LivingEntity target, AbyssalShipSpec spec, @Nullable AbyssalFleetSquad squad) {
+        if (target != combatTarget) {
+            resetCombatCycle();
+            combatTarget = target;
+        }
+        updateTargetVelocity(target);
+        updateTurretFacing(target);
+        if (isSurfaceFloating() && !driveCampaignReturnIfFar(spec)) {
+            driveDoctrineManeuver(target, spec, squad);
         }
     }
 
@@ -296,9 +272,9 @@ public abstract class AbstractAbyssalGunshipEntity extends AbstractAbyssalShipEn
         double horiz = Math.sqrt(dx * dx + dz * dz);
         float targetYaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
         float targetPitch = (float) Math.toDegrees(-Math.atan2(dy, Math.max(0.1, horiz)));
-        setTurretYawDeg(Mth.approachDegrees(turretYawDeg(), targetYaw, turretTurnStep()));
-        setYHeadRot(Mth.approachDegrees(getYHeadRot(), targetYaw, headTurnStep()));
-        setXRot(Mth.clamp(Mth.approachDegrees(getXRot(), targetPitch, pitchTurnStep()), -35.0F, 35.0F));
+        setTurretYawDeg(Mth.approachDegrees(turretYawDeg(), targetYaw, profile.turretTurnStep()));
+        setYHeadRot(Mth.approachDegrees(getYHeadRot(), targetYaw, profile.headTurnStep()));
+        setXRot(Mth.clamp(Mth.approachDegrees(getXRot(), targetPitch, profile.pitchTurnStep()), -35.0F, 35.0F));
     }
 
     private void updateTurretFacing(LivingEntity target) {
@@ -339,7 +315,7 @@ public abstract class AbstractAbyssalGunshipEntity extends AbstractAbyssalShipEn
     private void applySteeringResult(AbyssalDoctrineSteering.SteeringResult res) {
         if (res.flipStrafe() && strafeFlipCooldown <= 0) {
             strafeRight = !strafeRight;
-            strafeFlipCooldown = strafeFlipDuration();
+            strafeFlipCooldown = profile.strafeFlipDuration();
         }
         if (Math.abs(res.vx()) > 1.0E-5 || Math.abs(res.vz()) > 1.0E-5) {
             setSurfaceDrive(res.vx(), res.vz());
@@ -351,13 +327,13 @@ public abstract class AbstractAbyssalGunshipEntity extends AbstractAbyssalShipEn
     public Vec3 computeMuzzlePosition(boolean rightSide) {
         float bodyRad = yBodyRot * Mth.DEG_TO_RAD;
         float sideSign = rightSide ? 1.0F : -1.0F;
-        double sideX = -Mth.cos(bodyRad) * 0.58 * sideSign;
-        double sideZ = -Mth.sin(bodyRad) * 0.58 * sideSign;
+        double sideX = -Mth.cos(bodyRad) * profile.muzzleSideOffset() * sideSign;
+        double sideZ = -Mth.sin(bodyRad) * profile.muzzleSideOffset() * sideSign;
         float turretRad = turretYawDeg() * Mth.DEG_TO_RAD;
         return new Vec3(
-                getX() + sideX - Mth.sin(turretRad) * 0.55,
-                getY() + 1.32,
-                getZ() + sideZ + Mth.cos(turretRad) * 0.55);
+                getX() + sideX - Mth.sin(turretRad) * profile.muzzleForwardOffset(),
+                getY() + profile.muzzleYOffset(),
+                getZ() + sideZ + Mth.cos(turretRad) * profile.muzzleForwardOffset());
     }
 
     private void resetCombatCycle() {

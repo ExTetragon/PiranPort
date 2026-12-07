@@ -1,13 +1,10 @@
 package com.lex0v0.piranport.domain.ship;
 
 import com.lex0v0.piranport.domain.NavalTier;
+import com.lex0v0.piranport.domain.ReloadableCatalog;
 import com.lex0v0.piranport.PiranPort;
-import java.util.AbstractList;
 import java.util.Collection;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.RandomAccess;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
 
@@ -29,37 +26,11 @@ public final class ShipDefinitions {
             ship("missouri", ShipType.BATTLESHIP, ShipNationality.UNITED_STATES, "密苏里（BB-63）", "Missouri (BB-63)", 42, 9, 33.0, NavalTier.T4),
             ship("taihou", ShipType.AIRCRAFT_CARRIER, ShipNationality.JAPAN, "大凤", "Taihou", 36, 8, 33.3, NavalTier.T4));
 
-    private record Snapshot(List<ShipDefinition> list, Map<ResourceLocation, ShipDefinition> byId) {
-        static Snapshot of(Collection<ShipDefinition> entries) {
-            LinkedHashMap<ResourceLocation, ShipDefinition> map = new LinkedHashMap<>();
-            if (entries != null) {
-                for (ShipDefinition def : entries) {
-                    if (def != null && def.id() != null) {
-                        map.put(def.id(), def);
-                    }
-                }
-            }
-            return new Snapshot(List.copyOf(map.values()), Map.copyOf(map));
-        }
-    }
-
-    private static final Snapshot BUILTIN_SNAPSHOT = Snapshot.of(BUILTINS);
-    private static volatile Snapshot active = BUILTIN_SNAPSHOT;
+    private static final ReloadableCatalog<ResourceLocation, ShipDefinition> CATALOG =
+            ReloadableCatalog.withBuiltins(BUILTINS, ShipDefinition::id, 1L);
 
     // 动态只读列表视图：兼容历史 ShipDefinitions.ALL 调用并始终反映当前活跃数据包快照。
-    public static final List<ShipDefinition> ALL = new DynamicList();
-
-    private static final class DynamicList extends AbstractList<ShipDefinition> implements RandomAccess {
-        @Override
-        public ShipDefinition get(int index) {
-            return active.list().get(index);
-        }
-
-        @Override
-        public int size() {
-            return active.list().size();
-        }
-    }
+    public static final List<ShipDefinition> ALL = CATALOG.dynamicList();
 
     private ShipDefinitions() {}
 
@@ -74,25 +45,11 @@ public final class ShipDefinitions {
                 new ShipStats(health, armor, speedFromReferenceKnots(referenceSpeed)), tier);
     }
 
-    public static List<ShipDefinition> all() {
-        return active.list();
-    }
-
-    public static List<ShipDefinition> builtins() {
-        return BUILTIN_SNAPSHOT.list();
-    }
-
-    public static @Nullable ShipDefinition byId(@Nullable ResourceLocation id) {
-        return id == null ? null : active.byId().get(id);
-    }
+    public static List<ShipDefinition> all() { return CATALOG.all(); }
+    public static List<ShipDefinition> builtins() { return CATALOG.builtins(); }
+    public static @Nullable ShipDefinition byId(@Nullable ResourceLocation id) { return CATALOG.get(id); }
 
     // 原子替换活跃舰船目录；空集合保护回退内置快照，避免非法空包导致全服无舰。
-    public static void replaceAll(@Nullable Collection<ShipDefinition> entries) {
-        Snapshot next = Snapshot.of(entries);
-        active = next.list().isEmpty() ? BUILTIN_SNAPSHOT : next;
-    }
-
-    public static void resetToBuiltins() {
-        active = BUILTIN_SNAPSHOT;
-    }
+    public static void replaceAll(@Nullable Collection<ShipDefinition> entries) { CATALOG.replaceAll(entries); }
+    public static void resetToBuiltins() { CATALOG.resetToBuiltins(); }
 }

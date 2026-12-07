@@ -269,6 +269,8 @@ public final class EngineeringTechMath {
 
     // 效果为有符号增量，比例使用小数。未激活节点和效果按零读取。
     public record EngineeringBonuses(Map<ResourceLocation, Integer> activeLevels, Map<String, Double> effects) {
+        public static final EngineeringBonuses EMPTY = new EngineeringBonuses(Map.of(), Map.of());
+
         public EngineeringBonuses {
             activeLevels = Map.copyOf(activeLevels);
             effects = Map.copyOf(effects);
@@ -299,11 +301,11 @@ public final class EngineeringTechMath {
 
     public static EngineeringBonuses evaluate(Map<ResourceLocation, Integer> levels,
             @Nullable ShipSize activeTransformedShipSize, @Nullable Collection<EngineeringNodeDefinition> catalog) {
+        if (catalog == null || catalog.isEmpty() || levels == null || levels.isEmpty()) {
+            return EngineeringBonuses.EMPTY;
+        }
         var activeLevels = new HashMap<ResourceLocation, Integer>();
         var effects = new HashMap<String, Double>();
-        if (catalog == null || catalog.isEmpty()) {
-            return new EngineeringBonuses(activeLevels, effects);
-        }
         for (var node : catalog) {
             ShipSize target = node.branch().targetShipSize();
             if (target != null && target != activeTransformedShipSize) continue;

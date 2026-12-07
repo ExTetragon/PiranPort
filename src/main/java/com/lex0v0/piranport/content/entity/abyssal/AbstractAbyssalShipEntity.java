@@ -92,6 +92,7 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
     private float runtimeFriendlyFireMultiplier = AbyssalFriendlyFireSpec.INHERIT_MULTIPLIER;
     private int taggedTargetScanCooldown;
     private @Nullable UUID squadId;
+    private transient @Nullable AbyssalFleetSquad registeredSquad;
     private AbyssalFormationRole formationRole = AbyssalFormationRole.MAIN_LINE;
     private int formationSlot;
     private AbyssalFormationType squadFormation = AbyssalFormationType.DOUBLE_LINE;
@@ -228,6 +229,7 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
             boolean allowHandover,
             @Nullable AbyssalFriendlyFireSpec friendlyFireOverride) {
         this.squadId = squadId;
+        this.registeredSquad = null;
         this.squadFormation = formation == null ? AbyssalFormationType.DOUBLE_LINE : formation;
         this.formationRole = role == null ? AbyssalFormationRole.MAIN_LINE : role;
         this.formationSlot = Math.max(0, slot);
@@ -246,11 +248,13 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
             AbyssalFleetSquad squad = AbyssalSquadManager.get(sl).getOrCreate(
                     squadId, this.squadFormation, allowHandover, squadFriendlyFireOverride());
             squad.registerMember(this);
+            this.registeredSquad = squad;
         }
     }
 
     public void clearSquadMembership() {
         this.squadId = null;
+        this.registeredSquad = null;
         this.formationRole = AbyssalFormationRole.MAIN_LINE;
         this.formationSlot = 0;
         this.squadAllowHandover = false;
@@ -261,11 +265,26 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
 
     public @Nullable AbyssalFleetSquad activeSquad(ServerLevel sl) {
         if (squadId == null) return null;
-        AbyssalFleetSquad squad = AbyssalSquadManager.get(sl).registerOrRejoin(this);
+        AbyssalFleetSquad squad = ensureRegisteredSquad(sl);
         if (squad != null && squad.state() == AbyssalSquadState.ACTIVE) {
             squad.refreshIfNeeded(sl, sl.getGameTime());
         }
         return squad;
+    }
+
+    private @Nullable AbyssalFleetSquad ensureRegisteredSquad(ServerLevel sl) {
+        UUID sid = squadId;
+        if (sid == null) {
+            registeredSquad = null;
+            return null;
+        }
+        AbyssalFleetSquad cached = registeredSquad;
+        if (cached != null && sid.equals(cached.squadId()) && cached.state() != AbyssalSquadState.BROKEN) {
+            return cached;
+        }
+        AbyssalFleetSquad resolved = AbyssalSquadManager.get(sl).registerOrRejoin(this);
+        registeredSquad = resolved;
+        return resolved;
     }
 
     protected void reportDirectContactToSquad(ServerLevel sl, @Nullable LivingEntity target) {
@@ -521,7 +540,7 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
         }
         syncSpecIfCatalogChanged();
         if (squadId != null && isAlive() && level() instanceof ServerLevel sl) {
-            AbyssalSquadManager.get(sl).registerOrRejoin(this);
+            ensureRegisteredSquad(sl);
         }
         if (homeAnchor != null && homeDimension != null && !level().dimension().equals(homeDimension)) {
             homeAnchor = null;
@@ -557,6 +576,7 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
     @Override
     public void die(DamageSource source) {
         if (!level().isClientSide && level() instanceof ServerLevel sl) {
+            registeredSquad = null;
             AbyssalSquadManager.get(sl).onMemberKilled(sl, this);
         }
         if (bossEvent != null) {
@@ -569,6 +589,7 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
     @Override
     public void onRemovedFromLevel() {
         if (!level().isClientSide && level() instanceof ServerLevel sl) {
+            registeredSquad = null;
             AbyssalSquadManager.get(sl).onMemberUnloaded(this);
         }
         if (bossEvent != null) {
@@ -605,13 +626,14 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
             ServerLevelAccessor level, MobSpawnType spawnType, BlockPos pos) {
         if (level.getDifficulty() == Difficulty.PEACEFUL) return false;
         if (spawnType == MobSpawnType.NATURAL || spawnType == MobSpawnType.CHUNK_GENERATION) {
-            if (AbyssalSpawnGuard.isForbiddenNearSafeStructure(level, pos)) return false;
+            AbyssalSpawnGuard.SpawnZone zone = AbyssalSpawnGuard.classifySpawnZone(level, pos);
+            if (zone == AbyssalSpawnGuard.SpawnZone.FORBIDDEN) return false;
             if (level.getLevel() instanceof ServerLevel sl
                     && CampaignSiteTracker.isInsideActiveCampaign(sl, pos, CampaignRewardMath.VISUAL_ARENA_RADIUS)) {
                 return false;
             }
             // 战斗遗迹结构包围盒内走独立重刷开关（支持玩家自建刷怪塔），但严格排除补给舰防刷胖次。
-            if (AbyssalSpawnGuard.isInsideCombatStructure(level, pos)) {
+            if (zone == AbyssalSpawnGuard.SpawnZone.COMBAT) {
                 if (!Config.ENABLE_STRUCTURE_ABYSSAL_RESPAWN.get()) return false;
                 if (entityType == com.lex0v0.piranport.registry.ModEntityTypes.ABYSSAL_SUPPLY_SHIP.get()) {
                     return false;
@@ -895,6 +917,7 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
         runtimeFriendlyFireMultiplier = tag.contains("FriendlyFireMult")
                 ? Math.clamp(tag.getFloat("FriendlyFireMult"), 0.0F, 2.0F)
                 : AbyssalFriendlyFireSpec.INHERIT_MULTIPLIER;
+        registeredSquad = null;
         if (tag.hasUUID("SquadId")) {
             squadId = tag.getUUID("SquadId");
             AbyssalFormationRole parsedRole = AbyssalFormationRole.tryParse(tag.getString("FormationRole"));

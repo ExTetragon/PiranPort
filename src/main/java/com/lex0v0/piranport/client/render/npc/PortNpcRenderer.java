@@ -1,6 +1,10 @@
 package com.lex0v0.piranport.client.render.npc;
 
 import com.lex0v0.piranport.PiranPort;
+import com.lex0v0.piranport.client.render.RenderPrimitives;
+import com.lex0v0.piranport.client.render.geo.GeoCacheGuard;
+import com.lex0v0.piranport.client.render.geo.SimpleGeoAnimatable;
+import com.lex0v0.piranport.client.render.geo.SimpleGeoModel;
 import com.lex0v0.piranport.content.entity.npc.AbstractPortNpcEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -12,13 +16,11 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
-import org.jetbrains.annotations.Nullable;
-import org.joml.Matrix4f;
+import software.bernie.geckolib.animation.AnimationState;
 import software.bernie.geckolib.cache.GeckoLibCache;
-import software.bernie.geckolib.cache.object.BakedGeoModel;
+import software.bernie.geckolib.cache.object.GeoBone;
 import software.bernie.geckolib.renderer.GeoObjectRenderer;
 
 // 港区独立 NPC 渲染器：共用 port_humanoid_slim.geo.json，动态支持秘书舰/主厨换肤、缺失贴图回退与 WeakHashMap 零泄露缓存。
@@ -29,13 +31,22 @@ public final class PortNpcRenderer extends EntityRenderer<AbstractPortNpcEntity>
             ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "textures/entity/npc/port_yubari.png");
     public static final ResourceLocation DEFAULT_ANIM =
             ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "animations/abyssal/naval_humanoid.animation.json");
-    private static final ResourceLocation WHITE_TEX = ResourceLocation.withDefaultNamespace("textures/misc/white.png");
 
-    private static final Map<AbstractPortNpcEntity, PortNpcGeoAnimatable> ANIMATABLES = new WeakHashMap<>();
-    private static Object bakedModels;
-    private static Object bakedAnimations;
+    private static final Map<AbstractPortNpcEntity, NpcAnimatable> ANIMATABLES = new WeakHashMap<>();
+    private static final GeoCacheGuard CACHE_GUARD = new GeoCacheGuard();
 
-    private final GeoObjectRenderer<PortNpcGeoAnimatable> geoRenderer = new PortNpcGeoObjectRenderer();
+    private final GeoObjectRenderer<NpcAnimatable> geoRenderer = new SimpleGeoModel.OriginRenderer<>(new SimpleGeoModel<>() {
+        @Override
+        public void setCustomAnimations(NpcAnimatable animatable, long instanceId, AnimationState<NpcAnimatable> state) {
+            super.setCustomAnimations(animatable, instanceId, state);
+            GeoBone head = getAnimationProcessor().getBone("head");
+            if (head == null) head = getAnimationProcessor().getBone("Head");
+            if (head != null) {
+                head.setRotY(animatable.relHeadYawRad);
+                head.setRotX(animatable.headPitchRad);
+            }
+        }
+    });
 
     public PortNpcRenderer(EntityRendererProvider.Context context) {
         super(context);
@@ -44,13 +55,6 @@ public final class PortNpcRenderer extends EntityRenderer<AbstractPortNpcEntity>
 
     public static void clearCache() {
         ANIMATABLES.clear();
-    }
-
-    private static void refreshCache(Object models, Object animations) {
-        if (models == bakedModels && animations == bakedAnimations) return;
-        ANIMATABLES.clear();
-        bakedModels = models;
-        bakedAnimations = animations;
     }
 
     private static ResourceLocation resolveExistingTexture(ResourceLocation candidate) {
@@ -79,25 +83,30 @@ public final class PortNpcRenderer extends EntityRenderer<AbstractPortNpcEntity>
         try {
             poseStack.mulPose(Axis.YP.rotationDegrees(180.0F - bodyYaw));
             var models = GeckoLibCache.getBakedModels();
-            refreshCache(models, GeckoLibCache.getBakedAnimations());
+            CACHE_GUARD.refresh(models, GeckoLibCache.getBakedAnimations(), ANIMATABLES::clear);
             boolean geoPresent = models.containsKey(geo);
             ResourceLocation effectiveGeo = geoPresent ? geo : DEFAULT_GEO;
             ResourceLocation effectiveTex = geoPresent ? tex : DEFAULT_TEX;
             ResourceLocation effectiveAnim = geoPresent ? anim : DEFAULT_ANIM;
             if (models.containsKey(effectiveGeo)) {
-                PortNpcGeoAnimatable animatable = ANIMATABLES.get(entity);
+                NpcAnimatable animatable = ANIMATABLES.get(entity);
                 if (animatable == null
-                        || !animatable.geoModel().equals(effectiveGeo)
-                        || !animatable.animation().equals(effectiveAnim)) {
-                    animatable = new PortNpcGeoAnimatable(effectiveGeo, effectiveTex, effectiveAnim);
+                        || !animatable.geoModel.equals(effectiveGeo)
+                        || !animatable.animation.equals(effectiveAnim)) {
+                    animatable = new NpcAnimatable(effectiveGeo, effectiveTex, effectiveAnim);
                     ANIMATABLES.put(entity, animatable);
                 }
-                animatable.updateFrameState(effectiveGeo, effectiveTex, effectiveAnim, relHeadYawRad, headPitchRad);
+                animatable.texture = effectiveTex;
+                animatable.relHeadYawRad = relHeadYawRad;
+                animatable.headPitchRad = headPitchRad;
                 RenderType renderType = RenderType.entityCutoutNoCull(effectiveTex);
-                VertexConsumer buffer = bufferSource.getBuffer(renderType);
-                geoRenderer.render(poseStack, animatable, bufferSource, renderType, buffer, packedLight, partialTick);
+                geoRenderer.render(poseStack, animatable, bufferSource, renderType, bufferSource.getBuffer(renderType),
+                        packedLight, partialTick);
             } else {
-                renderFallbackNpc(poseStack, bufferSource, packedLight);
+                VertexConsumer vc = bufferSource.getBuffer(RenderType.entityCutoutNoCull(RenderPrimitives.WHITE_TEX));
+                PoseStack.Pose pose = poseStack.last();
+                RenderPrimitives.drawBox(pose, vc, -0.22F, 0.0F, -0.14F, 0.22F, 1.48F, 0.14F, 0xFF1F4B78, packedLight);
+                RenderPrimitives.drawBox(pose, vc, -0.22F, 1.48F, -0.22F, 0.22F, 1.94F, 0.22F, 0xFFF2DEC8, packedLight);
             }
         } finally {
             poseStack.popPose();
@@ -105,49 +114,27 @@ public final class PortNpcRenderer extends EntityRenderer<AbstractPortNpcEntity>
         super.render(entity, entityYaw, partialTick, poseStack, bufferSource, packedLight);
     }
 
-    private static void renderFallbackNpc(PoseStack poseStack, MultiBufferSource bufferSource, int packedLight) {
-        VertexConsumer vc = bufferSource.getBuffer(RenderType.entityCutoutNoCull(WHITE_TEX));
-        PoseStack.Pose pose = poseStack.last();
-        drawBox(pose, vc, -0.22F, 0.0F, -0.14F, 0.22F, 1.48F, 0.14F, 0xFF1F4B78, packedLight);
-        drawBox(pose, vc, -0.22F, 1.48F, -0.22F, 0.22F, 1.94F, 0.22F, 0xFFF2DEC8, packedLight);
-    }
-
-    private static void drawBox(PoseStack.Pose pose, VertexConsumer vc,
-                                float x0, float y0, float z0, float x1, float y1, float z1, int color, int light) {
-        quad(pose, vc, x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1, 0, 0, 1, color, light);
-        quad(pose, vc, x1, y0, z0, x0, y0, z0, x0, y1, z0, x1, y1, z0, 0, 0, -1, color, light);
-        quad(pose, vc, x0, y0, z0, x0, y0, z1, x0, y1, z1, x0, y1, z0, -1, 0, 0, color, light);
-        quad(pose, vc, x1, y0, z1, x1, y0, z0, x1, y1, z0, x1, y1, z1, 1, 0, 0, color, light);
-        quad(pose, vc, x0, y1, z1, x1, y1, z1, x1, y1, z0, x0, y1, z0, 0, 1, 0, color, light);
-        quad(pose, vc, x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1, 0, -1, 0, color, light);
-    }
-
-    private static void quad(PoseStack.Pose pose, VertexConsumer vc,
-                             float x0, float y0, float z0, float x1, float y1, float z1,
-                             float x2, float y2, float z2, float x3, float y3, float z3,
-                             float nx, float ny, float nz, int color, int light) {
-        vc.addVertex(pose, x0, y0, z0).setColor(color).setUv(0, 0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, nx, ny, nz);
-        vc.addVertex(pose, x1, y1, z1).setColor(color).setUv(1, 0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, nx, ny, nz);
-        vc.addVertex(pose, x2, y2, z2).setColor(color).setUv(1, 1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, nx, ny, nz);
-        vc.addVertex(pose, x3, y3, z3).setColor(color).setUv(0, 1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, nx, ny, nz);
-    }
-
     @Override
     public ResourceLocation getTextureLocation(AbstractPortNpcEntity entity) {
         return resolveExistingTexture(entity.skinTextureLocation());
     }
 
-    private static final class PortNpcGeoObjectRenderer extends GeoObjectRenderer<PortNpcGeoAnimatable> {
-        PortNpcGeoObjectRenderer() {
-            super(new PortNpcGeoModel());
+    private static final class NpcAnimatable extends SimpleGeoAnimatable {
+        final ResourceLocation geoModel;
+        final ResourceLocation animation;
+        ResourceLocation texture;
+        float relHeadYawRad;
+        float headPitchRad;
+
+        NpcAnimatable(ResourceLocation geoModel, ResourceLocation texture, ResourceLocation animation) {
+            super("npc_idle", 4);
+            this.geoModel = geoModel;
+            this.texture = texture;
+            this.animation = animation;
         }
 
-        @Override
-        public void preRender(PoseStack poseStack, PortNpcGeoAnimatable animatable, BakedGeoModel model,
-                              @Nullable MultiBufferSource bufferSource, @Nullable VertexConsumer buffer,
-                              boolean isReRender, float partialTick, int packedLight, int packedOverlay, int colour) {
-            this.objectRenderTranslations = new Matrix4f(poseStack.last().pose());
-            scaleModelForRender(this.scaleWidth, this.scaleHeight, poseStack, animatable, model, isReRender, partialTick, packedLight, packedOverlay);
-        }
+        @Override public ResourceLocation geoModel() { return geoModel; }
+        @Override public ResourceLocation texture() { return texture; }
+        @Override public ResourceLocation animation() { return animation; }
     }
 }

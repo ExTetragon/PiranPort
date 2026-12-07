@@ -12,7 +12,8 @@ public final class InventoryUtil {
     public static void giveOrDrop(Player player, ItemStack stack) {
         if (player == null || stack == null || stack.isEmpty()) return;
         ItemStack copy = stack.copy();
-        if (!player.getInventory().add(copy) && !copy.isEmpty()) {
+        player.getInventory().add(copy);
+        if (!copy.isEmpty()) {
             player.drop(copy, false);
         }
     }

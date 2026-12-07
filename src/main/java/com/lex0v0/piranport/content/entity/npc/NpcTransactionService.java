@@ -5,6 +5,7 @@ import com.lex0v0.piranport.content.blockentity.AbstractPortNpcAnchorBlockEntity
 import com.lex0v0.piranport.content.blockentity.AdmiraltyBlockEntity;
 import com.lex0v0.piranport.content.blockentity.HarborCanteenBlockEntity;
 import com.lex0v0.piranport.content.harbor.HarborFacilityOpener;
+import com.lex0v0.piranport.content.harbor.HarborLogisticsEngine;
 import com.lex0v0.piranport.content.harbor.HarborLogisticsSavedData;
 import com.lex0v0.piranport.content.harbor.HarborRegistrySavedData;
 import com.lex0v0.piranport.content.item.AmmunitionItem;
@@ -250,8 +251,7 @@ public final class NpcTransactionService {
             player.displayClientMessage(Component.translatable("message.piranport.admiralty.local_only"), true);
             return false;
         }
-        admBe.clearSecretary(sl, player);
-        return true;
+        return admBe.clearSecretary(sl, player);
     }
 
     private static boolean executeUnlockBriefing(
@@ -292,6 +292,10 @@ public final class NpcTransactionService {
             return false;
         }
         var rec = recOpt.get();
+        if (!HarborLogisticsEngine.canOperateHarbor(rec, player)) {
+            player.displayClientMessage(Component.translatable("message.piranport.admiralty.owner_only"), true);
+            return false;
+        }
         if (rec.harborLevel() >= HarborInfrastructureMath.MAX_LEVEL) {
             player.displayClientMessage(Component.translatable("message.piranport.admiralty.upgrade_maxed"), true);
             return false;
@@ -340,6 +344,15 @@ public final class NpcTransactionService {
             player.displayClientMessage(Component.translatable("message.piranport.admiralty.local_only"), true);
             return false;
         }
+        var recOpt = HarborRegistrySavedData.findRecord(sl, admBe.getBlockPos());
+        if (recOpt.isEmpty()) {
+            player.displayClientMessage(Component.translatable("message.piranport.admiralty.inert"), true);
+            return false;
+        }
+        if (!HarborLogisticsEngine.canManageHarborStructure(recOpt.get(), player)) {
+            player.displayClientMessage(Component.translatable("message.piranport.admiralty.owner_only"), true);
+            return false;
+        }
         var updatedOpt = HarborRegistrySavedData.get(sl).setActiveRadius(sl, admBe.getBlockPos(), requestedRadius);
         if (updatedOpt.isEmpty()) {
             player.displayClientMessage(Component.translatable("message.piranport.admiralty.inert"), true);
@@ -365,7 +378,7 @@ public final class NpcTransactionService {
             return false;
         }
         var rec = recOpt.get();
-        if (rec.ownerUuid() == null || !rec.ownerUuid().equals(player.getUUID())) {
+        if (!HarborLogisticsEngine.canDeregisterHarbor(rec, player)) {
             player.displayClientMessage(Component.translatable("message.piranport.admiralty.deregister_forbidden"), true);
             return false;
         }
@@ -389,7 +402,7 @@ public final class NpcTransactionService {
             return false;
         }
         var rec = recOpt.get();
-        if (rec.ownerUuid() == null || !rec.ownerUuid().equals(player.getUUID())) {
+        if (!HarborLogisticsEngine.canDeregisterHarbor(rec, player)) {
             player.displayClientMessage(Component.translatable("message.piranport.admiralty.deregister_forbidden"), true);
             return false;
         }
@@ -420,6 +433,15 @@ public final class NpcTransactionService {
         }
         BlockPos admPos = menu.admiraltyPos() != null ? menu.admiraltyPos() : menu.anchorPos();
         ServerLevel overworld = sl.getServer().overworld();
+        var recOpt = HarborRegistrySavedData.findRecord(overworld, admPos);
+        if (recOpt.isEmpty()) {
+            player.displayClientMessage(Component.translatable("message.piranport.admiralty.inert"), true);
+            return false;
+        }
+        if (!HarborLogisticsEngine.canManageHarborStructure(recOpt.get(), player)) {
+            player.displayClientMessage(Component.translatable("message.piranport.admiralty.owner_only"), true);
+            return false;
+        }
         var updatedOpt = HarborRegistrySavedData.get(overworld).renameHarbor(admPos, rawName);
         if (updatedOpt.isEmpty()) {
             player.displayClientMessage(Component.translatable("message.piranport.admiralty.inert"), true);
@@ -515,7 +537,7 @@ public final class NpcTransactionService {
             return false;
         }
         CanteenIngredientDefinition def = NpcCatalog.canteenIngredient(ingredientItemId).orElse(null);
-        if (def == null) return false;
+        if (def == null || def.supplyPoints() <= 0) return false;
         Item item = BuiltInRegistries.ITEM.getOptional(def.itemId()).orElse(Items.AIR);
         if (item == Items.AIR) return false;
 
@@ -534,7 +556,7 @@ public final class NpcTransactionService {
         if (remainder != null && remainder != Items.AIR) {
             InventoryUtil.giveOrDropCount(player, new ItemStack(remainder), actual);
         }
-        int gained = actual * def.supplyPoints();
+        int gained = (int) Math.min(Integer.MAX_VALUE, (long) actual * def.supplyPoints());
         ServerLevel canteenLevel = canteenBe.getLevel() instanceof ServerLevel cl ? cl : sl.getServer().overworld();
         canteenBe.addSupplyPoints(canteenLevel, gained);
         player.level().playSound(null, player.blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP,
@@ -577,12 +599,16 @@ public final class NpcTransactionService {
             player.displayClientMessage(Component.translatable("message.piranport.canteen.tier_locked", dish.tier()), true);
             return false;
         }
-        int totalCost = dish.costPoints() * batches;
+        long totalCostLong = (long) dish.costPoints() * batches;
+        if (totalCostLong <= 0L || totalCostLong > Integer.MAX_VALUE) return false;
+        int totalCost = (int) totalCostLong;
         if (canteenBe.supplyPoints() < totalCost) {
             player.displayClientMessage(Component.translatable("message.piranport.canteen.insufficient_points", totalCost), true);
             return false;
         }
-        int totalOutput = dish.count() * batches;
+        long totalOutputLong = (long) dish.count() * batches;
+        if (totalOutputLong <= 0L || totalOutputLong > Integer.MAX_VALUE) return false;
+        int totalOutput = (int) totalOutputLong;
         ItemStack template = new ItemStack(item);
         if (!InventoryUtil.canFitCount(player.getInventory(), template, totalOutput)) {
             player.displayClientMessage(Component.translatable("message.piranport.canteen.inventory_full"), true);
@@ -643,14 +669,12 @@ public final class NpcTransactionService {
         }
 
         Map<Item, Integer> aggregatedCosts = new LinkedHashMap<>();
-        if (currencyItem != null && offer.costTrophy() > 0) {
-            aggregatedCosts.put(currencyItem, offer.costTrophy());
+        if (currencyItem != null && offer.costTrophy() > 0 && !tryAddCost(aggregatedCosts, currencyItem, offer.costTrophy())) {
+            return false;
         }
         for (var extra : offer.extraItemCosts()) {
-            if (extra.count() <= 0) return false;
             Item item = BuiltInRegistries.ITEM.getOptional(extra.itemId()).orElse(Items.AIR);
-            if (item == Items.AIR) return false;
-            aggregatedCosts.merge(item, extra.count(), Integer::sum);
+            if (item == Items.AIR || !tryAddCost(aggregatedCosts, item, extra.count())) return false;
         }
         if (aggregatedCosts.isEmpty()) return false;
         Item trophyItem = ModItems.NAVAL_TROPHY.get();
@@ -670,16 +694,13 @@ public final class NpcTransactionService {
             }
         }
 
+        if (offer.rewardCount() <= 0) return false;
         ItemStack rewardStack = buildOfferReward(offer);
         if (rewardStack.isEmpty()) {
             return false;
         }
-        for (var entry : aggregatedCosts.entrySet()) {
-            Item item = entry.getKey();
-            int needed = entry.getValue();
-            if (!InventoryUtil.consumeMatching(player.getInventory(), stack -> stack.is(item), needed)) {
-                return false;
-            }
+        if (!consumeAllOrRollback(player, aggregatedCosts)) {
+            return false;
         }
         ledger.recordPurchase(offer.id(), offer.limitType(), offer.exclusiveGroup());
 
@@ -687,6 +708,8 @@ public final class NpcTransactionService {
             for (int i = 0; i < offer.rewardCount(); i++) {
                 InventoryUtil.giveOrDrop(player, buildOfferReward(offer));
             }
+        } else if (offer.rewardCount() > rewardStack.getMaxStackSize()) {
+            InventoryUtil.giveOrDropCount(player, rewardStack.copyWithCount(1), offer.rewardCount());
         } else {
             InventoryUtil.giveOrDrop(player, rewardStack);
         }
@@ -816,7 +839,7 @@ public final class NpcTransactionService {
         if (!ledger.markCommissionClaimed(commissionId, def.requiredCount())) {
             return false;
         }
-        InventoryUtil.giveOrDrop(player, new ItemStack(ModItems.NAVAL_TROPHY.get(), def.rewardTrophy()));
+        InventoryUtil.giveOrDropCount(player, new ItemStack(ModItems.NAVAL_TROPHY.get()), def.rewardTrophy());
         player.displayClientMessage(
                 Component.translatable("message.piranport.commission.claimed", def.rewardTrophy()), true);
         return true;
@@ -846,12 +869,12 @@ public final class NpcTransactionService {
             return false;
         }
 
+        Map<Item, Integer> consumedCosts = Map.of();
         if (!player.isCreative()) {
             Map<Item, Integer> aggregated = new LinkedHashMap<>();
             for (var cost : def.enrollCosts()) {
                 Item item = BuiltInRegistries.ITEM.getOptional(cost.itemId()).orElse(Items.AIR);
-                if (item == Items.AIR) return false;
-                aggregated.merge(item, cost.count(), Integer::sum);
+                if (item == Items.AIR || !tryAddCost(aggregated, item, cost.count())) return false;
             }
             for (var entry : aggregated.entrySet()) {
                 if (InventoryUtil.countMatching(player.getInventory(), s -> s.is(entry.getKey())) < entry.getValue()) {
@@ -859,11 +882,10 @@ public final class NpcTransactionService {
                     return false;
                 }
             }
-            for (var entry : aggregated.entrySet()) {
-                if (!InventoryUtil.consumeMatching(player.getInventory(), s -> s.is(entry.getKey()), entry.getValue())) {
-                    return false;
-                }
+            if (!consumeAllOrRollback(player, aggregated)) {
+                return false;
             }
+            consumedCosts = aggregated;
         }
 
         boolean ok = CoreTacticRuntime.commitEquippedCoreTacticsChange(player, activeCore -> {
@@ -873,13 +895,15 @@ public final class NpcTransactionService {
                     cur.withActiveTraining(new RiggingTacticsData.ActiveTraining(def.id(), 0)));
             return true;
         });
-        if (ok) {
-            player.level().playSound(null, player.blockPosition(), SoundEvents.BOOK_PAGE_TURN,
-                    SoundSource.PLAYERS, 0.75F, 1.15F);
-            player.displayClientMessage(Component.translatable("message.piranport.academy.training_started",
-                    Component.translatable(def.titleKey())), true);
+        if (!ok) {
+            refundCosts(player, consumedCosts);
+            return false;
         }
-        return ok;
+        player.level().playSound(null, player.blockPosition(), SoundEvents.BOOK_PAGE_TURN,
+                SoundSource.PLAYERS, 0.75F, 1.15F);
+        player.displayClientMessage(Component.translatable("message.piranport.academy.training_started",
+                Component.translatable(def.titleKey())), true);
+        return true;
     }
 
     // amount == 1：固定 80 XP 辅导 +25%（+250）；amount == 2：按剩余进度线性固定 XP 一键结业（绑定显示课程防切换竞态）。
@@ -991,7 +1015,7 @@ public final class NpcTransactionService {
             }
             int invAmmo = InventoryUtil.countMatching(player.getInventory(), s -> s.getItem() instanceof AmmunitionItem);
             int coreAmmo = countCoreAmmoTotal(core);
-            if (invAmmo + coreAmmo < CoreTacticMath.DRILL_AMMO_COUNT) {
+            if ((long) invAmmo + coreAmmo < CoreTacticMath.DRILL_AMMO_COUNT) {
                 player.displayClientMessage(Component.translatable("message.piranport.academy.insufficient_ammo",
                         CoreTacticMath.DRILL_AMMO_COUNT), true);
                 return false;
@@ -1053,6 +1077,34 @@ public final class NpcTransactionService {
                 inv.extractItem(i, take, false);
                 remaining -= take;
             }
+        }
+    }
+
+    private static boolean tryAddCost(Map<Item, Integer> costs, Item item, int delta) {
+        if (delta <= 0) return false;
+        long sum = (long) costs.getOrDefault(item, 0) + delta;
+        if (sum > Integer.MAX_VALUE) return false;
+        costs.put(item, (int) sum);
+        return true;
+    }
+
+    private static boolean consumeAllOrRollback(ServerPlayer player, Map<Item, Integer> costs) {
+        Map<Item, Integer> consumed = new LinkedHashMap<>();
+        for (var entry : costs.entrySet()) {
+            Item item = entry.getKey();
+            int needed = entry.getValue();
+            if (!InventoryUtil.consumeMatching(player.getInventory(), stack -> stack.is(item), needed)) {
+                refundCosts(player, consumed);
+                return false;
+            }
+            consumed.put(item, needed);
+        }
+        return true;
+    }
+
+    private static void refundCosts(ServerPlayer player, Map<Item, Integer> consumed) {
+        for (var entry : consumed.entrySet()) {
+            InventoryUtil.giveOrDropCount(player, new ItemStack(entry.getKey()), entry.getValue());
         }
     }
 }

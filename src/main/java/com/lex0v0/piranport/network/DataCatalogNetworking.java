@@ -17,11 +17,26 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
-// 数据化目录独立同步通道（协议 "7"，由 PiranPort 在 Mod 总线显式注册）：同步全部核心目录、深海轻量视觉目录、NPC 港务目录与远征航线目录。
+// 数据化目录独立同步通道（协议 "8"，由 PiranPort 在 Mod 总线显式注册）：同步全部核心目录、深海轻量视觉目录、NPC 港务目录与远征航线目录。
 public final class DataCatalogNetworking {
-    public static final String PROTOCOL_VERSION = "7";
+    public static final String PROTOCOL_VERSION = "8";
+    private static volatile @org.jetbrains.annotations.Nullable DataCatalogSyncPayload cachedSyncPayload;
 
     private DataCatalogNetworking() {}
+
+    public static void invalidateCachedPayload() {
+        cachedSyncPayload = null;
+    }
+
+    public static DataCatalogSyncPayload captureCachedPayload() {
+        DataCatalogSyncPayload current = cachedSyncPayload;
+        if (current != null && current.npcCatalogRevision() == com.lex0v0.piranport.domain.npc.NpcCatalog.snapshot().revision()) {
+            return current;
+        }
+        DataCatalogSyncPayload fresh = DataCatalogSyncPayload.captureCurrent();
+        cachedSyncPayload = fresh;
+        return fresh;
+    }
 
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event) {
@@ -47,12 +62,13 @@ public final class DataCatalogNetworking {
     public static void syncToPlayer(ServerPlayer player) {
         if (player == null || player.connection == null) return;
         if (!player.connection.hasChannel(DataCatalogSyncPayload.TYPE)) return;
-        PacketDistributor.sendToPlayer(player, DataCatalogSyncPayload.captureCurrent());
+        PacketDistributor.sendToPlayer(player, captureCachedPayload());
     }
 
     public static void syncToAll(MinecraftServer server) {
         if (server == null) return;
-        DataCatalogSyncPayload payload = DataCatalogSyncPayload.captureCurrent();
+        invalidateCachedPayload();
+        DataCatalogSyncPayload payload = captureCachedPayload();
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             if (player.connection != null && player.connection.hasChannel(DataCatalogSyncPayload.TYPE)) {
                 PacketDistributor.sendToPlayer(player, payload);
@@ -61,6 +77,7 @@ public final class DataCatalogNetworking {
     }
 
     public static void resetClientToBuiltins() {
+        invalidateCachedPayload();
         ShipDefinitions.resetToBuiltins();
         EquipmentDefinitions.resetToBuiltins();
         WeaponCombatCatalog.resetToBuiltins();

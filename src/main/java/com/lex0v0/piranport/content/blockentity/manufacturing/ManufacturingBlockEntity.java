@@ -89,6 +89,7 @@ public abstract class ManufacturingBlockEntity<R extends Recipe<SingleRecipeInpu
 
     protected final boolean usable() { return level != null && !level.isClientSide && !isRemoved() && level.getBlockEntity(worldPosition) == this; }
     protected final void changed() { revision++; setChanged(); }
+    protected final void progressTick(int elapsed) { revision++; if (elapsed % 20 == 0) setChanged(); }
 
     // 仅模拟校验油罐燃油与 12 格缓存钢/铝是否足以支付本轮维修，不产生任何写入副作用。
     protected final boolean canSpendFuelAndMetals(int fuelMb, int steelNuggets, int aluminumNuggets) {
@@ -279,7 +280,7 @@ public abstract class ManufacturingBlockEntity<R extends Recipe<SingleRecipeInpu
         if (status.equals("unknown_target") || status.equals("blueprint_mismatch")) return;
         int prevElapsed = current.elapsed();
         current.tick();
-        if (current.elapsed() != prevElapsed) changed();
+        if (current.elapsed() != prevElapsed) progressTick(current.elapsed());
         if (current.finished() && inventory.getStackInSlot(OUTPUT_SLOT).isEmpty()) {
             ItemStack output = current.recipe.result();
             if (output.isEmpty()) return;
@@ -317,7 +318,7 @@ public abstract class ManufacturingBlockEntity<R extends Recipe<SingleRecipeInpu
         if (!result.isSuccess() || source.getCount() == 1) return result;
         ItemStack remaining = source.copy(); remaining.shrink(1);
         ItemStack converted = result.getResult().copy();
-        if (!actor.getInventory().add(converted)) actor.drop(converted, false);
+        com.lex0v0.piranport.util.InventoryUtil.giveOrDrop(actor, converted);
         return new FluidActionResult(remaining);
     }
 

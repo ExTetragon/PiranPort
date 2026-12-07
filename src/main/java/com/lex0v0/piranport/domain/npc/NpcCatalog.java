@@ -1,16 +1,19 @@
 package com.lex0v0.piranport.domain.npc;
 
+import com.lex0v0.piranport.domain.ReloadableCatalog;
 import com.lex0v0.piranport.domain.rigging.CoreTacticDefinition;
 import com.lex0v0.piranport.domain.rigging.CoreTacticMath;
-import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
 import net.minecraft.resources.ResourceLocation;
+import org.jetbrains.annotations.Nullable;
 
 // 港区 NPC、初始舰礼包、工程局科技树与港区餐厅全数据化不可变目录，支持 /reload 并发安全原子切换与修订号校验。
 public final class NpcCatalog {
@@ -86,117 +89,64 @@ public final class NpcCatalog {
         return active.revision();
     }
 
-    public static void replaceProfiles(Map<ResourceLocation, NpcProfileDefinition> profiles) {
-        synchronized (WRITE_LOCK) {
-            Snapshot prev = active;
-            active = new Snapshot(REVISION_SEQ.incrementAndGet(),
-                    profiles, prev.trades(), prev.commissions(),
-                    prev.briefings(), prev.starterPacks(), prev.engineeringNodes(),
-                    prev.engineeringNodesLoaded(), prev.canteenCuisines(), prev.canteenIngredients(),
-                    prev.coreTactics(), prev.coreTacticsLoaded());
+    private static final class Draft {
+        Map<ResourceLocation, NpcProfileDefinition> profiles;
+        Map<ResourceLocation, NpcTradeOffer> trades;
+        Map<ResourceLocation, NpcCommissionDefinition> commissions;
+        Map<ResourceLocation, NpcBriefingDefinition> briefings;
+        Map<ResourceLocation, StarterPackDefinition> starterPacks;
+        Map<ResourceLocation, EngineeringNodeDefinition> engineeringNodes;
+        boolean engineeringNodesLoaded;
+        Map<String, CanteenCuisineDefinition> canteenCuisines;
+        Map<ResourceLocation, CanteenIngredientDefinition> canteenIngredients;
+        Map<ResourceLocation, CoreTacticDefinition> coreTactics;
+        boolean coreTacticsLoaded;
+
+        Draft(Snapshot s) {
+            this.profiles = s.profiles;
+            this.trades = s.trades;
+            this.commissions = s.commissions;
+            this.briefings = s.briefings;
+            this.starterPacks = s.starterPacks;
+            this.engineeringNodes = s.engineeringNodes;
+            this.engineeringNodesLoaded = s.engineeringNodesLoaded;
+            this.canteenCuisines = s.canteenCuisines;
+            this.canteenIngredients = s.canteenIngredients;
+            this.coreTactics = s.coreTactics;
+            this.coreTacticsLoaded = s.coreTacticsLoaded;
+        }
+
+        Snapshot freeze(long rev) {
+            return new Snapshot(rev, profiles, trades, commissions, briefings, starterPacks,
+                    engineeringNodes, engineeringNodesLoaded, canteenCuisines, canteenIngredients,
+                    coreTactics, coreTacticsLoaded);
         }
     }
 
-    public static void replaceTrades(Map<ResourceLocation, NpcTradeOffer> trades) {
+    private static void update(Consumer<Draft> mutator) {
         synchronized (WRITE_LOCK) {
-            Snapshot prev = active;
-            active = new Snapshot(REVISION_SEQ.incrementAndGet(),
-                    prev.profiles(), trades, prev.commissions(),
-                    prev.briefings(), prev.starterPacks(), prev.engineeringNodes(),
-                    prev.engineeringNodesLoaded(), prev.canteenCuisines(), prev.canteenIngredients(),
-                    prev.coreTactics(), prev.coreTacticsLoaded());
+            Draft draft = new Draft(active);
+            mutator.accept(draft);
+            active = draft.freeze(REVISION_SEQ.incrementAndGet());
         }
     }
 
-    public static void replaceCommissions(Map<ResourceLocation, NpcCommissionDefinition> commissions) {
-        synchronized (WRITE_LOCK) {
-            Snapshot prev = active;
-            active = new Snapshot(REVISION_SEQ.incrementAndGet(),
-                    prev.profiles(), prev.trades(), commissions,
-                    prev.briefings(), prev.starterPacks(), prev.engineeringNodes(),
-                    prev.engineeringNodesLoaded(), prev.canteenCuisines(), prev.canteenIngredients(),
-                    prev.coreTactics(), prev.coreTacticsLoaded());
-        }
+    private static <T> List<T> filterSorted(Collection<T> source, Predicate<T> predicate, Comparator<T> order) {
+        return source.stream().filter(predicate).sorted(order).toList();
     }
 
-    public static void replaceBriefings(Map<ResourceLocation, NpcBriefingDefinition> briefings) {
-        synchronized (WRITE_LOCK) {
-            Snapshot prev = active;
-            active = new Snapshot(REVISION_SEQ.incrementAndGet(),
-                    prev.profiles(), prev.trades(), prev.commissions(),
-                    briefings, prev.starterPacks(), prev.engineeringNodes(),
-                    prev.engineeringNodesLoaded(), prev.canteenCuisines(), prev.canteenIngredients(),
-                    prev.coreTactics(), prev.coreTacticsLoaded());
-        }
+    public static void replaceProfiles(Map<ResourceLocation, NpcProfileDefinition> m) { update(d -> d.profiles = m); }
+    public static void replaceTrades(Map<ResourceLocation, NpcTradeOffer> m) { update(d -> d.trades = m); }
+    public static void replaceCommissions(Map<ResourceLocation, NpcCommissionDefinition> m) { update(d -> d.commissions = m); }
+    public static void replaceBriefings(Map<ResourceLocation, NpcBriefingDefinition> m) { update(d -> d.briefings = m); }
+    public static void replaceStarterPacks(Map<ResourceLocation, StarterPackDefinition> m) { update(d -> d.starterPacks = m); }
+    public static void replaceEngineeringNodes(Map<ResourceLocation, EngineeringNodeDefinition> m) {
+        update(d -> { d.engineeringNodes = m; d.engineeringNodesLoaded = true; });
     }
-
-    public static void replaceStarterPacks(Map<ResourceLocation, StarterPackDefinition> starterPacks) {
-        synchronized (WRITE_LOCK) {
-            Snapshot prev = active;
-            active = new Snapshot(REVISION_SEQ.incrementAndGet(),
-                    prev.profiles(), prev.trades(), prev.commissions(),
-                    prev.briefings(), starterPacks, prev.engineeringNodes(),
-                    prev.engineeringNodesLoaded(), prev.canteenCuisines(), prev.canteenIngredients(),
-                    prev.coreTactics(), prev.coreTacticsLoaded());
-        }
-    }
-
-    public static void replaceEngineeringNodes(Map<ResourceLocation, EngineeringNodeDefinition> engineeringNodes) {
-        synchronized (WRITE_LOCK) {
-            Snapshot prev = active;
-            active = new Snapshot(REVISION_SEQ.incrementAndGet(),
-                    prev.profiles(), prev.trades(), prev.commissions(),
-                    prev.briefings(), prev.starterPacks(), engineeringNodes,
-                    true, prev.canteenCuisines(), prev.canteenIngredients(),
-                    prev.coreTactics(), prev.coreTacticsLoaded());
-        }
-    }
-
-    public static void replaceCanteenCuisines(Map<String, CanteenCuisineDefinition> cuisines) {
-        synchronized (WRITE_LOCK) {
-            Snapshot prev = active;
-            active = new Snapshot(REVISION_SEQ.incrementAndGet(),
-                    prev.profiles(), prev.trades(), prev.commissions(),
-                    prev.briefings(), prev.starterPacks(), prev.engineeringNodes(),
-                    prev.engineeringNodesLoaded(), cuisines, prev.canteenIngredients(),
-                    prev.coreTactics(), prev.coreTacticsLoaded());
-        }
-    }
-
-    public static void replaceCanteenIngredients(Map<ResourceLocation, CanteenIngredientDefinition> ingredients) {
-        synchronized (WRITE_LOCK) {
-            Snapshot prev = active;
-            active = new Snapshot(REVISION_SEQ.incrementAndGet(),
-                    prev.profiles(), prev.trades(), prev.commissions(),
-                    prev.briefings(), prev.starterPacks(), prev.engineeringNodes(),
-                    prev.engineeringNodesLoaded(), prev.canteenCuisines(), ingredients,
-                    prev.coreTactics(), prev.coreTacticsLoaded());
-        }
-    }
-
-    public static void replaceCoreTactics(Map<ResourceLocation, CoreTacticDefinition> tactics) {
-        synchronized (WRITE_LOCK) {
-            Snapshot prev = active;
-            active = new Snapshot(REVISION_SEQ.incrementAndGet(),
-                    prev.profiles(), prev.trades(), prev.commissions(),
-                    prev.briefings(), prev.starterPacks(), prev.engineeringNodes(),
-                    prev.engineeringNodesLoaded(), prev.canteenCuisines(), prev.canteenIngredients(),
-                    tactics, true);
-        }
-    }
-
-    public static void applySyncedClientCatalog(
-            long revision,
-            List<NpcProfileDefinition> profiles,
-            List<NpcTradeOffer> trades,
-            List<NpcCommissionDefinition> commissions,
-            List<NpcBriefingDefinition> briefings,
-            List<StarterPackDefinition> starterPacks,
-            List<EngineeringNodeDefinition> engineeringNodes,
-            List<CanteenCuisineDefinition> canteenCuisines,
-            List<CanteenIngredientDefinition> canteenIngredients) {
-        applySyncedClientCatalog(revision, profiles, trades, commissions, briefings, starterPacks,
-                engineeringNodes, canteenCuisines, canteenIngredients, List.of());
+    public static void replaceCanteenCuisines(Map<String, CanteenCuisineDefinition> m) { update(d -> d.canteenCuisines = m); }
+    public static void replaceCanteenIngredients(Map<ResourceLocation, CanteenIngredientDefinition> m) { update(d -> d.canteenIngredients = m); }
+    public static void replaceCoreTactics(Map<ResourceLocation, CoreTacticDefinition> m) {
+        update(d -> { d.coreTactics = m; d.coreTacticsLoaded = true; });
     }
 
     public static void applySyncedClientCatalog(
@@ -211,25 +161,16 @@ public final class NpcCatalog {
             List<CanteenIngredientDefinition> canteenIngredients,
             List<CoreTacticDefinition> coreTactics) {
         synchronized (WRITE_LOCK) {
-            Map<ResourceLocation, NpcProfileDefinition> pMap = new LinkedHashMap<>();
-            for (var p : profiles) pMap.put(p.id(), p);
-            Map<ResourceLocation, NpcTradeOffer> tMap = new LinkedHashMap<>();
-            for (var t : trades) tMap.put(t.id(), t);
-            Map<ResourceLocation, NpcCommissionDefinition> cMap = new LinkedHashMap<>();
-            for (var c : commissions) cMap.put(c.id(), c);
-            Map<ResourceLocation, NpcBriefingDefinition> bMap = new LinkedHashMap<>();
-            for (var b : briefings) bMap.put(b.id(), b);
-            Map<ResourceLocation, StarterPackDefinition> sMap = new LinkedHashMap<>();
-            for (var s : starterPacks) sMap.put(s.id(), s);
-            Map<ResourceLocation, EngineeringNodeDefinition> eMap = new LinkedHashMap<>();
-            for (var node : engineeringNodes) eMap.put(node.id(), node);
-            Map<String, CanteenCuisineDefinition> cuMap = new LinkedHashMap<>();
-            for (var cu : canteenCuisines) cuMap.put(cu.id(), cu);
-            Map<ResourceLocation, CanteenIngredientDefinition> inMap = new LinkedHashMap<>();
-            for (var in : canteenIngredients) inMap.put(in.itemId(), in);
-            Map<ResourceLocation, CoreTacticDefinition> ctMap = new LinkedHashMap<>();
-            for (var ct : coreTactics) ctMap.put(ct.id(), ct);
-            active = new Snapshot(revision, pMap, tMap, cMap, bMap, sMap, eMap, true, cuMap, inMap, ctMap, true);
+            active = new Snapshot(revision,
+                    ReloadableCatalog.indexBy(profiles, NpcProfileDefinition::id),
+                    ReloadableCatalog.indexBy(trades, NpcTradeOffer::id),
+                    ReloadableCatalog.indexBy(commissions, NpcCommissionDefinition::id),
+                    ReloadableCatalog.indexBy(briefings, NpcBriefingDefinition::id),
+                    ReloadableCatalog.indexBy(starterPacks, StarterPackDefinition::id),
+                    ReloadableCatalog.indexBy(engineeringNodes, EngineeringNodeDefinition::id), true,
+                    ReloadableCatalog.indexBy(canteenCuisines, CanteenCuisineDefinition::id),
+                    ReloadableCatalog.indexBy(canteenIngredients, CanteenIngredientDefinition::itemId),
+                    ReloadableCatalog.indexBy(coreTactics, CoreTacticDefinition::id), true);
         }
     }
 
@@ -248,7 +189,7 @@ public final class NpcCatalog {
         return active.coreTacticsLoaded() ? allCoreTactics() : CoreTacticMath.BUILTIN_TACTICS;
     }
 
-    public static Optional<CoreTacticDefinition> coreTactic(@org.jetbrains.annotations.Nullable ResourceLocation id) {
+    public static Optional<CoreTacticDefinition> coreTactic(@Nullable ResourceLocation id) {
         if (id == null) return Optional.empty();
         if (active.coreTacticsLoaded()) {
             return Optional.ofNullable(active.coreTactics().get(id));
@@ -256,7 +197,7 @@ public final class NpcCatalog {
         return CoreTacticMath.BUILTIN_TACTICS.stream().filter(t -> t.id().equals(id)).findFirst();
     }
 
-    public static boolean isCoreTacticActiveInCatalog(@org.jetbrains.annotations.Nullable ResourceLocation id) {
+    public static boolean isCoreTacticActiveInCatalog(@Nullable ResourceLocation id) {
         return coreTactic(id).isPresent();
     }
 
@@ -299,26 +240,15 @@ public final class NpcCatalog {
     }
 
     public static List<NpcTradeOffer> tradesForProfile(ResourceLocation profileId) {
-        List<NpcTradeOffer> list = new ArrayList<>();
-        for (var offer : active.trades().values()) {
-            if (offer.npcProfile().equals(profileId)) {
-                list.add(offer);
-            }
-        }
-        list.sort(Comparator.comparingInt(NpcTradeOffer::sortOrder).thenComparing(o -> o.id().toString()));
-        return list;
+        return filterSorted(active.trades().values(), o -> o.npcProfile().equals(profileId),
+                Comparator.comparingInt(NpcTradeOffer::sortOrder).thenComparing(o -> o.id().toString()));
     }
 
     public static List<NpcTradeOffer> tradesForProfileAndCurrency(
             ResourceLocation profileId, NpcTradeOffer.CurrencyType currency) {
-        List<NpcTradeOffer> list = new ArrayList<>();
-        for (var offer : active.trades().values()) {
-            if (offer.npcProfile().equals(profileId) && offer.currencyType() == currency) {
-                list.add(offer);
-            }
-        }
-        list.sort(Comparator.comparingInt(NpcTradeOffer::sortOrder).thenComparing(o -> o.id().toString()));
-        return list;
+        return filterSorted(active.trades().values(),
+                o -> o.npcProfile().equals(profileId) && o.currencyType() == currency,
+                Comparator.comparingInt(NpcTradeOffer::sortOrder).thenComparing(o -> o.id().toString()));
     }
 
     public static Optional<NpcCommissionDefinition> commission(ResourceLocation id) {
@@ -327,14 +257,9 @@ public final class NpcCatalog {
 
     public static List<NpcCommissionDefinition> commissionsForProfile(
             ResourceLocation profileId, NpcCommissionDefinition.CycleType cycleType) {
-        List<NpcCommissionDefinition> list = new ArrayList<>();
-        for (var c : active.commissions().values()) {
-            if (c.npcProfile().equals(profileId) && c.cycleType() == cycleType) {
-                list.add(c);
-            }
-        }
-        list.sort(Comparator.comparingInt(NpcCommissionDefinition::slotIndex).thenComparing(c -> c.id().toString()));
-        return list;
+        return filterSorted(active.commissions().values(),
+                c -> c.npcProfile().equals(profileId) && c.cycleType() == cycleType,
+                Comparator.comparingInt(NpcCommissionDefinition::slotIndex).thenComparing(c -> c.id().toString()));
     }
 
     public static Optional<NpcBriefingDefinition> briefing(ResourceLocation id) {
@@ -342,14 +267,8 @@ public final class NpcCatalog {
     }
 
     public static List<NpcBriefingDefinition> briefingsForProfile(ResourceLocation profileId) {
-        List<NpcBriefingDefinition> list = new ArrayList<>();
-        for (var b : active.briefings().values()) {
-            if (b.npcProfile().equals(profileId)) {
-                list.add(b);
-            }
-        }
-        list.sort(Comparator.comparingInt(NpcBriefingDefinition::sortOrder).thenComparing(b -> b.id().toString()));
-        return list;
+        return filterSorted(active.briefings().values(), b -> b.npcProfile().equals(profileId),
+                Comparator.comparingInt(NpcBriefingDefinition::sortOrder).thenComparing(b -> b.id().toString()));
     }
 
     public static Optional<StarterPackDefinition> defaultStarterPack() {

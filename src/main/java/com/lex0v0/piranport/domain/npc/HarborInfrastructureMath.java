@@ -57,10 +57,12 @@ public final class HarborInfrastructureMath {
     public static String sanitizeHarborName(@Nullable String raw) {
         if (raw == null) return "";
         StringBuilder filtered = new StringBuilder();
-        raw.codePoints().filter(cp -> !Character.isISOControl(cp)).forEach(filtered::appendCodePoint);
+        raw.codePoints()
+                .filter(cp -> cp != '\u00A7' && !Character.isISOControl(cp) && Character.getType(cp) != Character.FORMAT)
+                .forEach(filtered::appendCodePoint);
         String name = filtered.toString().strip();
         int length = Math.min(MAX_NAME_LENGTH, name.codePointCount(0, name.length()));
-        return name.substring(0, name.offsetByCodePoints(0, length));
+        return name.substring(0, name.offsetByCodePoints(0, length)).strip();
     }
 
     public static List<UpgradeCostItem> upgradeCostsForNextLevel(int currentLevel) {

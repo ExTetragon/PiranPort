@@ -24,9 +24,23 @@ public record EngineeringNodeDefinition(
             throw new IllegalArgumentException("Invalid engineering node: " + id);
         }
         levelCosts = List.copyOf(levelCosts);
+        for (Integer cost : levelCosts) {
+            if (cost == null || cost < 0 || cost > 1_000_000) {
+                throw new IllegalArgumentException("Invalid engineering node cost in " + id + ": " + cost);
+            }
+        }
         prerequisiteNodes = List.copyOf(prerequisiteNodes);
         Map<String, List<Double>> copy = new HashMap<>();
-        effects.forEach((key, values) -> copy.put(key, List.copyOf(values)));
+        effects.forEach((key, values) -> {
+            Objects.requireNonNull(key, "Null effect key in " + id);
+            List<Double> copied = List.copyOf(values);
+            for (Double v : copied) {
+                if (v == null || !Double.isFinite(v) || Math.abs(v) > 10_000.0) {
+                    throw new IllegalArgumentException("Invalid engineering node effect in " + id + "." + key + ": " + v);
+                }
+            }
+            copy.put(key, copied);
+        });
         effects = Map.copyOf(copy);
     }
 

@@ -2,30 +2,26 @@ package com.lex0v0.piranport.client.render.blockentity;
 
 import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.client.ClientConfig;
+import com.lex0v0.piranport.client.render.RenderPrimitives;
 import com.lex0v0.piranport.content.blockentity.DecisiveCommandBeaconBlockEntity;
 import com.lex0v0.piranport.content.decisive.DecisiveBeaconState;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.blockentity.BeaconRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Matrix4f;
 
 // 深渊共鸣核心渲染器：宏伟双星环悬空主棱晶（常驻可见）+ 按客户端配置绘制冲天光柱与近距悬浮标签。
 public final class DecisiveCommandBeaconBlockEntityRenderer implements BlockEntityRenderer<DecisiveCommandBeaconBlockEntity> {
     private static final double LABEL_MAX_DISTANCE_SQR = 64.0 * 64.0;
     private static final int IDLE_BEAM_HEIGHT = 64;
     private static final int ACTIVE_BEAM_HEIGHT = 128;
-    private static final int LABEL_BG_COLOR = 0xB0081628;
 
     private static final ResourceLocation TEX_IDLE = ResourceLocation.fromNamespaceAndPath(
             PiranPort.MODID, "textures/block/decisive_command_beacon_idle.png");
@@ -70,17 +66,11 @@ public final class DecisiveCommandBeaconBlockEntityRenderer implements BlockEnti
         int beamColor = switch (st) {
             case IDLE -> 0xFFB068FF;
             case ACTIVE -> 0xFFFF2A55;
-            case ACTIVE_REMATCH -> pulseRematchColor(timeTicks);
+            case ACTIVE_REMATCH -> RenderPrimitives.pulseRgb(timeTicks, 0xD8, 0x4E, 0xFF, 0xFF, 0xD0, 0x48);
             case CONQUERED -> victoryHighlight ? 0xFFFFD84A : 0xFF42E6B5;
         };
-        float inner = st.isActive() ? 0.20F : 0.13F;
-        float outer = st.isActive() ? 0.28F : 0.19F;
-        poseStack.pushPose();
-        poseStack.translate(0.0, 0.5, 0.0);
-        BeaconRenderer.renderBeaconBeam(
-                poseStack, buffer, BeaconRenderer.BEAM_LOCATION, partialTick,
-                1.0F, gameTime, 0, beamHeight, beamColor, inner, outer);
-        poseStack.popPose();
+        RenderPrimitives.renderBeaconBeam(poseStack, buffer, partialTick, gameTime,
+                0.0, 0.5, 0.0, beamHeight, beamColor, st.isActive() ? 0.20F : 0.13F, st.isActive() ? 0.28F : 0.19F);
 
         Minecraft mc = Minecraft.getInstance();
         if (mc.gameRenderer == null) return;
@@ -95,22 +85,7 @@ public final class DecisiveCommandBeaconBlockEntityRenderer implements BlockEnti
             case ACTIVE_REMATCH -> Component.translatable("label.piranport.decisive_beacon.rematch");
             case CONQUERED -> Component.translatable("label.piranport.decisive_beacon.conquered");
         };
-        renderLabel(poseStack, buffer, mc, line1, 0xFFFF9AD5, line2, beamColor);
-    }
-
-    private void renderLabel(PoseStack poseStack, MultiBufferSource buffer, Minecraft mc,
-                             Component line1, int color1, Component line2, int color2) {
-        poseStack.pushPose();
-        poseStack.translate(0.5, 2.05, 0.5);
-        poseStack.mulPose(mc.getEntityRenderDispatcher().cameraOrientation());
-        float scale = 0.028F;
-        poseStack.scale(scale, -scale, scale);
-        Matrix4f mat = poseStack.last().pose();
-        font.drawInBatch(line1, -font.width(line1) * 0.5F, -11.0F, color1, false, mat, buffer,
-                Font.DisplayMode.NORMAL, LABEL_BG_COLOR, LightTexture.FULL_BRIGHT);
-        font.drawInBatch(line2, -font.width(line2) * 0.5F, 1.0F, color2, false, mat, buffer,
-                Font.DisplayMode.NORMAL, LABEL_BG_COLOR, LightTexture.FULL_BRIGHT);
-        poseStack.popPose();
+        RenderPrimitives.renderTwoLineLabel(poseStack, buffer, font, mc, 2.05, line1, 0xFFFF9AD5, line2, beamColor);
     }
 
     private static FloatingCrystalRenderer.CrystalStyle buildStyle(
@@ -123,7 +98,7 @@ public final class DecisiveCommandBeaconBlockEntityRenderer implements BlockEnti
                     0.70F, 0.29F, 0.31F, 0.12F, 2.35F, 0.58F, 2, 4, 0.59F,
                     0xD8FFFFFF, 0xFFFFCED8, 0xFFFF2A55);
             case ACTIVE_REMATCH -> {
-                int pulse = pulseRematchColor(timeTicks);
+                int pulse = RenderPrimitives.pulseRgb(timeTicks, 0xD8, 0x4E, 0xFF, 0xFF, 0xD0, 0x48);
                 yield new FloatingCrystalRenderer.CrystalStyle(
                         0.72F, 0.30F, 0.32F, 0.125F, 2.95F, 0.60F, 2, 4, 0.61F,
                         0xDCFFFFFF, 0xFFFFF2B8, pulse);
@@ -133,14 +108,6 @@ public final class DecisiveCommandBeaconBlockEntityRenderer implements BlockEnti
                     0xCCFFFFFF, victoryHighlight ? 0xFFFFEE96 : 0xFFC4FFEE,
                     victoryHighlight ? 0xFFFFD84A : 0xFF42E6B5);
         };
-    }
-
-    private static int pulseRematchColor(float ticks) {
-        float t = 0.5F + 0.5F * Mth.sin(ticks * 0.14F);
-        int r = (int) Mth.lerp(t, 0xD8, 0xFF);
-        int g = (int) Mth.lerp(t, 0x4E, 0xD0);
-        int b = (int) Mth.lerp(t, 0xFF, 0x48);
-        return 0xFF000000 | (r << 16) | (g << 8) | b;
     }
 
     @Override
@@ -155,8 +122,7 @@ public final class DecisiveCommandBeaconBlockEntityRenderer implements BlockEnti
 
     @Override
     public boolean shouldRender(DecisiveCommandBeaconBlockEntity blockEntity, Vec3 cameraPos) {
-        return Vec3.atCenterOf(blockEntity.getBlockPos()).multiply(1.0, 0.0, 1.0)
-                .closerThan(cameraPos.multiply(1.0, 0.0, 1.0), getViewDistance());
+        return RenderPrimitives.isWithinHorizontalRange(blockEntity.getBlockPos(), cameraPos, getViewDistance());
     }
 
     @Override

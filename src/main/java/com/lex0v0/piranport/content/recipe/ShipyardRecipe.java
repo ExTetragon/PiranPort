@@ -52,7 +52,7 @@ public record ShipyardRecipe(ResourceLocation ship, int fuel, int ammunition, in
                 tag.getInt("Steel"), tag.getInt("Aluminum"), tag.getInt("Seconds"));
     }
     @Override public boolean matches(SingleRecipeInput input, Level level) { return false; }
-    @Override public ItemStack assemble(SingleRecipeInput input, HolderLookup.Provider provider) { return RiggingCoreRules.create(ship); }
+    @Override public ItemStack assemble(SingleRecipeInput input, HolderLookup.Provider provider) { return result(); }
     @Override public boolean canCraftInDimensions(int width, int height) { return false; }
     @Override public ItemStack getResultItem(HolderLookup.Provider provider) { return result(); }
     @Override public ItemStack getToastSymbol() { return new ItemStack(ModItems.SHIPYARD.get()); }

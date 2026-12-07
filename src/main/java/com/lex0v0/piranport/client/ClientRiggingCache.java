@@ -2,6 +2,7 @@ package com.lex0v0.piranport.client;
 
 import com.lex0v0.piranport.rigging.PlayerRiggingSummary;
 import com.lex0v0.piranport.network.payload.RiggingFireEffectPayload;
+import com.lex0v0.piranport.network.payload.RiggingFuelHeartbeatPayload;
 import com.lex0v0.piranport.network.payload.RiggingHitFeedbackPayload;
 import com.lex0v0.piranport.network.payload.RiggingSensorSnapshotPayload;
 import java.util.Map;
@@ -127,6 +128,21 @@ public final class ClientRiggingCache {
                 ? localLevelTick : -100L;
         if (summary != null && summary.serverOverworldTick() > 0L) {
             serverClockOffset = summary.serverOverworldTick() - localLevelTick;
+            hasClockOffset = true;
+        }
+    }
+
+    // 轻量燃料/潜航心跳原地修补摘要，不覆写 mawsSnapshotLocalTick，避免误续命过期 MAWS 告警。
+    public static void applyFuelHeartbeat(RiggingFuelHeartbeatPayload payload, long localLevelTick) {
+        if (payload == null) return;
+        self = self.withFuelHeartbeat(
+                payload.fuelAmount(),
+                payload.fuelCapacity(),
+                payload.diveTicksRemaining(),
+                payload.maxDiveTicks(),
+                payload.serverOverworldTick());
+        if (payload.serverOverworldTick() > 0L) {
+            serverClockOffset = payload.serverOverworldTick() - localLevelTick;
             hasClockOffset = true;
         }
     }

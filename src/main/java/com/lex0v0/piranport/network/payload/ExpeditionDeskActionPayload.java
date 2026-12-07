@@ -1,6 +1,7 @@
 package com.lex0v0.piranport.network.payload;
 
 import com.lex0v0.piranport.PiranPort;
+import com.lex0v0.piranport.network.codec.RecordStreamCodec;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -35,29 +36,13 @@ public record ExpeditionDeskActionPayload(
             new Type<>(ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "expedition_desk_action"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, ExpeditionDeskActionPayload> STREAM_CODEC =
-            StreamCodec.of(ExpeditionDeskActionPayload::encode, ExpeditionDeskActionPayload::decode);
+            RecordStreamCodec.of(ExpeditionDeskActionPayload.class, 0, 128);
 
     public ExpeditionDeskActionPayload {
+        if (action == null) throw new IllegalArgumentException("Missing expedition desk action");
         routeId = routeId == null ? NONE_ROUTE : routeId;
     }
 
     @Override
     public Type<? extends CustomPacketPayload> type() { return TYPE; }
-
-    private static void encode(RegistryFriendlyByteBuf buf, ExpeditionDeskActionPayload p) {
-        buf.writeVarInt(p.containerId);
-        buf.writeEnum(p.action);
-        buf.writeVarInt(p.index);
-        buf.writeVarInt(p.value);
-        buf.writeResourceLocation(p.routeId);
-    }
-
-    private static ExpeditionDeskActionPayload decode(RegistryFriendlyByteBuf buf) {
-        return new ExpeditionDeskActionPayload(
-                buf.readVarInt(),
-                buf.readEnum(Action.class),
-                buf.readVarInt(),
-                buf.readVarInt(),
-                buf.readResourceLocation());
-    }
 }

@@ -116,11 +116,18 @@ public final class AdmiraltyBlockEntity extends AbstractPortNpcAnchorBlockEntity
     // 任命秘书舰身份投影（不扣留核心；仅在提督府在册时更新主世界注册表，严禁复活已注销旧港）。
     public boolean appointSecretary(ServerLevel sl, ResourceLocation shipId, @Nullable ServerPlayer actor) {
         if (sl == null || shipId == null) return false;
-        if (sl.dimension() == Level.OVERWORLD && HarborRegistrySavedData.findRecord(sl, worldPosition).isEmpty()) {
-            if (actor != null) {
-                actor.displayClientMessage(Component.translatable("message.piranport.admiralty.inert"), true);
+        if (sl.dimension() == Level.OVERWORLD) {
+            var recOpt = HarborRegistrySavedData.findRecord(sl, worldPosition);
+            if (recOpt.isEmpty()) {
+                if (actor != null) {
+                    actor.displayClientMessage(Component.translatable("message.piranport.admiralty.inert"), true);
+                }
+                return false;
             }
-            return false;
+            if (actor != null && !com.lex0v0.piranport.content.harbor.HarborLogisticsEngine.canOperateHarbor(recOpt.get(), actor)) {
+                actor.displayClientMessage(Component.translatable("message.piranport.admiralty.owner_only"), true);
+                return false;
+            }
         }
         ShipDefinition def = ShipDefinitions.byId(shipId);
         if (def == null) return false;
@@ -145,7 +152,15 @@ public final class AdmiraltyBlockEntity extends AbstractPortNpcAnchorBlockEntity
     }
 
     // 撤销秘书舰投影，回归空岗并清理站岗投影实体。
-    public void clearSecretary(ServerLevel sl, @Nullable ServerPlayer actor) {
+    public boolean clearSecretary(ServerLevel sl, @Nullable ServerPlayer actor) {
+        if (sl != null && sl.dimension() == Level.OVERWORLD && actor != null) {
+            var recOpt = HarborRegistrySavedData.findRecord(sl, worldPosition);
+            if (recOpt.isPresent()
+                    && !com.lex0v0.piranport.content.harbor.HarborLogisticsEngine.canOperateHarbor(recOpt.get(), actor)) {
+                actor.displayClientMessage(Component.translatable("message.piranport.admiralty.owner_only"), true);
+                return false;
+            }
+        }
         this.secretaryShipId = null;
         despawnManagedNpc();
         setChanged();
@@ -155,6 +170,7 @@ public final class AdmiraltyBlockEntity extends AbstractPortNpcAnchorBlockEntity
         if (actor != null) {
             actor.displayClientMessage(Component.translatable("message.piranport.admiralty.secretary_cleared"), true);
         }
+        return true;
     }
 
     @Override

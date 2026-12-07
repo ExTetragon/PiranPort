@@ -5,11 +5,6 @@ import com.lex0v0.piranport.content.blockentity.AbstractPortNpcAnchorBlockEntity
 import com.lex0v0.piranport.content.blockentity.AdmiraltyBlockEntity;
 import com.lex0v0.piranport.content.blockentity.HarborCanteenBlockEntity;
 import com.lex0v0.piranport.content.menu.AbstractHarborFacilityMenu;
-import com.lex0v0.piranport.content.menu.AdmiraltyMenu;
-import com.lex0v0.piranport.content.menu.EngineeringBureauMenu;
-import com.lex0v0.piranport.content.menu.HarborAcademyMenu;
-import com.lex0v0.piranport.content.menu.HarborCanteenMenu;
-import com.lex0v0.piranport.content.menu.HarborShopMenu;
 import com.lex0v0.piranport.domain.npc.CanteenMath;
 import com.lex0v0.piranport.domain.npc.HarborFacilityType;
 import com.lex0v0.piranport.domain.npc.HarborInfrastructureMath;
@@ -58,23 +53,11 @@ public final class HarborFacilityOpener {
 
         Component title = Component.translatable(facilityType.titleKey());
         SimpleMenuProvider provider = new SimpleMenuProvider(
-                (cid, inv, p) -> createMenu(facilityType, cid, inv, safeAnchor, safeAdmiralty, remoteMode),
+                (cid, inv, p) -> AbstractHarborFacilityMenu.create(facilityType, cid, inv, safeAnchor, safeAdmiralty, remoteMode),
                 title);
         player.openMenu(provider, buf -> AbstractHarborFacilityMenu.writeOpenData(buf, safeAnchor, safeAdmiralty, remoteMode));
         NpcNetworking.syncLedgerTo(player, null);
         return true;
-    }
-
-    private static AbstractHarborFacilityMenu createMenu(
-            HarborFacilityType type, int cid, net.minecraft.world.entity.player.Inventory inv,
-            BlockPos anchorPos, @Nullable BlockPos admiraltyPos, boolean remoteMode) {
-        return switch (type) {
-            case ADMIRALTY -> new AdmiraltyMenu(cid, inv, anchorPos, admiraltyPos, remoteMode);
-            case SHOP -> new HarborShopMenu(cid, inv, anchorPos, admiraltyPos, remoteMode);
-            case ENGINEERING -> new EngineeringBureauMenu(cid, inv, anchorPos, admiraltyPos, remoteMode);
-            case CANTEEN -> new HarborCanteenMenu(cid, inv, anchorPos, admiraltyPos, remoteMode);
-            case ACADEMY -> new HarborAcademyMenu(cid, inv, anchorPos, admiraltyPos, remoteMode);
-        };
     }
 
     public static ResourceLocation profileIdFor(HarborFacilityType type) {

@@ -44,5 +44,5 @@ public final class ShipyardBlockEntity extends ManufacturingBlockEntity<Shipyard
     @Override protected int slotLimit(int slot) { return slot == OUTPUT_SLOT ? 1 : 64; }
 
     @Override public Component getDisplayName() { return Component.translatable("block.piranport.shipyard"); }
-    @Override public AbstractContainerMenu createMenu(int id, Inventory playerInventory, Player player) { return new ShipyardMenu(id, playerInventory, this); }
+    @Override public AbstractContainerMenu createMenu(int id, Inventory playerInventory, Player player) { return player.isSpectator() ? null : new ShipyardMenu(id, playerInventory, this); }
 }

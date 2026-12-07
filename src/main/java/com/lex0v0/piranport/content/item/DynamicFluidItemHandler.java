@@ -1,23 +1,46 @@
 package com.lex0v0.piranport.content.item;
 
-import com.lex0v0.piranport.util.ModLog;
 import com.lex0v0.piranport.registry.ModDataComponents;
+import com.lex0v0.piranport.util.ModLog;
+import java.util.function.BiPredicate;
+import java.util.function.Predicate;
+import java.util.function.ToIntFunction;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.templates.FluidHandlerItemStack;
 
-// 单槽物品储罐：容量每次动态读取，降容或异常身份后保留超额流体并允许抽出，实际流量按事件汇总记录。
-public abstract class DynamicFluidItemHandler extends FluidHandlerItemStack {
-    private final ModLog.Event fillEvent, drainEvent;
+// 参数化单槽物品储罐：容量每次动态读取，降容或异常身份后保留超额流体并允许抽出，实际流量按事件汇总记录。
+public final class DynamicFluidItemHandler extends FluidHandlerItemStack {
+    private static final Predicate<ItemStack> ALWAYS_READABLE = s -> true;
+    private static final BiPredicate<ItemStack, FluidStack> ALWAYS_FILLABLE = (s, f) -> true;
 
-    protected DynamicFluidItemHandler(ItemStack stack, ModLog.Event fillEvent, ModLog.Event drainEvent) {
-        super(ModDataComponents.FLUID_CONTENT, stack, 0);
-        this.fillEvent = fillEvent; this.drainEvent = drainEvent;
+    private final ModLog.Event fillEvent, drainEvent;
+    private final ToIntFunction<ItemStack> capacityFn;
+    private final Predicate<ItemStack> readableFn;
+    private final BiPredicate<ItemStack, FluidStack> fillableFn;
+
+    public DynamicFluidItemHandler(ItemStack stack, ModLog.Event fillEvent, ModLog.Event drainEvent,
+                                   ToIntFunction<ItemStack> capacityFn) {
+        this(stack, fillEvent, drainEvent, capacityFn, ALWAYS_READABLE, ALWAYS_FILLABLE);
     }
 
-    protected abstract int dynamicCapacity();
+    public DynamicFluidItemHandler(ItemStack stack, ModLog.Event fillEvent, ModLog.Event drainEvent,
+                                   ToIntFunction<ItemStack> capacityFn,
+                                   Predicate<ItemStack> readableFn,
+                                   BiPredicate<ItemStack, FluidStack> fillableFn) {
+        super(ModDataComponents.FLUID_CONTENT, stack, 0);
+        this.fillEvent = fillEvent;
+        this.drainEvent = drainEvent;
+        this.capacityFn = capacityFn;
+        this.readableFn = readableFn;
+        this.fillableFn = fillableFn;
+    }
 
-    protected static void checkTank(int tank) { if (tank != 0) throw new IllegalArgumentException("Tank out of range"); }
+    private int dynamicCapacity() { return capacityFn.applyAsInt(container); }
+    private static void checkTank(int tank) { if (tank != 0) throw new IllegalArgumentException("Tank out of range"); }
+
+    @Override public FluidStack getFluid() { return readableFn.test(container) ? super.getFluid() : FluidStack.EMPTY; }
+    @Override public boolean canFillFluidType(FluidStack fluid) { return fillableFn.test(container, fluid); }
     @Override public FluidStack getFluidInTank(int tank) { checkTank(tank); return getFluid(); }
     @Override public int getTankCapacity(int tank) { checkTank(tank); return dynamicCapacity(); }
     @Override public boolean isFluidValid(int tank, FluidStack fluid) { checkTank(tank); return canFillFluidType(fluid); }
