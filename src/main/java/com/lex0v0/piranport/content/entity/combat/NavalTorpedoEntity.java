@@ -6,6 +6,7 @@ import com.lex0v0.piranport.domain.combat.TorpedoType;
 import com.lex0v0.piranport.domain.combat.WeaponCombatSpec;
 import com.lex0v0.piranport.domain.rigging.CoreTacticMath;
 import com.lex0v0.piranport.registry.ModEntityTypes;
+import com.lex0v0.piranport.registry.ModSounds;
 import com.lex0v0.piranport.rigging.CoreTacticRuntime;
 import java.util.List;
 import java.util.UUID;
@@ -286,14 +287,12 @@ public final class NavalTorpedoEntity extends AbstractNavalProjectile {
         }
         setDeltaMovement(dir.scale(waterSpeed));
         updateRotation();
-        if (playSplash) emitWaterEntrySplash(sl, entryPoint, 0.85F, 0.9F);
+        if (playSplash) emitWaterEntrySplash(sl, entryPoint, isHostile(), 0.75F, 1.0F);
     }
 
     private void triggerLandDud(ServerLevel sl, Vec3 impact) {
-        detonated = true;
-        sl.sendParticles(ParticleTypes.SMOKE, impact.x, impact.y + 0.1, impact.z, 8, 0.15, 0.15, 0.15, 0.02);
-        sl.sendParticles(ParticleTypes.CRIT, impact.x, impact.y + 0.1, impact.z, 6, 0.15, 0.15, 0.15, 0.08);
-        sl.playSound(null, impact.x, impact.y, impact.z, SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.45F, 1.6F);
+        if (!claimDetonation()) return;
+        emitLandDud(sl, impact, isHostile());
         discard();
     }
 
@@ -530,7 +529,8 @@ public final class NavalTorpedoEntity extends AbstractNavalProjectile {
             NavalCombatDamage.triggerOptionalUnderwaterTerrainExplosion(sl, this, owner, center,
                     TorpedoBallisticsMath.WATER_SPLASH_RADIUS);
         }
-        emitUnderwaterBurst(sl, center, 0.6, 40, 0.9, 1.8, 28, 1.1, 0.10, 0.3, 1.25F, 0.72F, 1.35F, 0.62F);
+        emitUnderwaterBurst(sl, center, 0.6, 40, 0.9, 1.8, 28, 1.1, 0.10, 0.3,
+                1.0F, 0.90F, 1.35F, 1.0F, ModSounds.TORPEDO_HIT.get(), hostile);
         discard();
     }
 }

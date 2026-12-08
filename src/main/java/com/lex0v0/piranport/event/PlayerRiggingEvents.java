@@ -166,6 +166,13 @@ public final class PlayerRiggingEvents {
                 "transformed", PlayerRiggingRules.isTransformed(next), "health", next.getHealth());
     }
 
+    @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.LOWEST)
+    public static void onLivingDamagePre(LivingDamageEvent.Pre event) {
+        if (event.getEntity() instanceof ServerPlayer player && PlayerRiggingRules.isEligiblePlayer(player)) {
+            PlayerRiggingSurvivalController.onLivingDamagePre(event);
+        }
+    }
+
     @SubscribeEvent
     public static void onLivingDamagePost(LivingDamageEvent.Post event) {
         // 对所有实体记录穿透护甲与吸收盾后的真实扣血量，供鱼雷进水施加判定（零实际扣血绝不挂进水）。

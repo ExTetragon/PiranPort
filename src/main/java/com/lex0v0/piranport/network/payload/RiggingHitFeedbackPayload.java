@@ -11,6 +11,7 @@ public record RiggingHitFeedbackPayload(byte hitKind, float damage) implements C
     public static final byte HIT_NORMAL = 0;
     public static final byte HIT_AP_PENETRATION = 1;
     public static final byte HIT_KILL = 2;
+    public static final byte HIT_OVERPENETRATION = 3;
 
     public static final Type<RiggingHitFeedbackPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "rigging_hit_feedback"));

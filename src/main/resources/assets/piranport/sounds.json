@@ -4,5 +4,139 @@
     "sounds": [
       "piranport:shipyard_complete"
     ]
+  },
+  "gun_fire_light": {
+    "subtitle": "subtitles.piranport.gun_fire_light",
+    "sounds": [
+      "piranport:combat/gun_fire_light"
+    ]
+  },
+  "gun_fire_medium": {
+    "subtitle": "subtitles.piranport.gun_fire_medium",
+    "sounds": [
+      "piranport:combat/gun_fire_medium"
+    ]
+  },
+  "gun_fire_heavy": {
+    "subtitle": "subtitles.piranport.gun_fire_heavy",
+    "sounds": [
+      "piranport:combat/gun_fire_heavy_1",
+      "piranport:combat/gun_fire_heavy_2"
+    ]
+  },
+  "aa_fire": {
+    "subtitle": "subtitles.piranport.aa_fire",
+    "sounds": [
+      "piranport:combat/aa_fire"
+    ]
+  },
+  "coilgun_fire": {
+    "subtitle": "subtitles.piranport.coilgun_fire",
+    "sounds": [
+      "piranport:combat/coilgun_fire"
+    ]
+  },
+  "torpedo_launch": {
+    "subtitle": "subtitles.piranport.torpedo_launch",
+    "sounds": [
+      "piranport:combat/torpedo_launch"
+    ]
+  },
+  "torpedo_hit": {
+    "subtitle": "subtitles.piranport.torpedo_hit",
+    "sounds": [
+      "piranport:combat/torpedo_hit"
+    ]
+  },
+  "depth_charge_blast": {
+    "subtitle": "subtitles.piranport.depth_charge_blast",
+    "sounds": [
+      "piranport:combat/depth_charge_blast"
+    ]
+  },
+  "shell_impact_armor": {
+    "subtitle": "subtitles.piranport.shell_impact_armor",
+    "sounds": [
+      "piranport:combat/shell_impact_mid"
+    ]
+  },
+  "shell_impact_armor_heavy": {
+    "subtitle": "subtitles.piranport.shell_impact_armor_heavy",
+    "sounds": [
+      "piranport:combat/shell_impact_heavy"
+    ]
+  },
+  "shell_ricochet": {
+    "subtitle": "subtitles.piranport.shell_ricochet",
+    "sounds": [
+      "piranport:combat/shell_ricochet"
+    ]
+  },
+  "shell_splash_water": {
+    "subtitle": "subtitles.piranport.shell_splash_water",
+    "sounds": [
+      "piranport:combat/shell_splash_water_1",
+      "piranport:combat/shell_splash_water_2"
+    ]
+  },
+  "land_dud_clank": {
+    "subtitle": "subtitles.piranport.land_dud_clank",
+    "sounds": [
+      "piranport:combat/land_dud_clank"
+    ]
+  },
+  "aircraft_launch": {
+    "subtitle": "subtitles.piranport.aircraft_launch",
+    "sounds": [
+      "piranport:combat/aircraft_launch"
+    ]
+  },
+  "bomb_dive": {
+    "subtitle": "subtitles.piranport.bomb_dive",
+    "sounds": [
+      "piranport:combat/bomb_dive"
+    ]
+  },
+  "fcs_lock_ready": {
+    "subtitle": "subtitles.piranport.fcs_lock_ready",
+    "sounds": [
+      "piranport:combat/fcs_lock_ready"
+    ]
+  },
+  "maws_alert": {
+    "subtitle": "subtitles.piranport.maws_alert",
+    "sounds": [
+      "piranport:combat/maws_alert"
+    ]
+  },
+  "boss_charge": {
+    "subtitle": "subtitles.piranport.boss_charge",
+    "sounds": [
+      "piranport:combat/boss_charge"
+    ]
+  },
+  "boss_roar": {
+    "subtitle": "subtitles.piranport.boss_roar",
+    "sounds": [
+      "piranport:combat/boss_roar"
+    ]
+  },
+  "decisive_victory": {
+    "subtitle": "subtitles.piranport.decisive_victory",
+    "sounds": [
+      "piranport:combat/decisive_victory"
+    ]
+  },
+  "campaign_victory": {
+    "subtitle": "subtitles.piranport.campaign_victory",
+    "sounds": [
+      "piranport:combat/campaign_victory"
+    ]
+  },
+  "campaign_victory_ominous": {
+    "subtitle": "subtitles.piranport.campaign_victory_ominous",
+    "sounds": [
+      "piranport:combat/campaign_victory_ominous"
+    ]
   }
 }

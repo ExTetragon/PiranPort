@@ -4,14 +4,13 @@ import com.lex0v0.piranport.domain.abyssal.AbyssalFriendlyFireSpec;
 import com.lex0v0.piranport.domain.combat.WeaponCombatSpec;
 import com.lex0v0.piranport.registry.ModDamageTypes;
 import com.lex0v0.piranport.registry.ModEntityTypes;
+import com.lex0v0.piranport.registry.ModSounds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -165,7 +164,11 @@ public final class DepthChargeEntity extends AbstractNavalProjectile {
             return;
         }
         if (hit.getType() != HitResult.Type.MISS && !EventHooks.onProjectileImpact(this, hit)) {
-            detonate(hit.getLocation(), NavalCombatDamage.isWaterAt(sl, hit.getLocation()));
+            if (NavalCombatDamage.isWaterAt(sl, hit.getLocation())) {
+                detonate(hit.getLocation(), true);
+            } else {
+                triggerLandDud(sl, hit.getLocation());
+            }
             return;
         }
         setPos(next.x, next.y, next.z);
@@ -187,7 +190,7 @@ public final class DepthChargeEntity extends AbstractNavalProjectile {
         setPos(submergedPos.x, submergedPos.y, submergedPos.z);
         setDeltaMovement(incomingVel.x * 0.25, -UNDERWATER_SINK_SPEED, incomingVel.z * 0.25);
         updateRotation();
-        emitWaterEntrySplash(sl, entryPoint, 0.9F, 0.85F);
+        emitWaterEntrySplash(sl, entryPoint, isHostile(), 0.75F, 0.95F);
         if (hasUnderwaterProximityTarget(sl, submergedPos, submergedPos)) {
             detonate(submergedPos, true);
         }
@@ -239,22 +242,31 @@ public final class DepthChargeEntity extends AbstractNavalProjectile {
         return false;
     }
 
-    private void detonate(Vec3 center, boolean underwater) {
+    private void triggerLandDud(ServerLevel sl, Vec3 impact) {
         if (!claimDetonation()) return;
-        float radius = underwater ? underwaterRadius : landRadius;
+        emitLandDud(sl, impact, isHostile());
+        discard();
+    }
+
+    private void detonate(Vec3 center, boolean underwater) {
+        if (!underwater) {
+            if (level() instanceof ServerLevel sl) {
+                triggerLandDud(sl, center);
+            } else {
+                discard();
+            }
+            return;
+        }
+        if (!claimDetonation()) return;
+        float radius = underwaterRadius;
         NavalCombatDamage.applySplashDamage(level(), this, getOwner(), center, radius, landDamage,
-                ModDamageTypes.DEPTH_CHARGE, false, 1.0F, underwater, underwaterDamage, e -> true, null, isHostile(), weaponsFree);
+                ModDamageTypes.DEPTH_CHARGE, false, 1.0F, true, underwaterDamage, e -> true, null, isHostile(), weaponsFree);
         if (allowTerrainDestruction) {
-            NavalCombatDamage.triggerOptionalTerrainExplosion(level(), this, getOwner(), center, radius, underwater);
+            NavalCombatDamage.triggerOptionalTerrainExplosion(level(), this, getOwner(), center, radius, true);
         }
         if (level() instanceof ServerLevel sl) {
-            if (underwater) {
-                emitUnderwaterBurst(sl, center, 0.5, 36, 0.8, 1.6, 24, 1.2, 0.08, 0.4, 1.4F, 0.7F, 1.2F, 0.65F);
-            } else {
-                sl.sendParticles(ParticleTypes.EXPLOSION, center.x, center.y, center.z, 1, 0.0, 0.0, 0.0, 0.0);
-                sl.sendParticles(ParticleTypes.LARGE_SMOKE, center.x, center.y, center.z, 8, 0.3, 0.3, 0.3, 0.04);
-                sl.playSound(null, center.x, center.y, center.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.0F, 1.15F);
-            }
+            emitUnderwaterBurst(sl, center, 0.5, 36, 0.8, 1.6, 24, 1.2, 0.08, 0.4,
+                    1.0F, 0.92F, 1.25F, 1.0F, ModSounds.DEPTH_CHARGE_BLAST.get(), isHostile());
         }
         discard();
     }

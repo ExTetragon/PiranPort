@@ -163,7 +163,7 @@ public final class CombatHudProjection {
     private static int priority(byte hitKind) {
         if (hitKind == RiggingHitFeedbackPayload.HIT_KILL) return 3;
         if (hitKind == RiggingHitFeedbackPayload.HIT_AP_PENETRATION) return 2;
-        if (hitKind == RiggingHitFeedbackPayload.HIT_NORMAL) return 1;
+        if (hitKind == RiggingHitFeedbackPayload.HIT_NORMAL || hitKind == RiggingHitFeedbackPayload.HIT_OVERPENETRATION) return 1;
         return 0;
     }
 

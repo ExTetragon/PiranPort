@@ -134,6 +134,8 @@ public final class RiggingFirstPersonRenderer {
                     bufferSource.endBatch(RenderType.entityCutoutNoCull(visual.texture()));
                     bufferSource.endBatch(RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS));
                 }
+                bufferSource.endBatch(RenderType.entityTranslucent(
+                        com.lex0v0.piranport.client.render.combat.ProjectileModelSupport.MUZZLE_FLASH_TEX));
             }
         } finally {
             poseStack.popPose();

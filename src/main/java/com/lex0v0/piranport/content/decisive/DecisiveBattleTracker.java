@@ -17,6 +17,7 @@ import com.lex0v0.piranport.domain.decisive.DecisiveRewardMath;
 import com.lex0v0.piranport.domain.decisive.DecisiveSubNodeType;
 import com.lex0v0.piranport.registry.ModEntityTypes;
 import com.lex0v0.piranport.registry.ModItems;
+import com.lex0v0.piranport.registry.ModSounds;
 import com.lex0v0.piranport.util.ModLog;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -39,6 +40,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.Containers;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
@@ -50,6 +52,11 @@ import net.minecraft.world.item.ItemStack;
 import static com.lex0v0.piranport.content.campaign.EncounterTrackerSupport.*;
 
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -62,7 +69,8 @@ import org.jetbrains.annotations.Nullable;
 // 维度级深海决战主岛运行时钟：管理帕奇娜战局、动态外围 4 炮台（零改块寻空+浮台）、副岛战中实时削弱、脱战复位与共享宝库结算。
 @EventBusSubscriber(modid = PiranPort.MODID)
 public final class DecisiveBattleTracker {
-    private static final int BOSS_MISSING_ABORT_TICKS = 60;
+    private static final int BOSS_MISSING_ABORT_TICKS = 100;
+    private static final long ACTIVITY_PERSIST_INTERVAL_TICKS = 200L;
     private static final ResourceLocation ADV_FIRST_DECISIVE =
             ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "exploration/first_decisive_victory");
     private static final ResourceLocation ADV_UNWEAKENED_CLEAR =
@@ -94,11 +102,12 @@ public final class DecisiveBattleTracker {
         final Set<UUID> turretUuids = new HashSet<>();
         byte liveWeakenedMask;
         boolean unweakenedEligible;
-        int disengageTicks;
+        long lastActivityGameTime;
+        long lastPersistedActivityTime;
         int bossMissingTicks;
 
         ActiveDecisiveRun(UUID runId, BlockPos beaconPos, long clusterKey, boolean rematch,
-                          UUID bossUuid, byte initialWeakenedMask) {
+                          UUID bossUuid, byte initialWeakenedMask, long lastActivityGameTime) {
             this.runId = runId;
             this.beaconPos = beaconPos.immutable();
             this.clusterKey = clusterKey;
@@ -106,16 +115,68 @@ public final class DecisiveBattleTracker {
             this.bossUuid = bossUuid;
             this.liveWeakenedMask = rematch ? (byte) 0 : initialWeakenedMask;
             this.unweakenedEligible = rematch || initialWeakenedMask == 0;
+            this.lastActivityGameTime = Math.max(0L, lastActivityGameTime);
+            this.lastPersistedActivityTime = this.lastActivityGameTime;
         }
     }
 
     private static final Map<ResourceKey<Level>, Map<BlockPos, ActiveDecisiveRun>> ACTIVE_RUNS = new HashMap<>();
+    private static final Set<ResourceKey<Level>> LOADED_DIMS = new HashSet<>();
 
     private DecisiveBattleTracker() {}
+
+    // 优先于信标 onLoad 与敌舰第 20 tick 孤儿清理从维度 SavedData 恢复未结束决战。
+    public static void ensureLoaded(ServerLevel sl) {
+        if (sl == null || !LOADED_DIMS.add(sl.dimension())) {
+            return;
+        }
+        DecisiveClusterSavedData data = DecisiveClusterSavedData.get(sl);
+        List<DecisiveClusterSavedData.PersistedDecisiveRun> savedRuns = data.activeRuns();
+        if (savedRuns.isEmpty()) {
+            return;
+        }
+        Map<BlockPos, ActiveDecisiveRun> dimRuns = ACTIVE_RUNS.computeIfAbsent(sl.dimension(), k -> new HashMap<>());
+        long now = sl.getGameTime();
+        for (DecisiveClusterSavedData.PersistedDecisiveRun saved : savedRuns) {
+            long activity = saved.lastActivityGameTime() > 0L ? Math.min(saved.lastActivityGameTime(), now) : now;
+            ActiveDecisiveRun run = new ActiveDecisiveRun(
+                    saved.runId(), saved.beaconPos(), saved.clusterKey(), saved.rematch(),
+                    saved.bossUuid(), saved.liveWeakenedMask(), activity);
+            run.unweakenedEligible = saved.unweakenedEligible();
+            run.participantUuids.addAll(saved.participantUuids());
+            run.escortUuids.addAll(saved.escortUuids());
+            run.turretUuids.addAll(saved.turretUuids());
+            dimRuns.put(run.beaconPos, run);
+        }
+    }
+
+    public static void reloadFromSavedData(ServerLevel sl) {
+        if (sl == null) return;
+        ACTIVE_RUNS.remove(sl.dimension());
+        LOADED_DIMS.remove(sl.dimension());
+        ensureLoaded(sl);
+    }
+
+    private static void persistRun(ServerLevel sl, ActiveDecisiveRun run) {
+        run.lastPersistedActivityTime = run.lastActivityGameTime;
+        DecisiveClusterSavedData.get(sl).putActiveRun(new DecisiveClusterSavedData.PersistedDecisiveRun(
+                run.runId,
+                run.beaconPos,
+                run.clusterKey,
+                run.rematch,
+                run.bossUuid,
+                List.copyOf(run.participantUuids),
+                List.copyOf(run.escortUuids),
+                List.copyOf(run.turretUuids),
+                run.liveWeakenedMask,
+                run.unweakenedEligible,
+                run.lastActivityGameTime));
+    }
 
     public static StartOutcome tryStartBattle(ServerLevel sl, BlockPos beaconPos,
                                               DecisiveCommandBeaconBlockEntity be,
                                               ServerPlayer starter, boolean rematch) {
+        ensureLoaded(sl);
         if (sl.getDifficulty() == Difficulty.PEACEFUL) {
             return StartOutcome.PEACEFUL;
         }
@@ -136,9 +197,13 @@ public final class DecisiveBattleTracker {
             return StartOutcome.SPAWN_FAILED;
         }
 
-        ActiveDecisiveRun run = new ActiveDecisiveRun(runId, key, clusterKey, rematch, boss.getUUID(), savedMask);
+        ActiveDecisiveRun run = new ActiveDecisiveRun(runId, key, clusterKey, rematch, boss.getUUID(),
+                savedMask, sl.getGameTime());
         run.participantUuids.add(starter.getUUID());
         dimRuns.put(key, run);
+
+        // 下一轮开战：零强载清理本簇已加载区块内残留的副岛奖励箱并掉出未取走的物品。
+        clearLoadedSubNodeRewardChests(sl, clusterKey);
 
         // 2. 初波 TIER_4 护卫编队（Sub-A 未削弱 4 舰 / 已削弱 2 舰）
         spawnEscortWave(sl, run, DecisiveBossPhase.escortWaveCount(DecisiveSubNodeType.SUB_A_AIRFIELD.isWeakened(effectiveMask)));
@@ -153,6 +218,7 @@ public final class DecisiveBattleTracker {
             }
         }
 
+        persistRun(sl, run);
         be.beginActiveRun(sl, runId, rematch);
         Component msg = Component.translatable(
                 rematch ? "message.piranport.decisive.started_rematch" : "message.piranport.decisive.started",
@@ -281,6 +347,7 @@ public final class DecisiveBattleTracker {
     }
 
     public static void onBossPhaseAdvanced(ServerLevel sl, AbyssalDecisiveBossEntity boss, DecisiveBossPhase phase) {
+        ensureLoaded(sl);
         BlockPos beaconPos = boss.decisiveBeaconPos();
         if (beaconPos == null) return;
         Map<BlockPos, ActiveDecisiveRun> dimRuns = ACTIVE_RUNS.get(sl.dimension());
@@ -291,6 +358,8 @@ public final class DecisiveBattleTracker {
         boolean subAWeakened = DecisiveSubNodeType.SUB_A_AIRFIELD.isWeakened(run.liveWeakenedMask);
         int count = DecisiveBossPhase.escortWaveCount(subAWeakened);
         spawnEscortWave(sl, run, count);
+        run.lastActivityGameTime = sl.getGameTime();
+        persistRun(sl, run);
         String key = phase == DecisiveBossPhase.PHASE_2
                 ? "message.piranport.decisive.phase2"
                 : "message.piranport.decisive.phase3";
@@ -323,9 +392,10 @@ public final class DecisiveBattleTracker {
         }
     }
 
-    // 副岛物理中继塔被摧毁：写持久化削弱位、塔顶 y+1 直爆共享功勋掉落物、广播并实时赋能交战中主岛。
+    // 副岛物理中继塔被摧毁：写持久化削弱位、在共鸣核心（炮塔）下方生成 1 个单份奖励箱（无位时回退掉落）、广播并实时赋能交战中主岛。
     public static void onSubNodeDestroyed(ServerLevel sl, AbyssalFortressTurretEntity turret,
                                           long clusterKey, byte nodeBit) {
+        ensureLoaded(sl);
         DecisiveSubNodeType node = DecisiveSubNodeType.fromBitMask(nodeBit).orElse(null);
         if (node == null) return;
 
@@ -335,17 +405,23 @@ public final class DecisiveBattleTracker {
             return;
         }
 
-        // 在塔顶 y + 1.0 直接爆出甲板共享掉落物（原版 ItemEntity 水中自动上浮，兼容无归属 TNT 爆破）
         RandomSource rng = sl.random;
         double dx = turret.getX();
         double dy = turret.getY() + 1.0;
         double dz = turret.getZ();
         int meritCount = DecisiveRewardMath.rollSubNodeMerit(rng.nextDouble());
-        spawnDeckDrop(sl, dx, dy, dz, new ItemStack(ModItems.MERIT_MEDAL.get(), meritCount));
-        spawnDeckDrop(sl, dx, dy, dz, new ItemStack(ModItems.FUEL_OIL_BUCKET.get(), 1));
-        spawnDeckDrop(sl, dx, dy, dz, new ItemStack(ModItems.ARMOR_PIERCING_SHELL.get(), 8 + rng.nextInt(5)));
+        List<ItemStack> rewards = new ArrayList<>(4);
+        rewards.add(new ItemStack(ModItems.MERIT_MEDAL.get(), meritCount));
+        rewards.add(new ItemStack(ModItems.FUEL_OIL_BUCKET.get(), 1));
+        rewards.add(new ItemStack(ModItems.ARMOR_PIERCING_SHELL.get(), 8 + rng.nextInt(5)));
         if (DecisiveRewardMath.rollSubNodeArchive(rng.nextDouble())) {
-            spawnDeckDrop(sl, dx, dy, dz, new ItemStack(ModItems.ABYSSAL_COMBAT_ARCHIVE.get(), 1));
+            rewards.add(new ItemStack(ModItems.ABYSSAL_COMBAT_ARCHIVE.get(), 1));
+        }
+        BlockPos chestPos = placeSubNodeRewardChest(sl, turret.blockPosition(), clusterKey, clusterData, rewards);
+        if (chestPos == null) {
+            for (ItemStack stack : rewards) {
+                spawnDeckDrop(sl, dx, dy, dz, stack);
+            }
         }
 
         sl.playSound(null, dx, dy, dz, SoundEvents.BEACON_DEACTIVATE, SoundSource.HOSTILE, 1.3F, 0.7F);
@@ -364,6 +440,8 @@ public final class DecisiveBattleTracker {
                 if (run.clusterKey == clusterKey && !run.rematch) {
                     run.liveWeakenedMask = updatedMask;
                     run.unweakenedEligible = false;
+                    run.lastActivityGameTime = sl.getGameTime();
+                    persistRun(sl, run);
                     if (sl.getEntity(run.bossUuid) instanceof AbyssalDecisiveBossEntity boss && boss.isAlive()) {
                         boss.updateLiveWeakenedMask(updatedMask);
                     }
@@ -379,6 +457,94 @@ public final class DecisiveBattleTracker {
         }
     }
 
+    private static @Nullable BlockPos placeSubNodeRewardChest(ServerLevel sl, BlockPos origin, long clusterKey,
+                                                              DecisiveClusterSavedData clusterData,
+                                                              List<ItemStack> rewards) {
+        BlockPos spot = findSubNodeRewardChestPos(sl, origin);
+        if (spot == null) return null;
+        boolean waterlogged = sl.getFluidState(spot).is(FluidTags.WATER);
+        BlockState chestState = Blocks.CHEST.defaultBlockState().setValue(ChestBlock.WATERLOGGED, waterlogged);
+        if (!sl.setBlock(spot, chestState, Block.UPDATE_ALL)) {
+            return null;
+        }
+        if (!(sl.getBlockEntity(spot) instanceof ChestBlockEntity chest)) {
+            return null;
+        }
+        int slot = 0;
+        for (ItemStack stack : rewards) {
+            if (stack.isEmpty()) continue;
+            if (slot < chest.getContainerSize()) {
+                chest.setItem(slot++, stack.copy());
+            } else {
+                spawnDeckDrop(sl, spot.getX() + 0.5, spot.getY() + 0.8, spot.getZ() + 0.5, stack);
+            }
+        }
+        chest.setChanged();
+        clusterData.addSubNodeRewardChest(clusterKey, spot);
+        return spot;
+    }
+
+    private static @Nullable BlockPos findSubNodeRewardChestPos(ServerLevel sl, BlockPos origin) {
+        // 优先在共鸣核心（炮塔）正下方向下落至首个实心支撑面上的可替换格；不覆盖方块实体与不可破坏方块。
+        if (canPlaceRewardChestAt(sl, origin)) {
+            BlockPos cursor = origin;
+            for (int down = 0; down < 4; down++) {
+                BlockPos below = cursor.below();
+                if (!sl.isInWorldBounds(below) || !canPlaceRewardChestAt(sl, below)) {
+                    break;
+                }
+                cursor = below;
+            }
+            return cursor.immutable();
+        }
+        BlockPos[] fallbacks = {
+                origin.below(),
+                origin.north(), origin.south(), origin.east(), origin.west(),
+                origin.above()
+        };
+        for (BlockPos p : fallbacks) {
+            if (canPlaceRewardChestAt(sl, p)) {
+                return p.immutable();
+            }
+        }
+        return null;
+    }
+
+    private static boolean canPlaceRewardChestAt(ServerLevel sl, BlockPos pos) {
+        if (!sl.isInWorldBounds(pos)) return false;
+        if (sl.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4) == null) return false;
+        BlockState state = sl.getBlockState(pos);
+        if (state.hasBlockEntity() || state.getDestroySpeed(sl, pos) < 0.0F) return false;
+        return state.isAir() || state.canBeReplaced();
+    }
+
+    // 零强载清理指定决战簇已加载区块中的副岛奖励箱，并将其内残余物品直接掉落出来。
+    public static int clearLoadedSubNodeRewardChests(ServerLevel sl, long clusterKey) {
+        DecisiveClusterSavedData data = DecisiveClusterSavedData.get(sl);
+        List<BlockPos> positions = data.subNodeRewardChests(clusterKey);
+        if (positions.isEmpty()) return 0;
+        int cleared = 0;
+        for (BlockPos pos : positions) {
+            if (sl.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4) == null) {
+                continue;
+            }
+            BlockState state = sl.getBlockState(pos);
+            if (state.is(Blocks.CHEST)) {
+                if (sl.getBlockEntity(pos) instanceof ChestBlockEntity chest) {
+                    Containers.dropContents(sl, pos, chest);
+                    chest.clearContent();
+                }
+                BlockState replacement = state.hasProperty(ChestBlock.WATERLOGGED) && state.getValue(ChestBlock.WATERLOGGED)
+                        ? Blocks.WATER.defaultBlockState()
+                        : Blocks.AIR.defaultBlockState();
+                sl.setBlock(pos, replacement, Block.UPDATE_ALL);
+                cleared++;
+            }
+            data.removeSubNodeRewardChest(clusterKey, pos);
+        }
+        return cleared;
+    }
+
     private static void spawnDeckDrop(ServerLevel sl, double x, double y, double z, ItemStack stack) {
         if (stack.isEmpty()) return;
         ItemEntity item = new ItemEntity(sl, x, y, z, stack);
@@ -388,6 +554,7 @@ public final class DecisiveBattleTracker {
 
     public static boolean isRunActive(ServerLevel sl, @Nullable BlockPos beaconPos, @Nullable UUID runId) {
         if (sl == null || beaconPos == null || runId == null) return false;
+        ensureLoaded(sl);
         Map<BlockPos, ActiveDecisiveRun> dimRuns = ACTIVE_RUNS.get(sl.dimension());
         if (dimRuns == null) return false;
         ActiveDecisiveRun run = dimRuns.get(beaconPos);
@@ -396,6 +563,7 @@ public final class DecisiveBattleTracker {
 
     public static @Nullable Byte activeRunWeakenedMask(ServerLevel sl, @Nullable BlockPos beaconPos, @Nullable UUID runId) {
         if (sl == null || beaconPos == null || runId == null) return null;
+        ensureLoaded(sl);
         Map<BlockPos, ActiveDecisiveRun> dimRuns = ACTIVE_RUNS.get(sl.dimension());
         if (dimRuns == null) return null;
         ActiveDecisiveRun run = dimRuns.get(beaconPos);
@@ -403,10 +571,12 @@ public final class DecisiveBattleTracker {
     }
 
     public static boolean isInsideActiveBattle(ServerLevel sl, @Nullable BlockPos pos, int radiusBlocks) {
+        ensureLoaded(sl);
         return isInsideActiveSite(ACTIVE_RUNS, sl, pos, radiusBlocks);
     }
 
     public static Component describeActiveProgress(ServerLevel sl, BlockPos beaconPos) {
+        ensureLoaded(sl);
         Map<BlockPos, ActiveDecisiveRun> dimRuns = ACTIVE_RUNS.get(sl.dimension());
         ActiveDecisiveRun run = dimRuns == null ? null : dimRuns.get(beaconPos);
         if (run == null) {
@@ -427,18 +597,22 @@ public final class DecisiveBattleTracker {
         if (event.getNewDamage() <= 0.0F) return;
         Entity attacker = event.getSource().getEntity();
         if (!(attacker instanceof ServerPlayer sp)) return;
+        ensureLoaded(sl);
         Map<BlockPos, ActiveDecisiveRun> dimRuns = ACTIVE_RUNS.get(sl.dimension());
         if (dimRuns == null) return;
         ActiveDecisiveRun run = dimRuns.get(ship.decisiveBeaconPos());
         if (run == null || !run.runId.equals(ship.decisiveRunId())) return;
+        run.lastActivityGameTime = sl.getGameTime();
         long maxDistSqr = (long) DecisiveBossPhase.TERMINAL_JAM_RADIUS * DecisiveBossPhase.TERMINAL_JAM_RADIUS;
-        if (horizDistSqr(sp.blockPosition(), run.beaconPos) <= maxDistSqr) {
-            run.participantUuids.add(sp.getUUID());
+        if (horizDistSqr(sp.blockPosition(), run.beaconPos) <= maxDistSqr
+                && run.participantUuids.add(sp.getUUID())) {
+            persistRun(sl, run);
         }
     }
 
     public static void onBossDied(ServerLevel sl, AbyssalDecisiveBossEntity boss, DamageSource source) {
         if (!boss.isDecisiveEnemy()) return;
+        ensureLoaded(sl);
         BlockPos beaconPos = boss.decisiveBeaconPos();
         if (beaconPos == null) return;
         Map<BlockPos, ActiveDecisiveRun> dimRuns = ACTIVE_RUNS.get(sl.dimension());
@@ -455,9 +629,11 @@ public final class DecisiveBattleTracker {
     @SubscribeEvent
     public static void onLevelTick(LevelTickEvent.Post event) {
         if (!(event.getLevel() instanceof ServerLevel sl)) return;
+        ensureLoaded(sl);
         Map<BlockPos, ActiveDecisiveRun> dimRuns = ACTIVE_RUNS.get(sl.dimension());
         if (dimRuns == null || dimRuns.isEmpty()) return;
 
+        long now = sl.getGameTime();
         Iterator<Map.Entry<BlockPos, ActiveDecisiveRun>> it = dimRuns.entrySet().iterator();
         while (it.hasNext()) {
             ActiveDecisiveRun run = it.next().getValue();
@@ -466,9 +642,14 @@ public final class DecisiveBattleTracker {
                 abortRun(sl, run, "message.piranport.decisive.aborted_peaceful");
                 continue;
             }
+            if (now < run.lastActivityGameTime) {
+                run.lastActivityGameTime = now;
+            }
+            boolean hasNearbyPlayer = hasAlivePlayerWithin(sl, run.beaconPos, DecisiveBossPhase.TERMINAL_JAM_RADIUS, null);
             if (sl.isPositionEntityTicking(run.beaconPos)) {
                 Entity boss = sl.getEntity(run.bossUuid);
-                if (boss == null || !boss.isAlive()) {
+                boolean missing = (boss != null && !boss.isAlive()) || (boss == null && hasNearbyPlayer);
+                if (missing) {
                     if (++run.bossMissingTicks >= BOSS_MISSING_ABORT_TICKS) {
                         it.remove();
                         abortRun(sl, run, "message.piranport.decisive.aborted_retreat");
@@ -478,21 +659,24 @@ public final class DecisiveBattleTracker {
                     run.bossMissingTicks = 0;
                 }
             }
-            if (hasAlivePlayerWithin(sl, run.beaconPos, DecisiveBossPhase.TERMINAL_JAM_RADIUS, null)) {
-                run.disengageTicks = 0;
-            } else {
-                run.disengageTicks++;
-                if (run.disengageTicks >= DecisiveBossPhase.DISENGAGE_RESET_TICKS) {
-                    it.remove();
-                    abortRun(sl, run, "message.piranport.decisive.aborted_retreat");
+            // 移除 20s 撤退清场与脱战回血：仅在 48,000t（2 游戏日）完全无玩家交互后自然退潮。
+            if (hasNearbyPlayer) {
+                run.lastActivityGameTime = now;
+                if (now - run.lastPersistedActivityTime >= ACTIVITY_PERSIST_INTERVAL_TICKS) {
+                    persistRun(sl, run);
                 }
+            } else if (now - run.lastActivityGameTime >= DecisiveBossPhase.INACTIVITY_EXPIRY_TICKS) {
+                it.remove();
+                abortRun(sl, run, "message.piranport.decisive.aborted_expired");
             }
         }
     }
 
     private static void completeVictory(ServerLevel sl, ActiveDecisiveRun run) {
         cleanupRunEntities(sl, run);
-        DecisiveClusterSavedData.get(sl).markConquered(run.clusterKey);
+        DecisiveClusterSavedData clusterData = DecisiveClusterSavedData.get(sl);
+        clusterData.removeActiveRun(run.beaconPos);
+        clusterData.markConquered(run.clusterKey);
 
         long now = sl.getGameTime();
         CampaignRewardSavedData vault = CampaignRewardSavedData.get(sl);
@@ -514,6 +698,7 @@ public final class DecisiveBattleTracker {
                 if (run.unweakenedEligible) {
                     grantAdvancement(sp, ADV_UNWEAKENED_CLEAR);
                 }
+                sp.playNotifySound(ModSounds.DECISIVE_VICTORY.get(), SoundSource.AMBIENT, 0.9F, 1.0F);
             }
         }
 
@@ -521,7 +706,6 @@ public final class DecisiveBattleTracker {
         if (be != null) {
             be.finishVictory(sl);
         }
-        sl.playSound(null, run.beaconPos, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.BLOCKS, 1.0F, 1.0F);
         Component msg = Component.translatable(
                 run.unweakenedEligible ? "message.piranport.decisive.victory_unweakened" : "message.piranport.decisive.victory"
         ).withStyle(ChatFormatting.GOLD);
@@ -530,7 +714,9 @@ public final class DecisiveBattleTracker {
 
     private static void abortRun(ServerLevel sl, ActiveDecisiveRun run, String msgKey) {
         cleanupRunEntities(sl, run);
-        boolean conquered = DecisiveClusterSavedData.get(sl).isConquered(run.clusterKey);
+        DecisiveClusterSavedData clusterData = DecisiveClusterSavedData.get(sl);
+        clusterData.removeActiveRun(run.beaconPos);
+        boolean conquered = clusterData.isConquered(run.clusterKey);
         DecisiveCommandBeaconBlockEntity be = getLoadedBlockEntity(sl, run.beaconPos, DecisiveCommandBeaconBlockEntity.class);
         if (be != null) {
             be.resetToPreBattle(sl, conquered);
@@ -548,6 +734,7 @@ public final class DecisiveBattleTracker {
     }
 
     public static void forceAbort(ServerLevel sl, BlockPos beaconPos) {
+        ensureLoaded(sl);
         Map<BlockPos, ActiveDecisiveRun> dimRuns = ACTIVE_RUNS.get(sl.dimension());
         if (dimRuns == null) return;
         ActiveDecisiveRun run = dimRuns.remove(beaconPos);
@@ -557,14 +744,30 @@ public final class DecisiveBattleTracker {
     }
 
     @SubscribeEvent
+    public static void onLevelLoad(LevelEvent.Load event) {
+        if (event.getLevel() instanceof ServerLevel sl) {
+            ensureLoaded(sl);
+        }
+    }
+
+    @SubscribeEvent
     public static void onLevelUnload(LevelEvent.Unload event) {
         if (event.getLevel() instanceof ServerLevel sl) {
-            ACTIVE_RUNS.remove(sl.dimension());
+            Map<BlockPos, ActiveDecisiveRun> removed = ACTIVE_RUNS.remove(sl.dimension());
+            LOADED_DIMS.remove(sl.dimension());
+            if (removed != null) {
+                for (ActiveDecisiveRun run : removed.values()) {
+                    if (run.lastActivityGameTime != run.lastPersistedActivityTime) {
+                        persistRun(sl, run);
+                    }
+                }
+            }
         }
     }
 
     @SubscribeEvent
     public static void onServerStopped(ServerStoppedEvent event) {
         ACTIVE_RUNS.clear();
+        LOADED_DIMS.clear();
     }
 }

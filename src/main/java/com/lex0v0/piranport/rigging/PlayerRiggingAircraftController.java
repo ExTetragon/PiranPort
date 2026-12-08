@@ -141,7 +141,7 @@ public final class PlayerRiggingAircraftController {
         player.setData(ModAttachments.PLAYER_RIGGING, data);
         PlayerRiggingNetworking.syncSelfImmediate(player);
         level.playSound(null, player.getX(), player.getY(), player.getZ(),
-                SoundEvents.ELYTRA_FLYING, SoundSource.PLAYERS, 0.7F, 1.3F);
+                com.lex0v0.piranport.registry.ModSounds.AIRCRAFT_LAUNCH.get(), SoundSource.PLAYERS, 0.85F, 1.0F);
         ModLog.debug(ModLog.Event.RIGGING_COMBAT, "player", player.getUUID(),
                 "action", "aircraft_launch", "slot", slot, "aircraft", spec.equipmentId(),
                 "mode", mode, "ammo", loadedAmmo, "fuel", planeFuel);

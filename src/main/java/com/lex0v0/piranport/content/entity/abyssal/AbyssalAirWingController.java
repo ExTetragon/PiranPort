@@ -132,8 +132,9 @@ public final class AbyssalAirWingController {
             }
             launchTelegraphTicks = tele;
             owner.setChargingSalvo(true);
-            sl.playSound(null, owner.getX(), owner.getY(), owner.getZ(), SoundEvents.ELYTRA_FLYING,
-                    SoundSource.HOSTILE, maxWaves > 1 ? 0.9F : 0.85F, maxWaves > 1 ? 0.75F : 0.8F);
+            sl.playSound(null, owner.getX(), owner.getY(), owner.getZ(),
+                    com.lex0v0.piranport.registry.ModSounds.AIRCRAFT_LAUNCH.get(),
+                    SoundSource.HOSTILE, maxWaves > 1 ? 0.70F : 0.65F, 0.88F);
         }
         return false;
     }
@@ -163,8 +164,9 @@ public final class AbyssalAirWingController {
             }
             sl.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, owner.getX(), owner.getY() + 2.25, owner.getZ(),
                     9, 0.52, 0.2, 0.52, 0.02);
-            sl.playSound(null, owner.getX(), owner.getY(), owner.getZ(), SoundEvents.FIREWORK_ROCKET_LAUNCH,
-                    SoundSource.HOSTILE, 0.92F, 1.15F);
+            sl.playSound(null, owner.getX(), owner.getY(), owner.getZ(),
+                    com.lex0v0.piranport.registry.ModSounds.AIRCRAFT_LAUNCH.get(),
+                    SoundSource.HOSTILE, 1.0F, 0.96F);
             return true;
         }
         return false;

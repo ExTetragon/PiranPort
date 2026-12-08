@@ -1,8 +1,7 @@
 package com.lex0v0.piranport.client.render.combat;
 
-import com.lex0v0.piranport.client.render.RenderPrimitives;
-import com.lex0v0.piranport.domain.combat.ShellType;
 import com.lex0v0.piranport.content.entity.combat.NavalShellEntity;
+import com.lex0v0.piranport.domain.combat.ShellType;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -15,8 +14,10 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
-// 舰炮曳光弹渲染器：按弹种着色（HE 炽橙、AP 炽白蓝、AA 浅青）并以长条流光盒随速度朝向绘制。
+// 0.5.2-E 舰炮轻量贴图 3D 弹体渲染器：尖头弹帽 + 铜导带钢壳 + 高亮曳光尾迹（按 AP/HE/AA 与敌我色标区分）。
 public final class NavalShellRenderer extends EntityRenderer<NavalShellEntity> {
+    public static final ResourceLocation TEXTURE = ProjectileModelSupport.combatTex("naval_shell.png");
+
     public NavalShellRenderer(EntityRendererProvider.Context context) {
         super(context);
     }
@@ -28,15 +29,39 @@ public final class NavalShellRenderer extends EntityRenderer<NavalShellEntity> {
         float yaw = vel.lengthSqr() > 1.0E-6 ? (float) (Mth.atan2(vel.x, vel.z) * Mth.RAD_TO_DEG) : entityYaw;
         float pitch = vel.lengthSqr() > 1.0E-6 ? (float) (Mth.atan2(vel.y, vel.horizontalDistance()) * Mth.RAD_TO_DEG) : 0.0F;
         float scale = entity.visualScale();
-        int argb = entity.isHostile() ? hostileColorFor(entity.shellType()) : colorFor(entity.shellType());
+        int accentArgb = entity.isHostile() ? hostileColorFor(entity.shellType()) : colorFor(entity.shellType());
+        int bodyTint = entity.isHostile() ? 0xFFD9C2C8 : 0xFFFFFFFF;
+        int trailArgb = (0xD8 << 24) | (accentArgb & 0x00FFFFFF);
 
         poseStack.pushPose();
         try {
             poseStack.mulPose(Axis.YP.rotationDegrees(yaw));
             poseStack.mulPose(Axis.XP.rotationDegrees(-pitch));
             poseStack.scale(scale, scale, scale);
-            VertexConsumer consumer = bufferSource.getBuffer(RenderType.entityCutoutNoCull(RenderPrimitives.WHITE_TEX));
-            RenderPrimitives.drawBox(poseStack.last(), consumer, -0.075F, -0.075F, -0.26F, 0.075F, 0.075F, 0.28F, argb, LightTexture.FULL_BRIGHT);
+            PoseStack.Pose pose = poseStack.last();
+
+            VertexConsumer solid = bufferSource.getBuffer(RenderType.entityCutoutNoCull(TEXTURE));
+            // 钢质弹身与黄铜导带
+            ProjectileModelSupport.drawZFrustum(pose, solid,
+                    0.068F, 0.068F, -0.18F,
+                    0.072F, 0.072F, 0.14F,
+                    0.0F, 0.0F, 0.5F, 0.5F,
+                    0.5F, 0.5F, 1.0F, 1.0F,
+                    bodyTint, LightTexture.FULL_BRIGHT);
+            // 尖头染色弹帽（区分 AP/HE/AA 与敌我）
+            ProjectileModelSupport.drawZFrustum(pose, solid,
+                    0.070F, 0.070F, 0.14F,
+                    0.022F, 0.022F, 0.34F,
+                    0.5F, 0.0F, 1.0F, 0.5F,
+                    0.5F, 0.0F, 1.0F, 0.5F,
+                    accentArgb, LightTexture.FULL_BRIGHT);
+
+            // 高亮曳光尾迹十字片（低顶点数，18 发齐射无帧率压力）
+            VertexConsumer glow = bufferSource.getBuffer(RenderType.entityTranslucent(TEXTURE));
+            ProjectileModelSupport.drawCrossedTrailZ(pose, glow,
+                    0.088F, -0.64F, -0.10F,
+                    0.0F, 0.5F, 0.5F, 1.0F,
+                    trailArgb, LightTexture.FULL_BRIGHT);
         } finally {
             poseStack.popPose();
         }
@@ -45,22 +70,22 @@ public final class NavalShellRenderer extends EntityRenderer<NavalShellEntity> {
 
     private static int hostileColorFor(ShellType type) {
         return switch (type) {
-            case HE -> 0xFFFF3355;
-            case AP -> 0xFFB85CFF;
-            case AA -> 0xFFFFAA66;
+            case HE -> 0xFFFF3A5C;
+            case AP -> 0xFFC266FF;
+            case AA -> 0xFFFFB066;
         };
     }
 
     private static int colorFor(ShellType type) {
         return switch (type) {
             case HE -> 0xFFFF9A2E;
-            case AP -> 0xFF9EE6FF;
+            case AP -> 0xFF9BE6FF;
             case AA -> 0xFF8CFF9E;
         };
     }
 
     @Override
     public ResourceLocation getTextureLocation(NavalShellEntity entity) {
-        return RenderPrimitives.WHITE_TEX;
+        return TEXTURE;
     }
 }

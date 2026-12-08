@@ -15,7 +15,7 @@ import net.minecraft.world.item.crafting.CustomRecipe;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.level.Level;
 
-// 0.3.7 锻造模板式防绝版蓝图复刻：固定 3×3（2 钢锭 + 2 铝锭 + 3 纸 + 1 蓝染料 + 1 原蓝图 → 2 张同许可蓝图）。
+// 0.3.7 锻造模板式防绝版蓝图复刻（0.5.1 CL13 改为 3×3 无序：2 钢锭 + 2 铝锭 + 3 纸 + 1 蓝染料 + 1 原蓝图 → 2 张同许可蓝图）。
 public final class BlueprintExpandRecipe extends CustomRecipe {
     public static final TagKey<Item> PAPERS = TagKey.create(Registries.ITEM, ResourceLocation.parse("c:papers"));
     public static final TagKey<Item> BLUE_DYES = TagKey.create(Registries.ITEM, ResourceLocation.parse("c:dyes/blue"));
@@ -24,32 +24,45 @@ public final class BlueprintExpandRecipe extends CustomRecipe {
 
     public BlueprintExpandRecipe(CraftingBookCategory category) { super(category); }
 
-    private boolean validLayout(CraftingInput input) {
-        if (input.width() != 3 || input.height() != 3) return false;
-        for (int i = 0; i < 9; i++) {
-            ItemStack stack = input.getItem(i);
-            if (i == 4) {
-                if (!BlueprintRules.isValid(stack)) return false;
-                continue;
-            }
-            if (stack.isEmpty()) return false;
-            TagKey<Item> required = switch (i) {
-                case 0, 8 -> STEEL_INGOTS;
-                case 2, 6 -> ALUMINUM_INGOTS;
-                case 1 -> BLUE_DYES;
-                default -> PAPERS;
-            };
-            if (!stack.is(required)) return false;
+    private static ItemStack findExpandableBlueprint(CraftingInput input) {
+        if (input.ingredientCount() != 9 || input.width() != 3 || input.height() != 3) {
+            return ItemStack.EMPTY;
         }
-        return true;
+        ItemStack blueprint = ItemStack.EMPTY;
+        int blueprints = 0;
+        int steels = 0;
+        int aluminums = 0;
+        int papers = 0;
+        int blueDyes = 0;
+        for (int i = 0; i < input.size(); i++) {
+            ItemStack stack = input.getItem(i);
+            if (stack.isEmpty()) continue;
+            if (BlueprintRules.isValid(stack)) {
+                blueprints++;
+                blueprint = stack;
+            } else if (stack.is(STEEL_INGOTS)) {
+                steels++;
+            } else if (stack.is(ALUMINUM_INGOTS)) {
+                aluminums++;
+            } else if (stack.is(BLUE_DYES)) {
+                blueDyes++;
+            } else if (stack.is(PAPERS)) {
+                papers++;
+            } else {
+                return ItemStack.EMPTY;
+            }
+        }
+        return blueprints == 1 && steels == 2 && aluminums == 2 && papers == 3 && blueDyes == 1
+                ? blueprint : ItemStack.EMPTY;
     }
 
     @Override
-    public boolean matches(CraftingInput input, Level level) { return validLayout(input); }
+    public boolean matches(CraftingInput input, Level level) { return !findExpandableBlueprint(input).isEmpty(); }
 
     @Override
     public ItemStack assemble(CraftingInput input, HolderLookup.Provider registries) {
-        return validLayout(input) ? input.getItem(4).copyWithCount(2) : ItemStack.EMPTY;
+        ItemStack blueprint = findExpandableBlueprint(input);
+        return blueprint.isEmpty() ? ItemStack.EMPTY : blueprint.copyWithCount(2);
     }
 
     @Override

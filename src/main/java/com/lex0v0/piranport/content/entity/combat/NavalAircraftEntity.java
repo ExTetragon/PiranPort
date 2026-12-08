@@ -963,30 +963,57 @@ public final class NavalAircraftEntity extends Entity implements AbyssalProjecti
         steerAndMove(sl, owner.position(), steerGoal, spec.cruiseSpeedBlocksPerTick(), spec.maxOperatingRadius(), false);
 
         horizDist = Math.hypot(getX() - dropAnchor.x, getZ() - dropAnchor.z);
+        double releaseY = getY() - 0.45;
+        int estFallTicks = com.lex0v0.piranport.domain.combat.NavalSalvoAndArmorMath.estimateBombFallTicks(
+                releaseY, dropAnchor.y, AerialBombEntity.INITIAL_DROP_VY, AerialBombEntity.DEFAULT_GRAVITY);
+        double leadDist = com.lex0v0.piranport.domain.combat.NavalSalvoAndArmorMath.bombReleaseLeadDistance(
+                spec.cruiseSpeedBlocksPerTick() * 0.48, estFallTicks);
+        double releaseRadius = Math.max(5.5, Math.min(14.0, leadDist + 1.5));
+        Vec3 curVel = getDeltaMovement();
+        double velHoriz = Math.hypot(curVel.x, curVel.z);
+        boolean headingInbound = horizDist <= 5.5 || (velHoriz > 1.0E-4
+                && ((dropAnchor.x - getX()) * curVel.x + (dropAnchor.z - getZ()) * curVel.z) / (horizDist * velHoriz) > 0.35);
         boolean altitudeReady = Math.abs(getY() - cruiseY) <= 2.4 && tickCount >= 8;
-        if (setupEntryCompleted && horizDist <= 5.5 && (altitudeReady || approachTicks >= 45)) {
+        if (setupEntryCompleted && horizDist <= releaseRadius && headingInbound && (altitudeReady || approachTicks >= 45)) {
             int dropCount = AircraftBallisticsMath.actualDropCount(role(), remainingAmmo, battleHp, maxBattleHp);
             if (dropCount > 0) {
                 remainingAmmo = Math.max(0, remainingAmmo - dropCount);
                 entityData.set(DATA_AMMO_COUNT, remainingAmmo);
                 double scatterBase = 0.8 * dispersionMultiplier;
+                double maxBombHorizSpeed = Math.max(0.85, spec.cruiseSpeedBlocksPerTick());
                 for (int i = 0; i < dropCount; i++) {
                     double ox = (random.nextDouble() * 2.0 - 1.0) * scatterBase;
                     double oz = (random.nextDouble() * 2.0 - 1.0) * scatterBase;
-                    Vec3 impact = resolveBombGroundImpact(sl, dropAnchor.add(ox, 0.0, oz), Math.max(getY(), cruiseY));
-                    NavalCombatDamage.applyAircraftBombSplash(sl, this, owner, impact,
-                            spec.splashRadius(), spec.primaryBaseDamage(), targetUuid, false);
-                    NavalCombatDamage.triggerOptionalTerrainExplosion(sl, this, owner, impact,
-                            spec.splashRadius(), NavalCombatDamage.isWaterAt(sl, impact));
-                    sl.sendParticles(ParticleTypes.EXPLOSION, impact.x, impact.y + 0.2, impact.z, 1, 0.15, 0.1, 0.15, 0.0);
+                    Vec3 predicted = resolveBombGroundImpact(sl, dropAnchor.add(ox, 0.0, oz), Math.max(getY(), cruiseY));
+                    boolean overWater = NavalCombatDamage.isWaterAt(sl, predicted);
+                    Vec3 releasePos = position().add((i - (dropCount - 1) * 0.5) * 0.35, -0.45, 0.0);
+                    Vec3 bombVel = computeBombReleaseVelocity(releasePos, predicted, maxBombHorizSpeed);
+                    AerialBombEntity bomb = AerialBombEntity.createPlayer(
+                            sl, owner, releasePos, bombVel,
+                            spec.primaryBaseDamage(), spec.splashRadius(), targetUuid, predicted, overWater);
+                    sl.addFreshEntity(bomb);
                 }
-                sl.playSound(null, dropAnchor.x, dropAnchor.y, dropAnchor.z,
-                        SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.9F, 1.15F);
+                sl.playSound(null, getX(), getY(), getZ(),
+                        com.lex0v0.piranport.registry.ModSounds.BOMB_DIVE.get(), SoundSource.PLAYERS, 0.88F, 1.0F);
                 firstStrikePassCompleted = true;
             }
             attackDropExecuted = true;
             startBreakaway(11, (sourceSlot & 1) == 0 ? 18.0F : -18.0F, cruiseY + 2.5);
         }
+    }
+
+    private static Vec3 computeBombReleaseVelocity(Vec3 releasePos, Vec3 predictedImpact, double maxHorizSpeed) {
+        int fallTicks = Math.max(1, com.lex0v0.piranport.domain.combat.NavalSalvoAndArmorMath.estimateBombFallTicks(
+                releasePos.y, predictedImpact.y, AerialBombEntity.INITIAL_DROP_VY, AerialBombEntity.DEFAULT_GRAVITY));
+        double vx = (predictedImpact.x - releasePos.x) / fallTicks;
+        double vz = (predictedImpact.z - releasePos.z) / fallTicks;
+        double h = Math.hypot(vx, vz);
+        if (h > maxHorizSpeed && h > 1.0E-6) {
+            double s = maxHorizSpeed / h;
+            vx *= s;
+            vz *= s;
+        }
+        return new Vec3(vx, AerialBombEntity.INITIAL_DROP_VY, vz);
     }
 
     private void tickPlayerTorpedoBomber(ServerLevel sl, ServerPlayer owner, AircraftCombatSpec spec) {
@@ -1067,7 +1094,8 @@ public final class NavalAircraftEntity extends Entity implements AbyssalProjecti
                             torpSpec, spec.primaryBaseDamage(), targetUuid);
                     sl.addFreshEntity(torpedo);
                 }
-                sl.playSound(null, getX(), getY(), getZ(), SoundEvents.BOAT_PADDLE_WATER, SoundSource.PLAYERS, 0.9F, 0.9F);
+                sl.playSound(null, getX(), getY(), getZ(),
+                        com.lex0v0.piranport.registry.ModSounds.TORPEDO_LAUNCH.get(), SoundSource.PLAYERS, 0.88F, 1.05F);
                 firstStrikePassCompleted = true;
             }
             attackDropExecuted = true;
@@ -1278,7 +1306,8 @@ public final class NavalAircraftEntity extends Entity implements AbyssalProjecti
                                 95, 1.0, ffSpec, allowTerrainDestruction);
                         sl.addFreshEntity(torp);
                     }
-                    sl.playSound(null, getX(), getY(), getZ(), SoundEvents.GENERIC_SPLASH, SoundSource.HOSTILE, 0.9F, 0.8F);
+                    sl.playSound(null, getX(), getY(), getZ(),
+                            com.lex0v0.piranport.registry.ModSounds.TORPEDO_LAUNCH.get(), SoundSource.HOSTILE, 0.9F, 0.95F);
                     attackDropExecuted = true;
                 }
                 startBreakaway(10, 22.0F, gy + 4.5);
@@ -1286,28 +1315,41 @@ public final class NavalAircraftEntity extends Entity implements AbyssalProjecti
             return;
         }
 
-        // 深海轰炸机：飞向目标投放深海航空炸弹（对称遵循配置地形破坏与四级友伤），随后越顶脱离返航。
+        // 深海轰炸机：按提前量抛投物理航空炸弹（对称遵循配置地形破坏与四级友伤），随后越顶脱离返航。
         double gy = resolveSafeCruiseY(sl, targetCenter.x, targetCenter.z, targetCenter.y, 10.0);
         setFlightState(AircraftFlightState.APPROACH);
         steerAndMove(sl, carrier.position(), new Vec3(targetCenter.x, gy, targetCenter.z),
                 abyssalSpeed, 112.0, false);
-        if (tickCount >= 8 && Math.hypot(getX() - targetCenter.x, getZ() - targetCenter.z) <= 5.5) {
+        double abHorizDist = Math.hypot(getX() - targetCenter.x, getZ() - targetCenter.z);
+        int abFallTicks = com.lex0v0.piranport.domain.combat.NavalSalvoAndArmorMath.estimateBombFallTicks(
+                getY() - 0.45, targetCenter.y, AerialBombEntity.INITIAL_DROP_VY, AerialBombEntity.DEFAULT_GRAVITY);
+        double abLead = com.lex0v0.piranport.domain.combat.NavalSalvoAndArmorMath.bombReleaseLeadDistance(
+                abyssalSpeed * 0.48, abFallTicks);
+        double abReleaseRadius = Math.max(5.5, Math.min(14.0, abLead + 1.5));
+        Vec3 abVel = getDeltaMovement();
+        double abVelH = Math.hypot(abVel.x, abVel.z);
+        boolean abInbound = abHorizDist <= 5.5 || (abVelH > 1.0E-4
+                && ((targetCenter.x - getX()) * abVel.x + (targetCenter.z - getZ()) * abVel.z) / (abHorizDist * abVelH) > 0.35);
+        if (tickCount >= 8 && abHorizDist <= abReleaseRadius && abInbound) {
             if (!attackDropExecuted) {
                 int bombCount = Math.max(1, abyssalPayloadCount);
+                AbyssalFriendlyFireSpec ffSpec = new AbyssalFriendlyFireSpec(friendlyFireMode, friendlyFireDamageMultiplier);
+                double maxBombHorizSpeed = Math.max(0.85, abyssalSpeed);
                 for (int i = 0; i < bombCount; i++) {
                     double ox = (random.nextDouble() * 2.0 - 1.0) * 1.1;
                     double oz = (random.nextDouble() * 2.0 - 1.0) * 1.1;
-                    Vec3 impact = resolveBombGroundImpact(sl, targetCenter.add(ox, 0.0, oz), Math.max(getY(), gy));
-                    NavalCombatDamage.applyAircraftBombSplash(sl, this, carrier, impact,
-                            Math.max(1.0F, abyssalSplashRadius), Math.max(1.0F, abyssalDamage), null, true);
-                    if (allowTerrainDestruction) {
-                        NavalCombatDamage.triggerOptionalTerrainExplosion(sl, this, carrier, impact,
-                                Math.max(1.0F, abyssalSplashRadius), NavalCombatDamage.isWaterAt(sl, impact));
-                    }
-                    sl.sendParticles(ParticleTypes.EXPLOSION, impact.x, impact.y + 0.2, impact.z, 1, 0.15, 0.1, 0.15, 0.0);
+                    Vec3 predicted = resolveBombGroundImpact(sl, targetCenter.add(ox, 0.0, oz), Math.max(getY(), gy));
+                    boolean overWater = NavalCombatDamage.isWaterAt(sl, predicted);
+                    Vec3 releasePos = position().add((i - (bombCount - 1) * 0.5) * 0.35, -0.45, 0.0);
+                    Vec3 bombVel = computeBombReleaseVelocity(releasePos, predicted, maxBombHorizSpeed);
+                    AerialBombEntity bomb = AerialBombEntity.createHostile(
+                            sl, carrier, releasePos, bombVel,
+                            Math.max(1.0F, abyssalDamage), Math.max(1.0F, abyssalSplashRadius),
+                            ffSpec, allowTerrainDestruction, predicted, overWater);
+                    sl.addFreshEntity(bomb);
                 }
-                sl.playSound(null, targetCenter.x, targetCenter.y, targetCenter.z,
-                        SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 0.85F, 1.1F);
+                sl.playSound(null, getX(), getY(), getZ(),
+                        com.lex0v0.piranport.registry.ModSounds.BOMB_DIVE.get(), SoundSource.HOSTILE, 0.90F, 0.95F);
                 attackDropExecuted = true;
             }
             startBreakaway(10, 20.0F, gy + 2.5);

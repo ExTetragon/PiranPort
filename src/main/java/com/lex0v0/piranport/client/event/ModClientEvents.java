@@ -128,6 +128,8 @@ public final class ModClientEvents {
                 com.lex0v0.piranport.client.render.blockentity.DecisiveCommandBeaconBlockEntityRenderer::new);
         event.registerEntityRenderer(ModEntityTypes.NAVAL_SHELL.get(), NavalShellRenderer::new);
         event.registerEntityRenderer(ModEntityTypes.DEPTH_CHARGE.get(), DepthChargeRenderer::new);
+        event.registerEntityRenderer(ModEntityTypes.AERIAL_BOMB.get(),
+                com.lex0v0.piranport.client.render.combat.AerialBombRenderer::new);
         event.registerEntityRenderer(ModEntityTypes.NAVAL_TORPEDO.get(), NavalTorpedoRenderer::new);
         event.registerEntityRenderer(ModEntityTypes.NAVAL_MISSILE.get(), NavalMissileRenderer::new);
         event.registerEntityRenderer(ModEntityTypes.NAVAL_TARGET_DUMMY.get(), c -> AbyssalShipEntityRenderer.of(c, AbyssalShipEntityRenderer.Preset.TARGET_DUMMY));
@@ -317,6 +319,8 @@ public final class ModClientEvents {
         if (!CombatHudProjection.shouldPlayHitSound(feedback.hitKind(), now)) return;
         if (feedback.hitKind() == com.lex0v0.piranport.network.payload.RiggingHitFeedbackPayload.HIT_KILL) {
             mc.player.playSound(SoundEvents.ARROW_HIT_PLAYER, 0.55F, 1.45F);
+        } else if (feedback.hitKind() == com.lex0v0.piranport.network.payload.RiggingHitFeedbackPayload.HIT_OVERPENETRATION) {
+            mc.player.playSound(com.lex0v0.piranport.registry.ModSounds.SHELL_RICOCHET.get(), 0.48F, 1.18F);
         } else if (feedback.hitKind() == com.lex0v0.piranport.network.payload.RiggingHitFeedbackPayload.HIT_AP_PENETRATION) {
             mc.player.playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 0.38F, 1.85F);
         } else {

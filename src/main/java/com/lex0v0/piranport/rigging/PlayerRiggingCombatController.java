@@ -20,6 +20,7 @@ import com.lex0v0.piranport.domain.combat.CombatWeaponChannel;
 import com.lex0v0.piranport.domain.combat.FireMode;
 import com.lex0v0.piranport.domain.combat.LockSensorProfile;
 import com.lex0v0.piranport.domain.combat.MissileBallisticsMath;
+import com.lex0v0.piranport.domain.combat.NavalSalvoAndArmorMath;
 import com.lex0v0.piranport.domain.combat.ShellType;
 import com.lex0v0.piranport.domain.combat.TorpedoBallisticsMath;
 import com.lex0v0.piranport.domain.combat.TorpedoType;
@@ -36,6 +37,7 @@ import com.lex0v0.piranport.domain.ship.ShipType;
 import com.lex0v0.piranport.network.PlayerRiggingNetworking;
 import com.lex0v0.piranport.registry.ModAttachments;
 import com.lex0v0.piranport.registry.ModItems;
+import com.lex0v0.piranport.registry.ModSounds;
 import com.lex0v0.piranport.rigging.npc.EngineeringAttributeApplier;
 import com.lex0v0.piranport.util.ModLog;
 import java.util.ArrayList;
@@ -361,14 +363,13 @@ public final class PlayerRiggingCombatController {
                 data.setWeaponAwaitingAmmoReload(i, true);
                 continue;
             }
-            long finalEnd = Math.max(now, warmupEnd) + computedReload;
-            int finalDur = computedReload;
-            if (data.weaponReloadEndTick(i) > finalEnd) {
-                finalEnd = data.weaponReloadEndTick(i);
-                finalDur = Math.max(finalDur, data.weaponReloadDurationTicks(i));
-            }
+            // 0.5.2-B：切弹改为 40% 基准装填快速退膛换弹；原本更长剩余冷却保留不加速；空膛待补弹（awaitingAmmoReload）保持 100%。
+            var plan = NavalSalvoAndArmorMath.computeAmmoSwitchReload(
+                    now, warmupEnd,
+                    data.weaponReloadEndTick(i), data.weaponReloadDurationTicks(i),
+                    computedReload, data.isWeaponAwaitingAmmoReload(i));
             data.setWeaponAwaitingAmmoReload(i, false);
-            data.setWeaponReload(i, finalEnd, finalDur);
+            data.setWeaponReload(i, plan.endTick(), plan.durationTicks());
         }
     }
 
@@ -526,8 +527,8 @@ public final class PlayerRiggingCombatController {
             lock.clear();
         } else {
             lock.lockTarget(bestCand.entity(), bestCand.source());
-            player.level().playSound(null, player.blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP,
-                    SoundSource.PLAYERS, 0.35F, 1.55F);
+            player.level().playSound(null, player.blockPosition(), ModSounds.FCS_LOCK_READY.get(),
+                    SoundSource.PLAYERS, 0.55F, 1.0F);
         }
         commitAndSync(player, data);
         SensorContactTracker.syncImmediateOnLockChange(player, data, PlayerRiggingRules.overworldGameTime(player));
@@ -822,6 +823,7 @@ public final class PlayerRiggingCombatController {
         float sigmaDeg = spec.freeSigmaDeg() * dispersionPenalty;
         boolean usedFcsLock = false, fcsTargetUnderwater = false;
         Vec3 crossingTargetPos = fallbackAimPoint;
+        @Nullable Vec3 convergeAimPoint = fallbackAimPoint;
         double depthChargeFuseY = Double.NaN;
 
         if (spec.isMainGun()) {
@@ -852,6 +854,7 @@ public final class PlayerRiggingCombatController {
                 usedFcsLock = true;
                 fcsTargetUnderwater = locked.target().isUnderWater();
                 crossingTargetPos = locked.center();
+                convergeAimPoint = solved.aimPoint();
             } else if (fallbackAimPoint != null) {
                 Vec3 toPoint = fallbackAimPoint.subtract(muzzlePos);
                 if (toPoint.lengthSqr() > 0.25) {
@@ -894,22 +897,59 @@ public final class PlayerRiggingCombatController {
             }
         }
 
-        Vec3 finalDir = BallisticFcsSolver.applyAngularDispersion(aimDirection, sigmaDeg, DISPERSION_RANDOM);
         ServerLevel level = player.serverLevel();
-        Entity projectile;
         if (spec.isDepthCharge()) {
-            projectile = DepthChargeEntity.create(level, player, muzzlePos, finalDir, spec, depthChargeFuseY);
+            Vec3 finalDir = BallisticFcsSolver.applyAngularDispersion(aimDirection, sigmaDeg, DISPERSION_RANDOM);
+            DepthChargeEntity charge = DepthChargeEntity.create(level, player, muzzlePos, finalDir, spec, depthChargeFuseY);
+            if (!level.addFreshEntity(charge)) return ShotOutcome.SKIPPED;
         } else {
-            NavalShellEntity shell = NavalShellEntity.create(level, player, muzzlePos, finalDir, spec, shellType);
-            if (spec.isMainGun() && CoreTacticRuntime.isCrossingTheTTriggered(player, data, crossingTargetPos)) {
-                shell.applyCrossingTheTBonus();
+            // 0.5.2-A 方案 A：多联主炮真物理交汇齐射 + 双层紧散布 + 整座参考伤害护甲保底 + HE 仅中心/首弹破块。
+            int barrels = Math.max(1, spec.barrels());
+            boolean crossingBonus = spec.isMainGun() && CoreTacticRuntime.isCrossingTheTTriggered(player, data, crossingTargetPos);
+            if (barrels == 1) {
+                Vec3 finalDir = BallisticFcsSolver.applyAngularDispersion(aimDirection, sigmaDeg, DISPERSION_RANDOM);
+                NavalShellEntity shell = NavalShellEntity.create(level, player, muzzlePos, finalDir, spec, shellType);
+                if (crossingBonus) shell.applyCrossingTheTBonus();
+                if (!level.addFreshEntity(shell)) return ShotOutcome.SKIPPED;
+            } else {
+                float turretSigma = sigmaDeg * NavalSalvoAndArmorMath.MULTI_BARREL_TURRET_SIGMA_MULT;
+                Vec3 turretDir = BallisticFcsSolver.applyAngularDispersion(aimDirection, turretSigma, DISPERSION_RANDOM);
+                Vec3 horizRight = new Vec3(-turretDir.z, 0.0, turretDir.x);
+                Vec3 rightAxis = horizRight.lengthSqr() > 1.0E-6 ? horizRight.normalize() : new Vec3(1.0, 0.0, 0.0);
+                double convDist = convergeAimPoint != null
+                        ? Math.clamp(muzzlePos.distanceTo(convergeAimPoint), 6.0, 200.0)
+                        : Math.max(16.0, spec.effectiveRange() * 0.65);
+                Vec3 convPoint = muzzlePos.add(turretDir.scale(convDist));
+                float perBarrelDmg = NavalSalvoAndArmorMath.perBarrelBaseDamage(spec.baseDamage(), barrels);
+                float turretRefDmg = spec.baseDamage();
+                int primaryTerrainIdx = NavalSalvoAndArmorMath.primaryTerrainShellIndex(barrels);
+                List<NavalShellEntity> spawnedShells = new ArrayList<>(barrels);
+                for (int i = 0; i < barrels; i++) {
+                    double latOff = NavalSalvoAndArmorMath.barrelLateralOffset(i, barrels);
+                    Vec3 candidateMuzzle = muzzlePos.add(rightAxis.scale(latOff));
+                    Vec3 barrelMuzzle = (NavalCombatDamage.isChunkLoaded(level, candidateMuzzle.x, candidateMuzzle.z)
+                            && NavalCombatDamage.hasClearBlockLine(level, player, muzzlePos, candidateMuzzle))
+                            ? candidateMuzzle : muzzlePos;
+                    Vec3 toConv = convPoint.subtract(barrelMuzzle);
+                    Vec3 baseBarrelDir = toConv.lengthSqr() > 1.0E-6 ? toConv.normalize() : turretDir;
+                    Vec3 barrelDir = BallisticFcsSolver.applyAngularDispersion(
+                            baseBarrelDir, NavalSalvoAndArmorMath.MULTI_BARREL_INNER_SIGMA_DEG, DISPERSION_RANDOM);
+                    boolean allowTerrain = (shellType != ShellType.HE) || (i == primaryTerrainIdx);
+                    NavalShellEntity shell = NavalShellEntity.createSalvoBarrel(
+                            level, player, barrelMuzzle, barrelDir, spec, shellType,
+                            perBarrelDmg, turretRefDmg, allowTerrain);
+                    if (crossingBonus) shell.applyCrossingTheTBonus();
+                    if (!level.addFreshEntity(shell)) {
+                        spawnedShells.forEach(Entity::discard);
+                        return ShotOutcome.SKIPPED;
+                    }
+                    spawnedShells.add(shell);
+                }
             }
-            projectile = shell;
         }
-        if (!level.addFreshEntity(projectile)) return ShotOutcome.SKIPPED;
 
         consumeAmmoWearAndStartReload(player, data, core, weaponInv, slot, spec, requiredAmmo, fitReport, now, creative);
-        playFireSound(level, muzzlePos, spec);
+        playFireSound(level, muzzlePos, spec, shellType);
         finishShotBroadcast(player, slot, spec, requiredAmmo, muzzlePos, spec.isDepthCharge(), creative);
         return firedOutcome(usedFcsLock, fcsTargetUnderwater);
     }
@@ -985,8 +1025,8 @@ public final class PlayerRiggingCombatController {
             level.sendParticles(ParticleTypes.BUBBLE_COLUMN_UP, muzzlePos.x, muzzlePos.y, muzzlePos.z, 18, 0.45, 0.35, 0.45, 0.08);
         }
         level.playSound(null, muzzlePos.x, muzzlePos.y, muzzlePos.z,
-                launchedUnderwater ? SoundEvents.BUBBLE_COLUMN_WHIRLPOOL_INSIDE : SoundEvents.DISPENSER_LAUNCH,
-                SoundSource.PLAYERS, 0.95F, 0.85F);
+                ModSounds.TORPEDO_LAUNCH.get(),
+                SoundSource.PLAYERS, 0.95F, launchedUnderwater ? 0.86F : 1.0F);
         finishShotBroadcast(player, slot, spec, requiredAmmo, muzzlePos, true, creative);
         return firedOutcome(usedFcsLock, fcsTargetUnderwater);
     }
@@ -1168,7 +1208,7 @@ public final class PlayerRiggingCombatController {
             dirty = true;
             if (prevMaws == null || prevMaws.missileEntityId() != bestMawsMissile.getId()) immediateSync = true;
             if (data.tryConsumeMawsAlertCooldown(bestMawsMissile.getUUID(), now, MAWS_ALERT_SOUND_COOLDOWN_TICKS)) {
-                player.playNotifySound(SoundEvents.NOTE_BLOCK_BIT.value(), SoundSource.PLAYERS, 0.8F, 1.85F);
+                player.playNotifySound(ModSounds.MAWS_ALERT.get(), SoundSource.PLAYERS, 0.78F, 1.0F);
             }
         } else if (prevMaws != null) {
             data.setMawsThreat(null);
@@ -1360,23 +1400,27 @@ public final class PlayerRiggingCombatController {
             data.setSecondaryReload(ready.slot(), now + effectiveSecReload, effectiveSecReload);
             level.sendParticles(ParticleTypes.FLAME, origin.x, origin.y, origin.z, 3, 0.08, 0.08, 0.08, 0.03);
             level.sendParticles(ParticleTypes.SMOKE, origin.x, origin.y, origin.z, 2, 0.08, 0.08, 0.08, 0.02);
-            level.playSound(null, origin.x, origin.y, origin.z, SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.PLAYERS, 0.6F, 1.5F);
+            level.playSound(null, origin.x, origin.y, origin.z, ModSounds.AA_FIRE.get(), SoundSource.PLAYERS, 0.72F, 1.05F);
             firedAny = true;
         }
         return firedAny;
     }
 
-    private static void playFireSound(ServerLevel level, Vec3 pos, WeaponCombatSpec spec) {
+    private static void playFireSound(ServerLevel level, Vec3 pos, WeaponCombatSpec spec, @Nullable ShellType shellType) {
         SoundEvent sound;
         float volume, pitch;
         if (spec.isDepthCharge()) {
             sound = SoundEvents.DISPENSER_LAUNCH; volume = 0.9F; pitch = 0.75F;
         } else if (spec.gravity() <= 1.0E-5F) {
-            sound = SoundEvents.FIREWORK_ROCKET_BLAST; volume = 0.9F; pitch = 1.6F;
+            sound = ModSounds.COILGUN_FIRE.get(); volume = 0.95F; pitch = 1.0F;
         } else if (spec.barrels() >= 3 && spec.baseDamage() >= 28.0F) {
-            sound = SoundEvents.GENERIC_EXPLODE.value(); volume = 1.35F; pitch = 0.72F;
+            sound = ModSounds.GUN_FIRE_HEAVY.get(); volume = 1.35F; pitch = 0.98F;
+        } else if (shellType == ShellType.AA) {
+            sound = ModSounds.AA_FIRE.get(); volume = 0.95F; pitch = 0.96F;
+        } else if (spec.baseDamage() >= 15.0F) {
+            sound = ModSounds.GUN_FIRE_MEDIUM.get(); volume = 1.08F; pitch = 1.0F;
         } else {
-            sound = SoundEvents.GENERIC_EXPLODE.value(); volume = 1.0F; pitch = 1.05F;
+            sound = ModSounds.GUN_FIRE_LIGHT.get(); volume = 0.95F; pitch = 1.0F;
         }
         level.playSound(null, pos.x, pos.y, pos.z, sound, SoundSource.PLAYERS, volume, pitch);
     }

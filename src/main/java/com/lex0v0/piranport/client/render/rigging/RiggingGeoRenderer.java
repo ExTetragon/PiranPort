@@ -168,6 +168,38 @@ public final class RiggingGeoRenderer extends SimpleGeoModel.OriginRenderer<Rigg
                     break;
                 }
             }
+            // 0.5.2-A：盘活 muzzleFlashTicks，在多联炮口锚点同 tick 多瓣齐亮（不做错峰闪断与震屏）。
+            if (!pass.state.guiPreview()) {
+                int flashTicks = pass.animState.muzzleFlashTicks(pending.slotIndex);
+                if (flashTicks > 0) {
+                    renderMuzzleFlashLobes(pending.equipmentModelId, weaponPose, bufferSource,
+                            flashTicks, pass.partialTick, opts.alpha());
+                }
+            }
+        }
+    }
+
+    private static void renderMuzzleFlashLobes(ResourceLocation equipmentModelId, PoseStack weaponPose,
+                                               MultiBufferSource bufferSource, int flashTicks,
+                                               float partialTick, float layerAlpha) {
+        var specOpt = com.lex0v0.piranport.domain.combat.WeaponCombatCatalog.find(equipmentModelId);
+        if (specOpt.isEmpty()) return;
+        var spec = specOpt.get();
+        if (!spec.isMainGun() && !spec.isSecondary()) return;
+        float progress = Math.clamp((flashTicks - partialTick * 0.65F) / RiggingAnimationState.MAX_MUZZLE_FLASH_TICKS, 0.0F, 1.0F);
+        if (progress <= 0.05F) return;
+        int alpha = Math.clamp(Math.round(progress * layerAlpha * 235.0F), 0, 255);
+        int rgb = spec.gravity() <= 1.0E-5F ? 0x9BE8FF : 0xFFE39E;
+        int argb = (alpha << 24) | rgb;
+        int barrels = Math.clamp(spec.barrels(), 1, 4);
+        float radius = (spec.baseDamage() >= 28.0F ? 0.16F : 0.12F) * (0.65F + 0.55F * progress);
+        var vc = bufferSource.getBuffer(RenderType.entityTranslucent(
+                com.lex0v0.piranport.client.render.combat.ProjectileModelSupport.MUZZLE_FLASH_TEX));
+        PoseStack.Pose pose = weaponPose.last();
+        for (int i = 0; i < barrels; i++) {
+            float xOff = (float) com.lex0v0.piranport.domain.combat.NavalSalvoAndArmorMath.barrelLateralOffset(i, barrels);
+            com.lex0v0.piranport.client.render.combat.ProjectileModelSupport.drawMuzzleStar(
+                    pose, vc, xOff, 0.02F, -0.42F, radius, argb, net.minecraft.client.renderer.LightTexture.FULL_BRIGHT);
         }
     }
 

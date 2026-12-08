@@ -13,6 +13,7 @@ import com.lex0v0.piranport.content.entity.abyssal.AbyssalSubmarineEntity;
 import com.lex0v0.piranport.content.entity.abyssal.AbyssalSupplyShipEntity;
 import com.lex0v0.piranport.content.entity.abyssal.AerialTargetDummyEntity;
 import com.lex0v0.piranport.content.entity.abyssal.NavalTargetDummyEntity;
+import com.lex0v0.piranport.content.entity.combat.AerialBombEntity;
 import com.lex0v0.piranport.content.entity.combat.NavalAircraftEntity;
 import com.lex0v0.piranport.content.entity.combat.DepthChargeEntity;
 import com.lex0v0.piranport.content.entity.combat.NavalMissileEntity;
@@ -45,6 +46,14 @@ public final class ModEntityTypes {
                     .clientTrackingRange(8)
                     .updateInterval(1)
                     .build("piranport:depth_charge"));
+
+    public static final DeferredHolder<EntityType<?>, EntityType<AerialBombEntity>> AERIAL_BOMB = ENTITIES.register(
+            "aerial_bomb",
+            () -> EntityType.Builder.<AerialBombEntity>of(AerialBombEntity::new, MobCategory.MISC)
+                    .sized(0.38F, 0.38F)
+                    .clientTrackingRange(10)
+                    .updateInterval(1)
+                    .build("piranport:aerial_bomb"));
 
     public static final DeferredHolder<EntityType<?>, EntityType<NavalTorpedoEntity>> NAVAL_TORPEDO = ENTITIES.register(
             "naval_torpedo",

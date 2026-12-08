@@ -5,7 +5,7 @@ public final class CampaignRewardMath {
     public static final int VISUAL_ARENA_RADIUS = 72;
     public static final int LEASH_DISENGAGE_RADIUS = 128;
     public static final int ENEMY_RETURN_RADIUS = 96;
-    public static final int DISENGAGE_GRACE_TICKS = 400;
+    public static final long INACTIVITY_EXPIRY_TICKS = 48_000L;
     public static final int RETREAT_DEBOUNCE_TICKS = 300;
     public static final long REWARD_TTL_TICKS = 48_000L;
     public static final int DEFAULT_COOLDOWN_SECONDS = 600;

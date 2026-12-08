@@ -86,6 +86,21 @@ public final class RiggingCoreRules {
         }
     }
 
+    public static RiggingRuntimeState runtimeState(ItemStack stack) {
+        return isCore(stack)
+                ? stack.getOrDefault(ModDataComponents.RIGGING_RUNTIME_STATE, RiggingRuntimeState.DEFAULT)
+                : RiggingRuntimeState.DEFAULT;
+    }
+
+    public static void setRuntimeState(ItemStack stack, @Nullable RiggingRuntimeState state) {
+        if (!isCore(stack)) return;
+        if (state == null || state.isDefault()) {
+            stack.remove(ModDataComponents.RIGGING_RUNTIME_STATE);
+        } else {
+            stack.set(ModDataComponents.RIGGING_RUNTIME_STATE, state);
+        }
+    }
+
     // 返回当前实际生效的战术 ID 列表：遵守熟练度槽位上限，并在热重载移除目录条目时安全休眠而不删档。
     public static List<ResourceLocation> activeEquippedTactics(ItemStack stack) {
         if (!isCore(stack) || status(stack) != IdentityStatus.VALID) return List.of();

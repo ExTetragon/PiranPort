@@ -1005,6 +1005,7 @@ public final class RiggingHudOverlay {
         int a = Math.clamp(Math.round(alpha * 255.0F), 0, 255) << 24;
         int rgb = kind == RiggingHitFeedbackPayload.HIT_KILL ? 0xff3b3b
                 : kind == RiggingHitFeedbackPayload.HIT_AP_PENETRATION ? 0xffd04a
+                : kind == RiggingHitFeedbackPayload.HIT_OVERPENETRATION ? 0x9eb8cc
                 : 0xffffff;
         int color = a | rgb;
         int cx = mc.getWindow().getGuiScaledWidth() / 2;

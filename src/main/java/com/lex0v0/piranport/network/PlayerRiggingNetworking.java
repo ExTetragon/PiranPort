@@ -42,6 +42,7 @@ public final class PlayerRiggingNetworking {
     private static final Set<UUID> PENDING_FUEL_HEARTBEAT = ConcurrentHashMap.newKeySet();
     private static final Set<UUID> SENT_INITIAL_SELF_SYNC = ConcurrentHashMap.newKeySet();
     private static final Map<UUID, Set<UUID>> TRACKERS = new ConcurrentHashMap<>();
+    private static final CombatPacketRateLimiter COMBAT_RATE_LIMITER = new CombatPacketRateLimiter();
 
     private PlayerRiggingNetworking() {}
 
@@ -93,76 +94,7 @@ public final class PlayerRiggingNetworking {
         registrar.playToServer(RiggingCombatActionPayload.TYPE, RiggingCombatActionPayload.STREAM_CODEC, (payload, context) ->
                 context.enqueueWork(() -> {
                     if (!(context.player() instanceof ServerPlayer serverPlayer)) return;
-                    byte act = payload.action();
-                    if (act >= RiggingCombatActionPayload.ACTION_SELECT_SLOT_BASE
-                            && act < RiggingCombatActionPayload.ACTION_SELECT_SLOT_BASE + 6) {
-                        PlayerRiggingCombatController.selectSlot(serverPlayer, act - RiggingCombatActionPayload.ACTION_SELECT_SLOT_BASE);
-                        return;
-                    }
-                    int expectedSlot = payload.expectedSlot();
-                    if (act >= RiggingCombatActionPayload.ACTION_SET_SHELL_BASE
-                            && act < RiggingCombatActionPayload.ACTION_SET_SHELL_BASE + 8) {
-                        PlayerRiggingCombatController.setShellType(serverPlayer, expectedSlot,
-                                com.lex0v0.piranport.domain.combat.ShellType.fromOrdinal(act - RiggingCombatActionPayload.ACTION_SET_SHELL_BASE));
-                        return;
-                    }
-                    if (act >= RiggingCombatActionPayload.ACTION_SET_TORPEDO_BASE
-                            && act < RiggingCombatActionPayload.ACTION_SET_TORPEDO_BASE + 8) {
-                        PlayerRiggingCombatController.setTorpedoType(serverPlayer, expectedSlot,
-                                com.lex0v0.piranport.domain.combat.TorpedoType.fromOrdinal(act - RiggingCombatActionPayload.ACTION_SET_TORPEDO_BASE));
-                        return;
-                    }
-                    if (act >= RiggingCombatActionPayload.ACTION_SET_FIRE_MODE_BASE
-                            && act < RiggingCombatActionPayload.ACTION_SET_FIRE_MODE_BASE + 8) {
-                        PlayerRiggingCombatController.setFireMode(serverPlayer, expectedSlot,
-                                com.lex0v0.piranport.domain.combat.FireMode.fromOrdinal(act - RiggingCombatActionPayload.ACTION_SET_FIRE_MODE_BASE));
-                        return;
-                    }
-                    if (act >= RiggingCombatActionPayload.ACTION_SET_FIGHTER_MODE_BASE
-                            && act < RiggingCombatActionPayload.ACTION_SET_FIGHTER_MODE_BASE + 8) {
-                        PlayerRiggingCombatController.setFighterTacticalMode(serverPlayer, expectedSlot,
-                                com.lex0v0.piranport.domain.combat.AircraftTacticalMode.fromOrdinal(act - RiggingCombatActionPayload.ACTION_SET_FIGHTER_MODE_BASE));
-                        return;
-                    }
-                    switch (act) {
-                        case RiggingCombatActionPayload.ACTION_FIRE -> {
-                            if (expectedSlot < 0) { syncSelfImmediate(serverPlayer); return; }
-                            PlayerRiggingCombatController.requestFire(serverPlayer, false, false, expectedSlot);
-                        }
-                        case RiggingCombatActionPayload.ACTION_FIRE_HOLD -> {
-                            if (expectedSlot < 0) { syncSelfImmediate(serverPlayer); return; }
-                            PlayerRiggingCombatController.requestFire(serverPlayer, true, false, expectedSlot);
-                        }
-                        case RiggingCombatActionPayload.ACTION_FIRE_FREE -> {
-                            if (expectedSlot < 0) { syncSelfImmediate(serverPlayer); return; }
-                            PlayerRiggingCombatController.requestFire(serverPlayer, false, true, expectedSlot);
-                        }
-                        case RiggingCombatActionPayload.ACTION_FIRE_FREE_HOLD -> {
-                            if (expectedSlot < 0) { syncSelfImmediate(serverPlayer); return; }
-                            PlayerRiggingCombatController.requestFire(serverPlayer, true, true, expectedSlot);
-                        }
-                        case RiggingCombatActionPayload.ACTION_STEP_SLOT_NEXT -> PlayerRiggingCombatController.stepSelectedSlot(serverPlayer, 1);
-                        case RiggingCombatActionPayload.ACTION_STEP_SLOT_PREV -> PlayerRiggingCombatController.stepSelectedSlot(serverPlayer, -1);
-                        case RiggingCombatActionPayload.ACTION_CYCLE_SHELL -> {
-                            if (expectedSlot < 0) { syncSelfImmediate(serverPlayer); return; }
-                            PlayerRiggingCombatController.cycleShellType(serverPlayer, expectedSlot);
-                        }
-                        case RiggingCombatActionPayload.ACTION_TOGGLE_FIRE_MODE -> {
-                            if (expectedSlot < 0) { syncSelfImmediate(serverPlayer); return; }
-                            PlayerRiggingCombatController.toggleFireMode(serverPlayer, expectedSlot);
-                        }
-                        case RiggingCombatActionPayload.ACTION_TOGGLE_LOCK -> PlayerRiggingCombatController.toggleLock(serverPlayer);
-                        case RiggingCombatActionPayload.ACTION_TOGGLE_SENTRY -> PlayerRiggingCombatController.toggleSentryAutoDefense(serverPlayer);
-                        case RiggingCombatActionPayload.ACTION_TOGGLE_FC_SECONDARY -> PlayerRiggingCombatController.toggleFireControlSecondary(serverPlayer);
-                        case RiggingCombatActionPayload.ACTION_TOGGLE_MISSILE_GUARD -> PlayerRiggingCombatController.toggleMissileAutoGuard(serverPlayer);
-                        case RiggingCombatActionPayload.ACTION_RECALL_AIRCRAFT ->
-                                com.lex0v0.piranport.rigging.PlayerRiggingAircraftController.recallAircraft(serverPlayer, false, expectedSlot);
-                        case RiggingCombatActionPayload.ACTION_RECALL_ALL_AIRCRAFT ->
-                                com.lex0v0.piranport.rigging.PlayerRiggingAircraftController.recallAircraft(serverPlayer, true, -1);
-                        case RiggingCombatActionPayload.ACTION_TOGGLE_WEAPONS_FREE ->
-                                PlayerRiggingCombatController.toggleWeaponsFreeMode(serverPlayer);
-                        default -> {}
-                    }
+                    handleCombatActionPayload(serverPlayer, payload);
                 }));
         registrar.playToServer(ToggleLandNavigationPayload.TYPE, ToggleLandNavigationPayload.STREAM_CODEC, (payload, context) ->
                 context.enqueueWork(() -> {
@@ -170,6 +102,96 @@ public final class PlayerRiggingNetworking {
                         CoreTacticRuntime.toggleLandNavigation(serverPlayer);
                     }
                 }));
+    }
+
+    // 0.5.2-A：战斗动作统一入口，先于一切分支与 syncSelfImmediate 执行分桶限频；超限静默丢弃。
+    public static boolean handleCombatActionPayload(ServerPlayer serverPlayer, RiggingCombatActionPayload payload) {
+        if (serverPlayer == null || payload == null) return false;
+        int serverTick = serverPlayer.server != null ? serverPlayer.server.getTickCount() : (int) serverPlayer.level().getGameTime();
+        byte act = payload.action();
+        if (!COMBAT_RATE_LIMITER.tryAcquireAction(serverPlayer.getUUID(), serverTick, act)) {
+            return false;
+        }
+        if (act >= RiggingCombatActionPayload.ACTION_SELECT_SLOT_BASE
+                && act < RiggingCombatActionPayload.ACTION_SELECT_SLOT_BASE + 6) {
+            PlayerRiggingCombatController.selectSlot(serverPlayer, act - RiggingCombatActionPayload.ACTION_SELECT_SLOT_BASE);
+            return true;
+        }
+        int expectedSlot = payload.expectedSlot();
+        if (act >= RiggingCombatActionPayload.ACTION_SET_SHELL_BASE
+                && act < RiggingCombatActionPayload.ACTION_SET_SHELL_BASE + 8) {
+            PlayerRiggingCombatController.setShellType(serverPlayer, expectedSlot,
+                    com.lex0v0.piranport.domain.combat.ShellType.fromOrdinal(act - RiggingCombatActionPayload.ACTION_SET_SHELL_BASE));
+            return true;
+        }
+        if (act >= RiggingCombatActionPayload.ACTION_SET_TORPEDO_BASE
+                && act < RiggingCombatActionPayload.ACTION_SET_TORPEDO_BASE + 8) {
+            PlayerRiggingCombatController.setTorpedoType(serverPlayer, expectedSlot,
+                    com.lex0v0.piranport.domain.combat.TorpedoType.fromOrdinal(act - RiggingCombatActionPayload.ACTION_SET_TORPEDO_BASE));
+            return true;
+        }
+        if (act >= RiggingCombatActionPayload.ACTION_SET_FIRE_MODE_BASE
+                && act < RiggingCombatActionPayload.ACTION_SET_FIRE_MODE_BASE + 8) {
+            PlayerRiggingCombatController.setFireMode(serverPlayer, expectedSlot,
+                    com.lex0v0.piranport.domain.combat.FireMode.fromOrdinal(act - RiggingCombatActionPayload.ACTION_SET_FIRE_MODE_BASE));
+            return true;
+        }
+        if (act >= RiggingCombatActionPayload.ACTION_SET_FIGHTER_MODE_BASE
+                && act < RiggingCombatActionPayload.ACTION_SET_FIGHTER_MODE_BASE + 8) {
+            PlayerRiggingCombatController.setFighterTacticalMode(serverPlayer, expectedSlot,
+                    com.lex0v0.piranport.domain.combat.AircraftTacticalMode.fromOrdinal(act - RiggingCombatActionPayload.ACTION_SET_FIGHTER_MODE_BASE));
+            return true;
+        }
+        switch (act) {
+            case RiggingCombatActionPayload.ACTION_FIRE -> {
+                if (expectedSlot < 0) { syncInvalidSlotCoalesced(serverPlayer, serverTick); return true; }
+                PlayerRiggingCombatController.requestFire(serverPlayer, false, false, expectedSlot);
+            }
+            case RiggingCombatActionPayload.ACTION_FIRE_HOLD -> {
+                if (expectedSlot < 0) { syncInvalidSlotCoalesced(serverPlayer, serverTick); return true; }
+                PlayerRiggingCombatController.requestFire(serverPlayer, true, false, expectedSlot);
+            }
+            case RiggingCombatActionPayload.ACTION_FIRE_FREE -> {
+                if (expectedSlot < 0) { syncInvalidSlotCoalesced(serverPlayer, serverTick); return true; }
+                PlayerRiggingCombatController.requestFire(serverPlayer, false, true, expectedSlot);
+            }
+            case RiggingCombatActionPayload.ACTION_FIRE_FREE_HOLD -> {
+                if (expectedSlot < 0) { syncInvalidSlotCoalesced(serverPlayer, serverTick); return true; }
+                PlayerRiggingCombatController.requestFire(serverPlayer, true, true, expectedSlot);
+            }
+            case RiggingCombatActionPayload.ACTION_STEP_SLOT_NEXT -> PlayerRiggingCombatController.stepSelectedSlot(serverPlayer, 1);
+            case RiggingCombatActionPayload.ACTION_STEP_SLOT_PREV -> PlayerRiggingCombatController.stepSelectedSlot(serverPlayer, -1);
+            case RiggingCombatActionPayload.ACTION_CYCLE_SHELL -> {
+                if (expectedSlot < 0) { syncInvalidSlotCoalesced(serverPlayer, serverTick); return true; }
+                PlayerRiggingCombatController.cycleShellType(serverPlayer, expectedSlot);
+            }
+            case RiggingCombatActionPayload.ACTION_TOGGLE_FIRE_MODE -> {
+                if (expectedSlot < 0) { syncInvalidSlotCoalesced(serverPlayer, serverTick); return true; }
+                PlayerRiggingCombatController.toggleFireMode(serverPlayer, expectedSlot);
+            }
+            case RiggingCombatActionPayload.ACTION_TOGGLE_LOCK -> PlayerRiggingCombatController.toggleLock(serverPlayer);
+            case RiggingCombatActionPayload.ACTION_TOGGLE_SENTRY -> PlayerRiggingCombatController.toggleSentryAutoDefense(serverPlayer);
+            case RiggingCombatActionPayload.ACTION_TOGGLE_FC_SECONDARY -> PlayerRiggingCombatController.toggleFireControlSecondary(serverPlayer);
+            case RiggingCombatActionPayload.ACTION_TOGGLE_MISSILE_GUARD -> PlayerRiggingCombatController.toggleMissileAutoGuard(serverPlayer);
+            case RiggingCombatActionPayload.ACTION_RECALL_AIRCRAFT ->
+                    com.lex0v0.piranport.rigging.PlayerRiggingAircraftController.recallAircraft(serverPlayer, false, expectedSlot);
+            case RiggingCombatActionPayload.ACTION_RECALL_ALL_AIRCRAFT ->
+                    com.lex0v0.piranport.rigging.PlayerRiggingAircraftController.recallAircraft(serverPlayer, true, -1);
+            case RiggingCombatActionPayload.ACTION_TOGGLE_WEAPONS_FREE ->
+                    PlayerRiggingCombatController.toggleWeaponsFreeMode(serverPlayer);
+            default -> {}
+        }
+        return true;
+    }
+
+    private static void syncInvalidSlotCoalesced(ServerPlayer serverPlayer, int serverTick) {
+        if (COMBAT_RATE_LIMITER.tryAcquireInvalidSlotSync(serverPlayer.getUUID(), serverTick)) {
+            syncSelfImmediate(serverPlayer);
+        }
+    }
+
+    public static void clearCombatRateLimit(UUID playerId) {
+        COMBAT_RATE_LIMITER.remove(playerId);
     }
 
     @SubscribeEvent
@@ -185,6 +207,7 @@ public final class PlayerRiggingNetworking {
             PENDING_FUEL_HEARTBEAT.remove(id);
             LAST_THROTTLED_SYNC.remove(id);
             SENT_INITIAL_SELF_SYNC.remove(id);
+            COMBAT_RATE_LIMITER.remove(id);
         }
     }
 
@@ -195,6 +218,7 @@ public final class PlayerRiggingNetworking {
         PENDING_FUEL_HEARTBEAT.clear();
         SENT_INITIAL_SELF_SYNC.clear();
         TRACKERS.clear();
+        COMBAT_RATE_LIMITER.clear();
         SensorContactTracker.clearAll();
         CoreTacticRuntime.clearAll();
     }

@@ -95,10 +95,38 @@ public final class CampaignRewardSavedData extends SavedData {
         }
     }
 
+    public record PersistedCampaignRun(
+            UUID runId,
+            BlockPos buoyPos,
+            ResourceLocation campaignId,
+            boolean ominous,
+            boolean abyssalDimension,
+            List<UUID> participantUuids,
+            List<UUID> waveEntityUuids,
+            List<UUID> killedWaveEntities,
+            int currentWaveIndex,
+            boolean awaitingNextWave,
+            int nextWaveRetryTicks,
+            int nextWaveRetryCount,
+            long lastActivityGameTime
+    ) {
+        public PersistedCampaignRun {
+            buoyPos = buoyPos.immutable();
+            participantUuids = participantUuids == null ? List.of() : List.copyOf(participantUuids);
+            waveEntityUuids = waveEntityUuids == null ? List.of() : List.copyOf(waveEntityUuids);
+            killedWaveEntities = killedWaveEntities == null ? List.of() : List.copyOf(killedWaveEntities);
+            currentWaveIndex = Math.max(0, currentWaveIndex);
+            nextWaveRetryTicks = Math.max(0, nextWaveRetryTicks);
+            nextWaveRetryCount = Math.max(0, nextWaveRetryCount);
+            lastActivityGameTime = Math.max(0L, lastActivityGameTime);
+        }
+    }
+
     private final List<PendingReward> pendingRewards = new ArrayList<>();
-    // 维度级权威站点冷却与单站首通记录：即便胜利/撤退瞬间浮标区块已卸载，重载后仍严格生效，不丢冷却与首通。
+    // 维度级权威站点冷却、单站首通与活跃战局元数据（冷重启无缝续战，防丢档/僵尸波次）。
     private final Map<BlockPos, Long> siteCooldownUntil = new HashMap<>();
     private final Map<BlockPos, Set<UUID>> siteFirstClears = new HashMap<>();
+    private final Map<BlockPos, PersistedCampaignRun> activeRuns = new HashMap<>();
 
     public static SavedData.Factory<CampaignRewardSavedData> factory() {
         return new SavedData.Factory<>(CampaignRewardSavedData::new, CampaignRewardSavedData::load);
@@ -144,6 +172,22 @@ public final class CampaignRewardSavedData extends SavedData {
             return true;
         }
         return false;
+    }
+
+    public List<PersistedCampaignRun> activeRuns() {
+        return activeRuns.isEmpty() ? List.of() : List.copyOf(activeRuns.values());
+    }
+
+    public void putActiveRun(PersistedCampaignRun run) {
+        Objects.requireNonNull(run);
+        activeRuns.put(run.buoyPos().immutable(), run);
+        setDirty();
+    }
+
+    public void removeActiveRun(BlockPos buoyPos) {
+        if (buoyPos != null && activeRuns.remove(buoyPos) != null) {
+            setDirty();
+        }
     }
 
     public int purgeExpired(long nowGameTime) {
@@ -417,6 +461,22 @@ public final class CampaignRewardSavedData extends SavedData {
             .codec("pos", SavedDataCodecs.PACKED_POS)
             .codec("players", SavedDataCodecs.lenientList(UUIDUtil.STRING_CODEC, "CampaignReward.players"))
             .defaultValue("players", List.of()).build();
+    private static final Codec<PersistedCampaignRun> ACTIVE_RUN_CODEC = RecordCodec.builder(PersistedCampaignRun.class)
+            .codec("buoyPos", SavedDataCodecs.PACKED_POS)
+            .codec("participantUuids", SavedDataCodecs.lenientList(UUIDUtil.STRING_CODEC, "CampaignRun.participants"))
+            .defaultValue("participantUuids", List.of())
+            .codec("waveEntityUuids", SavedDataCodecs.lenientList(UUIDUtil.STRING_CODEC, "CampaignRun.waveEntities"))
+            .defaultValue("waveEntityUuids", List.of())
+            .codec("killedWaveEntities", SavedDataCodecs.lenientList(UUIDUtil.STRING_CODEC, "CampaignRun.killedEntities"))
+            .defaultValue("killedWaveEntities", List.of())
+            .defaultValue("ominous", false)
+            .defaultValue("abyssalDimension", false)
+            .defaultValue("currentWaveIndex", 0)
+            .defaultValue("awaitingNextWave", false)
+            .defaultValue("nextWaveRetryTicks", 0)
+            .defaultValue("nextWaveRetryCount", 0)
+            .defaultValue("lastActivityGameTime", 0L)
+            .build();
 
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
@@ -429,6 +489,7 @@ public final class CampaignRewardSavedData extends SavedData {
             if (!players.isEmpty()) firstClears.add(new FirstClearEntry(pos, List.copyOf(players)));
         });
         SavedDataCodecs.writeList(tag, "SiteFirstClears", FIRST_CLEAR_CODEC, firstClears);
+        SavedDataCodecs.writeList(tag, "ActiveCampaignRuns", ACTIVE_RUN_CODEC, activeRuns.values());
         return tag;
     }
 
@@ -440,6 +501,11 @@ public final class CampaignRewardSavedData extends SavedData {
         }
         for (FirstClearEntry entry : SavedDataCodecs.readList(tag, "SiteFirstClears", FIRST_CLEAR_CODEC)) {
             if (!entry.players().isEmpty()) data.siteFirstClears.put(entry.pos().immutable(), new HashSet<>(entry.players()));
+        }
+        for (PersistedCampaignRun run : SavedDataCodecs.readList(tag, "ActiveCampaignRuns", ACTIVE_RUN_CODEC)) {
+            if (run.runId() != null && run.buoyPos() != null && run.campaignId() != null) {
+                data.activeRuns.put(run.buoyPos().immutable(), run);
+            }
         }
         return data;
     }

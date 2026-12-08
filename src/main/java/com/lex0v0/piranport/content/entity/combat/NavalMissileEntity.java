@@ -9,6 +9,7 @@ import com.lex0v0.piranport.domain.equipment.MissileRole;
 import com.lex0v0.piranport.network.PlayerRiggingNetworking;
 import com.lex0v0.piranport.network.payload.RiggingHitFeedbackPayload;
 import com.lex0v0.piranport.registry.ModEntityTypes;
+import com.lex0v0.piranport.registry.ModSounds;
 import com.lex0v0.piranport.rigging.CoreTacticRuntime;
 import java.util.UUID;
 import net.minecraft.core.particles.ParticleTypes;
@@ -478,15 +479,17 @@ public final class NavalMissileEntity extends AbstractNavalProjectile {
     private void spawnImpactEffects(ServerLevel sl, Vec3 pos, boolean hitTarget) {
         sl.sendParticles(hitTarget ? ParticleTypes.EXPLOSION : ParticleTypes.SMOKE,
                 pos.x, pos.y, pos.z, hitTarget ? 6 : 8, 0.35, 0.35, 0.35, 0.04);
-        sl.playSound(null, pos.x, pos.y, pos.z, SoundEvents.GENERIC_EXPLODE.value(),
-                SoundSource.PLAYERS, hitTarget ? 1.1F : 0.7F, hitTarget ? 0.95F : 1.25F);
+        sl.playSound(null, pos.x, pos.y, pos.z,
+                hitTarget ? ModSounds.SHELL_IMPACT_ARMOR_HEAVY.get() : ModSounds.SHELL_IMPACT_ARMOR.get(),
+                isHostile() ? SoundSource.HOSTILE : SoundSource.PLAYERS,
+                hitTarget ? 1.25F : 0.75F, hitTarget ? 0.95F : 1.15F);
     }
 
     private void spawnInterceptFlash(ServerLevel sl, Vec3 pos) {
         sl.sendParticles(ParticleTypes.EXPLOSION, pos.x, pos.y, pos.z, 3, 0.25, 0.25, 0.25, 0.02);
         sl.sendParticles(ParticleTypes.FLASH, pos.x, pos.y, pos.z, 1, 0.0, 0.0, 0.0, 0.0);
-        sl.playSound(null, pos.x, pos.y, pos.z, SoundEvents.FIREWORK_ROCKET_LARGE_BLAST,
-                SoundSource.PLAYERS, 1.0F, 1.2F);
+        sl.playSound(null, pos.x, pos.y, pos.z, ModSounds.AA_FIRE.get(),
+                isHostile() ? SoundSource.HOSTILE : SoundSource.PLAYERS, 1.05F, 1.05F);
     }
 
     private void syncMissileRotation() {

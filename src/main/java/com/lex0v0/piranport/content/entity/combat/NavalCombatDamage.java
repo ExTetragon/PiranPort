@@ -1,19 +1,23 @@
 package com.lex0v0.piranport.content.entity.combat;
 
 import com.lex0v0.piranport.Config;
+import com.lex0v0.piranport.content.entity.abyssal.AbstractAbyssalShipEntity;
 import com.lex0v0.piranport.content.entity.abyssal.AbstractNavalSurfaceEntity;
 import com.lex0v0.piranport.content.entity.abyssal.AerialTargetDummyEntity;
 import com.lex0v0.piranport.content.entity.abyssal.NavalTargetDummyEntity;
 import com.lex0v0.piranport.domain.abyssal.AbyssalFriendlyFireDecision;
 import com.lex0v0.piranport.domain.abyssal.AbyssalFriendlyFireMode;
 import com.lex0v0.piranport.domain.abyssal.AbyssalFriendlyFireSpec;
+import com.lex0v0.piranport.domain.combat.NavalSalvoAndArmorMath;
 import com.lex0v0.piranport.domain.combat.TorpedoBallisticsMath;
 import com.lex0v0.piranport.domain.combat.ZoomBallisticsMath;
+import com.lex0v0.piranport.domain.ship.ShipSize;
 import com.lex0v0.piranport.network.PlayerRiggingNetworking;
 import com.lex0v0.piranport.network.payload.RiggingHitFeedbackPayload;
 import com.lex0v0.piranport.registry.ModDamageTypes;
 import com.lex0v0.piranport.registry.ModMobEffects;
 import com.lex0v0.piranport.rigging.CoreTacticRuntime;
+import com.lex0v0.piranport.rigging.PlayerRiggingRules;
 import com.lex0v0.piranport.rigging.PlayerRiggingSurvivalController;
 import java.util.ArrayDeque;
 import java.util.List;
@@ -75,14 +79,16 @@ public final class NavalCombatDamage {
         final LivingEntity target;
         final DamageSource source;
         final float armorIgnore;
+        final float referenceScale;
         float actualPostDamage;
         boolean damageControlTriggered;
         boolean hit;
 
-        ApContext(LivingEntity target, DamageSource source, float armorIgnore) {
+        ApContext(LivingEntity target, DamageSource source, float armorIgnore, float referenceScale) {
             this.target = target;
             this.source = source;
             this.armorIgnore = armorIgnore;
+            this.referenceScale = Math.max(1.0F, referenceScale);
         }
     }
 
@@ -131,22 +137,42 @@ public final class NavalCombatDamage {
         if (ctx != null) ctx.damageControlTriggered = true;
     }
 
-    // 在 LivingIncomingDamageEvent 直接向本次 DamageContainer 绑定护甲减免覆写，绝不修改目标共享 Attributes.ARMOR。
+    // 在 LivingIncomingDamageEvent 直接向本次 DamageContainer 绑定护甲减免覆写（含多联齐射整座参考伤害比例保底），绝不修改共享 Attributes.ARMOR。
     public static void attachArmorPenetrationModifier(LivingIncomingDamageEvent event) {
         LivingEntity target = event.getEntity();
         DamageSource source = event.getSource();
-        float armorIgnore = activeArmorIgnore(target, source);
-        if (!Float.isFinite(armorIgnore) || armorIgnore <= 0.001F || source.is(DamageTypeTags.BYPASSES_ARMOR)) return;
+        ApContext ctx = findActiveAp(target, source);
+        if (ctx == null || source.is(DamageTypeTags.BYPASSES_ARMOR)) return;
+        float armorIgnore = ctx.armorIgnore;
+        float refScale = ctx.referenceScale;
+        if ((!Float.isFinite(armorIgnore) || armorIgnore <= 0.001F) && refScale <= 1.001F) return;
+        float safeIgnore = Float.isFinite(armorIgnore) ? Math.clamp(armorIgnore, 0.0F, 1.0F) : 0.0F;
         event.getContainer().addModifier(DamageContainer.Reduction.ARMOR, (container, vanillaReduction) -> {
             if (!isPositiveFinite(vanillaReduction)) return 0.0F;
             float preArmor = container.getNewDamage();
             if (!isPositiveFinite(preArmor)) return 0.0F;
             float armor = (float) target.getArmorValue();
             float toughness = (float) target.getAttributeValue(Attributes.ARMOR_TOUGHNESS);
-            float apAfter = CombatRules.getDamageAfterAbsorb(
-                    target, preArmor, source, armor * (1.0F - armorIgnore), toughness);
-            return Math.clamp(preArmor - apAfter, 0.0F, preArmor);
+            float refPreArmor = refScale > 1.001F ? preArmor * refScale : preArmor;
+            float refAfter = CombatRules.getDamageAfterAbsorb(
+                    target, refPreArmor, source, armor * (1.0F - safeIgnore), toughness);
+            float scaledAfter = NavalSalvoAndArmorMath.scaledAfterArmorDamage(preArmor, refPreArmor, refAfter);
+            return Math.clamp(preArmor - scaledAfter, 0.0F, preArmor);
         });
+    }
+
+    // 0.5.2-D：重型 AP 过穿仅限海战小型轻甲目标（玩家 SMALL 变身态 / 深海驱逐·潜艇·补给船），严禁波及原版生物与靶船。
+    public static boolean isLightSmallNavalTarget(@Nullable Entity target) {
+        if (target == null || target instanceof NavalTargetDummyEntity || target instanceof AerialTargetDummyEntity) {
+            return false;
+        }
+        if (target instanceof Player player) {
+            return PlayerRiggingRules.activeTransformedShipSize(player) == ShipSize.SMALL;
+        }
+        if (target instanceof AbstractAbyssalShipEntity abyssal) {
+            return NavalSalvoAndArmorMath.isLightSmallAbyssalHull(abyssal.activeSpec().hullClass());
+        }
+        return false;
     }
 
     // 仅处理地形方块破坏，不重复对实体造成爆炸伤害或击退。
@@ -198,9 +224,12 @@ public final class NavalCombatDamage {
         return finalDmg;
     }
 
-    private static @Nullable ApContext hurtWithOptionalAp(Entity target, DamageSource source, float amount, float armorIgnore) {
-        if (target instanceof LivingEntity living && armorIgnore > 0.001F) {
-            ApContext ctx = new ApContext(living, source, Math.clamp(armorIgnore, 0.0F, 1.0F));
+    private static @Nullable ApContext hurtWithOptionalAp(Entity target, DamageSource source, float amount,
+                                                          float armorIgnore, float referenceScale) {
+        float safeIgnore = Float.isFinite(armorIgnore) ? Math.clamp(armorIgnore, 0.0F, 1.0F) : 0.0F;
+        float safeRef = Float.isFinite(referenceScale) && referenceScale > 1.0F ? referenceScale : 1.0F;
+        if (target instanceof LivingEntity living && (safeIgnore > 0.001F || safeRef > 1.001F)) {
+            ApContext ctx = new ApContext(living, source, safeIgnore, safeRef);
             ArrayDeque<ApContext> stack = ACTIVE_AP_STACK.get();
             stack.push(ctx);
             try {
@@ -213,8 +242,9 @@ public final class NavalCombatDamage {
         return null;
     }
 
-    private static boolean hurtApplyingAp(Entity target, DamageSource source, float amount, float armorIgnore) {
-        ApContext ctx = hurtWithOptionalAp(target, source, amount, armorIgnore);
+    private static boolean hurtApplyingAp(Entity target, DamageSource source, float amount,
+                                          float armorIgnore, float referenceScale) {
+        ApContext ctx = hurtWithOptionalAp(target, source, amount, armorIgnore, referenceScale);
         return ctx != null ? ctx.hit : target.hurt(source, amount);
     }
 
@@ -597,20 +627,27 @@ public final class NavalCombatDamage {
 
     public static boolean hurtWithArmorPenetration(Level level, Entity direct, @Nullable Entity shooter,
                                                    Entity target, float damage, float armorIgnore, boolean hostile) {
-        return hurtDirect(level, direct, shooter, target, damage, armorIgnore,
-                ModDamageTypes.NAVAL_SHELL, hostile, RiggingHitFeedbackPayload.HIT_AP_PENETRATION, true, null);
+        return hurtWithArmorPenetration(level, direct, shooter, target, damage, armorIgnore, hostile,
+                1.0F, RiggingHitFeedbackPayload.HIT_AP_PENETRATION);
+    }
+
+    public static boolean hurtWithArmorPenetration(Level level, Entity direct, @Nullable Entity shooter,
+                                                   Entity target, float damage, float armorIgnore, boolean hostile,
+                                                   float referenceScale, byte hitFeedbackKind) {
+        return hurtDirect(level, direct, shooter, target, damage, armorIgnore, referenceScale,
+                ModDamageTypes.NAVAL_SHELL, hostile, hitFeedbackKind, true, null);
     }
 
     public static boolean hurtWithMissileDirect(Level level, Entity direct, @Nullable Entity shooter,
                                                 Entity target, float damage, float armorIgnore, boolean hostile) {
         byte kind = armorIgnore > 0.001F ? RiggingHitFeedbackPayload.HIT_AP_PENETRATION : RiggingHitFeedbackPayload.HIT_NORMAL;
-        return hurtDirect(level, direct, shooter, target, damage, armorIgnore,
+        return hurtDirect(level, direct, shooter, target, damage, armorIgnore, 1.0F,
                 ModDamageTypes.NAVAL_MISSILE, hostile, kind, true, null);
     }
 
     public static boolean hurtWithAircraftDirect(Level level, Entity direct, @Nullable Entity shooter,
                                                  Entity target, float damage, boolean hostile) {
-        return hurtDirect(level, direct, shooter, target, damage, 0.0F,
+        return hurtDirect(level, direct, shooter, target, damage, 0.0F, 1.0F,
                 ModDamageTypes.NAVAL_AIRCRAFT, hostile, RiggingHitFeedbackPayload.HIT_NORMAL, true, null);
     }
 
@@ -627,7 +664,7 @@ public final class NavalCombatDamage {
     public static boolean hurtWithTorpedoDirect(Level level, Entity direct, @Nullable Entity shooter,
                                                 Entity target, float damage, boolean hostile,
                                                 double floodingDurationMultiplier) {
-        return hurtDirect(level, direct, shooter, target, damage, TorpedoBallisticsMath.TORPEDO_ARMOR_IGNORE,
+        return hurtDirect(level, direct, shooter, target, damage, TorpedoBallisticsMath.TORPEDO_ARMOR_IGNORE, 1.0F,
                 ModDamageTypes.NAVAL_TORPEDO, hostile, RiggingHitFeedbackPayload.HIT_AP_PENETRATION, false,
                 ctx -> {
                     if (ctx.hit && ctx.target.isAlive() && ctx.actualPostDamage > 0.0F && !ctx.damageControlTriggered) {
@@ -637,7 +674,7 @@ public final class NavalCombatDamage {
     }
 
     private static boolean hurtDirect(Level level, Entity direct, @Nullable Entity shooter,
-                                      Entity target, float damage, float armorIgnore,
+                                      Entity target, float damage, float armorIgnore, float referenceScale,
                                       ResourceKey<DamageType> damageType, boolean hostile, byte hitFeedbackKind,
                                       boolean delegateAircraft, @Nullable Consumer<ApContext> onApComplete) {
         if (delegateAircraft && target instanceof NavalAircraftEntity aircraft) {
@@ -647,7 +684,7 @@ public final class NavalCombatDamage {
         float finalDmg = resolveFinalDamage(level, direct, shooter, target, damage, hostile, true);
         if (!isPositiveFinite(finalDmg)) return false;
         DamageSource source = ModDamageTypes.source(level, damageType, direct, shooter);
-        ApContext ctx = hurtWithOptionalAp(target, source, finalDmg, armorIgnore);
+        ApContext ctx = hurtWithOptionalAp(target, source, finalDmg, armorIgnore, referenceScale);
         boolean hit = ctx != null ? ctx.hit : target.hurt(source, finalDmg);
         if (ctx != null && onApComplete != null) onApComplete.accept(ctx);
         if (hit) {
@@ -683,13 +720,14 @@ public final class NavalCombatDamage {
         int hitCount = 0;
         boolean killedAny = false;
         float maxApplied = 0.0F;
+        float referenceScale = direct instanceof NavalShellEntity shell ? shell.armorReferenceScale() : 1.0F;
         for (Entity target : targets) {
             double dist = distanceToHitbox(target, center);
             if (dist > radius) continue;
             float raw = rawDamageFn.computeRaw(target, dist);
             if (!isPositiveFinite(raw)) continue;
             float finalDmg = resolveFinalDamage(level, direct, shooter, target, raw, hostile, false);
-            if (isPositiveFinite(finalDmg) && hurtApplyingAp(target, source, finalDmg, armorIgnore)) {
+            if (isPositiveFinite(finalDmg) && hurtApplyingAp(target, source, finalDmg, armorIgnore, referenceScale)) {
                 hitCount++;
                 maxApplied = Math.max(maxApplied, finalDmg);
                 if (target instanceof LivingEntity living && living.isDeadOrDying()) killedAny = true;

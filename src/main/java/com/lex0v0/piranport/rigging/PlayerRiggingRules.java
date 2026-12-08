@@ -29,6 +29,7 @@ public final class PlayerRiggingRules {
     public static final ResourceLocation HEALTH_MODIFIER_ID = ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "rigging_health");
     public static final ResourceLocation ARMOR_MODIFIER_ID = ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "rigging_armor");
     public static final ResourceLocation ARMOR_TOUGHNESS_MODIFIER_ID = ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "rigging_armor_toughness");
+    public static final ResourceLocation KNOCKBACK_RESISTANCE_MODIFIER_ID = ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "rigging_knockback_resistance");
     public static final ResourceLocation SURFACE_STEP_HEIGHT_MODIFIER_ID = ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "rigging_surface_step_height");
     public static final double SURFACE_STEP_HEIGHT_BONUS = 0.5;
     private static volatile RiggingAccessPolicy accessPolicy = RiggingTransformPolicy.INSTANCE;
@@ -673,15 +674,16 @@ public final class PlayerRiggingRules {
         if (src.damageControlShieldEndTick() > now) {
             dst.setDamageControlShieldEndTick(src.damageControlShieldEndTick());
         }
+        if (src.lethalGuardShieldEndTick() > now) {
+            dst.setLethalGuardShieldEndTick(src.lethalGuardShieldEndTick());
+        }
         dst.copyDamageControlRegenFrom(src);
-        dst.setSavedTruncatedHealthBonus(src.savedTruncatedHealthBonus());
         dst.setLastCombatHurtTick(src.lastCombatHurtTick());
         if (dst.transformed()) {
             dst.copyTransformRegenFrom(src);
             dst.copyActiveReloadsFrom(src, now);
         }
-        dst.setDiveTicksRemaining(src.diveTicksRemainingRaw());
-        dst.setDiveLastUpdateTick(src.diveLastUpdateTick());
+        // CL18：diveTicksRemaining / diveLastUpdateTick / savedTruncatedHealthBonus 已随 RiggingCore DataComponent 自动继承。
         dst.setSelectedTorpedoType(src.selectedTorpedoType());
         dst.setFloodingAppliedTick(src.floodingAppliedTick());
         if (src.stealthBrokenEndTick() > now) {
@@ -692,16 +694,24 @@ public final class PlayerRiggingRules {
 
     // 固定 ID 瞬态属性修饰符：先移除再按状态添加，保证重连幂等且卸载模组不残留原版属性。
     public static void applyTransientModifiers(ServerPlayer player, boolean active, double healthBonus, double armorBonus) {
-        applyTransientModifiers(player, active, healthBonus, armorBonus, 0.0);
+        applyTransientModifiers(player, active, healthBonus, armorBonus, 0.0, 0.0);
     }
 
     public static void applyTransientModifiers(ServerPlayer player, boolean active, double healthBonus,
                                                double armorBonus, double armorToughnessBonus) {
+        applyTransientModifiers(player, active, healthBonus, armorBonus, armorToughnessBonus, 0.0);
+    }
+
+    public static void applyTransientModifiers(ServerPlayer player, boolean active, double healthBonus,
+                                               double armorBonus, double armorToughnessBonus,
+                                               double knockbackResistanceBonus) {
         if (!isEligiblePlayer(player)) return;
         // 变身生命上限使用永久修饰符并在退变身/死亡时显式移除，确保原版读档加载 Health 时上限已就位、不再需要每 tick 血量快照。
         updatePermanentModifier(player.getAttribute(Attributes.MAX_HEALTH), HEALTH_MODIFIER_ID, active ? healthBonus : 0.0);
         updateTransientModifier(player.getAttribute(Attributes.ARMOR), ARMOR_MODIFIER_ID, active ? armorBonus : 0.0);
         updateTransientModifier(player.getAttribute(Attributes.ARMOR_TOUGHNESS), ARMOR_TOUGHNESS_MODIFIER_ID, active ? armorToughnessBonus : 0.0);
+        updateTransientModifier(player.getAttribute(Attributes.KNOCKBACK_RESISTANCE), KNOCKBACK_RESISTANCE_MODIFIER_ID,
+                active ? Math.clamp(knockbackResistanceBonus, 0.0, 1.0) : 0.0);
         if (!active) {
             com.lex0v0.piranport.rigging.npc.EngineeringAttributeApplier.clearTransformedHealth(player);
             updateSurfaceStepHeight(player, false);

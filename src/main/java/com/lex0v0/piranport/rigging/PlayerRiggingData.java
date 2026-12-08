@@ -11,6 +11,7 @@ import com.lex0v0.piranport.domain.rigging.RiggingFitEvaluator;
 import com.lex0v0.piranport.domain.ship.ShipStats;
 import com.lex0v0.piranport.content.item.rigging.RiggingCoreRules;
 import com.lex0v0.piranport.content.item.rigging.RiggingRegion;
+import com.lex0v0.piranport.content.item.rigging.RiggingRuntimeState;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.ArrayDeque;
@@ -31,11 +32,11 @@ import org.jetbrains.annotations.Nullable;
 
 // 玩家舰装数据容器：持久化核心、变身态、冷却截止刻与热换装预热截止刻，射控与运行态保持瞬态。
 public final class PlayerRiggingData {
-    public static final float UNSET_TRUNCATED_BONUS = -1.0F;
+    public static final float UNSET_TRUNCATED_BONUS = RiggingRuntimeState.UNSET_TRUNCATED_BONUS;
     public static final int WEAPON_WARMUP_SLOTS = 6;
     public static final int EQUIPMENT_WARMUP_SLOTS = 4;
     public static final int TOTAL_WARMUP_SLOTS = WEAPON_WARMUP_SLOTS + EQUIPMENT_WARMUP_SLOTS;
-    public static final int UNINITIALIZED_DIVE_TICKS = -1;
+    public static final int UNINITIALIZED_DIVE_TICKS = RiggingRuntimeState.UNINITIALIZED_DIVE_TICKS;
     private static final AtomicLong CORE_GENERATION_SEQ = new AtomicLong(0L);
 
     // 持久化的在空出击账本条目（记录起飞时的支付来源 creativeFree，避免跨游戏模式结算刷弹刷油或吞资源）。
@@ -85,11 +86,8 @@ public final class PlayerRiggingData {
             Codec.LONG.listOf().optionalFieldOf("weapon_warmups", List.of()).forGetter(data -> toList(data.weaponWarmupEndTicks)),
             Codec.LONG.listOf().optionalFieldOf("equipment_warmups", List.of()).forGetter(data -> toList(data.equipmentWarmupEndTicks)),
             Codec.LONG.optionalFieldOf("damage_control_cooldown_end_tick", 0L).forGetter(PlayerRiggingData::damageControlCooldownEndTick),
-            Codec.INT.optionalFieldOf("dive_ticks_remaining", UNINITIALIZED_DIVE_TICKS).forGetter(PlayerRiggingData::diveTicksRemainingRaw),
-            Codec.LONG.optionalFieldOf("dive_last_update_tick", 0L).forGetter(PlayerRiggingData::diveLastUpdateTick),
             Codec.BYTE.optionalFieldOf("selected_torpedo", (byte) 0).forGetter(PlayerRiggingData::encodeTorpedoAndGuardFlags),
-            ActiveSortieRecord.CODEC.listOf().optionalFieldOf("active_sorties", List.of()).forGetter(PlayerRiggingData::exportActiveSorties),
-            Codec.FLOAT.optionalFieldOf("saved_truncated_health_bonus", UNSET_TRUNCATED_BONUS).forGetter(PlayerRiggingData::savedTruncatedHealthBonus)
+            ActiveSortieRecord.CODEC.listOf().optionalFieldOf("active_sorties", List.of()).forGetter(PlayerRiggingData::exportActiveSorties)
     ).apply(instance, PlayerRiggingData::new));
 
     private ItemStack core;
@@ -146,9 +144,6 @@ public final class PlayerRiggingData {
     private final long[] weaponWarmupEndTicks = new long[WEAPON_WARMUP_SLOTS];
     private final long[] equipmentWarmupEndTicks = new long[EQUIPMENT_WARMUP_SLOTS];
     private long damageControlCooldownEndTick;
-    private int diveTicksRemaining = UNINITIALIZED_DIVE_TICKS;
-    private long diveLastUpdateTick;
-    private float savedTruncatedHealthBonus = UNSET_TRUNCATED_BONUS;
 
     private boolean fireControlActive;
     private boolean surfaceSprinting;
@@ -182,6 +177,7 @@ public final class PlayerRiggingData {
     // 0.2.8 瞬态生存与被动设备损耗累加状态（不持久化，死亡/重登按边界清理）。
     private long quickRepairCooldownEndTick;
     private long damageControlShieldEndTick;
+    private long lethalGuardShieldEndTick;
     private float damageControlRegenBudget;
     private float damageControlRegenPerPulse;
     private int damageControlRegenPulsesRemaining;
@@ -241,19 +237,14 @@ public final class PlayerRiggingData {
 
     private PlayerRiggingData(ItemStack core, boolean transformed, long cooldownEndTick,
                               List<Long> weaponWarmups, List<Long> equipmentWarmups,
-                              long damageControlCooldownEndTick,
-                              int diveTicksRemaining, long diveLastUpdateTick, byte torpedoAndGuardFlags,
-                              List<ActiveSortieRecord> persistedSorties, float savedTruncatedHealthBonus) {
+                              long damageControlCooldownEndTick, byte torpedoAndGuardFlags,
+                              List<ActiveSortieRecord> persistedSorties) {
         this.core = core == null || core.isEmpty() ? ItemStack.EMPTY : core.copy();
         this.transformed = transformed;
         this.cooldownEndTick = Math.max(0L, cooldownEndTick);
-        this.savedTruncatedHealthBonus = Float.isFinite(savedTruncatedHealthBonus) && savedTruncatedHealthBonus >= 0.0F
-                ? savedTruncatedHealthBonus : UNSET_TRUNCATED_BONUS;
         copyFromList(weaponWarmups, this.weaponWarmupEndTicks);
         copyFromList(equipmentWarmups, this.equipmentWarmupEndTicks);
         this.damageControlCooldownEndTick = Math.max(0L, damageControlCooldownEndTick);
-        this.diveTicksRemaining = diveTicksRemaining < 0 ? UNINITIALIZED_DIVE_TICKS : diveTicksRemaining;
-        this.diveLastUpdateTick = Math.max(0L, diveLastUpdateTick);
         this.selectedTorpedoType = TorpedoType.fromOrdinal(torpedoAndGuardFlags & 0x0F);
         this.missileAutoGuardEnabled = (torpedoAndGuardFlags & 0x10) != 0;
         this.weaponsFreeMode = (torpedoAndGuardFlags & 0x20) != 0;
@@ -288,7 +279,7 @@ public final class PlayerRiggingData {
 
     public static PlayerRiggingData empty() {
         return new PlayerRiggingData(ItemStack.EMPTY, false, 0L, List.of(), List.of(),
-                0L, UNINITIALIZED_DIVE_TICKS, 0L, (byte) 0, List.of(), UNSET_TRUNCATED_BONUS);
+                0L, (byte) 0, List.of());
     }
 
     public boolean hasCore() { return !core.isEmpty(); }
@@ -298,12 +289,13 @@ public final class PlayerRiggingData {
     public boolean fireControlActive() { return fireControlActive; }
     public boolean surfaceSprinting() { return surfaceSprinting; }
     public byte submarineInputMask() { return submarineInputMask; }
-    public int diveTicksRemainingRaw() { return diveTicksRemaining; }
+    public int diveTicksRemainingRaw() { return RiggingCoreRules.runtimeState(this.core).diveTicksRemaining(); }
     public int resolvedDiveTicksRemaining(int maxTicks) {
         int cap = Math.max(20, maxTicks);
-        return diveTicksRemaining < 0 ? cap : Math.clamp(diveTicksRemaining, 0, cap);
+        int raw = diveTicksRemainingRaw();
+        return raw < 0 ? cap : Math.clamp(raw, 0, cap);
     }
-    public long diveLastUpdateTick() { return diveLastUpdateTick; }
+    public long diveLastUpdateTick() { return RiggingCoreRules.runtimeState(this.core).diveLastUpdateTick(); }
     public long stealthBrokenEndTick() { return stealthBrokenEndTick; }
     public long floodingAppliedTick() { return floodingAppliedTick; }
     public long coreGeneration() { return coreGeneration; }
@@ -426,10 +418,16 @@ public final class PlayerRiggingData {
         pendingSalvoShots.addAll(ordered);
     }
     void setDiveTicksRemaining(int ticks) {
-        this.diveTicksRemaining = ticks < 0 ? UNINITIALIZED_DIVE_TICKS : ticks;
+        if (!RiggingCoreRules.isCore(this.core)) return;
+        RiggingCoreRules.setRuntimeState(this.core, RiggingCoreRules.runtimeState(this.core).withDiveTicksRemaining(ticks));
     }
     void setDiveLastUpdateTick(long tick) {
-        this.diveLastUpdateTick = Math.max(0L, tick);
+        if (!RiggingCoreRules.isCore(this.core)) return;
+        RiggingCoreRules.setRuntimeState(this.core, RiggingCoreRules.runtimeState(this.core).withDiveLastUpdateTick(tick));
+    }
+    void setDiveState(int ticks, long tick) {
+        if (!RiggingCoreRules.isCore(this.core)) return;
+        RiggingCoreRules.setRuntimeState(this.core, RiggingCoreRules.runtimeState(this.core).withDiveState(ticks, tick));
     }
     void setStealthBrokenEndTick(long tick) {
         this.stealthBrokenEndTick = Math.max(0L, tick);
@@ -689,6 +687,8 @@ public final class PlayerRiggingData {
     void setQuickRepairCooldownEndTick(long tick) { this.quickRepairCooldownEndTick = Math.max(0L, tick); }
     public long damageControlShieldEndTick() { return damageControlShieldEndTick; }
     void setDamageControlShieldEndTick(long tick) { this.damageControlShieldEndTick = Math.max(0L, tick); }
+    public long lethalGuardShieldEndTick() { return lethalGuardShieldEndTick; }
+    void setLethalGuardShieldEndTick(long tick) { this.lethalGuardShieldEndTick = Math.max(0L, tick); }
     float damageControlRegenBudget() { return damageControlRegenBudget; }
     float damageControlRegenPerPulse() { return damageControlRegenPerPulse; }
     int damageControlRegenPulsesRemaining() { return damageControlRegenPulsesRemaining; }
@@ -713,9 +713,10 @@ public final class PlayerRiggingData {
         this.damageControlRegenPerPulse = source.damageControlRegenPerPulse;
         this.damageControlRegenPulsesRemaining = source.damageControlRegenPulsesRemaining;
     }
-    public float savedTruncatedHealthBonus() { return savedTruncatedHealthBonus; }
+    public float savedTruncatedHealthBonus() { return RiggingCoreRules.runtimeState(this.core).savedTruncatedHealthBonus(); }
     void setSavedTruncatedHealthBonus(float bonus) {
-        this.savedTruncatedHealthBonus = Float.isFinite(bonus) && bonus >= 0.0F ? bonus : UNSET_TRUNCATED_BONUS;
+        if (!RiggingCoreRules.isCore(this.core)) return;
+        RiggingCoreRules.setRuntimeState(this.core, RiggingCoreRules.runtimeState(this.core).withSavedTruncatedHealthBonus(bonus));
     }
     public long lastCombatHurtTick() { return lastCombatHurtTick; }
     void setLastCombatHurtTick(long tick) { this.lastCombatHurtTick = Math.max(0L, tick); }
@@ -763,11 +764,9 @@ public final class PlayerRiggingData {
                 && !fireControlActive && allZero(weaponWarmupEndTicks) && allZero(equipmentWarmupEndTicks)
                 && damageControlCooldownEndTick == 0L
                 && quickRepairCooldownEndTick == 0L
-                && diveTicksRemaining == UNINITIALIZED_DIVE_TICKS
                 && selectedTorpedoType == TorpedoType.STRAIGHT
                 && !missileAutoGuardEnabled
-                && activeSorties.isEmpty()
-                && savedTruncatedHealthBonus < 0.0F;
+                && activeSorties.isEmpty();
     }
 
     // 仅允许同包服务端规则入口访问权威核心实例与状态写回。
@@ -800,6 +799,7 @@ public final class PlayerRiggingData {
             this.propulsionWearAccumulator = 0.0;
             this.radarTrackingWearCounter = 0;
             this.sonarTrackingWearCounter = 0;
+            this.lethalGuardShieldEndTick = 0L;
             clearTransformRegen();
             clearWarmups();
             clearCombatTransientState();

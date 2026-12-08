@@ -12,7 +12,7 @@ public enum DecisiveBossPhase {
     public static final int P3_CYCLE_TICKS = P3_PULSE_TICKS + P3_COOLDOWN_WINDOW_TICKS;
     public static final int P2_MISSILE_INTERVAL_TICKS = 280;
     public static final int P2_MISSILE_TELEGRAPH_TICKS = 30;
-    public static final int DISENGAGE_RESET_TICKS = 400;
+    public static final long INACTIVITY_EXPIRY_TICKS = 48_000L;
     public static final double LEASH_RADIUS = 96.0;
     public static final int TERMINAL_JAM_RADIUS = 128;
     public static final int PATROL_SUPPRESS_RADIUS = 72;

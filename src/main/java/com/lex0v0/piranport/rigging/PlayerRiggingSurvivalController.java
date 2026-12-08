@@ -55,7 +55,9 @@ public final class PlayerRiggingSurvivalController {
         boolean hasData = PlayerRiggingRules.hasData(player);
         PlayerRiggingData data = hasData ? player.getData(ModAttachments.PLAYER_RIGGING) : null;
 
-        if (data != null && data.damageControlShieldEndTick() > now && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+        if (data != null
+                && (data.damageControlShieldEndTick() > now || data.lethalGuardShieldEndTick() > now)
+                && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
             event.setCanceled(true);
             return;
         }
@@ -102,6 +104,34 @@ public final class PlayerRiggingSurvivalController {
                     incoming, armorPoints, armorIgnore, antiShockBonus, antiShockCap);
             event.setAmount(reduced);
         }
+    }
+
+    // 0.5.2-D：高血线（>= 70% MaxHP）一次性防一击瞬杀保底，先于自动损管（LivingDeathEvent）触发，钳制至保留 15% 残血 + 10t 短保护窗。
+    public static boolean onLivingDamagePre(LivingDamageEvent.Pre event) {
+        if (!(event.getEntity() instanceof ServerPlayer player) || !PlayerRiggingRules.isEligiblePlayer(player)) return false;
+        if (player.isCreative() || player.isSpectator() || !PlayerRiggingRules.hasData(player)) return false;
+        DamageSource source = event.getSource();
+        if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return false;
+        PlayerRiggingData data = player.getData(ModAttachments.PLAYER_RIGGING);
+        if (!data.transformed() || !data.hasCore()) return false;
+
+        var res = com.lex0v0.piranport.domain.combat.NavalSalvoAndArmorMath.evaluateHighHpLethalProtection(
+                player.getHealth(), player.getMaxHealth(), event.getNewDamage(), true, false);
+        if (!res.triggered()) return false;
+
+        long now = PlayerRiggingRules.overworldGameTime(player);
+        event.setNewDamage(res.clampedDamage());
+        data.setLethalGuardShieldEndTick(now + com.lex0v0.piranport.domain.combat.NavalSalvoAndArmorMath.LETHAL_GUARD_SHIELD_TICKS);
+        player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
+                com.lex0v0.piranport.registry.ModSounds.SHELL_RICOCHET.get(), SoundSource.PLAYERS, 0.9F, 0.85F);
+        if (player.level() instanceof ServerLevel sl) {
+            sl.sendParticles(ParticleTypes.CRIT, player.getX(), player.getY() + 1.0, player.getZ(), 14, 0.4, 0.5, 0.4, 0.16);
+            sl.sendParticles(ParticleTypes.SMOKE, player.getX(), player.getY() + 1.0, player.getZ(), 8, 0.35, 0.45, 0.35, 0.04);
+        }
+        player.displayClientMessage(Component.translatable("message.piranport.survival.lethal_guard_triggered"), true);
+        ModLog.debug(ModLog.Event.RIGGING_SURVIVAL, "player", player.getUUID(),
+                "action", "high_hp_lethal_guard", "survivingHp", res.survivingHealth());
+        return true;
     }
 
     // 受伤落地后：仅在实际扣血 > 0 时记录战斗受击刻、打断变身整备恢复并结算附加装甲损耗（盾牌全挡/吸收全吃零损耗）。
@@ -438,6 +468,7 @@ public final class PlayerRiggingSurvivalController {
     }
 
     private static void tickSubmarineDiveBudget(ServerPlayer player, PlayerRiggingData data, long now) {
+        if (!data.hasCore()) return;
         int maxDiveTicks = maxSubmarineDiveTicks(player);
         boolean isSubTransformed = data.transformed() && data.hasCore()
                 && RiggingCoreRules.definition(data.internalCore())
@@ -481,8 +512,7 @@ public final class PlayerRiggingSurvivalController {
             int prevSec = current / 20;
             int nextSec = next / 20;
             boolean exhaustedFlip = (current == 0) != (next == 0);
-            data.setDiveTicksRemaining(next);
-            data.setDiveLastUpdateTick(now);
+            data.setDiveState(next, now);
             player.setData(ModAttachments.PLAYER_RIGGING, data);
             if (isSubTransformed && (exhaustedFlip || prevSec != nextSec || next == maxDiveTicks)) {
                 PlayerRiggingNetworking.syncFuelHeartbeatThrottled(player);

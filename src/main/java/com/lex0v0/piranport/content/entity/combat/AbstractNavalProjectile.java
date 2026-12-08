@@ -2,6 +2,7 @@ package com.lex0v0.piranport.content.entity.combat;
 
 import com.lex0v0.piranport.domain.abyssal.AbyssalFriendlyFireMode;
 import com.lex0v0.piranport.domain.abyssal.AbyssalFriendlyFireSpec;
+import com.lex0v0.piranport.registry.ModSounds;
 import com.lex0v0.piranport.rigging.PlayerRiggingRules;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -9,7 +10,7 @@ import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -94,20 +95,34 @@ public abstract class AbstractNavalProjectile extends Projectile implements Abys
         return a.add(ab.scale(t));
     }
 
+    protected static void emitLandDud(ServerLevel sl, Vec3 impact, boolean hostile) {
+        sl.sendParticles(ParticleTypes.SMOKE, impact.x, impact.y + 0.1, impact.z, 8, 0.15, 0.15, 0.15, 0.02);
+        sl.sendParticles(ParticleTypes.CRIT, impact.x, impact.y + 0.1, impact.z, 6, 0.15, 0.15, 0.15, 0.08);
+        sl.playSound(null, impact.x, impact.y, impact.z, ModSounds.LAND_DUD_CLANK.get(),
+                hostile ? SoundSource.HOSTILE : SoundSource.PLAYERS, 0.65F, 1.0F);
+    }
+
     protected static void emitWaterEntrySplash(ServerLevel sl, Vec3 pos, float volume, float pitch) {
+        emitWaterEntrySplash(sl, pos, false, volume, pitch);
+    }
+
+    protected static void emitWaterEntrySplash(ServerLevel sl, Vec3 pos, boolean hostile, float volume, float pitch) {
         sl.sendParticles(ParticleTypes.SPLASH, pos.x, pos.y + 0.15, pos.z, 16, 0.35, 0.35, 0.35, 0.18);
-        sl.playSound(null, pos.x, pos.y, pos.z, SoundEvents.GENERIC_SPLASH, SoundSource.PLAYERS, volume, pitch);
+        sl.playSound(null, pos.x, pos.y, pos.z, ModSounds.SHELL_SPLASH_WATER.get(),
+                hostile ? SoundSource.HOSTILE : SoundSource.PLAYERS, volume, pitch);
     }
 
     protected static void emitUnderwaterBurst(ServerLevel sl, Vec3 c, double splashYOff, int splashCount,
                                               double splashSpreadX, double splashSpreadY, int bubbleCount,
                                               double bubbleSpreadX, double bubbleSpeed, double explodeYOff,
-                                              float splashVol, float splashPitch, float explodeVol, float explodePitch) {
+                                              float splashVol, float splashPitch, float explodeVol, float explodePitch,
+                                              SoundEvent blastSound, boolean hostile) {
+        SoundSource source = hostile ? SoundSource.HOSTILE : SoundSource.PLAYERS;
         sl.sendParticles(ParticleTypes.SPLASH, c.x, c.y + splashYOff, c.z, splashCount, splashSpreadX, splashSpreadY, splashSpreadX, 0.35);
         sl.sendParticles(ParticleTypes.BUBBLE_POP, c.x, c.y, c.z, bubbleCount, bubbleSpreadX, 0.8, bubbleSpreadX, bubbleSpeed);
         sl.sendParticles(ParticleTypes.EXPLOSION, c.x, c.y + explodeYOff, c.z, 2, 0.3, 0.3, 0.3, 0.0);
-        sl.playSound(null, c.x, c.y, c.z, SoundEvents.PLAYER_SPLASH_HIGH_SPEED, SoundSource.PLAYERS, splashVol, splashPitch);
-        sl.playSound(null, c.x, c.y, c.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, explodeVol, explodePitch);
+        sl.playSound(null, c.x, c.y, c.z, ModSounds.SHELL_SPLASH_WATER.get(), source, splashVol * 0.55F, splashPitch);
+        sl.playSound(null, c.x, c.y, c.z, blastSound, source, explodeVol, explodePitch);
     }
 
     @Override public boolean shouldBeSaved() { return false; }

@@ -10,7 +10,10 @@ import com.lex0v0.piranport.domain.combat.BallisticFcsSolver;
 import com.lex0v0.piranport.domain.combat.ShellType;
 import com.lex0v0.piranport.domain.decisive.DecisiveBossPhase;
 import com.lex0v0.piranport.domain.decisive.DecisiveSubNodeType;
+import com.lex0v0.piranport.registry.ModSounds;
 import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -20,7 +23,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
+import org.joml.Vector3f;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.damagesource.DamageSource;
@@ -39,6 +44,12 @@ public final class AbyssalDecisiveBossEntity extends AbstractAbyssalShipEntity i
     private static final EntityDataAccessor<Boolean> DATA_P3_PULSE_ACTIVE =
             SynchedEntityData.defineId(AbyssalDecisiveBossEntity.class, EntityDataSerializers.BOOLEAN);
     private static final int SCAN_INTERVAL_TICKS = 15;
+    private static final int ORBIT_STUCK_THRESHOLD_TICKS = 35;
+    private static final int ORBIT_UNSTUCK_DURATION_TICKS = 25;
+    private static final double ORBIT_STUCK_DISP_SQR = 0.0009;
+    private static final float ORBIT_PROBE_ANGLE_RAD = (float) Math.toRadians(35.0);
+    private static final DustParticleOptions P2_AURA_DUST = new DustParticleOptions(new Vector3f(0.68F, 0.42F, 0.92F), 1.15F);
+    private static final DustParticleOptions P3_AURA_DUST = new DustParticleOptions(new Vector3f(0.84F, 0.12F, 0.20F), 1.30F);
 
     private final AbyssalWeaponRuntime weaponRuntime = new AbyssalWeaponRuntime(30, 70);
     private final AbyssalAirWingController airWingController = new AbyssalAirWingController(3);
@@ -51,6 +62,12 @@ public final class AbyssalDecisiveBossEntity extends AbstractAbyssalShipEntity i
     private @Nullable LivingEntity combatTarget;
     private boolean orbitClockwise = true;
     private int orbitFlipCooldown = 140;
+    private double lastOrbitX;
+    private double lastOrbitZ;
+    private boolean hasLastOrbitPos;
+    private int orbitStuckTicks;
+    private int orbitUnstuckTicks;
+    private @Nullable Vec3 orbitUnstuckDir;
 
     public AbyssalDecisiveBossEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level, AbyssalShipSpecCatalog.BOSS_PACHINA_ID, AbyssalShipSpec.BOSS_PACHINA, 260);
@@ -69,6 +86,19 @@ public final class AbyssalDecisiveBossEntity extends AbstractAbyssalShipEntity i
 
     public DecisiveBossPhase currentPhase() {
         return currentPhase;
+    }
+
+    public DecisiveBossPhase syncedBossPhase() {
+        int ord = Math.clamp(entityData.get(DATA_BOSS_PHASE) - 1, 0, DecisiveBossPhase.values().length - 1);
+        return DecisiveBossPhase.values()[ord];
+    }
+
+    public byte syncedBossPhaseNumber() {
+        return entityData.get(DATA_BOSS_PHASE);
+    }
+
+    public boolean isOrbitClockwise() {
+        return orbitClockwise;
     }
 
     public boolean isP3PulseActive() {
@@ -141,6 +171,26 @@ public final class AbyssalDecisiveBossEntity extends AbstractAbyssalShipEntity i
             if (isSurfaceFloating() && getDeltaMovement().horizontalDistanceSqr() > 0.002 && tickCount % 4 == 0) {
                 level().addParticle(ParticleTypes.SPLASH, getX(), getY() + 0.08, getZ(), 0.0, 0.06, 0.0);
             }
+            DecisiveBossPhase syncedPhase = syncedBossPhase();
+            if (syncedPhase == DecisiveBossPhase.PHASE_2 && tickCount % 5 == 0) {
+                double a = random.nextDouble() * Math.PI * 2.0;
+                double r = 0.9 + random.nextDouble() * 0.65;
+                level().addParticle(P2_AURA_DUST,
+                        getX() + Math.cos(a) * r, getY() + 0.9 + random.nextDouble() * 0.7, getZ() + Math.sin(a) * r,
+                        0.0, 0.02, 0.0);
+            } else if (syncedPhase == DecisiveBossPhase.PHASE_3 && tickCount % 3 == 0) {
+                double a = random.nextDouble() * Math.PI * 2.0;
+                double r = 1.0 + random.nextDouble() * 0.75;
+                double py = getY() + 0.85 + random.nextDouble() * 0.9;
+                level().addParticle(P3_AURA_DUST,
+                        getX() + Math.cos(a) * r, py, getZ() + Math.sin(a) * r,
+                        0.0, 0.03, 0.0);
+                if (tickCount % 6 == 0) {
+                    level().addParticle(ParticleTypes.SMOKE,
+                            getX() - Math.cos(a) * (r * 0.8), py + 0.15, getZ() - Math.sin(a) * (r * 0.8),
+                            0.0, 0.025, 0.0);
+                }
+            }
             if (isP3PulseActive() && tickCount % 2 == 0) {
                 double angle = (tickCount * 0.45) % (Math.PI * 2.0);
                 double r = 1.65;
@@ -190,6 +240,7 @@ public final class AbyssalDecisiveBossEntity extends AbstractAbyssalShipEntity i
         setTarget(combatTarget);
         if (combatTarget == null) {
             entityData.set(DATA_P3_PULSE_ACTIVE, false);
+            resetOrbitStuckState();
             if (isSurfaceFloating() && !driveDecisiveReturnIfFar(spec)) {
                 clearSurfaceDrive();
             }
@@ -204,7 +255,9 @@ public final class AbyssalDecisiveBossEntity extends AbstractAbyssalShipEntity i
         this.yHeadRot = getYRot();
 
         if (!isSurfaceFloating() || !driveDecisiveReturnIfFar(spec)) {
-            steerBayOrbit(spec, toTarget, horizDist);
+            steerBayOrbit(sl, spec, toTarget, horizDist);
+        } else {
+            resetOrbitStuckState();
         }
 
         // Phase 3 固定 14s 节奏（6s 脉冲含 3.5s 长前兆饱和毁灭齐射 + 8s 散热输出窗）
@@ -216,7 +269,7 @@ public final class AbyssalDecisiveBossEntity extends AbstractAbyssalShipEntity i
             if (pulse) {
                 if (cyclePos == 0) {
                     p3LockedAimPoint = combatTarget.getBoundingBox().getCenter();
-                    sl.playSound(null, getX(), getY(), getZ(), SoundEvents.WITHER_SPAWN, SoundSource.HOSTILE, 0.9F, 1.35F);
+                    sl.playSound(null, getX(), getY(), getZ(), ModSounds.BOSS_CHARGE.get(), SoundSource.HOSTILE, 1.25F, 1.0F);
                 }
                 if (cyclePos < DecisiveBossPhase.P3_TELEGRAPH_TICKS) {
                     setChargingSalvo(true);
@@ -286,12 +339,12 @@ public final class AbyssalDecisiveBossEntity extends AbstractAbyssalShipEntity i
             if (currentPhase == DecisiveBossPhase.PHASE_2) {
                 setBossBarColor(BossEvent.BossBarColor.PURPLE);
                 sl.sendParticles(ParticleTypes.EXPLOSION_EMITTER, getX(), getY() + 1.5, getZ(), 1, 0.0, 0.0, 0.0, 0.0);
-                sl.playSound(null, getX(), getY(), getZ(), SoundEvents.ENDER_DRAGON_GROWL, SoundSource.HOSTILE, 1.1F, 0.85F);
+                sl.playSound(null, getX(), getY(), getZ(), ModSounds.BOSS_ROAR.get(), SoundSource.HOSTILE, 1.35F, 1.0F);
             } else if (currentPhase == DecisiveBossPhase.PHASE_3) {
                 p3CycleTick = 0;
                 setBossBarColor(BossEvent.BossBarColor.PINK);
                 sl.sendParticles(ParticleTypes.DRAGON_BREATH, getX(), getY() + 1.8, getZ(), 32, 1.4, 0.8, 1.4, 0.08);
-                sl.playSound(null, getX(), getY(), getZ(), SoundEvents.WITHER_SPAWN, SoundSource.HOSTILE, 1.2F, 0.9F);
+                sl.playSound(null, getX(), getY(), getZ(), ModSounds.BOSS_ROAR.get(), SoundSource.HOSTILE, 1.45F, 0.88F);
             }
             DecisiveBattleTracker.onBossPhaseAdvanced(sl, this, currentPhase);
         }
@@ -322,7 +375,7 @@ public final class AbyssalDecisiveBossEntity extends AbstractAbyssalShipEntity i
             sl.addFreshEntity(shell);
         }
         sl.sendParticles(ParticleTypes.FLAME, origin.x, origin.y, origin.z, 24, 0.8, 0.4, 0.8, 0.08);
-        sl.playSound(null, origin.x, origin.y, origin.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 1.4F, 0.65F);
+        sl.playSound(null, origin.x, origin.y, origin.z, ModSounds.GUN_FIRE_HEAVY.get(), SoundSource.HOSTILE, 1.5F, 0.90F);
     }
 
     private Vec3 computeBatteryMuzzle(boolean rightSide) {
@@ -348,8 +401,72 @@ public final class AbyssalDecisiveBossEntity extends AbstractAbyssalShipEntity i
         }
     }
 
-    private void steerBayOrbit(AbyssalShipSpec spec, Vec3 toTarget, double horizDist) {
-        if (!isSurfaceFloating() && !isInWater()) return;
+    private void resetOrbitStuckState() {
+        hasLastOrbitPos = false;
+        orbitStuckTicks = 0;
+        orbitUnstuckTicks = 0;
+        orbitUnstuckDir = null;
+    }
+
+    // 严守零区块强载：仅探测已加载区块的水体通航性与船体净空。
+    public static boolean isWaterNavigable(ServerLevel sl, double x, double y, double z) {
+        BlockPos body = BlockPos.containing(x, y, z);
+        if (sl.getChunkSource().getChunkNow(body.getX() >> 4, body.getZ() >> 4) == null) {
+            return false;
+        }
+        BlockPos below = body.below();
+        boolean hasWater = sl.getFluidState(body).is(FluidTags.WATER) || sl.getFluidState(below).is(FluidTags.WATER);
+        if (!hasWater) {
+            return false;
+        }
+        return sl.getBlockState(body).getCollisionShape(sl, body).isEmpty()
+                && sl.getBlockState(body.above()).getCollisionShape(sl, body.above()).isEmpty();
+    }
+
+    private static int probeWaterClearance(ServerLevel sl, Vec3 origin, Vec3 dir) {
+        int score = 0;
+        for (double dist : new double[]{1.5, 3.0, 4.8}) {
+            if (!isWaterNavigable(sl, origin.x + dir.x * dist, origin.y, origin.z + dir.z * dist)) {
+                break;
+            }
+            score++;
+        }
+        return score;
+    }
+
+    private static Vec3 findOpenWaterEscape(ServerLevel sl, Vec3 origin, Vec3 preferred) {
+        Vec3 bestDir = preferred.lengthSqr() > 1.0E-4 ? preferred.normalize() : new Vec3(0.0, 0.0, 1.0);
+        int bestScore = -1;
+        for (int i = 0; i < 8; i++) {
+            float angle = (float) (i * (Math.PI * 0.25));
+            Vec3 cand = bestDir.yRot(angle);
+            int score = probeWaterClearance(sl, origin, cand);
+            if (score > bestScore) {
+                bestScore = score;
+                bestDir = cand;
+            }
+        }
+        return bestDir;
+    }
+
+    private void steerBayOrbit(ServerLevel sl, AbyssalShipSpec spec, Vec3 toTarget, double horizDist) {
+        if (!isSurfaceFloating() && !isInWater()) {
+            resetOrbitStuckState();
+            return;
+        }
+        if (hasLastOrbitPos) {
+            double dx = getX() - lastOrbitX;
+            double dz = getZ() - lastOrbitZ;
+            if (dx * dx + dz * dz < ORBIT_STUCK_DISP_SQR) {
+                orbitStuckTicks++;
+            } else {
+                orbitStuckTicks = Math.max(0, orbitStuckTicks - 2);
+            }
+        }
+        lastOrbitX = getX();
+        lastOrbitZ = getZ();
+        hasLastOrbitPos = true;
+
         if (--orbitFlipCooldown <= 0) {
             orbitClockwise = !orbitClockwise;
             orbitFlipCooldown = 120 + random.nextInt(80);
@@ -358,6 +475,26 @@ public final class AbyssalDecisiveBossEntity extends AbstractAbyssalShipEntity i
                 ? new Vec3(toTarget.x / horizDist, 0.0, toTarget.z / horizDist)
                 : new Vec3(0.0, 0.0, 1.0);
         Vec3 tangent = new Vec3(-forward.z, 0.0, forward.x).scale(orbitClockwise ? 0.75 : -0.75);
+        Vec3 origin = position();
+
+        if (orbitStuckTicks >= ORBIT_STUCK_THRESHOLD_TICKS) {
+            orbitClockwise = !orbitClockwise;
+            orbitFlipCooldown = 120 + random.nextInt(80);
+            orbitStuckTicks = 0;
+            Vec3 flippedTangent = new Vec3(-forward.z, 0.0, forward.x).scale(orbitClockwise ? 1.0 : -1.0);
+            orbitUnstuckDir = findOpenWaterEscape(sl, origin, flippedTangent.add(forward.scale(-0.4)));
+            orbitUnstuckTicks = ORBIT_UNSTUCK_DURATION_TICKS;
+        }
+
+        if (orbitUnstuckTicks > 0 && orbitUnstuckDir != null) {
+            orbitUnstuckTicks--;
+            if (probeWaterClearance(sl, origin, orbitUnstuckDir) == 0) {
+                orbitUnstuckDir = findOpenWaterEscape(sl, origin, orbitUnstuckDir.scale(-1.0));
+            }
+            setSurfaceDrive(orbitUnstuckDir.x * spec.cruiseSpeed(), orbitUnstuckDir.z * spec.cruiseSpeed());
+            return;
+        }
+
         Vec3 desired;
         if (horizDist < spec.minEngageRange()) {
             desired = forward.scale(-0.55).add(tangent);
@@ -367,6 +504,27 @@ public final class AbyssalDecisiveBossEntity extends AbstractAbyssalShipEntity i
             desired = tangent;
         }
         Vec3 norm = desired.lengthSqr() > 1.0E-4 ? desired.normalize() : Vec3.ZERO;
+        if (norm.lengthSqr() > 1.0E-4) {
+            int centerClear = probeWaterClearance(sl, origin, norm);
+            if (centerClear < 2) {
+                Vec3 left = norm.yRot(ORBIT_PROBE_ANGLE_RAD);
+                Vec3 right = norm.yRot(-ORBIT_PROBE_ANGLE_RAD);
+                int leftClear = probeWaterClearance(sl, origin, left);
+                int rightClear = probeWaterClearance(sl, origin, right);
+                if (leftClear > centerClear && leftClear >= rightClear) {
+                    norm = left;
+                } else if (rightClear > centerClear) {
+                    norm = right;
+                } else if (centerClear == 0) {
+                    Vec3 escape = findOpenWaterEscape(sl, origin, norm.scale(-1.0));
+                    if (escape.dot(tangent) < -0.25) {
+                        orbitClockwise = !orbitClockwise;
+                        orbitFlipCooldown = 120 + random.nextInt(80);
+                    }
+                    norm = escape;
+                }
+            }
+        }
         setSurfaceDrive(norm.x * spec.cruiseSpeed(), norm.z * spec.cruiseSpeed());
     }
 

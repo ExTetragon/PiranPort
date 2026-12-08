@@ -1,6 +1,5 @@
 package com.lex0v0.piranport.client.render.combat;
 
-import com.lex0v0.piranport.client.render.RenderPrimitives;
 import com.lex0v0.piranport.content.entity.combat.NavalTorpedoEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -13,8 +12,10 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
-// 舰载鱼雷实体渲染器：绘制流线型鱼雷雷身、彩色战斗部（直航红/制导青）与尾翼，沿实时速度矢量定向。
+// 0.5.2-E 舰载鱼雷贴图 3D 渲染器：焊缝雷身气室 + 区分直航/声导/敌我的染色弹头 + 尾锥 + 十字舵面 + 旋转双铜螺旋桨。
 public final class NavalTorpedoRenderer extends EntityRenderer<NavalTorpedoEntity> {
+    public static final ResourceLocation TEXTURE = ProjectileModelSupport.combatTex("naval_torpedo.png");
+
     public NavalTorpedoRenderer(EntityRendererProvider.Context context) {
         super(context);
     }
@@ -30,21 +31,61 @@ public final class NavalTorpedoRenderer extends EntityRenderer<NavalTorpedoEntit
             yaw = (float) (Mth.atan2(vel.x, vel.z) * Mth.RAD_TO_DEG);
             pitch = (float) (Mth.atan2(vel.y, horiz) * Mth.RAD_TO_DEG);
         }
-        int warheadColor = entity.isGuidedVisual() ? 0xFF39D2E8 : 0xFFD94A38;
+        int bodyTint = entity.isHostile() ? 0xFFD2A4AE : 0xFFFFFFFF;
+        int warheadTint = entity.isHostile()
+                ? (entity.isGuidedVisual() ? 0xFFC855FF : 0xFFFF3652)
+                : (entity.isGuidedVisual() ? 0xFF39D2E8 : 0xFFD94A38);
+        float propSpin = (entity.tickCount + partialTick) * 44.0F;
 
         poseStack.pushPose();
         try {
-            poseStack.translate(0.0F, 0.2F, 0.0F);
+            poseStack.translate(0.0F, 0.18F, 0.0F);
             poseStack.mulPose(Axis.YP.rotationDegrees(yaw));
             poseStack.mulPose(Axis.XP.rotationDegrees(-pitch));
-            VertexConsumer vc = bufferSource.getBuffer(RenderType.entityCutoutNoCull(RenderPrimitives.WHITE_TEX));
-            // 金属深灰主雷体
-            RenderPrimitives.drawBox(poseStack.last(), vc, -0.10F, -0.10F, -0.45F, 0.10F, 0.10F, 0.25F, 0xFF3B4A58, packedLight);
-            // 彩色战斗部弹头（直航猩红 / 制导海青）
-            RenderPrimitives.drawBox(poseStack.last(), vc, -0.09F, -0.09F, 0.25F, 0.09F, 0.09F, 0.48F, warheadColor, packedLight);
-            // 尾部稳定鳍
-            RenderPrimitives.drawBox(poseStack.last(), vc, -0.18F, -0.02F, -0.52F, 0.18F, 0.02F, -0.36F, 0xFF9FB2C4, packedLight);
-            RenderPrimitives.drawBox(poseStack.last(), vc, -0.02F, -0.18F, -0.52F, 0.02F, 0.18F, -0.36F, 0xFF9FB2C4, packedLight);
+            VertexConsumer vc = bufferSource.getBuffer(RenderType.entityCutoutNoCull(TEXTURE));
+            PoseStack.Pose pose = poseStack.last();
+
+            // 主雷体（气室与机械舱）
+            ProjectileModelSupport.drawZFrustum(pose, vc,
+                    0.098F, 0.098F, -0.30F,
+                    0.102F, 0.102F, 0.24F,
+                    0.0F, 0.0F, 0.5F, 0.5F,
+                    0.25F, 0.5F, 0.5F, 1.0F,
+                    bodyTint, packedLight);
+            // 染色圆锥战斗部
+            ProjectileModelSupport.drawZFrustum(pose, vc,
+                    0.098F, 0.098F, 0.24F,
+                    0.055F, 0.055F, 0.50F,
+                    0.5F, 0.0F, 0.75F, 0.5F,
+                    0.25F, 0.5F, 0.5F, 1.0F,
+                    warheadTint, packedLight);
+            // 尾部收束锥段
+            ProjectileModelSupport.drawZFrustum(pose, vc,
+                    0.048F, 0.048F, -0.50F,
+                    0.098F, 0.098F, -0.30F,
+                    0.0F, 0.0F, 0.5F, 0.5F,
+                    0.75F, 0.0F, 1.0F, 0.5F,
+                    bodyTint, packedLight);
+            // 十字稳定舵鳍
+            ProjectileModelSupport.drawBoxUv(pose, vc,
+                    -0.175F, -0.015F, -0.51F, 0.175F, 0.015F, -0.35F,
+                    0.0F, 0.5F, 0.25F, 1.0F, bodyTint, packedLight);
+            ProjectileModelSupport.drawBoxUv(pose, vc,
+                    -0.015F, -0.175F, -0.51F, 0.015F, 0.175F, -0.35F,
+                    0.0F, 0.5F, 0.25F, 1.0F, bodyTint, packedLight);
+
+            // 尾部对转铜螺旋桨
+            poseStack.pushPose();
+            poseStack.translate(0.0F, 0.0F, -0.53F);
+            poseStack.mulPose(Axis.ZP.rotationDegrees(propSpin));
+            PoseStack.Pose propPose = poseStack.last();
+            ProjectileModelSupport.drawBoxUv(propPose, vc,
+                    -0.115F, -0.022F, -0.012F, 0.115F, 0.022F, 0.012F,
+                    0.75F, 0.0F, 1.0F, 0.5F, 0xFFFFFFFF, packedLight);
+            ProjectileModelSupport.drawBoxUv(propPose, vc,
+                    -0.022F, -0.115F, -0.036F, 0.022F, 0.115F, -0.014F,
+                    0.75F, 0.0F, 1.0F, 0.5F, 0xFFFFFFFF, packedLight);
+            poseStack.popPose();
         } finally {
             poseStack.popPose();
         }
@@ -53,6 +94,6 @@ public final class NavalTorpedoRenderer extends EntityRenderer<NavalTorpedoEntit
 
     @Override
     public ResourceLocation getTextureLocation(NavalTorpedoEntity entity) {
-        return RenderPrimitives.WHITE_TEX;
+        return TEXTURE;
     }
 }

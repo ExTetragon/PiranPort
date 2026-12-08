@@ -61,10 +61,11 @@ public final class RiggingTransformPolicy implements RiggingAccessPolicy {
             double toughness = snapshot.armorToughnessBonus();
             RiggingFitEvaluator.OverweightLevel overweight = CoreTacticRuntime.effectiveOverweight(
                     player, snapshot.fitReport().overweightLevel());
-            PlayerRiggingRules.applyTransientModifiers(player, true, stats.durability(), stats.armor(), toughness);
             ShipSize activeSize = data.hasCore()
                     ? RiggingCoreRules.definition(data.internalCore()).map(ShipDefinition::size).orElse(null)
                     : null;
+            double kbResist = com.lex0v0.piranport.domain.combat.NavalSalvoAndArmorMath.knockbackResistanceFor(activeSize);
+            PlayerRiggingRules.applyTransientModifiers(player, true, stats.durability(), stats.armor(), toughness, kbResist);
             double engTransformedHealth = activeSize != null
                     ? EngineeringAttributeApplier.bonusesFor(player, activeSize).effectValue("transformed_health")
                     : 0.0;
@@ -74,7 +75,7 @@ public final class RiggingTransformPolicy implements RiggingAccessPolicy {
             data.setAppliedToughnessBonus(toughness);
             data.setAppliedOverweightLevel(overweight);
         } else {
-            PlayerRiggingRules.applyTransientModifiers(player, false, 0.0, 0.0, 0.0);
+            PlayerRiggingRules.applyTransientModifiers(player, false, 0.0, 0.0, 0.0, 0.0);
             syncOverweightEffect(player, RiggingFitEvaluator.OverweightLevel.NONE);
             if (data != null) {
                 data.setAppliedAttributeStats(null);

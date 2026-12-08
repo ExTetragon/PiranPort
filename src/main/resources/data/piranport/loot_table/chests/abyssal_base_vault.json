@@ -27,6 +27,12 @@
     },
     {
       "rolls": 1,
+      "conditions": [
+        {
+          "condition": "minecraft:random_chance",
+          "chance": 0.65
+        }
+      ],
       "entries": [
         {
           "type": "minecraft:item",
@@ -43,7 +49,7 @@
             },
             {
               "function": "minecraft:set_damage",
-              "damage": { "type": "minecraft:uniform", "min": 0.65, "max": 1.0 },
+              "damage": { "type": "minecraft:uniform", "min": 0.15, "max": 0.35 },
               "add": false
             }
           ]
@@ -63,7 +69,7 @@
             },
             {
               "function": "minecraft:set_damage",
-              "damage": { "type": "minecraft:uniform", "min": 0.65, "max": 1.0 },
+              "damage": { "type": "minecraft:uniform", "min": 0.15, "max": 0.35 },
               "add": false
             }
           ]
@@ -83,7 +89,7 @@
             },
             {
               "function": "minecraft:set_damage",
-              "damage": { "type": "minecraft:uniform", "min": 0.65, "max": 1.0 },
+              "damage": { "type": "minecraft:uniform", "min": 0.15, "max": 0.35 },
               "add": false
             }
           ]
@@ -103,7 +109,7 @@
             },
             {
               "function": "minecraft:set_damage",
-              "damage": { "type": "minecraft:uniform", "min": 0.65, "max": 1.0 },
+              "damage": { "type": "minecraft:uniform", "min": 0.15, "max": 0.35 },
               "add": false
             }
           ]
@@ -123,7 +129,7 @@
             },
             {
               "function": "minecraft:set_damage",
-              "damage": { "type": "minecraft:uniform", "min": 0.65, "max": 1.0 },
+              "damage": { "type": "minecraft:uniform", "min": 0.15, "max": 0.35 },
               "add": false
             }
           ]
@@ -143,7 +149,7 @@
             },
             {
               "function": "minecraft:set_damage",
-              "damage": { "type": "minecraft:uniform", "min": 0.65, "max": 1.0 },
+              "damage": { "type": "minecraft:uniform", "min": 0.15, "max": 0.35 },
               "add": false
             }
           ]
@@ -151,7 +157,7 @@
         {
           "type": "minecraft:item",
           "name": "piranport:main_gun",
-          "weight": 8,
+          "weight": 2,
           "functions": [
             {
               "function": "minecraft:set_components",
@@ -163,7 +169,7 @@
             },
             {
               "function": "minecraft:set_damage",
-              "damage": { "type": "minecraft:uniform", "min": 0.65, "max": 1.0 },
+              "damage": { "type": "minecraft:uniform", "min": 0.15, "max": 0.35 },
               "add": false
             }
           ]
@@ -172,6 +178,12 @@
     },
     {
       "rolls": 1,
+      "conditions": [
+        {
+          "condition": "minecraft:random_chance",
+          "chance": 0.55
+        }
+      ],
       "entries": [
         {
           "type": "minecraft:item",
@@ -188,13 +200,13 @@
             },
             {
               "function": "minecraft:set_damage",
-              "damage": { "type": "minecraft:uniform", "min": 0.65, "max": 1.0 },
+              "damage": { "type": "minecraft:uniform", "min": 0.15, "max": 0.35 },
               "add": false
             },
             {
               "function": "piranport:set_aircraft_fuel",
-              "min_ratio": 0.35,
-              "max_ratio": 0.75
+              "min_ratio": 0.10,
+              "max_ratio": 0.30
             }
           ]
         },
@@ -213,13 +225,13 @@
             },
             {
               "function": "minecraft:set_damage",
-              "damage": { "type": "minecraft:uniform", "min": 0.65, "max": 1.0 },
+              "damage": { "type": "minecraft:uniform", "min": 0.15, "max": 0.35 },
               "add": false
             },
             {
               "function": "piranport:set_aircraft_fuel",
-              "min_ratio": 0.35,
-              "max_ratio": 0.75
+              "min_ratio": 0.10,
+              "max_ratio": 0.30
             }
           ]
         },
@@ -238,13 +250,13 @@
             },
             {
               "function": "minecraft:set_damage",
-              "damage": { "type": "minecraft:uniform", "min": 0.65, "max": 1.0 },
+              "damage": { "type": "minecraft:uniform", "min": 0.15, "max": 0.35 },
               "add": false
             },
             {
               "function": "piranport:set_aircraft_fuel",
-              "min_ratio": 0.35,
-              "max_ratio": 0.75
+              "min_ratio": 0.10,
+              "max_ratio": 0.30
             }
           ]
         },
@@ -263,13 +275,13 @@
             },
             {
               "function": "minecraft:set_damage",
-              "damage": { "type": "minecraft:uniform", "min": 0.65, "max": 1.0 },
+              "damage": { "type": "minecraft:uniform", "min": 0.15, "max": 0.35 },
               "add": false
             },
             {
               "function": "piranport:set_aircraft_fuel",
-              "min_ratio": 0.35,
-              "max_ratio": 0.75
+              "min_ratio": 0.10,
+              "max_ratio": 0.30
             }
           ]
         }

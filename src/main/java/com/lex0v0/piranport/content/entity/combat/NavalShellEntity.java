@@ -1,12 +1,15 @@
 package com.lex0v0.piranport.content.entity.combat;
 
 import com.lex0v0.piranport.domain.abyssal.AbyssalFriendlyFireSpec;
+import com.lex0v0.piranport.domain.combat.NavalSalvoAndArmorMath;
 import com.lex0v0.piranport.domain.combat.ShellType;
 import com.lex0v0.piranport.domain.combat.WeaponCombatSpec;
 import com.lex0v0.piranport.domain.rigging.CoreTacticMath;
+import com.lex0v0.piranport.network.payload.RiggingHitFeedbackPayload;
 import com.lex0v0.piranport.registry.ModAttachments;
 import com.lex0v0.piranport.registry.ModDamageTypes;
 import com.lex0v0.piranport.registry.ModEntityTypes;
+import com.lex0v0.piranport.registry.ModSounds;
 import com.lex0v0.piranport.rigging.CoreTacticRuntime;
 import com.lex0v0.piranport.rigging.PlayerRiggingRules;
 import com.lex0v0.piranport.rigging.npc.EngineeringAttributeApplier;
@@ -17,7 +20,6 @@ import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -47,6 +49,8 @@ public final class NavalShellEntity extends AbstractNavalProjectile {
             SynchedEntityData.defineId(NavalShellEntity.class, EntityDataSerializers.FLOAT);
 
     private float baseDamage = 10.0F;
+    private float turretReferenceDamage = 10.0F;
+    private boolean heavyApCaliber;
     private float heSplashRadius = 2.2F;
     private float apArmorIgnore = 0.30F;
     private float aaProximityRadius = 2.8F;
@@ -73,6 +77,10 @@ public final class NavalShellEntity extends AbstractNavalProjectile {
         this.crossingTheTHeVuln = true;
     }
 
+    public float baseDamage() { return baseDamage; }
+    public float turretReferenceDamage() { return turretReferenceDamage; }
+    public float armorReferenceScale() { return NavalSalvoAndArmorMath.armorReferenceScale(turretReferenceDamage, baseDamage); }
+    public boolean isHeavyApCaliber() { return heavyApCaliber; }
     public float apArmorIgnore() { return apArmorIgnore; }
     public boolean isCrossingTheTHeVulnerability() { return crossingTheTHeVuln; }
     public float aaProximityRadius() { return aaProximityRadius; }
@@ -85,12 +93,25 @@ public final class NavalShellEntity extends AbstractNavalProjectile {
 
     public static NavalShellEntity create(Level level, LivingEntity shooter, Vec3 muzzlePos, Vec3 launchDir,
                                           WeaponCombatSpec spec, ShellType shellType) {
+        return createSalvoBarrel(level, shooter, muzzlePos, launchDir, spec, shellType,
+                spec.baseDamage(), spec.baseDamage(), true);
+    }
+
+    // 0.5.2-A 多联物理交汇齐射单管工厂：携带整座标定基伤 turretReferenceDamage（防非线性护甲掉伤）与主弹破块开关。
+    public static NavalShellEntity createSalvoBarrel(Level level, LivingEntity shooter, Vec3 muzzlePos, Vec3 launchDir,
+                                                     WeaponCombatSpec spec, ShellType shellType,
+                                                     float shellBaseDamage, float turretReferenceDamage,
+                                                     boolean allowTerrainDestruction) {
         NavalShellEntity shell = new NavalShellEntity(ModEntityTypes.NAVAL_SHELL.get(), level);
         shell.initLaunch(shooter, muzzlePos, launchDir, FALLBACK_DIR, spec.muzzleSpeed(), false);
         shell.setShellType(shellType);
         shell.setGravityValue(spec.gravity());
-        shell.setVisualScale(spec.barrels() >= 3 ? 1.15F : spec.isSecondary() ? 0.65F : 0.90F);
-        shell.baseDamage = spec.baseDamage();
+        float scale = spec.barrels() >= 3 ? 1.10F : spec.isSecondary() ? 0.65F : 0.90F;
+        shell.setVisualScale(scale);
+        shell.baseDamage = Math.max(0.0F, shellBaseDamage);
+        shell.turretReferenceDamage = Math.max(shell.baseDamage, turretReferenceDamage);
+        shell.heavyApCaliber = !spec.isSecondary()
+                && NavalSalvoAndArmorMath.isHeavyApShell(false, shell.turretReferenceDamage, scale);
         shell.heSplashRadius = spec.heSplashRadius();
         shell.apArmorIgnore = spec.apArmorIgnore();
         double aaRadiusBonus = shooter instanceof Player p
@@ -105,7 +126,7 @@ public final class NavalShellEntity extends AbstractNavalProjectile {
         shell.aaProximityRadius = Float.isFinite(aaRadius) ? Math.clamp(aaRadius, 0.0F, 64.0F) : 0.0F;
         shell.secondaryAutoFire = spec.isSecondary();
         shell.initPlayerWeaponsFree(shooter, !spec.isSecondary());
-        shell.allowTerrainDestruction = true;
+        shell.allowTerrainDestruction = allowTerrainDestruction;
         shell.updateRotation();
         return shell;
     }
@@ -132,6 +153,8 @@ public final class NavalShellEntity extends AbstractNavalProjectile {
         shell.setVisualScale(visualScale);
         shell.allowTerrainDestruction = resolvedType != ShellType.AA && allowTerrainDestruction;
         shell.baseDamage = Math.max(0.0F, baseDamage);
+        shell.turretReferenceDamage = shell.baseDamage;
+        shell.heavyApCaliber = NavalSalvoAndArmorMath.isHeavyApShell(true, shell.turretReferenceDamage, visualScale);
         shell.heSplashRadius = Math.max(0.5F, splashRadius);
         shell.apArmorIgnore = Math.clamp(apArmorIgnore, 0.0F, 0.85F);
         shell.aaProximityRadius = Math.max(0.5F, aaProximityRadius);
@@ -213,7 +236,8 @@ public final class NavalShellEntity extends AbstractNavalProjectile {
                 waterSplashPlayed = true;
                 if (level() instanceof ServerLevel sl) {
                     sl.sendParticles(ParticleTypes.SPLASH, getX(), getY() + 0.2, getZ(), 18, 0.4, 0.6, 0.4, 0.2);
-                    sl.playSound(null, getX(), getY(), getZ(), SoundEvents.PLAYER_SPLASH_HIGH_SPEED, SoundSource.PLAYERS, 0.9F, 1.1F);
+                    sl.playSound(null, getX(), getY(), getZ(), ModSounds.SHELL_SPLASH_WATER.get(),
+                            isHostile() ? SoundSource.HOSTILE : SoundSource.PLAYERS, 0.85F, 1.0F);
                 }
             }
             setDeltaMovement(vel.scale(0.84).add(0.0, -gravityValue() * 0.5, 0.0));
@@ -286,7 +310,8 @@ public final class NavalShellEntity extends AbstractNavalProjectile {
                 detonated = true;
                 if (level() instanceof ServerLevel sl) {
                     sl.sendParticles(ParticleTypes.CRIT, impact.x, impact.y, impact.z, 8, 0.2, 0.2, 0.2, 0.12);
-                    sl.playSound(null, impact.x, impact.y, impact.z, SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.55F, 1.35F);
+                    sl.playSound(null, impact.x, impact.y, impact.z, ModSounds.SHELL_RICOCHET.get(),
+                            isHostile() ? SoundSource.HOSTILE : SoundSource.PLAYERS, 0.65F, 1.05F);
                 }
                 discard();
             }
@@ -308,7 +333,10 @@ public final class NavalShellEntity extends AbstractNavalProjectile {
             sl.sendParticles(ParticleTypes.EXPLOSION, impact.x, impact.y, impact.z, 1, 0.0, 0.0, 0.0, 0.0);
             sl.sendParticles(ParticleTypes.FLAME, impact.x, impact.y, impact.z, 10, 0.35, 0.35, 0.35, 0.08);
             sl.sendParticles(ParticleTypes.LARGE_SMOKE, impact.x, impact.y, impact.z, 8, 0.4, 0.4, 0.4, 0.04);
-            sl.playSound(null, impact.x, impact.y, impact.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.4F, 1.05F);
+            sl.playSound(null, impact.x, impact.y, impact.z,
+                    turretReferenceDamage >= 22.0F ? ModSounds.SHELL_IMPACT_ARMOR_HEAVY.get() : ModSounds.SHELL_IMPACT_ARMOR.get(),
+                    hostile ? SoundSource.HOSTILE : SoundSource.PLAYERS,
+                    allowTerrainDestruction ? 1.15F : 0.72F, 1.0F);
         }
         discard();
     }
@@ -316,12 +344,30 @@ public final class NavalShellEntity extends AbstractNavalProjectile {
     private void hitAp(Vec3 impact, Entity target) {
         if (!claimDetonation()) return;
         float dmg = baseDamage * ShellType.AP.damageMultiplier();
-        NavalCombatDamage.hurtWithArmorPenetration(level(), this, getOwner(), target, dmg, apArmorIgnore, isHostile());
+        boolean lightSmallNaval = NavalCombatDamage.isLightSmallNavalTarget(target);
+        float targetArmor = target instanceof LivingEntity living ? (float) living.getArmorValue() : Float.MAX_VALUE;
+        boolean overpen = NavalSalvoAndArmorMath.shouldOverpenetrate(
+                heavyApCaliber, lightSmallNaval, targetArmor, random.nextDouble());
+        if (overpen) {
+            dmg *= NavalSalvoAndArmorMath.OVERPEN_DAMAGE_MULTIPLIER;
+        }
+        byte feedbackKind = overpen ? RiggingHitFeedbackPayload.HIT_OVERPENETRATION : RiggingHitFeedbackPayload.HIT_AP_PENETRATION;
+        NavalCombatDamage.hurtWithArmorPenetration(level(), this, getOwner(), target, dmg, apArmorIgnore,
+                isHostile(), armorReferenceScale(), feedbackKind);
         if (level() instanceof ServerLevel sl) {
-            sl.sendParticles(ParticleTypes.CRIT, impact.x, impact.y, impact.z, 12, 0.25, 0.25, 0.25, 0.15);
-            sl.sendParticles(isHostile() ? ParticleTypes.SOUL_FIRE_FLAME : ParticleTypes.FLAME,
-                    impact.x, impact.y, impact.z, 4, 0.15, 0.15, 0.15, 0.05);
-            sl.playSound(null, impact.x, impact.y, impact.z, SoundEvents.ANVIL_PLACE, SoundSource.PLAYERS, 0.85F, 1.4F);
+            SoundSource source = isHostile() ? SoundSource.HOSTILE : SoundSource.PLAYERS;
+            if (overpen) {
+                sl.sendParticles(ParticleTypes.CRIT, impact.x, impact.y, impact.z, 8, 0.2, 0.2, 0.2, 0.18);
+                sl.sendParticles(ParticleTypes.POOF, impact.x, impact.y, impact.z, 3, 0.15, 0.15, 0.15, 0.04);
+                sl.playSound(null, impact.x, impact.y, impact.z, ModSounds.SHELL_RICOCHET.get(), source, 0.90F, 1.12F);
+            } else {
+                sl.sendParticles(ParticleTypes.CRIT, impact.x, impact.y, impact.z, 12, 0.25, 0.25, 0.25, 0.15);
+                sl.sendParticles(isHostile() ? ParticleTypes.SOUL_FIRE_FLAME : ParticleTypes.FLAME,
+                        impact.x, impact.y, impact.z, 4, 0.15, 0.15, 0.15, 0.05);
+                sl.playSound(null, impact.x, impact.y, impact.z,
+                        heavyApCaliber ? ModSounds.SHELL_IMPACT_ARMOR_HEAVY.get() : ModSounds.SHELL_IMPACT_ARMOR.get(),
+                        source, 0.95F, 1.0F);
+            }
         }
         discard();
     }
@@ -359,7 +405,8 @@ public final class NavalShellEntity extends AbstractNavalProjectile {
         if (level() instanceof ServerLevel sl) {
             sl.sendParticles(ParticleTypes.POOF, impact.x, impact.y, impact.z, 12, 0.45, 0.45, 0.45, 0.04);
             sl.sendParticles(ParticleTypes.FIREWORK, impact.x, impact.y, impact.z, 10, 0.35, 0.35, 0.35, 0.08);
-            sl.playSound(null, impact.x, impact.y, impact.z, SoundEvents.FIREWORK_ROCKET_BLAST, SoundSource.PLAYERS, 1.2F, 1.25F);
+            sl.playSound(null, impact.x, impact.y, impact.z, ModSounds.AA_FIRE.get(),
+                    isHostile() ? SoundSource.HOSTILE : SoundSource.PLAYERS, 0.95F, 1.05F);
         }
         discard();
     }

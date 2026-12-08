@@ -1,6 +1,5 @@
 package com.lex0v0.piranport.client.render.combat;
 
-import com.lex0v0.piranport.client.render.RenderPrimitives;
 import com.lex0v0.piranport.content.entity.combat.NavalMissileEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -14,8 +13,10 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
-// 舰载导弹渲染器：按用途与敌我配色绘制流线弹体、鼻锥引导头、十字弹翼与高亮尾焰（SY-1 炽红 / MK-10 苍蓝）。
+// 0.5.2-E 舰载导弹贴图 3D 渲染器：流线弹体 + 警戒色带 + 尖锥导引头 + 中段主翼 + 十字尾翼 + 脉动高亮发动机尾焰（SY-1 / MK-10 / 深海）。
 public final class NavalMissileRenderer extends EntityRenderer<NavalMissileEntity> {
+    public static final ResourceLocation TEXTURE = ProjectileModelSupport.combatTex("naval_missile.png");
+
     public NavalMissileRenderer(EntityRendererProvider.Context context) {
         super(context);
     }
@@ -32,33 +33,68 @@ public final class NavalMissileRenderer extends EntityRenderer<NavalMissileEntit
             pitch = (float) (Mth.atan2(vel.y, horiz) * Mth.RAD_TO_DEG);
         }
         boolean antiAir = entity.isAntiAir();
-        int bodyColor = entity.isHostile() ? 0xFF4A252E : (antiAir ? 0xFFE3EDF5 : 0xFF516273);
-        int warheadColor = entity.isHostile() ? 0xFFFF3344 : (antiAir ? 0xFF40D5FF : 0xFFFF7A2E);
-        int finColor = antiAir ? 0xFF7EA5BF : 0xFFB0BEC5;
+        int bodyTint = entity.isHostile() ? 0xFF7B4452 : (antiAir ? 0xFFF2F7FC : 0xFF7D92A6);
+        int seekerTint = entity.isHostile() ? 0xFFFF364A : (antiAir ? 0xFF42D8FF : 0xFFFF7D2E);
+        int finTint = entity.isHostile() ? 0xFF5D333E : (antiAir ? 0xFF8FB5CF : 0xFFB8C6D0);
+        int flameTint = entity.isHostile() ? 0xFFFF66AA : 0xFFFFFFFF;
+        float flicker = 0.88F + 0.24F * Mth.sin((entity.tickCount + partialTick) * 1.9F);
 
         poseStack.pushPose();
         try {
-            poseStack.translate(0.0F, 0.12F, 0.0F);
+            poseStack.translate(0.0F, 0.14F, 0.0F);
             poseStack.mulPose(Axis.YP.rotationDegrees(yaw));
             poseStack.mulPose(Axis.XP.rotationDegrees(-pitch));
-            VertexConsumer vc = bufferSource.getBuffer(RenderType.entityCutoutNoCull(RenderPrimitives.WHITE_TEX));
-            float halfW = antiAir ? 0.075F : 0.11F;
+            PoseStack.Pose pose = poseStack.last();
+            VertexConsumer solid = bufferSource.getBuffer(RenderType.entityCutoutNoCull(TEXTURE));
+
+            float halfW = antiAir ? 0.072F : 0.105F;
             float halfLen = antiAir ? 0.36F : 0.52F;
-            // 主弹体
-            RenderPrimitives.drawBox(poseStack.last(), vc, -halfW, -halfW, -halfLen, halfW, halfW, halfLen * 0.55F,
-                    bodyColor, packedLight);
-            // 引导头鼻锥
-            RenderPrimitives.drawBox(poseStack.last(), vc, -halfW * 0.82F, -halfW * 0.82F, halfLen * 0.55F,
-                    halfW * 0.82F, halfW * 0.82F, halfLen, warheadColor, packedLight);
-            // 十字稳定尾翼
-            float finSpan = halfW * 2.1F;
-            RenderPrimitives.drawBox(poseStack.last(), vc, -finSpan, -0.015F, -halfLen - 0.08F,
-                    finSpan, 0.015F, -halfLen + 0.14F, finColor, packedLight);
-            RenderPrimitives.drawBox(poseStack.last(), vc, -0.015F, -finSpan, -halfLen - 0.08F,
-                    0.015F, finSpan, -halfLen + 0.14F, finColor, packedLight);
-            // 尾部发动机炽焰
-            RenderPrimitives.drawBox(poseStack.last(), vc, -halfW * 0.6F, -halfW * 0.6F, -halfLen - 0.24F,
-                    halfW * 0.6F, halfW * 0.6F, -halfLen, 0xFFFFC145, LightTexture.FULL_BRIGHT);
+            // 主弹体（含面板接缝与警戒带）
+            ProjectileModelSupport.drawZFrustum(pose, solid,
+                    halfW * 0.96F, halfW * 0.96F, -halfLen,
+                    halfW, halfW, halfLen * 0.50F,
+                    0.0F, 0.0F, 0.5F, 0.5F,
+                    0.25F, 0.5F, 0.5F, 1.0F,
+                    bodyTint, packedLight);
+            // 尖锥雷达导引头
+            ProjectileModelSupport.drawZFrustum(pose, solid,
+                    halfW * 0.96F, halfW * 0.96F, halfLen * 0.50F,
+                    halfW * 0.24F, halfW * 0.24F, halfLen * 1.04F,
+                    0.5F, 0.0F, 0.75F, 0.5F,
+                    0.5F, 0.0F, 0.75F, 0.5F,
+                    seekerTint, packedLight);
+            // 中段主升力翼（反舰 SY-1 翼展更宽）
+            float midSpan = antiAir ? halfW * 2.0F : halfW * 3.1F;
+            ProjectileModelSupport.drawBoxUv(pose, solid,
+                    -midSpan, -0.012F, -halfLen * 0.18F, midSpan, 0.012F, halfLen * 0.22F,
+                    0.0F, 0.5F, 0.25F, 1.0F, finTint, packedLight);
+            if (antiAir) {
+                ProjectileModelSupport.drawBoxUv(pose, solid,
+                        -0.012F, -midSpan, -halfLen * 0.18F, 0.012F, midSpan, halfLen * 0.22F,
+                        0.0F, 0.5F, 0.25F, 1.0F, finTint, packedLight);
+            }
+            // 尾部十字控制翼
+            float finSpan = halfW * 2.25F;
+            ProjectileModelSupport.drawBoxUv(pose, solid,
+                    -finSpan, -0.014F, -halfLen - 0.06F, finSpan, 0.014F, -halfLen + 0.15F,
+                    0.0F, 0.5F, 0.25F, 1.0F, finTint, packedLight);
+            ProjectileModelSupport.drawBoxUv(pose, solid,
+                    -0.014F, -finSpan, -halfLen - 0.06F, 0.014F, finSpan, -halfLen + 0.15F,
+                    0.0F, 0.5F, 0.25F, 1.0F, finTint, packedLight);
+            // 发动机尾喷管
+            ProjectileModelSupport.drawZFrustum(pose, solid,
+                    halfW * 0.65F, halfW * 0.65F, -halfLen - 0.08F,
+                    halfW * 0.85F, halfW * 0.85F, -halfLen,
+                    0.25F, 0.5F, 0.5F, 1.0F,
+                    0.25F, 0.5F, 0.5F, 1.0F,
+                    0xFFFFFFFF, packedLight);
+
+            // 高亮脉动发动机尾焰十字片
+            VertexConsumer flame = bufferSource.getBuffer(RenderType.entityTranslucent(TEXTURE));
+            ProjectileModelSupport.drawCrossedTrailZ(pose, flame,
+                    halfW * 0.95F * flicker, -halfLen - 0.08F - (antiAir ? 0.36F : 0.52F) * flicker, -halfLen - 0.04F,
+                    0.75F, 0.0F, 1.0F, 0.5F,
+                    flameTint, LightTexture.FULL_BRIGHT);
         } finally {
             poseStack.popPose();
         }
@@ -67,6 +103,6 @@ public final class NavalMissileRenderer extends EntityRenderer<NavalMissileEntit
 
     @Override
     public ResourceLocation getTextureLocation(NavalMissileEntity entity) {
-        return RenderPrimitives.WHITE_TEX;
+        return TEXTURE;
     }
 }

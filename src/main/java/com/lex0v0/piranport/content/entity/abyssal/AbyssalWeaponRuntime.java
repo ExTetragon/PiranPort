@@ -305,8 +305,13 @@ public final class AbyssalWeaponRuntime {
             var pType = type == ShellType.AP ? ParticleTypes.SOUL_FIRE_FLAME : ParticleTypes.FLAME;
             sl.sendParticles(pType, spawnOrigin.x, spawnOrigin.y, spawnOrigin.z, 6, 0.18, 0.18, 0.18, 0.05);
             sl.sendParticles(ParticleTypes.SMOKE, spawnOrigin.x, spawnOrigin.y, spawnOrigin.z, 5, 0.18, 0.18, 0.18, 0.025);
-            sl.playSound(null, spawnOrigin.x, spawnOrigin.y, spawnOrigin.z, SoundEvents.GENERIC_EXPLODE.value(),
-                    SoundSource.HOSTILE, 1.0F, type == ShellType.AP ? 0.80F : 0.95F);
+            var fireSound = main.damage() >= 22.0F
+                    ? com.lex0v0.piranport.registry.ModSounds.GUN_FIRE_HEAVY.get()
+                    : main.damage() >= 13.0F
+                            ? com.lex0v0.piranport.registry.ModSounds.GUN_FIRE_MEDIUM.get()
+                            : com.lex0v0.piranport.registry.ModSounds.GUN_FIRE_LIGHT.get();
+            sl.playSound(null, spawnOrigin.x, spawnOrigin.y, spawnOrigin.z, fireSound,
+                    SoundSource.HOSTILE, main.damage() >= 22.0F ? 1.25F : 1.0F, type == ShellType.AP ? 0.94F : 1.02F);
             if (logAction != null) {
                 ModLog.debug(ModLog.Event.ABYSSAL_COMBAT, "action", logAction, "spec", spec.id(), "shell", type.name(), "id", owner.getId());
             }
@@ -331,7 +336,8 @@ public final class AbyssalWeaponRuntime {
         if (sl.addFreshEntity(shell)) {
             secondarySurfaceCooldownTicks = sec.surfaceCooldownTicks();
             sl.sendParticles(ParticleTypes.FLAME, muzzle.x, muzzle.y, muzzle.z, 5, 0.14, 0.14, 0.14, 0.04);
-            sl.playSound(null, muzzle.x, muzzle.y, muzzle.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 0.72F, 1.55F);
+            sl.playSound(null, muzzle.x, muzzle.y, muzzle.z,
+                    com.lex0v0.piranport.registry.ModSounds.GUN_FIRE_LIGHT.get(), SoundSource.HOSTILE, 0.80F, 1.10F);
             return true;
         }
         return false;
@@ -356,7 +362,8 @@ public final class AbyssalWeaponRuntime {
             }
             sl.sendParticles(ParticleTypes.LARGE_SMOKE, dst.x, dst.y, dst.z, 6, 0.5, 0.5, 0.5, 0.03);
             sl.sendParticles(ParticleTypes.FLAME, muzzle.x, muzzle.y, muzzle.z, 5, 0.15, 0.15, 0.15, 0.04);
-            sl.playSound(null, muzzle.x, muzzle.y, muzzle.z, SoundEvents.FIREWORK_ROCKET_BLAST, SoundSource.HOSTILE, 0.95F, 0.85F);
+            sl.playSound(null, muzzle.x, muzzle.y, muzzle.z,
+                    com.lex0v0.piranport.registry.ModSounds.AA_FIRE.get(), SoundSource.HOSTILE, 0.95F, 0.95F);
             if (airTarget instanceof NavalAircraftEntity plane) {
                 plane.hurtAircraft(null, owner, sec.aaDamage(), true);
             } else if (airTarget instanceof NavalMissileEntity missile) {
@@ -378,7 +385,8 @@ public final class AbyssalWeaponRuntime {
                         sec.friendlyFire(), false);
                 if (sl.addFreshEntity(aaShell)) {
                     sl.sendParticles(ParticleTypes.SMOKE, muzzle.x, muzzle.y, muzzle.z, 4, 0.12, 0.12, 0.12, 0.02);
-                    sl.playSound(null, muzzle.x, muzzle.y, muzzle.z, SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.HOSTILE, 0.75F, 1.35F);
+                    sl.playSound(null, muzzle.x, muzzle.y, muzzle.z,
+                            com.lex0v0.piranport.registry.ModSounds.AA_FIRE.get(), SoundSource.HOSTILE, 0.85F, 1.05F);
                 }
             }
         }
@@ -461,10 +469,10 @@ public final class AbyssalWeaponRuntime {
             if (launchedUnderwater) {
                 sl.sendParticles(ParticleTypes.BUBBLE_POP, muzzle.x, muzzle.y, muzzle.z, 12, 0.4, 0.4, 0.4, 0.08);
                 sl.playSound(null, muzzle.x, muzzle.y, muzzle.z,
-                        SoundEvents.BUBBLE_COLUMN_WHIRLPOOL_AMBIENT, SoundSource.HOSTILE, 0.9F, 0.85F);
+                        com.lex0v0.piranport.registry.ModSounds.TORPEDO_LAUNCH.get(), SoundSource.HOSTILE, 0.95F, 0.86F);
             } else {
                 sl.playSound(null, muzzle.x, muzzle.y, muzzle.z,
-                        SoundEvents.GENERIC_SPLASH, SoundSource.HOSTILE, 0.95F, 0.75F);
+                        com.lex0v0.piranport.registry.ModSounds.TORPEDO_LAUNCH.get(), SoundSource.HOSTILE, 1.0F, 1.0F);
             }
         }
         return anySpawned;
