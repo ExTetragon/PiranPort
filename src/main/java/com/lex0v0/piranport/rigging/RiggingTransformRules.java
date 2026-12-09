@@ -187,8 +187,8 @@ public final class RiggingTransformRules {
         player.setData(ModAttachments.PLAYER_RIGGING, data);
         PlayerRiggingNetworking.syncSelfImmediate(player);
         PlayerRiggingNetworking.syncAppearanceToTracking(player);
-        player.level().playSound(null, player.blockPosition(), SoundEvents.ARMOR_EQUIP_NETHERITE.value(),
-                SoundSource.PLAYERS, 0.8F, 1.1F);
+        player.level().playSound(null, player.blockPosition(), com.lex0v0.piranport.registry.ModSounds.RIGGING_EQUIP.get(),
+                SoundSource.PLAYERS, 0.8F, 1.05F);
         ModLog.debug(ModLog.Event.RIGGING_TRANSFORM, "player", player.getUUID(), "action", "enter",
                 "ship", data.activeCoreShipId(), "fuel", fuel, "creative", creative);
         return true;
@@ -234,8 +234,8 @@ public final class RiggingTransformRules {
                 long cd = cooldownDurationTicks();
                 data.setCooldownEndTick(cd > 0L ? now + cd : 0L);
             }
-            player.level().playSound(null, player.blockPosition(), SoundEvents.ARMOR_EQUIP_IRON.value(),
-                    SoundSource.PLAYERS, 0.7F, 0.9F);
+            player.level().playSound(null, player.blockPosition(), com.lex0v0.piranport.registry.ModSounds.RIGGING_EQUIP.get(),
+                    SoundSource.PLAYERS, 0.7F, 0.82F);
         } else if (reason == ExitReason.OUT_OF_FUEL) {
             long cd = cooldownDurationTicks();
             data.setCooldownEndTick(cd > 0L ? now + cd : 0L);

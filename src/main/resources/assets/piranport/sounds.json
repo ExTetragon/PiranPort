@@ -138,5 +138,89 @@
     "sounds": [
       "piranport:combat/campaign_victory_ominous"
     ]
+  },
+  "missile_launch": {
+    "subtitle": "subtitles.piranport.missile_launch",
+    "sounds": [
+      "piranport:combat/missile_launch"
+    ]
+  },
+  "depth_charge_launch": {
+    "subtitle": "subtitles.piranport.depth_charge_launch",
+    "sounds": [
+      "piranport:combat/depth_charge_launch"
+    ]
+  },
+  "shell_impact_light": {
+    "subtitle": "subtitles.piranport.shell_impact_light",
+    "sounds": [
+      "piranport:combat/shell_impact_light"
+    ]
+  },
+  "submarine_dive": {
+    "subtitle": "subtitles.piranport.submarine_dive",
+    "sounds": [
+      "piranport:combat/submarine_dive"
+    ]
+  },
+  "submarine_surface": {
+    "subtitle": "subtitles.piranport.submarine_surface",
+    "sounds": [
+      "piranport:combat/submarine_surface"
+    ]
+  },
+  "damage_control_trigger": {
+    "subtitle": "subtitles.piranport.damage_control_trigger",
+    "sounds": [
+      "piranport:combat/damage_control_trigger"
+    ]
+  },
+  "repair_complete": {
+    "subtitle": "subtitles.piranport.repair_complete",
+    "sounds": [
+      "piranport:harbor/repair_complete"
+    ]
+  },
+  "rigging_equip": {
+    "subtitle": "subtitles.piranport.rigging_equip",
+    "sounds": [
+      "piranport:harbor/rigging_equip"
+    ]
+  },
+  "tactical_mastery": {
+    "subtitle": "subtitles.piranport.tactical_mastery",
+    "sounds": [
+      "piranport:harbor/tactical_mastery"
+    ]
+  },
+  "buoy_bind": {
+    "subtitle": "subtitles.piranport.buoy_bind",
+    "sounds": [
+      "piranport:harbor/buoy_bind"
+    ]
+  },
+  "ui_click": {
+    "subtitle": "subtitles.piranport.ui_click",
+    "sounds": [
+      "piranport:ui/ui_click"
+    ]
+  },
+  "tactical_wheel_switch": {
+    "subtitle": "subtitles.piranport.tactical_wheel_switch",
+    "sounds": [
+      "piranport:ui/tactical_wheel_switch"
+    ]
+  },
+  "campaign_wave_start": {
+    "subtitle": "subtitles.piranport.campaign_wave_start",
+    "sounds": [
+      "piranport:combat/campaign_wave_start"
+    ]
+  },
+  "campaign_alert": {
+    "subtitle": "subtitles.piranport.campaign_alert",
+    "sounds": [
+      "piranport:combat/campaign_alert"
+    ]
   }
 }

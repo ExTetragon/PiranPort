@@ -1,9 +1,9 @@
 package com.lex0v0.piranport.client.render.rigging;
 
-import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.lex0v0.piranport.data.CodecDataLoader;
 import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.domain.combat.AircraftRole;
 import com.lex0v0.piranport.domain.equipment.EquipmentCategory;
@@ -37,7 +37,6 @@ import org.jetbrains.annotations.Nullable;
 
 // 客户端舰装视觉资产注册表：支持 visuals.json 资源包覆写（含背部偏移、第一人称配置与舰娘本体预留）与 F3+T 热重载。
 public final class RiggingAssetRegistry extends SimplePreparableReloadListener<RiggingAssetRegistry.VisualCatalog> {
-    private static final Gson GSON = new Gson();
     private static final ResourceLocation VISUALS_FILE = ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "rigging/visuals.json");
 
     public static final ResourceLocation DEFAULT_GEO = ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "geo/rigging/prototype_rigging.geo.json");
@@ -234,7 +233,7 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
         List<JsonObject> roots = new ArrayList<>(resources.size());
         for (Resource resource : resources) {
             try (BufferedReader reader = resource.openAsReader()) {
-                JsonObject root = GsonHelper.fromJson(GSON, reader, JsonObject.class);
+                JsonObject root = GsonHelper.fromJson(CodecDataLoader.GSON, reader, JsonObject.class);
                 if (root != null) roots.add(root);
             } catch (Exception ex) {
                 ModLog.warn(ModLog.Event.RIGGING_RENDER, "Failed to parse {}: {}", VISUALS_FILE, ex.getMessage());
@@ -299,6 +298,7 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
         this.catalog = prepared;
         this.warnedMissingAssets.clear();
         ShipgirlSkinResolver.clearCache();
+        ShipgirlBodyRenderer.clearCache();
     }
 
     private static <K> void mergeHullSection(JsonObject hulls, String section, Map<K, HullVisualDef> target,

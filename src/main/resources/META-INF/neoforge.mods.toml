@@ -4,7 +4,7 @@ license="GPL-3.0"
 
 [[mods]]
 modId="piranport"
-version="0.5.5"
+version="0.5.6"
 displayName="PiranPort"
 logoFile="piranport.png"
 authors="lex0v0"
@@ -66,3 +66,11 @@ config="piranport.mixins.json"
     versionRange="[1.5.0,2.0)"
     ordering="AFTER"
     side="BOTH"
+
+# 可选联动：JEI（配方查询、制造目录、食堂菜谱与独占装备来源说明；使用 ISubtypeInterpreter/getSlotDrawable 等 19.18.8+ API）。
+[[dependencies.piranport]]
+    modId="jei"
+    type="optional"
+    versionRange="[19.18.8,20.0)"
+    ordering="AFTER"
+    side="CLIENT"

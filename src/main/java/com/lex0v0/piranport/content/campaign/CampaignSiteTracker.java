@@ -672,7 +672,7 @@ public final class CampaignSiteTracker {
             int remainingEscape = escapeTicks - run.objectiveElapsedTicks;
             if (remainingEscape <= 600 && !run.convoyWarningBroadcasted) {
                 run.convoyWarningBroadcasted = true;
-                sl.playSound(null, run.buoyPos, SoundEvents.BELL_BLOCK, SoundSource.HOSTILE, 1.15F, 0.85F);
+                sl.playSound(null, run.buoyPos, ModSounds.CAMPAIGN_ALERT.get(), SoundSource.HOSTILE, 1.15F, 1.05F);
                 broadcastNearby(sl, run.buoyPos, CampaignRewardMath.LEASH_DISENGAGE_RADIUS,
                         Component.translatable("message.piranport.campaign.convoy_escape_warning")
                                 .withStyle(ChatFormatting.RED), true);
@@ -751,7 +751,7 @@ public final class CampaignSiteTracker {
         registerSpawnedWave(run, spawned);
         persistRun(sl, run);
         syncBossBar(sl, run, true);
-        sl.playSound(null, run.buoyPos, SoundEvents.RAID_HORN.value(), SoundSource.HOSTILE, 0.9F, 1.0F);
+        sl.playSound(null, run.buoyPos, ModSounds.CAMPAIGN_WAVE_START.get(), SoundSource.HOSTILE, 0.95F, 1.0F);
         broadcastNearby(sl, run.buoyPos, CampaignRewardMath.LEASH_DISENGAGE_RADIUS,
                 Component.translatable("message.piranport.campaign.next_wave",
                         nextIdx + 1, run.definition.waves().size()).withStyle(ChatFormatting.YELLOW),
@@ -1284,7 +1284,7 @@ public final class CampaignSiteTracker {
                 .withStyle(ChatFormatting.AQUA);
         broadcastNearby(sl, buoyPos, CampaignRewardMath.LEASH_DISENGAGE_RADIUS, msg, false);
         if (doubleHorn) {
-            sl.playSound(null, buoyPos, SoundEvents.RAID_HORN.value(), SoundSource.HOSTILE, 0.85F, 0.82F);
+            sl.playSound(null, buoyPos, ModSounds.CAMPAIGN_WAVE_START.get(), SoundSource.HOSTILE, 0.90F, 0.88F);
         }
     }
 

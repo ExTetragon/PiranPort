@@ -508,7 +508,7 @@ public final class CoreTacticRuntime {
                     .orElse("item.piranport.rigging_core");
             String tacticKey = "tactic.piranport." + res.graduatedTacticId().getPath();
             player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
-                    SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.70F, 1.25F);
+                    com.lex0v0.piranport.registry.ModSounds.TACTICAL_MASTERY.get(), SoundSource.PLAYERS, 0.75F, 1.10F);
             player.displayClientMessage(Component.translatable(
                     "message.piranport.academy.tactic_graduated",
                     Component.translatable(shipKey),

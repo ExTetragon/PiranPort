@@ -19,6 +19,7 @@ import com.lex0v0.piranport.registry.ModBlockEntities;
 import com.lex0v0.piranport.registry.ModDataComponents;
 import com.lex0v0.piranport.registry.ModItems;
 import com.lex0v0.piranport.registry.ModRecipeTypes;
+import com.lex0v0.piranport.registry.ModSounds;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -163,7 +164,7 @@ public final class DevelopmentFactoryBlockEntity extends ManufacturingBlockEntit
             manualContainer.setChanged();
         }
         if (level != null) {
-            level.playSound(null, worldPosition, SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 0.55F, 1.25F);
+            level.playSound(null, worldPosition, ModSounds.REPAIR_COMPLETE.get(), SoundSource.BLOCKS, 0.65F, 1.05F);
         }
         ModLog.machine(ModLog.Event.FACTORY_REPAIR, this, "player", player.getUUID(),
                 "equipped", eqList.size(), "manual", manList.size(),
@@ -212,7 +213,7 @@ public final class DevelopmentFactoryBlockEntity extends ManufacturingBlockEntit
         changed();
 
         if (level != null) {
-            level.playSound(null, worldPosition, SoundEvents.GRINDSTONE_USE, SoundSource.BLOCKS, 0.7F, 1.1F);
+            level.playSound(null, worldPosition, ModSounds.REPAIR_COMPLETE.get(), SoundSource.BLOCKS, 0.65F, 1.22F);
         }
         player.displayClientMessage(Component.translatable("message.piranport.development_factory.dismantle_done",
                 manualSlots.size(), totalMetals.steelNuggets(), totalMetals.aluminumNuggets(), totalBlueprints), true);

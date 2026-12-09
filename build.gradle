@@ -41,6 +41,14 @@ repositories {
             includeGroup "maven.modrinth"
         }
     }
+    // JEI 官方 Maven：用于 compat.jei 插件编译期 API 与隔离开发启动项。
+    maven {
+        name = "JEI"
+        url = "https://maven.blamejared.com/"
+        content {
+            includeGroup "mezz.jei"
+        }
+    }
 }
 
 // 可选联动模组清单（与 GeckoLib 同源坐标管理：主构建仅 compileOnly，不污染默认 client/server/data 启动项）。
@@ -64,6 +72,12 @@ def optionalCompatMods = [
         notation   : "maven.modrinth:touhou-little-maid:${tlm_version}",
         devRunnable: true,
         jarPrefixes: ['touhou-little-maid-', 'touhoulittlemaid-'],
+    ],
+    jei: [
+        displayName: 'JEI',
+        notation   : "mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}",
+        devRunnable: true,
+        jarPrefixes: ['jei-'],
     ],
 ]
 
@@ -210,6 +224,8 @@ dependencies {
     implementation "software.bernie.geckolib:geckolib-neoforge-${minecraft_version}:${geckolib_version}"
 
     // 可选联动模组（仅 compileOnly 供后续 compat.* 编译期可见，运行期由隔离开发启动项或 deployCompatToLauncher 按需部署）。
+    compileOnly "mezz.jei:jei-${minecraft_version}-common-api:${jei_version}"
+    compileOnly "mezz.jei:jei-${minecraft_version}-neoforge-api:${jei_version}"
     optionalCompatMods.each { _, spec ->
         compileOnly spec.notation
     }

@@ -79,8 +79,16 @@ public final class RiggingFirstPersonRenderer {
                 geoId -> GeckoLibCache.getBakedModels().containsKey(geoId));
         if (visual == null) return;
 
-        RiggingAssetRegistry.FirstPersonVisualDef fp = visual.firstPerson();
-        if (!fp.enabled()) return;
+        RiggingAssetRegistry.FirstPersonVisualDef baseFp = visual.firstPerson();
+        if (!baseFp.enabled()) return;
+        RiggingAssetRegistry.FirstPersonVisualDef fp = new RiggingAssetRegistry.FirstPersonVisualDef(
+                true,
+                baseFp.offsetX() + ClientConfig.FIRST_PERSON_RIGGING_OFFSET_X.get().floatValue(),
+                baseFp.offsetY() + ClientConfig.FIRST_PERSON_RIGGING_OFFSET_Y.get().floatValue(),
+                baseFp.offsetZ() + ClientConfig.FIRST_PERSON_RIGGING_OFFSET_Z.get().floatValue(),
+                Math.clamp(baseFp.scale() * ClientConfig.FIRST_PERSON_RIGGING_SCALE.get().floatValue(), 0.2F, 2.5F),
+                baseFp.hiddenBones(),
+                baseFp.hiddenSlots());
 
         Vec3 camPos = camera.getPosition();
         float bodyYaw = Mth.rotLerp(partialTick, player.yBodyRotO, player.yBodyRot);

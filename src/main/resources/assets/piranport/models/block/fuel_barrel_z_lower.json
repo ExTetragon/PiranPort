@@ -5,7 +5,7 @@
     "side": "piranport:block/fuel_barrel_side_pair_horizontal",
     "end": "piranport:block/fuel_barrel_end",
     "lining": "piranport:block/fuel_barrel_lining",
-    "particle": "#side"
+    "particle": "piranport:block/fuel_barrel_particle"
   },
   "elements": [
     {

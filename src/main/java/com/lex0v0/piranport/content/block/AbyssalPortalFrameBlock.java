@@ -155,8 +155,8 @@ public class AbyssalPortalFrameBlock extends Block {
                 switch (result) {
                     case ACTIVATED -> {
                         player.displayClientMessage(Component.translatable("message.piranport.abyssal_portal_frame.activated"), true);
-                        level.playSound(null, pos, SoundEvents.END_PORTAL_FRAME_FILL, SoundSource.BLOCKS, 1.0F, 0.8F);
-                        level.playSound(null, pos, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 0.75F, 1.1F);
+                        level.playSound(null, pos, com.lex0v0.piranport.registry.ModSounds.SUBMARINE_DIVE.get(), SoundSource.BLOCKS, 0.95F, 0.88F);
+                        level.playSound(null, pos, com.lex0v0.piranport.registry.ModSounds.CAMPAIGN_WAVE_START.get(), SoundSource.BLOCKS, 0.75F, 1.05F);
                         if (level instanceof ServerLevel sl) {
                             sl.sendParticles(ParticleTypes.PORTAL,
                                     pos.getX() + 0.5, pos.getY() + 1.05, pos.getZ() + 0.5,

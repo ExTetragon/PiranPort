@@ -12,6 +12,7 @@ import com.lex0v0.piranport.client.gui.hud.RiggingHudOverlay;
 import com.lex0v0.piranport.client.gui.hud.TacticalWheelOverlay;
 import com.lex0v0.piranport.client.render.abyssal.AbyssalShipEntityRenderer;
 import com.lex0v0.piranport.client.render.rigging.RiggingAnimationManager;
+import com.lex0v0.piranport.client.render.rigging.ShipgirlBodyRenderer;
 import com.lex0v0.piranport.domain.combat.WeaponCombatCatalog;
 import com.lex0v0.piranport.domain.combat.WeaponCombatSpec;
 import com.lex0v0.piranport.domain.equipment.EquipmentSurvivalMath;
@@ -34,6 +35,7 @@ import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
 import net.neoforged.neoforge.client.event.RenderHandEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.client.event.RenderPlayerEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
@@ -488,7 +490,13 @@ public final class ClientRiggingEvents {
             com.lex0v0.piranport.client.harbor.ClientHarborOverlayState.clear();
             com.lex0v0.piranport.client.render.npc.ClientNpcPreviewCache.clear();
             com.lex0v0.piranport.client.render.npc.PortNpcRenderer.clearCache();
+            ShipgirlBodyRenderer.clearCache();
         }
+    }
+
+    @SubscribeEvent
+    public static void onRenderPlayerPre(RenderPlayerEvent.Pre event) {
+        ShipgirlBodyRenderer.onRenderPlayerPre(event);
     }
 
     @SubscribeEvent
@@ -510,6 +518,7 @@ public final class ClientRiggingEvents {
         com.lex0v0.piranport.client.harbor.ClientHarborOverlayState.clear();
         com.lex0v0.piranport.client.render.npc.ClientNpcPreviewCache.clear();
         com.lex0v0.piranport.client.render.npc.PortNpcRenderer.clearCache();
+        ShipgirlBodyRenderer.clearCache();
         // 仅在真正断开远程多人服时重置本地数据化目录；
         // 单人进入世界时 Minecraft.doWorldLoad() 首行会调用 disconnect()，此时 connection 与 singleplayerServer 均为 null，
         // 若误判为远程登出会清空刚由 WorldOpenFlows 加载完成的单人服务端 NpcCatalog 与全部自定义数据包目录。

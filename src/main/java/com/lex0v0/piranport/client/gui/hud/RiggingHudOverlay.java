@@ -163,9 +163,17 @@ public final class RiggingHudOverlay {
         boolean showPanel = self.transformed() || (self.hasCore() && remainingCd > 0L);
         Font font = mc.font;
 
+        int offsetX = ClientConfig.HUD_ANCHOR_OFFSET_X.get();
+        int offsetY = ClientConfig.HUD_ANCHOR_OFFSET_Y.get();
+        float hudScale = ClientConfig.HUD_SCALE.get().floatValue();
+
         if (!showPanel) {
             if (sensorSnap.selfAlertState() != DetectionAlertState.NONE) {
+                g.pose().pushPose();
+                g.pose().translate(offsetX + HUD_X * (1.0F - hudScale), offsetY + HUD_Y * (1.0F - hudScale), 0.0F);
+                g.pose().scale(hudScale, hudScale, 1.0F);
                 renderDetectionAlertBadge(g, font, sensorSnap.selfAlertState(), HUD_X, HUD_Y, now);
+                g.pose().popPose();
             }
             return;
         }
@@ -178,6 +186,10 @@ public final class RiggingHudOverlay {
                 && self.shipType().filter(t -> t == ShipType.SUBMARINE).isPresent()
                 && (mc.player.isInWater() || self.diveTicksRemaining() < self.maxDiveTicks());
         int panelH = showDiveBar ? HUD_H + 12 : HUD_H;
+
+        g.pose().pushPose();
+        g.pose().translate(offsetX + HUD_X * (1.0F - hudScale), offsetY + HUD_Y * (1.0F - hudScale), 0.0F);
+        g.pose().scale(hudScale, hudScale, 1.0F);
 
         g.fill(HUD_X, HUD_Y, HUD_X + HUD_W, HUD_Y + panelH, BG_FILL);
         ManufacturingGuiStyle.outline(g, HUD_X, HUD_Y, HUD_W, panelH, border);
@@ -253,24 +265,26 @@ public final class RiggingHudOverlay {
             renderSubmarineDiveBar(g, font, self, HUD_Y + HUD_H - 1, now);
         }
 
+        int alertY = HUD_Y + panelH + 3;
+        if (self.fireControlActive()) {
+            int combatPanelH = renderCombatPanel(g, mc, font, self, sensorSnap, alertY, now, localNow);
+            alertY += combatPanelH + 3;
+        }
+        if (sensorSnap.selfAlertState() != DetectionAlertState.NONE) {
+            renderDetectionAlertBadge(g, font, sensorSnap.selfAlertState(), HUD_X, alertY, now);
+        }
+        g.pose().popPose();
+
         float partialTick = deltaTracker.getGameTimeDeltaPartialTick(true);
         // 变身态即按客户端配置渲染被动探测四角框标（声呐默认变身态显示、雷达默认仅射控态显示）。
         if (self.transformed() && mc.screen == null) {
             renderPassiveContactBrackets(g, mc, font, self, sensorSnap, partialTick);
         }
 
-        // 射控态武器通道、弹种余量、装填条、火控锁定读数、BVR 贴边箭头与平滑放大光学测距。
-        int alertY = HUD_Y + panelH + 3;
-        if (self.fireControlActive()) {
-            int combatPanelH = renderCombatPanel(g, mc, font, self, sensorSnap, alertY, now, localNow);
-            alertY += combatPanelH + 3;
-            if (mc.screen == null) {
-                renderWorldProjectedMarkers(g, mc, font, self, sensorSnap, partialTick, localNow);
-                renderCrosshairBrackets(g, mc, font, self.combat(), partialTick);
-            }
-        }
-        if (sensorSnap.selfAlertState() != DetectionAlertState.NONE) {
-            renderDetectionAlertBadge(g, font, sensorSnap.selfAlertState(), HUD_X, alertY, now);
+        // 射控态世界投影与准星括号保持严格贴合准星与世界实体，不跟随左上角 HUD 偏移。
+        if (self.fireControlActive() && mc.screen == null) {
+            renderWorldProjectedMarkers(g, mc, font, self, sensorSnap, partialTick, localNow);
+            renderCrosshairBrackets(g, mc, font, self.combat(), partialTick);
         }
         if (mc.screen == null && self.transformed()
                 && self.shipType().filter(t -> t == ShipType.SUBMARINE).isPresent()

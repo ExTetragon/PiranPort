@@ -46,6 +46,22 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> CAMPAIGN_VICTORY = register("campaign_victory");
     public static final DeferredHolder<SoundEvent, SoundEvent> CAMPAIGN_VICTORY_OMINOUS = register("campaign_victory_ominous");
 
+    // 0.5.6 CL06 音效包 v2：导弹/深弹发射、轻甲命中、潜浮、损管/快修、港区与战术界面音效
+    public static final DeferredHolder<SoundEvent, SoundEvent> MISSILE_LAUNCH = register("missile_launch");
+    public static final DeferredHolder<SoundEvent, SoundEvent> DEPTH_CHARGE_LAUNCH = register("depth_charge_launch");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SHELL_IMPACT_LIGHT = register("shell_impact_light");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SUBMARINE_DIVE = register("submarine_dive");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SUBMARINE_SURFACE = register("submarine_surface");
+    public static final DeferredHolder<SoundEvent, SoundEvent> DAMAGE_CONTROL_TRIGGER = register("damage_control_trigger");
+    public static final DeferredHolder<SoundEvent, SoundEvent> REPAIR_COMPLETE = register("repair_complete");
+    public static final DeferredHolder<SoundEvent, SoundEvent> RIGGING_EQUIP = register("rigging_equip");
+    public static final DeferredHolder<SoundEvent, SoundEvent> TACTICAL_MASTERY = register("tactical_mastery");
+    public static final DeferredHolder<SoundEvent, SoundEvent> BUOY_BIND = register("buoy_bind");
+    public static final DeferredHolder<SoundEvent, SoundEvent> UI_CLICK = register("ui_click");
+    public static final DeferredHolder<SoundEvent, SoundEvent> TACTICAL_WHEEL_SWITCH = register("tactical_wheel_switch");
+    public static final DeferredHolder<SoundEvent, SoundEvent> CAMPAIGN_WAVE_START = register("campaign_wave_start");
+    public static final DeferredHolder<SoundEvent, SoundEvent> CAMPAIGN_ALERT = register("campaign_alert");
+
     private static DeferredHolder<SoundEvent, SoundEvent> register(String name) {
         return SOUNDS.register(name, () -> SoundEvent.createVariableRangeEvent(
                 ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, name)));

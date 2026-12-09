@@ -254,7 +254,7 @@ public final class AbyssalDecisiveBossEntity extends AbstractAbyssalShipEntity i
                 entityData.set(DATA_P3_PULSE_ACTIVE, false);
                 setChargingSalvo(false);
                 sl.sendParticles(ParticleTypes.EXPLOSION, getX(), getY() + 1.8, getZ(), 6, 0.8, 0.5, 0.8, 0.05);
-                sl.playSound(null, getX(), getY(), getZ(), SoundEvents.BEACON_DEACTIVATE, SoundSource.HOSTILE, 1.3F, 0.85F);
+                sl.playSound(null, getX(), getY(), getZ(), ModSounds.CAMPAIGN_ALERT.get(), SoundSource.HOSTILE, 1.25F, 1.05F);
             }
         } else if (var == DecisiveBossVariant.SHINANO && currentPhase == DecisiveBossPhase.PHASE_3 && isShinanoDeckTelegraph()) {
             boolean heOrAerial = source.is(ModDamageTypes.NAVAL_AIRCRAFT)
@@ -289,7 +289,7 @@ public final class AbyssalDecisiveBossEntity extends AbstractAbyssalShipEntity i
                 erikaSubmergedMode = false;
                 entityData.set(DATA_ERIKA_SUBMERGED, false);
                 sl.sendParticles(ParticleTypes.BUBBLE_POP, getX(), getY() + 1.0, getZ(), 24, 0.9, 0.5, 0.9, 0.08);
-                sl.playSound(null, getX(), getY(), getZ(), SoundEvents.BEACON_DEACTIVATE, SoundSource.HOSTILE, 1.25F, 1.15F);
+                sl.playSound(null, getX(), getY(), getZ(), ModSounds.SUBMARINE_SURFACE.get(), SoundSource.HOSTILE, 1.25F, 1.05F);
             }
         }
     }

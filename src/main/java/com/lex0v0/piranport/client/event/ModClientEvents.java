@@ -277,6 +277,9 @@ public final class ModClientEvents {
                     com.lex0v0.piranport.client.harbor.ClientHarborOverlayState::applyLogisticsOverlay);
             TargetBeaconConfig.setClientGlowingSupplier(() -> ClientConfig.SHOW_TARGET_BEACON_VISUALS.get());
             RiggingZoomController.ensureRegistered();
+            if (net.neoforged.fml.ModList.get().isLoaded("yes_steve_model")) {
+                com.lex0v0.piranport.compat.ysm.client.YsmCompatClientHook.register();
+            }
             ItemProperties.register(ModItems.FUEL_BARREL_ITEM.get(),
                     ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "fill_level"),
                     (stack, level, entity, seed) -> FuelBarrelItem.fillTier(stack));
@@ -318,13 +321,13 @@ public final class ModClientEvents {
         CombatHudProjection.recordHit(feedback.hitKind(), now);
         if (!CombatHudProjection.shouldPlayHitSound(feedback.hitKind(), now)) return;
         if (feedback.hitKind() == com.lex0v0.piranport.network.payload.RiggingHitFeedbackPayload.HIT_KILL) {
-            mc.player.playSound(SoundEvents.ARROW_HIT_PLAYER, 0.55F, 1.45F);
+            mc.player.playSound(com.lex0v0.piranport.registry.ModSounds.SHELL_IMPACT_ARMOR.get(), 0.65F, 1.35F);
         } else if (feedback.hitKind() == com.lex0v0.piranport.network.payload.RiggingHitFeedbackPayload.HIT_OVERPENETRATION) {
             mc.player.playSound(com.lex0v0.piranport.registry.ModSounds.SHELL_RICOCHET.get(), 0.48F, 1.18F);
         } else if (feedback.hitKind() == com.lex0v0.piranport.network.payload.RiggingHitFeedbackPayload.HIT_AP_PENETRATION) {
-            mc.player.playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 0.38F, 1.85F);
+            mc.player.playSound(com.lex0v0.piranport.registry.ModSounds.SHELL_IMPACT_LIGHT.get(), 0.45F, 1.25F);
         } else {
-            mc.player.playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 0.26F, 1.25F);
+            mc.player.playSound(com.lex0v0.piranport.registry.ModSounds.SHELL_IMPACT_LIGHT.get(), 0.32F, 1.0F);
         }
     }
 

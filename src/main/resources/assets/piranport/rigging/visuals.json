@@ -67,6 +67,14 @@
     }
   },
   "characters": {
-    "ships": {}
+    "ships": {
+      "piranport:lexington_cv2": {
+        "geo": "piranport:geo/npc/lexington_cv2.geo.json",
+        "animation": "piranport:animations/npc/shipgirl_cute_base.animation.json",
+        "texture": "piranport:textures/entity/npc/ships/lexington_cv2.png",
+        "scale": 1.0,
+        "riggingAnchorBone": "BackpackLocator"
+      }
+    }
   }
 }

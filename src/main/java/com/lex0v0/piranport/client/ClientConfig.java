@@ -15,6 +15,14 @@ public final class ClientConfig {
     public static final ModConfigSpec.BooleanValue HIDE_ARMOR_ON_SHIPGIRL_BODY;
     public static final ModConfigSpec.BooleanValue ENABLE_CONNECTED_TEXTURES;
 
+    public static final ModConfigSpec.IntValue HUD_ANCHOR_OFFSET_X;
+    public static final ModConfigSpec.IntValue HUD_ANCHOR_OFFSET_Y;
+    public static final ModConfigSpec.DoubleValue HUD_SCALE;
+    public static final ModConfigSpec.DoubleValue FIRST_PERSON_RIGGING_OFFSET_X;
+    public static final ModConfigSpec.DoubleValue FIRST_PERSON_RIGGING_OFFSET_Y;
+    public static final ModConfigSpec.DoubleValue FIRST_PERSON_RIGGING_OFFSET_Z;
+    public static final ModConfigSpec.DoubleValue FIRST_PERSON_RIGGING_SCALE;
+
     public static final ModConfigSpec.BooleanValue SHOW_SONAR_UNDERWATER_CONTACTS;
     public static final ModConfigSpec.BooleanValue SONAR_CONTACTS_REQUIRE_FIRE_CONTROL;
     public static final ModConfigSpec.BooleanValue SHOW_RADAR_SURFACE_CONTACTS;
@@ -72,6 +80,46 @@ public final class ClientConfig {
                         "Enable built-in client-side Connected Textures (CTM) for architectural blocks without external mods.")
                 .translation("piranport.configuration.enableConnectedTextures")
                 .define("enableConnectedTextures", true);
+
+        BUILDER.comment("舰装 HUD 布局微调（仅偏移左上角信息/武器面板，不影响准星与世界投影框标）",
+                        "Client-side HUD layout adjustments (offsets only the top-left status/weapon panel).")
+                .translation("piranport.configuration.hud")
+                .push("hud");
+        HUD_ANCHOR_OFFSET_X = BUILDER
+                .comment("舰装 HUD 水平像素偏移（正数右移）", "Horizontal pixel offset for the rigging HUD panel.")
+                .translation("piranport.configuration.hudAnchorOffsetX")
+                .defineInRange("hudAnchorOffsetX", 0, -400, 400);
+        HUD_ANCHOR_OFFSET_Y = BUILDER
+                .comment("舰装 HUD 垂直像素偏移（正数下移）", "Vertical pixel offset for the rigging HUD panel.")
+                .translation("piranport.configuration.hudAnchorOffsetY")
+                .defineInRange("hudAnchorOffsetY", 0, -400, 400);
+        HUD_SCALE = BUILDER
+                .comment("舰装 HUD 缩放倍率", "Scale multiplier for the top-left rigging HUD panel.")
+                .translation("piranport.configuration.hudScale")
+                .defineInRange("hudScale", 1.0, 0.5, 2.0);
+        BUILDER.pop();
+
+        BUILDER.comment("第一人称舰装侧翼显示位置与缩放微调（叠加在 visuals.json 基准之上）",
+                        "First-person rigging wing position and scale offsets applied on top of visuals.json.")
+                .translation("piranport.configuration.first_person")
+                .push("first_person");
+        FIRST_PERSON_RIGGING_OFFSET_X = BUILDER
+                .comment("第一人称舰装 X 轴微调（方块单位）", "First-person rigging X offset (blocks).")
+                .translation("piranport.configuration.firstPersonRiggingOffsetX")
+                .defineInRange("firstPersonRiggingOffsetX", 0.0, -0.8, 0.8);
+        FIRST_PERSON_RIGGING_OFFSET_Y = BUILDER
+                .comment("第一人称舰装 Y 轴微调（方块单位）", "First-person rigging Y offset (blocks).")
+                .translation("piranport.configuration.firstPersonRiggingOffsetY")
+                .defineInRange("firstPersonRiggingOffsetY", 0.0, -0.8, 0.8);
+        FIRST_PERSON_RIGGING_OFFSET_Z = BUILDER
+                .comment("第一人称舰装 Z 轴微调（方块单位）", "First-person rigging Z offset (blocks).")
+                .translation("piranport.configuration.firstPersonRiggingOffsetZ")
+                .defineInRange("firstPersonRiggingOffsetZ", 0.0, -0.8, 0.8);
+        FIRST_PERSON_RIGGING_SCALE = BUILDER
+                .comment("第一人称舰装额外缩放倍率", "First-person rigging scale multiplier.")
+                .translation("piranport.configuration.firstPersonRiggingScale")
+                .defineInRange("firstPersonRiggingScale", 1.0, 0.4, 1.6);
+        BUILDER.pop();
         BUILDER.pop();
 
         BUILDER.comment("客户端传感器感知呈现与水下声呐显示配置（仅影响客户端渲染，不影响服务端探测与装备损耗）",

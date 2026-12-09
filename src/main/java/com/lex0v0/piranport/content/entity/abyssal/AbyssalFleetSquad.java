@@ -237,7 +237,7 @@ public final class AbyssalFleetSquad {
 
         // 世界内视听传达（Show, Don't Tell）：低沉破阵声效 + 金光/烟雾消散粒子，绝不弹聊天/ActionBar 字幕。
         sl.playSound(null, sunkPos.x, sunkPos.y, sunkPos.z,
-                SoundEvents.BEACON_DEACTIVATE, SoundSource.HOSTILE, 1.35F, 0.72F);
+                com.lex0v0.piranport.registry.ModSounds.CAMPAIGN_ALERT.get(), SoundSource.HOSTILE, 1.20F, 0.85F);
         sl.playSound(null, sunkPos.x, sunkPos.y, sunkPos.z,
                 SoundEvents.ANVIL_LAND, SoundSource.HOSTILE, 0.55F, 0.52F);
         sl.sendParticles(ParticleTypes.END_ROD, sunkPos.x, sunkPos.y + 1.5, sunkPos.z, 18, 0.9, 0.7, 0.9, 0.08);
@@ -285,7 +285,7 @@ public final class AbyssalFleetSquad {
                 state = AbyssalSquadState.ACTIVE;
                 lastRefreshTick = Long.MIN_VALUE;
                 sl.playSound(null, successor.getX(), successor.getY(), successor.getZ(),
-                        SoundEvents.BEACON_ACTIVATE, SoundSource.HOSTILE, 0.95F, 0.85F);
+                        com.lex0v0.piranport.registry.ModSounds.CAMPAIGN_WAVE_START.get(), SoundSource.HOSTILE, 0.95F, 0.95F);
                 sl.sendParticles(ParticleTypes.WAX_ON,
                         successor.getX(), successor.getY() + successor.getBbHeight() + 0.3, successor.getZ(),
                         12, 0.55, 0.35, 0.55, 0.05);

@@ -433,7 +433,7 @@ public final class DecisiveBattleTracker {
             }
         }
 
-        sl.playSound(null, dx, dy, dz, SoundEvents.BEACON_DEACTIVATE, SoundSource.HOSTILE, 1.3F, 0.7F);
+        sl.playSound(null, dx, dy, dz, ModSounds.CAMPAIGN_ALERT.get(), SoundSource.HOSTILE, 1.2F, 0.90F);
         sl.sendParticles(ParticleTypes.EXPLOSION_EMITTER, dx, dy, dz, 1, 0.0, 0.0, 0.0, 0.0);
 
         byte updatedMask = clusterData.weakenedMask(clusterKey);

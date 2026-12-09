@@ -123,7 +123,7 @@ public final class PlayerRiggingSurvivalController {
         event.setNewDamage(res.clampedDamage());
         data.setLethalGuardShieldEndTick(now + com.lex0v0.piranport.domain.combat.NavalSalvoAndArmorMath.LETHAL_GUARD_SHIELD_TICKS);
         player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
-                com.lex0v0.piranport.registry.ModSounds.SHELL_RICOCHET.get(), SoundSource.PLAYERS, 0.9F, 0.85F);
+                com.lex0v0.piranport.registry.ModSounds.DAMAGE_CONTROL_TRIGGER.get(), SoundSource.PLAYERS, 0.85F, 1.15F);
         if (player.level() instanceof ServerLevel sl) {
             sl.sendParticles(ParticleTypes.CRIT, player.getX(), player.getY() + 1.0, player.getZ(), 14, 0.4, 0.5, 0.4, 0.16);
             sl.sendParticles(ParticleTypes.SMOKE, player.getX(), player.getY() + 1.0, player.getZ(), 8, 0.35, 0.45, 0.35, 0.04);
@@ -215,7 +215,7 @@ public final class PlayerRiggingSurvivalController {
         PlayerRiggingNetworking.syncSelfImmediate(player);
 
         player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
-                SoundEvents.TOTEM_USE, SoundSource.PLAYERS, 0.85F, 1.15F);
+                com.lex0v0.piranport.registry.ModSounds.DAMAGE_CONTROL_TRIGGER.get(), SoundSource.PLAYERS, 0.95F, 1.0F);
         if (player.level() instanceof ServerLevel serverLevel) {
             serverLevel.sendParticles(ParticleTypes.TOTEM_OF_UNDYING,
                     player.getX(), player.getY() + 1.0, player.getZ(), 24, 0.45, 0.65, 0.45, 0.12);
@@ -316,7 +316,7 @@ public final class PlayerRiggingSurvivalController {
         int cdTicks = effectiveQuickRepairCooldownTicks(player);
         data.setQuickRepairCooldownEndTick(now + cdTicks);
         player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
-                SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.55F, 1.35F);
+                com.lex0v0.piranport.registry.ModSounds.REPAIR_COMPLETE.get(), SoundSource.PLAYERS, 0.65F, 1.15F);
         if (player.level() instanceof ServerLevel serverLevel) {
             serverLevel.sendParticles(ParticleTypes.HAPPY_VILLAGER,
                     player.getX(), player.getY() + 1.0, player.getZ(), 8, 0.35, 0.4, 0.35, 0.02);

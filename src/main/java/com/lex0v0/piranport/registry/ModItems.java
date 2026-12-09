@@ -504,20 +504,12 @@ public final class ModItems {
     }
 
     private static DeferredItem<Item> registerFood(String name, FoodProperties food) {
-        return ITEMS.registerSimpleItem(name, new Item.Properties().stacksTo(16).food(food));
+        return ITEMS.register(name, () -> new com.lex0v0.piranport.content.item.FeastFoodItem(
+                new Item.Properties().stacksTo(16).food(food), false));
     }
 
     private static DeferredItem<Item> registerDrink(String name, FoodProperties food) {
-        return ITEMS.register(name, () -> new Item(new Item.Properties().stacksTo(16).food(food)) {
-            @Override
-            public UseAnim getUseAnimation(ItemStack stack) {
-                return UseAnim.DRINK;
-            }
-
-            @Override
-            public SoundEvent getEatingSound() {
-                return SoundEvents.GENERIC_DRINK;
-            }
-        });
+        return ITEMS.register(name, () -> new com.lex0v0.piranport.content.item.FeastFoodItem(
+                new Item.Properties().stacksTo(16).food(food), true));
     }
 }

@@ -121,7 +121,7 @@ public final class HomingBuoyBlock extends Block {
                     BlockState next = state.setValue(CHARGES, charges + 1);
                     level.setBlock(pos, next, 3);
                     level.gameEvent(GameEvent.BLOCK_CHANGE, pos, GameEvent.Context.of(player, next));
-                    level.playSound(null, pos, SoundEvents.RESPAWN_ANCHOR_CHARGE, SoundSource.BLOCKS, 0.9F, 1.05F);
+                    level.playSound(null, pos, com.lex0v0.piranport.registry.ModSounds.BUOY_BIND.get(), SoundSource.BLOCKS, 0.85F, 0.95F);
                     level.playSound(null, pos, SoundEvents.BUCKET_EMPTY, SoundSource.BLOCKS, 0.65F, 1.0F);
                     ItemStack result = ItemUtils.createFilledResult(stack, player, new ItemStack(Items.BUCKET));
                     player.setItemInHand(hand, result);
@@ -170,7 +170,7 @@ public final class HomingBuoyBlock extends Block {
 
         if (!level.isClientSide && player instanceof ServerPlayer sp) {
             sp.setRespawnPosition(level.dimension(), pos, 0.0F, false, true);
-            level.playSound(null, pos, SoundEvents.RESPAWN_ANCHOR_SET_SPAWN, SoundSource.BLOCKS, 1.0F, 1.0F);
+            level.playSound(null, pos, com.lex0v0.piranport.registry.ModSounds.BUOY_BIND.get(), SoundSource.BLOCKS, 0.95F, 1.08F);
             sp.displayClientMessage(Component.translatable(
                     "message.piranport.homing_buoy.bound",
                     charges, AbyssalDimensionConstants.HOMING_BUOY_MAX_CHARGES), true);

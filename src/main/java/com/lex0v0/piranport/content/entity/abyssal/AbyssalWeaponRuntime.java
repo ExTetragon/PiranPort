@@ -617,7 +617,7 @@ public final class AbyssalWeaponRuntime {
             owner.markWeaponFired(sl.getGameTime());
             depthChargeCooldownTicks = scaleAffixCooldown(owner, asw.depthChargeCooldownTicks(), 1.0F);
             sl.sendParticles(ParticleTypes.SMOKE, muzzle.x, muzzle.y, muzzle.z, 6, 0.2, 0.2, 0.2, 0.03);
-            sl.playSound(null, muzzle.x, muzzle.y, muzzle.z, SoundEvents.PISTON_EXTEND, SoundSource.HOSTILE, 0.85F, 0.7F);
+            sl.playSound(null, muzzle.x, muzzle.y, muzzle.z, com.lex0v0.piranport.registry.ModSounds.DEPTH_CHARGE_LAUNCH.get(), SoundSource.HOSTILE, 0.90F, 0.92F);
             return true;
         }
         return false;
@@ -696,7 +696,7 @@ public final class AbyssalWeaponRuntime {
             owner.markWeaponFired(sl.getGameTime());
             owner.notifyFlagshipAntiShipMissileFired();
             sl.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, origin.x, origin.y, origin.z, 12, 0.45, 0.25, 0.45, 0.04);
-            sl.playSound(null, origin.x, origin.y, origin.z, SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.HOSTILE, 1.2F, 0.72F);
+            sl.playSound(null, origin.x, origin.y, origin.z, com.lex0v0.piranport.registry.ModSounds.MISSILE_LAUNCH.get(), SoundSource.HOSTILE, 1.15F, 0.88F);
         }
         return spawnedAny;
     }
@@ -721,7 +721,7 @@ public final class AbyssalWeaponRuntime {
         if (sl.addFreshEntity(m)) {
             antiAirMissileCooldownTicks = scaleAffixCooldown(owner, sam.cooldownTicks(), 1.0F);
             sl.sendParticles(ParticleTypes.CLOUD, origin.x, origin.y, origin.z, 10, 0.35, 0.2, 0.35, 0.04);
-            sl.playSound(null, origin.x, origin.y, origin.z, SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.HOSTILE, 1.1F, 1.25F);
+            sl.playSound(null, origin.x, origin.y, origin.z, com.lex0v0.piranport.registry.ModSounds.MISSILE_LAUNCH.get(), SoundSource.HOSTILE, 1.05F, 1.18F);
         }
         return threat;
     }

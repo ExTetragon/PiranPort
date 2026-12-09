@@ -185,7 +185,7 @@ public final class UiFrame {
     public static void playClick() {
         var player = Minecraft.getInstance().player;
         if (player != null) {
-            player.playSound(SoundEvents.UI_BUTTON_CLICK.value(), 0.45F, 1.15F);
+            player.playSound(com.lex0v0.piranport.registry.ModSounds.UI_CLICK.get(), 0.55F, 1.05F);
         }
     }
 }

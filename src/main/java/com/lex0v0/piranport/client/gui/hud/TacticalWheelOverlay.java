@@ -148,7 +148,7 @@ public final class TacticalWheelOverlay {
         }
         PacketDistributor.sendToServer(chosen.payload());
         if (mc.player != null) {
-            mc.player.playSound(SoundEvents.UI_BUTTON_CLICK.value(), 0.45F, 1.25F);
+            mc.player.playSound(com.lex0v0.piranport.registry.ModSounds.TACTICAL_WHEEL_SWITCH.get(), 0.55F, 1.05F);
         }
     }
 
