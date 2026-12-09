@@ -1,0 +1,11 @@
+{
+  "type": "piranport:development_factory",
+  "target": "piranport:a6m5_zero",
+  "kind": "model",
+  "count": 1,
+  "fuel": 550,
+  "ammunition": 12,
+  "steel": 3,
+  "aluminum": 8,
+  "seconds": 15
+}

@@ -18,7 +18,7 @@
     "charging_tint": "#FFB8B8"
   },
   "hull": {
-    "max_health": 110.0,
+    "max_health": 105.0,
     "armor": 6.0,
     "armor_toughness": 0.0,
     "knockback_resistance": 0.8,
@@ -32,7 +32,7 @@
     "telegraph_ticks": 16,
     "volley_size": 1,
     "volley_stagger_ticks": 0,
-    "shell_damage": 8.0,
+    "shell_damage": 6.5,
     "shell_speed": 1.45,
     "shell_gravity": 0.028,
     "shell_splash_radius": 1.5
@@ -50,30 +50,60 @@
     "secondary_aa": {
       "surface_close_range": 16.0,
       "surface_cooldown_ticks": 40,
-      "surface_damage": 8.0,
+      "surface_damage": 4.0,
       "surface_shell_speed": 1.45,
-      "surface_splash_radius": 1.5
+      "surface_splash_radius": 1.5,
+      "aa_mode": "AA_SHELL",
+      "aa_range": 34.0,
+      "aa_cooldown_ticks": 32,
+      "aa_damage": 4.0,
+      "aa_proximity_radius": 3.0,
+      "intercept_missiles": false
     },
     "asw_suite": {
       "has_sonar": true,
-      "sonar_range": 52.0,
-      "depth_charge_cooldown_ticks": 95,
+      "sonar_range": 48.0,
+      "depth_charge_cooldown_ticks": 100,
       "depth_charge_range": 18.0,
-      "land_damage": 5.0,
-      "underwater_damage": 16.0,
+      "land_damage": 5.2,
+      "underwater_damage": 13.0,
       "land_radius": 2.0,
-      "underwater_radius": 4.0
+      "underwater_radius": 3.6
     },
     "air_wing": {
       "max_concurrent_waves": 1,
-      "launch_cooldown_ticks": 220,
+      "launch_cooldown_ticks": 230,
       "stagger_cooldown_ticks": 0,
       "telegraph_ticks": 16,
       "sortie_cycle": [
         "FIGHTER",
         "RECONNAISSANCE",
         "BOMBER"
-      ]
+      ],
+      "profiles": {
+        "FIGHTER": {
+          "hp": 15.0,
+          "speed": 1.25,
+          "payload_count": 5,
+          "damage": 6.0,
+          "patrol_ticks": 260
+        },
+        "RECONNAISSANCE": {
+          "hp": 14.0,
+          "speed": 1.2,
+          "payload_count": 0,
+          "damage": 0.0,
+          "patrol_ticks": 320
+        },
+        "BOMBER": {
+          "hp": 14.0,
+          "speed": 1.08,
+          "payload_count": 2,
+          "damage": 8.5,
+          "patrol_ticks": 400,
+          "splash_radius": 2.0
+        }
+      }
     }
   }
 }

@@ -31,139 +31,23 @@
         {
           "type": "minecraft:item",
           "name": "piranport:main_gun",
-          "weight": 15,
-          "functions": [
-            {
-              "function": "minecraft:set_components",
-              "components": {
-                "piranport:equipment_identity": "piranport:us_triple_mk16_8in",
-                "minecraft:max_damage": 1561,
-                "minecraft:damage": 0
-              }
-            },
-            {
-              "function": "minecraft:set_damage",
-              "damage": { "type": "minecraft:uniform", "min": 0.5, "max": 1.0 },
-              "add": false
-            }
-          ]
-        },
-        {
-          "type": "minecraft:item",
-          "name": "piranport:torpedo_launcher",
-          "weight": 12,
-          "functions": [
-            {
-              "function": "minecraft:set_components",
-              "components": {
-                "piranport:equipment_identity": "piranport:japanese_sextuple_610mm",
-                "minecraft:max_damage": 1561,
-                "minecraft:damage": 0
-              }
-            },
-            {
-              "function": "minecraft:set_damage",
-              "damage": { "type": "minecraft:uniform", "min": 0.5, "max": 1.0 },
-              "add": false
-            }
-          ]
-        },
-        {
-          "type": "minecraft:item",
-          "name": "piranport:armor",
-          "weight": 12,
-          "functions": [
-            {
-              "function": "minecraft:set_components",
-              "components": {
-                "piranport:equipment_identity": "piranport:additional_armor_medium",
-                "minecraft:max_damage": 1200,
-                "minecraft:damage": 0
-              }
-            },
-            {
-              "function": "minecraft:set_damage",
-              "damage": { "type": "minecraft:uniform", "min": 0.5, "max": 1.0 },
-              "add": false
-            }
-          ]
-        },
-        {
-          "type": "minecraft:item",
-          "name": "piranport:propulsion_system",
-          "weight": 10,
-          "functions": [
-            {
-              "function": "minecraft:set_components",
-              "components": {
-                "piranport:equipment_identity": "piranport:advanced_propulsion",
-                "minecraft:max_damage": 1800,
-                "minecraft:damage": 0
-              }
-            },
-            {
-              "function": "minecraft:set_damage",
-              "damage": { "type": "minecraft:uniform", "min": 0.5, "max": 1.0 },
-              "add": false
-            }
-          ]
-        },
-        {
-          "type": "minecraft:item",
-          "name": "piranport:radar",
-          "weight": 10,
-          "functions": [
-            {
-              "function": "minecraft:set_components",
-              "components": {
-                "piranport:equipment_identity": "piranport:advanced_radar",
-                "minecraft:max_damage": 1561,
-                "minecraft:damage": 0
-              }
-            },
-            {
-              "function": "minecraft:set_damage",
-              "damage": { "type": "minecraft:uniform", "min": 0.5, "max": 1.0 },
-              "add": false
-            }
-          ]
-        },
-        {
-          "type": "minecraft:item",
-          "name": "piranport:sonar",
           "weight": 8,
           "functions": [
             {
               "function": "minecraft:set_components",
               "components": {
-                "piranport:equipment_identity": "piranport:advanced_sonar",
+                "piranport:equipment_identity": "piranport:us_triple_6in_mk16",
                 "minecraft:max_damage": 1561,
                 "minecraft:damage": 0
               }
             },
             {
               "function": "minecraft:set_damage",
-              "damage": { "type": "minecraft:uniform", "min": 0.5, "max": 1.0 },
-              "add": false
-            }
-          ]
-        },
-        {
-          "type": "minecraft:item",
-          "name": "piranport:main_gun",
-          "weight": 8,
-          "functions": [
-            {
-              "function": "minecraft:set_components",
-              "components": {
-                "piranport:equipment_identity": "piranport:us_triple_mk6_16in",
-                "minecraft:max_damage": 2031,
-                "minecraft:damage": 0
-              }
-            },
-            {
-              "function": "minecraft:set_damage",
-              "damage": { "type": "minecraft:uniform", "min": 0.5, "max": 1.0 },
+              "damage": {
+                "type": "minecraft:uniform",
+                "min": 0.55,
+                "max": 0.9
+              },
               "add": false
             }
           ]
@@ -176,14 +60,162 @@
             {
               "function": "minecraft:set_components",
               "components": {
-                "piranport:equipment_identity": "piranport:italian_triple_381mm",
-                "minecraft:max_damage": 2031,
+                "piranport:equipment_identity": "piranport:british_twin_mkn5_6in",
+                "minecraft:max_damage": 1561,
                 "minecraft:damage": 0
               }
             },
             {
               "function": "minecraft:set_damage",
-              "damage": { "type": "minecraft:uniform", "min": 0.5, "max": 1.0 },
+              "damage": {
+                "type": "minecraft:uniform",
+                "min": 0.55,
+                "max": 0.9
+              },
+              "add": false
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "piranport:main_gun",
+          "weight": 8,
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "piranport:equipment_identity": "piranport:german_twin_203mm_skc34",
+                "minecraft:max_damage": 1561,
+                "minecraft:damage": 0
+              }
+            },
+            {
+              "function": "minecraft:set_damage",
+              "damage": {
+                "type": "minecraft:uniform",
+                "min": 0.55,
+                "max": 0.9
+              },
+              "add": false
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "piranport:main_gun",
+          "weight": 6,
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "piranport:equipment_identity": "piranport:british_twin_15in_mki",
+                "minecraft:max_damage": 1750,
+                "minecraft:damage": 0
+              }
+            },
+            {
+              "function": "minecraft:set_damage",
+              "damage": {
+                "type": "minecraft:uniform",
+                "min": 0.55,
+                "max": 0.9
+              },
+              "add": false
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "piranport:main_gun",
+          "weight": 6,
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "piranport:equipment_identity": "piranport:german_twin_380mm_skc34",
+                "minecraft:max_damage": 1750,
+                "minecraft:damage": 0
+              }
+            },
+            {
+              "function": "minecraft:set_damage",
+              "damage": {
+                "type": "minecraft:uniform",
+                "min": 0.55,
+                "max": 0.9
+              },
+              "add": false
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "piranport:secondary_gun",
+          "weight": 5,
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "piranport:equipment_identity": "piranport:german_twin_150mm_sec",
+                "minecraft:max_damage": 1561,
+                "minecraft:damage": 0
+              }
+            },
+            {
+              "function": "minecraft:set_damage",
+              "damage": {
+                "type": "minecraft:uniform",
+                "min": 0.55,
+                "max": 0.9
+              },
+              "add": false
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "piranport:torpedo_launcher",
+          "weight": 6,
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "piranport:equipment_identity": "piranport:german_quad_533mm_mag",
+                "minecraft:max_damage": 1400,
+                "minecraft:damage": 0
+              }
+            },
+            {
+              "function": "minecraft:set_damage",
+              "damage": {
+                "type": "minecraft:uniform",
+                "min": 0.55,
+                "max": 0.9
+              },
+              "add": false
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "piranport:torpedo_launcher",
+          "weight": 5,
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "piranport:equipment_identity": "piranport:us_mk14_sub_torp",
+                "minecraft:max_damage": 1400,
+                "minecraft:damage": 0
+              }
+            },
+            {
+              "function": "minecraft:set_damage",
+              "damage": {
+                "type": "minecraft:uniform",
+                "min": 0.55,
+                "max": 0.9
+              },
               "add": false
             }
           ]
@@ -191,7 +223,31 @@
         {
           "type": "minecraft:item",
           "name": "piranport:armor",
-          "weight": 8,
+          "weight": 5,
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "piranport:equipment_identity": "piranport:bulge_armor_medium",
+                "minecraft:max_damage": 1700,
+                "minecraft:damage": 0
+              }
+            },
+            {
+              "function": "minecraft:set_damage",
+              "damage": {
+                "type": "minecraft:uniform",
+                "min": 0.55,
+                "max": 0.9
+              },
+              "add": false
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "piranport:armor",
+          "weight": 5,
           "functions": [
             {
               "function": "minecraft:set_components",
@@ -203,7 +259,131 @@
             },
             {
               "function": "minecraft:set_damage",
-              "damage": { "type": "minecraft:uniform", "min": 0.5, "max": 1.0 },
+              "damage": {
+                "type": "minecraft:uniform",
+                "min": 0.55,
+                "max": 0.9
+              },
+              "add": false
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "piranport:propulsion_system",
+          "weight": 4,
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "piranport:equipment_identity": "piranport:improved_propulsion",
+                "minecraft:max_damage": 1800,
+                "minecraft:damage": 0
+              }
+            },
+            {
+              "function": "minecraft:set_damage",
+              "damage": {
+                "type": "minecraft:uniform",
+                "min": 0.55,
+                "max": 0.9
+              },
+              "add": false
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "piranport:radar",
+          "weight": 3,
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "piranport:equipment_identity": "piranport:improved_air_radar",
+                "minecraft:max_damage": 1561,
+                "minecraft:damage": 0
+              }
+            },
+            {
+              "function": "minecraft:set_damage",
+              "damage": {
+                "type": "minecraft:uniform",
+                "min": 0.55,
+                "max": 0.9
+              },
+              "add": false
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "piranport:missile_launcher",
+          "weight": 2,
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "piranport:equipment_identity": "piranport:sy1_launcher",
+                "minecraft:max_damage": 1800,
+                "minecraft:damage": 0
+              }
+            },
+            {
+              "function": "minecraft:set_damage",
+              "damage": {
+                "type": "minecraft:uniform",
+                "min": 0.5,
+                "max": 0.85
+              },
+              "add": false
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "piranport:missile_launcher",
+          "weight": 2,
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "piranport:equipment_identity": "piranport:mk10_launcher",
+                "minecraft:max_damage": 1800,
+                "minecraft:damage": 0
+              }
+            },
+            {
+              "function": "minecraft:set_damage",
+              "damage": {
+                "type": "minecraft:uniform",
+                "min": 0.5,
+                "max": 0.85
+              },
+              "add": false
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "piranport:main_gun",
+          "weight": 5,
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "piranport:equipment_identity": "piranport:us_triple_mk16_8in",
+                "minecraft:max_damage": 1750,
+                "minecraft:damage": 0
+              }
+            },
+            {
+              "function": "minecraft:set_damage",
+              "damage": {
+                "type": "minecraft:uniform",
+                "min": 0.5,
+                "max": 0.65
+              },
               "add": false
             }
           ]
@@ -216,54 +396,186 @@
             {
               "function": "minecraft:set_components",
               "components": {
+                "piranport:equipment_identity": "piranport:japanese_sextuple_610mm",
+                "minecraft:max_damage": 1750,
+                "minecraft:damage": 0
+              }
+            },
+            {
+              "function": "minecraft:set_damage",
+              "damage": {
+                "type": "minecraft:uniform",
+                "min": 0.5,
+                "max": 0.65
+              },
+              "add": false
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "piranport:depth_charge_projector",
+          "weight": 4,
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "piranport:equipment_identity": "piranport:hedgehog_projector",
+                "minecraft:max_damage": 1850,
+                "minecraft:damage": 0
+              }
+            },
+            {
+              "function": "minecraft:set_damage",
+              "damage": {
+                "type": "minecraft:uniform",
+                "min": 0.5,
+                "max": 0.65
+              },
+              "add": false
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "piranport:propulsion_system",
+          "weight": 3,
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "piranport:equipment_identity": "piranport:advanced_propulsion",
+                "minecraft:max_damage": 2200,
+                "minecraft:damage": 0
+              }
+            },
+            {
+              "function": "minecraft:set_damage",
+              "damage": {
+                "type": "minecraft:uniform",
+                "min": 0.5,
+                "max": 0.65
+              },
+              "add": false
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "piranport:radar",
+          "weight": 3,
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "piranport:equipment_identity": "piranport:advanced_radar",
+                "minecraft:max_damage": 2050,
+                "minecraft:damage": 0
+              }
+            },
+            {
+              "function": "minecraft:set_damage",
+              "damage": {
+                "type": "minecraft:uniform",
+                "min": 0.5,
+                "max": 0.65
+              },
+              "add": false
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "piranport:sonar",
+          "weight": 3,
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "piranport:equipment_identity": "piranport:advanced_sonar",
+                "minecraft:max_damage": 2000,
+                "minecraft:damage": 0
+              }
+            },
+            {
+              "function": "minecraft:set_damage",
+              "damage": {
+                "type": "minecraft:uniform",
+                "min": 0.5,
+                "max": 0.65
+              },
+              "add": false
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "piranport:main_gun",
+          "weight": 2,
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "piranport:equipment_identity": "piranport:us_triple_mk6_16in",
+                "minecraft:max_damage": 2031,
+                "minecraft:damage": 0
+              }
+            },
+            {
+              "function": "minecraft:set_damage",
+              "damage": {
+                "type": "minecraft:uniform",
+                "min": 0.5,
+                "max": 0.65
+              },
+              "add": false
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "piranport:main_gun",
+          "weight": 2,
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "piranport:equipment_identity": "piranport:italian_triple_381mm",
+                "minecraft:max_damage": 2031,
+                "minecraft:damage": 0
+              }
+            },
+            {
+              "function": "minecraft:set_damage",
+              "damage": {
+                "type": "minecraft:uniform",
+                "min": 0.5,
+                "max": 0.65
+              },
+              "add": false
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "piranport:torpedo_launcher",
+          "weight": 2,
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
                 "piranport:equipment_identity": "piranport:g7e_t10_submarine",
-                "minecraft:max_damage": 1561,
+                "minecraft:max_damage": 1750,
                 "minecraft:damage": 0
               }
             },
             {
               "function": "minecraft:set_damage",
-              "damage": { "type": "minecraft:uniform", "min": 0.5, "max": 1.0 },
-              "add": false
-            }
-          ]
-        },
-        {
-          "type": "minecraft:item",
-          "name": "piranport:missile_launcher",
-          "weight": 3,
-          "functions": [
-            {
-              "function": "minecraft:set_components",
-              "components": {
-                "piranport:equipment_identity": "piranport:sy1_launcher",
-                "minecraft:max_damage": 2031,
-                "minecraft:damage": 0
-              }
-            },
-            {
-              "function": "minecraft:set_damage",
-              "damage": { "type": "minecraft:uniform", "min": 0.5, "max": 1.0 },
-              "add": false
-            }
-          ]
-        },
-        {
-          "type": "minecraft:item",
-          "name": "piranport:missile_launcher",
-          "weight": 3,
-          "functions": [
-            {
-              "function": "minecraft:set_components",
-              "components": {
-                "piranport:equipment_identity": "piranport:mk10_launcher",
-                "minecraft:max_damage": 2031,
-                "minecraft:damage": 0
-              }
-            },
-            {
-              "function": "minecraft:set_damage",
-              "damage": { "type": "minecraft:uniform", "min": 0.5, "max": 1.0 },
+              "damage": {
+                "type": "minecraft:uniform",
+                "min": 0.5,
+                "max": 0.65
+              },
               "add": false
             }
           ]
@@ -282,100 +594,290 @@
         {
           "type": "minecraft:item",
           "name": "piranport:fighter",
-          "weight": 30,
+          "weight": 11,
           "functions": [
             {
               "function": "minecraft:set_components",
               "components": {
-                "piranport:equipment_identity": "piranport:phantom_fg1",
+                "piranport:equipment_identity": "piranport:a6m5_zero",
+                "minecraft:max_damage": 1450,
+                "minecraft:damage": 0
+              }
+            },
+            {
+              "function": "minecraft:set_damage",
+              "damage": {
+                "type": "minecraft:uniform",
+                "min": 0.55,
+                "max": 0.9
+              },
+              "add": false
+            },
+            {
+              "function": "piranport:set_aircraft_fuel",
+              "min_ratio": 0.28,
+              "max_ratio": 0.57
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "piranport:fighter",
+          "weight": 11,
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "piranport:equipment_identity": "piranport:f6f_hellcat",
                 "minecraft:max_damage": 1561,
                 "minecraft:damage": 0
               }
             },
             {
               "function": "minecraft:set_damage",
-              "damage": { "type": "minecraft:uniform", "min": 0.5, "max": 1.0 },
+              "damage": {
+                "type": "minecraft:uniform",
+                "min": 0.55,
+                "max": 0.9
+              },
               "add": false
             },
             {
               "function": "piranport:set_aircraft_fuel",
-              "min_ratio": 0.25,
-              "max_ratio": 0.6
+              "min_ratio": 0.28,
+              "max_ratio": 0.57
             }
           ]
         },
         {
           "type": "minecraft:item",
           "name": "piranport:bomber",
-          "weight": 26,
+          "weight": 12,
           "functions": [
             {
               "function": "minecraft:set_components",
               "components": {
-                "piranport:equipment_identity": "piranport:b25_doolittle",
-                "minecraft:max_damage": 1561,
+                "piranport:equipment_identity": "piranport:d4y_suisei",
+                "minecraft:max_damage": 1450,
                 "minecraft:damage": 0
               }
             },
             {
               "function": "minecraft:set_damage",
-              "damage": { "type": "minecraft:uniform", "min": 0.5, "max": 1.0 },
+              "damage": {
+                "type": "minecraft:uniform",
+                "min": 0.55,
+                "max": 0.9
+              },
               "add": false
             },
             {
               "function": "piranport:set_aircraft_fuel",
-              "min_ratio": 0.25,
-              "max_ratio": 0.6
+              "min_ratio": 0.28,
+              "max_ratio": 0.57
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "piranport:bomber",
+          "weight": 10,
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "piranport:equipment_identity": "piranport:gannet_as1",
+                "minecraft:max_damage": 1500,
+                "minecraft:damage": 0
+              }
+            },
+            {
+              "function": "minecraft:set_damage",
+              "damage": {
+                "type": "minecraft:uniform",
+                "min": 0.55,
+                "max": 0.9
+              },
+              "add": false
+            },
+            {
+              "function": "piranport:set_aircraft_fuel",
+              "min_ratio": 0.28,
+              "max_ratio": 0.57
             }
           ]
         },
         {
           "type": "minecraft:item",
           "name": "piranport:torpedo_bomber",
-          "weight": 26,
+          "weight": 11,
           "functions": [
             {
               "function": "minecraft:set_components",
               "components": {
-                "piranport:equipment_identity": "piranport:tu91",
-                "minecraft:max_damage": 1561,
+                "piranport:equipment_identity": "piranport:b6n_tenzan",
+                "minecraft:max_damage": 1450,
                 "minecraft:damage": 0
               }
             },
             {
               "function": "minecraft:set_damage",
-              "damage": { "type": "minecraft:uniform", "min": 0.5, "max": 1.0 },
+              "damage": {
+                "type": "minecraft:uniform",
+                "min": 0.55,
+                "max": 0.9
+              },
               "add": false
             },
             {
               "function": "piranport:set_aircraft_fuel",
-              "min_ratio": 0.25,
-              "max_ratio": 0.6
+              "min_ratio": 0.28,
+              "max_ratio": 0.57
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "piranport:torpedo_bomber",
+          "weight": 11,
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "piranport:equipment_identity": "piranport:b7a_ryusei",
+                "minecraft:max_damage": 1500,
+                "minecraft:damage": 0
+              }
+            },
+            {
+              "function": "minecraft:set_damage",
+              "damage": {
+                "type": "minecraft:uniform",
+                "min": 0.55,
+                "max": 0.9
+              },
+              "add": false
+            },
+            {
+              "function": "piranport:set_aircraft_fuel",
+              "min_ratio": 0.28,
+              "max_ratio": 0.57
             }
           ]
         },
         {
           "type": "minecraft:item",
           "name": "piranport:reconnaissance_aircraft",
-          "weight": 18,
+          "weight": 8,
           "functions": [
             {
               "function": "minecraft:set_components",
               "components": {
-                "piranport:equipment_identity": "piranport:c6n_saiun",
-                "minecraft:max_damage": 1561,
+                "piranport:equipment_identity": "piranport:soc_seagull",
+                "minecraft:max_damage": 1450,
                 "minecraft:damage": 0
               }
             },
             {
               "function": "minecraft:set_damage",
-              "damage": { "type": "minecraft:uniform", "min": 0.5, "max": 1.0 },
+              "damage": {
+                "type": "minecraft:uniform",
+                "min": 0.55,
+                "max": 0.9
+              },
               "add": false
             },
             {
               "function": "piranport:set_aircraft_fuel",
-              "min_ratio": 0.25,
-              "max_ratio": 0.6
+              "min_ratio": 0.28,
+              "max_ratio": 0.57
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "piranport:fighter",
+          "weight": 10,
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "piranport:equipment_identity": "piranport:phantom_fg1",
+                "minecraft:max_damage": 1850,
+                "minecraft:damage": 0
+              }
+            },
+            {
+              "function": "minecraft:set_damage",
+              "damage": {
+                "type": "minecraft:uniform",
+                "min": 0.5,
+                "max": 0.65
+              },
+              "add": false
+            },
+            {
+              "function": "piranport:set_aircraft_fuel",
+              "min_ratio": 0.28,
+              "max_ratio": 0.57
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "piranport:torpedo_bomber",
+          "weight": 9,
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "piranport:equipment_identity": "piranport:tu91",
+                "minecraft:max_damage": 1850,
+                "minecraft:damage": 0
+              }
+            },
+            {
+              "function": "minecraft:set_damage",
+              "damage": {
+                "type": "minecraft:uniform",
+                "min": 0.5,
+                "max": 0.65
+              },
+              "add": false
+            },
+            {
+              "function": "piranport:set_aircraft_fuel",
+              "min_ratio": 0.28,
+              "max_ratio": 0.57
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "piranport:reconnaissance_aircraft",
+          "weight": 7,
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "piranport:equipment_identity": "piranport:c6n_saiun",
+                "minecraft:max_damage": 1850,
+                "minecraft:damage": 0
+              }
+            },
+            {
+              "function": "minecraft:set_damage",
+              "damage": {
+                "type": "minecraft:uniform",
+                "min": 0.5,
+                "max": 0.65
+              },
+              "add": false
+            },
+            {
+              "function": "piranport:set_aircraft_fuel",
+              "min_ratio": 0.28,
+              "max_ratio": 0.57
             }
           ]
         }
@@ -395,7 +897,11 @@
           "functions": [
             {
               "function": "minecraft:set_count",
-              "count": { "type": "minecraft:uniform", "min": 4, "max": 9 }
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 4,
+                "max": 9
+              }
             }
           ]
         },
@@ -406,7 +912,11 @@
           "functions": [
             {
               "function": "minecraft:set_count",
-              "count": { "type": "minecraft:uniform", "min": 4, "max": 9 }
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 4,
+                "max": 9
+              }
             }
           ]
         },
@@ -417,7 +927,11 @@
           "functions": [
             {
               "function": "minecraft:set_count",
-              "count": { "type": "minecraft:uniform", "min": 4, "max": 8 }
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 4,
+                "max": 8
+              }
             }
           ]
         },
@@ -428,7 +942,11 @@
           "functions": [
             {
               "function": "minecraft:set_count",
-              "count": { "type": "minecraft:uniform", "min": 1, "max": 2 }
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 1,
+                "max": 2
+              }
             }
           ]
         },
@@ -439,7 +957,11 @@
           "functions": [
             {
               "function": "minecraft:set_count",
-              "count": { "type": "minecraft:uniform", "min": 2, "max": 3 }
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 2,
+                "max": 3
+              }
             }
           ]
         },
@@ -481,7 +1003,7 @@
       "conditions": [
         {
           "condition": "minecraft:random_chance",
-          "chance": 0.30
+          "chance": 0.3
         }
       ],
       "entries": [
@@ -496,7 +1018,7 @@
       "conditions": [
         {
           "condition": "minecraft:random_chance",
-          "chance": 0.60
+          "chance": 0.6
         }
       ],
       "entries": [
@@ -506,7 +1028,11 @@
           "functions": [
             {
               "function": "minecraft:set_count",
-              "count": { "type": "minecraft:uniform", "min": 1, "max": 2 }
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 1,
+                "max": 2
+              }
             }
           ]
         }

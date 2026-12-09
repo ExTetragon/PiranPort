@@ -19,7 +19,7 @@
     "texture": "piranport:textures/abyssal/turret_tier2.png"
   },
   "hull": {
-    "max_health": 150.0,
+    "max_health": 160.0,
     "armor": 14.0,
     "armor_toughness": 3.0,
     "knockback_resistance": 1.0,
@@ -29,11 +29,11 @@
   "combat": {
     "min_engage_range": 0.0,
     "max_engage_range": 52.0,
-    "fire_interval_ticks": 54,
+    "fire_interval_ticks": 70,
     "telegraph_ticks": 11,
     "volley_size": 2,
     "volley_stagger_ticks": 4,
-    "shell_damage": 13.5,
+    "shell_damage": 12.5,
     "shell_speed": 1.78,
     "shell_gravity": 0.026,
     "shell_splash_radius": 2.2
@@ -59,18 +59,18 @@
       "max_range": 52.0
     },
     "secondary_aa": {
-      "aa_mode": "FLAK_BURST",
-      "aa_range": 52.0,
-      "aa_cooldown_ticks": 22,
-      "aa_damage": 10.5,
+      "aa_mode": "AA_SHELL",
+      "aa_range": 48.0,
+      "aa_cooldown_ticks": 20,
+      "aa_damage": 8.5,
       "aa_proximity_radius": 3.2,
       "intercept_missiles": true
     },
     "missile_pod": {
       "anti_air": {
-        "cooldown_ticks": 85,
-        "range": 64.0,
-        "damage": 18.0,
+        "cooldown_ticks": 90,
+        "range": 62.0,
+        "damage": 15.0,
         "intercept_aircraft": true,
         "intercept_missiles": true
       }

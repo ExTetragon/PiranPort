@@ -1,0 +1,34 @@
+{
+  "order": 16,
+  "category": "main_gun",
+  "tier": "T1",
+  "aliases": [
+    "英国单装6英寸炮",
+    "British Single 6-inch Gun (Mk.XII)",
+    "单装152",
+    "英单6寸",
+    "Mk.XII"
+  ],
+  "max_damage": 1100,
+  "gun_class": "medium_light",
+  "combat": {
+    "barrels": 1,
+    "ammo_cost_per_shot": 1,
+    "reload_ticks": 40,
+    "converge_ticks": 26,
+    "base_damage": 11.8,
+    "secondary_damage": 11.8,
+    "muzzle_speed": 2.9,
+    "gravity": 0.036,
+    "effective_range": 33.0,
+    "spread_base_deg": 0.64,
+    "spread_free_deg": 1.28,
+    "he_splash_radius": 2.1,
+    "depth_charge_water_radius": 2.1,
+    "ap_armor_ignore": 0.26,
+    "aa_proximity_radius": 2.7,
+    "durability_cost": 1,
+    "guidance": "ballistic",
+    "requires_lock": false
+  }
+}

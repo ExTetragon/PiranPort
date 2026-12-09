@@ -31,11 +31,11 @@
   "combat": {
     "min_engage_range": 56.0,
     "max_engage_range": 94.0,
-    "fire_interval_ticks": 145,
+    "fire_interval_ticks": 160,
     "telegraph_ticks": 16,
     "volley_size": 2,
     "volley_stagger_ticks": 0,
-    "shell_damage": 14.0,
+    "shell_damage": 12.0,
     "shell_speed": 1.6,
     "shell_gravity": 0.028,
     "shell_splash_radius": 2.2
@@ -52,21 +52,21 @@
   "weapons": {
     "secondary_aa": {
       "surface_close_range": 20.0,
-      "surface_cooldown_ticks": 24,
-      "surface_damage": 13.5,
+      "surface_cooldown_ticks": 25,
+      "surface_damage": 8.5,
       "surface_shell_speed": 1.6,
       "surface_splash_radius": 2.2,
       "aa_mode": "AA_SHELL",
-      "aa_range": 48.0,
-      "aa_cooldown_ticks": 18,
-      "aa_damage": 11.0,
+      "aa_range": 50.0,
+      "aa_cooldown_ticks": 20,
+      "aa_damage": 11.2,
       "aa_proximity_radius": 3.8,
       "intercept_missiles": true
     },
     "air_wing": {
       "max_concurrent_waves": 3,
-      "launch_cooldown_ticks": 145,
-      "stagger_cooldown_ticks": 34,
+      "launch_cooldown_ticks": 150,
+      "stagger_cooldown_ticks": 36,
       "telegraph_ticks": 16,
       "sortie_cycle": [
         "FIGHTER",
@@ -76,25 +76,25 @@
       ],
       "profiles": {
         "FIGHTER": {
-          "hp": 28.0,
-          "speed": 1.58,
-          "payload_count": 9,
-          "damage": 11.0,
-          "patrol_ticks": 320
+          "hp": 27.0,
+          "speed": 1.56,
+          "payload_count": 8,
+          "damage": 10.5,
+          "patrol_ticks": 310
         },
         "BOMBER": {
-          "hp": 26.0,
+          "hp": 25.0,
           "speed": 1.28,
-          "payload_count": 4,
-          "damage": 14.0,
-          "splash_radius": 2.3,
-          "patrol_ticks": 460
+          "payload_count": 3,
+          "damage": 13.5,
+          "patrol_ticks": 460,
+          "splash_radius": 2.4
         },
         "TORPEDO_BOMBER": {
-          "hp": 24.0,
+          "hp": 23.0,
           "speed": 1.16,
           "payload_count": 3,
-          "damage": 18.0,
+          "damage": 16.5,
           "patrol_ticks": 480
         }
       }

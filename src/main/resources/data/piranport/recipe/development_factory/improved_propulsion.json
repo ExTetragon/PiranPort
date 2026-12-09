@@ -1,0 +1,11 @@
+{
+  "type": "piranport:development_factory",
+  "target": "piranport:improved_propulsion",
+  "kind": "model",
+  "count": 1,
+  "fuel": 600,
+  "ammunition": 4,
+  "steel": 8,
+  "aluminum": 5,
+  "seconds": 10
+}

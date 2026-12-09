@@ -143,9 +143,18 @@ final class FcsLockResolver {
     }
 
     static @Nullable SecondaryTargetHit findSecondaryTarget(ServerPlayer player, double secondaryRange) {
+        return findSecondaryTarget(player, secondaryRange, true);
+    }
+
+    static @Nullable SecondaryTargetHit findSecondaryTarget(ServerPlayer player, double secondaryRange,
+                                                            boolean allowMissiles) {
         double range = Math.max(PlayerRiggingCombatController.SECONDARY_RANGE, secondaryRange);
         Vec3 eye = player.getEyePosition();
         List<Entity> candidates = player.level().getEntities(player, player.getBoundingBox().inflate(range), entity -> {
+            if (entity instanceof NavalMissileEntity missile) {
+                return allowMissiles && !missile.isTerminated() && missile.isAntiShip()
+                        && NavalCombatDamage.isMissileHostileTo(missile, player);
+            }
             if (entity instanceof NavalAircraftEntity plane) return !plane.isTerminated() && plane.isHostileTo(player);
             return entity instanceof LivingEntity living && isValidSecondaryHostile(player, living);
         });
@@ -155,8 +164,13 @@ final class FcsLockResolver {
         for (Entity cand : candidates) {
             double distSqr = eye.distanceToSqr(cand.getBoundingBox().getCenter());
             if (distSqr > range * range) continue;
-            boolean aerial = cand instanceof NavalAircraftEntity || cand.getType().is(ModDamageTypes.AERIAL_TARGETS);
-            double score = aerial ? distSqr * 0.25 : distSqr;
+            double score;
+            if (cand instanceof NavalMissileEntity) {
+                score = distSqr * 0.125;
+            } else {
+                boolean aerial = cand instanceof NavalAircraftEntity || cand.getType().is(ModDamageTypes.AERIAL_TARGETS);
+                score = aerial ? distSqr * 0.25 : distSqr;
+            }
             if (score >= bestScore) continue;
             Vec3 aimPoint = findSecondaryAimPoint(player, eye, cand);
             if (aimPoint != null) {

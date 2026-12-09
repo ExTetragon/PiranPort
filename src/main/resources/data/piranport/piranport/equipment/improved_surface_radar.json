@@ -1,0 +1,17 @@
+{
+  "order": 186,
+  "category": "radar",
+  "tier": "T2",
+  "aliases": [
+    "改良型对海雷达",
+    "Improved Surface Radar",
+    "改良对海雷达",
+    "紫对海雷达"
+  ],
+  "max_damage": 1561,
+  "sensor": {
+    "range": 1.0,
+    "converge": 1.0,
+    "secondary": 1.0
+  }
+}

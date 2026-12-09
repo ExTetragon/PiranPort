@@ -1,0 +1,18 @@
+{
+  "order": 187,
+  "category": "radar",
+  "tier": "T2",
+  "aliases": [
+    "改良型对空雷达",
+    "Improved Air-Search Radar",
+    "改良对空雷达",
+    "CXAM",
+    "紫对空雷达"
+  ],
+  "max_damage": 1561,
+  "sensor": {
+    "range": 0.75,
+    "converge": 0.75,
+    "secondary": 1.45
+  }
+}

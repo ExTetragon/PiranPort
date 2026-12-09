@@ -1,0 +1,11 @@
+{
+  "type": "piranport:development_factory",
+  "target": "piranport:improved_dc_projector",
+  "kind": "model",
+  "count": 1,
+  "fuel": 350,
+  "ammunition": 12,
+  "steel": 5,
+  "aluminum": 2,
+  "seconds": 10
+}

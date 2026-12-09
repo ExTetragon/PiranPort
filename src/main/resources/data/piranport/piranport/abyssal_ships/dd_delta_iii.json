@@ -1,0 +1,95 @@
+{
+  "schema_version": 2,
+  "id": "dd_delta_iii",
+  "identity": {
+    "hull_class": "DESTROYER",
+    "model_code": "DD-Delta-III",
+    "tier": "TIER_3",
+    "display_name_key": "abyssal.piranport.dd_delta_iii",
+    "xp_reward": 26,
+    "kill_reward_tier": "MEDIUM",
+    "tags": [
+      "asw",
+      "screen",
+      "torpedo"
+    ],
+    "loot_table": "piranport:entities/abyssal_destroyer_tier3"
+  },
+  "visual": {
+    "render_scale": 1.01,
+    "charging_tint": "#4DD0E1",
+    "texture": "piranport:textures/abyssal/dd_delta_tier3.png"
+  },
+  "hull": {
+    "max_health": 75.0,
+    "armor": 6.0,
+    "armor_toughness": 0.5,
+    "knockback_resistance": 0.5,
+    "cruise_speed": 0.19,
+    "sight_range": 56.0
+  },
+  "combat": {
+    "min_engage_range": 12.0,
+    "max_engage_range": 28.0,
+    "fire_interval_ticks": 52,
+    "telegraph_ticks": 9,
+    "volley_size": 2,
+    "volley_stagger_ticks": 3,
+    "shell_damage": 6.4,
+    "shell_speed": 1.75,
+    "shell_gravity": 0.027,
+    "shell_splash_radius": 1.7
+  },
+  "doctrine": {
+    "archetype": "AA_ASW_SCREEN",
+    "min_engage_range": 12.0,
+    "max_engage_range": 28.0,
+    "preferred_role": "SCREEN"
+  },
+  "friendly_fire": {
+    "mode": "INHERIT"
+  },
+  "weapons": {
+    "main_battery": {
+      "ammo_policy": "HE_ONLY",
+      "ap_armor_ignore": 0.0,
+      "adaptive_armor_threshold": 12.0,
+      "dispersion_deg": 1.8,
+      "lead_factor": 0.48,
+      "visual_scale": 0.92,
+      "min_range": 0.0
+    },
+    "secondary_aa": {
+      "aa_mode": "AA_SHELL",
+      "aa_range": 40.0,
+      "aa_cooldown_ticks": 22,
+      "aa_damage": 6.8,
+      "aa_proximity_radius": 3.2,
+      "intercept_missiles": false
+    },
+    "torpedo_tube": {
+      "salvo_count": 2,
+      "spread_angle_deg": 6.0,
+      "guided": false,
+      "cooldown_ticks": 190,
+      "telegraph_ticks": 0,
+      "min_range": 6.0,
+      "max_range": 30.0,
+      "damage": 11.5,
+      "water_speed": 0.78,
+      "max_water_ticks": 95,
+      "flooding_duration_mult": 1.0,
+      "require_water_target": true
+    },
+    "asw_suite": {
+      "has_sonar": true,
+      "sonar_range": 54.0,
+      "depth_charge_cooldown_ticks": 72,
+      "depth_charge_range": 22.0,
+      "land_damage": 7.0,
+      "underwater_damage": 17.5,
+      "land_radius": 2.0,
+      "underwater_radius": 4.2
+    }
+  }
+}

@@ -1,0 +1,85 @@
+{
+  "schema_version": 2,
+  "id": "cl_zeta_iii",
+  "identity": {
+    "hull_class": "LIGHT_CRUISER",
+    "model_code": "CL-Zeta-III",
+    "tier": "TIER_3",
+    "display_name_key": "abyssal.piranport.cl_zeta_iii",
+    "xp_reward": 38,
+    "kill_reward_tier": "MEDIUM",
+    "tags": [
+      "torpedo",
+      "clt",
+      "vanguard"
+    ],
+    "loot_table": "piranport:entities/abyssal_light_cruiser_tier3"
+  },
+  "visual": {
+    "render_scale": 1.02,
+    "charging_tint": "#69F0AE",
+    "texture": "piranport:textures/abyssal/cl_zeta_tier3.png"
+  },
+  "hull": {
+    "max_health": 115.0,
+    "armor": 9.0,
+    "armor_toughness": 1.5,
+    "knockback_resistance": 0.72,
+    "cruise_speed": 0.145,
+    "sight_range": 52.0
+  },
+  "combat": {
+    "min_engage_range": 12.0,
+    "max_engage_range": 34.0,
+    "fire_interval_ticks": 68,
+    "telegraph_ticks": 10,
+    "volley_size": 2,
+    "volley_stagger_ticks": 3,
+    "shell_damage": 7.8,
+    "shell_speed": 1.7,
+    "shell_gravity": 0.028,
+    "shell_splash_radius": 2.0
+  },
+  "doctrine": {
+    "archetype": "TORPEDO_DASH",
+    "min_engage_range": 12.0,
+    "max_engage_range": 34.0,
+    "preferred_role": "VANGUARD"
+  },
+  "friendly_fire": {
+    "mode": "INHERIT"
+  },
+  "weapons": {
+    "main_battery": {
+      "ammo_policy": "HE_ONLY",
+      "ap_armor_ignore": 0.0,
+      "adaptive_armor_threshold": 12.0,
+      "dispersion_deg": 1.6,
+      "lead_factor": 0.48,
+      "visual_scale": 1.04,
+      "min_range": 0.0
+    },
+    "secondary_aa": {
+      "aa_mode": "AA_SHELL",
+      "aa_range": 38.0,
+      "aa_cooldown_ticks": 26,
+      "aa_damage": 5.2,
+      "aa_proximity_radius": 3.2,
+      "intercept_missiles": false
+    },
+    "torpedo_tube": {
+      "salvo_count": 5,
+      "spread_angle_deg": 18.0,
+      "guided": true,
+      "cooldown_ticks": 150,
+      "telegraph_ticks": 0,
+      "min_range": 8.0,
+      "max_range": 40.0,
+      "damage": 14.0,
+      "water_speed": 0.86,
+      "max_water_ticks": 95,
+      "flooding_duration_mult": 1.2,
+      "require_water_target": true
+    }
+  }
+}

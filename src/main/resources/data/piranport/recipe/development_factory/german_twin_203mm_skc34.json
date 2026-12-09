@@ -1,0 +1,11 @@
+{
+  "type": "piranport:development_factory",
+  "target": "piranport:german_twin_203mm_skc34",
+  "kind": "model",
+  "count": 1,
+  "fuel": 550,
+  "ammunition": 16,
+  "steel": 8,
+  "aluminum": 3,
+  "seconds": 15
+}

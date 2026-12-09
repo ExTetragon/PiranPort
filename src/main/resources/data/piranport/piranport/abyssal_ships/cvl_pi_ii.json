@@ -20,7 +20,7 @@
     "texture": "piranport:textures/abyssal/cvl_tier2.png"
   },
   "hull": {
-    "max_health": 145.0,
+    "max_health": 140.0,
     "armor": 8.0,
     "armor_toughness": 1.0,
     "knockback_resistance": 0.84,
@@ -30,11 +30,11 @@
   "combat": {
     "min_engage_range": 50.0,
     "max_engage_range": 76.0,
-    "fire_interval_ticks": 195,
+    "fire_interval_ticks": 200,
     "telegraph_ticks": 15,
     "volley_size": 1,
     "volley_stagger_ticks": 0,
-    "shell_damage": 9.5,
+    "shell_damage": 8.0,
     "shell_speed": 1.5,
     "shell_gravity": 0.028,
     "shell_splash_radius": 1.6
@@ -52,19 +52,19 @@
     "secondary_aa": {
       "surface_close_range": 16.0,
       "surface_cooldown_ticks": 38,
-      "surface_damage": 9.5,
+      "surface_damage": 4.9,
       "surface_shell_speed": 1.5,
       "surface_splash_radius": 1.6,
       "aa_mode": "AA_SHELL",
-      "aa_range": 34.0,
+      "aa_range": 38.0,
       "aa_cooldown_ticks": 30,
-      "aa_damage": 7.0,
+      "aa_damage": 6.9,
       "aa_proximity_radius": 3.0,
       "intercept_missiles": false
     },
     "air_wing": {
       "max_concurrent_waves": 1,
-      "launch_cooldown_ticks": 195,
+      "launch_cooldown_ticks": 200,
       "stagger_cooldown_ticks": 0,
       "telegraph_ticks": 15,
       "sortie_cycle": [
@@ -73,19 +73,19 @@
       ],
       "profiles": {
         "BOMBER": {
-          "hp": 20.0,
-          "speed": 1.2,
+          "hp": 18.0,
+          "speed": 1.15,
           "payload_count": 2,
-          "damage": 11.0,
-          "splash_radius": 2.0,
-          "patrol_ticks": 400
+          "damage": 10.5,
+          "patrol_ticks": 420,
+          "splash_radius": 2.1
         },
         "TORPEDO_BOMBER": {
-          "hp": 18.0,
-          "speed": 1.08,
+          "hp": 16.0,
+          "speed": 1.04,
           "payload_count": 1,
-          "damage": 14.5,
-          "patrol_ticks": 420
+          "damage": 13.0,
+          "patrol_ticks": 440
         }
       }
     }

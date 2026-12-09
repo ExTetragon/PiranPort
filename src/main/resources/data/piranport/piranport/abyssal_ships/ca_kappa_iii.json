@@ -20,9 +20,9 @@
     "texture": "piranport:textures/abyssal/ca_tier3.png"
   },
   "hull": {
-    "max_health": 200.0,
+    "max_health": 215.0,
     "armor": 14.0,
-    "armor_toughness": 3.0,
+    "armor_toughness": 3.5,
     "knockback_resistance": 0.9,
     "cruise_speed": 0.11,
     "sight_range": 52.0
@@ -30,11 +30,11 @@
   "combat": {
     "min_engage_range": 22.0,
     "max_engage_range": 44.0,
-    "fire_interval_ticks": 58,
+    "fire_interval_ticks": 80,
     "telegraph_ticks": 12,
     "volley_size": 3,
     "volley_stagger_ticks": 4,
-    "shell_damage": 15.5,
+    "shell_damage": 13.5,
     "shell_speed": 1.68,
     "shell_gravity": 0.029,
     "shell_splash_radius": 2.4
@@ -51,7 +51,7 @@
   "weapons": {
     "main_battery": {
       "ammo_policy": "AP_ONLY",
-      "ap_armor_ignore": 0.3,
+      "ap_armor_ignore": 0.35,
       "adaptive_armor_threshold": 12.0,
       "dispersion_deg": 1.4,
       "lead_factor": 0.5,
@@ -60,7 +60,7 @@
     },
     "secondary_aa": {
       "aa_mode": "AA_SHELL",
-      "aa_range": 38.0,
+      "aa_range": 42.0,
       "aa_cooldown_ticks": 26,
       "aa_damage": 7.5,
       "aa_proximity_radius": 3.0,
@@ -68,16 +68,16 @@
     },
     "torpedo_tube": {
       "salvo_count": 3,
-      "spread_angle_deg": 14.0,
+      "spread_angle_deg": 9.0,
       "guided": false,
       "cooldown_ticks": 180,
       "telegraph_ticks": 0,
       "min_range": 8.0,
-      "max_range": 30.0,
-      "damage": 15.0,
-      "water_speed": 0.78,
+      "max_range": 34.0,
+      "damage": 13.5,
+      "water_speed": 0.8,
       "max_water_ticks": 95,
-      "flooding_duration_mult": 1.0,
+      "flooding_duration_mult": 1.05,
       "require_water_target": true
     }
   }

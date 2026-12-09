@@ -17,7 +17,7 @@
     "charging_tint": "#FFB8B8"
   },
   "hull": {
-    "max_health": 35.0,
+    "max_health": 40.0,
     "armor": 2.0,
     "armor_toughness": 0.0,
     "knockback_resistance": 0.25,
@@ -27,7 +27,7 @@
   "combat": {
     "min_engage_range": 24.0,
     "max_engage_range": 42.0,
-    "fire_interval_ticks": 110,
+    "fire_interval_ticks": 120,
     "telegraph_ticks": 14,
     "volley_size": 1,
     "volley_stagger_ticks": 0,

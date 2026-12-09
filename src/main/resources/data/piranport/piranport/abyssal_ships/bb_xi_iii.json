@@ -21,7 +21,7 @@
     "texture": "piranport:textures/abyssal/bb_tier3.png"
   },
   "hull": {
-    "max_health": 330.0,
+    "max_health": 340.0,
     "armor": 18.0,
     "armor_toughness": 5.0,
     "knockback_resistance": 0.98,
@@ -31,11 +31,11 @@
   "combat": {
     "min_engage_range": 30.0,
     "max_engage_range": 66.0,
-    "fire_interval_ticks": 96,
+    "fire_interval_ticks": 120,
     "telegraph_ticks": 19,
     "volley_size": 4,
     "volley_stagger_ticks": 4,
-    "shell_damage": 23.0,
+    "shell_damage": 19.0,
     "shell_speed": 1.92,
     "shell_gravity": 0.027,
     "shell_splash_radius": 3.0
@@ -52,7 +52,7 @@
   "weapons": {
     "main_battery": {
       "ammo_policy": "AP_ONLY",
-      "ap_armor_ignore": 0.45,
+      "ap_armor_ignore": 0.46,
       "adaptive_armor_threshold": 12.0,
       "dispersion_deg": 1.55,
       "lead_factor": 0.54,
@@ -62,13 +62,13 @@
     "secondary_aa": {
       "surface_close_range": 20.0,
       "surface_cooldown_ticks": 26,
-      "surface_damage": 10.5,
+      "surface_damage": 9.5,
       "surface_shell_speed": 1.5,
       "surface_splash_radius": 1.5,
       "aa_mode": "AA_SHELL",
-      "aa_range": 42.0,
+      "aa_range": 46.0,
       "aa_cooldown_ticks": 22,
-      "aa_damage": 9.0,
+      "aa_damage": 8.6,
       "aa_proximity_radius": 3.2,
       "intercept_missiles": false
     }

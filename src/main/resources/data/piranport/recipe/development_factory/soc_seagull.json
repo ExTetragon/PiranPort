@@ -1,0 +1,11 @@
+{
+  "type": "piranport:development_factory",
+  "target": "piranport:soc_seagull",
+  "kind": "model",
+  "count": 1,
+  "fuel": 400,
+  "ammunition": 4,
+  "steel": 2,
+  "aluminum": 7,
+  "seconds": 10
+}

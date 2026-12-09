@@ -1,0 +1,50 @@
+{
+  "order": 125,
+  "category": "torpedo_bomber",
+  "tier": "T1",
+  "aliases": [
+    "剑鱼",
+    "Fairey Swordfish",
+    "Swordfish",
+    "剑鱼鱼雷机",
+    "袋绳"
+  ],
+  "max_damage": 1100,
+  "fuel_capacity": 1500,
+  "combat": {
+    "barrels": 2,
+    "ammo_cost_per_shot": 1,
+    "reload_ticks": 110,
+    "spread_base_deg": 0.35,
+    "spread_free_deg": 0.7,
+    "ap_armor_ignore": 0.5,
+    "guidance": "guided",
+    "requires_lock": true
+  },
+  "aircraft": {
+    "role": "torpedo_bomber",
+    "ammo_type": "straight_running_torpedo",
+    "min_sortie_ammo": 1,
+    "max_sortie_ammo": 4,
+    "ammo_per_attack": 1,
+    "visual_wingmen": 3,
+    "turnaround_ticks": 110,
+    "cruise_altitude": 4.5,
+    "max_operating_radius": 102.0,
+    "cruise_speed": 0.98,
+    "dive_speed": 1.24,
+    "primary_base_damage": 11.5,
+    "secondary_base_damage": 0.0,
+    "splash_radius": 0.0,
+    "strafe_cooldown_ticks": 0,
+    "per_plane_hp": 22.0,
+    "max_passes": 2,
+    "drop_per_pass": 2,
+    "ripple_interval_ticks": 4,
+    "strafe_burst_count": 1,
+    "regroup_orbit_ticks": 45,
+    "regroup_aa_hit_multiplier": 0.4,
+    "auto_retarget_radius": 32.0,
+    "asw_damage_multiplier": 1.0
+  }
+}

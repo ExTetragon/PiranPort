@@ -6,7 +6,12 @@
       "category": "requisition_t2",
       "title_key": "equipment.piranport.british_twin_mkn5_6in",
       "cost_trophy": 2,
-      "extra_costs": [{ "item": "piranport:outfitting_blueprint", "count": 3 }],
+      "extra_costs": [
+        {
+          "item": "piranport:outfitting_blueprint",
+          "count": 3
+        }
+      ],
       "reward_type": "EQUIPMENT",
       "reward_target": "piranport:british_twin_mkn5_6in",
       "reward_count": 1,
@@ -18,7 +23,12 @@
       "category": "requisition_t3",
       "title_key": "equipment.piranport.hedgehog_projector",
       "cost_trophy": 2,
-      "extra_costs": [{ "item": "piranport:outfitting_blueprint", "count": 4 }],
+      "extra_costs": [
+        {
+          "item": "piranport:outfitting_blueprint",
+          "count": 4
+        }
+      ],
       "reward_type": "EQUIPMENT",
       "reward_target": "piranport:hedgehog_projector",
       "reward_count": 1,
@@ -30,7 +40,12 @@
       "category": "requisition_t2",
       "title_key": "equipment.piranport.us_twin_3in_secondary",
       "cost_trophy": 2,
-      "extra_costs": [{ "item": "piranport:outfitting_blueprint", "count": 3 }],
+      "extra_costs": [
+        {
+          "item": "piranport:outfitting_blueprint",
+          "count": 3
+        }
+      ],
       "reward_type": "EQUIPMENT",
       "reward_target": "piranport:us_twin_3in_secondary",
       "reward_count": 1,
@@ -42,7 +57,12 @@
       "category": "requisition_t2",
       "title_key": "equipment.piranport.additional_armor_large",
       "cost_trophy": 2,
-      "extra_costs": [{ "item": "piranport:outfitting_blueprint", "count": 3 }],
+      "extra_costs": [
+        {
+          "item": "piranport:outfitting_blueprint",
+          "count": 3
+        }
+      ],
       "reward_type": "EQUIPMENT",
       "reward_target": "piranport:additional_armor_large",
       "reward_count": 1,
@@ -54,7 +74,12 @@
       "category": "requisition_t3",
       "title_key": "equipment.piranport.advanced_propulsion",
       "cost_trophy": 2,
-      "extra_costs": [{ "item": "piranport:outfitting_blueprint", "count": 4 }],
+      "extra_costs": [
+        {
+          "item": "piranport:outfitting_blueprint",
+          "count": 4
+        }
+      ],
       "reward_type": "EQUIPMENT",
       "reward_target": "piranport:advanced_propulsion",
       "reward_count": 1,
@@ -66,7 +91,12 @@
       "category": "requisition_t3",
       "title_key": "equipment.piranport.advanced_radar",
       "cost_trophy": 2,
-      "extra_costs": [{ "item": "piranport:outfitting_blueprint", "count": 4 }],
+      "extra_costs": [
+        {
+          "item": "piranport:outfitting_blueprint",
+          "count": 4
+        }
+      ],
       "reward_type": "EQUIPMENT",
       "reward_target": "piranport:advanced_radar",
       "reward_count": 1,
@@ -78,7 +108,12 @@
       "category": "requisition_t3",
       "title_key": "equipment.piranport.advanced_sonar",
       "cost_trophy": 2,
-      "extra_costs": [{ "item": "piranport:outfitting_blueprint", "count": 4 }],
+      "extra_costs": [
+        {
+          "item": "piranport:outfitting_blueprint",
+          "count": 4
+        }
+      ],
       "reward_type": "EQUIPMENT",
       "reward_target": "piranport:advanced_sonar",
       "reward_count": 1,
@@ -91,7 +126,10 @@
       "title_key": "equipment.piranport.sy1_launcher",
       "cost_trophy": 3,
       "extra_costs": [
-        { "item": "piranport:outfitting_blueprint", "count": 3 }
+        {
+          "item": "piranport:outfitting_blueprint",
+          "count": 3
+        }
       ],
       "reward_type": "EQUIPMENT",
       "reward_target": "piranport:sy1_launcher",
@@ -105,7 +143,10 @@
       "title_key": "equipment.piranport.mk10_launcher",
       "cost_trophy": 3,
       "extra_costs": [
-        { "item": "piranport:outfitting_blueprint", "count": 3 }
+        {
+          "item": "piranport:outfitting_blueprint",
+          "count": 3
+        }
       ],
       "reward_type": "EQUIPMENT",
       "reward_target": "piranport:mk10_launcher",
@@ -118,7 +159,12 @@
       "category": "requisition_t3",
       "title_key": "equipment.piranport.us_triple_mk16_8in",
       "cost_trophy": 2,
-      "extra_costs": [{ "item": "piranport:outfitting_blueprint", "count": 4 }],
+      "extra_costs": [
+        {
+          "item": "piranport:outfitting_blueprint",
+          "count": 4
+        }
+      ],
       "reward_type": "EQUIPMENT",
       "reward_target": "piranport:us_triple_mk16_8in",
       "reward_count": 1,
@@ -130,7 +176,12 @@
       "category": "requisition_t3",
       "title_key": "equipment.piranport.us_triple_mk6_16in",
       "cost_trophy": 2,
-      "extra_costs": [{ "item": "piranport:outfitting_blueprint", "count": 4 }],
+      "extra_costs": [
+        {
+          "item": "piranport:outfitting_blueprint",
+          "count": 4
+        }
+      ],
       "reward_type": "EQUIPMENT",
       "reward_target": "piranport:us_triple_mk6_16in",
       "reward_count": 1,
@@ -142,7 +193,12 @@
       "category": "requisition_t3",
       "title_key": "equipment.piranport.italian_triple_381mm",
       "cost_trophy": 2,
-      "extra_costs": [{ "item": "piranport:outfitting_blueprint", "count": 4 }],
+      "extra_costs": [
+        {
+          "item": "piranport:outfitting_blueprint",
+          "count": 4
+        }
+      ],
       "reward_type": "EQUIPMENT",
       "reward_target": "piranport:italian_triple_381mm",
       "reward_count": 1,
@@ -154,7 +210,12 @@
       "category": "requisition_t3",
       "title_key": "equipment.piranport.japanese_sextuple_610mm",
       "cost_trophy": 2,
-      "extra_costs": [{ "item": "piranport:outfitting_blueprint", "count": 4 }],
+      "extra_costs": [
+        {
+          "item": "piranport:outfitting_blueprint",
+          "count": 4
+        }
+      ],
       "reward_type": "EQUIPMENT",
       "reward_target": "piranport:japanese_sextuple_610mm",
       "reward_count": 1,
@@ -166,7 +227,12 @@
       "category": "requisition_t3",
       "title_key": "equipment.piranport.phantom_fg1",
       "cost_trophy": 2,
-      "extra_costs": [{ "item": "piranport:outfitting_blueprint", "count": 4 }],
+      "extra_costs": [
+        {
+          "item": "piranport:outfitting_blueprint",
+          "count": 4
+        }
+      ],
       "reward_type": "EQUIPMENT",
       "reward_target": "piranport:phantom_fg1",
       "reward_count": 1,
@@ -178,7 +244,12 @@
       "category": "requisition_t3",
       "title_key": "equipment.piranport.tu91",
       "cost_trophy": 2,
-      "extra_costs": [{ "item": "piranport:outfitting_blueprint", "count": 4 }],
+      "extra_costs": [
+        {
+          "item": "piranport:outfitting_blueprint",
+          "count": 4
+        }
+      ],
       "reward_type": "EQUIPMENT",
       "reward_target": "piranport:tu91",
       "reward_count": 1,
@@ -190,7 +261,12 @@
       "category": "requisition_t3",
       "title_key": "equipment.piranport.c6n_saiun",
       "cost_trophy": 2,
-      "extra_costs": [{ "item": "piranport:outfitting_blueprint", "count": 4 }],
+      "extra_costs": [
+        {
+          "item": "piranport:outfitting_blueprint",
+          "count": 4
+        }
+      ],
       "reward_type": "EQUIPMENT",
       "reward_target": "piranport:c6n_saiun",
       "reward_count": 1,
@@ -203,13 +279,390 @@
       "title_key": "equipment.piranport.g7e_t10_submarine",
       "cost_trophy": 4,
       "extra_costs": [
-        { "item": "piranport:outfitting_blueprint", "count": 5 }
+        {
+          "item": "piranport:outfitting_blueprint",
+          "count": 5
+        }
       ],
       "reward_type": "EQUIPMENT",
       "reward_target": "piranport:g7e_t10_submarine",
       "reward_count": 1,
       "limit_type": "NONE",
       "sort_order": 180
+    },
+    {
+      "id": "piranport:yubari_german_twin_128mm",
+      "category": "requisition_t2",
+      "title_key": "equipment.piranport.german_twin_128mm",
+      "cost_trophy": 2,
+      "extra_costs": [
+        {
+          "item": "piranport:outfitting_blueprint",
+          "count": 3
+        }
+      ],
+      "reward_type": "EQUIPMENT",
+      "reward_target": "piranport:german_twin_128mm",
+      "reward_count": 1,
+      "limit_type": "NONE",
+      "sort_order": 200
+    },
+    {
+      "id": "piranport:yubari_us_triple_6in_mk16",
+      "category": "requisition_t2",
+      "title_key": "equipment.piranport.us_triple_6in_mk16",
+      "cost_trophy": 2,
+      "extra_costs": [
+        {
+          "item": "piranport:outfitting_blueprint",
+          "count": 3
+        }
+      ],
+      "reward_type": "EQUIPMENT",
+      "reward_target": "piranport:us_triple_6in_mk16",
+      "reward_count": 1,
+      "limit_type": "NONE",
+      "sort_order": 210
+    },
+    {
+      "id": "piranport:yubari_german_twin_203mm_skc34",
+      "category": "requisition_t2",
+      "title_key": "equipment.piranport.german_twin_203mm_skc34",
+      "cost_trophy": 2,
+      "extra_costs": [
+        {
+          "item": "piranport:outfitting_blueprint",
+          "count": 3
+        }
+      ],
+      "reward_type": "EQUIPMENT",
+      "reward_target": "piranport:german_twin_203mm_skc34",
+      "reward_count": 1,
+      "limit_type": "NONE",
+      "sort_order": 220
+    },
+    {
+      "id": "piranport:yubari_british_twin_15in_mki",
+      "category": "requisition_t2",
+      "title_key": "equipment.piranport.british_twin_15in_mki",
+      "cost_trophy": 2,
+      "extra_costs": [
+        {
+          "item": "piranport:outfitting_blueprint",
+          "count": 3
+        }
+      ],
+      "reward_type": "EQUIPMENT",
+      "reward_target": "piranport:british_twin_15in_mki",
+      "reward_count": 1,
+      "limit_type": "NONE",
+      "sort_order": 230
+    },
+    {
+      "id": "piranport:yubari_german_twin_380mm_skc34",
+      "category": "requisition_t2",
+      "title_key": "equipment.piranport.german_twin_380mm_skc34",
+      "cost_trophy": 2,
+      "extra_costs": [
+        {
+          "item": "piranport:outfitting_blueprint",
+          "count": 3
+        }
+      ],
+      "reward_type": "EQUIPMENT",
+      "reward_target": "piranport:german_twin_380mm_skc34",
+      "reward_count": 1,
+      "limit_type": "NONE",
+      "sort_order": 240
+    },
+    {
+      "id": "piranport:yubari_german_quad_533mm_mag",
+      "category": "requisition_t2",
+      "title_key": "equipment.piranport.german_quad_533mm_mag",
+      "cost_trophy": 2,
+      "extra_costs": [
+        {
+          "item": "piranport:outfitting_blueprint",
+          "count": 3
+        }
+      ],
+      "reward_type": "EQUIPMENT",
+      "reward_target": "piranport:german_quad_533mm_mag",
+      "reward_count": 1,
+      "limit_type": "NONE",
+      "sort_order": 250
+    },
+    {
+      "id": "piranport:yubari_us_mk14_sub_torp",
+      "category": "requisition_t2",
+      "title_key": "equipment.piranport.us_mk14_sub_torp",
+      "cost_trophy": 2,
+      "extra_costs": [
+        {
+          "item": "piranport:outfitting_blueprint",
+          "count": 3
+        }
+      ],
+      "reward_type": "EQUIPMENT",
+      "reward_target": "piranport:us_mk14_sub_torp",
+      "reward_count": 1,
+      "limit_type": "NONE",
+      "sort_order": 260
+    },
+    {
+      "id": "piranport:yubari_improved_dc_projector",
+      "category": "requisition_t2",
+      "title_key": "equipment.piranport.improved_dc_projector",
+      "cost_trophy": 2,
+      "extra_costs": [
+        {
+          "item": "piranport:outfitting_blueprint",
+          "count": 3
+        }
+      ],
+      "reward_type": "EQUIPMENT",
+      "reward_target": "piranport:improved_dc_projector",
+      "reward_count": 1,
+      "limit_type": "NONE",
+      "sort_order": 270
+    },
+    {
+      "id": "piranport:yubari_a6m5_zero",
+      "category": "requisition_t2",
+      "title_key": "equipment.piranport.a6m5_zero",
+      "cost_trophy": 2,
+      "extra_costs": [
+        {
+          "item": "piranport:outfitting_blueprint",
+          "count": 3
+        }
+      ],
+      "reward_type": "EQUIPMENT",
+      "reward_target": "piranport:a6m5_zero",
+      "reward_count": 1,
+      "limit_type": "NONE",
+      "sort_order": 280
+    },
+    {
+      "id": "piranport:yubari_f6f_hellcat",
+      "category": "requisition_t2",
+      "title_key": "equipment.piranport.f6f_hellcat",
+      "cost_trophy": 2,
+      "extra_costs": [
+        {
+          "item": "piranport:outfitting_blueprint",
+          "count": 3
+        }
+      ],
+      "reward_type": "EQUIPMENT",
+      "reward_target": "piranport:f6f_hellcat",
+      "reward_count": 1,
+      "limit_type": "NONE",
+      "sort_order": 290
+    },
+    {
+      "id": "piranport:yubari_d4y_suisei",
+      "category": "requisition_t2",
+      "title_key": "equipment.piranport.d4y_suisei",
+      "cost_trophy": 2,
+      "extra_costs": [
+        {
+          "item": "piranport:outfitting_blueprint",
+          "count": 3
+        }
+      ],
+      "reward_type": "EQUIPMENT",
+      "reward_target": "piranport:d4y_suisei",
+      "reward_count": 1,
+      "limit_type": "NONE",
+      "sort_order": 300
+    },
+    {
+      "id": "piranport:yubari_gannet_as1",
+      "category": "requisition_t2",
+      "title_key": "equipment.piranport.gannet_as1",
+      "cost_trophy": 2,
+      "extra_costs": [
+        {
+          "item": "piranport:outfitting_blueprint",
+          "count": 3
+        }
+      ],
+      "reward_type": "EQUIPMENT",
+      "reward_target": "piranport:gannet_as1",
+      "reward_count": 1,
+      "limit_type": "NONE",
+      "sort_order": 310
+    },
+    {
+      "id": "piranport:yubari_b6n_tenzan",
+      "category": "requisition_t2",
+      "title_key": "equipment.piranport.b6n_tenzan",
+      "cost_trophy": 2,
+      "extra_costs": [
+        {
+          "item": "piranport:outfitting_blueprint",
+          "count": 3
+        }
+      ],
+      "reward_type": "EQUIPMENT",
+      "reward_target": "piranport:b6n_tenzan",
+      "reward_count": 1,
+      "limit_type": "NONE",
+      "sort_order": 320
+    },
+    {
+      "id": "piranport:yubari_b7a_ryusei",
+      "category": "requisition_t2",
+      "title_key": "equipment.piranport.b7a_ryusei",
+      "cost_trophy": 2,
+      "extra_costs": [
+        {
+          "item": "piranport:outfitting_blueprint",
+          "count": 3
+        }
+      ],
+      "reward_type": "EQUIPMENT",
+      "reward_target": "piranport:b7a_ryusei",
+      "reward_count": 1,
+      "limit_type": "NONE",
+      "sort_order": 330
+    },
+    {
+      "id": "piranport:yubari_soc_seagull",
+      "category": "requisition_t2",
+      "title_key": "equipment.piranport.soc_seagull",
+      "cost_trophy": 2,
+      "extra_costs": [
+        {
+          "item": "piranport:outfitting_blueprint",
+          "count": 3
+        }
+      ],
+      "reward_type": "EQUIPMENT",
+      "reward_target": "piranport:soc_seagull",
+      "reward_count": 1,
+      "limit_type": "NONE",
+      "sort_order": 340
+    },
+    {
+      "id": "piranport:yubari_bulge_armor_small",
+      "category": "requisition_t2",
+      "title_key": "equipment.piranport.bulge_armor_small",
+      "cost_trophy": 2,
+      "extra_costs": [
+        {
+          "item": "piranport:outfitting_blueprint",
+          "count": 3
+        }
+      ],
+      "reward_type": "EQUIPMENT",
+      "reward_target": "piranport:bulge_armor_small",
+      "reward_count": 1,
+      "limit_type": "NONE",
+      "sort_order": 350
+    },
+    {
+      "id": "piranport:yubari_bulge_armor_medium",
+      "category": "requisition_t2",
+      "title_key": "equipment.piranport.bulge_armor_medium",
+      "cost_trophy": 2,
+      "extra_costs": [
+        {
+          "item": "piranport:outfitting_blueprint",
+          "count": 3
+        }
+      ],
+      "reward_type": "EQUIPMENT",
+      "reward_target": "piranport:bulge_armor_medium",
+      "reward_count": 1,
+      "limit_type": "NONE",
+      "sort_order": 360
+    },
+    {
+      "id": "piranport:yubari_improved_propulsion",
+      "category": "requisition_t2",
+      "title_key": "equipment.piranport.improved_propulsion",
+      "cost_trophy": 2,
+      "extra_costs": [
+        {
+          "item": "piranport:outfitting_blueprint",
+          "count": 3
+        }
+      ],
+      "reward_type": "EQUIPMENT",
+      "reward_target": "piranport:improved_propulsion",
+      "reward_count": 1,
+      "limit_type": "NONE",
+      "sort_order": 370
+    },
+    {
+      "id": "piranport:yubari_improved_surface_radar",
+      "category": "requisition_t2",
+      "title_key": "equipment.piranport.improved_surface_radar",
+      "cost_trophy": 2,
+      "extra_costs": [
+        {
+          "item": "piranport:outfitting_blueprint",
+          "count": 3
+        }
+      ],
+      "reward_type": "EQUIPMENT",
+      "reward_target": "piranport:improved_surface_radar",
+      "reward_count": 1,
+      "limit_type": "NONE",
+      "sort_order": 380
+    },
+    {
+      "id": "piranport:yubari_improved_air_radar",
+      "category": "requisition_t2",
+      "title_key": "equipment.piranport.improved_air_radar",
+      "cost_trophy": 2,
+      "extra_costs": [
+        {
+          "item": "piranport:outfitting_blueprint",
+          "count": 3
+        }
+      ],
+      "reward_type": "EQUIPMENT",
+      "reward_target": "piranport:improved_air_radar",
+      "reward_count": 1,
+      "limit_type": "NONE",
+      "sort_order": 390
+    },
+    {
+      "id": "piranport:yubari_improved_sonar",
+      "category": "requisition_t2",
+      "title_key": "equipment.piranport.improved_sonar",
+      "cost_trophy": 2,
+      "extra_costs": [
+        {
+          "item": "piranport:outfitting_blueprint",
+          "count": 3
+        }
+      ],
+      "reward_type": "EQUIPMENT",
+      "reward_target": "piranport:improved_sonar",
+      "reward_count": 1,
+      "limit_type": "NONE",
+      "sort_order": 400
+    },
+    {
+      "id": "piranport:yubari_german_twin_150mm_sec",
+      "category": "requisition_t2",
+      "title_key": "equipment.piranport.german_twin_150mm_sec",
+      "cost_trophy": 2,
+      "extra_costs": [
+        {
+          "item": "piranport:outfitting_blueprint",
+          "count": 3
+        }
+      ],
+      "reward_type": "EQUIPMENT",
+      "reward_target": "piranport:german_twin_150mm_sec",
+      "reward_count": 1,
+      "limit_type": "NONE",
+      "sort_order": 410
     }
   ]
 }

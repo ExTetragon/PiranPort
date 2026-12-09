@@ -8,7 +8,12 @@
     "display_name_key": "abyssal.piranport.decisive_node_sub_a",
     "xp_reward": 70,
     "kill_reward_tier": "HEAVY",
-    "tags": ["fortress", "decisive_node", "aa", "abyssal_will"]
+    "tags": [
+      "fortress",
+      "decisive_node",
+      "aa",
+      "abyssal_will"
+    ]
   },
   "visual": {
     "render_scale": 1.18,
@@ -16,9 +21,9 @@
     "texture": "piranport:textures/abyssal/turret_tier2.png"
   },
   "hull": {
-    "max_health": 450.0,
-    "armor": 14.0,
-    "armor_toughness": 4.0,
+    "max_health": 440.0,
+    "armor": 15.0,
+    "armor_toughness": 4.5,
     "knockback_resistance": 1.0,
     "cruise_speed": 0.0,
     "sight_range": 60.0
@@ -26,11 +31,11 @@
   "combat": {
     "min_engage_range": 0.0,
     "max_engage_range": 60.0,
-    "fire_interval_ticks": 56,
+    "fire_interval_ticks": 70,
     "telegraph_ticks": 12,
     "volley_size": 2,
     "volley_stagger_ticks": 4,
-    "shell_damage": 14.0,
+    "shell_damage": 13.0,
     "shell_speed": 1.78,
     "shell_gravity": 0.026,
     "shell_splash_radius": 2.2
@@ -41,31 +46,33 @@
     "max_engage_range": 60.0,
     "preferred_role": "MAIN_LINE"
   },
-  "friendly_fire": { "mode": "INHERIT" },
+  "friendly_fire": {
+    "mode": "INHERIT"
+  },
   "weapons": {
     "main_battery": {
       "ammo_policy": "HE_ONLY",
       "ap_armor_ignore": 0.0,
       "adaptive_armor_threshold": 12.0,
       "dispersion_deg": 1.4,
-      "lead_factor": 0.50,
+      "lead_factor": 0.5,
       "visual_scale": 1.22,
       "min_range": 0.0,
       "max_range": 60.0
     },
     "secondary_aa": {
       "aa_mode": "FLAK_BURST",
-      "aa_range": 60.0,
-      "aa_cooldown_ticks": 18,
+      "aa_range": 54.0,
+      "aa_cooldown_ticks": 20,
       "aa_damage": 12.0,
       "aa_proximity_radius": 3.6,
       "intercept_missiles": true
     },
     "missile_pod": {
       "anti_air": {
-        "cooldown_ticks": 70,
-        "range": 72.0,
-        "damage": 20.0,
+        "cooldown_ticks": 76,
+        "range": 68.0,
+        "damage": 17.5,
         "intercept_aircraft": true,
         "intercept_missiles": true
       }

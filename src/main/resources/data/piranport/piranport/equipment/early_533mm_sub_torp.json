@@ -1,0 +1,35 @@
+{
+  "order": 65,
+  "category": "torpedo_launcher",
+  "tier": "T1",
+  "aliases": [
+    "533毫米磁性鱼雷（潜艇）",
+    "533 mm Magnetic Submarine Torpedoes",
+    "早期潜雷",
+    "G7e磁雷",
+    "533潜艇雷"
+  ],
+  "max_damage": 1000,
+  "torpedo_use": "submarine",
+  "combat": {
+    "barrels": 1,
+    "ammo_cost_per_shot": 1,
+    "reload_ticks": 115,
+    "converge_ticks": 20,
+    "base_damage": 23.0,
+    "secondary_damage": 18.0,
+    "muzzle_speed": 0.72,
+    "gravity": 0.045,
+    "effective_range": 66.0,
+    "spread_base_deg": 0.26,
+    "spread_free_deg": 0.6,
+    "he_splash_radius": 2.4,
+    "depth_charge_water_radius": 0.9,
+    "ap_armor_ignore": 0.46,
+    "aa_proximity_radius": 0.9,
+    "durability_cost": 1,
+    "guidance": "acoustic",
+    "requires_lock": false,
+    "flooding_duration_multiplier": 1.0
+  }
+}

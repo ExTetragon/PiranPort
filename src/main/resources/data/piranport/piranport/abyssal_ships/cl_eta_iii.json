@@ -1,0 +1,85 @@
+{
+  "schema_version": 2,
+  "id": "cl_eta_iii",
+  "identity": {
+    "hull_class": "LIGHT_CRUISER",
+    "model_code": "CL-Eta-III",
+    "tier": "TIER_3",
+    "display_name_key": "abyssal.piranport.cl_eta_iii",
+    "xp_reward": 38,
+    "kill_reward_tier": "MEDIUM",
+    "tags": [
+      "aa",
+      "claa",
+      "sam",
+      "screen"
+    ],
+    "loot_table": "piranport:entities/abyssal_light_cruiser_tier3"
+  },
+  "visual": {
+    "render_scale": 1.03,
+    "charging_tint": "#FFE082",
+    "texture": "piranport:textures/abyssal/cl_eta_tier3.png"
+  },
+  "hull": {
+    "max_health": 120.0,
+    "armor": 10.0,
+    "armor_toughness": 2.0,
+    "knockback_resistance": 0.65,
+    "cruise_speed": 0.14,
+    "sight_range": 64.0
+  },
+  "combat": {
+    "min_engage_range": 18.0,
+    "max_engage_range": 40.0,
+    "fire_interval_ticks": 64,
+    "telegraph_ticks": 11,
+    "volley_size": 2,
+    "volley_stagger_ticks": 4,
+    "shell_damage": 7.5,
+    "shell_speed": 1.64,
+    "shell_gravity": 0.029,
+    "shell_splash_radius": 1.9
+  },
+  "doctrine": {
+    "archetype": "AA_ASW_SCREEN",
+    "min_engage_range": 18.0,
+    "max_engage_range": 40.0,
+    "preferred_role": "SCREEN"
+  },
+  "friendly_fire": {
+    "mode": "INHERIT"
+  },
+  "weapons": {
+    "main_battery": {
+      "ammo_policy": "HE_ONLY",
+      "ap_armor_ignore": 0.0,
+      "adaptive_armor_threshold": 12.0,
+      "dispersion_deg": 1.7,
+      "lead_factor": 0.46,
+      "visual_scale": 1.0,
+      "min_range": 0.0
+    },
+    "secondary_aa": {
+      "aa_mode": "FLAK_BURST",
+      "aa_range": 48.0,
+      "aa_cooldown_ticks": 20,
+      "aa_damage": 10.2,
+      "aa_proximity_radius": 3.5,
+      "intercept_missiles": true
+    },
+    "asw_suite": {
+      "has_sonar": true,
+      "sonar_range": 48.0
+    },
+    "missile_pod": {
+      "anti_air": {
+        "cooldown_ticks": 104,
+        "range": 62.0,
+        "damage": 14.0,
+        "intercept_aircraft": true,
+        "intercept_missiles": true
+      }
+    }
+  }
+}

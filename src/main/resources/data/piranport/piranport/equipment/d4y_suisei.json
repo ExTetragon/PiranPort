@@ -1,0 +1,49 @@
+{
+  "order": 116,
+  "category": "bomber",
+  "tier": "T2",
+  "aliases": [
+    "彗星",
+    "D4Y Suisei",
+    "D4Y",
+    "Suisei",
+    "彗星轰炸机"
+  ],
+  "max_damage": 1450,
+  "fuel_capacity": 1800,
+  "combat": {
+    "barrels": 3,
+    "ammo_cost_per_shot": 1,
+    "reload_ticks": 96,
+    "spread_base_deg": 0.35,
+    "spread_free_deg": 0.7,
+    "guidance": "guided",
+    "requires_lock": true
+  },
+  "aircraft": {
+    "role": "bomber",
+    "ammo_type": "high_explosive_shell",
+    "min_sortie_ammo": 1,
+    "max_sortie_ammo": 6,
+    "ammo_per_attack": 1,
+    "visual_wingmen": 3,
+    "turnaround_ticks": 96,
+    "cruise_altitude": 9.0,
+    "max_operating_radius": 118.0,
+    "cruise_speed": 1.22,
+    "dive_speed": 1.56,
+    "primary_base_damage": 8.0,
+    "secondary_base_damage": 0.0,
+    "splash_radius": 2.2,
+    "strafe_cooldown_ticks": 0,
+    "per_plane_hp": 24.0,
+    "max_passes": 2,
+    "drop_per_pass": 3,
+    "ripple_interval_ticks": 3,
+    "strafe_burst_count": 1,
+    "regroup_orbit_ticks": 45,
+    "regroup_aa_hit_multiplier": 0.4,
+    "auto_retarget_radius": 32.0,
+    "asw_damage_multiplier": 1.0
+  }
+}

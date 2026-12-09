@@ -33,7 +33,8 @@ public record WeaponCombatSpec(
         Optional<MissileSpec> missileSpec,
         float guidedWaterSpeed,
         int maxWaterTicks,
-        double floodingDurationMultiplier) {
+        double floodingDurationMultiplier,
+        boolean canInterceptMissiles) {
 
     public WeaponCombatSpec {
         Objects.requireNonNull(equipmentId);
@@ -60,6 +61,21 @@ public record WeaponCombatSpec(
                 || !Double.isFinite(floodingDurationMultiplier) || floodingDurationMultiplier <= 0.0 || floodingDurationMultiplier > 5.0) {
             throw new IllegalArgumentException("Invalid weapon spec fields: " + equipmentId);
         }
+    }
+
+    public WeaponCombatSpec(
+            ResourceLocation equipmentId, EquipmentCategory category, int barrels, int ammoCostPerShot,
+            int reloadTicks, int convergeTicks, float baseDamage, float underwaterDamage,
+            float muzzleSpeed, float gravity, double effectiveRange, float lockedSigmaDeg, float freeSigmaDeg,
+            float heSplashRadius, float underwaterSplashRadius, float apArmorIgnore, float aaProximityRadius,
+            int durabilityCost, GuidanceKind guidanceKind, boolean requiresFullLock,
+            Optional<MissileSpec> missileSpec, float guidedWaterSpeed, int maxWaterTicks,
+            double floodingDurationMultiplier) {
+        this(equipmentId, category, barrels, ammoCostPerShot, reloadTicks, convergeTicks, baseDamage,
+                underwaterDamage, muzzleSpeed, gravity, effectiveRange, lockedSigmaDeg, freeSigmaDeg,
+                heSplashRadius, underwaterSplashRadius, apArmorIgnore, aaProximityRadius,
+                durabilityCost, guidanceKind, requiresFullLock, missileSpec, guidedWaterSpeed, maxWaterTicks,
+                floodingDurationMultiplier, true);
     }
 
     public WeaponCombatSpec(

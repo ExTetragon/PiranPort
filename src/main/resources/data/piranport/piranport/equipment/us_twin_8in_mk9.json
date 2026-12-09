@@ -1,0 +1,37 @@
+{
+  "order": 26,
+  "category": "main_gun",
+  "tier": "T1",
+  "aliases": [
+    "美国双联8英寸炮",
+    "US Twin 8-inch Guns (Mk.9)",
+    "美双203",
+    "双联8寸",
+    "Mk.9"
+  ],
+  "max_damage": 1200,
+  "gun_class": "medium_heavy",
+  "modifiers": {
+    "speed": -0.1
+  },
+  "combat": {
+    "barrels": 2,
+    "ammo_cost_per_shot": 2,
+    "reload_ticks": 58,
+    "converge_ticks": 32,
+    "base_damage": 17.5,
+    "secondary_damage": 17.5,
+    "muzzle_speed": 2.7,
+    "gravity": 0.04,
+    "effective_range": 40.0,
+    "spread_base_deg": 0.58,
+    "spread_free_deg": 1.16,
+    "he_splash_radius": 2.4,
+    "depth_charge_water_radius": 2.4,
+    "ap_armor_ignore": 0.36,
+    "aa_proximity_radius": 2.7,
+    "durability_cost": 1,
+    "guidance": "ballistic",
+    "requires_lock": false
+  }
+}

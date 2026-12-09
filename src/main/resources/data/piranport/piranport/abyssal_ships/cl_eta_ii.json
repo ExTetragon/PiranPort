@@ -30,11 +30,11 @@
   "combat": {
     "min_engage_range": 16.0,
     "max_engage_range": 34.0,
-    "fire_interval_ticks": 52,
+    "fire_interval_ticks": 68,
     "telegraph_ticks": 11,
     "volley_size": 2,
     "volley_stagger_ticks": 4,
-    "shell_damage": 10.5,
+    "shell_damage": 7.8,
     "shell_speed": 1.64,
     "shell_gravity": 0.029,
     "shell_splash_radius": 1.9
@@ -61,8 +61,8 @@
     "secondary_aa": {
       "aa_mode": "AA_SHELL",
       "aa_range": 44.0,
-      "aa_cooldown_ticks": 18,
-      "aa_damage": 8.5,
+      "aa_cooldown_ticks": 20,
+      "aa_damage": 8.0,
       "aa_proximity_radius": 3.5,
       "intercept_missiles": true
     },

@@ -62,9 +62,13 @@ public final class EquipmentTooltips {
                 lines.add(line("hint.diminishing"));
             }
             case MAIN_GUN -> WeaponCombatCatalog.find(value.id()).ifPresent(spec -> appendMainGunDetails(lines, spec));
-            case SECONDARY_GUN -> WeaponCombatCatalog.find(value.id()).ifPresent(spec -> lines.add(line(
-                    "secondary_gun_detail", spec.barrels(), fmt(spec.baseDamage()),
-                    fmtSec(spec.reloadTicks()), fmtInt(spec.effectiveRange()), fmt(spec.aaProximityRadius()))));
+            case SECONDARY_GUN -> WeaponCombatCatalog.find(value.id()).ifPresent(spec -> {
+                lines.add(line(
+                        "secondary_gun_detail", spec.barrels(), fmt(spec.baseDamage()),
+                        fmtSec(spec.reloadTicks()), fmtInt(spec.effectiveRange()), fmt(spec.aaProximityRadius())));
+                lines.add(line(spec.canInterceptMissiles()
+                        ? "secondary_anti_missile.yes" : "secondary_anti_missile.no"));
+            });
             case TORPEDO_LAUNCHER -> WeaponCombatCatalog.find(value.id()).ifPresent(spec -> appendTorpedoDetails(lines, spec));
             case DEPTH_CHARGE_PROJECTOR -> WeaponCombatCatalog.find(value.id()).ifPresent(spec -> lines.add(line(
                     "depth_charge_detail", spec.barrels(), fmt(spec.underwaterDamage()),

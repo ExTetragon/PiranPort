@@ -22,9 +22,9 @@
     "texture": "piranport:textures/abyssal/cl_tier4.png"
   },
   "hull": {
-    "max_health": 165.0,
-    "armor": 13.0,
-    "armor_toughness": 3.0,
+    "max_health": 160.0,
+    "armor": 12.0,
+    "armor_toughness": 2.5,
     "knockback_resistance": 0.78,
     "cruise_speed": 0.152,
     "sight_range": 58.0
@@ -32,11 +32,11 @@
   "combat": {
     "min_engage_range": 18.0,
     "max_engage_range": 42.0,
-    "fire_interval_ticks": 40,
+    "fire_interval_ticks": 62,
     "telegraph_ticks": 10,
     "volley_size": 3,
     "volley_stagger_ticks": 3,
-    "shell_damage": 14.5,
+    "shell_damage": 10.8,
     "shell_speed": 1.78,
     "shell_gravity": 0.027,
     "shell_splash_radius": 2.2
@@ -53,7 +53,7 @@
   "weapons": {
     "main_battery": {
       "ammo_policy": "ADAPTIVE_HE_AP",
-      "ap_armor_ignore": 0.28,
+      "ap_armor_ignore": 0.26,
       "adaptive_armor_threshold": 12.0,
       "dispersion_deg": 1.45,
       "lead_factor": 0.54,
@@ -64,33 +64,33 @@
       "aa_mode": "AA_SHELL",
       "aa_range": 46.0,
       "aa_cooldown_ticks": 20,
-      "aa_damage": 9.5,
+      "aa_damage": 8.4,
       "aa_proximity_radius": 3.5,
       "intercept_missiles": true
     },
     "torpedo_tube": {
       "salvo_count": 3,
-      "spread_angle_deg": 12.0,
-      "guided": true,
-      "cooldown_ticks": 140,
+      "spread_angle_deg": 9.0,
+      "guided": false,
+      "cooldown_ticks": 156,
       "telegraph_ticks": 0,
       "min_range": 8.0,
-      "max_range": 40.0,
-      "damage": 18.5,
-      "water_speed": 0.85,
+      "max_range": 36.0,
+      "damage": 14.5,
+      "water_speed": 0.82,
       "max_water_ticks": 105,
       "flooding_duration_mult": 1.1,
       "require_water_target": true
     },
     "asw_suite": {
       "has_sonar": true,
-      "sonar_range": 60.0,
-      "depth_charge_cooldown_ticks": 65,
+      "sonar_range": 56.0,
+      "depth_charge_cooldown_ticks": 76,
       "depth_charge_range": 22.0,
-      "land_damage": 8.5,
-      "underwater_damage": 23.0,
-      "land_radius": 2.2,
-      "underwater_radius": 4.4
+      "land_damage": 7.2,
+      "underwater_damage": 18.0,
+      "land_radius": 2.0,
+      "underwater_radius": 4.2
     }
   }
 }

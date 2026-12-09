@@ -1,0 +1,11 @@
+{
+  "type": "piranport:development_factory",
+  "target": "piranport:single_152mm_mk12",
+  "kind": "model",
+  "count": 1,
+  "fuel": 250,
+  "ammunition": 8,
+  "steel": 4,
+  "aluminum": 1,
+  "seconds": 10
+}

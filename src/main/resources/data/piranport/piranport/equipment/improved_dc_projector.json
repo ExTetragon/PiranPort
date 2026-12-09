@@ -1,0 +1,32 @@
+{
+  "order": 76,
+  "category": "depth_charge_projector",
+  "tier": "T2",
+  "aliases": [
+    "改良型深弹投射器",
+    "Improved Depth Charge Projector",
+    "改良深弹",
+    "改进深弹"
+  ],
+  "max_damage": 1561,
+  "combat": {
+    "barrels": 1,
+    "ammo_cost_per_shot": 1,
+    "reload_ticks": 40,
+    "converge_ticks": 0,
+    "base_damage": 8.5,
+    "secondary_damage": 28.5,
+    "muzzle_speed": 1.1,
+    "gravity": 0.05,
+    "effective_range": 22.0,
+    "spread_base_deg": 1.25,
+    "spread_free_deg": 1.25,
+    "he_splash_radius": 2.0,
+    "depth_charge_water_radius": 4.2,
+    "ap_armor_ignore": 0.0,
+    "aa_proximity_radius": 0.0,
+    "durability_cost": 1,
+    "guidance": "ballistic",
+    "requires_lock": false
+  }
+}

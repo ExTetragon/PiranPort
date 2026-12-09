@@ -1,0 +1,15 @@
+{
+  "order": 196,
+  "category": "sonar",
+  "tier": "T2",
+  "aliases": [
+    "改良型声呐",
+    "Improved Sonar",
+    "改良声呐",
+    "紫声呐"
+  ],
+  "max_damage": 1561,
+  "sensor": {
+    "underwater": 1.0
+  }
+}

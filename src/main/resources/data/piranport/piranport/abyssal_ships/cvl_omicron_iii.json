@@ -1,0 +1,115 @@
+{
+  "schema_version": 2,
+  "id": "cvl_omicron_iii",
+  "identity": {
+    "hull_class": "LIGHT_CARRIER",
+    "model_code": "CVL-Omicron-III",
+    "tier": "TIER_3",
+    "display_name_key": "abyssal.piranport.cvl_omicron_iii",
+    "xp_reward": 50,
+    "kill_reward_tier": "HEAVY",
+    "tags": [
+      "carrier",
+      "light_carrier",
+      "asw",
+      "recon",
+      "screen"
+    ],
+    "loot_table": "piranport:entities/abyssal_light_carrier_tier2"
+  },
+  "visual": {
+    "render_scale": 1.02,
+    "charging_tint": "#80DEEA",
+    "texture": "piranport:textures/abyssal/cvl_omicron_tier3.png"
+  },
+  "hull": {
+    "max_health": 180.0,
+    "armor": 10.0,
+    "armor_toughness": 2.0,
+    "knockback_resistance": 0.8,
+    "cruise_speed": 0.09,
+    "sight_range": 66.0
+  },
+  "combat": {
+    "min_engage_range": 48.0,
+    "max_engage_range": 72.0,
+    "fire_interval_ticks": 200,
+    "telegraph_ticks": 16,
+    "volley_size": 1,
+    "volley_stagger_ticks": 0,
+    "shell_damage": 7.5,
+    "shell_speed": 1.45,
+    "shell_gravity": 0.028,
+    "shell_splash_radius": 1.5
+  },
+  "doctrine": {
+    "archetype": "STANDOFF_CARRIER",
+    "min_engage_range": 48.0,
+    "max_engage_range": 72.0,
+    "preferred_role": "CARRIER"
+  },
+  "friendly_fire": {
+    "mode": "INHERIT"
+  },
+  "weapons": {
+    "secondary_aa": {
+      "surface_close_range": 18.0,
+      "surface_cooldown_ticks": 34,
+      "surface_damage": 5.3,
+      "surface_shell_speed": 1.45,
+      "surface_splash_radius": 1.5,
+      "aa_mode": "AA_SHELL",
+      "aa_range": 44.0,
+      "aa_cooldown_ticks": 24,
+      "aa_damage": 9.0,
+      "aa_proximity_radius": 3.0,
+      "intercept_missiles": true
+    },
+    "asw_suite": {
+      "has_sonar": true,
+      "sonar_range": 58.0,
+      "depth_charge_cooldown_ticks": 78,
+      "depth_charge_range": 22.0,
+      "land_damage": 6.8,
+      "underwater_damage": 17.0,
+      "land_radius": 2.0,
+      "underwater_radius": 4.2
+    },
+    "air_wing": {
+      "max_concurrent_waves": 2,
+      "launch_cooldown_ticks": 190,
+      "stagger_cooldown_ticks": 42,
+      "telegraph_ticks": 16,
+      "sortie_cycle": [
+        "FIGHTER",
+        "RECONNAISSANCE",
+        "FIGHTER",
+        "BOMBER"
+      ],
+      "profiles": {
+        "FIGHTER": {
+          "hp": 23.0,
+          "speed": 1.4,
+          "payload_count": 7,
+          "damage": 8.5,
+          "patrol_ticks": 300
+        },
+        "RECONNAISSANCE": {
+          "hp": 20.0,
+          "speed": 1.32,
+          "payload_count": 0,
+          "damage": 0.0,
+          "patrol_ticks": 360
+        },
+        "BOMBER": {
+          "hp": 19.0,
+          "speed": 1.16,
+          "payload_count": 2,
+          "damage": 9.5,
+          "patrol_ticks": 420,
+          "splash_radius": 2.1
+        }
+      }
+    }
+  }
+}

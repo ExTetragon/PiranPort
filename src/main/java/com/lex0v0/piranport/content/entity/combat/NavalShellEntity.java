@@ -59,6 +59,7 @@ public final class NavalShellEntity extends AbstractNavalProjectile {
     private float aaProximityRadius = 2.8F;
     private boolean crossingTheTHeVuln;
     private boolean secondaryAutoFire;
+    private boolean canInterceptMissiles = true;
     private int underwaterTicks;
     private boolean waterSplashPlayed;
 
@@ -87,6 +88,8 @@ public final class NavalShellEntity extends AbstractNavalProjectile {
     public float apArmorIgnore() { return apArmorIgnore; }
     public boolean isCrossingTheTHeVulnerability() { return crossingTheTHeVuln; }
     public float aaProximityRadius() { return aaProximityRadius; }
+    public boolean canInterceptMissiles() { return canInterceptMissiles; }
+    public void setCanInterceptMissiles(boolean value) { this.canInterceptMissiles = value; }
     public ShellType shellType() { return ShellType.fromOrdinal(entityData.get(DATA_SHELL_TYPE)); }
     public void setShellType(ShellType type) { entityData.set(DATA_SHELL_TYPE, (byte) (type != null ? type.ordinal() : 0)); }
     public float gravityValue() { return entityData.get(DATA_GRAVITY); }
@@ -131,6 +134,7 @@ public final class NavalShellEntity extends AbstractNavalProjectile {
         }
         shell.aaProximityRadius = Float.isFinite(aaRadius) ? Math.clamp(aaRadius, 0.0F, 64.0F) : 0.0F;
         shell.secondaryAutoFire = spec.isSecondary();
+        shell.canInterceptMissiles = spec.canInterceptMissiles();
         shell.initPlayerWeaponsFree(shooter, !spec.isSecondary());
         shell.allowTerrainDestruction = allowTerrainDestruction;
         shell.updateRotation();
@@ -277,7 +281,7 @@ public final class NavalShellEntity extends AbstractNavalProjectile {
                         && !NavalFactionPolicy.isExemptFromProjectileOrProximity(e, getOwner(), isHostile(), weaponsFree)
                         && isAllowedBySecondaryGuard(e))
                         || (e instanceof NavalAircraftEntity plane && !plane.isTerminated() && isValidAaAircraftTarget(plane, false))
-                        || (e instanceof NavalMissileEntity missile && !missile.isTerminated() && missile.isAntiShip()
+                        || (canInterceptMissiles && e instanceof NavalMissileEntity missile && !missile.isTerminated() && missile.isAntiShip()
                         && NavalCombatDamage.isMissileHostileTo(missile, observer)));
         Vec3 bestDetonation = null;
         double bestT = Double.MAX_VALUE;
@@ -396,16 +400,18 @@ public final class NavalShellEntity extends AbstractNavalProjectile {
                 plane.hurtAircraft(this, getOwner(), airDmg, isHostile());
             }
         }
-        Entity observer = getOwner() != null ? getOwner() : this;
-        for (NavalMissileEntity missile : level().getEntitiesOfClass(NavalMissileEntity.class, airBox,
-                m -> !m.isTerminated() && m.isAntiShip() && NavalCombatDamage.isMissileHostileTo(m, observer))) {
-            if (NavalCombatDamage.distanceToHitbox(missile, impact) <= aaProximityRadius
-                    && NavalCombatDamage.hasClearBlastLine(level(), this, impact, missile)
-                    && missile.terminateOnce(NavalMissileEntity.TerminationCause.INTERCEPTED)
-                    && level() instanceof ServerLevel sl) {
-                Vec3 mp = missile.position();
-                sl.sendParticles(ParticleTypes.FLASH, mp.x, mp.y, mp.z, 1, 0.0, 0.0, 0.0, 0.0);
-                sl.sendParticles(ParticleTypes.EXPLOSION, mp.x, mp.y, mp.z, 2, 0.2, 0.2, 0.2, 0.02);
+        if (canInterceptMissiles) {
+            Entity observer = getOwner() != null ? getOwner() : this;
+            for (NavalMissileEntity missile : level().getEntitiesOfClass(NavalMissileEntity.class, airBox,
+                    m -> !m.isTerminated() && m.isAntiShip() && NavalCombatDamage.isMissileHostileTo(m, observer))) {
+                if (NavalCombatDamage.distanceToHitbox(missile, impact) <= aaProximityRadius
+                        && NavalCombatDamage.hasClearBlastLine(level(), this, impact, missile)
+                        && missile.terminateOnce(NavalMissileEntity.TerminationCause.INTERCEPTED)
+                        && level() instanceof ServerLevel sl) {
+                    Vec3 mp = missile.position();
+                    sl.sendParticles(ParticleTypes.FLASH, mp.x, mp.y, mp.z, 1, 0.0, 0.0, 0.0, 0.0);
+                    sl.sendParticles(ParticleTypes.EXPLOSION, mp.x, mp.y, mp.z, 2, 0.2, 0.2, 0.2, 0.02);
+                }
             }
         }
         if (level() instanceof ServerLevel sl) {

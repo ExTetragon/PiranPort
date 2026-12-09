@@ -1,0 +1,49 @@
+{
+  "order": 107,
+  "category": "fighter",
+  "tier": "T2",
+  "aliases": [
+    "F6F地狱猫",
+    "F6F Hellcat",
+    "F6F",
+    "地狱猫",
+    "Hellcat"
+  ],
+  "max_damage": 1561,
+  "fuel_capacity": 1800,
+  "combat": {
+    "barrels": 3,
+    "ammo_cost_per_shot": 1,
+    "reload_ticks": 110,
+    "spread_base_deg": 0.32,
+    "spread_free_deg": 0.64,
+    "guidance": "guided",
+    "requires_lock": false
+  },
+  "aircraft": {
+    "role": "fighter",
+    "ammo_type": "anti_aircraft_shell",
+    "min_sortie_ammo": 1,
+    "max_sortie_ammo": 5,
+    "ammo_per_attack": 1,
+    "visual_wingmen": 3,
+    "turnaround_ticks": 110,
+    "cruise_altitude": 11.5,
+    "max_operating_radius": 94.0,
+    "cruise_speed": 1.3,
+    "dive_speed": 1.68,
+    "primary_base_damage": 11.0,
+    "secondary_base_damage": 15.5,
+    "splash_radius": 0.0,
+    "strafe_cooldown_ticks": 32,
+    "per_plane_hp": 28.0,
+    "max_passes": 2,
+    "drop_per_pass": 1,
+    "ripple_interval_ticks": 2,
+    "strafe_burst_count": 3,
+    "regroup_orbit_ticks": 45,
+    "regroup_aa_hit_multiplier": 0.4,
+    "auto_retarget_radius": 32.0,
+    "asw_damage_multiplier": 1.0
+  }
+}

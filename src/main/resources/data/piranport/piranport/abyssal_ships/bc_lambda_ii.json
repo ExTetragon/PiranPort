@@ -21,7 +21,7 @@
   "hull": {
     "max_health": 180.0,
     "armor": 12.0,
-    "armor_toughness": 2.0,
+    "armor_toughness": 2.5,
     "knockback_resistance": 0.72,
     "cruise_speed": 0.135,
     "sight_range": 62.0
@@ -29,11 +29,11 @@
   "combat": {
     "min_engage_range": 28.0,
     "max_engage_range": 56.0,
-    "fire_interval_ticks": 82,
+    "fire_interval_ticks": 104,
     "telegraph_ticks": 15,
     "volley_size": 3,
     "volley_stagger_ticks": 4,
-    "shell_damage": 15.5,
+    "shell_damage": 13.5,
     "shell_speed": 1.78,
     "shell_gravity": 0.028,
     "shell_splash_radius": 2.4
@@ -50,7 +50,7 @@
   "weapons": {
     "main_battery": {
       "ammo_policy": "ADAPTIVE_HE_AP",
-      "ap_armor_ignore": 0.38,
+      "ap_armor_ignore": 0.36,
       "adaptive_armor_threshold": 12.0,
       "dispersion_deg": 1.6,
       "lead_factor": 0.52,
@@ -58,15 +58,15 @@
       "min_range": 0.0
     },
     "secondary_aa": {
-      "surface_close_range": 14.0,
+      "surface_close_range": 18.0,
       "surface_cooldown_ticks": 34,
-      "surface_damage": 7.0,
+      "surface_damage": 6.5,
       "surface_shell_speed": 1.5,
       "surface_splash_radius": 1.5,
       "aa_mode": "AA_SHELL",
-      "aa_range": 36.0,
+      "aa_range": 40.0,
       "aa_cooldown_ticks": 28,
-      "aa_damage": 7.0,
+      "aa_damage": 6.7,
       "aa_proximity_radius": 3.0,
       "intercept_missiles": false
     }

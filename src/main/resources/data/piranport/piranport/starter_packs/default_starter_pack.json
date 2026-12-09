@@ -8,15 +8,24 @@
       "enabled": true,
       "fuel_ratio": 0.5,
       "weapons": [
-        "piranport:british_twin_mkn5_6in",
-        "piranport:japanese_sextuple_610mm"
+        "piranport:british_single_120mm",
+        "piranport:triple_533mm_torp"
       ],
       "equipment": [
-        { "item": "piranport:quick_repair", "count": 8 }
+        {
+          "item": "piranport:quick_repair",
+          "count": 8
+        }
       ],
       "ammo": [
-        { "item": "piranport:high_explosive_shell", "count": 32 },
-        { "item": "piranport:straight_running_torpedo", "count": 16 }
+        {
+          "item": "piranport:high_explosive_shell",
+          "count": 32
+        },
+        {
+          "item": "piranport:straight_running_torpedo",
+          "count": 16
+        }
       ]
     },
     {
@@ -27,15 +36,24 @@
       "enabled": true,
       "fuel_ratio": 0.5,
       "weapons": [
-        "piranport:british_twin_mkn5_6in",
-        "piranport:japanese_sextuple_610mm"
+        "piranport:british_single_120mm",
+        "piranport:triple_533mm_torp"
       ],
       "equipment": [
-        { "item": "piranport:quick_repair", "count": 8 }
+        {
+          "item": "piranport:quick_repair",
+          "count": 8
+        }
       ],
       "ammo": [
-        { "item": "piranport:high_explosive_shell", "count": 32 },
-        { "item": "piranport:straight_running_torpedo", "count": 16 }
+        {
+          "item": "piranport:high_explosive_shell",
+          "count": 32
+        },
+        {
+          "item": "piranport:straight_running_torpedo",
+          "count": 16
+        }
       ]
     },
     {
@@ -46,15 +64,24 @@
       "enabled": true,
       "fuel_ratio": 0.5,
       "weapons": [
-        "piranport:british_twin_mkn5_6in",
-        "piranport:japanese_sextuple_610mm"
+        "piranport:japanese_twin_127mm_a",
+        "piranport:triple_533mm_torp"
       ],
       "equipment": [
-        { "item": "piranport:quick_repair", "count": 8 }
+        {
+          "item": "piranport:quick_repair",
+          "count": 8
+        }
       ],
       "ammo": [
-        { "item": "piranport:high_explosive_shell", "count": 32 },
-        { "item": "piranport:straight_running_torpedo", "count": 16 }
+        {
+          "item": "piranport:high_explosive_shell",
+          "count": 32
+        },
+        {
+          "item": "piranport:straight_running_torpedo",
+          "count": 16
+        }
       ]
     },
     {
@@ -65,15 +92,24 @@
       "enabled": true,
       "fuel_ratio": 0.5,
       "weapons": [
-        "piranport:british_twin_mkn5_6in",
-        "piranport:japanese_sextuple_610mm"
+        "piranport:japanese_twin_127mm_a",
+        "piranport:triple_533mm_torp"
       ],
       "equipment": [
-        { "item": "piranport:quick_repair", "count": 8 }
+        {
+          "item": "piranport:quick_repair",
+          "count": 8
+        }
       ],
       "ammo": [
-        { "item": "piranport:high_explosive_shell", "count": 32 },
-        { "item": "piranport:straight_running_torpedo", "count": 16 }
+        {
+          "item": "piranport:high_explosive_shell",
+          "count": 32
+        },
+        {
+          "item": "piranport:straight_running_torpedo",
+          "count": 16
+        }
       ]
     }
   ]

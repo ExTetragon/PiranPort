@@ -1,0 +1,16 @@
+{
+  "order": 176,
+  "category": "propulsion_system",
+  "tier": "T2",
+  "aliases": [
+    "改良型动力系统",
+    "Improved Propulsion System",
+    "改良动力",
+    "紫马达"
+  ],
+  "max_damage": 1800,
+  "modifiers": {
+    "speed": 1.2
+  },
+  "fuel_consumption_multiplier": 0.95
+}

@@ -1,0 +1,35 @@
+{
+  "order": 55,
+  "category": "torpedo_launcher",
+  "tier": "T1",
+  "aliases": [
+    "三联533毫米鱼雷",
+    "Triple 533 mm Torpedoes",
+    "三联533",
+    "三联鱼雷",
+    "533mm"
+  ],
+  "max_damage": 1000,
+  "torpedo_use": "general",
+  "combat": {
+    "barrels": 2,
+    "ammo_cost_per_shot": 2,
+    "reload_ticks": 190,
+    "converge_ticks": 24,
+    "base_damage": 20.0,
+    "secondary_damage": 15.5,
+    "muzzle_speed": 0.76,
+    "gravity": 0.045,
+    "effective_range": 58.0,
+    "spread_base_deg": 0.32,
+    "spread_free_deg": 0.72,
+    "he_splash_radius": 2.4,
+    "depth_charge_water_radius": 0.9,
+    "ap_armor_ignore": 0.45,
+    "aa_proximity_radius": 0.9,
+    "durability_cost": 1,
+    "guidance": "acoustic",
+    "requires_lock": false,
+    "flooding_duration_multiplier": 1.0
+  }
+}

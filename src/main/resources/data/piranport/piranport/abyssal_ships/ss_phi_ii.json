@@ -20,7 +20,7 @@
     "texture": "piranport:textures/abyssal/ss_tier2.png"
   },
   "hull": {
-    "max_health": 65.0,
+    "max_health": 60.0,
     "armor": 4.0,
     "armor_toughness": 0.0,
     "knockback_resistance": 0.55,
@@ -30,11 +30,11 @@
   "combat": {
     "min_engage_range": 14.0,
     "max_engage_range": 36.0,
-    "fire_interval_ticks": 115,
+    "fire_interval_ticks": 130,
     "telegraph_ticks": 13,
     "volley_size": 1,
     "volley_stagger_ticks": 0,
-    "shell_damage": 16.5,
+    "shell_damage": 14.5,
     "shell_speed": 0.82,
     "shell_gravity": 0.02,
     "shell_splash_radius": 2.1
@@ -56,19 +56,19 @@
       "salvo_count": 1,
       "spread_angle_deg": 0.0,
       "guided": true,
-      "cooldown_ticks": 115,
+      "cooldown_ticks": 120,
       "telegraph_ticks": 13,
       "min_range": 4.0,
-      "max_range": 40.0,
-      "damage": 16.5,
-      "water_speed": 0.82,
+      "max_range": 44.0,
+      "damage": 15.0,
+      "water_speed": 0.76,
       "max_water_ticks": 95,
-      "flooding_duration_mult": 1.0,
+      "flooding_duration_mult": 1.1,
       "require_water_target": true
     },
     "asw_suite": {
       "has_sonar": true,
-      "sonar_range": 48.0
+      "sonar_range": 46.0
     }
   }
 }

@@ -21,7 +21,7 @@
     "texture": "piranport:textures/abyssal/cl_tier3.png"
   },
   "hull": {
-    "max_health": 125.0,
+    "max_health": 130.0,
     "armor": 10.0,
     "armor_toughness": 2.0,
     "knockback_resistance": 0.72,
@@ -31,11 +31,11 @@
   "combat": {
     "min_engage_range": 18.0,
     "max_engage_range": 38.0,
-    "fire_interval_ticks": 46,
+    "fire_interval_ticks": 66,
     "telegraph_ticks": 10,
     "volley_size": 3,
     "volley_stagger_ticks": 3,
-    "shell_damage": 12.0,
+    "shell_damage": 9.5,
     "shell_speed": 1.7,
     "shell_gravity": 0.028,
     "shell_splash_radius": 2.0
@@ -62,32 +62,32 @@
     "secondary_aa": {
       "aa_mode": "AA_SHELL",
       "aa_range": 42.0,
-      "aa_cooldown_ticks": 24,
+      "aa_cooldown_ticks": 25,
       "aa_damage": 8.0,
       "aa_proximity_radius": 3.2,
       "intercept_missiles": false
     },
     "torpedo_tube": {
-      "salvo_count": 3,
-      "spread_angle_deg": 14.0,
-      "guided": true,
-      "cooldown_ticks": 155,
+      "salvo_count": 2,
+      "spread_angle_deg": 7.0,
+      "guided": false,
+      "cooldown_ticks": 164,
       "telegraph_ticks": 0,
       "min_range": 8.0,
-      "max_range": 36.0,
-      "damage": 15.5,
+      "max_range": 34.0,
+      "damage": 13.5,
       "water_speed": 0.8,
       "max_water_ticks": 95,
-      "flooding_duration_mult": 1.0,
+      "flooding_duration_mult": 1.05,
       "require_water_target": true
     },
     "asw_suite": {
       "has_sonar": true,
-      "sonar_range": 52.0,
-      "depth_charge_cooldown_ticks": 75,
+      "sonar_range": 50.0,
+      "depth_charge_cooldown_ticks": 84,
       "depth_charge_range": 20.0,
-      "land_damage": 7.0,
-      "underwater_damage": 19.0,
+      "land_damage": 6.2,
+      "underwater_damage": 15.5,
       "land_radius": 2.0,
       "underwater_radius": 4.0
     }

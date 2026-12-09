@@ -8,7 +8,12 @@
     "display_name_key": "abyssal.piranport.decisive_node_sub_b",
     "xp_reward": 80,
     "kill_reward_tier": "HEAVY",
-    "tags": ["fortress", "decisive_node", "aa", "abyssal_will"]
+    "tags": [
+      "fortress",
+      "decisive_node",
+      "aa",
+      "abyssal_will"
+    ]
   },
   "visual": {
     "render_scale": 1.22,
@@ -17,8 +22,8 @@
   },
   "hull": {
     "max_health": 500.0,
-    "armor": 18.0,
-    "armor_toughness": 6.0,
+    "armor": 19.0,
+    "armor_toughness": 6.5,
     "knockback_resistance": 1.0,
     "cruise_speed": 0.0,
     "sight_range": 64.0
@@ -26,11 +31,11 @@
   "combat": {
     "min_engage_range": 0.0,
     "max_engage_range": 64.0,
-    "fire_interval_ticks": 48,
+    "fire_interval_ticks": 76,
     "telegraph_ticks": 11,
     "volley_size": 3,
     "volley_stagger_ticks": 4,
-    "shell_damage": 17.5,
+    "shell_damage": 17.0,
     "shell_speed": 1.85,
     "shell_gravity": 0.026,
     "shell_splash_radius": 2.5
@@ -41,11 +46,13 @@
     "max_engage_range": 64.0,
     "preferred_role": "MAIN_LINE"
   },
-  "friendly_fire": { "mode": "INHERIT" },
+  "friendly_fire": {
+    "mode": "INHERIT"
+  },
   "weapons": {
     "main_battery": {
       "ammo_policy": "ADAPTIVE_HE_AP",
-      "ap_armor_ignore": 0.35,
+      "ap_armor_ignore": 0.38,
       "adaptive_armor_threshold": 12.0,
       "dispersion_deg": 1.25,
       "lead_factor": 0.52,
@@ -54,18 +61,18 @@
       "max_range": 64.0
     },
     "secondary_aa": {
-      "aa_mode": "FLAK_BURST",
-      "aa_range": 56.0,
+      "aa_mode": "AA_SHELL",
+      "aa_range": 52.0,
       "aa_cooldown_ticks": 20,
-      "aa_damage": 11.5,
+      "aa_damage": 10.6,
       "aa_proximity_radius": 3.4,
       "intercept_missiles": true
     },
     "missile_pod": {
       "anti_air": {
-        "cooldown_ticks": 78,
-        "range": 68.0,
-        "damage": 19.0,
+        "cooldown_ticks": 82,
+        "range": 66.0,
+        "damage": 16.5,
         "intercept_aircraft": true,
         "intercept_missiles": true
       }

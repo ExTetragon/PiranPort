@@ -74,7 +74,7 @@ public final class EquipmentDataLoader extends SimpleJsonResourceReloadListener 
             @Nullable Float heSplashRadius, float depthChargeWaterRadius, float apArmorIgnore,
             float aaProximityRadius, int durabilityCost, GuidanceKind guidance, boolean requiresLock,
             @Nullable Float guidedWaterSpeed, @Nullable Integer maxWaterTicks,
-            @Nullable Double floodingDurationMultiplier) {}
+            @Nullable Double floodingDurationMultiplier, @Nullable Boolean canInterceptMissiles) {}
 
     private record RootDto(
             EquipmentCategory category, List<String> aliases, int maxDamage, ShipStats modifiers,
@@ -110,7 +110,8 @@ public final class EquipmentDataLoader extends SimpleJsonResourceReloadListener 
             .defaultValue("aaProximityRadius", 0.0F).defaultValue("durabilityCost", 1)
             .defaultValue("guidance", GuidanceKind.BALLISTIC).defaultValue("requiresLock", false)
             .nullable("reloadTicks", "baseDamage", "secondaryDamage", "muzzleSpeed", "effectiveRange",
-                    "heSplashRadius", "guidedWaterSpeed", "maxWaterTicks", "floodingDurationMultiplier")
+                    "heSplashRadius", "guidedWaterSpeed", "maxWaterTicks", "floodingDurationMultiplier",
+                    "canInterceptMissiles")
             .build();
     private static final Codec<RootDto> ROOT_CODEC = RecordCodec.builder(RootDto.class)
             .codec("modifiers", MODIFIERS_CODEC).defaultValue("modifiers", ShipStats.ZERO)
@@ -259,6 +260,7 @@ public final class EquipmentDataLoader extends SimpleJsonResourceReloadListener 
                 w.durabilityCost, w.guidance, w.requiresLock, missile,
                 w.guidedWaterSpeed != null ? w.guidedWaterSpeed : 0.0F,
                 w.maxWaterTicks != null ? w.maxWaterTicks : 0,
-                w.floodingDurationMultiplier != null ? w.floodingDurationMultiplier : 1.0);
+                w.floodingDurationMultiplier != null ? w.floodingDurationMultiplier : 1.0,
+                w.canInterceptMissiles != null ? w.canInterceptMissiles : true);
     }
 }

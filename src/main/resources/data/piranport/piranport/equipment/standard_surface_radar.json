@@ -1,0 +1,17 @@
+{
+  "order": 185,
+  "category": "radar",
+  "tier": "T1",
+  "aliases": [
+    "标准型对海雷达",
+    "Standard Surface Radar",
+    "标准雷达",
+    "蓝雷达"
+  ],
+  "max_damage": 1100,
+  "sensor": {
+    "range": 0.65,
+    "converge": 0.55,
+    "secondary": 0.45
+  }
+}

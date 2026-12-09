@@ -1,0 +1,11 @@
+{
+  "type": "piranport:development_factory",
+  "target": "piranport:us_triple_6in_mk16",
+  "kind": "model",
+  "count": 1,
+  "fuel": 450,
+  "ammunition": 12,
+  "steel": 7,
+  "aluminum": 2,
+  "seconds": 10
+}

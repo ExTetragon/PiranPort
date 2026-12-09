@@ -1,0 +1,11 @@
+{
+  "type": "piranport:development_factory",
+  "target": "piranport:bulge_armor_medium",
+  "kind": "model",
+  "count": 1,
+  "fuel": 350,
+  "ammunition": 8,
+  "steel": 13,
+  "aluminum": 2,
+  "seconds": 10
+}

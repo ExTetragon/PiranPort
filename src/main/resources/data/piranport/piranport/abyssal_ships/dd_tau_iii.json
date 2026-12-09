@@ -23,7 +23,7 @@
   "hull": {
     "max_health": 75.0,
     "armor": 6.0,
-    "armor_toughness": 0.0,
+    "armor_toughness": 0.5,
     "knockback_resistance": 0.5,
     "cruise_speed": 0.19,
     "sight_range": 46.0
@@ -31,11 +31,11 @@
   "combat": {
     "min_engage_range": 12.0,
     "max_engage_range": 28.0,
-    "fire_interval_ticks": 36,
+    "fire_interval_ticks": 54,
     "telegraph_ticks": 9,
     "volley_size": 3,
     "volley_stagger_ticks": 3,
-    "shell_damage": 9.0,
+    "shell_damage": 7.4,
     "shell_speed": 1.75,
     "shell_gravity": 0.027,
     "shell_splash_radius": 1.7
@@ -63,22 +63,22 @@
       "aa_mode": "AA_SHELL",
       "aa_range": 40.0,
       "aa_cooldown_ticks": 22,
-      "aa_damage": 8.0,
+      "aa_damage": 6.6,
       "aa_proximity_radius": 3.2,
       "intercept_missiles": false
     },
     "torpedo_tube": {
       "salvo_count": 3,
-      "spread_angle_deg": 12.0,
+      "spread_angle_deg": 8.5,
       "guided": false,
-      "cooldown_ticks": 145,
+      "cooldown_ticks": 150,
       "telegraph_ticks": 0,
       "min_range": 6.0,
       "max_range": 32.0,
-      "damage": 14.5,
+      "damage": 13.5,
       "water_speed": 0.8,
       "max_water_ticks": 95,
-      "flooding_duration_mult": 1.0,
+      "flooding_duration_mult": 1.1,
       "require_water_target": true
     },
     "asw_suite": {

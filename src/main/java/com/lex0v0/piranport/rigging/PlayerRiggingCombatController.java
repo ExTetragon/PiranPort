@@ -1368,18 +1368,34 @@ public final class PlayerRiggingCombatController {
         }
         if (readySecondaries.isEmpty()) return false;
 
-        FcsLockResolver.SecondaryTargetHit targetHit = FcsLockResolver.findSecondaryTarget(player, sensorProfile(player).secondaryRange());
-        if (targetHit == null) return false;
+        double secRange = sensorProfile(player).secondaryRange();
+        boolean anyAntiMissile = false;
+        boolean anyNonAntiMissile = false;
+        for (ReadySecondary ready : readySecondaries) {
+            if (ready.spec().canInterceptMissiles()) anyAntiMissile = true;
+            else anyNonAntiMissile = true;
+        }
+        FcsLockResolver.SecondaryTargetHit antiMissileHit = anyAntiMissile
+                ? FcsLockResolver.findSecondaryTarget(player, secRange, true) : null;
+        FcsLockResolver.SecondaryTargetHit nonMissileHit = null;
+        if (anyNonAntiMissile) {
+            nonMissileHit = (antiMissileHit != null && !(antiMissileHit.target() instanceof NavalMissileEntity))
+                    ? antiMissileHit
+                    : FcsLockResolver.findSecondaryTarget(player, secRange, false);
+        }
+        if (antiMissileHit == null && nonMissileHit == null) return false;
         boolean creative = player.isCreative();
         ServerLevel level = player.serverLevel();
-        Vec3 targetCenter = targetHit.aimPoint(), targetVel = targetHit.target().getDeltaMovement();
         float bodyRad = player.yBodyRot * Mth.DEG_TO_RAD;
         double rightX = -Mth.cos(bodyRad), rightZ = -Mth.sin(bodyRad);
         boolean firedAny = false;
 
         for (ReadySecondary ready : readySecondaries) {
             WeaponCombatSpec spec = ready.spec();
+            FcsLockResolver.SecondaryTargetHit targetHit = spec.canInterceptMissiles() ? antiMissileHit : nonMissileHit;
+            if (targetHit == null) continue;
             if (!creative && countAmmo(core, AmmunitionType.ANTI_AIRCRAFT_SHELL) < spec.ammoCostPerShot()) continue;
+            Vec3 targetCenter = targetHit.aimPoint(), targetVel = targetHit.target().getDeltaMovement();
             double sideSign = (ready.slot() & 1) == 0 ? 1.0 : -1.0;
             Vec3 eye = player.getEyePosition();
             Vec3 candidateOrigin = eye.add(rightX * 0.65 * sideSign, -0.35, rightZ * 0.65 * sideSign);

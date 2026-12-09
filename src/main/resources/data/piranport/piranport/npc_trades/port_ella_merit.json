@@ -41,6 +41,19 @@
       "sort_order": 20
     },
     {
+      "id": "piranport:ella_merit_b25_doolittle",
+      "category": "merit_t4_equipment",
+      "title_key": "equipment.piranport.b25_doolittle",
+      "currency_type": "MERIT",
+      "cost_trophy": 24,
+      "reward_type": "EQUIPMENT",
+      "reward_target": "piranport:b25_doolittle",
+      "reward_count": 1,
+      "limit_type": "PER_WEEKLY",
+      "limit_count": 1,
+      "sort_order": 21
+    },
+    {
       "id": "piranport:ella_merit_weekly_damage_control",
       "category": "merit_supply",
       "title_key": "npc.piranport.ella.offer.merit_damage_control",

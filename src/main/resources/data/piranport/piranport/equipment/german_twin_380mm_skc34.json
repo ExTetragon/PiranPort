@@ -1,0 +1,37 @@
+{
+  "order": 38,
+  "category": "main_gun",
+  "tier": "T2",
+  "aliases": [
+    "德国双联380毫米炮",
+    "German Twin 380 mm Guns (SK C/34)",
+    "德双380",
+    "SK C/34 380",
+    "俾斯麦炮"
+  ],
+  "max_damage": 1750,
+  "gun_class": "large",
+  "modifiers": {
+    "speed": -0.17
+  },
+  "combat": {
+    "barrels": 2,
+    "ammo_cost_per_shot": 2,
+    "reload_ticks": 84,
+    "converge_ticks": 46,
+    "base_damage": 30.2,
+    "secondary_damage": 30.2,
+    "muzzle_speed": 3.2,
+    "gravity": 0.039,
+    "effective_range": 59.0,
+    "spread_base_deg": 0.38,
+    "spread_free_deg": 0.76,
+    "he_splash_radius": 2.8,
+    "depth_charge_water_radius": 2.8,
+    "ap_armor_ignore": 0.54,
+    "aa_proximity_radius": 3.0,
+    "durability_cost": 1,
+    "guidance": "ballistic",
+    "requires_lock": false
+  }
+}

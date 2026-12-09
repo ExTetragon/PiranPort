@@ -1,0 +1,35 @@
+{
+  "order": 56,
+  "category": "torpedo_launcher",
+  "tier": "T2",
+  "aliases": [
+    "四联533毫米磁性鱼雷",
+    "Quad 533 mm Magnetic Torpedoes",
+    "四联533",
+    "四联磁雷",
+    "磁性鱼雷"
+  ],
+  "max_damage": 1400,
+  "torpedo_use": "general",
+  "combat": {
+    "barrels": 2,
+    "ammo_cost_per_shot": 2,
+    "reload_ticks": 185,
+    "converge_ticks": 24,
+    "base_damage": 22.5,
+    "secondary_damage": 20.0,
+    "muzzle_speed": 0.8,
+    "gravity": 0.045,
+    "effective_range": 68.0,
+    "spread_base_deg": 0.28,
+    "spread_free_deg": 0.65,
+    "he_splash_radius": 2.4,
+    "depth_charge_water_radius": 0.9,
+    "ap_armor_ignore": 0.48,
+    "aa_proximity_radius": 0.9,
+    "durability_cost": 1,
+    "guidance": "acoustic",
+    "requires_lock": false,
+    "flooding_duration_multiplier": 1.1
+  }
+}

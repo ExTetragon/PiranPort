@@ -1,0 +1,48 @@
+{
+  "order": 135,
+  "category": "reconnaissance_aircraft",
+  "tier": "T1",
+  "aliases": [
+    "零式水上侦察机",
+    "E13A Jake Recon Seaplane",
+    "E13A",
+    "零水",
+    "零式水侦",
+    "Jake"
+  ],
+  "max_damage": 1000,
+  "fuel_capacity": 1500,
+  "combat": {
+    "barrels": 1,
+    "ammo_cost_per_shot": 0,
+    "reload_ticks": 110,
+    "guidance": "guided",
+    "requires_lock": false
+  },
+  "aircraft": {
+    "role": "reconnaissance",
+    "ammo_type": null,
+    "min_sortie_ammo": 0,
+    "max_sortie_ammo": 0,
+    "ammo_per_attack": 0,
+    "visual_wingmen": 1,
+    "turnaround_ticks": 110,
+    "cruise_altitude": 14.0,
+    "max_operating_radius": 104.0,
+    "cruise_speed": 1.15,
+    "dive_speed": 1.4,
+    "primary_base_damage": 0.0,
+    "secondary_base_damage": 0.0,
+    "splash_radius": 0.0,
+    "strafe_cooldown_ticks": 0,
+    "per_plane_hp": 18.0,
+    "max_passes": 0,
+    "drop_per_pass": 0,
+    "ripple_interval_ticks": 0,
+    "strafe_burst_count": 1,
+    "regroup_orbit_ticks": 45,
+    "regroup_aa_hit_multiplier": 0.4,
+    "auto_retarget_radius": 0.0,
+    "asw_damage_multiplier": 1.0
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "order": 175,
+  "category": "propulsion_system",
+  "tier": "T1",
+  "aliases": [
+    "标准型动力系统",
+    "Standard Propulsion System",
+    "标准动力",
+    "蓝马达"
+  ],
+  "max_damage": 1200,
+  "modifiers": {
+    "speed": 0.7
+  },
+  "fuel_consumption_multiplier": 0.98
+}

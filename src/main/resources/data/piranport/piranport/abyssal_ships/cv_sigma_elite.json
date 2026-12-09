@@ -1,0 +1,105 @@
+{
+  "schema_version": 2,
+  "id": "cv_sigma_elite",
+  "identity": {
+    "hull_class": "CARRIER",
+    "model_code": "CV-Sigma-Flagship",
+    "tier": "ELITE",
+    "display_name_key": "abyssal.piranport.cv_sigma_elite",
+    "xp_reward": 96,
+    "kill_reward_tier": "ELITE",
+    "tags": [
+      "carrier",
+      "air_wing",
+      "flak",
+      "flagship",
+      "abyssal_will"
+    ],
+    "loot_table": "piranport:entities/abyssal_carrier_tier3"
+  },
+  "visual": {
+    "render_scale": 1.1,
+    "charging_tint": "#EA80FC",
+    "texture": "piranport:textures/abyssal/cv_elite.png"
+  },
+  "hull": {
+    "max_health": 410.0,
+    "armor": 16.0,
+    "armor_toughness": 5.5,
+    "knockback_resistance": 0.97,
+    "cruise_speed": 0.088,
+    "sight_range": 80.0
+  },
+  "combat": {
+    "min_engage_range": 56.0,
+    "max_engage_range": 94.0,
+    "fire_interval_ticks": 150,
+    "telegraph_ticks": 16,
+    "volley_size": 2,
+    "volley_stagger_ticks": 0,
+    "shell_damage": 12.5,
+    "shell_speed": 1.6,
+    "shell_gravity": 0.028,
+    "shell_splash_radius": 2.2
+  },
+  "doctrine": {
+    "archetype": "STANDOFF_CARRIER",
+    "min_engage_range": 56.0,
+    "max_engage_range": 94.0,
+    "preferred_role": "CARRIER"
+  },
+  "friendly_fire": {
+    "mode": "INHERIT"
+  },
+  "weapons": {
+    "secondary_aa": {
+      "surface_close_range": 20.0,
+      "surface_cooldown_ticks": 24,
+      "surface_damage": 9.0,
+      "surface_shell_speed": 1.6,
+      "surface_splash_radius": 2.2,
+      "aa_mode": "FLAK_BURST",
+      "aa_range": 52.0,
+      "aa_cooldown_ticks": 20,
+      "aa_damage": 12.2,
+      "aa_proximity_radius": 3.8,
+      "intercept_missiles": true
+    },
+    "air_wing": {
+      "max_concurrent_waves": 4,
+      "launch_cooldown_ticks": 140,
+      "stagger_cooldown_ticks": 36,
+      "telegraph_ticks": 16,
+      "sortie_cycle": [
+        "FIGHTER",
+        "BOMBER",
+        "TORPEDO_BOMBER",
+        "BOMBER"
+      ],
+      "profiles": {
+        "FIGHTER": {
+          "hp": 29.0,
+          "speed": 1.6,
+          "payload_count": 9,
+          "damage": 11.0,
+          "patrol_ticks": 320
+        },
+        "BOMBER": {
+          "hp": 27.0,
+          "speed": 1.32,
+          "payload_count": 4,
+          "damage": 14.0,
+          "patrol_ticks": 460,
+          "splash_radius": 2.4
+        },
+        "TORPEDO_BOMBER": {
+          "hp": 25.0,
+          "speed": 1.18,
+          "payload_count": 3,
+          "damage": 17.0,
+          "patrol_ticks": 480
+        }
+      }
+    }
+  }
+}

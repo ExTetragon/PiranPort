@@ -1,0 +1,49 @@
+{
+  "order": 105,
+  "category": "fighter",
+  "tier": "T1",
+  "aliases": [
+    "F4F野猫",
+    "F4F Wildcat",
+    "F4F",
+    "野猫",
+    "Wildcat"
+  ],
+  "max_damage": 1100,
+  "fuel_capacity": 1500,
+  "combat": {
+    "barrels": 3,
+    "ammo_cost_per_shot": 1,
+    "reload_ticks": 116,
+    "spread_base_deg": 0.35,
+    "spread_free_deg": 0.7,
+    "guidance": "guided",
+    "requires_lock": false
+  },
+  "aircraft": {
+    "role": "fighter",
+    "ammo_type": "anti_aircraft_shell",
+    "min_sortie_ammo": 1,
+    "max_sortie_ammo": 4,
+    "ammo_per_attack": 1,
+    "visual_wingmen": 3,
+    "turnaround_ticks": 116,
+    "cruise_altitude": 11.0,
+    "max_operating_radius": 84.0,
+    "cruise_speed": 1.22,
+    "dive_speed": 1.58,
+    "primary_base_damage": 8.5,
+    "secondary_base_damage": 13.0,
+    "splash_radius": 0.0,
+    "strafe_cooldown_ticks": 34,
+    "per_plane_hp": 20.0,
+    "max_passes": 2,
+    "drop_per_pass": 1,
+    "ripple_interval_ticks": 2,
+    "strafe_burst_count": 3,
+    "regroup_orbit_ticks": 45,
+    "regroup_aa_hit_multiplier": 0.4,
+    "auto_retarget_radius": 32.0,
+    "asw_damage_multiplier": 1.0
+  }
+}

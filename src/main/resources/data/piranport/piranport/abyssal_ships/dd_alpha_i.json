@@ -28,11 +28,11 @@
   "combat": {
     "min_engage_range": 12.0,
     "max_engage_range": 24.0,
-    "fire_interval_ticks": 44,
+    "fire_interval_ticks": 54,
     "telegraph_ticks": 10,
     "volley_size": 2,
     "volley_stagger_ticks": 3,
-    "shell_damage": 6.0,
+    "shell_damage": 5.0,
     "shell_speed": 1.65,
     "shell_gravity": 0.028,
     "shell_splash_radius": 1.5
@@ -57,15 +57,15 @@
       "min_range": 0.0
     },
     "torpedo_tube": {
-      "salvo_count": 3,
-      "spread_angle_deg": 8.0,
+      "salvo_count": 2,
+      "spread_angle_deg": 6.0,
       "guided": false,
-      "cooldown_ticks": 170,
+      "cooldown_ticks": 180,
       "telegraph_ticks": 0,
       "min_range": 6.0,
       "max_range": 28.0,
-      "damage": 11.0,
-      "water_speed": 0.75,
+      "damage": 10.5,
+      "water_speed": 0.76,
       "max_water_ticks": 95,
       "flooding_duration_mult": 1.0,
       "require_water_target": true

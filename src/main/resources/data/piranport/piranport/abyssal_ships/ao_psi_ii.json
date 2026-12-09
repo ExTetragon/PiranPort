@@ -19,7 +19,7 @@
     "texture": "piranport:textures/abyssal/ao_tier2.png"
   },
   "hull": {
-    "max_health": 55.0,
+    "max_health": 50.0,
     "armor": 4.0,
     "armor_toughness": 0.0,
     "knockback_resistance": 0.35,
@@ -29,11 +29,11 @@
   "combat": {
     "min_engage_range": 24.0,
     "max_engage_range": 44.0,
-    "fire_interval_ticks": 95,
+    "fire_interval_ticks": 110,
     "telegraph_ticks": 13,
     "volley_size": 1,
     "volley_stagger_ticks": 0,
-    "shell_damage": 6.0,
+    "shell_damage": 5.5,
     "shell_speed": 1.32,
     "shell_gravity": 0.03,
     "shell_splash_radius": 1.4
@@ -60,9 +60,9 @@
     },
     "secondary_aa": {
       "aa_mode": "AA_SHELL",
-      "aa_range": 30.0,
-      "aa_cooldown_ticks": 34,
-      "aa_damage": 5.5,
+      "aa_range": 32.0,
+      "aa_cooldown_ticks": 30,
+      "aa_damage": 4.5,
       "aa_proximity_radius": 2.6,
       "intercept_missiles": false
     }

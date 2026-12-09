@@ -1,0 +1,11 @@
+{
+  "type": "piranport:development_factory",
+  "target": "piranport:german_twin_150mm_sec",
+  "kind": "model",
+  "count": 1,
+  "fuel": 400,
+  "ammunition": 12,
+  "steel": 5,
+  "aluminum": 3,
+  "seconds": 10
+}

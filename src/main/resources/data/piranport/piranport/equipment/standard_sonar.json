@@ -1,0 +1,15 @@
+{
+  "order": 195,
+  "category": "sonar",
+  "tier": "T1",
+  "aliases": [
+    "标准型声呐",
+    "Standard Sonar",
+    "标准声呐",
+    "蓝声呐"
+  ],
+  "max_damage": 1100,
+  "sensor": {
+    "underwater": 0.65
+  }
+}

@@ -389,6 +389,7 @@ public final class AbyssalWeaponRuntime {
                         aaSpeed, 0.012F, aaDamage, 1.5F,
                         0.0F, Math.max(2.0F, sec.aaProximityRadius()), 0.72F,
                         sec.friendlyFire(), false);
+                aaShell.setCanInterceptMissiles(sec.interceptMissiles());
                 if (sl.addFreshEntity(aaShell)) {
                     sl.sendParticles(ParticleTypes.SMOKE, muzzle.x, muzzle.y, muzzle.z, 4, 0.12, 0.12, 0.12, 0.02);
                     sl.playSound(null, muzzle.x, muzzle.y, muzzle.z,

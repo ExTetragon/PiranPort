@@ -1,0 +1,104 @@
+{
+  "schema_version": 2,
+  "id": "ca_kappa_elite",
+  "identity": {
+    "hull_class": "HEAVY_CRUISER",
+    "model_code": "CA-Kappa-Flagship",
+    "tier": "ELITE",
+    "display_name_key": "abyssal.piranport.ca_kappa_elite",
+    "xp_reward": 76,
+    "kill_reward_tier": "ELITE",
+    "tags": [
+      "heavy_cruiser",
+      "missile",
+      "torpedo",
+      "flagship",
+      "abyssal_will"
+    ],
+    "loot_table": "piranport:entities/abyssal_cruiser_tier3"
+  },
+  "visual": {
+    "render_scale": 1.1,
+    "charging_tint": "#FFCA28",
+    "texture": "piranport:textures/abyssal/ca_elite.png"
+  },
+  "hull": {
+    "max_health": 320.0,
+    "armor": 17.0,
+    "armor_toughness": 5.5,
+    "knockback_resistance": 0.92,
+    "cruise_speed": 0.115,
+    "sight_range": 80.0
+  },
+  "combat": {
+    "min_engage_range": 22.0,
+    "max_engage_range": 48.0,
+    "fire_interval_ticks": 84,
+    "telegraph_ticks": 11,
+    "volley_size": 4,
+    "volley_stagger_ticks": 4,
+    "shell_damage": 16.0,
+    "shell_speed": 1.74,
+    "shell_gravity": 0.028,
+    "shell_splash_radius": 2.5
+  },
+  "doctrine": {
+    "archetype": "BROADSIDE_LINE",
+    "min_engage_range": 22.0,
+    "max_engage_range": 48.0,
+    "preferred_role": "MAIN_LINE"
+  },
+  "friendly_fire": {
+    "mode": "INHERIT"
+  },
+  "weapons": {
+    "main_battery": {
+      "ammo_policy": "AP_ONLY",
+      "ap_armor_ignore": 0.44,
+      "adaptive_armor_threshold": 12.0,
+      "dispersion_deg": 1.3,
+      "lead_factor": 0.54,
+      "visual_scale": 1.26,
+      "min_range": 0.0
+    },
+    "secondary_aa": {
+      "aa_mode": "AA_SHELL",
+      "aa_range": 48.0,
+      "aa_cooldown_ticks": 20,
+      "aa_damage": 8.8,
+      "aa_proximity_radius": 3.2,
+      "intercept_missiles": true,
+      "surface_close_range": 18.0,
+      "surface_cooldown_ticks": 30,
+      "surface_damage": 8.1,
+      "surface_shell_speed": 1.55,
+      "surface_splash_radius": 1.6
+    },
+    "torpedo_tube": {
+      "salvo_count": 3,
+      "spread_angle_deg": 10.0,
+      "guided": false,
+      "cooldown_ticks": 156,
+      "telegraph_ticks": 0,
+      "min_range": 8.0,
+      "max_range": 40.0,
+      "damage": 15.5,
+      "water_speed": 0.84,
+      "max_water_ticks": 100,
+      "flooding_duration_mult": 1.15,
+      "require_water_target": true
+    },
+    "missile_pod": {
+      "anti_ship": {
+        "cooldown_ticks": 240,
+        "telegraph_ticks": 24,
+        "salvo_count": 1,
+        "max_active": 1,
+        "min_range": 20.0,
+        "max_range": 78.0,
+        "damage": 21.5,
+        "armor_ignore": 0.36
+      }
+    }
+  }
+}

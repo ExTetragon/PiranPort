@@ -1,0 +1,37 @@
+{
+  "order": 37,
+  "category": "main_gun",
+  "tier": "T2",
+  "aliases": [
+    "英国双联15英寸炮",
+    "British Twin 15-inch Guns (Mk.I)",
+    "英双381",
+    "15英寸炮",
+    "胡德炮"
+  ],
+  "max_damage": 1750,
+  "gun_class": "large",
+  "modifiers": {
+    "speed": -0.18
+  },
+  "combat": {
+    "barrels": 2,
+    "ammo_cost_per_shot": 2,
+    "reload_ticks": 92,
+    "converge_ticks": 46,
+    "base_damage": 32.5,
+    "secondary_damage": 32.5,
+    "muzzle_speed": 2.7,
+    "gravity": 0.044,
+    "effective_range": 56.0,
+    "spread_base_deg": 0.42,
+    "spread_free_deg": 0.84,
+    "he_splash_radius": 3.0,
+    "depth_charge_water_radius": 3.0,
+    "ap_armor_ignore": 0.52,
+    "aa_proximity_radius": 3.0,
+    "durability_cost": 1,
+    "guidance": "ballistic",
+    "requires_lock": false
+  }
+}

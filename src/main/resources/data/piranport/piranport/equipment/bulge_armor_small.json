@@ -1,0 +1,20 @@
+{
+  "order": 155,
+  "category": "armor",
+  "tier": "T2",
+  "aliases": [
+    "防雷鼓包（小型）",
+    "Anti-Torpedo Bulge (Small)",
+    "小防雷鼓包",
+    "小型鼓包",
+    "防雷鼓包(小型)"
+  ],
+  "max_damage": 1100,
+  "armor_class": "small",
+  "modifiers": {
+    "armor": 3.5
+  },
+  "armor_toughness": 2.0,
+  "impact_points": 4.5,
+  "flooding_duration_reduction": 0.2
+}
