@@ -1,7 +1,7 @@
 {
   "order": 190,
   "category": "radar",
-  "tier": "T2",
+  "tier": "T3",
   "aliases": [
     "先进型雷达",
     "Advanced Radar",
@@ -10,5 +10,10 @@
     "对海雷达",
     "对空雷达"
   ],
-  "max_damage": 1561
+  "max_damage": 2050,
+  "sensor": {
+    "range": 1.35,
+    "converge": 1.4,
+    "secondary": 1.25
+  }
 }

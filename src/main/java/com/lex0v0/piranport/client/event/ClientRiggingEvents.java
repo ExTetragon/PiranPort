@@ -134,7 +134,10 @@ public final class ClientRiggingEvents {
         if (mc.player == null || !ClientRiggingCache.self().transformed()) return;
         int sonars = ClientRiggingCache.sensorSnapshot().activeSonarCount();
         if (sonars <= 0) return;
-        double sonarRange = EquipmentSurvivalMath.sensorProfile(0, sonars).maxUnderwaterLockRange();
+        double sonarRange = ClientRiggingCache.sensorSnapshot().maxUnderwaterLockRange();
+        if (sonarRange <= 0.0) {
+            sonarRange = EquipmentSurvivalMath.sensorProfile(0, sonars).maxUnderwaterLockRange();
+        }
         if (sonarRange <= 0.0) return;
         double renderCap = Math.max(16.0, mc.options.getEffectiveRenderDistance() * 16.0);
         float desiredFar = (float) Math.min(sonarRange, renderCap);

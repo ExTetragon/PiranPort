@@ -1,0 +1,9 @@
+{
+  "type": "piranport:shipyard",
+  "ship": "piranport:unicorn",
+  "fuel": 1600,
+  "ammunition": 24,
+  "steel": 12,
+  "aluminum": 16,
+  "seconds": 65
+}

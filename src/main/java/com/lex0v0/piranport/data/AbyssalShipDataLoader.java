@@ -38,7 +38,8 @@ public final class AbyssalShipDataLoader extends SimpleJsonResourceReloadListene
     public static final String DIRECTORY = "piranport/abyssal_ships";
 
     private record HullDto(double maxHealth, @Nullable Double armor, @Nullable Double armorToughness,
-                           @Nullable Double knockbackResistance, @Nullable Double cruiseSpeed, @Nullable Double sightRange) {}
+                           @Nullable Double knockbackResistance, @Nullable Double cruiseSpeed,
+                           @Nullable Double sightRange, @Nullable Double bossImpactPoints) {}
 
     private record CombatDto(@Nullable Double minEngageRange, @Nullable Double maxEngageRange,
                              @Nullable Integer fireIntervalTicks, @Nullable Integer telegraphTicks,
@@ -104,7 +105,8 @@ public final class AbyssalShipDataLoader extends SimpleJsonResourceReloadListene
                           @Nullable Integer salvoCount, @Nullable Integer maxActive,
                           @Nullable Double minRange, @Nullable Double maxRange, @Nullable Float damage,
                           @Nullable Float armorIgnore, @Nullable FfDto friendlyFire,
-                          @Nullable AbyssalTerrainDestructionMode terrainDestruction) {}
+                          @Nullable AbyssalTerrainDestructionMode terrainDestruction,
+                          @Nullable Boolean submarineLaunch) {}
 
     private record SamDto(@Nullable Integer cooldownTicks, @Nullable Double range, @Nullable Float damage,
                           @Nullable Boolean interceptAircraft, @Nullable Boolean interceptMissiles,
@@ -210,9 +212,10 @@ public final class AbyssalShipDataLoader extends SimpleJsonResourceReloadListene
             AbyssalWeaponLoadout weapons = buildWeapons(r.weapons, identity.hullClass(), sight,
                     doc.minEngageRange(), doc.maxEngageRange(), interval, tele, volley, stagger, dmg, spd, grav, splash);
 
+            double bossImpact = val(h.bossImpactPoints, 0.0);
             return new AbyssalShipSpec(specKey, h.maxHealth, armor, toughness, kb, speed, sight,
                     doc.minEngageRange(), doc.maxEngageRange(), interval, tele, volley, stagger,
-                    dmg, spd, grav, splash, identity, visual, doc, ff, weapons);
+                    dmg, spd, grav, splash, identity, visual, doc, ff, weapons, bossImpact);
         } catch (RuntimeException ex) {
             ModLog.warn(ModLog.Event.DATA_CATALOG, "abyssal_ship", id, "error", ex.getMessage());
             return null;
@@ -319,7 +322,8 @@ public final class AbyssalShipDataLoader extends SimpleJsonResourceReloadListene
                     a == null ? null : new AbyssalWeaponLoadout.AntiShipMissileSpec(
                             val(a.cooldownTicks, 260), val(a.telegraphTicks, 20), val(a.salvoCount, 1),
                             val(a.maxActive, 1), val(a.minRange, 20.0), val(a.maxRange, 76.0),
-                            val(a.damage, 24.0F), val(a.armorIgnore, 0.35F), ff(a.friendlyFire), td(a.terrainDestruction)),
+                            val(a.damage, 24.0F), val(a.armorIgnore, 0.35F), ff(a.friendlyFire),
+                            td(a.terrainDestruction), val(a.submarineLaunch, false)),
                     s == null ? null : new AbyssalWeaponLoadout.AntiAirMissileSpec(
                             val(s.cooldownTicks, 90), val(s.range, 60.0), val(s.damage, 16.0F),
                             val(s.interceptAircraft, true), val(s.interceptMissiles, true), ff(s.friendlyFire)));

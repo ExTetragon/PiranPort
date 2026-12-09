@@ -300,7 +300,7 @@ public final class PlayerRiggingSurvivalController {
     }
 
     private static void applyQuickRepairEffect(ServerPlayer player, PlayerRiggingData data, long now) {
-        player.heal(EquipmentSurvivalMath.QUICK_REPAIR_HEAL);
+        player.heal(EquipmentSurvivalMath.quickRepairHeal(player.getMaxHealth()));
         CoreTacticRuntime.consumeHighAngleQuickRepairBonus(player, data);
         player.getFoodData().eat(EquipmentSurvivalMath.QUICK_REPAIR_FOOD,
                 EquipmentSurvivalMath.QUICK_REPAIR_SATURATION / (2.0F * EquipmentSurvivalMath.QUICK_REPAIR_FOOD));

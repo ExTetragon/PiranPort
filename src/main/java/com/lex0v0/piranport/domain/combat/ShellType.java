@@ -5,7 +5,7 @@ import com.lex0v0.piranport.domain.ammunition.AmmunitionType;
 // 主炮可切换弹种：与固定弹药物品一一对应，不修改底层弹药枚举。
 public enum ShellType {
     HE(AmmunitionType.HIGH_EXPLOSIVE_SHELL, 1.00F, "he"),
-    AP(AmmunitionType.ARMOR_PIERCING_SHELL, 1.15F, "ap"),
+    AP(AmmunitionType.ARMOR_PIERCING_SHELL, 1.00F, "ap"),
     AA(AmmunitionType.ANTI_AIRCRAFT_SHELL, 0.75F, "aa");
 
     public static final float AA_AERIAL_MULTIPLIER = 1.60F;

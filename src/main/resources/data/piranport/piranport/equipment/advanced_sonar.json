@@ -1,14 +1,17 @@
 {
   "order": 200,
   "category": "sonar",
-  "tier": "T2",
+  "tier": "T3",
   "aliases": [
-    "先进型声纳",
-    "Advanced Sonar",
     "先进型声呐",
-    "声纳",
+    "Advanced Sonar",
+    "先进型声纳",
     "声呐",
+    "声纳",
     "Sonar"
   ],
-  "max_damage": 1561
+  "max_damage": 2000,
+  "sensor": {
+    "underwater": 1.35
+  }
 }

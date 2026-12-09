@@ -50,11 +50,17 @@ public final class EquipmentTooltips {
         lines.add(line("modifiers", stats.durability(), stats.armor(), stats.speed()));
         switch (value.category()) {
             case ARMOR -> lines.add(line("armor_detail",
-                    (int) EquipmentSurvivalMath.armorToughnessBonus(value),
-                    (int) EquipmentSurvivalMath.armorImpactPoints(value)));
-            case PROPULSION_SYSTEM -> lines.add(line("propulsion_detail", String.format(Locale.ROOT, "%.1f", stats.speed())));
-            case RADAR -> lines.add(line("radar_detail"));
-            case SONAR -> lines.add(line("sonar_detail"));
+                    fmt((float) EquipmentSurvivalMath.armorToughnessBonus(value)),
+                    fmt((float) EquipmentSurvivalMath.armorImpactPoints(value))));
+            case PROPULSION_SYSTEM -> lines.add(line("propulsion_detail", fmtTrim((float) stats.speed())));
+            case RADAR -> {
+                lines.add(line("radar_detail"));
+                lines.add(line("hint.diminishing"));
+            }
+            case SONAR -> {
+                lines.add(line("sonar_detail"));
+                lines.add(line("hint.diminishing"));
+            }
             case MAIN_GUN -> WeaponCombatCatalog.find(value.id()).ifPresent(spec -> appendMainGunDetails(lines, spec));
             case SECONDARY_GUN -> WeaponCombatCatalog.find(value.id()).ifPresent(spec -> lines.add(line(
                     "secondary_gun_detail", spec.barrels(), fmt(spec.baseDamage()),
@@ -76,12 +82,14 @@ public final class EquipmentTooltips {
                 fmtSec(spec.reloadTicks()), fmtInt(spec.effectiveRange())));
         lines.add(line("main_gun_detail_2", pct(spec.apArmorIgnore()),
                 fmt(spec.heSplashRadius()), fmt(spec.aaProximityRadius())));
+        lines.add(line("hint.main_gun_armor"));
     }
 
     private static void appendTorpedoDetails(List<Component> lines, WeaponCombatSpec spec) {
         lines.add(line("torpedo_detail_1", spec.barrels(), fmt(spec.baseDamage()),
                 fmt(spec.underwaterDamage()), fmtSec(spec.reloadTicks())));
         lines.add(line("torpedo_detail_2", fmtInt(spec.effectiveRange()), pct(spec.apArmorIgnore())));
+        lines.add(line("hint.torpedo_armor"));
     }
 
     private static void appendMissileDetails(List<Component> lines, EquipmentDefinition def, WeaponCombatSpec spec) {
@@ -97,6 +105,7 @@ public final class EquipmentTooltips {
             lines.add(line("missile_detail_2_aa", fmt(spec.aaProximityRadius())));
         } else {
             lines.add(line("missile_detail_2_as", pct(spec.apArmorIgnore()), fmt(spec.aaProximityRadius())));
+            lines.add(line("hint.missile_armor"));
         }
     }
 
@@ -114,6 +123,11 @@ public final class EquipmentTooltips {
             lines.add(line("aircraft_detail_strike", spec.minSortieAmmo(), spec.maxSortieAmmo(),
                     spec.ammoPerEngagement(), fmt(spec.primaryBaseDamage()),
                     fmtSec(spec.turnAroundCooldownTicks())));
+            if (spec.category() == EquipmentCategory.BOMBER) {
+                lines.add(line("hint.bomber_armor"));
+            } else if (spec.category() == EquipmentCategory.TORPEDO_BOMBER) {
+                lines.add(line("hint.torpedo_armor"));
+            }
         }
     }
 
@@ -122,6 +136,13 @@ public final class EquipmentTooltips {
             return Integer.toString(Math.round(value));
         }
         return String.format(Locale.ROOT, "%.1f", value);
+    }
+
+    private static String fmtTrim(float value) {
+        String s = String.format(Locale.ROOT, "%.2f", value);
+        if (s.endsWith("00")) return s.substring(0, s.length() - 3);
+        if (s.endsWith("0")) return s.substring(0, s.length() - 1);
+        return s;
     }
 
     private static String fmtSec(int ticks) {

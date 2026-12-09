@@ -14,21 +14,24 @@
   "combat": {
     "barrels": 3,
     "ammo_cost_per_shot": 3,
-    "reload_ticks": 96,
+    "reload_ticks": 94,
     "converge_ticks": 50,
-    "base_damage": 30.0,
-    "secondary_damage": 30.0,
+    "base_damage": 37.5,
+    "secondary_damage": 37.5,
     "muzzle_speed": 3.3,
     "gravity": 0.04,
-    "effective_range": 56.0,
-    "spread_base_deg": 0.36,
+    "effective_range": 60.0,
+    "spread_base_deg": 0.37,
     "spread_free_deg": 0.75,
     "he_splash_radius": 3.0,
     "depth_charge_water_radius": 3.0,
-    "ap_armor_ignore": 0.55,
+    "ap_armor_ignore": 0.58,
     "aa_proximity_radius": 3.2,
     "durability_cost": 1,
     "guidance": "ballistic",
     "requires_lock": false
+  },
+  "modifiers": {
+    "speed": -0.22
   }
 }

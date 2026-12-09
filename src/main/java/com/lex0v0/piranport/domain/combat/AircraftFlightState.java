@@ -7,7 +7,8 @@ public enum AircraftFlightState {
     ESCORT("hud.piranport.aircraft.state.escort"),
     APPROACH("hud.piranport.aircraft.state.approach"),
     ATTACK("hud.piranport.aircraft.state.attack"),
-    RTB("hud.piranport.aircraft.state.rtb");
+    RTB("hud.piranport.aircraft.state.rtb"),
+    REGROUP("hud.piranport.aircraft.state.regroup");
 
     private final String translationKey;
 

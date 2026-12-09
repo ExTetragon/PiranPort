@@ -3,9 +3,9 @@
   "target": "piranport:tu91",
   "kind": "model",
   "count": 1,
-  "fuel": 800,
+  "fuel": 850,
   "ammunition": 16,
-  "steel": 4,
-  "aluminum": 10,
-  "seconds": 20
+  "steel": 5,
+  "aluminum": 12,
+  "seconds": 15
 }

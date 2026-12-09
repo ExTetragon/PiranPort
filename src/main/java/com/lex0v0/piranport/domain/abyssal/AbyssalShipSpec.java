@@ -23,7 +23,21 @@ public record AbyssalShipSpec(
         AbyssalShipVisual visual,
         AbyssalShipDoctrine doctrine,
         AbyssalFriendlyFireSpec friendlyFire,
-        AbyssalWeaponLoadout weapons) {
+        AbyssalWeaponLoadout weapons,
+        double bossImpactPoints) {
+
+    public AbyssalShipSpec(
+            String id, double maxHealth, double armor, double armorToughness, double knockbackResistance,
+            double cruiseSpeed, double sightRange, double minEngageRange, double maxEngageRange,
+            int fireIntervalTicks, int telegraphTicks, int volleySize, int volleyStaggerTicks,
+            float shellDamage, float shellSpeed, float shellGravity, float shellSplashRadius,
+            AbyssalShipIdentity identity, AbyssalShipVisual visual,
+            AbyssalShipDoctrine doctrine, AbyssalFriendlyFireSpec friendlyFire, AbyssalWeaponLoadout weapons) {
+        this(id, maxHealth, armor, armorToughness, knockbackResistance, cruiseSpeed, sightRange,
+                minEngageRange, maxEngageRange, fireIntervalTicks, telegraphTicks, volleySize, volleyStaggerTicks,
+                shellDamage, shellSpeed, shellGravity, shellSplashRadius,
+                identity, visual, doctrine, friendlyFire, weapons, 0.0);
+    }
 
     public AbyssalShipSpec(
             String id,
@@ -49,7 +63,7 @@ public record AbyssalShipSpec(
                 minEngageRange, maxEngageRange, fireIntervalTicks, telegraphTicks, volleySize, volleyStaggerTicks,
                 shellDamage, shellSpeed, shellGravity, shellSplashRadius,
                 identity, visual,
-                null, AbyssalFriendlyFireSpec.INHERIT, null);
+                null, AbyssalFriendlyFireSpec.INHERIT, null, 0.0);
     }
 
     public AbyssalShipSpec(
@@ -74,7 +88,7 @@ public record AbyssalShipSpec(
                 shellDamage, shellSpeed, shellGravity, shellSplashRadius,
                 AbyssalShipIdentity.defaultFor(AbyssalHullClass.fromLegacySpecId(id), id, 20),
                 AbyssalShipVisual.INHERIT,
-                null, AbyssalFriendlyFireSpec.INHERIT, null);
+                null, AbyssalFriendlyFireSpec.INHERIT, null, 0.0);
     }
 
     public AbyssalShipSpec {
@@ -93,7 +107,8 @@ public record AbyssalShipSpec(
                 || !Float.isFinite(shellDamage) || shellDamage < 0.0F
                 || !Float.isFinite(shellSpeed) || shellSpeed < 0.0F
                 || !Float.isFinite(shellGravity) || shellGravity < 0.0F
-                || !Float.isFinite(shellSplashRadius) || shellSplashRadius < 0.0F) {
+                || !Float.isFinite(shellSplashRadius) || shellSplashRadius < 0.0F
+                || !Double.isFinite(bossImpactPoints) || bossImpactPoints < 0.0 || bossImpactPoints > 100.0) {
             throw new IllegalArgumentException("Invalid AbyssalShipSpec numeric fields for " + id);
         }
         identity = identity == null

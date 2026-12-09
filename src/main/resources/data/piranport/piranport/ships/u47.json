@@ -6,7 +6,7 @@
   "aliases": [
     "U-47"
   ],
-  "durability": 10,
-  "armor": 1,
+  "durability": 13,
+  "armor": 2.0,
   "reference_speed": 18.0
 }

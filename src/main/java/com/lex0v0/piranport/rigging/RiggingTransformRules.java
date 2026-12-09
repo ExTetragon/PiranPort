@@ -408,7 +408,8 @@ public final class RiggingTransformRules {
                             "cruise_fuel_mult", com.lex0v0.piranport.domain.rigging.CoreTacticMath.LIGHT_EQUIPMENT_OUT_OF_COMBAT_FUEL_MULT), 0.5, 1.2)
                     : 1.0;
             double combinedFuelMult = Math.max(com.lex0v0.piranport.domain.rigging.CoreTacticMath.FUEL_FLOOR_MULTIPLIER,
-                    engFuelMult * com.lex0v0.piranport.domain.rigging.CoreTacticMath.proficiencyFuelMultiplier(prof) * lightFuelMult);
+                    engFuelMult * com.lex0v0.piranport.domain.rigging.CoreTacticMath.proficiencyFuelMultiplier(prof)
+                            * lightFuelMult * snapshot.fuelConsumptionMultiplier());
             int ratePerSecond = landIdleZeroDrain ? 0
                     : (int) Math.round(nextGear.fuelPerSecond(ship.size()) * overweight.fuelMultiplier() * combinedFuelMult);
             int acc = data.fuelSubRemainder() + ratePerSecond;

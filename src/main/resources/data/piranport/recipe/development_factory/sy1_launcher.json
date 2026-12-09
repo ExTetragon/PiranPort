@@ -3,9 +3,9 @@
   "target": "piranport:sy1_launcher",
   "kind": "model",
   "count": 1,
-  "fuel": 800,
+  "fuel": 750,
   "ammunition": 20,
-  "steel": 6,
-  "aluminum": 6,
-  "seconds": 20
+  "steel": 7,
+  "aluminum": 7,
+  "seconds": 15
 }

@@ -3,9 +3,9 @@
   "target": "piranport:phantom_fg1",
   "kind": "model",
   "count": 1,
-  "fuel": 1000,
-  "ammunition": 12,
-  "steel": 4,
+  "fuel": 850,
+  "ammunition": 16,
+  "steel": 5,
   "aluminum": 12,
-  "seconds": 25
+  "seconds": 15
 }

@@ -96,8 +96,27 @@ public final class PlayerRiggingRules {
         PlayerRiggingData data = player.getData(ModAttachments.PLAYER_RIGGING);
         if (!data.transformed() || !data.hasCore()) return null;
         return RiggingCoreRules.definition(data.internalCore())
-                .map(com.lex0v0.piranport.domain.ship.ShipDefinition::size)
+                .map(ShipDefinition::size)
                 .orElse(null);
+    }
+
+    public static @Nullable com.lex0v0.piranport.domain.ship.ShipType activeTransformedShipType(Player player) {
+        if (!hasData(player)) return null;
+        PlayerRiggingData data = player.getData(ModAttachments.PLAYER_RIGGING);
+        if (!data.transformed() || !data.hasCore()) return null;
+        return RiggingCoreRules.definition(data.internalCore())
+                .map(ShipDefinition::type)
+                .orElse(null);
+    }
+
+    // 变身态舰装纯护甲值（shipArmor + equipArmor，不含原版盔甲），供重型 AP 过穿判定消除“穿铁甲反降生存”悖论。
+    public static double activeNavalArmor(Player player) {
+        if (!hasData(player)) return Double.NaN;
+        PlayerRiggingData data = player.getData(ModAttachments.PLAYER_RIGGING);
+        if (!data.transformed() || !data.hasCore()) return Double.NaN;
+        long now = player instanceof ServerPlayer sp ? overworldGameTime(sp)
+                : (player.level() != null ? player.level().getGameTime() : 0L);
+        return Math.max(0.0, data.effectiveSnapshot(now).effectiveStats().armor());
     }
 
     // 瞬态核心世代号：仅在核心槽发生实际装换取或整体替换附件时递增，日常耗油与物品改动不递增。

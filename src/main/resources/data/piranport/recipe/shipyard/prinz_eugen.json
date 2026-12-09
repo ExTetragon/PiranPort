@@ -1,9 +1,9 @@
 {
   "type": "piranport:shipyard",
   "ship": "piranport:prinz_eugen",
-  "fuel": 3000,
+  "fuel": 2900,
   "ammunition": 48,
   "steel": 28,
   "aluminum": 12,
-  "seconds": 105
+  "seconds": 80
 }

@@ -1,13 +1,13 @@
 {
   "order": 90,
   "ship_type": "destroyer",
-  "tier": "T3",
+  "tier": "T4",
   "nationality": "c",
   "aliases": [
     "长春",
     "Changchun"
   ],
-  "durability": 16,
-  "armor": 2,
+  "durability": 22,
+  "armor": 4.5,
   "reference_speed": 39.0
 }

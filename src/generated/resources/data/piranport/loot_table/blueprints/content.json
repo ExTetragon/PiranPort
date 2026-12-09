@@ -216,6 +216,22 @@
                                             "components": {
                                               "piranport:blueprint_content": {
                                                 "permissions": [
+                                                  "piranport:ship/light_aircraft_carrier"
+                                                ]
+                                              }
+                                            },
+                                            "function": "minecraft:set_components"
+                                          }
+                                        ],
+                                        "name": "piranport:ship_blueprint"
+                                      },
+                                      {
+                                        "type": "minecraft:item",
+                                        "functions": [
+                                          {
+                                            "components": {
+                                              "piranport:blueprint_content": {
+                                                "permissions": [
                                                   "piranport:ship/light_cruiser"
                                                 ]
                                               }
@@ -246,6 +262,71 @@
                                               "piranport:blueprint_content": {
                                                 "permissions": [
                                                   "piranport:ship/heavy_cruiser",
+                                                  "piranport:ship/light_aircraft_carrier"
+                                                ]
+                                              }
+                                            },
+                                            "function": "minecraft:set_components"
+                                          }
+                                        ],
+                                        "name": "piranport:ship_blueprint"
+                                      },
+                                      {
+                                        "type": "minecraft:item",
+                                        "functions": [
+                                          {
+                                            "components": {
+                                              "piranport:blueprint_content": {
+                                                "permissions": [
+                                                  "piranport:ship/heavy_cruiser",
+                                                  "piranport:ship/light_cruiser"
+                                                ]
+                                              }
+                                            },
+                                            "function": "minecraft:set_components"
+                                          }
+                                        ],
+                                        "name": "piranport:ship_blueprint"
+                                      },
+                                      {
+                                        "type": "minecraft:item",
+                                        "functions": [
+                                          {
+                                            "components": {
+                                              "piranport:blueprint_content": {
+                                                "permissions": [
+                                                  "piranport:ship/light_aircraft_carrier",
+                                                  "piranport:ship/light_cruiser"
+                                                ]
+                                              }
+                                            },
+                                            "function": "minecraft:set_components"
+                                          }
+                                        ],
+                                        "name": "piranport:ship_blueprint"
+                                      }
+                                    ],
+                                    "rolls": 1
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "type": "minecraft:loot_table",
+                              "value": {
+                                "type": "minecraft:chest",
+                                "pools": [
+                                  {
+                                    "entries": [
+                                      {
+                                        "type": "minecraft:item",
+                                        "functions": [
+                                          {
+                                            "components": {
+                                              "piranport:blueprint_content": {
+                                                "permissions": [
+                                                  "piranport:ship/heavy_cruiser",
+                                                  "piranport:ship/light_aircraft_carrier",
                                                   "piranport:ship/light_cruiser"
                                                 ]
                                               }

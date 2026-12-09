@@ -30,7 +30,10 @@ public record WeaponCombatSpec(
         int durabilityCost,
         GuidanceKind guidanceKind,
         boolean requiresFullLock,
-        Optional<MissileSpec> missileSpec) {
+        Optional<MissileSpec> missileSpec,
+        float guidedWaterSpeed,
+        int maxWaterTicks,
+        double floodingDurationMultiplier) {
 
     public WeaponCombatSpec {
         Objects.requireNonNull(equipmentId);
@@ -51,9 +54,38 @@ public record WeaponCombatSpec(
                 || !Float.isFinite(heSplashRadius) || heSplashRadius < 0.0F
                 || !Float.isFinite(underwaterSplashRadius) || underwaterSplashRadius < 0.0F
                 || !Float.isFinite(apArmorIgnore) || apArmorIgnore < 0.0F || apArmorIgnore > 1.0F
-                || !Float.isFinite(aaProximityRadius) || aaProximityRadius < 0.0F) {
+                || !Float.isFinite(aaProximityRadius) || aaProximityRadius < 0.0F
+                || !Float.isFinite(guidedWaterSpeed) || guidedWaterSpeed < 0.0F
+                || maxWaterTicks < 0
+                || !Double.isFinite(floodingDurationMultiplier) || floodingDurationMultiplier <= 0.0 || floodingDurationMultiplier > 5.0) {
             throw new IllegalArgumentException("Invalid weapon spec fields: " + equipmentId);
         }
+    }
+
+    public WeaponCombatSpec(
+            ResourceLocation equipmentId, EquipmentCategory category, int barrels, int ammoCostPerShot,
+            int reloadTicks, int convergeTicks, float baseDamage, float underwaterDamage,
+            float muzzleSpeed, float gravity, double effectiveRange, float lockedSigmaDeg, float freeSigmaDeg,
+            float heSplashRadius, float underwaterSplashRadius, float apArmorIgnore, float aaProximityRadius,
+            int durabilityCost, GuidanceKind guidanceKind, boolean requiresFullLock,
+            Optional<MissileSpec> missileSpec, float guidedWaterSpeed, int maxWaterTicks) {
+        this(equipmentId, category, barrels, ammoCostPerShot, reloadTicks, convergeTicks, baseDamage,
+                underwaterDamage, muzzleSpeed, gravity, effectiveRange, lockedSigmaDeg, freeSigmaDeg,
+                heSplashRadius, underwaterSplashRadius, apArmorIgnore, aaProximityRadius,
+                durabilityCost, guidanceKind, requiresFullLock, missileSpec, guidedWaterSpeed, maxWaterTicks, 1.0);
+    }
+
+    public WeaponCombatSpec(
+            ResourceLocation equipmentId, EquipmentCategory category, int barrels, int ammoCostPerShot,
+            int reloadTicks, int convergeTicks, float baseDamage, float underwaterDamage,
+            float muzzleSpeed, float gravity, double effectiveRange, float lockedSigmaDeg, float freeSigmaDeg,
+            float heSplashRadius, float underwaterSplashRadius, float apArmorIgnore, float aaProximityRadius,
+            int durabilityCost, GuidanceKind guidanceKind, boolean requiresFullLock,
+            Optional<MissileSpec> missileSpec) {
+        this(equipmentId, category, barrels, ammoCostPerShot, reloadTicks, convergeTicks, baseDamage,
+                underwaterDamage, muzzleSpeed, gravity, effectiveRange, lockedSigmaDeg, freeSigmaDeg,
+                heSplashRadius, underwaterSplashRadius, apArmorIgnore, aaProximityRadius,
+                durabilityCost, guidanceKind, requiresFullLock, missileSpec, 0.0F, 0, 1.0);
     }
 
     public WeaponCombatSpec(
@@ -65,7 +97,7 @@ public record WeaponCombatSpec(
         this(equipmentId, category, barrels, ammoCostPerShot, reloadTicks, convergeTicks, baseDamage,
                 underwaterDamage, muzzleSpeed, gravity, effectiveRange, lockedSigmaDeg, freeSigmaDeg,
                 heSplashRadius, underwaterSplashRadius, apArmorIgnore, aaProximityRadius,
-                durabilityCost, guidanceKind, requiresFullLock, Optional.empty());
+                durabilityCost, guidanceKind, requiresFullLock, Optional.empty(), 0.0F, 0, 1.0);
     }
 
     public boolean isMainGun() { return category == EquipmentCategory.MAIN_GUN; }
@@ -119,17 +151,23 @@ public record WeaponCombatSpec(
         return type != null && type.isGuided() ? underwaterDamage : baseDamage;
     }
 
-    // 鱼雷水下航速：直航用 muzzleSpeed，制导略降速换取 5°/tick 高机动声自导。
+    // 鱼雷水下航速：直航用 muzzleSpeed，制导优先读 JSON guided_water_speed，否则按 0.88×muzzleSpeed 推导（保底 0.45）。
     public float torpedoWaterSpeed(TorpedoType type) {
         if (type != null && type.isGuided()) {
-            return "g7e_t10_submarine".equals(equipmentId.getPath()) ? 0.72F : 0.75F;
+            return guidedWaterSpeed > 0.0F ? guidedWaterSpeed : Math.max(0.45F, muzzleSpeed * 0.88F);
         }
         return muzzleSpeed;
     }
 
-    // 鱼雷入水后有效航行 tick（六联 100t / G7eT10 110t）。
+    // 鱼雷入水后有效航行 tick：优先读 JSON max_water_ticks，否则按 ceil(effectiveRange / waterSpeed) + 6 推导。
     public int torpedoMaxWaterTicks() {
-        return "g7e_t10_submarine".equals(equipmentId.getPath()) ? 110 : 100;
+        return torpedoMaxWaterTicks(TorpedoType.STRAIGHT);
+    }
+
+    public int torpedoMaxWaterTicks(TorpedoType type) {
+        if (maxWaterTicks > 0) return maxWaterTicks;
+        float speed = Math.max(0.35F, torpedoWaterSpeed(type));
+        return Math.max(40, (int) Math.ceil(effectiveRange / speed) + 6);
     }
 
     // 按当前武器派生收敛度（0..1）线性插值角散布 σ。

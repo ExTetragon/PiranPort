@@ -1,6 +1,7 @@
 package com.lex0v0.piranport.domain.combat;
 
 import com.lex0v0.piranport.domain.abyssal.AbyssalHullClass;
+import com.lex0v0.piranport.domain.equipment.GunClass;
 import com.lex0v0.piranport.domain.ship.ShipSize;
 import org.jetbrains.annotations.Nullable;
 
@@ -32,6 +33,10 @@ public final class NavalSalvoAndArmorMath {
     public static final float LETHAL_GUARD_HIGH_HP_RATIO = 0.70F;
     public static final float LETHAL_GUARD_SURVIVE_HP_RATIO = 0.15F;
     public static final int LETHAL_GUARD_SHIELD_TICKS = 10;
+
+    // 多舰重叠防空池化衰减底数（默认 0.65；0.5.5 AIR_PRESSURE 词缀预留 0.72）。
+    public static final double DEFAULT_POOLED_AA_DECAY = 0.65;
+    public static final double AIR_PRESSURE_POOLED_AA_DECAY = 0.72;
 
     public record SwitchReloadPlan(long endTick, int durationTicks, boolean quickSwapApplied) {}
 
@@ -124,13 +129,31 @@ public final class NavalSalvoAndArmorMath {
     }
 
     public static boolean isHeavyApShell(boolean hostile, float turretReferenceDamage, float visualScale) {
+        return isHeavyApShell(hostile, null, turretReferenceDamage, visualScale);
+    }
+
+    // 玩家侧优先以 GunClass == LARGE 判定重型 AP，避免 T3 283mm 重巡主炮误判过穿；无 gunClass 时回退基伤阈值。
+    public static boolean isHeavyApShell(boolean hostile, @Nullable GunClass gunClass,
+                                         float turretReferenceDamage, float visualScale) {
         if (!Float.isFinite(turretReferenceDamage) || turretReferenceDamage <= 0.0F) return false;
         if (!hostile) {
-            return turretReferenceDamage >= PLAYER_HEAVY_AP_REF_DAMAGE;
+            return gunClass != null ? gunClass == GunClass.LARGE : turretReferenceDamage >= PLAYER_HEAVY_AP_REF_DAMAGE;
         }
         return turretReferenceDamage >= HOSTILE_HEAVY_AP_REF_DAMAGE
                 || (turretReferenceDamage >= HOSTILE_HEAVY_AP_SCALED_MIN_DAMAGE
                 && Float.isFinite(visualScale) && visualScale >= HOSTILE_HEAVY_AP_VISUAL_SCALE);
+    }
+
+    // 多舰重叠防空池化衰减：按对同一机群的副炮 AA DPS 降序排位 rankIndex (0, 1, 2...) 乘以 decay^rankIndex。
+    public static double pooledAaDamageFactor(int rankIndex) {
+        return pooledAaDamageFactor(rankIndex, DEFAULT_POOLED_AA_DECAY);
+    }
+
+    public static double pooledAaDamageFactor(int rankIndex, double decay) {
+        if (rankIndex <= 0) return 1.0;
+        if (!Double.isFinite(decay) || decay <= 0.0) return 0.0;
+        double safeDecay = Math.min(1.0, decay);
+        return Math.pow(safeDecay, rankIndex);
     }
 
     public static boolean isLightSmallAbyssalHull(@Nullable AbyssalHullClass hullClass) {

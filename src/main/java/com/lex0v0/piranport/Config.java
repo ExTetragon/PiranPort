@@ -42,6 +42,10 @@ public class Config {
     public static final ModConfigSpec.BooleanValue ANTI_SHIP_MISSILE_TERRAIN_DESTRUCTION;
     public static final ModConfigSpec.BooleanValue ENABLE_MAWS_WARNING;
     public static final ModConfigSpec.IntValue MK10_AUTO_GUARD_COOLDOWN_TICKS;
+    public static final ModConfigSpec.DoubleValue PLAYER_NAVAL_DAMAGE_MULTIPLIER;
+    public static final ModConfigSpec.DoubleValue NON_NAVAL_TARGET_DAMAGE_MULTIPLIER;
+    public static final ModConfigSpec.DoubleValue ABYSSAL_HEALTH_MULTIPLIER;
+    public static final ModConfigSpec.BooleanValue ENABLE_ABYSSAL_EPF_PIERCE;
     public static final ModConfigSpec.BooleanValue ENABLE_ABYSSAL_NATURAL_SPAWN;
     public static final ModConfigSpec.BooleanValue ENABLE_STRUCTURE_ABYSSAL_RESPAWN;
     public static final ModConfigSpec.DoubleValue ABYSSAL_DAMAGE_MULTIPLIER;
@@ -256,6 +260,26 @@ public class Config {
                         "Player-wide shared cooldown in ticks after MK-10 auto anti-missile guard fires (20 ticks = 1 second). Reloading does not reset active cooldowns.")
                 .translation("piranport.configuration.mk10AutoGuardCooldownTicks")
                 .defineInRange("mk10AutoGuardCooldownTicks", 120, 20, 600);
+        PLAYER_NAVAL_DAMAGE_MULTIPLIER = BUILDER
+                .comment("玩家舰装对海战实体（深海舰/决战 Boss/要塞炮台）的全局伤害倍率（默认 1.0）",
+                        "Global damage multiplier applied when player rigging weapons hit naval targets (Abyssal ships, Bosses, Fortress Turrets). Default 1.0.")
+                .translation("piranport.configuration.playerNavalDamageMultiplier")
+                .defineInRange("playerNavalDamageMultiplier", 1.0, 0.1, 10.0);
+        NON_NAVAL_TARGET_DAMAGE_MULTIPLIER = BUILDER
+                .comment("玩家舰装对原版与外部模组生物（不含靶船与 PvP 玩家）的独立伤害倍率（默认 1.0）",
+                        "Independent damage multiplier applied when player rigging weapons hit vanilla or other modded mobs (excludes target dummies and PvP players). Default 1.0.")
+                .translation("piranport.configuration.nonNavalTargetDamageMultiplier")
+                .defineInRange("nonNavalTargetDamageMultiplier", 1.0, 0.1, 10.0);
+        ABYSSAL_HEALTH_MULTIPLIER = BUILDER
+                .comment("深海敌舰基础生命值倍率（默认 1.0；未安装 AttributeFix 时受原版 MAX_HEALTH=1024 上限钳制）",
+                        "Base max health multiplier for Abyssal ships (default 1.0; clamped to vanilla MAX_HEALTH=1024 unless AttributeFix is installed).")
+                .translation("piranport.configuration.abyssalHealthMultiplier")
+                .defineInRange("abyssalHealthMultiplier", 1.0, 0.25, 10.0);
+        ENABLE_ABYSSAL_EPF_PIERCE = BUILDER
+                .comment("是否开启高阶深海对原版 Protection 附魔的温和穿透（T1/T2 0%、T3 15%、T4/精英 25%、Boss 35%）；默认开启",
+                        "Enable mild Protection enchantment penetration for high-tier Abyssal units (T1/T2 0%, T3 15%, T4/Elite 25%, Boss 35%). Enabled by default.")
+                .translation("piranport.configuration.enableAbyssalEpfPierce")
+                .define("enableAbyssalEpfPierce", true);
         BUILDER.pop();
 
         // 深海标靶与原型敌舰分组。
@@ -410,5 +434,21 @@ public class Config {
         }
         return !StructureDensityMath.isDensityEnabled(OVERWORLD_CAMPAIGN_SITE_DENSITY.get())
                 && !StructureDensityMath.isDensityEnabled(ABYSSAL_WILL_CAMPAIGN_SITE_DENSITY.get());
+    }
+
+    public static double playerNavalDamageMultiplier() {
+        return SPEC.isLoaded() ? PLAYER_NAVAL_DAMAGE_MULTIPLIER.get() : 1.0;
+    }
+
+    public static double nonNavalTargetDamageMultiplier() {
+        return SPEC.isLoaded() ? NON_NAVAL_TARGET_DAMAGE_MULTIPLIER.get() : 1.0;
+    }
+
+    public static double abyssalHealthMultiplier() {
+        return SPEC.isLoaded() ? ABYSSAL_HEALTH_MULTIPLIER.get() : 1.0;
+    }
+
+    public static boolean isAbyssalEpfPierceEnabled() {
+        return !SPEC.isLoaded() || ENABLE_ABYSSAL_EPF_PIERCE.get();
     }
 }

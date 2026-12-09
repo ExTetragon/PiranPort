@@ -432,10 +432,20 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
         }
     }
 
+    private static final java.util.concurrent.atomic.AtomicBoolean WARNED_MAX_HEALTH_CLAMP =
+            new java.util.concurrent.atomic.AtomicBoolean(false);
+
     protected void syncAttributesFromSpec(boolean healToFull) {
         this.syncedCatalogRevision = AbyssalShipSpecCatalog.revision();
         AbyssalShipSpec spec = activeSpec();
-        setAttrBase(Attributes.MAX_HEALTH, spec.maxHealth());
+        double desiredHealth = Math.max(1.0, spec.maxHealth() * com.lex0v0.piranport.Config.abyssalHealthMultiplier());
+        setAttrBase(Attributes.MAX_HEALTH, desiredHealth);
+        if (desiredHealth > 1024.0 && getMaxHealth() <= 1024.01F
+                && WARNED_MAX_HEALTH_CLAMP.compareAndSet(false, true)) {
+            ModLog.warn(ModLog.Event.ABYSSAL_COMBAT,
+                    "Abyssal maxHealth {} clamped to {} by vanilla MAX_HEALTH cap; install AttributeFix to raise above 1024",
+                    desiredHealth, getMaxHealth());
+        }
         setAttrBase(Attributes.ARMOR, spec.armor());
         setAttrBase(Attributes.ARMOR_TOUGHNESS, spec.armorToughness());
         setAttrBase(Attributes.KNOCKBACK_RESISTANCE, spec.knockbackResistance());

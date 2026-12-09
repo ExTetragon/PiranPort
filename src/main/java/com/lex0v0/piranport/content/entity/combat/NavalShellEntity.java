@@ -4,6 +4,9 @@ import com.lex0v0.piranport.domain.abyssal.AbyssalFriendlyFireSpec;
 import com.lex0v0.piranport.domain.combat.NavalSalvoAndArmorMath;
 import com.lex0v0.piranport.domain.combat.ShellType;
 import com.lex0v0.piranport.domain.combat.WeaponCombatSpec;
+import com.lex0v0.piranport.domain.equipment.EquipmentDefinition;
+import com.lex0v0.piranport.domain.equipment.EquipmentDefinitions;
+import com.lex0v0.piranport.domain.equipment.GunClass;
 import com.lex0v0.piranport.domain.rigging.CoreTacticMath;
 import com.lex0v0.piranport.network.payload.RiggingHitFeedbackPayload;
 import com.lex0v0.piranport.registry.ModAttachments;
@@ -110,8 +113,11 @@ public final class NavalShellEntity extends AbstractNavalProjectile {
         shell.setVisualScale(scale);
         shell.baseDamage = Math.max(0.0F, shellBaseDamage);
         shell.turretReferenceDamage = Math.max(shell.baseDamage, turretReferenceDamage);
+        GunClass gunClass = EquipmentDefinitions.find(spec.equipmentId())
+                .flatMap(EquipmentDefinition::gunClass)
+                .orElse(null);
         shell.heavyApCaliber = !spec.isSecondary()
-                && NavalSalvoAndArmorMath.isHeavyApShell(false, shell.turretReferenceDamage, scale);
+                && NavalSalvoAndArmorMath.isHeavyApShell(false, gunClass, shell.turretReferenceDamage, scale);
         shell.heSplashRadius = spec.heSplashRadius();
         shell.apArmorIgnore = spec.apArmorIgnore();
         double aaRadiusBonus = shooter instanceof Player p
@@ -345,7 +351,7 @@ public final class NavalShellEntity extends AbstractNavalProjectile {
         if (!claimDetonation()) return;
         float dmg = baseDamage * ShellType.AP.damageMultiplier();
         boolean lightSmallNaval = NavalCombatDamage.isLightSmallNavalTarget(target);
-        float targetArmor = target instanceof LivingEntity living ? (float) living.getArmorValue() : Float.MAX_VALUE;
+        float targetArmor = NavalCombatDamage.navalOverpenArmor(target);
         boolean overpen = NavalSalvoAndArmorMath.shouldOverpenetrate(
                 heavyApCaliber, lightSmallNaval, targetArmor, random.nextDouble());
         if (overpen) {

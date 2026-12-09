@@ -11,6 +11,9 @@
   "max_damage": 1800,
   "armor_class": "large",
   "modifiers": {
-    "armor": 6.0
-  }
+    "armor": 6.0,
+    "speed": -0.16
+  },
+  "armor_toughness": 4.0,
+  "impact_points": 7.5
 }

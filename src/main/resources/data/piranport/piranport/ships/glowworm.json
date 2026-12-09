@@ -7,7 +7,7 @@
     "萤火虫",
     "Glowworm"
   ],
-  "durability": 10,
-  "armor": 1,
+  "durability": 11,
+  "armor": 2.0,
   "reference_speed": 36.0
 }

@@ -3,9 +3,9 @@
   "target": "piranport:advanced_sonar",
   "kind": "model",
   "count": 1,
-  "fuel": 300,
+  "fuel": 550,
   "ammunition": 4,
-  "steel": 2,
-  "aluminum": 4,
+  "steel": 5,
+  "aluminum": 8,
   "seconds": 10
 }

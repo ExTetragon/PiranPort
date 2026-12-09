@@ -3,9 +3,9 @@
   "target": "piranport:italian_triple_381mm",
   "kind": "model",
   "count": 1,
-  "fuel": 1000,
-  "ammunition": 24,
-  "steel": 12,
-  "aluminum": 4,
-  "seconds": 25
+  "fuel": 1150,
+  "ammunition": 32,
+  "steel": 18,
+  "aluminum": 5,
+  "seconds": 20
 }

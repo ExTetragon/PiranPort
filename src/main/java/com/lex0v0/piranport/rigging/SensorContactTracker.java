@@ -90,6 +90,7 @@ public final class SensorContactTracker {
         int roundRobinCursor;
         int lastRadarCount = -1;
         int lastSonarCount = -1;
+        float lastMaxUnderwaterRange = 0.0F;
         @Nullable UUID lastLockedTargetUuid;
         @Nullable LockStatus lastLockStatus;
         final Map<UUID, VerifiedEntry> verified = new HashMap<>();
@@ -164,9 +165,12 @@ public final class SensorContactTracker {
         int radars = stats.activeRadarCount();
         int sonars = stats.activeSonarCount();
         LockSensorProfile sensor = PlayerRiggingCombatController.sensorProfile(player);
-        boolean sensorChanged = radars != state.lastRadarCount || sonars != state.lastSonarCount;
+        float maxUwRange = (float) stats.sensorProfile().maxUnderwaterLockRange();
+        boolean sensorChanged = radars != state.lastRadarCount || sonars != state.lastSonarCount
+                || Math.abs(maxUwRange - state.lastMaxUnderwaterRange) > 0.05F;
         state.lastRadarCount = radars;
         state.lastSonarCount = sonars;
+        state.lastMaxUnderwaterRange = maxUwRange;
 
         boolean hadVerified = !state.verified.isEmpty();
         Set<UUID> prevVerifiedUuids = hadVerified ? new HashSet<>(state.verified.keySet()) : Set.of();
@@ -261,7 +265,8 @@ public final class SensorContactTracker {
             LAST_SENT_ALERTS.put(playerId, selfAlert);
             // 严格发送已发布 BVR 样本与其发布刻：被动接触或件数变化附带旧 bvrLock 时不推进 publishedBvrTick，绝不绕过 5t 限频或续命客户端 TTL。
             RiggingSensorSnapshotPayload payload = new RiggingSensorSnapshotPayload(
-                    state.publishedBvrTick, radars, sonars, selfAlert, state.bvrLock, state.cachedContacts);
+                    state.publishedBvrTick, radars, sonars, selfAlert, state.bvrLock, state.cachedContacts,
+                    state.lastMaxUnderwaterRange);
             state.lastSentPayload = payload;
             PlayerRiggingNetworking.syncSensorSnapshot(player, payload);
         }
@@ -308,6 +313,7 @@ public final class SensorContactTracker {
         RiggingStatsSnapshot stats = data.effectiveSnapshot(now);
         state.lastRadarCount = stats.activeRadarCount();
         state.lastSonarCount = stats.activeSonarCount();
+        state.lastMaxUnderwaterRange = (float) stats.sensorProfile().maxUnderwaterLockRange();
 
         UUID currentLockUuid = data.fireControlActive() && data.lockState().hasLock()
                 ? data.lockState().targetUuid() : null;
@@ -328,7 +334,8 @@ public final class SensorContactTracker {
         DetectionAlertState selfAlert = computeAlertStateFor(playerId);
         LAST_SENT_ALERTS.put(playerId, selfAlert);
         RiggingSensorSnapshotPayload payload = new RiggingSensorSnapshotPayload(
-                state.publishedBvrTick, state.lastRadarCount, state.lastSonarCount, selfAlert, state.bvrLock, state.cachedContacts);
+                state.publishedBvrTick, state.lastRadarCount, state.lastSonarCount, selfAlert,
+                state.bvrLock, state.cachedContacts, state.lastMaxUnderwaterRange);
         state.lastSentPayload = payload;
         PlayerRiggingNetworking.syncSensorSnapshot(player, payload);
 
@@ -387,7 +394,7 @@ public final class SensorContactTracker {
                             DetectionAlertState obsAlert = LAST_SENT_ALERTS.getOrDefault(entry.getKey(), DetectionAlertState.NONE);
                             RiggingSensorSnapshotPayload payload = new RiggingSensorSnapshotPayload(
                                     other.publishedBvrTick, other.lastRadarCount, other.lastSonarCount,
-                                    obsAlert, other.bvrLock, other.cachedContacts);
+                                    obsAlert, other.bvrLock, other.cachedContacts, other.lastMaxUnderwaterRange);
                             other.lastSentPayload = payload;
                             PlayerRiggingNetworking.syncSensorSnapshot(observer, payload);
                         }
@@ -829,8 +836,9 @@ public final class SensorContactTracker {
         // 复用已发布的 BVR 样本与已发布刻（绝不夹带未节流的候选坐标或推进 publishedBvrTick），防止告警跃迁包续命客户端 TTL。
         BvrLockSnapshot ownBvr = own != null ? own.bvrLock : null;
         long ownBvrTick = own != null ? own.publishedBvrTick : 0L;
+        float uwRange = own != null ? own.lastMaxUnderwaterRange : 0.0F;
         RiggingSensorSnapshotPayload payload = new RiggingSensorSnapshotPayload(
-                ownBvrTick, radars, sonars, next, ownBvr, contacts);
+                ownBvrTick, radars, sonars, next, ownBvr, contacts, uwRange);
         if (own != null) {
             own.lastSentPayload = payload;
         }

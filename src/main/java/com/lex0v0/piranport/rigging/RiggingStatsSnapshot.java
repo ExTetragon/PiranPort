@@ -6,6 +6,7 @@ import com.lex0v0.piranport.domain.combat.WeaponCombatCatalog;
 import com.lex0v0.piranport.domain.equipment.EquipmentCategory;
 import com.lex0v0.piranport.domain.equipment.EquipmentDefinition;
 import com.lex0v0.piranport.domain.equipment.EquipmentSurvivalMath;
+import com.lex0v0.piranport.domain.equipment.SensorSpec;
 import com.lex0v0.piranport.domain.rigging.RiggingFitEvaluator;
 import com.lex0v0.piranport.domain.ship.ShipStats;
 import com.lex0v0.piranport.content.item.equipment.EquipmentRules;
@@ -29,12 +30,31 @@ public record RiggingStatsSnapshot(
         long nextWarmupExpiryTick,
         int activePropulsionCount,
         boolean hasInstalledMk10,
-        boolean hasInstalledSecondaryGun) {
+        boolean hasInstalledSecondaryGun,
+        double floodingDurationReduction,
+        double fuelConsumptionMultiplier) {
 
     public static final RiggingStatsSnapshot EMPTY = new RiggingStatsSnapshot(
             ShipStats.ZERO, 0.0, 0.0, 0, 0,
             LockSensorProfile.OPTICAL_DEFAULT, RiggingFitEvaluator.FitReport.CLEAN, 0L,
-            0, false, false);
+            0, false, false, 0.0, 1.0);
+
+    public RiggingStatsSnapshot(
+            ShipStats effectiveStats,
+            double armorToughnessBonus,
+            double navalArmorPoints,
+            int activeRadarCount,
+            int activeSonarCount,
+            LockSensorProfile sensorProfile,
+            RiggingFitEvaluator.FitReport fitReport,
+            long nextWarmupExpiryTick,
+            int activePropulsionCount,
+            boolean hasInstalledMk10,
+            boolean hasInstalledSecondaryGun) {
+        this(effectiveStats, armorToughnessBonus, navalArmorPoints, activeRadarCount, activeSonarCount,
+                sensorProfile, fitReport, nextWarmupExpiryTick, activePropulsionCount, hasInstalledMk10,
+                hasInstalledSecondaryGun, 0.0, 1.0);
+    }
 
     public RiggingStatsSnapshot(
             ShipStats effectiveStats,
@@ -46,7 +66,7 @@ public record RiggingStatsSnapshot(
             RiggingFitEvaluator.FitReport fitReport,
             long nextWarmupExpiryTick) {
         this(effectiveStats, armorToughnessBonus, navalArmorPoints, activeRadarCount, activeSonarCount,
-                sensorProfile, fitReport, nextWarmupExpiryTick, 0, false, false);
+                sensorProfile, fitReport, nextWarmupExpiryTick, 0, false, false, 0.0, 1.0);
     }
 
     public boolean needsRefreshAt(long now) {
@@ -63,10 +83,14 @@ public record RiggingStatsSnapshot(
         var ship = shipOpt.get();
         ShipStats stats = ship.baseStats();
         double toughness = 0.0;
-        double armorPoints = 0.0;
+        double armorPoints = EquipmentSurvivalMath.hullArmorImpactPoints(ship.baseStats().armor());
         int radars = 0;
         int sonars = 0;
+        List<SensorSpec> radarSpecs = new ArrayList<>();
+        List<SensorSpec> sonarSpecs = new ArrayList<>();
         int propulsions = 0;
+        double floodingReduction = 0.0;
+        double fuelMult = 1.0;
         boolean hasMk10 = false;
         boolean hasSecondary = false;
         long earliestExpiry = 0L;
@@ -107,20 +131,31 @@ public record RiggingStatsSnapshot(
                     if (def.category() == EquipmentCategory.ARMOR) {
                         toughness += EquipmentSurvivalMath.armorToughnessBonus(def);
                         armorPoints += EquipmentSurvivalMath.armorImpactPoints(def);
+                        floodingReduction += EquipmentSurvivalMath.floodingDurationReduction(def);
                     } else if (def.category() == EquipmentCategory.RADAR) {
                         radars++;
+                        SensorSpec spec = EquipmentSurvivalMath.effectiveSensorSpec(def);
+                        if (spec != null) radarSpecs.add(spec);
                     } else if (def.category() == EquipmentCategory.SONAR) {
                         sonars++;
+                        SensorSpec spec = EquipmentSurvivalMath.effectiveSensorSpec(def);
+                        if (spec != null) sonarSpecs.add(spec);
                     } else if (def.category() == EquipmentCategory.PROPULSION_SYSTEM) {
                         propulsions++;
+                        fuelMult *= EquipmentSurvivalMath.fuelConsumptionMultiplier(def);
                     }
                 }
             }
         }
 
-        LockSensorProfile sensor = EquipmentSurvivalMath.sensorProfile(radars, sonars);
+        if (ship.baseStats().speed() > 0.0 && stats.speed() < EquipmentSurvivalMath.MIN_SHIP_CRUISE_SPEED_BPS) {
+            stats = new ShipStats(stats.durability(), stats.armor(), EquipmentSurvivalMath.MIN_SHIP_CRUISE_SPEED_BPS);
+        }
+        double clampedFloodRed = Math.clamp(floodingReduction, 0.0, EquipmentSurvivalMath.MAX_FLOODING_DURATION_REDUCTION);
+        double clampedFuelMult = Math.clamp(fuelMult, EquipmentSurvivalMath.MIN_FUEL_CONSUMPTION_MULTIPLIER, 2.0);
+        LockSensorProfile sensor = EquipmentSurvivalMath.sensorProfile(radarSpecs, sonarSpecs);
         RiggingFitEvaluator.FitReport fit = RiggingFitEvaluator.evaluate(ship, fitWeapons, activeEquipment);
         return new RiggingStatsSnapshot(stats, toughness, armorPoints, radars, sonars, sensor, fit, earliestExpiry,
-                propulsions, hasMk10, hasSecondary);
+                propulsions, hasMk10, hasSecondary, clampedFloodRed, clampedFuelMult);
     }
 }

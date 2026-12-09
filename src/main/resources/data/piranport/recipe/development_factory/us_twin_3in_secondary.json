@@ -4,8 +4,8 @@
   "kind": "model",
   "count": 1,
   "fuel": 400,
-  "ammunition": 8,
-  "steel": 6,
-  "aluminum": 2,
+  "ammunition": 12,
+  "steel": 5,
+  "aluminum": 3,
   "seconds": 10
 }

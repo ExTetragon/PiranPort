@@ -9,7 +9,7 @@
     "MK-10",
     "Mk.10"
   ],
-  "max_damage": 2031,
+  "max_damage": 1800,
   "missile_spec": {
     "role": "anti_air",
     "submarine_capable": false
@@ -19,7 +19,7 @@
     "ammo_cost_per_shot": 1,
     "reload_ticks": 100,
     "converge_ticks": 0,
-    "base_damage": 24.0,
+    "base_damage": 25.0,
     "secondary_damage": 0.0,
     "muzzle_speed": 1.2,
     "gravity": 0.0,

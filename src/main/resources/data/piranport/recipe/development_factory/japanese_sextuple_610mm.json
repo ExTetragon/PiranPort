@@ -3,9 +3,9 @@
   "target": "piranport:japanese_sextuple_610mm",
   "kind": "model",
   "count": 1,
-  "fuel": 400,
-  "ammunition": 12,
-  "steel": 4,
-  "aluminum": 2,
-  "seconds": 10
+  "fuel": 650,
+  "ammunition": 20,
+  "steel": 8,
+  "aluminum": 5,
+  "seconds": 15
 }

@@ -1,9 +1,9 @@
 {
   "type": "piranport:shipyard",
   "ship": "piranport:saratoga",
-  "fuel": 5000,
-  "ammunition": 48,
-  "steel": 44,
-  "aluminum": 44,
+  "fuel": 7500,
+  "ammunition": 76,
+  "steel": 60,
+  "aluminum": 82,
   "seconds": 140
 }

@@ -8,9 +8,11 @@
     "小型装甲",
     "附加装甲(小型)"
   ],
-  "max_damage": 600,
+  "max_damage": 700,
   "armor_class": "small",
   "modifiers": {
     "armor": 2.0
-  }
+  },
+  "armor_toughness": 1.0,
+  "impact_points": 2.5
 }

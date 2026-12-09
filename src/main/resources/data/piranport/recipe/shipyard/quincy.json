@@ -1,9 +1,9 @@
 {
   "type": "piranport:shipyard",
   "ship": "piranport:quincy",
-  "fuel": 2500,
-  "ammunition": 40,
-  "steel": 24,
-  "aluminum": 8,
-  "seconds": 90
+  "fuel": 2900,
+  "ammunition": 48,
+  "steel": 28,
+  "aluminum": 12,
+  "seconds": 80
 }

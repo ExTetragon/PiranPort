@@ -182,7 +182,16 @@ public record AbyssalWeaponLoadout(
             float damage,
             float armorIgnore,
             AbyssalFriendlyFireSpec friendlyFire,
-            AbyssalTerrainDestructionMode terrainDestruction) {
+            AbyssalTerrainDestructionMode terrainDestruction,
+            boolean submarineLaunch) {
+
+        public AntiShipMissileSpec(
+                int cooldownTicks, int telegraphTicks, int salvoCount, int maxActive,
+                double minRange, double maxRange, float damage, float armorIgnore,
+                AbyssalFriendlyFireSpec friendlyFire, AbyssalTerrainDestructionMode terrainDestruction) {
+            this(cooldownTicks, telegraphTicks, salvoCount, maxActive, minRange, maxRange,
+                    damage, armorIgnore, friendlyFire, terrainDestruction, false);
+        }
 
         public AntiShipMissileSpec {
             if (cooldownTicks < 40 || telegraphTicks < 0

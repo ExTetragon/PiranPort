@@ -57,9 +57,8 @@ public final class BlueprintData implements DataProvider {
         return object("permissions", ids);
     }
 
-    // CL02: 暂未实装任何玩家舰船配方的空壳舰种不进入战利品蓝图池，待后续内容填充补齐舰船后再恢复。
+    // CL02: 暂未实装任何玩家舰船配方的空壳舰种不进入战利品蓝图池与收集进度（0.5.2 已实装独角兽恢复轻母 CVL，仅保留 MONITOR）。
     private static final Set<BlueprintType> UNIMPLEMENTED_LOOT_SHIP_TYPES = Set.of(
-            BlueprintType.LIGHT_AIRCRAFT_CARRIER,
             BlueprintType.MONITOR);
 
     // 分层构建单个子类的等权随机组合表，供全量表与 0.3.1 补给站限定表复用。
@@ -176,7 +175,9 @@ public final class BlueprintData implements DataProvider {
     // 每项许可独立累计，完成全部条件后取得家族进度。
     private static JsonObject advancement(BlueprintFamily family) {
         String name = family.path();
-        var types = Arrays.stream(BlueprintType.values()).filter(type -> type.family() == family).toList();
+        var types = Arrays.stream(BlueprintType.values())
+                .filter(type -> type.family() == family && !UNIMPLEMENTED_LOOT_SHIP_TYPES.contains(type))
+                .toList();
         JsonObject criteria = new JsonObject();
         JsonArray requirements = new JsonArray();
         for (var type : types) {

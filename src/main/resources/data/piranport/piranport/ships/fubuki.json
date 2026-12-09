@@ -1,0 +1,14 @@
+{
+  "order": 82,
+  "ship_type": "destroyer",
+  "tier": "T1",
+  "nationality": "j",
+  "aliases": [
+    "吹雪",
+    "Fubuki",
+    "特型1号舰"
+  ],
+  "durability": 10,
+  "armor": 1.5,
+  "reference_speed": 37.0
+}

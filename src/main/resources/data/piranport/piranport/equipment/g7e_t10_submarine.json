@@ -10,26 +10,27 @@
     "线导鱼雷",
     "潜艇鱼雷"
   ],
-  "max_damage": 1561,
+  "max_damage": 1750,
   "torpedo_use": "submarine",
   "combat": {
     "barrels": 1,
     "ammo_cost_per_shot": 1,
-    "reload_ticks": 100,
+    "reload_ticks": 96,
     "converge_ticks": 20,
-    "base_damage": 32.0,
-    "secondary_damage": 26.0,
-    "muzzle_speed": 0.8,
+    "base_damage": 33.5,
+    "secondary_damage": 28.5,
+    "muzzle_speed": 0.84,
     "gravity": 0.045,
-    "effective_range": 88.0,
+    "effective_range": 92.0,
     "spread_base_deg": 0.2,
     "spread_free_deg": 0.5,
     "he_splash_radius": 2.4,
     "depth_charge_water_radius": 0.9,
-    "ap_armor_ignore": 0.5,
+    "ap_armor_ignore": 0.56,
     "aa_proximity_radius": 0.9,
     "durability_cost": 1,
     "guidance": "acoustic",
-    "requires_lock": false
+    "requires_lock": false,
+    "flooding_duration_multiplier": 1.25
   }
 }

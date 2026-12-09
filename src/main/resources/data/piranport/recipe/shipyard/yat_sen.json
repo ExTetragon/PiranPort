@@ -1,9 +1,9 @@
 {
   "type": "piranport:shipyard",
   "ship": "piranport:yat_sen",
-  "fuel": 1500,
+  "fuel": 1600,
   "ammunition": 24,
   "steel": 16,
-  "aluminum": 6,
-  "seconds": 60
+  "aluminum": 8,
+  "seconds": 65
 }

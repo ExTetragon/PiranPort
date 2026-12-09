@@ -1,0 +1,14 @@
+{
+  "order": 81,
+  "ship_type": "destroyer",
+  "tier": "T1",
+  "nationality": "u",
+  "aliases": [
+    "基林",
+    "Gearing",
+    "DD-710"
+  ],
+  "durability": 12,
+  "armor": 2.5,
+  "reference_speed": 34.6
+}

@@ -1,13 +1,13 @@
 {
   "order": 10,
   "ship_type": "aircraft_carrier",
-  "tier": "T3",
+  "tier": "T4",
   "nationality": "u",
   "aliases": [
     "列克星敦（CV-2）",
     "Lexington (CV-2)"
   ],
-  "durability": 32,
-  "armor": 4,
+  "durability": 44,
+  "armor": 7.5,
   "reference_speed": 33.2
 }

@@ -9,7 +9,7 @@
     "SY1",
     "SY-1"
   ],
-  "max_damage": 2031,
+  "max_damage": 1800,
   "missile_spec": {
     "role": "anti_ship",
     "submarine_capable": false
@@ -23,12 +23,12 @@
     "secondary_damage": 0.0,
     "muzzle_speed": 0.95,
     "gravity": 0.0,
-    "effective_range": 128.0,
+    "effective_range": 118.0,
     "spread_base_deg": 0.25,
     "spread_free_deg": 0.6,
     "he_splash_radius": 0.0,
     "depth_charge_water_radius": 0.0,
-    "ap_armor_ignore": 0.35,
+    "ap_armor_ignore": 0.36,
     "aa_proximity_radius": 0.8,
     "durability_cost": 1,
     "guidance": "guided",

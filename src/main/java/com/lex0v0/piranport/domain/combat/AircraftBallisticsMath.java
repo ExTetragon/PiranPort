@@ -30,31 +30,25 @@ public final class AircraftBallisticsMath {
 
     private AircraftBallisticsMath() {}
 
-    // 按剩余战斗血量分段渲染 1–3 架视觉僚机。
+    // 按剩余战斗血量比例分段渲染 1–3 架视觉僚机（统一委托 AircraftSortieStateMath 离散架次公式）。
     public static int visualWingmenCount(AircraftRole role, float remainingHp, float maxHp) {
         if (remainingHp <= 0.0F || maxHp <= 0.0F) return 0;
-        if (role == AircraftRole.RECONNAISSANCE) return 1;
-        if (role == AircraftRole.TORPEDO_BOMBER) {
-            if (remainingHp > maxHp * (2.0F / 3.0F)) return 3;
-            if (remainingHp > maxHp * (1.0F / 3.0F)) return 2;
-            return 1;
-        }
-        // FIGHTER / BOMBER (24 HP)：>16 -> 3，>8 -> 2，<=8 -> 1。
-        float step = maxHp / 3.0F;
-        if (remainingHp > step * 2.0F) return 3;
-        if (remainingHp > step) return 2;
-        return 1;
+        int maxWingmen = role == AircraftRole.RECONNAISSANCE ? 1 : 3;
+        return AircraftSortieStateMath.alivePlanes(remainingHp, maxHp / maxWingmen, maxWingmen);
     }
 
-    // 按当前血量档计算单波最大可投放载荷上限（B-25 3 档：>16->3, >8->2, <=8->1；Tu-91 2 档：>=11->2, <11->1）。
+    // 按当前血量比例计算单波最大可投放载荷上限（已移除 >16 / >8 / >=11 绝对血量硬编码）。
     public static int payloadCapForHealth(AircraftRole role, float remainingHp, float maxHp) {
-        if (remainingHp <= 0.0F) return 0;
-        return switch (role) {
-            case BOMBER -> remainingHp > 16.0F ? 3 : (remainingHp > 8.0F ? 2 : 1);
-            case TORPEDO_BOMBER -> remainingHp >= 11.0F ? 2 : 1;
+        if (role == null || remainingHp <= 0.0F || maxHp <= 0.0F) return 0;
+        int maxWingmen = role == AircraftRole.RECONNAISSANCE ? 1 : 3;
+        int alive = AircraftSortieStateMath.alivePlanes(remainingHp, maxHp / maxWingmen, maxWingmen);
+        int defaultDrop = switch (role) {
+            case BOMBER -> 3;
+            case TORPEDO_BOMBER -> 2;
             case FIGHTER -> 2;
             case RECONNAISSANCE -> 0;
         };
+        return AircraftSortieStateMath.payloadCapForPass(role, defaultDrop, alive, maxWingmen);
     }
 
     public static int actualDropCount(AircraftRole role, int remainingAmmo, float remainingHp, float maxHp) {

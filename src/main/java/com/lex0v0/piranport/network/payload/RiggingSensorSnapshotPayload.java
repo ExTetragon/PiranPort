@@ -4,6 +4,7 @@ import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.domain.combat.LockStatus;
 import com.lex0v0.piranport.domain.combat.SensorContactVisibilityPolicy.DetectionAlertState;
 import com.lex0v0.piranport.domain.combat.SensorContactVisibilityPolicy.SensorMedium;
+import com.lex0v0.piranport.domain.equipment.EquipmentSurvivalMath;
 import com.lex0v0.piranport.domain.npc.FactionDisposition;
 import java.util.ArrayList;
 import java.util.List;
@@ -20,7 +21,16 @@ public record RiggingSensorSnapshotPayload(
         int activeSonarCount,
         DetectionAlertState selfAlertState,
         @Nullable BvrLockSnapshot bvrLock,
-        List<PassiveContact> contacts) implements CustomPacketPayload {
+        List<PassiveContact> contacts,
+        float maxUnderwaterLockRange) implements CustomPacketPayload {
+
+    public RiggingSensorSnapshotPayload(
+            long serverOverworldTick, int activeRadarCount, int activeSonarCount,
+            DetectionAlertState selfAlertState, @Nullable BvrLockSnapshot bvrLock,
+            List<PassiveContact> contacts) {
+        this(serverOverworldTick, activeRadarCount, activeSonarCount, selfAlertState, bvrLock, contacts,
+                (float) EquipmentSurvivalMath.sensorProfile(0, Math.max(0, activeSonarCount)).maxUnderwaterLockRange());
+    }
 
     public static final int MAX_HOSTILE_CONTACTS = 12;
     public static final int MAX_AUX_IFF_CONTACTS = 12;
@@ -84,6 +94,8 @@ public record RiggingSensorSnapshotPayload(
         selfAlertState = selfAlertState == null ? DetectionAlertState.NONE : selfAlertState;
         contacts = contacts == null ? List.of()
                 : List.copyOf(contacts.size() > MAX_CONTACTS ? contacts.subList(0, MAX_CONTACTS) : contacts);
+        maxUnderwaterLockRange = Float.isFinite(maxUnderwaterLockRange) && maxUnderwaterLockRange > 0.0F
+                ? Math.min(256.0F, maxUnderwaterLockRange) : 0.0F;
     }
 
     public static final StreamCodec<RegistryFriendlyByteBuf, RiggingSensorSnapshotPayload> STREAM_CODEC = new StreamCodec<>() {
@@ -124,7 +136,8 @@ public record RiggingSensorSnapshotPayload(
                     list.add(new PassiveContact(id, medium, x, y, z, dist, disp, tier, flagship));
                 }
             }
-            return new RiggingSensorSnapshotPayload(tick, radars, sonars, alert, bvr, list);
+            float maxUwRange = buf.readFloat();
+            return new RiggingSensorSnapshotPayload(tick, radars, sonars, alert, bvr, list, maxUwRange);
         }
 
         @Override
@@ -161,6 +174,7 @@ public record RiggingSensorSnapshotPayload(
                 buf.writeByte(c.abyssalTier());
                 buf.writeBoolean(c.flagship());
             }
+            buf.writeFloat(payload.maxUnderwaterLockRange);
         }
     };
 

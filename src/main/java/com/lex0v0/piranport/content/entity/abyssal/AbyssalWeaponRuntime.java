@@ -14,6 +14,7 @@ import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpec;
 import com.lex0v0.piranport.domain.abyssal.AbyssalSquadState;
 import com.lex0v0.piranport.domain.abyssal.AbyssalWeaponLoadout;
 import com.lex0v0.piranport.domain.combat.BallisticFcsSolver;
+import com.lex0v0.piranport.domain.combat.NavalSalvoAndArmorMath;
 import com.lex0v0.piranport.domain.combat.ShellType;
 import com.lex0v0.piranport.util.ModLog;
 import java.util.ArrayList;
@@ -353,6 +354,11 @@ public final class AbyssalWeaponRuntime {
         if (aaCooldownTicks > 0) return airTarget;
 
         Vec3 dst = airTarget.getBoundingBox().getCenter();
+        float aaDamage = sec.aaDamage();
+        if (airTarget instanceof NavalAircraftEntity plane) {
+            int rankIndex = computePooledAaRankIndex(sl, owner, sec, plane);
+            aaDamage = (float) (aaDamage * NavalSalvoAndArmorMath.pooledAaDamageFactor(rankIndex));
+        }
         if (sec.aaMode() == AbyssalAaMode.FLAK_BURST) {
             for (int i = 1; i <= 6; i++) {
                 double t = i / 6.0;
@@ -365,7 +371,7 @@ public final class AbyssalWeaponRuntime {
             sl.playSound(null, muzzle.x, muzzle.y, muzzle.z,
                     com.lex0v0.piranport.registry.ModSounds.AA_FIRE.get(), SoundSource.HOSTILE, 0.95F, 0.95F);
             if (airTarget instanceof NavalAircraftEntity plane) {
-                plane.hurtAircraft(null, owner, sec.aaDamage(), true);
+                plane.hurtAircraft(null, owner, aaDamage, true);
             } else if (airTarget instanceof NavalMissileEntity missile) {
                 if (missile.terminateOnce(NavalMissileEntity.TerminationCause.INTERCEPTED)) {
                     sl.sendParticles(ParticleTypes.EXPLOSION, dst.x, dst.y, dst.z, 2, 0.2, 0.2, 0.2, 0.02);
@@ -380,7 +386,7 @@ public final class AbyssalWeaponRuntime {
                 Vec3 dispersed = BallisticFcsSolver.applyAngularDispersion(dir.normalize(), 1.8F, ThreadLocalRandom.current());
                 NavalShellEntity aaShell = NavalShellEntity.createHostile(
                         sl, owner, muzzle, dispersed, ShellType.AA,
-                        aaSpeed, 0.012F, sec.aaDamage(), 1.5F,
+                        aaSpeed, 0.012F, aaDamage, 1.5F,
                         0.0F, Math.max(2.0F, sec.aaProximityRadius()), 0.72F,
                         sec.friendlyFire(), false);
                 if (sl.addFreshEntity(aaShell)) {
@@ -392,6 +398,30 @@ public final class AbyssalWeaponRuntime {
         }
         aaCooldownTicks = sec.aaCooldownTicks();
         return airTarget;
+    }
+
+    // 确定性多舰重叠防空顺位：按对同一机群射程内所有敌舰副炮 AA DPS 降序排名（零全局 Map 泄漏、零区块强载）。
+    private static int computePooledAaRankIndex(ServerLevel sl, AbstractAbyssalShipEntity self,
+                                                AbyssalWeaponLoadout.SecondaryAaSpec selfSec,
+                                                NavalAircraftEntity plane) {
+        double selfDps = selfSec.aaDamage() * 20.0 / Math.max(1, selfSec.aaCooldownTicks());
+        double scanRadius = Math.max(64.0, selfSec.aaRange());
+        Vec3 planePos = plane.position();
+        AABB box = AABB.ofSize(planePos, scanRadius * 2.0, scanRadius * 2.0, scanRadius * 2.0);
+        int higherCount = 0;
+        UUID selfId = self.getUUID();
+        for (AbstractAbyssalShipEntity other : sl.getEntitiesOfClass(AbstractAbyssalShipEntity.class, box,
+                s -> s != self && s.isAlive() && !s.isRemoved())) {
+            var otherSec = other.activeSpec().weapons().secondaryAa();
+            if (otherSec == null || !otherSec.hasAntiAir()) continue;
+            if (other.distanceToSqr(plane) > otherSec.aaRange() * otherSec.aaRange()) continue;
+            double otherDps = otherSec.aaDamage() * 20.0 / Math.max(1, otherSec.aaCooldownTicks());
+            if (otherDps > selfDps + 1.0E-6
+                    || (Math.abs(otherDps - selfDps) <= 1.0E-6 && other.getUUID().compareTo(selfId) < 0)) {
+                higherCount++;
+            }
+        }
+        return higherCount;
     }
 
     // 槽位 3：扇面/单发鱼雷管（驱逐 / 雷巡 / 重巡 / 潜艇通用）。返回 true 表示本 tick 完成发射。
@@ -575,7 +605,8 @@ public final class AbyssalWeaponRuntime {
             NavalMissileEntity m = NavalMissileEntity.createHostileAntiShip(
                     sl, owner, origin.add(offset), launchDir, target.getUUID(),
                     asm.damage(), asm.armorIgnore(), asm.friendlyFire(),
-                    asm.terrainDestruction().allowsConfigTerrainDestruction());
+                    asm.terrainDestruction().allowsConfigTerrainDestruction(),
+                    asm.submarineLaunch() && owner.isInWater());
             if (sl.addFreshEntity(m)) {
                 activeAntiShipMissileUuids.add(m.getUUID());
                 spawnedAny = true;

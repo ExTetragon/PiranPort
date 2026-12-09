@@ -53,8 +53,22 @@ public final class PlayerRiggingAircraftController {
         if (specOpt.isEmpty()) return false;
         AircraftCombatSpec spec = specOpt.get();
 
-        // 已在空飞机槽：纯化为 100% 召回（左键单槽召回，Alt+左键一键召回全部在空飞机）。
+        // 已在空飞机槽（零新键位分流）：Alt+左键 100% 召回全部；左键在空攻击机且锁定了不同新敌舰时实时改派，否则单槽召回。
         if (data.hasActiveSortie(slot)) {
+            if (!freeAim && spec.role().isAttackWave()) {
+                UUID entId = data.activeSortieEntityUuid(slot);
+                if (entId != null && player.serverLevel().getEntity(entId) instanceof NavalAircraftEntity plane
+                        && !plane.isTerminated() && !plane.isReturningToBase()) {
+                    Entity newTarget = findLockedAttackTargetSilent(player, data, spec);
+                    if (newTarget != null && !newTarget.getUUID().equals(plane.targetUuid())
+                            && plane.reassignAttackTarget(newTarget)) {
+                        syncAircraftProgress(player, plane);
+                        PlayerRiggingNetworking.syncSelfImmediate(player);
+                        player.displayClientMessage(Component.translatable("message.piranport.aircraft.reassigned"), true);
+                        return true;
+                    }
+                }
+            }
             return recallAircraft(player, freeAim, slot);
         }
 
@@ -78,7 +92,7 @@ public final class PlayerRiggingAircraftController {
         }
 
         boolean creative = player.isCreative();
-        int planeFuel = creative ? AircraftCombatSpec.FUEL_CAPACITY_MB
+        int planeFuel = creative ? Math.max(AircraftCombatSpec.FUEL_CAPACITY_MB, EquipmentRules.fuelCapacity(stack))
                 : EquipmentRules.fuel(stack).getFluid().getAmount();
         if (!creative && planeFuel < AircraftCombatSpec.MIN_LAUNCH_FUEL_MB) {
             player.displayClientMessage(Component.translatable("message.piranport.aircraft.insufficient_fuel",
@@ -95,7 +109,7 @@ public final class PlayerRiggingAircraftController {
             lockedTarget = resolveValidStrafeTarget(player, data);
             if (lockedTarget == null) return false;
         } else if (spec.role().isAttackWave()) {
-            lockedTarget = resolveValidAttackTarget(player, data);
+            lockedTarget = resolveValidAttackTarget(player, data, spec);
             if (lockedTarget == null) return false;
         } else if (spec.role() == AircraftRole.RECONNAISSANCE) {
             if (freeAim) {
@@ -449,7 +463,21 @@ public final class PlayerRiggingAircraftController {
         return living;
     }
 
-    private static @Nullable Entity resolveValidAttackTarget(ServerPlayer player, PlayerRiggingData data) {
+    private static @Nullable Entity findLockedAttackTargetSilent(ServerPlayer player, PlayerRiggingData data,
+                                                                 AircraftCombatSpec spec) {
+        if (!data.lockState().hasLock() || !data.lockState().lineOfSightValid()) return null;
+        Entity locked = player.serverLevel().getEntity(data.lockState().targetUuid());
+        if (!(locked instanceof LivingEntity living) || !living.isAlive() || living.isSpectator()
+                || NavalCombatDamage.isFriendlyOrImmune(living, player)) {
+            return null;
+        }
+        if (living.isUnderWater() && spec.aswDamageMultiplier() <= 1.001F) return null;
+        double maxRange = Math.max(AircraftBallisticsMath.RECON_RELAY_MAX_RANGE, spec.maxOperatingRadius());
+        return player.position().distanceTo(living.position()) <= maxRange ? living : null;
+    }
+
+    private static @Nullable Entity resolveValidAttackTarget(ServerPlayer player, PlayerRiggingData data,
+                                                             AircraftCombatSpec spec) {
         if (!data.lockState().hasLock() || !data.lockState().lineOfSightValid()) {
             player.displayClientMessage(Component.translatable("message.piranport.aircraft.attack_requires_lock"), true);
             return null;
@@ -460,11 +488,12 @@ public final class PlayerRiggingAircraftController {
             player.displayClientMessage(Component.translatable("message.piranport.aircraft.attack_requires_lock"), true);
             return null;
         }
-        if (living.isUnderWater()) {
+        if (living.isUnderWater() && spec.aswDamageMultiplier() <= 1.001F) {
             player.displayClientMessage(Component.translatable("message.piranport.aircraft.target_underwater"), true);
             return null;
         }
-        if (player.position().distanceTo(living.position()) > AircraftBallisticsMath.RECON_RELAY_MAX_RANGE) {
+        double maxRange = Math.max(AircraftBallisticsMath.RECON_RELAY_MAX_RANGE, spec.maxOperatingRadius());
+        if (player.position().distanceTo(living.position()) > maxRange) {
             player.displayClientMessage(Component.translatable("message.piranport.aircraft.out_of_range"), true);
             return null;
         }

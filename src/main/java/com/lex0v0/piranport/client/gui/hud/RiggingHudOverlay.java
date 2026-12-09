@@ -414,7 +414,11 @@ public final class RiggingHudOverlay {
                 modeStr = Component.translatable(flightState.translationKey()).getString();
             }
             if (airborne) {
-                int fuelPct = Math.round(combat.aircraftLiveFuelMb(sel) * 100.0F / com.lex0v0.piranport.domain.combat.AircraftCombatSpec.FUEL_CAPACITY_MB);
+                int fuelCap = com.lex0v0.piranport.domain.equipment.EquipmentDefinitions.find(selectedSpec.equipmentId())
+                        .map(com.lex0v0.piranport.domain.equipment.EquipmentDefinition::fuelCapacity)
+                        .filter(c -> c > 0)
+                        .orElse(com.lex0v0.piranport.domain.combat.AircraftCombatSpec.FUEL_CAPACITY_MB);
+                int fuelPct = Math.clamp(Math.round(combat.aircraftLiveFuelMb(sel) * 100.0F / fuelCap), 0, 100);
                 ammoLabel = Component.translatable(flightState.translationKey()).getString() + " " + fuelPct + "%";
             } else {
                 ammoLabel = selectedSpec.category() == com.lex0v0.piranport.domain.equipment.EquipmentCategory.RECONNAISSANCE_AIRCRAFT
@@ -491,10 +495,16 @@ public final class RiggingHudOverlay {
             // 底部 4px 装填 / 在空余油进度条
             g.fill(sx + 1, barY, sx + slotW - 1, barY + 4, 0xff06101a);
             if (airborneAircraft) {
-                float fuelRatio = Math.clamp(combat.aircraftLiveFuelMb(i) / (float) com.lex0v0.piranport.domain.combat.AircraftCombatSpec.FUEL_CAPACITY_MB, 0.0F, 1.0F);
+                int fuelCap = com.lex0v0.piranport.domain.equipment.EquipmentDefinitions.find(spec.equipmentId())
+                        .map(com.lex0v0.piranport.domain.equipment.EquipmentDefinition::fuelCapacity)
+                        .filter(c -> c > 0)
+                        .orElse(com.lex0v0.piranport.domain.combat.AircraftCombatSpec.FUEL_CAPACITY_MB);
+                float fuelRatio = Math.clamp(combat.aircraftLiveFuelMb(i) / (float) fuelCap, 0.0F, 1.0F);
                 int fillW = Math.max(1, Math.round((slotW - 2) * fuelRatio));
-                int airColor = combat.aircraftFlightState(i) == com.lex0v0.piranport.domain.combat.AircraftFlightState.RTB
-                        ? TEXT_AMBER : 0xff6bffb8;
+                var st = combat.aircraftFlightState(i);
+                int airColor = st == com.lex0v0.piranport.domain.combat.AircraftFlightState.RTB
+                        ? TEXT_AMBER
+                        : (st == com.lex0v0.piranport.domain.combat.AircraftFlightState.REGROUP ? TEXT_GOLD : 0xff6bffb8);
                 g.fill(sx + 1, barY + 1, sx + 1 + fillW, barY + 3, airColor);
             } else if (spec != null && !noAmmo) {
                 long end = combat.reloadEndTick(i);

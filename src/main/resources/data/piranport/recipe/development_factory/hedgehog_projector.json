@@ -3,9 +3,9 @@
   "target": "piranport:hedgehog_projector",
   "kind": "model",
   "count": 1,
-  "fuel": 300,
-  "ammunition": 8,
-  "steel": 4,
-  "aluminum": 1,
+  "fuel": 500,
+  "ammunition": 16,
+  "steel": 8,
+  "aluminum": 2,
   "seconds": 10
 }

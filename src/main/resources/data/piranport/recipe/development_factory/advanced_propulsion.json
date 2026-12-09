@@ -3,9 +3,9 @@
   "target": "piranport:advanced_propulsion",
   "kind": "model",
   "count": 1,
-  "fuel": 600,
+  "fuel": 900,
   "ammunition": 4,
-  "steel": 8,
-  "aluminum": 4,
+  "steel": 12,
+  "aluminum": 8,
   "seconds": 15
 }

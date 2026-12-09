@@ -47,6 +47,8 @@ public final class NavalTorpedoEntity extends AbstractNavalProjectile {
 
     private TorpedoType torpedoType = TorpedoType.STRAIGHT;
     private float baseDamage = 28.0F;
+    private float armorIgnore = TorpedoBallisticsMath.TORPEDO_ARMOR_IGNORE;
+    private float armorReferenceScale = 1.0F;
     private double floodingDurationMultiplier = 1.0;
     private float waterSpeed = 0.85F;
     private float airGravity = 0.045F;
@@ -73,10 +75,12 @@ public final class NavalTorpedoEntity extends AbstractNavalProjectile {
         double floodMult = Math.clamp(CoreTacticRuntime.tacticEffect(
                 CoreTacticMath.TORPEDO_AMBUSH, "flooding_mult", CoreTacticMath.TORPEDO_AMBUSH_FLOODING_MULT), 0.5, 3.0);
         this.baseDamage *= dmgMult;
-        this.floodingDurationMultiplier = floodMult;
+        this.floodingDurationMultiplier *= floodMult;
     }
 
     public float baseDamage() { return baseDamage; }
+    public float armorIgnore() { return armorIgnore; }
+    public float armorReferenceScale() { return armorReferenceScale; }
     public double floodingDurationMultiplier() { return floodingDurationMultiplier; }
     public boolean isGuidedVisual() { return entityData.get(DATA_GUIDED); }
     public boolean isInWaterCruiseVisual() { return entityData.get(DATA_IN_WATER_CRUISE); }
@@ -115,9 +119,12 @@ public final class NavalTorpedoEntity extends AbstractNavalProjectile {
         t.setPos(muzzlePos.x, muzzlePos.y, muzzlePos.z);
         t.torpedoType = type == null ? TorpedoType.STRAIGHT : type;
         t.baseDamage = spec.torpedoDamage(t.torpedoType);
+        t.armorIgnore = spec.apArmorIgnore() > 0.0F ? spec.apArmorIgnore() : TorpedoBallisticsMath.TORPEDO_ARMOR_IGNORE;
+        t.armorReferenceScale = 1.0F;
+        t.floodingDurationMultiplier = spec.floodingDurationMultiplier();
         t.waterSpeed = spec.torpedoWaterSpeed(t.torpedoType);
         t.airGravity = Math.max(0.01F, spec.gravity());
-        t.remainingWaterTicks = spec.torpedoMaxWaterTicks();
+        t.remainingWaterTicks = spec.torpedoMaxWaterTicks(t.torpedoType);
         t.launchedUnderwater = launchedUnderwater;
         t.allowUnlockedAcquire = t.torpedoType.isGuided() && allowUnlockedAcquire;
         t.authorizedDummyUuid = explicitLockTarget;
@@ -127,15 +134,31 @@ public final class NavalTorpedoEntity extends AbstractNavalProjectile {
         return t;
     }
 
-    // 鱼雷机（Tu-91）空投直航雷工厂：复用标准直航雷体与破块规则，且标记空投不触发潜艇破隐。
+    // 鱼雷机空投直航雷工厂：支持注入实际穿甲与整轮参考倍率，且标记空投不触发潜艇破隐。
     public static NavalTorpedoEntity createAirDropped(Level level, LivingEntity shooter, Vec3 dropPos, Vec3 dropDir,
                                                       WeaponCombatSpec spec, float damage,
+                                                      @Nullable UUID explicitLockTarget) {
+        float ignore = spec != null && spec.apArmorIgnore() > 0.0F
+                ? spec.apArmorIgnore() : TorpedoBallisticsMath.TORPEDO_ARMOR_IGNORE;
+        return createAirDropped(level, shooter, dropPos, dropDir, spec, damage, ignore, 1.0F, true, explicitLockTarget);
+    }
+
+    public static NavalTorpedoEntity createAirDropped(Level level, LivingEntity shooter, Vec3 dropPos, Vec3 dropDir,
+                                                      @Nullable WeaponCombatSpec spec, float damage,
+                                                      float armorIgnore, float armorReferenceScale,
+                                                      boolean allowTerrainDestruction,
                                                       @Nullable UUID explicitLockTarget) {
         NavalTorpedoEntity t = new NavalTorpedoEntity(ModEntityTypes.NAVAL_TORPEDO.get(), level);
         t.setOwner(shooter);
         t.setPos(dropPos.x, dropPos.y, dropPos.z);
         t.torpedoType = TorpedoType.STRAIGHT;
         t.baseDamage = Math.max(1.0F, damage);
+        t.armorIgnore = Float.isFinite(armorIgnore) ? Math.clamp(armorIgnore, 0.0F, 1.0F) : TorpedoBallisticsMath.TORPEDO_ARMOR_IGNORE;
+        t.armorReferenceScale = Float.isFinite(armorReferenceScale) && armorReferenceScale > 1.0F ? armorReferenceScale : 1.0F;
+        t.allowTerrainDestruction = allowTerrainDestruction;
+        if (spec != null) {
+            t.remainingWaterTicks = spec.torpedoMaxWaterTicks(TorpedoType.STRAIGHT);
+        }
         t.authorizedDummyUuid = explicitLockTarget;
         t.initLaunchMotion(level, dropPos, dropDir, AIR_DROP_FALLBACK_DIR, 0.95F);
         return t;
@@ -520,7 +543,8 @@ public final class NavalTorpedoEntity extends AbstractNavalProjectile {
         Entity owner = getOwner();
         boolean hostile = isHostile();
         if (directTarget != null) {
-            NavalCombatDamage.hurtWithTorpedoDirect(sl, this, owner, directTarget, baseDamage, hostile, floodingDurationMultiplier);
+            NavalCombatDamage.hurtWithTorpedoDirect(sl, this, owner, directTarget, baseDamage,
+                    armorIgnore, armorReferenceScale, hostile, floodingDurationMultiplier);
         }
         NavalCombatDamage.applyTorpedoSplash(sl, this, owner, center,
                 TorpedoBallisticsMath.WATER_SPLASH_RADIUS, baseDamage, directTarget,

@@ -22,39 +22,54 @@ public final class AircraftCombatCatalog {
             EquipmentCategory.FIGHTER,
             AircraftRole.FIGHTER,
             AmmunitionType.ANTI_AIRCRAFT_SHELL,
-            2, 6, 2,
-            24.0F, 3,
+            1, 6, 1,
+            99.0F, 3,
             AircraftCombatSpec.DEFAULT_TURNAROUND_TICKS,
-            12.0, 96.0,
-            1.45F, 1.95F,
-            12.0F, 20.0F, 0.0F,
-            30);
+            12.0, 110.0,
+            1.50F, 1.95F,
+            13.0F, 21.5F, 0.0F,
+            30,
+            33.0F, 3, 1, 2, 3,
+            AircraftSortieStateMath.DEFAULT_REGROUP_ORBIT_TICKS,
+            AircraftSortieStateMath.DEFAULT_REGROUP_AA_HIT_MULTIPLIER,
+            AircraftSortieStateMath.DEFAULT_AUTO_RETARGET_RADIUS,
+            1.0F);
 
     public static final AircraftCombatSpec B25_DOOLITTLE = new AircraftCombatSpec(
             id("b25_doolittle"),
             EquipmentCategory.BOMBER,
             AircraftRole.BOMBER,
             AmmunitionType.HIGH_EXPLOSIVE_SHELL,
-            1, 3, 1,
-            24.0F, 3,
-            AircraftCombatSpec.DEFAULT_TURNAROUND_TICKS,
-            9.0, 128.0,
-            1.15F, 1.45F,
-            15.0F, 0.0F, 1.8F,
-            0);
+            1, 9, 1,
+            114.0F, 3,
+            98,
+            9.0, 146.0,
+            1.38F, 1.65F,
+            10.5F, 0.0F, 2.4F,
+            0,
+            38.0F, 3, 3, 3, 1,
+            AircraftSortieStateMath.DEFAULT_REGROUP_ORBIT_TICKS,
+            AircraftSortieStateMath.DEFAULT_REGROUP_AA_HIT_MULTIPLIER,
+            AircraftSortieStateMath.DEFAULT_AUTO_RETARGET_RADIUS,
+            1.0F);
 
     public static final AircraftCombatSpec TU91 = new AircraftCombatSpec(
             id("tu91"),
             EquipmentCategory.TORPEDO_BOMBER,
             AircraftRole.TORPEDO_BOMBER,
             AmmunitionType.STRAIGHT_RUNNING_TORPEDO,
-            1, 2, 1,
-            22.0F, 3,
-            AircraftCombatSpec.DEFAULT_TURNAROUND_TICKS,
-            4.5, 128.0,
-            1.20F, 1.50F,
-            28.0F, 0.0F, 0.0F,
-            0);
+            1, 6, 1,
+            96.0F, 3,
+            102,
+            4.5, 134.0,
+            1.28F, 1.56F,
+            15.5F, 0.0F, 0.0F,
+            0,
+            32.0F, 3, 2, 4, 1,
+            AircraftSortieStateMath.DEFAULT_REGROUP_ORBIT_TICKS,
+            AircraftSortieStateMath.DEFAULT_REGROUP_AA_HIT_MULTIPLIER,
+            AircraftSortieStateMath.DEFAULT_AUTO_RETARGET_RADIUS,
+            1.0F);
 
     public static final AircraftCombatSpec C6N_SAIUN = new AircraftCombatSpec(
             id("c6n_saiun"),
@@ -62,12 +77,17 @@ public final class AircraftCombatCatalog {
             AircraftRole.RECONNAISSANCE,
             null,
             0, 0, 0,
-            18.0F, 1,
-            AircraftCombatSpec.DEFAULT_TURNAROUND_TICKS,
-            16.0, 128.0,
-            1.35F, 1.65F,
+            30.0F, 1,
+            90,
+            16.0, 152.0,
+            1.52F, 1.80F,
             0.0F, 0.0F, 0.0F,
-            0);
+            0,
+            30.0F, 0, 0, 0, 1,
+            AircraftSortieStateMath.DEFAULT_REGROUP_ORBIT_TICKS,
+            AircraftSortieStateMath.DEFAULT_REGROUP_AA_HIT_MULTIPLIER,
+            0.0,
+            1.0F);
 
     public static final List<AircraftCombatSpec> BUILTINS = List.of(
             PHANTOM_FG1, B25_DOOLITTLE, TU91, C6N_SAIUN);

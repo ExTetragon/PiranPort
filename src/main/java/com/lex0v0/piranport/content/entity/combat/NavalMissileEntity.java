@@ -55,6 +55,7 @@ public final class NavalMissileEntity extends AbstractNavalProjectile {
     private float armorIgnore = MissileBallisticsMath.SY1_ARMOR_IGNORE;
     private float proximityRadius = MissileBallisticsMath.SY1_PROXIMITY_RADIUS;
     private float dispersionMultiplier = 1.0F;
+    private float speedScale = 1.0F;
     private int flightTicks;
     private int maxFlightTicks = MissileBallisticsMath.SY1_MAX_FLIGHT_TICKS;
     private boolean autoInterceptor;
@@ -101,11 +102,13 @@ public final class NavalMissileEntity extends AbstractNavalProjectile {
         Vec3 norm = normalizeOrDefault(launchDir, AS_FALLBACK_DIR);
         Vec3 dir = startsUnderwater ? new Vec3(norm.x * 0.25, 1.0, norm.z * 0.25) : norm;
         float speed = startsUnderwater ? MissileBallisticsMath.SUBMARINE_ASCENT_SPEED : MissileBallisticsMath.SY1_LAUNCH_SPEED;
-        return initMissile(level, shooter, origin, dir, AS_FALLBACK_DIR, ROLE_ANTI_SHIP,
+        NavalMissileEntity m = initMissile(level, shooter, origin, dir, AS_FALLBACK_DIR, ROLE_ANTI_SHIP,
                 startsUnderwater ? STAGE_UNDERWATER_ASCENT : STAGE_CLIMB, speed, hostile,
                 Config.ANTI_SHIP_MISSILE_TERRAIN_DESTRUCTION.get(), spec.baseDamage(), spec.apArmorIgnore(),
                 Math.max(0.2F, spec.aaProximityRadius()), Math.max(1.0F, dispersionMultiplier),
                 MissileBallisticsMath.SY1_MAX_FLIGHT_TICKS, false, targetUuid, hostile, AbyssalFriendlyFireSpec.INHERIT);
+        m.speedScale = Math.clamp(spec.muzzleSpeed() / 0.95F, 0.75F, 1.60F);
+        return m;
     }
 
     public static NavalMissileEntity createAntiAir(
@@ -130,8 +133,19 @@ public final class NavalMissileEntity extends AbstractNavalProjectile {
             Level level, @Nullable LivingEntity shooter, Vec3 origin, Vec3 launchDir, @Nullable UUID targetUuid,
             float baseDamage, float armorIgnore, @Nullable AbyssalFriendlyFireSpec ffSpec,
             boolean allowWeaponTerrainDestruction) {
-        return initMissile(level, shooter, origin, launchDir, AS_FALLBACK_DIR, ROLE_ANTI_SHIP,
-                STAGE_CLIMB, MissileBallisticsMath.SY1_LAUNCH_SPEED, true,
+        return createHostileAntiShip(level, shooter, origin, launchDir, targetUuid,
+                baseDamage, armorIgnore, ffSpec, allowWeaponTerrainDestruction, false);
+    }
+
+    public static NavalMissileEntity createHostileAntiShip(
+            Level level, @Nullable LivingEntity shooter, Vec3 origin, Vec3 launchDir, @Nullable UUID targetUuid,
+            float baseDamage, float armorIgnore, @Nullable AbyssalFriendlyFireSpec ffSpec,
+            boolean allowWeaponTerrainDestruction, boolean startsUnderwater) {
+        Vec3 norm = normalizeOrDefault(launchDir, AS_FALLBACK_DIR);
+        Vec3 dir = startsUnderwater ? new Vec3(norm.x * 0.25, 1.0, norm.z * 0.25) : norm;
+        float launchSpeed = startsUnderwater ? MissileBallisticsMath.SUBMARINE_ASCENT_SPEED : MissileBallisticsMath.SY1_LAUNCH_SPEED;
+        return initMissile(level, shooter, origin, dir, AS_FALLBACK_DIR, ROLE_ANTI_SHIP,
+                startsUnderwater ? STAGE_UNDERWATER_ASCENT : STAGE_CLIMB, launchSpeed, true,
                 allowWeaponTerrainDestruction && Config.ANTI_SHIP_MISSILE_TERRAIN_DESTRUCTION.get(),
                 Math.max(1.0F, baseDamage), Math.clamp(armorIgnore, 0.0F, 0.85F),
                 MissileBallisticsMath.SY1_PROXIMITY_RADIUS, 1.0F, MissileBallisticsMath.SY1_MAX_FLIGHT_TICKS,
@@ -303,7 +317,7 @@ public final class NavalMissileEntity extends AbstractNavalProjectile {
         Vec3 curDir = normalizeOrDefault(currentVel, new Vec3(0.0, 0.0, 1.0));
         if (stage == STAGE_UNDERWATER_ASCENT) return curDir.scale(MissileBallisticsMath.SUBMARINE_ASCENT_SPEED);
         if (stage == STAGE_CLIMB) return curDir.scale(MissileBallisticsMath.SY1_LAUNCH_SPEED);
-        float speed = stage == STAGE_TERMINAL_DIVE ? MissileBallisticsMath.SY1_DIVE_SPEED : MissileBallisticsMath.SY1_CRUISE_SPEED;
+        float speed = (stage == STAGE_TERMINAL_DIVE ? MissileBallisticsMath.SY1_DIVE_SPEED : MissileBallisticsMath.SY1_CRUISE_SPEED) * speedScale;
         if (target == null) {
             Vec3 horiz = new Vec3(curDir.x, 0.0, curDir.z);
             Vec3 blindDir = curDir.y > -0.20

@@ -11,13 +11,15 @@ import net.minecraft.resources.ResourceLocation;
 public record EquipmentDefinition(ResourceLocation id, EquipmentCategory category,
         List<String> searchNames, int maxDurability, ShipStats modifiers, int fuelCapacity,
         Optional<GunClass> gunClass, Optional<TorpedoUse> torpedoUse, Optional<ArmorClass> armorClass,
-        Optional<MissileSpec> missileSpec, NavalTier tier) {
+        Optional<MissileSpec> missileSpec, NavalTier tier,
+        Optional<ArmorSpec> armorSpec, Optional<SensorSpec> sensorSpec, Optional<PropulsionSpec> propulsionSpec) {
     public EquipmentDefinition {
         Objects.requireNonNull(id); Objects.requireNonNull(category); Objects.requireNonNull(modifiers);
         searchNames = List.copyOf(searchNames).stream().distinct().toList();
         Objects.requireNonNull(gunClass); Objects.requireNonNull(torpedoUse); Objects.requireNonNull(armorClass);
         Objects.requireNonNull(missileSpec);
         Objects.requireNonNull(tier);
+        Objects.requireNonNull(armorSpec); Objects.requireNonNull(sensorSpec); Objects.requireNonNull(propulsionSpec);
         if (maxDurability <= 0 || fuelCapacity < 0
                 || (category.group() == EquipmentCategory.Group.AIRCRAFT) != (fuelCapacity > 0)
                 || (category == EquipmentCategory.MAIN_GUN) != gunClass.isPresent()
@@ -30,9 +32,18 @@ public record EquipmentDefinition(ResourceLocation id, EquipmentCategory categor
     public EquipmentDefinition(ResourceLocation id, EquipmentCategory category,
             List<String> searchNames, int maxDurability, ShipStats modifiers, int fuelCapacity,
             Optional<GunClass> gunClass, Optional<TorpedoUse> torpedoUse, Optional<ArmorClass> armorClass,
+            Optional<MissileSpec> missileSpec, NavalTier tier) {
+        this(id, category, searchNames, maxDurability, modifiers, fuelCapacity,
+                gunClass, torpedoUse, armorClass, missileSpec, tier,
+                Optional.empty(), Optional.empty(), Optional.empty());
+    }
+    public EquipmentDefinition(ResourceLocation id, EquipmentCategory category,
+            List<String> searchNames, int maxDurability, ShipStats modifiers, int fuelCapacity,
+            Optional<GunClass> gunClass, Optional<TorpedoUse> torpedoUse, Optional<ArmorClass> armorClass,
             Optional<MissileSpec> missileSpec) {
         this(id, category, searchNames, maxDurability, modifiers, fuelCapacity,
-                gunClass, torpedoUse, armorClass, missileSpec, NavalTier.T1);
+                gunClass, torpedoUse, armorClass, missileSpec, NavalTier.T1,
+                Optional.empty(), Optional.empty(), Optional.empty());
     }
 
     public String translationKey() { return "equipment.piranport." + id.getPath(); }

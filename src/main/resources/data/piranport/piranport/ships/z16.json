@@ -1,0 +1,14 @@
+{
+  "order": 83,
+  "ship_type": "destroyer",
+  "tier": "T1",
+  "nationality": "g",
+  "aliases": [
+    "Z16",
+    "Z-16",
+    "弗里德里希·埃科尔特"
+  ],
+  "durability": 12,
+  "armor": 2.0,
+  "reference_speed": 36.5
+}

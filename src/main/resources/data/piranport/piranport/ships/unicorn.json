@@ -1,0 +1,14 @@
+{
+  "order": 65,
+  "ship_type": "light_aircraft_carrier",
+  "tier": "T1",
+  "nationality": "e",
+  "aliases": [
+    "独角兽",
+    "Unicorn",
+    "I72"
+  ],
+  "durability": 21,
+  "armor": 3.5,
+  "reference_speed": 24.0
+}

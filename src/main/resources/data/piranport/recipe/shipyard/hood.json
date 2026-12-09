@@ -1,9 +1,9 @@
 {
   "type": "piranport:shipyard",
   "ship": "piranport:hood",
-  "fuel": 5000,
-  "ammunition": 80,
-  "steel": 48,
-  "aluminum": 12,
-  "seconds": 165
+  "fuel": 4700,
+  "ammunition": 72,
+  "steel": 46,
+  "aluminum": 18,
+  "seconds": 115
 }

@@ -3,12 +3,20 @@ package com.lex0v0.piranport.domain.equipment;
 import com.lex0v0.piranport.domain.NavalTier;
 import com.lex0v0.piranport.domain.combat.LockSensorProfile;
 import com.lex0v0.piranport.domain.ship.ShipType;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import org.jetbrains.annotations.Nullable;
 
 // 装备生存闭环纯领域数学与常量表：集中管理抗冲击公式、被动叠加曲线、航速硬顶、快修/损管参数与维修计价。
 public final class EquipmentSurvivalMath {
-    // 抗冲击减伤层常量（方案 A：EHP = 1 + P/20，硬封顶 50%，保底 >= 1.0F）。
+    // 抗冲击减伤层常量（方案 A：EHP = 1 + P/20，硬封顶 50%，保底 >= 1.0F；舰体基础护甲折算系数 alpha = 0.50）。
     public static final double NAVAL_MITIGATION_HALF_POINT = 20.0;
     public static final double NAVAL_MITIGATION_CAP = 0.50;
+    public static final double HULL_ARMOR_IMPACT_ALPHA = 0.50;
+    public static final double MAX_FLOODING_DURATION_REDUCTION = 0.60;
+    public static final double MIN_FUEL_CONSUMPTION_MULTIPLIER = 0.70;
+    public static final double MIN_SHIP_CRUISE_SPEED_BPS = 2.0;
     public static final float NAVAL_MITIGATION_MIN_DAMAGE = 1.0F;
 
     // 先进型动力系统参数与水面航速硬上限。
@@ -28,8 +36,10 @@ public final class EquipmentSurvivalMath {
     public static final double SONAR_MAX_UNDERWATER_RANGE = 64.0;
     public static final int SENSOR_TRACKING_TICKS_PER_WEAR = 400;
 
-    // 快修与损管核心常量。
+    // 快修与损管核心常量（0.5.2 动态回血：4.0 + 0.12 * maxHealth，QUICK_REPAIR_HEAL 保留作旧常量参考）。
     public static final float QUICK_REPAIR_HEAL = 8.0F;
+    public static final float QUICK_REPAIR_BASE_HEAL = 4.0F;
+    public static final float QUICK_REPAIR_MAX_HP_RATIO = 0.12F;
     public static final int QUICK_REPAIR_FOOD = 2;
     public static final float QUICK_REPAIR_SATURATION = 4.0F;
     public static final float DAMAGE_CONTROL_INSTANT_RATIO = 0.50F;
@@ -97,11 +107,38 @@ public final class EquipmentSurvivalMath {
     }
 
     public static double armorToughnessBonus(EquipmentDefinition definition) {
-        return definition == null ? 0.0 : definition.armorClass().map(EquipmentSurvivalMath::armorToughnessBonus).orElse(0.0);
+        if (definition == null) return 0.0;
+        if (definition.armorSpec().isPresent()) return definition.armorSpec().get().toughness();
+        return definition.armorClass().map(EquipmentSurvivalMath::armorToughnessBonus).orElse(0.0);
     }
 
     public static double armorImpactPoints(EquipmentDefinition definition) {
-        return definition == null ? 0.0 : definition.armorClass().map(EquipmentSurvivalMath::armorImpactPoints).orElse(0.0);
+        if (definition == null) return 0.0;
+        if (definition.armorSpec().isPresent()) return definition.armorSpec().get().impactPoints();
+        return definition.armorClass().map(EquipmentSurvivalMath::armorImpactPoints).orElse(0.0);
+    }
+
+    public static double floodingDurationReduction(EquipmentDefinition definition) {
+        return definition == null ? 0.0
+                : definition.armorSpec().map(ArmorSpec::floodingDurationReduction).orElse(0.0);
+    }
+
+    public static double fuelConsumptionMultiplier(EquipmentDefinition definition) {
+        return definition == null ? 1.0
+                : definition.propulsionSpec().map(PropulsionSpec::fuelConsumptionMultiplier).orElse(1.0);
+    }
+
+    public static @Nullable SensorSpec effectiveSensorSpec(EquipmentDefinition definition) {
+        if (definition == null) return null;
+        if (definition.sensorSpec().isPresent()) return definition.sensorSpec().get();
+        if (definition.category() == EquipmentCategory.RADAR) return SensorSpec.DEFAULT_RADAR;
+        if (definition.category() == EquipmentCategory.SONAR) return SensorSpec.DEFAULT_SONAR;
+        return null;
+    }
+
+    public static double hullArmorImpactPoints(double shipBaseArmor) {
+        if (!Double.isFinite(shipBaseArmor) || shipBaseArmor <= 0.0) return 0.0;
+        return shipBaseArmor * HULL_ARMOR_IMPACT_ALPHA;
     }
 
     // 抗冲击减伤率：P_eff = P * (1 - armorIgnore)，双曲饱和并硬封顶 50%。
@@ -119,10 +156,16 @@ public final class EquipmentSurvivalMath {
         return Math.max(Math.min(incomingDamage, NAVAL_MITIGATION_MIN_DAMAGE), (float) (incomingDamage * (1.0 - mitigation)));
     }
 
-    // 快修自动触发血量阈值：缺血 >= 8 或血量 <= 50% 取高者，且必须实际缺血。
+    // 动态快修治疗量：4.0 + 12% * maxHealth（兼容 DD ~30 HP 与 BB ~74 HP）。
+    public static float quickRepairHeal(float maxHealth) {
+        float safeMax = Float.isFinite(maxHealth) && maxHealth > 0.0F ? maxHealth : 0.0F;
+        return QUICK_REPAIR_BASE_HEAL + QUICK_REPAIR_MAX_HP_RATIO * safeMax;
+    }
+
+    // 快修自动触发血量阈值：缺血 >= quickRepairHeal(maxHealth) 或血量 <= 50% 取高者，且必须实际缺血。
     public static boolean shouldAutoQuickRepair(float currentHealth, float maxHealth) {
         if (currentHealth <= 0.0F || maxHealth <= 0.0F || currentHealth >= maxHealth) return false;
-        return currentHealth <= Math.max(maxHealth - QUICK_REPAIR_HEAL, maxHealth * 0.5F);
+        return currentHealth <= Math.max(maxHealth - quickRepairHeal(maxHealth), maxHealth * 0.5F);
     }
 
     // 变身 10s 整备恢复预算：首次/满血退变身/重生（savedTruncatedBonus < 0）享受完整上限增量，否则严格以截断值封顶，杜绝切态刷血。
@@ -145,35 +188,106 @@ public final class EquipmentSurvivalMath {
         return 2.0 - Math.pow(0.5, count - 1);
     }
 
+    // 降序加权边际递减 E(w) = sum_{i=1..k} w_(i) * 2^(1-i)；当所有权重为 1.0 时与 diminishingEffectiveCount(k) 等价。
+    public static double diminishingWeightedSum(@Nullable List<Double> weights) {
+        if (weights == null || weights.isEmpty()) return 0.0;
+        List<Double> valid = new ArrayList<>(weights.size());
+        for (Double w : weights) {
+            if (w != null && Double.isFinite(w) && w > 0.0) {
+                valid.add(w);
+            }
+        }
+        if (valid.isEmpty()) return 0.0;
+        valid.sort(Collections.reverseOrder());
+        double total = 0.0;
+        double factor = 1.0;
+        for (double w : valid) {
+            total += w * factor;
+            factor *= 0.5;
+        }
+        return total;
+    }
+
     public static double radarMaxLockRange(int radarCount) {
-        double e = diminishingEffectiveCount(radarCount);
+        return radarMaxLockRangeFromWeight(diminishingEffectiveCount(radarCount));
+    }
+
+    public static double radarMaxLockRangeFromWeight(double effectiveWeight) {
+        double e = Double.isFinite(effectiveWeight) && effectiveWeight > 0.0 ? effectiveWeight : 0.0;
         return Math.min(RADAR_MAX_LOCK_RANGE, LockSensorProfile.OPTICAL_MAX_LOCK_RANGE + RADAR_RANGE_STEP * e);
     }
 
     public static float radarConvergeMultiplier(int radarCount) {
-        return (float) (1.0 + RADAR_CONVERGE_STEP * diminishingEffectiveCount(radarCount));
+        return radarConvergeMultiplierFromWeight(diminishingEffectiveCount(radarCount));
+    }
+
+    public static float radarConvergeMultiplierFromWeight(double effectiveWeight) {
+        double e = Double.isFinite(effectiveWeight) && effectiveWeight > 0.0 ? effectiveWeight : 0.0;
+        return (float) (1.0 + RADAR_CONVERGE_STEP * e);
     }
 
     public static double radarSecondaryRange(int radarCount) {
-        return LockSensorProfile.OPTICAL_SECONDARY_RANGE + RADAR_SECONDARY_RANGE_STEP * diminishingEffectiveCount(radarCount);
+        return radarSecondaryRangeFromWeight(diminishingEffectiveCount(radarCount));
+    }
+
+    public static double radarSecondaryRangeFromWeight(double effectiveWeight) {
+        double e = Double.isFinite(effectiveWeight) && effectiveWeight > 0.0 ? effectiveWeight : 0.0;
+        return LockSensorProfile.OPTICAL_SECONDARY_RANGE + RADAR_SECONDARY_RANGE_STEP * e;
     }
 
     public static double sonarUnderwaterRange(int sonarCount) {
         if (sonarCount <= 0) return 0.0;
-        double e = diminishingEffectiveCount(sonarCount);
-        return Math.min(SONAR_MAX_UNDERWATER_RANGE, SONAR_BASE_UNDERWATER_RANGE + SONAR_RANGE_STEP * (e - 1.0));
+        return sonarUnderwaterRangeFromWeight(diminishingEffectiveCount(sonarCount));
+    }
+
+    public static double sonarUnderwaterRangeFromWeight(double effectiveWeight) {
+        if (!Double.isFinite(effectiveWeight) || effectiveWeight <= 0.0) return 0.0;
+        return Math.clamp(SONAR_BASE_UNDERWATER_RANGE + SONAR_RANGE_STEP * (effectiveWeight - 1.0),
+                8.0, SONAR_MAX_UNDERWATER_RANGE);
     }
 
     public static LockSensorProfile sensorProfile(int radarCount, int sonarCount) {
         int r = Math.max(0, radarCount);
         int s = Math.max(0, sonarCount);
         if (r == 0 && s == 0) return LockSensorProfile.OPTICAL_DEFAULT;
+        return sensorProfile(
+                Collections.nCopies(r, SensorSpec.DEFAULT_RADAR),
+                Collections.nCopies(s, SensorSpec.DEFAULT_SONAR));
+    }
+
+    public static LockSensorProfile sensorProfile(@Nullable List<SensorSpec> radars, @Nullable List<SensorSpec> sonars) {
+        List<Double> rangeW = new ArrayList<>();
+        List<Double> convergeW = new ArrayList<>();
+        List<Double> secondaryW = new ArrayList<>();
+        List<Double> underwaterW = new ArrayList<>();
+        if (radars != null) {
+            for (SensorSpec spec : radars) {
+                if (spec == null) continue;
+                if (spec.rangeWeight() > 0.0) rangeW.add(spec.rangeWeight());
+                if (spec.convergeWeight() > 0.0) convergeW.add(spec.convergeWeight());
+                if (spec.secondaryRangeWeight() > 0.0) secondaryW.add(spec.secondaryRangeWeight());
+                if (spec.underwaterWeight() > 0.0) underwaterW.add(spec.underwaterWeight());
+            }
+        }
+        if (sonars != null) {
+            for (SensorSpec spec : sonars) {
+                if (spec == null) continue;
+                if (spec.rangeWeight() > 0.0) rangeW.add(spec.rangeWeight());
+                if (spec.convergeWeight() > 0.0) convergeW.add(spec.convergeWeight());
+                if (spec.secondaryRangeWeight() > 0.0) secondaryW.add(spec.secondaryRangeWeight());
+                if (spec.underwaterWeight() > 0.0) underwaterW.add(spec.underwaterWeight());
+            }
+        }
+        if (rangeW.isEmpty() && convergeW.isEmpty() && secondaryW.isEmpty() && underwaterW.isEmpty()) {
+            return LockSensorProfile.OPTICAL_DEFAULT;
+        }
+        double eUnderwater = diminishingWeightedSum(underwaterW);
         return new LockSensorProfile(
-                radarMaxLockRange(r),
-                radarConvergeMultiplier(r),
-                s > 0,
-                sonarUnderwaterRange(s),
-                radarSecondaryRange(r));
+                radarMaxLockRangeFromWeight(diminishingWeightedSum(rangeW)),
+                radarConvergeMultiplierFromWeight(diminishingWeightedSum(convergeW)),
+                eUnderwater > 0.0,
+                sonarUnderwaterRangeFromWeight(eUnderwater),
+                radarSecondaryRangeFromWeight(diminishingWeightedSum(secondaryW)));
     }
 
     // 单件装备维修费用（精确到钢粒/铝粒与 mB 燃油，1 锭 = 9 粒）。

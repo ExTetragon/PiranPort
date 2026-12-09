@@ -41,6 +41,8 @@ public final class AerialBombEntity extends AbstractNavalProjectile {
     private float baseDamage = 15.0F;
     private float splashRadius = 1.8F;
     private float gravity = DEFAULT_GRAVITY;
+    private float armorReferenceScale = 1.0F;
+    private float aswDamageMultiplier = 1.0F;
     private @Nullable UUID authorizedDummyUuid;
 
     public AerialBombEntity(EntityType<? extends AerialBombEntity> type, Level level) {
@@ -52,6 +54,17 @@ public final class AerialBombEntity extends AbstractNavalProjectile {
                                                 float baseDamage, float splashRadius,
                                                 @Nullable UUID authorizedDummyUuid,
                                                 @Nullable Vec3 predictedImpact, boolean impactOverWater) {
+        return createPlayer(level, owner, releasePos, initialVelocity, baseDamage, splashRadius,
+                1.0F, 1.0F, true, authorizedDummyUuid, predictedImpact, impactOverWater);
+    }
+
+    public static AerialBombEntity createPlayer(Level level, @Nullable LivingEntity owner,
+                                                Vec3 releasePos, Vec3 initialVelocity,
+                                                float baseDamage, float splashRadius,
+                                                float armorReferenceScale, float aswDamageMultiplier,
+                                                boolean allowTerrainDestruction,
+                                                @Nullable UUID authorizedDummyUuid,
+                                                @Nullable Vec3 predictedImpact, boolean impactOverWater) {
         AerialBombEntity bomb = new AerialBombEntity(ModEntityTypes.AERIAL_BOMB.get(), level);
         if (owner != null) bomb.setOwner(owner);
         bomb.setPos(releasePos.x, releasePos.y, releasePos.z);
@@ -60,8 +73,10 @@ public final class AerialBombEntity extends AbstractNavalProjectile {
         bomb.baseDamage = Math.max(0.0F, baseDamage);
         bomb.splashRadius = Math.max(0.8F, splashRadius);
         bomb.gravity = DEFAULT_GRAVITY;
+        bomb.armorReferenceScale = Float.isFinite(armorReferenceScale) && armorReferenceScale > 1.0F ? armorReferenceScale : 1.0F;
+        bomb.aswDamageMultiplier = Float.isFinite(aswDamageMultiplier) && aswDamageMultiplier > 0.0F ? aswDamageMultiplier : 1.0F;
         bomb.authorizedDummyUuid = authorizedDummyUuid;
-        bomb.allowTerrainDestruction = true;
+        bomb.allowTerrainDestruction = allowTerrainDestruction;
         bomb.initPlayerWeaponsFree(owner, false);
         bomb.setPredictedImpact(predictedImpact, impactOverWater);
         bomb.updateRotation();
@@ -74,6 +89,17 @@ public final class AerialBombEntity extends AbstractNavalProjectile {
                                                  @Nullable AbyssalFriendlyFireSpec ffSpec,
                                                  boolean allowTerrainDestruction,
                                                  @Nullable Vec3 predictedImpact, boolean impactOverWater) {
+        return createHostile(level, owner, releasePos, initialVelocity, baseDamage, splashRadius,
+                1.0F, ffSpec, allowTerrainDestruction, predictedImpact, impactOverWater);
+    }
+
+    public static AerialBombEntity createHostile(Level level, @Nullable LivingEntity owner,
+                                                 Vec3 releasePos, Vec3 initialVelocity,
+                                                 float baseDamage, float splashRadius,
+                                                 float armorReferenceScale,
+                                                 @Nullable AbyssalFriendlyFireSpec ffSpec,
+                                                 boolean allowTerrainDestruction,
+                                                 @Nullable Vec3 predictedImpact, boolean impactOverWater) {
         AerialBombEntity bomb = new AerialBombEntity(ModEntityTypes.AERIAL_BOMB.get(), level);
         if (owner != null) bomb.setOwner(owner);
         bomb.setPos(releasePos.x, releasePos.y, releasePos.z);
@@ -82,6 +108,8 @@ public final class AerialBombEntity extends AbstractNavalProjectile {
         bomb.baseDamage = Math.max(0.0F, baseDamage);
         bomb.splashRadius = Math.max(0.8F, splashRadius);
         bomb.gravity = DEFAULT_GRAVITY;
+        bomb.armorReferenceScale = Float.isFinite(armorReferenceScale) && armorReferenceScale > 1.0F ? armorReferenceScale : 1.0F;
+        bomb.aswDamageMultiplier = 1.0F;
         bomb.allowTerrainDestruction = allowTerrainDestruction;
         bomb.initFriendlyFire(owner, ffSpec);
         bomb.setPredictedImpact(predictedImpact, impactOverWater);
@@ -112,6 +140,18 @@ public final class AerialBombEntity extends AbstractNavalProjectile {
 
     public float splashRadius() {
         return splashRadius;
+    }
+
+    public float armorReferenceScale() {
+        return armorReferenceScale;
+    }
+
+    public float aswDamageMultiplier() {
+        return aswDamageMultiplier;
+    }
+
+    public boolean allowsTerrainDestruction() {
+        return allowTerrainDestruction;
     }
 
     @Override
@@ -201,7 +241,7 @@ public final class AerialBombEntity extends AbstractNavalProjectile {
         boolean hostile = isHostile();
         Entity owner = getOwner();
         NavalCombatDamage.applyAircraftBombSplash(sl, this, owner, impact,
-                splashRadius, baseDamage, authorizedDummyUuid, hostile);
+                splashRadius, baseDamage, authorizedDummyUuid, hostile, aswDamageMultiplier);
         if (allowTerrainDestruction) {
             NavalCombatDamage.triggerOptionalTerrainExplosion(sl, this, owner, impact, splashRadius, onWater);
         }
