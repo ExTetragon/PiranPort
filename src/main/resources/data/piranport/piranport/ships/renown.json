@@ -1,0 +1,14 @@
+{
+  "order": 38,
+  "ship_type": "battlecruiser",
+  "tier": "T1",
+  "nationality": "e",
+  "aliases": [
+    "声望",
+    "Renown",
+    "战神声望"
+  ],
+  "durability": 32,
+  "armor": 5.5,
+  "reference_speed": 31.5
+}

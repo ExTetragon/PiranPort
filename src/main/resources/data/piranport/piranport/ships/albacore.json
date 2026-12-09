@@ -1,0 +1,14 @@
+{
+  "order": 102,
+  "ship_type": "submarine",
+  "tier": "T3",
+  "nationality": "u",
+  "aliases": [
+    "大青花鱼",
+    "Albacore",
+    "SS-218"
+  ],
+  "durability": 17,
+  "armor": 3.0,
+  "reference_speed": 20.5
+}

@@ -1,0 +1,37 @@
+{
+  "order": 32,
+  "category": "main_gun",
+  "tier": "T3",
+  "aliases": [
+    "德国三联283毫米炮",
+    "German Triple 283 mm Guns (SK C/34)",
+    "283毫米炮",
+    "283mm",
+    "德巡283"
+  ],
+  "max_damage": 1850,
+  "gun_class": "medium_heavy",
+  "modifiers": {
+    "speed": -0.2
+  },
+  "combat": {
+    "barrels": 3,
+    "ammo_cost_per_shot": 3,
+    "reload_ticks": 78,
+    "converge_ticks": 36,
+    "base_damage": 29.5,
+    "secondary_damage": 29.5,
+    "muzzle_speed": 3.1,
+    "gravity": 0.036,
+    "effective_range": 52.0,
+    "spread_base_deg": 0.42,
+    "spread_free_deg": 0.84,
+    "he_splash_radius": 2.8,
+    "depth_charge_water_radius": 2.8,
+    "ap_armor_ignore": 0.52,
+    "aa_proximity_radius": 2.9,
+    "durability_cost": 1,
+    "guidance": "ballistic",
+    "requires_lock": false
+  }
+}

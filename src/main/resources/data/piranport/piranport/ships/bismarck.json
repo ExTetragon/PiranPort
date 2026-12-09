@@ -1,0 +1,13 @@
+{
+  "order": 32,
+  "ship_type": "battleship",
+  "tier": "T3",
+  "nationality": "g",
+  "aliases": [
+    "俾斯麦",
+    "Bismarck"
+  ],
+  "durability": 50,
+  "armor": 11.0,
+  "reference_speed": 30.0
+}

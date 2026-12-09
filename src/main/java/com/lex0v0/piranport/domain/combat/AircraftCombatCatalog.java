@@ -9,7 +9,7 @@ import java.util.Optional;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
 
-// 舰载机参数目录动态只读门面：由 sync_builtins.py 按 equipment/*.json 生成（15 型舰载机），运行期随装备数据包原子替换。
+// 舰载机参数目录动态只读门面：由 sync_builtins.py 按 equipment/*.json 生成（16 型舰载机），运行期随装备数据包原子替换。
 public final class AircraftCombatCatalog {
     private AircraftCombatCatalog() {}
 
@@ -87,6 +87,12 @@ public final class AircraftCombatCatalog {
                     6.5F, 0.0F, 2.3F, 0,
                     26.0F, 2, 3, 3, 1,
                     45, 0.4F, 32.0, 1.8F),
+            new AircraftCombatSpec(id("us_a4_skyhawk"), EquipmentCategory.BOMBER, AircraftRole.BOMBER, AmmunitionType.HIGH_EXPLOSIVE_SHELL,
+                    1, 9, 1, 96.0F, 3, 96,
+                    10.0, 132.0, 1.4F, 1.75F,
+                    8.5F, 0.0F, 2.4F, 0,
+                    32.0F, 3, 3, 3, 1,
+                    45, 0.4F, 32.0, 1.0F),
             B25_DOOLITTLE,
             new AircraftCombatSpec(id("swordfish"), EquipmentCategory.TORPEDO_BOMBER, AircraftRole.TORPEDO_BOMBER, AmmunitionType.STRAIGHT_RUNNING_TORPEDO,
                     1, 4, 1, 66.0F, 3, 110,

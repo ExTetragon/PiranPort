@@ -29,6 +29,46 @@
       "ship": "piranport:taihou",
       "equipment": "piranport:experimental_coilgun",
       "action": "allow"
+    },
+    {
+      "ship": "piranport:taihou",
+      "equipment": "piranport:british_single_120mm",
+      "action": "allow"
+    },
+    {
+      "ship": "piranport:taihou",
+      "equipment": "piranport:japanese_twin_127mm_a",
+      "action": "allow"
+    },
+    {
+      "ship": "piranport:taihou",
+      "equipment": "piranport:german_twin_128mm",
+      "action": "allow"
+    },
+    {
+      "ship": "piranport:taihou",
+      "equipment": "piranport:us_twin_5in_mk38",
+      "action": "allow"
+    },
+    {
+      "ship": "piranport:taihou",
+      "equipment": "piranport:french_twin_127mm_m1948",
+      "action": "allow"
+    },
+    {
+      "ship": "piranport:taihou",
+      "equipment": "piranport:single_152mm_mk12",
+      "action": "allow"
+    },
+    {
+      "ship": "piranport:taihou",
+      "equipment": "piranport:us_triple_6in_mk16",
+      "action": "allow"
+    },
+    {
+      "ship": "piranport:taihou",
+      "equipment": "piranport:soviet_triple_180mm",
+      "action": "allow"
     }
   ]
 }

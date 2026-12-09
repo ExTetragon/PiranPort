@@ -1,0 +1,35 @@
+{
+  "order": 14,
+  "category": "main_gun",
+  "tier": "T3",
+  "aliases": [
+    "美国双联5英寸平高两用炮",
+    "US Twin 5-inch Dual-Purpose Guns (Mk.38)",
+    "Mk.38",
+    "Mk38",
+    "双联5英寸炮",
+    "5in/38"
+  ],
+  "max_damage": 1650,
+  "gun_class": "small",
+  "combat": {
+    "barrels": 2,
+    "ammo_cost_per_shot": 2,
+    "reload_ticks": 28,
+    "converge_ticks": 22,
+    "base_damage": 11.0,
+    "secondary_damage": 11.0,
+    "muzzle_speed": 3.4,
+    "gravity": 0.028,
+    "effective_range": 31.0,
+    "spread_base_deg": 0.54,
+    "spread_free_deg": 1.08,
+    "he_splash_radius": 2.2,
+    "depth_charge_water_radius": 2.2,
+    "ap_armor_ignore": 0.25,
+    "aa_proximity_radius": 3.6,
+    "durability_cost": 1,
+    "guidance": "ballistic",
+    "requires_lock": false
+  }
+}

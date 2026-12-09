@@ -1,0 +1,9 @@
+{
+  "type": "piranport:shipyard",
+  "ship": "piranport:bismarck",
+  "fuel": 7500,
+  "ammunition": 116,
+  "steel": 76,
+  "aluminum": 28,
+  "seconds": 140
+}

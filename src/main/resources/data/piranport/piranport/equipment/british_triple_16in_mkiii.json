@@ -1,0 +1,37 @@
+{
+  "order": 42,
+  "category": "main_gun",
+  "tier": "T4",
+  "aliases": [
+    "英国三联16英寸炮(MK.Ⅲ)",
+    "British Triple 16-inch Guns (Mk.III)",
+    "MK.III",
+    "狮级主炮",
+    "三联406"
+  ],
+  "max_damage": 2400,
+  "gun_class": "large",
+  "modifiers": {
+    "speed": -0.32
+  },
+  "combat": {
+    "barrels": 3,
+    "ammo_cost_per_shot": 3,
+    "reload_ticks": 126,
+    "converge_ticks": 50,
+    "base_damage": 54.0,
+    "secondary_damage": 54.0,
+    "muzzle_speed": 3.0,
+    "gravity": 0.042,
+    "effective_range": 72.0,
+    "spread_base_deg": 0.3,
+    "spread_free_deg": 0.6,
+    "he_splash_radius": 3.4,
+    "depth_charge_water_radius": 3.4,
+    "ap_armor_ignore": 0.68,
+    "aa_proximity_radius": 3.3,
+    "durability_cost": 1,
+    "guidance": "ballistic",
+    "requires_lock": false
+  }
+}

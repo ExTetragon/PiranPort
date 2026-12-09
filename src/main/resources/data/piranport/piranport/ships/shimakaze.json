@@ -1,0 +1,13 @@
+{
+  "order": 84,
+  "ship_type": "destroyer",
+  "tier": "T3",
+  "nationality": "j",
+  "aliases": [
+    "岛风",
+    "Shimakaze"
+  ],
+  "durability": 19,
+  "armor": 3.5,
+  "reference_speed": 40.9
+}

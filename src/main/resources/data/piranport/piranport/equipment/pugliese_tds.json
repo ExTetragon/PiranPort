@@ -1,0 +1,21 @@
+{
+  "order": 172,
+  "category": "armor",
+  "tier": "T3",
+  "aliases": [
+    "普列塞水下防护系统",
+    "Pugliese Torpedo Defense System",
+    "普列塞",
+    "普列塞防雷系统",
+    "TDS"
+  ],
+  "max_damage": 2300,
+  "armor_class": "large",
+  "modifiers": {
+    "armor": 8.5,
+    "speed": -0.26
+  },
+  "armor_toughness": 5.5,
+  "impact_points": 10.5,
+  "flooding_duration_reduction": 0.25
+}

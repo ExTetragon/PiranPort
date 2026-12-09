@@ -1,0 +1,35 @@
+{
+  "order": 62,
+  "category": "torpedo_launcher",
+  "tier": "T4",
+  "aliases": [
+    "61厘米五连装氧气鱼雷",
+    "Type 93 Mod 3 Quintuple 61 cm Oxygen Torpedoes",
+    "五连装氧气鱼雷",
+    "93式氧雷",
+    "岛风鱼雷"
+  ],
+  "max_damage": 2200,
+  "torpedo_use": "general",
+  "combat": {
+    "barrels": 3,
+    "ammo_cost_per_shot": 3,
+    "reload_ticks": 225,
+    "converge_ticks": 22,
+    "base_damage": 34.0,
+    "secondary_damage": 27.5,
+    "muzzle_speed": 0.94,
+    "gravity": 0.045,
+    "effective_range": 96.0,
+    "spread_base_deg": 0.22,
+    "spread_free_deg": 0.52,
+    "he_splash_radius": 2.4,
+    "depth_charge_water_radius": 0.9,
+    "ap_armor_ignore": 0.6,
+    "aa_proximity_radius": 0.9,
+    "durability_cost": 1,
+    "guidance": "acoustic",
+    "requires_lock": false,
+    "flooding_duration_multiplier": 1.35
+  }
+}

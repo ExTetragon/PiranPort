@@ -1,0 +1,49 @@
+{
+  "order": 118,
+  "category": "bomber",
+  "tier": "T3",
+  "aliases": [
+    "A-4天鹰",
+    "A-4 Skyhawk Attack Aircraft",
+    "A-4",
+    "A4",
+    "天鹰"
+  ],
+  "max_damage": 1850,
+  "fuel_capacity": 2200,
+  "combat": {
+    "barrels": 3,
+    "ammo_cost_per_shot": 1,
+    "reload_ticks": 96,
+    "spread_base_deg": 0.34,
+    "spread_free_deg": 0.68,
+    "guidance": "guided",
+    "requires_lock": true
+  },
+  "aircraft": {
+    "role": "bomber",
+    "ammo_type": "high_explosive_shell",
+    "min_sortie_ammo": 1,
+    "max_sortie_ammo": 9,
+    "ammo_per_attack": 1,
+    "visual_wingmen": 3,
+    "turnaround_ticks": 96,
+    "cruise_altitude": 10.0,
+    "max_operating_radius": 132.0,
+    "cruise_speed": 1.4,
+    "dive_speed": 1.75,
+    "primary_base_damage": 8.5,
+    "secondary_base_damage": 0.0,
+    "splash_radius": 2.4,
+    "strafe_cooldown_ticks": 0,
+    "per_plane_hp": 32.0,
+    "max_passes": 3,
+    "drop_per_pass": 3,
+    "ripple_interval_ticks": 3,
+    "strafe_burst_count": 1,
+    "regroup_orbit_ticks": 45,
+    "regroup_aa_hit_multiplier": 0.4,
+    "auto_retarget_radius": 32.0,
+    "asw_damage_multiplier": 1.0
+  }
+}

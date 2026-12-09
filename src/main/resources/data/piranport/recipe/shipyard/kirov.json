@@ -1,0 +1,9 @@
+{
+  "type": "piranport:shipyard",
+  "ship": "piranport:kirov",
+  "fuel": 4600,
+  "ammunition": 76,
+  "steel": 44,
+  "aluminum": 20,
+  "seconds": 95
+}

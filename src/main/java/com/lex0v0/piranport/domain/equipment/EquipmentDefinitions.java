@@ -10,7 +10,7 @@ import java.util.Optional;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
 
-// 耐久装备目录动态只读门面：由 sync_builtins.py 按 equipment/*.json 生成（59 型耐久装备），运行期由统一装备数据包加载器与同步包原子替换。
+// 耐久装备目录动态只读门面：由 sync_builtins.py 按 equipment/*.json 生成（73 型耐久装备），运行期由统一装备数据包加载器与同步包原子替换。
 public final class EquipmentDefinitions {
     private EquipmentDefinitions() {}
 
@@ -27,18 +27,24 @@ public final class EquipmentDefinitions {
                     List.of("日本12.7厘米连装炮", "Japanese Twin 12.7 cm Guns (Type A)", "日127连装", "12.7厘米炮", "A型炮"), 1000, ShipStats.ZERO, 0, Optional.of(GunClass.SMALL), Optional.empty(), Optional.empty(), Optional.empty(), NavalTier.T1),
             new EquipmentDefinition(id("german_twin_128mm"), EquipmentCategory.MAIN_GUN,
                     List.of("德国双联128毫米高平两用炮", "German Twin 128 mm Dual-Purpose Guns", "德双128", "128mm高平", "KM40"), 1350, ShipStats.ZERO, 0, Optional.of(GunClass.SMALL), Optional.empty(), Optional.empty(), Optional.empty(), NavalTier.T2),
+            new EquipmentDefinition(id("us_twin_5in_mk38"), EquipmentCategory.MAIN_GUN,
+                    List.of("美国双联5英寸平高两用炮", "US Twin 5-inch Dual-Purpose Guns (Mk.38)", "Mk.38", "Mk38", "双联5英寸炮", "5in/38"), 1650, ShipStats.ZERO, 0, Optional.of(GunClass.SMALL), Optional.empty(), Optional.empty(), Optional.empty(), NavalTier.T3),
             new EquipmentDefinition(id("single_152mm_mk12"), EquipmentCategory.MAIN_GUN,
                     List.of("英国单装6英寸炮", "British Single 6-inch Gun (Mk.XII)", "单装152", "英单6寸", "Mk.XII"), 1100, ShipStats.ZERO, 0, Optional.of(GunClass.MEDIUM_LIGHT), Optional.empty(), Optional.empty(), Optional.empty(), NavalTier.T1),
             new EquipmentDefinition(id("british_twin_mkn5_6in"), EquipmentCategory.MAIN_GUN,
                     List.of("英国双联MK.N5型6英寸高平速射炮", "British Twin Mk.N5 6-inch Guns", "MK.N5", "MkN5", "英国六英寸炮"), 1561, ShipStats.ZERO, 0, Optional.of(GunClass.MEDIUM_LIGHT), Optional.empty(), Optional.empty(), Optional.empty(), NavalTier.T2),
             new EquipmentDefinition(id("us_triple_6in_mk16"), EquipmentCategory.MAIN_GUN,
                     List.of("美国三联6英寸炮", "US Triple 6-inch Guns (Mk.16)", "美三联152", "三联6寸", "海伦娜炮"), 1561, ShipStats.ZERO, 0, Optional.of(GunClass.MEDIUM_LIGHT), Optional.empty(), Optional.empty(), Optional.empty(), NavalTier.T2),
+            new EquipmentDefinition(id("soviet_triple_180mm"), EquipmentCategory.MAIN_GUN,
+                    List.of("苏联三联180毫米炮", "Soviet Triple 180 mm Guns (B-1-P)", "180毫米炮", "B-1-P", "基洛夫炮"), 1800, ShipStats.ZERO, 0, Optional.of(GunClass.MEDIUM_LIGHT), Optional.empty(), Optional.empty(), Optional.empty(), NavalTier.T3),
             new EquipmentDefinition(id("us_twin_8in_mk9"), EquipmentCategory.MAIN_GUN,
                     List.of("美国双联8英寸炮", "US Twin 8-inch Guns (Mk.9)", "美双203", "双联8寸", "Mk.9"), 1200, new ShipStats(0.0, 0.0, -0.1), 0, Optional.of(GunClass.MEDIUM_HEAVY), Optional.empty(), Optional.empty(), Optional.empty(), NavalTier.T1),
             new EquipmentDefinition(id("german_twin_203mm_skc34"), EquipmentCategory.MAIN_GUN,
                     List.of("德国双联203毫米炮", "German Twin 203 mm Guns (SK C/34)", "德双203", "SK C/34 203", "欧根炮"), 1561, new ShipStats(0.0, 0.0, -0.12), 0, Optional.of(GunClass.MEDIUM_HEAVY), Optional.empty(), Optional.empty(), Optional.empty(), NavalTier.T2),
             new EquipmentDefinition(id("us_triple_mk16_8in"), EquipmentCategory.MAIN_GUN,
                     List.of("MK.16三联8英寸自动炮", "Triple Mk.16 8-inch Automatic Guns", "MK16", "德梅因炮", "三联八英寸炮"), 1750, new ShipStats(0.0, 0.0, -0.15), 0, Optional.of(GunClass.MEDIUM_HEAVY), Optional.empty(), Optional.empty(), Optional.empty(), NavalTier.T3),
+            new EquipmentDefinition(id("german_triple_283mm"), EquipmentCategory.MAIN_GUN,
+                    List.of("德国三联283毫米炮", "German Triple 283 mm Guns (SK C/34)", "283毫米炮", "283mm", "德巡283"), 1850, new ShipStats(0.0, 0.0, -0.2), 0, Optional.of(GunClass.MEDIUM_HEAVY), Optional.empty(), Optional.empty(), Optional.empty(), NavalTier.T3),
             new EquipmentDefinition(id("twin_14in_356mm"), EquipmentCategory.MAIN_GUN,
                     List.of("英国双联14英寸炮", "British Twin 14-inch Guns", "双联356", "14英寸炮", "356mm"), 1400, new ShipStats(0.0, 0.0, -0.14), 0, Optional.of(GunClass.LARGE), Optional.empty(), Optional.empty(), Optional.empty(), NavalTier.T1),
             new EquipmentDefinition(id("british_twin_15in_mki"), EquipmentCategory.MAIN_GUN,
@@ -47,14 +53,20 @@ public final class EquipmentDefinitions {
                     List.of("德国双联380毫米炮", "German Twin 380 mm Guns (SK C/34)", "德双380", "SK C/34 380", "俾斯麦炮"), 1750, new ShipStats(0.0, 0.0, -0.17), 0, Optional.of(GunClass.LARGE), Optional.empty(), Optional.empty(), Optional.empty(), NavalTier.T2),
             new EquipmentDefinition(id("us_triple_mk6_16in"), EquipmentCategory.MAIN_GUN,
                     List.of("美国三联16英寸炮(MK6)", "US Triple Mk.6 16-inch Guns", "MK6", "MK.6", "三联16英寸炮"), 2031, new ShipStats(0.0, 0.0, -0.26), 0, Optional.of(GunClass.LARGE), Optional.empty(), Optional.empty(), Optional.empty(), NavalTier.T3),
+            new EquipmentDefinition(id("british_triple_16in_mkiii"), EquipmentCategory.MAIN_GUN,
+                    List.of("英国三联16英寸炮(MK.Ⅲ)", "British Triple 16-inch Guns (Mk.III)", "MK.III", "狮级主炮", "三联406"), 2400, new ShipStats(0.0, 0.0, -0.32), 0, Optional.of(GunClass.LARGE), Optional.empty(), Optional.empty(), Optional.empty(), NavalTier.T4),
             new EquipmentDefinition(id("italian_triple_381mm"), EquipmentCategory.MAIN_GUN,
                     List.of("意大利三联381毫米炮", "Italian Triple 381 mm Guns", "意大利381", "维内托炮", "VV炮"), 2031, new ShipStats(0.0, 0.0, -0.22), 0, Optional.of(GunClass.LARGE), Optional.empty(), Optional.empty(), Optional.empty(), NavalTier.T3),
             new EquipmentDefinition(id("triple_533mm_torp"), EquipmentCategory.TORPEDO_LAUNCHER,
                     List.of("三联533毫米鱼雷", "Triple 533 mm Torpedoes", "三联533", "三联鱼雷", "533mm"), 1000, ShipStats.ZERO, 0, Optional.empty(), Optional.of(TorpedoUse.GENERAL), Optional.empty(), Optional.empty(), NavalTier.T1),
             new EquipmentDefinition(id("german_quad_533mm_mag"), EquipmentCategory.TORPEDO_LAUNCHER,
                     List.of("四联533毫米磁性鱼雷", "Quad 533 mm Magnetic Torpedoes", "四联533", "四联磁雷", "磁性鱼雷"), 1400, ShipStats.ZERO, 0, Optional.empty(), Optional.of(TorpedoUse.GENERAL), Optional.empty(), Optional.empty(), NavalTier.T2),
+            new EquipmentDefinition(id("us_quint_533mm_mk17"), EquipmentCategory.TORPEDO_LAUNCHER,
+                    List.of("五联533毫米鱼雷", "Quintuple 533 mm Torpedoes (Mk.17)", "五联533", "Mk.17", "美系五联鱼雷"), 1700, ShipStats.ZERO, 0, Optional.empty(), Optional.of(TorpedoUse.GENERAL), Optional.empty(), Optional.empty(), NavalTier.T3),
             new EquipmentDefinition(id("japanese_sextuple_610mm"), EquipmentCategory.TORPEDO_LAUNCHER,
                     List.of("日本六联61厘米鱼雷", "Japanese Sextuple 61 cm Torpedoes", "六联610", "六联鱼雷", "六联61厘米鱼雷发射器"), 1750, ShipStats.ZERO, 0, Optional.empty(), Optional.of(TorpedoUse.GENERAL), Optional.empty(), Optional.empty(), NavalTier.T3),
+            new EquipmentDefinition(id("type93_mod3_oxygen"), EquipmentCategory.TORPEDO_LAUNCHER,
+                    List.of("61厘米五连装氧气鱼雷", "Type 93 Mod 3 Quintuple 61 cm Oxygen Torpedoes", "五连装氧气鱼雷", "93式氧雷", "岛风鱼雷"), 2200, ShipStats.ZERO, 0, Optional.empty(), Optional.of(TorpedoUse.GENERAL), Optional.empty(), Optional.empty(), NavalTier.T4),
             new EquipmentDefinition(id("early_533mm_sub_torp"), EquipmentCategory.TORPEDO_LAUNCHER,
                     List.of("533毫米磁性鱼雷（潜艇）", "533 mm Magnetic Submarine Torpedoes", "早期潜雷", "G7e磁雷", "533潜艇雷"), 1000, ShipStats.ZERO, 0, Optional.empty(), Optional.of(TorpedoUse.SUBMARINE), Optional.empty(), Optional.empty(), NavalTier.T1),
             new EquipmentDefinition(id("us_mk14_sub_torp"), EquipmentCategory.TORPEDO_LAUNCHER,
@@ -69,8 +81,16 @@ public final class EquipmentDefinitions {
                     List.of("刺猬弹深弹投射器", "Hedgehog Projector", "刺猬弹", "刺猬", "Hedgehog"), 1850, ShipStats.ZERO, 0, Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), NavalTier.T3),
             new EquipmentDefinition(id("sy1_launcher"), EquipmentCategory.MISSILE_LAUNCHER,
                     List.of("上游-1发射器", "SY-1 Launcher", "上游1", "SY1", "SY-1"), 1800, ShipStats.ZERO, 0, Optional.empty(), Optional.empty(), Optional.empty(), Optional.of(MissileSpec.SURFACE_ANTI_SHIP), NavalTier.T2),
+            new EquipmentDefinition(id("p15m_launcher"), EquipmentCategory.MISSILE_LAUNCHER,
+                    List.of("“白蚁”M导弹发射器", "P-15M Termit Anti-Ship Missile Launcher", "P-15M", "P15M", "白蚁M"), 2050, ShipStats.ZERO, 0, Optional.empty(), Optional.empty(), Optional.empty(), Optional.of(MissileSpec.SURFACE_ANTI_SHIP), NavalTier.T3),
+            new EquipmentDefinition(id("yj83_launcher"), EquipmentCategory.MISSILE_LAUNCHER,
+                    List.of("鹰击83导弹发射器", "YJ-83 Anti-Ship Missile Launcher", "YJ-83", "YJ83", "鹰击83"), 2400, ShipStats.ZERO, 0, Optional.empty(), Optional.empty(), Optional.empty(), Optional.of(MissileSpec.SURFACE_ANTI_SHIP), NavalTier.T4),
+            new EquipmentDefinition(id("yj_sub_launcher"), EquipmentCategory.MISSILE_LAUNCHER,
+                    List.of("鹰击导弹发射器（潜射）", "Submarine-Launched YJ Anti-Ship Missile Launcher", "潜射鹰击", "潜射导弹"), 2000, ShipStats.ZERO, 0, Optional.empty(), Optional.empty(), Optional.empty(), Optional.of(MissileSpec.SUBMARINE_ANTI_SHIP), NavalTier.T3),
             new EquipmentDefinition(id("mk10_launcher"), EquipmentCategory.MISSILE_LAUNCHER,
                     List.of("MK-10导弹发射器", "Mk.10 Missile Launcher", "MK10", "MK-10", "Mk.10"), 1800, ShipStats.ZERO, 0, Optional.empty(), Optional.empty(), Optional.empty(), Optional.of(MissileSpec.SURFACE_ANTI_AIR), NavalTier.T2),
+            new EquipmentDefinition(id("sm1_sam_launcher"), EquipmentCategory.MISSILE_LAUNCHER,
+                    List.of("标准-1防空导弹发射器", "SM-1 Standard Surface-to-Air Missile Launcher", "SM-1", "SM1", "标准-1", "标准1"), 2100, ShipStats.ZERO, 0, Optional.empty(), Optional.empty(), Optional.empty(), Optional.of(MissileSpec.SURFACE_ANTI_AIR), NavalTier.T3),
             new EquipmentDefinition(id("f4f_wildcat"), EquipmentCategory.FIGHTER,
                     List.of("F4F野猫", "F4F Wildcat", "F4F", "野猫", "Wildcat"), 1100, ShipStats.ZERO, 1500, Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), NavalTier.T1),
             new EquipmentDefinition(id("a6m5_zero"), EquipmentCategory.FIGHTER,
@@ -85,6 +105,8 @@ public final class EquipmentDefinitions {
                     List.of("彗星", "D4Y Suisei", "D4Y", "Suisei", "彗星轰炸机"), 1450, ShipStats.ZERO, 1800, Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), NavalTier.T2),
             new EquipmentDefinition(id("gannet_as1"), EquipmentCategory.BOMBER,
                     List.of("塘鹅", "Fairey Gannet AS.1", "Gannet", "反潜机", "塘鹅反潜机"), 1500, ShipStats.ZERO, 1800, Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), NavalTier.T2),
+            new EquipmentDefinition(id("us_a4_skyhawk"), EquipmentCategory.BOMBER,
+                    List.of("A-4天鹰", "A-4 Skyhawk Attack Aircraft", "A-4", "A4", "天鹰"), 1850, ShipStats.ZERO, 2200, Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), NavalTier.T3),
             new EquipmentDefinition(id("b25_doolittle"), EquipmentCategory.BOMBER,
                     List.of("B-25(杜立特队)", "B-25 (Doolittle Raiders)", "B25", "B-25", "杜立特", "米切尔"), 2300, ShipStats.ZERO, 2600, Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), NavalTier.T4),
             new EquipmentDefinition(id("swordfish"), EquipmentCategory.TORPEDO_BOMBER,
@@ -116,6 +138,9 @@ public final class EquipmentDefinitions {
             new EquipmentDefinition(id("additional_armor_large"), EquipmentCategory.ARMOR,
                     List.of("附加装甲（大型）", "Additional Armor (Large)", "大型装甲", "附加装甲(大型)"), 1800, new ShipStats(0.0, 6.0, -0.16), 0, Optional.empty(), Optional.empty(), Optional.of(ArmorClass.LARGE), Optional.empty(), NavalTier.T2,
                     Optional.of(new ArmorSpec(4.0, 7.5, 0.0)), Optional.empty(), Optional.empty()),
+            new EquipmentDefinition(id("pugliese_tds"), EquipmentCategory.ARMOR,
+                    List.of("普列塞水下防护系统", "Pugliese Torpedo Defense System", "普列塞", "普列塞防雷系统", "TDS"), 2300, new ShipStats(0.0, 8.5, -0.26), 0, Optional.empty(), Optional.empty(), Optional.of(ArmorClass.LARGE), Optional.empty(), NavalTier.T3,
+                    Optional.of(new ArmorSpec(5.5, 10.5, 0.25)), Optional.empty(), Optional.empty()),
             new EquipmentDefinition(id("standard_propulsion"), EquipmentCategory.PROPULSION_SYSTEM,
                     List.of("标准型动力系统", "Standard Propulsion System", "标准动力", "蓝马达"), 1200, new ShipStats(0.0, 0.0, 0.7), 0, Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), NavalTier.T1,
                     Optional.empty(), Optional.empty(), Optional.of(new PropulsionSpec(0.98))),
@@ -151,7 +176,11 @@ public final class EquipmentDefinitions {
             new EquipmentDefinition(id("us_twin_3in_secondary"), EquipmentCategory.SECONDARY_GUN,
                     List.of("美国双联3英寸副炮", "US Twin 3-inch Secondary Guns", "美国双联3英寸防空炮", "双联3英寸", "3in AA"), 1561, ShipStats.ZERO, 0, Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), NavalTier.T2),
             new EquipmentDefinition(id("german_twin_150mm_sec"), EquipmentCategory.SECONDARY_GUN,
-                    List.of("德国双联150毫米炮", "German Twin 150 mm Secondary Guns", "德双150", "150mm副炮", "SK C/28"), 1561, ShipStats.ZERO, 0, Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), NavalTier.T2)
+                    List.of("德国双联150毫米炮", "German Twin 150 mm Secondary Guns", "德双150", "150mm副炮", "SK C/28"), 1561, ShipStats.ZERO, 0, Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), NavalTier.T2),
+            new EquipmentDefinition(id("french_twin_127mm_m1948"), EquipmentCategory.SECONDARY_GUN,
+                    List.of("法国M1948双联127毫米炮", "French M1948 Twin 127 mm Dual-Purpose Guns", "法127", "M1948", "法国双联127"), 1800, ShipStats.ZERO, 0, Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), NavalTier.T3),
+            new EquipmentDefinition(id("bofors_40mm_sextuple"), EquipmentCategory.SECONDARY_GUN,
+                    List.of("英国博福斯40毫米防空机炮（六联）", "British Sextuple 40 mm Bofors AA Gun", "六联博福斯", "博福斯六联", "Sextuple Bofors"), 1900, ShipStats.ZERO, 0, Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), NavalTier.T3)
     );
 
     private static final ReloadableCatalog<ResourceLocation, EquipmentDefinition> CATALOG =

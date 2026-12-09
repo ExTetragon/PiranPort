@@ -1,0 +1,14 @@
+{
+  "order": 72,
+  "ship_type": "light_cruiser",
+  "tier": "T2",
+  "nationality": "u",
+  "aliases": [
+    "海伦娜",
+    "Helena",
+    "CL-50"
+  ],
+  "durability": 24,
+  "armor": 4.5,
+  "reference_speed": 32.5
+}

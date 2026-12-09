@@ -672,6 +672,35 @@
         },
         {
           "type": "minecraft:item",
+          "name": "piranport:bomber",
+          "weight": 12,
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "piranport:equipment_identity": "piranport:us_a4_skyhawk",
+                "minecraft:max_damage": 1850,
+                "minecraft:damage": 0
+              }
+            },
+            {
+              "function": "minecraft:set_damage",
+              "damage": {
+                "type": "minecraft:uniform",
+                "min": 0.15,
+                "max": 0.35
+              },
+              "add": false
+            },
+            {
+              "function": "piranport:set_aircraft_fuel",
+              "min_ratio": 0.1,
+              "max_ratio": 0.3
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
           "name": "piranport:reconnaissance_aircraft",
           "weight": 14,
           "functions": [

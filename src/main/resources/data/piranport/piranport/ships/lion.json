@@ -1,0 +1,14 @@
+{
+  "order": 112,
+  "ship_type": "battleship",
+  "tier": "T4",
+  "nationality": "e",
+  "aliases": [
+    "狮",
+    "Lion",
+    "Lion BB"
+  ],
+  "durability": 57,
+  "armor": 14.0,
+  "reference_speed": 29.5
+}

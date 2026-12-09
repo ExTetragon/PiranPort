@@ -663,6 +663,193 @@
       "reward_count": 1,
       "limit_type": "NONE",
       "sort_order": 410
+    },
+    {
+      "id": "piranport:yubari_us_twin_5in_mk38",
+      "category": "requisition_t3",
+      "title_key": "equipment.piranport.us_twin_5in_mk38",
+      "cost_trophy": 2,
+      "extra_costs": [
+        {
+          "item": "piranport:outfitting_blueprint",
+          "count": 4
+        }
+      ],
+      "reward_type": "EQUIPMENT",
+      "reward_target": "piranport:us_twin_5in_mk38",
+      "reward_count": 1,
+      "limit_type": "NONE",
+      "sort_order": 420
+    },
+    {
+      "id": "piranport:yubari_soviet_triple_180mm",
+      "category": "requisition_t3",
+      "title_key": "equipment.piranport.soviet_triple_180mm",
+      "cost_trophy": 2,
+      "extra_costs": [
+        {
+          "item": "piranport:outfitting_blueprint",
+          "count": 4
+        }
+      ],
+      "reward_type": "EQUIPMENT",
+      "reward_target": "piranport:soviet_triple_180mm",
+      "reward_count": 1,
+      "limit_type": "NONE",
+      "sort_order": 430
+    },
+    {
+      "id": "piranport:yubari_german_triple_283mm",
+      "category": "requisition_t3",
+      "title_key": "equipment.piranport.german_triple_283mm",
+      "cost_trophy": 2,
+      "extra_costs": [
+        {
+          "item": "piranport:outfitting_blueprint",
+          "count": 4
+        }
+      ],
+      "reward_type": "EQUIPMENT",
+      "reward_target": "piranport:german_triple_283mm",
+      "reward_count": 1,
+      "limit_type": "NONE",
+      "sort_order": 440
+    },
+    {
+      "id": "piranport:yubari_french_twin_127mm_m1948",
+      "category": "requisition_t3",
+      "title_key": "equipment.piranport.french_twin_127mm_m1948",
+      "cost_trophy": 2,
+      "extra_costs": [
+        {
+          "item": "piranport:outfitting_blueprint",
+          "count": 4
+        }
+      ],
+      "reward_type": "EQUIPMENT",
+      "reward_target": "piranport:french_twin_127mm_m1948",
+      "reward_count": 1,
+      "limit_type": "NONE",
+      "sort_order": 450
+    },
+    {
+      "id": "piranport:yubari_bofors_40mm_sextuple",
+      "category": "requisition_t3",
+      "title_key": "equipment.piranport.bofors_40mm_sextuple",
+      "cost_trophy": 2,
+      "extra_costs": [
+        {
+          "item": "piranport:outfitting_blueprint",
+          "count": 4
+        }
+      ],
+      "reward_type": "EQUIPMENT",
+      "reward_target": "piranport:bofors_40mm_sextuple",
+      "reward_count": 1,
+      "limit_type": "NONE",
+      "sort_order": 460
+    },
+    {
+      "id": "piranport:yubari_us_quint_533mm_mk17",
+      "category": "requisition_t3",
+      "title_key": "equipment.piranport.us_quint_533mm_mk17",
+      "cost_trophy": 2,
+      "extra_costs": [
+        {
+          "item": "piranport:outfitting_blueprint",
+          "count": 4
+        }
+      ],
+      "reward_type": "EQUIPMENT",
+      "reward_target": "piranport:us_quint_533mm_mk17",
+      "reward_count": 1,
+      "limit_type": "NONE",
+      "sort_order": 470
+    },
+    {
+      "id": "piranport:yubari_p15m_launcher",
+      "category": "requisition_t3",
+      "title_key": "equipment.piranport.p15m_launcher",
+      "cost_trophy": 2,
+      "extra_costs": [
+        {
+          "item": "piranport:outfitting_blueprint",
+          "count": 4
+        }
+      ],
+      "reward_type": "EQUIPMENT",
+      "reward_target": "piranport:p15m_launcher",
+      "reward_count": 1,
+      "limit_type": "NONE",
+      "sort_order": 480
+    },
+    {
+      "id": "piranport:yubari_yj_sub_launcher",
+      "category": "requisition_t3",
+      "title_key": "equipment.piranport.yj_sub_launcher",
+      "cost_trophy": 2,
+      "extra_costs": [
+        {
+          "item": "piranport:outfitting_blueprint",
+          "count": 4
+        }
+      ],
+      "reward_type": "EQUIPMENT",
+      "reward_target": "piranport:yj_sub_launcher",
+      "reward_count": 1,
+      "limit_type": "NONE",
+      "sort_order": 490
+    },
+    {
+      "id": "piranport:yubari_sm1_sam_launcher",
+      "category": "requisition_t3",
+      "title_key": "equipment.piranport.sm1_sam_launcher",
+      "cost_trophy": 2,
+      "extra_costs": [
+        {
+          "item": "piranport:outfitting_blueprint",
+          "count": 4
+        }
+      ],
+      "reward_type": "EQUIPMENT",
+      "reward_target": "piranport:sm1_sam_launcher",
+      "reward_count": 1,
+      "limit_type": "NONE",
+      "sort_order": 500
+    },
+    {
+      "id": "piranport:yubari_us_a4_skyhawk",
+      "category": "requisition_t3",
+      "title_key": "equipment.piranport.us_a4_skyhawk",
+      "cost_trophy": 2,
+      "extra_costs": [
+        {
+          "item": "piranport:outfitting_blueprint",
+          "count": 4
+        }
+      ],
+      "reward_type": "EQUIPMENT",
+      "reward_target": "piranport:us_a4_skyhawk",
+      "reward_count": 1,
+      "limit_type": "NONE",
+      "sort_order": 510
+    },
+    {
+      "id": "piranport:yubari_pugliese_tds",
+      "category": "requisition_t3",
+      "title_key": "equipment.piranport.pugliese_tds",
+      "cost_trophy": 2,
+      "extra_costs": [
+        {
+          "item": "piranport:outfitting_blueprint",
+          "count": 4
+        }
+      ],
+      "reward_type": "EQUIPMENT",
+      "reward_target": "piranport:pugliese_tds",
+      "reward_count": 1,
+      "limit_type": "NONE",
+      "sort_order": 520
     }
   ]
 }

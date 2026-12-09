@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "piranport:item/equipment/torpedo_launcher/us_quint_533mm_mk17"
+  }
+}

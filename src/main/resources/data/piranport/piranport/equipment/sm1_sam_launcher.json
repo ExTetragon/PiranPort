@@ -1,0 +1,38 @@
+{
+  "order": 102,
+  "category": "missile_launcher",
+  "tier": "T3",
+  "aliases": [
+    "标准-1防空导弹发射器",
+    "SM-1 Standard Surface-to-Air Missile Launcher",
+    "SM-1",
+    "SM1",
+    "标准-1",
+    "标准1"
+  ],
+  "max_damage": 2100,
+  "missile_spec": {
+    "role": "anti_air",
+    "submarine_capable": false
+  },
+  "combat": {
+    "barrels": 1,
+    "ammo_cost_per_shot": 1,
+    "reload_ticks": 80,
+    "converge_ticks": 0,
+    "base_damage": 31.0,
+    "secondary_damage": 0.0,
+    "muzzle_speed": 1.42,
+    "gravity": 0.0,
+    "effective_range": 86.0,
+    "spread_base_deg": 0.16,
+    "spread_free_deg": 0.42,
+    "he_splash_radius": 0.0,
+    "depth_charge_water_radius": 0.0,
+    "ap_armor_ignore": 0.0,
+    "aa_proximity_radius": 2.8,
+    "durability_cost": 1,
+    "guidance": "guided",
+    "requires_lock": false
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "type": "piranport:development_factory",
+  "target": "piranport:bofors_40mm_sextuple",
+  "kind": "model",
+  "count": 1,
+  "fuel": 600,
+  "ammunition": 16,
+  "steel": 8,
+  "aluminum": 5,
+  "seconds": 10
+}

@@ -1,0 +1,9 @@
+{
+  "type": "piranport:shipyard",
+  "ship": "piranport:albacore",
+  "fuel": 2200,
+  "ammunition": 48,
+  "steel": 20,
+  "aluminum": 10,
+  "seconds": 65
+}

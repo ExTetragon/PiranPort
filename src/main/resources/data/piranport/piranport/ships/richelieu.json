@@ -1,0 +1,13 @@
+{
+  "order": 34,
+  "ship_type": "battleship",
+  "tier": "T3",
+  "nationality": "f",
+  "aliases": [
+    "黎塞留",
+    "Richelieu"
+  ],
+  "durability": 45,
+  "armor": 9.5,
+  "reference_speed": 32.0
+}

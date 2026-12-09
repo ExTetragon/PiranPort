@@ -28,6 +28,19 @@
       "sort_order": 11
     },
     {
+      "id": "piranport:ella_merit_core_lion",
+      "category": "merit_legendary_core",
+      "title_key": "ship.piranport.lion",
+      "currency_type": "MERIT",
+      "cost_trophy": 36,
+      "reward_type": "RIGGING_CORE",
+      "reward_target": "piranport:lion",
+      "reward_count": 1,
+      "limit_type": "ONE_TIME",
+      "limit_count": 1,
+      "sort_order": 12
+    },
+    {
       "id": "piranport:ella_merit_experimental_coilgun",
       "category": "merit_t4_equipment",
       "title_key": "equipment.piranport.experimental_coilgun",
@@ -52,6 +65,45 @@
       "limit_type": "PER_WEEKLY",
       "limit_count": 1,
       "sort_order": 21
+    },
+    {
+      "id": "piranport:ella_merit_british_triple_16in_mkiii",
+      "category": "merit_t4_equipment",
+      "title_key": "equipment.piranport.british_triple_16in_mkiii",
+      "currency_type": "MERIT",
+      "cost_trophy": 24,
+      "reward_type": "EQUIPMENT",
+      "reward_target": "piranport:british_triple_16in_mkiii",
+      "reward_count": 1,
+      "limit_type": "PER_WEEKLY",
+      "limit_count": 1,
+      "sort_order": 22
+    },
+    {
+      "id": "piranport:ella_merit_type93_mod3_oxygen",
+      "category": "merit_t4_equipment",
+      "title_key": "equipment.piranport.type93_mod3_oxygen",
+      "currency_type": "MERIT",
+      "cost_trophy": 24,
+      "reward_type": "EQUIPMENT",
+      "reward_target": "piranport:type93_mod3_oxygen",
+      "reward_count": 1,
+      "limit_type": "PER_WEEKLY",
+      "limit_count": 1,
+      "sort_order": 23
+    },
+    {
+      "id": "piranport:ella_merit_yj83_launcher",
+      "category": "merit_t4_equipment",
+      "title_key": "equipment.piranport.yj83_launcher",
+      "currency_type": "MERIT",
+      "cost_trophy": 24,
+      "reward_type": "EQUIPMENT",
+      "reward_target": "piranport:yj83_launcher",
+      "reward_count": 1,
+      "limit_type": "PER_WEEKLY",
+      "limit_count": 1,
+      "sort_order": 24
     },
     {
       "id": "piranport:ella_merit_weekly_damage_control",

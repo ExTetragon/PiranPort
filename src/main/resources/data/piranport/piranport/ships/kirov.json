@@ -1,0 +1,13 @@
+{
+  "order": 74,
+  "ship_type": "light_cruiser",
+  "tier": "T3",
+  "nationality": "s",
+  "aliases": [
+    "基洛夫",
+    "Kirov"
+  ],
+  "durability": 29,
+  "armor": 5.5,
+  "reference_speed": 36.0
+}

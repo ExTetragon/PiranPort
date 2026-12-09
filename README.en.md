@@ -6,22 +6,22 @@
 
 **PiranPort** — a comprehensive **Warship Girls R**-themed mod for **Minecraft 1.21.1 (NeoForge)**: play as a shipgirl, gather resources, cook official canteen dishes, build riggings and naval weapons, automate home-port expeditions and wireless refining, and battle Abyssal fleets across the Overworld, Sea Campaigns, and the Abyssal Will dimension.
 
-> **Status: in active development, version 0.5.3 (`+38` transition `T1–T2` equipment [`21 → 59` total durable gear], secondary `can_intercept_missiles` toggle, B-25 shifted from Development Factory to Merit Shop, `4/4` starter packs switched to `T1`, Yubari & 6 chest loot tables rebalanced, and `48` named Abyssals calibrated/expanded; parallel `0.5.3-Art` 3D pipeline underway).**
+> **Status: in active development, version 0.5.4 (`+8` ship riggings [`16 → 24` total, incl. merit-exclusive `T4` BB Lion], `+14` endgame `T3–T4` equipment [`59 → 73` durable gear, incl. sub-launched YJ AShM, sextuple Bofors CIWS & A-4 Skyhawk], Yubari `50` / Ella `10` merit offers & Taihou fit rules, and all `48` canteen `food_effects` implemented).**
 
 ---
 
-## Implemented Systems (as of `0.5.3`)
+## Implemented Systems (as of `0.5.4`)
 
 ### Combat
-- **Riggings & Transformation**: 16 built-in ship rigging cores (including all 4 starter destroyers and light carrier Unicorn), transformation controls, proficiency progression, core storage, per-core isolated dive and truncated-health runtime states, and initial character models.
-- **Integrated Sea-Air Warfare**: Physical converged multi-barrel main-gun salvos with same-tick muzzle flashes, 40% quick ammo/torpedo switching, torpedoes & depth charges (with land-dud alignment), submarine diving and stealth, missile warfare and interception, automated close-defense secondaries with per-mount `can_intercept_missiles` filtering, full `T1–T4` `59`-item durable equipment roster (including 15 Tier-2 carrier aircraft: per-plane discrete HP & wingman loss VFX, `2–4t` ripple drops, `45t` `REGROUP` multi-pass orbits, `32m` auto-retarget, ASW `1.8×` Gannet, and left-click in-flight reassign/recall) & recon relay, plus bucketed combat rate limiting.
+- **Riggings & Transformation**: `24` built-in ship rigging cores (`21` Shipyard-buildable + `3` merit-exclusive `T4` ships Missouri, Lion, and Taihou), transformation controls, proficiency progression, core storage, per-core isolated dive and truncated-health runtime states, and initial character models.
+- **Integrated Sea-Air Warfare**: Physical converged multi-barrel main-gun salvos with same-tick muzzle flashes, 40% quick ammo/torpedo switching, torpedoes (incl. `96m`-range Type 93 Mod 3 oxygen torpedoes) & depth charges (with land-dud alignment), submarine diving, stealth & sub-launched AShMs, automated close-defense secondaries with per-mount `can_intercept_missiles` filtering (incl. `0.4s` sextuple Bofors CIWS), full `T1–T4` `73`-item durable equipment roster (including `16` Tier-2 carrier aircraft: per-plane discrete HP & wingman loss VFX, `2–4t` ripple drops, `45t` `REGROUP` multi-pass orbits, `32m` auto-retarget, ASW `1.8×` Gannet, A-4 Skyhawk jet bomber, and left-click in-flight reassign/recall) & recon relay, plus bucketed combat rate limiting.
 - **Survival & Perception**: Three-class armor × 6-channel damage matrix, reference-scaled nonlinear armor protection, anti-shock mitigation incorporating `0.50×` base hull armor, configurable tiered mild EPF pierce, 4 modpack combat scaling toggles, size-based knockback resistance (`0.8/0.6/0.4`), heavy AP naval-only overpenetration, high-HP one-shot lethal guard, dynamic quick repair (`4.0 + 0.12 × MaxHP`) & damage control, weighted diminishing-return radar/sonar detection, dynamic equipment combat tooltips (including anti-missile capability flags), aiming zoom, friendly-fire protection, and an exercise target range.
 - **Abyssal Fleets & Audio-Visuals**: 59 Abyssal specifications (`11` base prototypes + `48` calibrated 6-slot named hulls including `960 HP` Pachina and `ASDG` / `DDE` / `CLAA` / `CLT` / `CVL-ASW` / flagship variants), deterministic pooled AA decay (`0.65^(i-1)`), coordinated fleet formations, shared target awareness, escort screening and disruption mechanics, and ruin garrisons, paired with lightweight textured 3D projectile models and custom battle SFX pack v1.
 
 ### Logistics
 - **Resources & Oil**: New minerals, metal materials, crude and fuel oil fluids, and fuel storage containers.
 - **Military Industry & Blueprints**: Shipyard, Development Factory (crafting, repair, and dismantling), Ammunition Production Line with continuous production and wireless supply, and blueprint merging, 3×3 shapeless expansion, and duplication.
-- **Harbor Facilities & Canteen**: Admiralty (expansion, relocation, and management), cross-dimensional remote Admiralty Terminal, Harbor Shop, Engineering Bureau tech tree, Academy tactical training, and Public Canteen with buff-granting official dishes.
+- **Harbor Facilities & Canteen**: Admiralty (expansion, relocation, and management), cross-dimensional remote Admiralty Terminal, Harbor Shop (Yubari `50` / Ella `10` merit offers), Engineering Bureau tech tree, Academy tactical training, and Public Canteen granting tiered effects across all `48` official dishes.
 - **Wireless Logistics & Automation**: Wireless harbor item transfer, crude oil refining, expedition fleet dispatch, salvage crates, and automated port sorting and refining with duty bonuses and category sorting.
 - **Visuals & Art Assets**: Unified Abyssal ruin building blocks, harbor facility models, connected textures, rigging core portraits, and item icons.
 
@@ -41,8 +41,9 @@
 | `0.5.0` | Performance refactor, code simplification, formal verification, lossless JAR & texture compression, security hardening & doc trim | Completed |
 | `0.5.1` | Merged naval combat upgrade: battle SFX v1, combat tooltips, persistent encounters & sub-island reward chests, damaged vault rebalance, `CL18`/`CL13`, physical converged salvos, 40% quick reload, aerial bombs, damage differentiation & 3D textured projectiles | Completed |
 | `0.5.2` | Unified balance foundation & carrier aircraft Tier 2: 3-class × 6-channel armor matrix, 4 modpack scaling toggles, mild EPF pierce & pooled AA, dynamic quick repair & weighted sensors, discrete wingman HP / ripple drops / multi-pass `REGROUP` / left-click reassign, 12-ship & 21-equipment rebalance, Gearing/Fubuki/Z16 (4/4 starter pack) & CVL Unicorn, CVL blueprint restoration & `monitor` advancement unlock fix | Completed |
-| `0.5.3` | Transition equipment & Abyssal expansion: `+38` `T1–T2` equipment (`21 → 59` durable items incl. 11 Tier-2 aircraft and secondary `can_intercept_missiles` toggle), B-25 shifted to Merit Shop, `T1` starter pack weapons, Yubari expanded to 39 offers & 6 chest loot tables `max_damage`-aligned, 36 legacy Abyssals calibrated (Pachina `960 HP` + `torpedo_tube` fix) & 12 new specialists/flagships (`59` total specs) | **Completed** |
-| `0.5.4+` (`0.5.x` Content Fill) | Parallel `0.5.3-Art` 3D pipeline; followed by remaining 8 ships, endgame `T3–T4` gear, 48 dish effects, 12-station campaign redesign & new bosses, JEI integration & full SFX pack v2 | Next up |
+| `0.5.3` | Transition equipment & Abyssal expansion: `+38` `T1–T2` equipment (`21 → 59` durable items incl. 11 Tier-2 aircraft and secondary `can_intercept_missiles` toggle), B-25 shifted to Merit Shop, `T1` starter pack weapons, Yubari expanded to 39 offers & 6 chest loot tables `max_damage`-aligned, 36 legacy Abyssals calibrated (Pachina `960 HP` + `torpedo_tube` fix) & 12 new specialists/flagships (`59` total specs) | Completed |
+| `0.5.4` | Ship & endgame equipment completion + 48 canteen dishes: `+8` ships (`16 → 24` incl. merit-exclusive `T4` BB Lion), `+14` endgame `T3–T4` equipment (`59 → 73` durable gear), Yubari `50` / Ella `10` merit offers, Taihou small/medium-light gun exceptions, and full `48`-dish `food_effects` rollout | **Completed** |
+| `0.5.5+` | Parallel `0.5.3-Art` 3D pipeline; followed by 12-station campaign redesign & new bosses, JEI integration & full SFX pack v2 | Next up |
 | `1.1` | 3 remaining Abyssal biomes (`M5`), dual-state ruins & lore (`M6`), final world boss (`M7`), Sanctuary PiranPort (`M8`) | Design locked |
 | `1.2+` | Overworld wild ports (`M9`), TLM soft compat (`M10`), more decisive fortresses & legendary gear (`M11`), story archive book (`M12`) | Design locked |
 
@@ -56,7 +57,7 @@
 | Mod ID | `piranport` |
 | Package / Maven Group | `com.lex0v0.piranport` |
 | Organization | lex0v0 |
-| Current artifact | `piranport-0.5.2.jar` |
+| Current artifact | `piranport-0.5.4.jar` |
 | Dependencies | Minecraft `1.21.1` / NeoForge `>=21.1.148` (dev baseline `21.1.259`) / GeckoLib 4 `[4.9.0,5.0)` |
 
 ---

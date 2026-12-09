@@ -1,0 +1,9 @@
+{
+  "type": "piranport:shipyard",
+  "ship": "piranport:renown",
+  "fuel": 2600,
+  "ammunition": 40,
+  "steel": 26,
+  "aluminum": 10,
+  "seconds": 95
+}
