@@ -41,6 +41,7 @@ import mezz.jei.api.registration.IRecipeCatalystRegistration;
 import mezz.jei.api.registration.IRecipeCategoryRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
 import mezz.jei.api.registration.ISubtypeRegistration;
+import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -250,6 +251,16 @@ public final class PiranPortJeiPlugin implements IModPlugin {
         if (portRefineryCategory != null) {
             registration.addRecipeClickArea(PortRefineryScreen.class, 136, 48, 84, 16, portRefineryCategory.getRecipeType());
         }
+    }
+
+    @Override
+    public void onRuntimeAvailable(IJeiRuntime jeiRuntime) {
+        JeiGuideBridge.onRuntimeAvailable(jeiRuntime);
+    }
+
+    @Override
+    public void onRuntimeUnavailable() {
+        JeiGuideBridge.onRuntimeUnavailable();
     }
 
     private static @Nullable RecipeManager activeRecipeManager() {

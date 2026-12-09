@@ -6,11 +6,11 @@
 
 **PiranPort** — a comprehensive **Warship Girls R**-themed mod for **Minecraft 1.21.1 (NeoForge)**: play as a shipgirl, gather resources, cook official canteen dishes, build riggings and naval weapons, automate home-port expeditions and wireless refining, and battle Abyssal fleets across the Overworld, Sea Campaigns, and the Abyssal Will dimension.
 
-> **Status: in active development, version 0.5.6 (all `12` Sea Campaign stations with `3` combat modes, `7` ominous affixes, free `30s` Pursuit bonus wave, Overworld day/night/storm modifiers & 3-line battle reports; JEI 6-workshop & 48 food recipes/effects, full WGR SFX pack v2, native `lexington_cv2` 3D body replacement & YSM soft compat; and `1:1:1` Decisive rotation across Pachina, Shinano, and Erika with breakable P3 mechanics & linked `6★/T4` drops).**
+> **Status: in active development, version 0.5.7 (self-built dual-pane *Harbor Guide* naval terminal [6 unlocked chapters, live advancement progress badges, full-text search, `?` context jump buttons across all core UIs, click-to-JEI recipe lookup, independent first-join grant, and portal-ruin Ch.5 preset clue], plus `12` Sea Campaigns, JEI 6-workshop & 48-dish tooltips, WGR SFX pack v2, `lexington_cv2` 3D body replacement, and `1:1:1` Pachina / Shinano / Erika Decisive rotation).**
 
 ---
 
-## Implemented Systems (as of `0.5.6`)
+## Implemented Systems (as of `0.5.7`)
 
 ### Combat
 - **Riggings & Transformation**: `24` built-in ship rigging cores (`21` Shipyard-buildable + `3` merit-exclusive `T4` ships Missouri, Lion, and Taihou), transformation controls, proficiency progression, core storage, per-core isolated dive and truncated-health runtime states, and initial character models.
@@ -28,7 +28,7 @@
 ### Exploration, Dimensions & Advancements
 - **Overworld Exploration**: Abyssal Waters biome, varied offshore ruins and bases, and a radar sea chart with home-port markers.
 - **Abyssal Will & Endgame**: Abyssal Will dimension with distinct sea biomes, portals and homing gear, `12`-station cross-dimensional Sea Campaigns (Annihilation / Convoy Intercept / Flagship Decapitation, `7` affixes, free `30s` Pursuit wave, Overworld night/weather modifiers, and 3-line battle reports), and `1:1:1` Decisive Fortresses featuring Pachina, Shinano, and Erika with distinct breakable Phase-3 mechanics, sea-chart pins, and linked `6★/T4` drops.
-- **Onboarding Advancements**: A unified progression tree guiding players through resource gathering, military industry, rigging combat, harbor construction, expeditions and refining, canteen cooking, ruin exploration, and endgame campaigns.
+- **Onboarding & Harbor Guide**: A unified advancement tree guiding gathering, military industry, rigging combat, harbor logistics, canteen cooking, ruins, and campaigns—paired with the zero-dependency *Harbor Guide* book (`?` quick-jump buttons in core terminals, Portal Ruin Ch.5 clue, and JEI recipe lookup).
 
 ---
 
@@ -44,8 +44,9 @@
 | `0.5.3` | Transition equipment & Abyssal expansion: `+38` `T1–T2` equipment (`21 → 59` durable items incl. 11 Tier-2 aircraft and secondary `can_intercept_missiles` toggle), B-25 shifted to Merit Shop, `T1` starter pack weapons, Yubari expanded to 39 offers & 6 chest loot tables `max_damage`-aligned, 36 legacy Abyssals calibrated (Pachina `960 HP` + `torpedo_tube` fix) & 12 new specialists/flagships (`59` total specs) | Completed |
 | `0.5.4` | Ship & endgame equipment completion + 48 canteen dishes: `+8` ships (`16 → 24` incl. merit-exclusive `T4` BB Lion), `+14` endgame `T3–T4` equipment (`59 → 73` durable gear), Yubari `50` / Ella `10` merit offers, Taihou small/medium-light gun exceptions, and full `48`-dish `food_effects` rollout | Completed |
 | `0.5.5` | Full Abyssal campaign & Three-Boss Decisive: 12 stations (3 modes / 7 affixes / 30s Pursuit / weather & 3-line reports), shared 3-way avoidance & 14 fleet templates, `1:1:1` Pachina / Shinano / Erika Decisive rotation with breakable P3 mechanics & linked `6★/T4` drops | Completed |
-| `0.5.6` | Ecosystem closure & 1.0 warmup: JEI 6-workshop & 48-dish tooltips, 14 WGR SFX v2 clips, ClientConfig HUD/first-person pose offsets, 3-class splits, native `lexington_cv2` body replacement & YSM soft compat, `CL11` fuel barrel fix & zero-error `art_lint` | **Completed** |
-| `0.5.7+` | Parallel `0.5.3-Art` 3D pipeline; Abyssal Harbor Manual & onboarding guide | Planned |
+| `0.5.6` | Ecosystem closure & 1.0 warmup: JEI 6-workshop & 48-dish tooltips, 14 WGR SFX v2 clips, ClientConfig HUD/first-person pose offsets, 3-class splits, native `lexington_cv2` body replacement & YSM soft compat, `CL11` fuel barrel fix & zero-error `art_lint` | Completed |
+| `0.5.7` | Harbor Guide & onboarding: zero-dependency `420×252` dual-pane naval manual (`6` unlocked chapters, live advancement badges, search & `SceneSlot` extension), independent join grant + config toggle, Portal Ruin Ch.5 preset & clue, JEI recipe lookup & header `?` quick-jump buttons | **Completed** |
+| `0.5.8+` | Parallel `0.5.3-Art` 3D pipeline & 1.0 release preparation | Planned |
 | `1.1` | 3 remaining Abyssal biomes (`M5`), dual-state ruins & lore (`M6`), final world boss (`M7`), Sanctuary PiranPort (`M8`) | Design locked |
 | `1.2+` | Overworld wild ports (`M9`), TLM soft compat (`M10`), more decisive fortresses & legendary gear (`M11`), story archive book (`M12`) | Design locked |
 

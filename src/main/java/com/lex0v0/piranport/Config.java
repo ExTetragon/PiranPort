@@ -64,6 +64,7 @@ public class Config {
     public static final ModConfigSpec.DoubleValue ABYSSAL_WILL_CAMPAIGN_SITE_DENSITY;
     public static final ModConfigSpec.DoubleValue DECISIVE_MAIN_ISLAND_DENSITY;
     public static final ModConfigSpec.BooleanValue GIVE_STARTER_SHIP_PACK;
+    public static final ModConfigSpec.BooleanValue GIVE_HARBOR_MANUAL_ON_JOIN;
     public static final ModConfigSpec.IntValue NPC_DAILY_CYCLE_DAYS;
     public static final ModConfigSpec.IntValue NPC_WEEKLY_CYCLE_DAYS;
     public static final ModConfigSpec.IntValue NPC_RESPAWN_COOLDOWN_TICKS;
@@ -393,6 +394,11 @@ public class Config {
                         "Grant one Starter Ship Pack to players upon first joining the world. Enabled by default.")
                 .translation("piranport.configuration.giveStarterShipPack")
                 .define("giveStarterShipPack", true);
+        GIVE_HARBOR_MANUAL_ON_JOIN = BUILDER
+                .comment("玩家首次进入存档时是否同批发放 1 本《港区指南》；默认开启",
+                        "Grant one Harbor Guide book to players upon first joining the world. Enabled by default.")
+                .translation("piranport.configuration.giveHarborManualOnJoin")
+                .define("giveHarborManualOnJoin", true);
         NPC_DAILY_CYCLE_DAYS = BUILDER
                 .comment("港务日常委托与日常限购的刷新周期（游戏日，1 游戏日 = 24000 tick）；默认 1 天",
                         "Refresh cycle in Minecraft days for daily port commissions and daily trade limits. Default is 1 day.")

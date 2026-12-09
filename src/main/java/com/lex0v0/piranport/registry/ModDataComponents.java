@@ -114,6 +114,13 @@ public final class ModDataComponents {
             DATA_COMPONENTS.register("salvage_crate_kind", () -> DataComponentType.<String>builder()
                     .persistent(Codec.STRING).networkSynchronized(ByteBufCodecs.STRING_UTF8).build());
 
+    // 《港区指南》默认打开章节预设（例如遗迹宝箱开出的第 5 章校注本）。
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<String>> GUIDE_PRESET_CHAPTER =
+            DATA_COMPONENTS.register("guide_preset_chapter", () -> DataComponentType.<String>builder()
+                    .persistent(Codec.string(1, 32))
+                    .networkSynchronized(ByteBufCodecs.stringUtf8(32))
+                    .build());
+
     // 与 ADMIRALTY_LINK 解耦的跨维中继标记，升级或改绑提督府后永久保留。
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Boolean>> TERMINAL_CROSS_DIMENSIONAL =
             DATA_COMPONENTS.register("terminal_cross_dimensional", () -> DataComponentType.<Boolean>builder()

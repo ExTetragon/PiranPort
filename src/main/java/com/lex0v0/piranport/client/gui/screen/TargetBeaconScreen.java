@@ -4,6 +4,7 @@ import com.lex0v0.piranport.client.gui.theme.NavalGuiTheme;
 import com.lex0v0.piranport.client.gui.theme.NavalWindowStyle;
 import com.lex0v0.piranport.content.menu.TargetBeaconMenu;
 import com.lex0v0.piranport.domain.abyssal.TargetBeaconConfig;
+import com.lex0v0.piranport.domain.guide.GuideChapterId;
 import java.util.Locale;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -47,6 +48,7 @@ public final class TargetBeaconScreen extends AbstractContainerScreen<TargetBeac
         NavalGuiTheme.drawOutline(g, x, y, PANEL_W, PANEL_H, COL_BORDER);
 
         g.drawString(font, title, x + 10, y + 7, COL_TEXT_MAIN, false);
+        GuideHelpButtonSupport.drawHelpButton(ui, font, x + PANEL_W - 18, y + 4, GuideChapterId.OCEAN_EXPLORATION);
         g.drawString(font, Component.translatable("gui.piranport.target_beacon.section.domain"), x + 14, y + 29, COL_TEXT_DIM, false);
         g.drawString(font, Component.translatable("gui.piranport.target_beacon.section.motion"), x + 14, y + 63, COL_TEXT_DIM, false);
         g.drawString(font, Component.translatable("gui.piranport.target_beacon.section.armor"), x + 14, y + 97, COL_TEXT_DIM, false);
@@ -95,6 +97,13 @@ public final class TargetBeaconScreen extends AbstractContainerScreen<TargetBeac
     }
 
     @Override protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {}
+
+    @Override
+    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        super.render(g, mouseX, mouseY, partialTick);
+        renderTooltip(g, mouseX, mouseY);
+        ui.renderTooltips(g, font, mouseX, mouseY, mouseX, mouseY);
+    }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {

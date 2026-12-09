@@ -3,6 +3,7 @@ package com.lex0v0.piranport.client.gui.screen;
 import com.lex0v0.piranport.content.blockentity.manufacturing.AmmunitionJob;
 import com.lex0v0.piranport.content.blockentity.manufacturing.AmmunitionMaterials;
 import com.lex0v0.piranport.domain.ammunition.*;
+import com.lex0v0.piranport.domain.guide.GuideChapterId;
 import com.lex0v0.piranport.content.menu.AmmunitionFactoryMenu;
 import com.lex0v0.piranport.content.menu.ShipCargoMenuBridge;
 import com.lex0v0.piranport.network.payload.AmmunitionFactoryActionPayload;
@@ -40,6 +41,7 @@ public final class AmmunitionFactoryScreen extends ScaledContainerScreen<Ammunit
     private final List<LineButton> categories=new ArrayList<>(),types=new ArrayList<>();
     private Item[] materialIcons;
     private LineButton run, modeBtn, wirelessBtn;
+    private Button helpBtn;
     private EditBox quantity;
     private boolean dragging,dirty,settingText;
     public AmmunitionFactoryScreen(AmmunitionFactoryMenu menu,Inventory inventory,Component title){super(menu,inventory,title);imageWidth=348;imageHeight=252;}
@@ -109,12 +111,12 @@ public final class AmmunitionFactoryScreen extends ScaledContainerScreen<Ammunit
                 action(1,t);
             }
         }));
-        modeBtn=addRenderableWidget(new LineButton(leftPos+188,topPos+4,72,14,tr("mode.manual"),button->{
+        modeBtn=addRenderableWidget(new LineButton(leftPos+170,topPos+4,72,14,tr("mode.manual"),button->{
             var modes=com.lex0v0.piranport.content.blockentity.AmmunitionFactoryBlockEntity.AutoMode.values();
             int next=(menu.factory.autoMode().ordinal()+1)%modes.length;
             var t=new CompoundTag();t.putInt("Mode",next);action(3,t);
         }));
-        wirelessBtn=addRenderableWidget(new LineButton(leftPos+264,topPos+4,76,14,tr("wireless.none"),button->{
+        wirelessBtn=addRenderableWidget(new LineButton(leftPos+246,topPos+4,76,14,tr("wireless.none"),button->{
             int cur=menu.factory.wirelessTarget();
             int[] nodes=menu.clientItemNodeIds();
             int next=0;
@@ -127,6 +129,8 @@ public final class AmmunitionFactoryScreen extends ScaledContainerScreen<Ammunit
             }
             var t=new CompoundTag();t.putInt("Target",next);action(4,t);
         }));
+        helpBtn=addRenderableWidget(GuideHelpButtonSupport.createWidget(
+                leftPos+326,topPos+4,()->GuideChapterId.MILITARY_INDUSTRY));
         refresh();
     }
     private void refresh(){

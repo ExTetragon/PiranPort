@@ -407,6 +407,9 @@ public final class ModItems {
     public static final DeferredItem<com.lex0v0.piranport.content.item.StarterShipPackItem> STARTER_SHIP_PACK =
             ITEMS.register("starter_ship_pack",
                     () -> new com.lex0v0.piranport.content.item.StarterShipPackItem(new Item.Properties().stacksTo(1)));
+    public static final DeferredItem<com.lex0v0.piranport.content.item.HarborManualItem> HARBOR_MANUAL =
+            ITEMS.register("harbor_manual",
+                    () -> new com.lex0v0.piranport.content.item.HarborManualItem(new Item.Properties().stacksTo(1)));
     public static final DeferredItem<BlockItem> ADMIRALTY_ITEM =
             ITEMS.register("admiralty",
                     () -> new com.lex0v0.piranport.content.item.harbor.AdmiraltyBlockItem(

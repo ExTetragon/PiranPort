@@ -4,6 +4,7 @@ import com.lex0v0.piranport.client.gui.theme.NavalGuiTheme;
 import com.lex0v0.piranport.client.gui.theme.NavalWindowStyle;
 import com.lex0v0.piranport.content.menu.OilRefineryMenu;
 import com.lex0v0.piranport.domain.expedition.OilRefineryMath;
+import com.lex0v0.piranport.domain.guide.GuideChapterId;
 import com.lex0v0.piranport.network.ExpeditionNetworking;
 import com.lex0v0.piranport.network.payload.ExpeditionDeskActionPayload;
 import com.lex0v0.piranport.network.payload.OilRefinerySyncPayload;
@@ -39,6 +40,7 @@ public final class OilRefineryScreen extends AbstractContainerScreen<OilRefinery
         NavalGuiTheme.drawWindow(g, NavalWindowStyle.HARBOR_NAVY, x, y, WIN_W, WIN_H);
         NavalGuiTheme.drawTitleBand(g, font, NavalWindowStyle.HARBOR_NAVY, x, y, WIN_W,
                 Component.translatable("gui.piranport.oil_refinery.title"));
+        GuideHelpButtonSupport.drawHelpButton(ui, font, x + WIN_W - 18, y + 3, GuideChapterId.MILITARY_INDUSTRY);
 
         OilRefinerySyncPayload s = sync();
         g.drawString(font, Component.translatable("gui.piranport.oil_refinery.ratio"),
@@ -80,6 +82,7 @@ public final class OilRefineryScreen extends AbstractContainerScreen<OilRefinery
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.render(g, mouseX, mouseY, partialTick);
         renderTooltip(g, mouseX, mouseY);
+        ui.renderTooltips(g, font, mouseX, mouseY, mouseX, mouseY);
     }
 
     @Override

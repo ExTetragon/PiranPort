@@ -76,6 +76,9 @@ public final class ModClientEvents {
             "key.piranport.lock_target", KeyConflictContext.IN_GAME, InputConstants.Type.MOUSE, GLFW.GLFW_MOUSE_BUTTON_MIDDLE, "key.categories.piranport");
     public static final KeyMapping SUB_DIVE_KEY = new KeyMapping(
             "key.piranport.sub_dive", KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_SHIFT, "key.categories.piranport");
+    // 《港区指南》快捷键：默认未绑定，玩家可在控制设置中自行绑定并从任意局内画面直开。
+    public static final KeyMapping OPEN_GUIDE_KEY = new KeyMapping(
+            "key.piranport.open_guide", KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, InputConstants.UNKNOWN.getValue(), "key.categories.piranport");
     private static final IClientFluidTypeExtensions CRUDE_OIL = new IClientFluidTypeExtensions() {
         @Override
         public ResourceLocation getStillTexture() {
@@ -249,6 +252,7 @@ public final class ModClientEvents {
         event.register(TACTICAL_WHEEL_KEY);
         event.register(LOCK_TARGET_KEY);
         event.register(SUB_DIVE_KEY);
+        event.register(OPEN_GUIDE_KEY);
     }
 
     @SubscribeEvent
@@ -275,6 +279,9 @@ public final class ModClientEvents {
                     ModClientEvents::handleHarborDeregisterPrompt);
             com.lex0v0.piranport.network.ExpeditionNetworking.setClientOverlayHandler(
                     com.lex0v0.piranport.client.harbor.ClientHarborOverlayState::applyLogisticsOverlay);
+            com.lex0v0.piranport.content.item.HarborManualItem.setClientHandlers(
+                    com.lex0v0.piranport.client.gui.screen.HarborGuideScreen::open,
+                    com.lex0v0.piranport.client.gui.screen.HarborGuideScreen::appendKeyHint);
             TargetBeaconConfig.setClientGlowingSupplier(() -> ClientConfig.SHOW_TARGET_BEACON_VISUALS.get());
             RiggingZoomController.ensureRegistered();
             if (net.neoforged.fml.ModList.get().isLoaded("yes_steve_model")) {

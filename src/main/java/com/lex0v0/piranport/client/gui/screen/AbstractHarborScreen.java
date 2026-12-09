@@ -2,6 +2,7 @@ package com.lex0v0.piranport.client.gui.screen;
 
 import com.lex0v0.piranport.client.gui.theme.NavalGuiTheme;
 import com.lex0v0.piranport.client.gui.theme.NavalWindowStyle;
+import com.lex0v0.piranport.domain.guide.GuideChapterId;
 import com.lex0v0.piranport.content.menu.AbstractHarborFacilityMenu;
 import com.lex0v0.piranport.domain.npc.HarborFacilityType;
 import com.lex0v0.piranport.domain.npc.NpcCatalog;
@@ -52,6 +53,10 @@ public abstract class AbstractHarborScreen<M extends AbstractHarborFacilityMenu>
 
     protected boolean showSummonButton() {
         return !menu.remoteMode();
+    }
+
+    protected GuideChapterId helpChapter() {
+        return GuideChapterId.HARBOR_LOGISTICS;
     }
 
     protected boolean showBackToAdmiraltyButton(PlayerNpcLedgerData.Snapshot snap) {
@@ -146,7 +151,10 @@ public abstract class AbstractHarborScreen<M extends AbstractHarborFacilityMenu>
         int closeX = x + imageWidth - 18;
         ui.button(closeX, y + 3, 14, 14, Component.literal("×"), true, false, this::onClose);
 
-        int nextRight = closeX - 4;
+        int helpX = closeX - 18;
+        GuideHelpButtonSupport.drawHelpButton(ui, font, helpX, y + 3, helpChapter());
+
+        int nextRight = helpX - 4;
         if (showSummonButton()) {
             int summonX = nextRight - 42;
             String summonText = liveCooldownSec > 0

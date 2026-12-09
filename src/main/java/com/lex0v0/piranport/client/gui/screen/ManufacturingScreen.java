@@ -14,6 +14,7 @@ import com.lex0v0.piranport.content.menu.ShipCargoMenuBridge;
 import com.lex0v0.piranport.network.payload.ManufacturingActionPayload;
 import com.lex0v0.piranport.content.recipe.ManufacturingRecipe;
 import com.lex0v0.piranport.domain.NavalTier;
+import com.lex0v0.piranport.domain.guide.GuideChapterId;
 import com.lex0v0.piranport.util.ManufacturingText;
 import java.util.ArrayList;
 import java.util.List;
@@ -46,6 +47,7 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
     protected final CargoBottomPanelHelper cargoPanel;
     private final List<MachineButton> tabs = new ArrayList<>();
     private MachineButton filter, search, build, confirm, back;
+    private Button helpButton;
     private D filterDialog;
     private UUID confirmation;
     private int confirmationWidth, confirmationButtonY;
@@ -148,6 +150,8 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
             }
         }, -1));
         back = addWidget(new MachineButton(0, 0, 64, 18, tr("return"), b -> dismissConfirmation(), -1));
+        helpButton = addRenderableWidget(GuideHelpButtonSupport.createWidget(
+                leftPos + imageWidth - 18, topPos + 3, () -> GuideChapterId.MILITARY_INDUSTRY));
         initCustomWidgets();
         refreshButtons();
         if (confirmation != null) { layoutConfirmation(); setFocused(back); }
@@ -181,6 +185,7 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
         build.active = buildPage && !modal && !minecraft.player.isSpectator() && (job() != null || output || (selected() != null
                 && machine().permitted(id(selected())) && machine().affordable(id(selected()))));
         confirm.visible = back.visible = confirmation != null; confirm.active = back.active = confirmation != null;
+        if (helpButton != null) { helpButton.visible = !modal; helpButton.active = !modal; }
         refreshCustomWidgets(modal);
     }
 

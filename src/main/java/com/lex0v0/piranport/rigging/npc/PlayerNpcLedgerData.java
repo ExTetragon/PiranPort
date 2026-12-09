@@ -56,10 +56,16 @@ public final class PlayerNpcLedgerData {
             Codec.BOOL.optionalFieldOf("abyssal_campaign_relay_claimed", false)
                     .forGetter(PlayerNpcLedgerData::abyssalCampaignRelayClaimed),
             Codec.BOOL.optionalFieldOf("first_decisive_coilgun_claimed", false)
-                    .forGetter(PlayerNpcLedgerData::firstDecisiveCoilgunClaimed)
+                    .forGetter(PlayerNpcLedgerData::firstDecisiveCoilgunClaimed),
+            Codec.BOOL.optionalFieldOf("harbor_manual_granted", false)
+                    .forGetter(PlayerNpcLedgerData::harborManualGranted),
+            Codec.BOOL.optionalFieldOf("portal_fragment_hinted", false)
+                    .forGetter(PlayerNpcLedgerData::portalFragmentHinted)
     ).apply(instance, PlayerNpcLedgerData::fromCodec));
 
     private boolean starterPackGranted;
+    private boolean harborManualGranted;
+    private boolean portalFragmentHinted;
     private final Map<ResourceLocation, Integer> lifetimeCounts = new LinkedHashMap<>();
     private final Set<String> claimedExclusiveGroups = new LinkedHashSet<>();
     private long activeDailyCycleIndex = -1L;
@@ -96,9 +102,13 @@ public final class PlayerNpcLedgerData {
             List<ResourceLocation> unlockedBriefings,
             Map<ResourceLocation, Integer> engineeringLevels,
             boolean abyssalCampaignRelayClaimed,
-            boolean firstDecisiveCoilgunClaimed) {
+            boolean firstDecisiveCoilgunClaimed,
+            boolean harborManualGranted,
+            boolean portalFragmentHinted) {
         PlayerNpcLedgerData data = new PlayerNpcLedgerData();
         data.starterPackGranted = starterPackGranted;
+        data.harborManualGranted = harborManualGranted;
+        data.portalFragmentHinted = portalFragmentHinted;
         data.lifetimeCounts.putAll(lifetimeCounts);
         data.claimedExclusiveGroups.addAll(claimedExclusiveGroups);
         data.activeDailyCycleIndex = activeDailyCycleIndex;
@@ -125,11 +135,16 @@ public final class PlayerNpcLedgerData {
                 activeDailyCycleIndex, dailyTradeCounts, List.copyOf(dailyCommissions),
                 activeWeeklyCycleIndex, weeklyTradeCounts, List.copyOf(weeklyCommissions),
                 totalCommissionsCompleted, List.copyOf(unlockedBriefings), engineeringLevels,
-                abyssalCampaignRelayClaimed, firstDecisiveCoilgunClaimed);
+                abyssalCampaignRelayClaimed, firstDecisiveCoilgunClaimed,
+                harborManualGranted, portalFragmentHinted);
     }
 
     public boolean starterPackGranted() { return starterPackGranted; }
     public void markStarterPackGranted() { this.starterPackGranted = true; }
+    public boolean harborManualGranted() { return harborManualGranted; }
+    public void markHarborManualGranted() { this.harborManualGranted = true; }
+    public boolean portalFragmentHinted() { return portalFragmentHinted; }
+    public void markPortalFragmentHinted() { this.portalFragmentHinted = true; }
 
     public Map<ResourceLocation, Integer> lifetimeCounts() { return Map.copyOf(lifetimeCounts); }
     public Set<String> claimedExclusiveGroups() { return Set.copyOf(claimedExclusiveGroups); }

@@ -6,6 +6,7 @@ import com.lex0v0.piranport.client.render.npc.ClientNpcPreviewCache;
 import com.lex0v0.piranport.client.render.rigging.ShipgirlSkinResolver;
 import com.lex0v0.piranport.content.item.rigging.RiggingCoreRules;
 import com.lex0v0.piranport.content.menu.StarterShipPackMenu;
+import com.lex0v0.piranport.domain.guide.GuideChapterId;
 import com.lex0v0.piranport.domain.npc.NpcCatalog;
 import com.lex0v0.piranport.domain.npc.StarterPackDefinition;
 import com.lex0v0.piranport.domain.ship.ShipDefinitions;
@@ -44,6 +45,7 @@ public final class StarterShipPackScreen extends AbstractContainerScreen<Starter
         NavalGuiTheme.drawWindow(g, style, x, y, imageWidth, imageHeight);
         NavalGuiTheme.drawTitleBand(g, font, style, x, y, imageWidth, Component.translatable("gui.piranport.starter_pack.title"));
         ui.button(x + imageWidth - 18, y + 3, 14, 14, Component.literal("×"), true, false, this::onClose);
+        GuideHelpButtonSupport.drawHelpButton(ui, font, x + imageWidth - 36, y + 3, GuideChapterId.GETTING_STARTED);
 
         List<StarterPackDefinition.Option> options = NpcCatalog.defaultStarterPack()
                 .map(StarterPackDefinition::options)
@@ -103,6 +105,13 @@ public final class StarterShipPackScreen extends AbstractContainerScreen<Starter
         ui.button(x + (imageWidth - btnW) / 2, y + 150, btnW, 18,
                 Component.translatable("gui.piranport.starter_pack.confirm"), canConfirm, canConfirm, false,
                 () -> NpcNetworking.sendStarterPackSelect(menu.hand(), confirmId));
+    }
+
+    @Override
+    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        super.render(g, mouseX, mouseY, partialTick);
+        renderTooltip(g, mouseX, mouseY);
+        ui.renderTooltips(g, font, mouseX, mouseY, mouseX, mouseY);
     }
 
     @Override

@@ -69,11 +69,15 @@ public final class ClientRiggingEvents {
         return Math.clamp((float) rKeyHoldTicks / (float) TRANSFORM_HOLD_TICKS, 0.0F, 1.0F);
     }
 
-    // 在原版 handleKeybinds() 之前截获射控态或 Tab 战术轮盘开启时的数字键 1–6，直接切换对应武器槽且不改动物品快捷栏。
+    // 在原版 handleKeybinds() 之前截获指南快捷键及射控态/Tab 战术轮盘开启时的数字键 1–6。
     @SubscribeEvent
     public static void onClientTickPre(ClientTickEvent.Pre event) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.screen != null || mc.player == null || !mc.player.isAlive() || mc.player.isSpectator()) return;
+        if (mc.screen != null || mc.player == null) return;
+        while (ModClientEvents.OPEN_GUIDE_KEY.consumeClick()) {
+            com.lex0v0.piranport.client.gui.screen.HarborGuideScreen.open(null);
+        }
+        if (!mc.player.isAlive() || mc.player.isSpectator()) return;
         var self = ClientRiggingCache.self();
         if (!self.fireControlActive() && !TacticalWheelOverlay.isActive()) return;
         int visibleSlots = Math.min(PlayerRiggingSummary.MAX_VISIBLE_WEAPONS,

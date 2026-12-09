@@ -9,6 +9,7 @@ import com.lex0v0.piranport.client.render.rigging.RiggingRenderState;
 import com.lex0v0.piranport.domain.combat.WeaponCombatCatalog;
 import com.lex0v0.piranport.domain.combat.WeaponCombatSpec;
 import com.lex0v0.piranport.domain.equipment.EquipmentSurvivalMath;
+import com.lex0v0.piranport.domain.guide.GuideChapterId;
 import com.lex0v0.piranport.domain.ship.ShipDefinition;
 import com.lex0v0.piranport.domain.ship.ShipDefinitions;
 import com.lex0v0.piranport.domain.ship.ShipSize;
@@ -60,6 +61,7 @@ public final class RiggingScreen extends ScaledContainerScreen<RiggingMenu> {
     private TabButton cargoTab;
     private TransformButton transformButton;
     private Mk10GuardButton mk10GuardButton;
+    private Button helpButton;
     private ResourceLocation cachedPreviewShipId;
     private RiggingCoreRules.IdentityStatus cachedPreviewStatus;
     private ItemStack cachedPreviewStack = ItemStack.EMPTY;
@@ -84,6 +86,11 @@ public final class RiggingScreen extends ScaledContainerScreen<RiggingMenu> {
         transformButton = addRenderableWidget(new TransformButton(leftPos + 80, topPos + 135, 96, 22));
         mk10GuardButton = addRenderableWidget(new Mk10GuardButton(leftPos + 307, topPos + 35, 47, 18));
         mk10GuardButton.syncState();
+        helpButton = addRenderableWidget(GuideHelpButtonSupport.createWidget(
+                leftPos + WINDOW_WIDTH - 18, topPos + 3,
+                () -> menu.activeTab() == RiggingMenu.Tab.ARMAMENT && menu.summary().hasCore()
+                        ? GuideChapterId.SEA_AIR_COMBAT
+                        : GuideChapterId.GETTING_STARTED));
     }
 
     @Override

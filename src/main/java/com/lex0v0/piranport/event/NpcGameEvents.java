@@ -37,6 +37,8 @@ import net.minecraft.world.level.Level;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.player.AdvancementEvent;
+import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
@@ -77,16 +79,49 @@ public final class NpcGameEvents {
             return;
         }
         PlayerNpcLedgerData ledger = sp.getData(ModAttachments.PLAYER_NPC_LEDGER);
+        boolean gaveStarter = false;
         if (Config.GIVE_STARTER_SHIP_PACK.get() && !ledger.starterPackGranted()) {
             ledger.markStarterPackGranted();
             InventoryUtil.giveOrDrop(sp, new ItemStack(ModItems.STARTER_SHIP_PACK.get()));
             sp.displayClientMessage(Component.translatable("message.piranport.starter_pack.granted"), false);
+            gaveStarter = true;
+        }
+        if (Config.GIVE_HARBOR_MANUAL_ON_JOIN.get() && !ledger.harborManualGranted()) {
+            ledger.markHarborManualGranted();
+            InventoryUtil.giveOrDrop(sp, new ItemStack(ModItems.HARBOR_MANUAL.get()));
+            if (!gaveStarter) {
+                sp.displayClientMessage(Component.translatable("message.piranport.harbor_manual.granted"), false);
+            }
         }
         ledger.ensureCyclesRefreshed(
                 sl.getSeed(), sp.getUUID(), sl.getDayTime(),
                 Config.NPC_DAILY_CYCLE_DAYS.get(), Config.NPC_WEEKLY_CYCLE_DAYS.get(),
                 NpcCatalog.ADMIRALTY_PROFILE_ID);
         NpcNetworking.syncLedgerTo(sp, null);
+    }
+
+    @SubscribeEvent
+    public static void onItemPickup(ItemEntityPickupEvent.Post event) {
+        if (event.getPlayer() instanceof ServerPlayer sp
+                && event.getOriginalStack().is(ModItems.ABYSSAL_PORTAL_FRAGMENT.get())) {
+            hintPortalGuideOnce(sp);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onAdvancementEarned(AdvancementEvent.AdvancementEarnEvent event) {
+        if (event.getEntity() instanceof ServerPlayer sp
+                && "piranport:exploration/discover_portal_ruin".equals(event.getAdvancement().id().toString())) {
+            hintPortalGuideOnce(sp);
+        }
+    }
+
+    private static void hintPortalGuideOnce(ServerPlayer sp) {
+        PlayerNpcLedgerData ledger = sp.getData(ModAttachments.PLAYER_NPC_LEDGER);
+        if (!ledger.portalFragmentHinted()) {
+            ledger.markPortalFragmentHinted();
+            sp.displayClientMessage(Component.translatable("message.piranport.harbor_manual.portal_fragment_hint"), true);
+        }
     }
 
     @SubscribeEvent

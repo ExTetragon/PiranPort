@@ -673,6 +673,24 @@
           ]
         }
       ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "piranport:harbor_manual",
+          "weight": 1,
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "piranport:guide_preset_chapter": "ocean_exploration"
+              }
+            }
+          ]
+        }
+      ]
     }
   ]
 }
