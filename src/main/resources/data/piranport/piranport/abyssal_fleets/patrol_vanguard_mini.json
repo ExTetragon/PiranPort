@@ -6,6 +6,6 @@
   "members": [
     { "role": "FLAGSHIP", "spec": "piranport:ca_kappa_iii", "required": true,  "min_difficulty": "EASY" },
     { "role": "SCREEN",   "spec": "piranport:dd_tau_iii",   "required": true,  "min_difficulty": "EASY" },
-    { "role": "SCREEN",   "spec": "piranport:dd_gamma_ii",  "required": false, "min_difficulty": "NORMAL" }
+    { "role": "SCREEN",   "spec": "piranport:dd_delta_iii", "required": false, "min_difficulty": "NORMAL" }
   ]
 }

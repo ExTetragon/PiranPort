@@ -37,6 +37,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.saveddata.SavedData;
+import org.jetbrains.annotations.Nullable;
 
 // 维度级海域战役解耦宝库：按 (sitePos, runId, playerUuid) 持久化待领战备券与补给，保留 2 个游戏日，绝不阻塞站点冷却与复刷。
 public final class CampaignRewardSavedData extends SavedData {
@@ -108,8 +109,32 @@ public final class CampaignRewardSavedData extends SavedData {
             boolean awaitingNextWave,
             int nextWaveRetryTicks,
             int nextWaveRetryCount,
-            long lastActivityGameTime
+            long lastActivityGameTime,
+            int objectiveElapsedTicks,
+            int objectiveTargetsSpawned,
+            int objectiveTargetsKilled,
+            int objectiveTargetsEscaped,
+            long extraWaveOfferedUntilTick,
+            boolean extraWaveActive,
+            long startedGameTime,
+            int totalKills,
+            int playerDeaths,
+            List<UUID> waveTargetUuids,
+            List<UUID> killedTargetUuids,
+            @Nullable UUID waveFlagshipUuid,
+            int reinforceElapsedTicks
     ) {
+        public PersistedCampaignRun(
+                UUID runId, BlockPos buoyPos, ResourceLocation campaignId, boolean ominous,
+                boolean abyssalDimension, List<UUID> participantUuids, List<UUID> waveEntityUuids,
+                List<UUID> killedWaveEntities, int currentWaveIndex, boolean awaitingNextWave,
+                int nextWaveRetryTicks, int nextWaveRetryCount, long lastActivityGameTime) {
+            this(runId, buoyPos, campaignId, ominous, abyssalDimension,
+                    participantUuids, waveEntityUuids, killedWaveEntities,
+                    currentWaveIndex, awaitingNextWave, nextWaveRetryTicks, nextWaveRetryCount, lastActivityGameTime,
+                    0, 0, 0, 0, 0L, false, lastActivityGameTime, 0, 0, List.of(), List.of(), null, 0);
+        }
+
         public PersistedCampaignRun {
             buoyPos = buoyPos.immutable();
             participantUuids = participantUuids == null ? List.of() : List.copyOf(participantUuids);
@@ -119,14 +144,26 @@ public final class CampaignRewardSavedData extends SavedData {
             nextWaveRetryTicks = Math.max(0, nextWaveRetryTicks);
             nextWaveRetryCount = Math.max(0, nextWaveRetryCount);
             lastActivityGameTime = Math.max(0L, lastActivityGameTime);
+            objectiveElapsedTicks = Math.max(0, objectiveElapsedTicks);
+            objectiveTargetsSpawned = Math.max(0, objectiveTargetsSpawned);
+            objectiveTargetsKilled = Math.max(0, objectiveTargetsKilled);
+            objectiveTargetsEscaped = Math.max(0, objectiveTargetsEscaped);
+            extraWaveOfferedUntilTick = Math.max(0L, extraWaveOfferedUntilTick);
+            startedGameTime = Math.max(0L, startedGameTime);
+            totalKills = Math.max(0, totalKills);
+            playerDeaths = Math.max(0, playerDeaths);
+            waveTargetUuids = waveTargetUuids == null ? List.of() : List.copyOf(waveTargetUuids);
+            killedTargetUuids = killedTargetUuids == null ? List.of() : List.copyOf(killedTargetUuids);
+            reinforceElapsedTicks = Math.max(0, reinforceElapsedTicks);
         }
     }
 
     private final List<PendingReward> pendingRewards = new ArrayList<>();
-    // 维度级权威站点冷却、单站首通与活跃战局元数据（冷重启无缝续战，防丢档/僵尸波次）。
+    // 维度级权威站点冷却、单站首通、轻量最优用时与活跃战局元数据（冷重启无缝续战，防丢档/僵尸波次）。
     private final Map<BlockPos, Long> siteCooldownUntil = new HashMap<>();
     private final Map<BlockPos, Set<UUID>> siteFirstClears = new HashMap<>();
     private final Map<BlockPos, PersistedCampaignRun> activeRuns = new HashMap<>();
+    private final Map<String, Long> bestClearTicks = new HashMap<>();
 
     public static SavedData.Factory<CampaignRewardSavedData> factory() {
         return new SavedData.Factory<>(CampaignRewardSavedData::new, CampaignRewardSavedData::load);
@@ -168,6 +205,28 @@ public final class CampaignRewardSavedData extends SavedData {
 
     public boolean markFirstClearIfAbsent(BlockPos sitePos, UUID playerUuid) {
         if (siteFirstClears.computeIfAbsent(sitePos.immutable(), k -> new HashSet<>()).add(playerUuid)) {
+            setDirty();
+            return true;
+        }
+        return false;
+    }
+
+    private static String bestClearKey(ResourceLocation campaignId, UUID playerUuid) {
+        return campaignId + "|" + playerUuid;
+    }
+
+    public long getBestClearTicks(ResourceLocation campaignId, UUID playerUuid) {
+        return bestClearTicks.getOrDefault(bestClearKey(campaignId, playerUuid), 0L);
+    }
+
+    public boolean recordBestClearIfFaster(ResourceLocation campaignId, UUID playerUuid, long clearTicks) {
+        if (campaignId == null || playerUuid == null || clearTicks <= 0L) {
+            return false;
+        }
+        String key = bestClearKey(campaignId, playerUuid);
+        Long existing = bestClearTicks.get(key);
+        if (existing == null || clearTicks < existing) {
+            bestClearTicks.put(key, clearTicks);
             setDirty();
             return true;
         }
@@ -288,12 +347,12 @@ public final class CampaignRewardSavedData extends SavedData {
                 }
             }
             if (reward.decisiveReward()) {
-                // 决战主岛宝库严格独立分支：绝不触发 M3 跨维中继核心保底，专职结算功勋、首次实验电磁炮保底与 6★/T4 抽取。
+                // 决战主岛宝库严格独立分支：绝不触发 M3 跨维中继核心保底，专职结算功勋、首次实验电磁炮保底与各院长 6★/T4 抽取。
                 totalMeritMedals += Math.max(0, reward.meritMedals());
                 boolean unweakened = reward.ominous();
-                boolean coilgunPresent = EquipmentDefinitions.find(DecisiveRewardMath.EXPERIMENTAL_COILGUN_ID).isPresent();
+                var bossVariant = com.lex0v0.piranport.domain.decisive.DecisiveBossVariant.bySpecId(reward.campaignId());
                 if (!firstCoilgunClaimed) {
-                    if (coilgunPresent) {
+                    if (EquipmentDefinitions.find(DecisiveRewardMath.EXPERIMENTAL_COILGUN_ID).isPresent()) {
                         toGrant.add(EquipmentRules.create(DecisiveRewardMath.EXPERIMENTAL_COILGUN_ID));
                         firstCoilgunClaimed = true;
                         markFirstCoilgun = true;
@@ -302,17 +361,18 @@ public final class CampaignRewardSavedData extends SavedData {
                         ModLog.warn(ModLog.Event.DECISIVE_BATTLE, "action", "claim_missing_equipment",
                                 "id", DecisiveRewardMath.EXPERIMENTAL_COILGUN_ID, "site", sitePos.toShortString());
                     }
-                } else if (rng.nextDouble() < DecisiveRewardMath.bonusCoilgunChance(unweakened)) {
-                    if (coilgunPresent) {
-                        toGrant.add(EquipmentRules.create(DecisiveRewardMath.EXPERIMENTAL_COILGUN_ID));
+                } else if (rng.nextDouble() < DecisiveRewardMath.bonusWeaponChance(unweakened)) {
+                    ResourceLocation weaponId = DecisiveRewardMath.pickBossWeaponReward(bossVariant, rng.nextDouble());
+                    if (EquipmentDefinitions.find(weaponId).isPresent()) {
+                        toGrant.add(EquipmentRules.create(weaponId));
                         bonusCoilguns++;
                     } else {
                         ModLog.warn(ModLog.Event.DECISIVE_BATTLE, "action", "claim_missing_equipment",
-                                "id", DecisiveRewardMath.EXPERIMENTAL_COILGUN_ID, "site", sitePos.toShortString());
+                                "id", weaponId, "site", sitePos.toShortString());
                     }
                 }
                 if (rng.nextDouble() < DecisiveRewardMath.legendaryCoreChance(unweakened)) {
-                    ResourceLocation shipId = DecisiveRewardMath.pickLegendaryShip(rng.nextDouble());
+                    ResourceLocation shipId = DecisiveRewardMath.pickLegendaryShip(bossVariant);
                     if (ShipDefinitions.byId(shipId) != null) {
                         toGrant.add(RiggingCoreRules.create(shipId));
                         legendaryCores++;
@@ -444,6 +504,7 @@ public final class CampaignRewardSavedData extends SavedData {
 
     private record CooldownEntry(BlockPos pos, long until) {}
     private record FirstClearEntry(BlockPos pos, List<UUID> players) {}
+    private record BestClearEntry(String key, long ticks) {}
 
     private static final ResourceLocation DEFAULT_CAMPAIGN_ID =
             ResourceLocation.fromNamespaceAndPath("piranport", "overworld_destroyer_raid");
@@ -476,7 +537,23 @@ public final class CampaignRewardSavedData extends SavedData {
             .defaultValue("nextWaveRetryTicks", 0)
             .defaultValue("nextWaveRetryCount", 0)
             .defaultValue("lastActivityGameTime", 0L)
+            .defaultValue("objectiveElapsedTicks", 0)
+            .defaultValue("objectiveTargetsSpawned", 0)
+            .defaultValue("objectiveTargetsKilled", 0)
+            .defaultValue("objectiveTargetsEscaped", 0)
+            .defaultValue("extraWaveOfferedUntilTick", 0L)
+            .defaultValue("extraWaveActive", false)
+            .defaultValue("startedGameTime", 0L)
+            .defaultValue("totalKills", 0)
+            .defaultValue("playerDeaths", 0)
+            .codec("waveTargetUuids", SavedDataCodecs.lenientList(UUIDUtil.STRING_CODEC, "CampaignRun.waveTargets"))
+            .defaultValue("waveTargetUuids", List.of())
+            .codec("killedTargetUuids", SavedDataCodecs.lenientList(UUIDUtil.STRING_CODEC, "CampaignRun.killedTargets"))
+            .defaultValue("killedTargetUuids", List.of())
+            .nullable("waveFlagshipUuid")
+            .defaultValue("reinforceElapsedTicks", 0)
             .build();
+    private static final Codec<BestClearEntry> BEST_CLEAR_CODEC = RecordCodec.builder(BestClearEntry.class).build();
 
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
@@ -490,6 +567,9 @@ public final class CampaignRewardSavedData extends SavedData {
         });
         SavedDataCodecs.writeList(tag, "SiteFirstClears", FIRST_CLEAR_CODEC, firstClears);
         SavedDataCodecs.writeList(tag, "ActiveCampaignRuns", ACTIVE_RUN_CODEC, activeRuns.values());
+        List<BestClearEntry> bestEntries = new ArrayList<>(bestClearTicks.size());
+        bestClearTicks.forEach((k, v) -> bestEntries.add(new BestClearEntry(k, v)));
+        SavedDataCodecs.writeList(tag, "BestClearTicks", BEST_CLEAR_CODEC, bestEntries);
         return tag;
     }
 
@@ -505,6 +585,11 @@ public final class CampaignRewardSavedData extends SavedData {
         for (PersistedCampaignRun run : SavedDataCodecs.readList(tag, "ActiveCampaignRuns", ACTIVE_RUN_CODEC)) {
             if (run.runId() != null && run.buoyPos() != null && run.campaignId() != null) {
                 data.activeRuns.put(run.buoyPos().immutable(), run);
+            }
+        }
+        for (BestClearEntry entry : SavedDataCodecs.readList(tag, "BestClearTicks", BEST_CLEAR_CODEC)) {
+            if (entry.key() != null && !entry.key().isBlank() && entry.ticks() > 0L) {
+                data.bestClearTicks.put(entry.key(), entry.ticks());
             }
         }
         return data;

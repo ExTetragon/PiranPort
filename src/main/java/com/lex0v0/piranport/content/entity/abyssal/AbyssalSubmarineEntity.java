@@ -56,7 +56,12 @@ public final class AbyssalSubmarineEntity extends AbstractAbyssalShipEntity {
     }
 
     public void triggerFireReveal() {
-        this.revealTicks = (int) UnderwaterStealthPolicy.FIRE_REVEAL_DURATION_TICKS;
+        int base = (int) UnderwaterStealthPolicy.FIRE_REVEAL_DURATION_TICKS;
+        if (activeOminousAffix() == com.lex0v0.piranport.domain.campaign.CampaignOminousAffix.SILENT_WOLFPACK) {
+            this.revealTicks = Math.max(10, Math.round(base * 0.70F));
+        } else {
+            this.revealTicks = base;
+        }
     }
 
     public void triggerPostFireEvadeDive() {
@@ -119,15 +124,19 @@ public final class AbyssalSubmarineEntity extends AbstractAbyssalShipEntity {
             return;
         }
         if (!(level() instanceof ServerLevel sl)) return;
-        if (!isAlive() || isNoAi() || sl.getDifficulty() == Difficulty.PEACEFUL) {
+        if (!isAlive() || isNoAi() || sl.getDifficulty() == Difficulty.PEACEFUL || isCampaignDisengaging()) {
             weaponRuntime.resetCombatCycles(this);
-            clearSurfaceDrive();
+            if (!isCampaignDisengaging()) clearSurfaceDrive();
             return;
         }
         if (revealTicks > 0) revealTicks--;
         if (evadeDiveTicksRemaining > 0) evadeDiveTicksRemaining--;
         syncSpecIfCatalogChanged();
         weaponRuntime.tickPassiveCooldowns(sl);
+        if (evadeDiveTicksRemaining > 0
+                && activeOminousAffix() == com.lex0v0.piranport.domain.campaign.CampaignOminousAffix.SILENT_WOLFPACK) {
+            weaponRuntime.accelerateTorpedoCooldownFromSilentWolfpack();
+        }
 
         AbyssalShipSpec spec = activeSpec();
         AbyssalFleetSquad squad = activeSquad(sl);

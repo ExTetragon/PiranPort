@@ -129,10 +129,12 @@ public final class DecisiveCommandBeaconBlock extends AbstractResonanceCoreBlock
         long clusterKey = be.clusterKey();
         DecisiveClusterSavedData.ClusterState st = DecisiveClusterSavedData.get(sl).stateOf(clusterKey);
         int pending = rewardData.pendingCountForPlayer(pos, sp.getUUID(), sl.getGameTime());
+        var bossVariant = be.resolvedVariant(sl);
         sp.sendSystemMessage(Component.translatable(
                 st.conquered() ? "message.piranport.decisive.inspect_header_conquered" : "message.piranport.decisive.inspect_header",
                 st.weakenedCount(), pending
-        ).withStyle(ChatFormatting.GOLD));
+        ).append(Component.literal(" [")).append(Component.translatable(bossVariant.titleKey())).append(Component.literal("]"))
+                .withStyle(ChatFormatting.GOLD));
 
         AbyssalCompanionPlacement cfg = AbyssalCompanionPlacement.findRegistered(sl.registryAccess());
         int ringMin = cfg != null ? cfg.ringMinChunks() : DecisiveClusterMath.DEFAULT_RING_MIN_CHUNKS;

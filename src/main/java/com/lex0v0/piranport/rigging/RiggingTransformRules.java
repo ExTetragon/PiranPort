@@ -301,9 +301,11 @@ public final class RiggingTransformRules {
     public static void applyFlammable(ServerPlayer player) {
         if (!PlayerRiggingRules.isEligiblePlayer(player) || !player.isAlive()) return;
         MobEffectInstance existing = player.getEffect(ModMobEffects.FLAMMABLE);
+        int baseDefault = com.lex0v0.piranport.content.campaign.SeaEnvironmentModifier.adjustFlammableDuration(
+                player.level(), FlammableMobEffect.DEFAULT_DURATION_TICKS);
         int duration = existing != null
-                ? Math.max(existing.getDuration(), FlammableMobEffect.DEFAULT_DURATION_TICKS)
-                : FlammableMobEffect.DEFAULT_DURATION_TICKS;
+                ? Math.max(existing.getDuration(), baseDefault)
+                : baseDefault;
         player.addEffect(new MobEffectInstance(ModMobEffects.FLAMMABLE, duration, 0, false, true, true));
     }
 

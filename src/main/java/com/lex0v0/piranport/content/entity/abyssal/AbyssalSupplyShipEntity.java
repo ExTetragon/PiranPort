@@ -40,6 +40,8 @@ public final class AbyssalSupplyShipEntity extends AbstractAbyssalShipEntity {
     private final AbyssalWeaponRuntime weaponRuntime = new AbyssalWeaponRuntime(60, 0);
     private int evadeTicksRemaining;
     private int threatScanCooldown;
+    private int smokeSprintTicks;
+    private int smokeSprintCooldown;
     private int logisticsPulseCooldown = LOGISTICS_PULSE_INTERVAL_TICKS;
     private @Nullable LivingEntity cachedThreat;
     private @Nullable Vec3 lastHurtSourcePos;
@@ -94,6 +96,12 @@ public final class AbyssalSupplyShipEntity extends AbstractAbyssalShipEntity {
             if (level() instanceof ServerLevel sl) {
                 sl.sendParticles(ParticleTypes.SPLASH, getX(), getY() + 1.6, getZ(), 6, 0.35, 0.25, 0.35, 0.08);
             }
+            if (isAlive() && isConvoyTargetAo()
+                    && activeOminousAffix() == com.lex0v0.piranport.domain.campaign.CampaignOminousAffix.SUPPLY_INTERDICTION
+                    && smokeSprintCooldown <= 0) {
+                smokeSprintTicks = 80;
+                smokeSprintCooldown = 320;
+            }
         }
         return hurt;
     }
@@ -108,8 +116,8 @@ public final class AbyssalSupplyShipEntity extends AbstractAbyssalShipEntity {
             return;
         }
         if (!(level() instanceof ServerLevel sl)) return;
-        if (!isAlive() || isNoAi()) {
-            clearSurfaceDrive();
+        if (!isAlive() || isNoAi() || isCampaignDisengaging()) {
+            if (!isCampaignDisengaging()) clearSurfaceDrive();
             weaponRuntime.resetCombatCycles(this);
             cachedThreat = null;
             setTarget(null);
@@ -117,6 +125,13 @@ public final class AbyssalSupplyShipEntity extends AbstractAbyssalShipEntity {
         }
         syncSpecIfCatalogChanged();
         weaponRuntime.tickPassiveCooldowns(sl);
+        if (smokeSprintCooldown > 0) smokeSprintCooldown--;
+        if (smokeSprintTicks > 0) {
+            smokeSprintTicks--;
+            if (smokeSprintTicks % 3 == 0) {
+                sl.sendParticles(ParticleTypes.LARGE_SMOKE, getX(), getY() + 1.1, getZ(), 4, 0.35, 0.2, 0.35, 0.02);
+            }
+        }
         if (homeAnchor == null) {
             setHomeAnchor(blockPosition());
         }
@@ -247,19 +262,20 @@ public final class AbyssalSupplyShipEntity extends AbstractAbyssalShipEntity {
         if (len < 1.0E-4) return;
         double nx = dirX / len;
         double nz = dirZ / len;
+        double speed = smokeSprintTicks > 0 ? spec.cruiseSpeed() * 1.20 : spec.cruiseSpeed();
         if (!hasClearSurfaceAhead(nx, nz, 2.4)) {
             if (flipCooldown <= 0) {
                 orbitClockwise = !orbitClockwise;
                 flipCooldown = 25;
             }
             if (hasClearSurfaceAhead(-nx, -nz, 2.2)) {
-                setSurfaceDrive(-nx * spec.cruiseSpeed(), -nz * spec.cruiseSpeed());
+                setSurfaceDrive(-nx * speed, -nz * speed);
             } else {
                 clearSurfaceDrive();
             }
             return;
         }
-        setSurfaceDrive(nx * spec.cruiseSpeed(), nz * spec.cruiseSpeed());
+        setSurfaceDrive(nx * speed, nz * speed);
     }
 
     private void driveIdleOrbit(AbyssalShipSpec spec) {

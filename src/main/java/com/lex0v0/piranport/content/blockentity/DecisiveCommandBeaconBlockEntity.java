@@ -6,6 +6,7 @@ import com.lex0v0.piranport.content.decisive.DecisiveBeaconState;
 import com.lex0v0.piranport.content.decisive.DecisiveClusterSavedData;
 import com.lex0v0.piranport.content.worldgen.structure.DecisiveMainIslandPiece;
 import com.lex0v0.piranport.content.worldgen.structure.LoadedSeaMarkerIndex;
+import com.lex0v0.piranport.domain.decisive.DecisiveBossVariant;
 import com.lex0v0.piranport.domain.decisive.DecisiveClusterMath;
 import com.lex0v0.piranport.registry.ModBlockEntities;
 import java.util.ArrayList;
@@ -32,6 +33,8 @@ public final class DecisiveCommandBeaconBlockEntity extends BlockEntity {
     private @Nullable UUID activeRunId;
     private final List<BlockPos> turretMounts = new ArrayList<>(4);
     private long lastVictoryHighlightUntil;
+    private @Nullable DecisiveBossVariant bossVariantOverride;
+    private DecisiveBossVariant syncedVariant = DecisiveBossVariant.PACHINA;
 
     public DecisiveCommandBeaconBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.DECISIVE_COMMAND_BEACON.get(), pos, state);
@@ -64,6 +67,30 @@ public final class DecisiveCommandBeaconBlockEntity extends BlockEntity {
 
     public long lastVictoryHighlightUntil() {
         return lastVictoryHighlightUntil;
+    }
+
+    public @Nullable DecisiveBossVariant bossVariantOverride() {
+        return bossVariantOverride;
+    }
+
+    public void setBossVariantOverride(@Nullable DecisiveBossVariant variant) {
+        this.bossVariantOverride = variant;
+        if (variant != null) {
+            this.syncedVariant = variant;
+        }
+        setChanged();
+        syncToClients();
+    }
+
+    public DecisiveBossVariant resolvedVariant(ServerLevel sl) {
+        if (bossVariantOverride != null) {
+            return bossVariantOverride;
+        }
+        return DecisiveBossVariant.forCluster(sl.getSeed(), clusterKey);
+    }
+
+    public DecisiveBossVariant clientDisplayVariant() {
+        return bossVariantOverride != null ? bossVariantOverride : syncedVariant;
     }
 
     public List<BlockPos> turretMounts() {
@@ -114,6 +141,7 @@ public final class DecisiveCommandBeaconBlockEntity extends BlockEntity {
     public void onLoad() {
         super.onLoad();
         if (level instanceof ServerLevel sl) {
+            syncedVariant = resolvedVariant(sl);
             LoadedSeaMarkerIndex.registerBeacon(sl, worldPosition);
             boolean conquered = DecisiveClusterSavedData.get(sl).isConquered(clusterKey);
             if (beaconState.isActive() && !DecisiveBattleTracker.isRunActive(sl, worldPosition, activeRunId)) {
@@ -173,6 +201,9 @@ public final class DecisiveCommandBeaconBlockEntity extends BlockEntity {
             tag.putUUID("ActiveRunId", activeRunId);
         }
         tag.putLong("VictoryHighlightUntil", lastVictoryHighlightUntil);
+        if (bossVariantOverride != null) {
+            tag.putString("BossVariantOverride", bossVariantOverride.name());
+        }
         ListTag mountsTag = new ListTag();
         for (BlockPos m : turretMounts) {
             CompoundTag mt = new CompoundTag();
@@ -199,6 +230,14 @@ public final class DecisiveCommandBeaconBlockEntity extends BlockEntity {
         }
         activeRunId = tag.hasUUID("ActiveRunId") ? tag.getUUID("ActiveRunId") : null;
         lastVictoryHighlightUntil = tag.getLong("VictoryHighlightUntil");
+        bossVariantOverride = tag.contains("BossVariantOverride")
+                ? DecisiveBossVariant.fromNullableName(tag.getString("BossVariantOverride"))
+                : null;
+        if (tag.contains("SyncedVariant")) {
+            syncedVariant = DecisiveBossVariant.fromName(tag.getString("SyncedVariant"));
+        } else if (bossVariantOverride != null) {
+            syncedVariant = bossVariantOverride;
+        }
         turretMounts.clear();
         ListTag mountsTag = tag.getList("TurretMounts", Tag.TAG_COMPOUND);
         for (int i = 0; i < mountsTag.size(); i++) {
@@ -212,6 +251,8 @@ public final class DecisiveCommandBeaconBlockEntity extends BlockEntity {
         CompoundTag tag = super.getUpdateTag(registries);
         tag.putString("BeaconState", beaconState.name());
         tag.putLong("VictoryHighlightUntil", lastVictoryHighlightUntil);
+        DecisiveBossVariant display = level instanceof ServerLevel sl ? resolvedVariant(sl) : clientDisplayVariant();
+        tag.putString("SyncedVariant", display.name());
         return tag;
     }
 

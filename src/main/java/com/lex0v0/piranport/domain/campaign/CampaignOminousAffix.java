@@ -8,7 +8,9 @@ public enum CampaignOminousAffix {
     BIG_GUNS,
     AIR_PRESSURE,
     SILENT_WOLFPACK,
-    ABYSSAL_OFFENSIVE;
+    ABYSSAL_OFFENSIVE,
+    SUPPLY_INTERDICTION,
+    MISSILE_SCREEN;
 
     public static CampaignOminousAffix parse(String value) {
         return valueOf(value.trim().toUpperCase(Locale.ROOT));

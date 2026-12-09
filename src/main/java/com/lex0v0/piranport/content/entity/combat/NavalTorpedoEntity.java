@@ -223,8 +223,12 @@ public final class NavalTorpedoEntity extends AbstractNavalProjectile {
             if (!isInWaterCruiseVisual()) {
                 setDeltaMovement(vel.x, vel.y - airGravity, vel.z);
             } else {
-                level().addParticle(ParticleTypes.BUBBLE, getX(), getY() + 0.05, getZ(), 0.0, 0.04, 0.0);
-                if (tickCount % 2 == 0) {
+                boolean halve = com.lex0v0.piranport.content.campaign.SeaEnvironmentModifier
+                        .shouldHalveTorpedoBubbles(level());
+                if (!halve || tickCount % 2 == 0) {
+                    level().addParticle(ParticleTypes.BUBBLE, getX(), getY() + 0.05, getZ(), 0.0, 0.04, 0.0);
+                }
+                if (tickCount % (halve ? 4 : 2) == 0) {
                     level().addParticle(ParticleTypes.BUBBLE_COLUMN_UP, getX(), getY() + 0.1, getZ(), 0.0, 0.08, 0.0);
                 }
             }

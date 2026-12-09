@@ -72,7 +72,7 @@
       "spread_angle_deg": 18.0,
       "guided": true,
       "cooldown_ticks": 150,
-      "telegraph_ticks": 0,
+      "telegraph_ticks": 30,
       "min_range": 8.0,
       "max_range": 40.0,
       "damage": 14.0,

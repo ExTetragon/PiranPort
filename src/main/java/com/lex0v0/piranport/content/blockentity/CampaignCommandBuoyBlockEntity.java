@@ -35,6 +35,7 @@ public final class CampaignCommandBuoyBlockEntity extends BlockEntity {
     private CampaignPhase phase = CampaignPhase.IDLE;
     private @Nullable UUID activeRunId;
     private long cooldownUntilGameTime;
+    private long extraWaveUntilGameTime;
     private long lastVictoryHighlightUntil;
 
     // 客户端同步显示缓存（支持服主自定义数据包战役标题与主题色，无需升级全局数据目录协议）。
@@ -105,6 +106,10 @@ public final class CampaignCommandBuoyBlockEntity extends BlockEntity {
         return lastVictoryHighlightUntil;
     }
 
+    public long extraWaveUntilGameTime() {
+        return extraWaveUntilGameTime;
+    }
+
     public String displayTitleKey() {
         return syncedTitleKey;
     }
@@ -138,6 +143,19 @@ public final class CampaignCommandBuoyBlockEntity extends BlockEntity {
         this.phase = ominous ? CampaignPhase.ACTIVE_OMINOUS : CampaignPhase.ACTIVE;
         this.activeRunId = runId;
         this.cooldownUntilGameTime = 0L;
+        this.extraWaveUntilGameTime = 0L;
+        refreshDisplayMetadata();
+        applyPhaseBlockState(level, this.phase, Block.UPDATE_ALL);
+        setChanged();
+        syncToClients();
+    }
+
+    public void offerExtraWave(ServerLevel level, UUID runId, long offerUntilGameTime) {
+        this.phase = CampaignPhase.EXTRA_WAVE_OFFERED;
+        this.activeRunId = runId;
+        this.cooldownUntilGameTime = 0L;
+        this.extraWaveUntilGameTime = Math.max(level.getGameTime(), offerUntilGameTime);
+        this.lastVictoryHighlightUntil = Math.max(this.lastVictoryHighlightUntil, this.extraWaveUntilGameTime);
         refreshDisplayMetadata();
         applyPhaseBlockState(level, this.phase, Block.UPDATE_ALL);
         setChanged();
@@ -147,6 +165,7 @@ public final class CampaignCommandBuoyBlockEntity extends BlockEntity {
     public void finishVictoryAndStartCooldown(ServerLevel level, long cooldownTicks) {
         long now = level.getGameTime();
         this.activeRunId = null;
+        this.extraWaveUntilGameTime = 0L;
         this.lastVictoryHighlightUntil = now + 1200L;
         long until = cooldownTicks > 0L ? (now + cooldownTicks) : 0L;
         CampaignRewardSavedData.get(level).setSiteCooldownUntil(worldPosition, until, now);
@@ -166,6 +185,7 @@ public final class CampaignCommandBuoyBlockEntity extends BlockEntity {
     public void abortWithDebounce(ServerLevel level, long debounceTicks) {
         long now = level.getGameTime();
         this.activeRunId = null;
+        this.extraWaveUntilGameTime = 0L;
         long until = debounceTicks > 0L ? (now + debounceTicks) : 0L;
         CampaignRewardSavedData.get(level).setSiteCooldownUntil(worldPosition, until, now);
         if (debounceTicks > 0L) {
@@ -183,6 +203,12 @@ public final class CampaignCommandBuoyBlockEntity extends BlockEntity {
 
     public void syncPhaseWithClock(ServerLevel level) {
         long now = level.getGameTime();
+        if (phase == CampaignPhase.EXTRA_WAVE_OFFERED) {
+            if (CampaignSiteTracker.isRunActive(level, worldPosition, activeRunId)) {
+                return;
+            }
+            this.extraWaveUntilGameTime = 0L;
+        }
         long savedUntil = CampaignRewardSavedData.get(level).siteCooldownUntil(worldPosition, now);
         if (!phase.isActive() && savedUntil > now) {
             if (phase != CampaignPhase.COOLDOWN || cooldownUntilGameTime != savedUntil) {
@@ -214,8 +240,10 @@ public final class CampaignCommandBuoyBlockEntity extends BlockEntity {
             long now = sl.getGameTime();
             long savedUntil = CampaignRewardSavedData.get(sl).siteCooldownUntil(worldPosition, now);
             // 冷重启或卸载期结算自愈：若内存 Tracker 已无活跃场次，优先承接 SavedData 权威冷却（防低视距通关绕过冷却），否则复位 IDLE。
-            if (phase.isActive() && !CampaignSiteTracker.isRunActive(sl, worldPosition, activeRunId)) {
+            if ((phase.isActive() || phase == CampaignPhase.EXTRA_WAVE_OFFERED)
+                    && !CampaignSiteTracker.isRunActive(sl, worldPosition, activeRunId)) {
                 this.activeRunId = null;
+                this.extraWaveUntilGameTime = 0L;
                 if (savedUntil > now) {
                     this.phase = CampaignPhase.COOLDOWN;
                     this.cooldownUntilGameTime = savedUntil;
@@ -290,6 +318,7 @@ public final class CampaignCommandBuoyBlockEntity extends BlockEntity {
             tag.putUUID("ActiveRunId", activeRunId);
         }
         tag.putLong("CooldownUntil", cooldownUntilGameTime);
+        tag.putLong("ExtraWaveUntil", extraWaveUntilGameTime);
         tag.putLong("VictoryHighlightUntil", lastVictoryHighlightUntil);
         tag.putString("TitleKey", syncedTitleKey);
         tag.putInt("ThemeColor", syncedThemeColor);
@@ -307,6 +336,7 @@ public final class CampaignCommandBuoyBlockEntity extends BlockEntity {
         this.phase = CampaignPhase.byName(tag.getString("Phase"));
         this.activeRunId = tag.hasUUID("ActiveRunId") ? tag.getUUID("ActiveRunId") : null;
         this.cooldownUntilGameTime = tag.getLong("CooldownUntil");
+        this.extraWaveUntilGameTime = Math.max(0L, tag.getLong("ExtraWaveUntil"));
         this.lastVictoryHighlightUntil = tag.getLong("VictoryHighlightUntil");
         if (tag.contains("TitleKey")) {
             this.syncedTitleKey = tag.getString("TitleKey");
@@ -323,6 +353,7 @@ public final class CampaignCommandBuoyBlockEntity extends BlockEntity {
         tag.putString("CampaignId", campaignId().toString());
         tag.putString("Phase", phase.getSerializedName());
         tag.putLong("CooldownUntil", cooldownUntilGameTime);
+        tag.putLong("ExtraWaveUntil", extraWaveUntilGameTime);
         tag.putLong("VictoryHighlightUntil", lastVictoryHighlightUntil);
         tag.putString("TitleKey", syncedTitleKey);
         tag.putInt("ThemeColor", syncedThemeColor);

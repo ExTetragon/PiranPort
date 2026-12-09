@@ -6,6 +6,7 @@ import com.lex0v0.piranport.domain.combat.LockSensorProfile;
 import com.lex0v0.piranport.domain.combat.LockStatus;
 import com.lex0v0.piranport.domain.combat.SensorContactVisibilityPolicy.ObservationSource;
 import com.lex0v0.piranport.domain.combat.UnderwaterStealthPolicy;
+import com.lex0v0.piranport.content.entity.abyssal.AbstractAbyssalShipEntity;
 import com.lex0v0.piranport.content.entity.abyssal.AbyssalSubmarineEntity;
 import com.lex0v0.piranport.content.entity.combat.NavalCombatDamage;
 import java.util.List;
@@ -32,6 +33,7 @@ public final class FireControlLockState {
     private @Nullable UUID targetUuid;
     private int targetEntityId = -1;
     private int accumulatedLockTicks;
+    private float lockProgressAccumulator;
     private int graceTicksRemaining;
     private LockStatus status = LockStatus.TRACKING;
     private ObservationSource observationSource = ObservationSource.SELF;
@@ -53,6 +55,7 @@ public final class FireControlLockState {
         targetUuid = null;
         targetEntityId = -1;
         accumulatedLockTicks = 0;
+        lockProgressAccumulator = 0.0F;
         graceTicksRemaining = 0;
         status = LockStatus.TRACKING;
         observationSource = ObservationSource.SELF;
@@ -74,6 +77,7 @@ public final class FireControlLockState {
         boolean same = targetUuid != null && targetUuid.equals(target.getUUID());
         if (!same) {
             accumulatedLockTicks = accumulatedLockTicks / 2;
+            lockProgressAccumulator = 0.0F;
             lastSamplePos = target.position();
             smoothedVelocity = Vec3.ZERO;
         }
@@ -157,8 +161,16 @@ public final class FireControlLockState {
         status = LockStatus.TRACKING;
         graceTicksRemaining = GRACE_TICKS;
         if (accumulatedLockTicks < MAX_ACCUMULATED_TICKS) {
-            accumulatedLockTicks++;
-            changed = true;
+            float rate = (living instanceof AbstractAbyssalShipEntity ship
+                    && ship.isNightTorpedoConcealedFrom(shooterEye, shooter.level().getGameTime()))
+                    ? 0.85F : 1.0F;
+            lockProgressAccumulator += rate;
+            if (lockProgressAccumulator >= 1.0F) {
+                int gain = (int) lockProgressAccumulator;
+                lockProgressAccumulator -= gain;
+                accumulatedLockTicks = Math.min(MAX_ACCUMULATED_TICKS, accumulatedLockTicks + gain);
+                changed = true;
+            }
         }
         targetEntityId = living.getId();
         return changed;

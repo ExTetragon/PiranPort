@@ -134,9 +134,12 @@ public final class PlayerRiggingCombatController {
         var bonuses = EngineeringAttributeApplier.bonusesFor(player);
         double rangeMult = 1.0 + Math.max(0.0, bonuses.effectValue("sensor_range"));
         double convMult = 1.0 + Math.max(0.0, bonuses.effectValue("fire_control_convergence"));
-        if (rangeMult <= 1.000001 && convMult <= 1.000001) return base;
+        double envSurfaceMult = (player instanceof ServerPlayer sp)
+                ? com.lex0v0.piranport.content.campaign.SeaEnvironmentModifier.playerSurfaceDetectionMultiplier(sp)
+                : 1.0;
+        if (rangeMult <= 1.000001 && convMult <= 1.000001 && envSurfaceMult >= 0.999999) return base;
         return new LockSensorProfile(
-                base.maxLockRange() * rangeMult,
+                base.maxLockRange() * rangeMult * envSurfaceMult,
                 (float) (base.convergeSpeedMultiplier() * convMult),
                 base.canTrackUnderwater(),
                 base.maxUnderwaterLockRange() * rangeMult,

@@ -252,4 +252,34 @@ public record AbyssalShipSpec(
                     null,
                     net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("piranport", "textures/abyssal/boss_pachina.png"),
                     null, 1.30F, -1.0F, 0xFFFF55AA));
+
+    public static final AbyssalShipSpec BOSS_SHINANO = new AbyssalShipSpec(
+            "boss_shinano",
+            860.0, 20.0, 8.0, 1.00, 0.11,
+            90.0, 44.0, 62.0,
+            124, 16, 3, 5,
+            14.0F, 1.80F, 0.026F, 2.4F,
+            new AbyssalShipIdentity(
+                    AbyssalHullClass.DECISIVE_BOSS, "BOSS-Shinano", AbyssalTier.BOSS,
+                    "abyssal.piranport.boss_shinano", 260, AbyssalKillRewardTier.BOSS,
+                    null, java.util.List.of("boss", "decisive", "escort_carrier")),
+            new AbyssalShipVisual(
+                    net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("piranport", "geo/abyssal/abyssal_carrier.geo.json"),
+                    net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("piranport", "textures/abyssal/boss_shinano.png"),
+                    null, 1.32F, -1.0F, 0xFF2EC4B6));
+
+    public static final AbyssalShipSpec BOSS_ERIKA = new AbyssalShipSpec(
+            "boss_erika",
+            820.0, 16.0, 7.0, 1.00, 0.13,
+            84.0, 18.0, 44.0,
+            96, 14, 2, 4,
+            13.0F, 1.75F, 0.025F, 2.2F,
+            new AbyssalShipIdentity(
+                    AbyssalHullClass.DECISIVE_BOSS, "BOSS-Erika", AbyssalTier.BOSS,
+                    "abyssal.piranport.boss_erika", 260, AbyssalKillRewardTier.BOSS,
+                    null, java.util.List.of("boss", "decisive", "submarine_admiral")),
+            new AbyssalShipVisual(
+                    net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("piranport", "geo/abyssal/abyssal_submarine.geo.json"),
+                    net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("piranport", "textures/abyssal/boss_erika.png"),
+                    null, 1.24F, -1.0F, 0xFF7B2CBF));
 }

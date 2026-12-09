@@ -1,14 +1,14 @@
 {
   "id": "piranport:assault_line_ahead",
   "formation": "LINE_AHEAD",
-  "allow_flagship_handover": false,
+  "allow_flagship_handover": true,
   "friendly_fire_override": "INHERIT",
   "members": [
     { "role": "FLAGSHIP",  "spec": "piranport:bb_xi_iii",    "required": true,  "min_difficulty": "EASY" },
     { "role": "MAIN_LINE", "spec": "piranport:bb_nu_ii",     "required": true,  "min_difficulty": "EASY" },
     { "role": "MAIN_LINE", "spec": "piranport:bc_mu_iii",    "required": true,  "min_difficulty": "EASY" },
     { "role": "MAIN_LINE", "spec": "piranport:ca_kappa_iii", "required": true,  "min_difficulty": "EASY" },
-    { "role": "VANGUARD",  "spec": "piranport:cl_theta_iii", "required": false, "min_difficulty": "NORMAL" },
-    { "role": "SCREEN",    "spec": "piranport:dd_gamma_ii",  "required": false, "min_difficulty": "NORMAL" }
+    { "role": "SCREEN",    "spec": "piranport:cl_eta_iii",   "required": false, "min_difficulty": "NORMAL" },
+    { "role": "SCREEN",    "spec": "piranport:dd_delta_iii", "required": false, "min_difficulty": "NORMAL" }
   ]
 }

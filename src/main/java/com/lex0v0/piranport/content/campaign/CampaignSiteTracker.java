@@ -15,12 +15,16 @@ import com.lex0v0.piranport.domain.abyssal.AbyssalFormationType;
 import com.lex0v0.piranport.domain.abyssal.AbyssalHullClass;
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpec;
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpecCatalog;
+import com.lex0v0.piranport.domain.campaign.CampaignObjectiveMode;
 import com.lex0v0.piranport.domain.campaign.CampaignOminousAffix;
+import com.lex0v0.piranport.domain.campaign.CampaignReportMath;
 import com.lex0v0.piranport.domain.campaign.CampaignRewardMath;
 import com.lex0v0.piranport.domain.campaign.CampaignWaveSpec;
 import com.lex0v0.piranport.domain.campaign.SeaCampaignCatalog;
 import com.lex0v0.piranport.domain.campaign.SeaCampaignDefinition;
+import com.lex0v0.piranport.domain.campaign.SeaEnvironmentMath;
 import com.lex0v0.piranport.registry.ModBlocks;
+import com.lex0v0.piranport.registry.ModItems;
 import com.lex0v0.piranport.registry.ModSounds;
 import com.lex0v0.piranport.rigging.PlayerRiggingRules;
 import com.lex0v0.piranport.util.ModLog;
@@ -102,6 +106,9 @@ public final class CampaignSiteTracker {
         final Set<UUID> participantUuids = new HashSet<>();
         final Set<UUID> waveEntityUuids = new HashSet<>();
         final Set<UUID> killedWaveEntities = new HashSet<>();
+        final Set<UUID> waveTargetUuids = new HashSet<>();
+        final Set<UUID> killedTargetUuids = new HashSet<>();
+        @Nullable UUID waveFlagshipUuid;
         int currentWaveIndex;
         long lastActivityGameTime;
         long lastPersistedActivityTime;
@@ -109,6 +116,17 @@ public final class CampaignSiteTracker {
         int nextWaveRetryTicks;
         int nextWaveRetryCount;
         int bossBarSyncCooldown;
+        int objectiveElapsedTicks;
+        int objectiveTargetsSpawned;
+        int objectiveTargetsKilled;
+        int objectiveTargetsEscaped;
+        int reinforceElapsedTicks;
+        boolean convoyWarningBroadcasted;
+        long extraWaveOfferedUntilTick;
+        boolean extraWaveActive;
+        long startedGameTime;
+        int totalKills;
+        int playerDeaths;
 
         ActiveRun(UUID runId, BlockPos buoyPos, SeaCampaignDefinition definition, boolean ominous,
                   boolean abyssalDimension, ServerBossEvent bossEvent, long lastActivityGameTime) {
@@ -166,13 +184,28 @@ public final class CampaignSiteTracker {
             run.participantUuids.addAll(saved.participantUuids());
             run.waveEntityUuids.addAll(saved.waveEntityUuids());
             run.killedWaveEntities.addAll(saved.killedWaveEntities());
+            run.waveTargetUuids.addAll(saved.waveTargetUuids());
+            run.killedTargetUuids.addAll(saved.killedTargetUuids());
+            run.waveFlagshipUuid = saved.waveFlagshipUuid();
             run.currentWaveIndex = saved.currentWaveIndex();
             run.awaitingNextWave = saved.awaitingNextWave();
             run.nextWaveRetryTicks = saved.nextWaveRetryTicks();
             run.nextWaveRetryCount = saved.nextWaveRetryCount();
-            int total = Math.max(1, run.waveEntityUuids.size());
-            int alive = Math.max(0, total - run.killedWaveEntities.size());
-            bossEvent.setProgress(Mth.clamp((float) alive / total, 0.0F, 1.0F));
+            run.objectiveElapsedTicks = saved.objectiveElapsedTicks();
+            run.objectiveTargetsSpawned = saved.objectiveTargetsSpawned();
+            run.objectiveTargetsKilled = saved.objectiveTargetsKilled();
+            run.objectiveTargetsEscaped = saved.objectiveTargetsEscaped();
+            run.reinforceElapsedTicks = saved.reinforceElapsedTicks();
+            run.extraWaveOfferedUntilTick = saved.extraWaveOfferedUntilTick();
+            run.extraWaveActive = saved.extraWaveActive();
+            run.startedGameTime = saved.startedGameTime() > 0L ? saved.startedGameTime() : activity;
+            run.totalKills = saved.totalKills();
+            run.playerDeaths = saved.playerDeaths();
+            if (run.extraWaveOfferedUntilTick <= 0L || run.extraWaveActive) {
+                int total = Math.max(1, run.waveEntityUuids.size());
+                int alive = Math.max(0, total - run.killedWaveEntities.size());
+                bossEvent.setProgress(Mth.clamp((float) alive / total, 0.0F, 1.0F));
+            }
             dimRuns.put(run.buoyPos, run);
         }
     }
@@ -204,7 +237,20 @@ public final class CampaignSiteTracker {
                 run.awaitingNextWave,
                 run.nextWaveRetryTicks,
                 run.nextWaveRetryCount,
-                run.lastActivityGameTime));
+                run.lastActivityGameTime,
+                run.objectiveElapsedTicks,
+                run.objectiveTargetsSpawned,
+                run.objectiveTargetsKilled,
+                run.objectiveTargetsEscaped,
+                run.extraWaveOfferedUntilTick,
+                run.extraWaveActive,
+                run.startedGameTime,
+                run.totalKills,
+                run.playerDeaths,
+                List.copyOf(run.waveTargetUuids),
+                List.copyOf(run.killedTargetUuids),
+                run.waveFlagshipUuid,
+                run.reinforceElapsedTicks));
     }
 
     public static StartOutcome tryStartCampaign(ServerLevel level, BlockPos buoyPos,
@@ -241,10 +287,9 @@ public final class CampaignSiteTracker {
 
         ActiveRun run = new ActiveRun(runId, key, def, ominous, AbyssalDimensions.isAbyssalWill(level),
                 bossEvent, level.getGameTime());
+        run.startedGameTime = level.getGameTime();
         run.participantUuids.add(starter.getUUID());
-        for (AbstractAbyssalShipEntity ship : spawned) {
-            run.waveEntityUuids.add(ship.getUUID());
-        }
+        registerSpawnedWave(run, spawned);
         dimRuns.put(key, run);
         persistRun(level, run);
         be.beginActiveRun(level, runId, ominous);
@@ -256,6 +301,8 @@ public final class CampaignSiteTracker {
                 Component.translatable(def.ominousAffix().titleKey())
         ).withStyle(ominous ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.GOLD);
         broadcastNearby(level, key, CampaignRewardMath.LEASH_DISENGAGE_RADIUS, startMsg, true);
+        broadcastFormationBanner(level, key, wave0.formation(),
+                ominous && def.ominousAffix() == CampaignOminousAffix.ABYSSAL_OFFENSIVE);
         emitAffixAtmosphere(level, key, def.ominousAffix(), ominous);
 
         ModLog.debug(ModLog.Event.SEA_CAMPAIGN,
@@ -266,6 +313,69 @@ public final class CampaignSiteTracker {
                 "spawned", spawned.size(),
                 "pos", key.toShortString());
         return StartOutcome.STARTED;
+    }
+
+    public static StartOutcome tryAcceptExtraWave(ServerLevel level, BlockPos buoyPos,
+                                                  CampaignCommandBuoyBlockEntity be,
+                                                  ServerPlayer starter) {
+        ensureLoaded(level);
+        if (level.getDifficulty() == Difficulty.PEACEFUL) {
+            return StartOutcome.PEACEFUL;
+        }
+        Map<BlockPos, ActiveRun> dimRuns = ACTIVE_RUNS.computeIfAbsent(level.dimension(), k -> new HashMap<>());
+        BlockPos key = buoyPos.immutable();
+        ActiveRun run = dimRuns.get(key);
+        if (run == null || run.extraWaveActive || run.extraWaveOfferedUntilTick <= 0L
+                || level.getGameTime() >= run.extraWaveOfferedUntilTick) {
+            return StartOutcome.ALREADY_ACTIVE;
+        }
+        CampaignWaveSpec pursuitWave = buildPursuitWaveSpec(run.abyssalDimension);
+        WaveSpawnAttempt attempt = trySpawnWaveAtomically(level, key, run.runId, run.definition, pursuitWave, run.ominous, false);
+        List<AbstractAbyssalShipEntity> spawned = attempt.spawned();
+        if (spawned.isEmpty()) {
+            return StartOutcome.BLOCKED_TERRAIN;
+        }
+        run.extraWaveActive = true;
+        run.extraWaveOfferedUntilTick = 0L;
+        run.startedGameTime = level.getGameTime();
+        run.lastActivityGameTime = level.getGameTime();
+        run.totalKills = 0;
+        run.playerDeaths = 0;
+        run.objectiveElapsedTicks = 0;
+        run.reinforceElapsedTicks = 0;
+        run.participantUuids.add(starter.getUUID());
+        registerSpawnedWave(run, spawned);
+        persistRun(level, run);
+        be.beginActiveRun(level, run.runId, run.ominous);
+        syncBossBar(level, run, true);
+
+        boolean nightTitle = run.definition.isOverworldNightPursueTitle(level.getDayTime(), run.abyssalDimension);
+        Component pursueName = Component.translatable(
+                nightTitle ? "message.piranport.campaign.pursue_night_name" : "message.piranport.campaign.pursue_day_name");
+        broadcastNearby(level, key, CampaignRewardMath.LEASH_DISENGAGE_RADIUS,
+                Component.translatable("message.piranport.campaign.pursue_started",
+                        pursueName, Component.translatable(run.definition.titleKey())).withStyle(ChatFormatting.GOLD),
+                true);
+        broadcastFormationBanner(level, key, pursuitWave.formation(), false);
+        return StartOutcome.STARTED;
+    }
+
+    private static CampaignWaveSpec buildPursuitWaveSpec(boolean abyssalDimension) {
+        List<ResourceLocation> normal = abyssalDimension
+                ? List.of(ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "ca_kappa_elite"),
+                        ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "ao_psi_ii"),
+                        ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "dd_beta_iii"))
+                : List.of(ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "ao_psi_ii"),
+                        ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "ca_kappa_iii"),
+                        ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "dd_gamma_ii"));
+        List<ResourceLocation> ominous = abyssalDimension
+                ? List.of(ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "bb_xi_elite"),
+                        ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "ao_psi_ii"),
+                        ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "cl_eta_iv"))
+                : List.of(ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "ao_psi_ii"),
+                        ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "cl_zeta_iii"),
+                        ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "cl_eta_iii"));
+        return new CampaignWaveSpec(1, AbyssalFormationType.ECHELON, false, normal, ominous, 32, 54);
     }
 
     public static boolean isRunActive(ServerLevel level, BlockPos buoyPos, @Nullable UUID runId) {
@@ -291,8 +401,21 @@ public final class CampaignSiteTracker {
     // 战中 72 格野生深海巡逻/自然刷怪抑制口。
     public static boolean isInsideActiveCampaign(ServerLevel level, BlockPos pos, int radiusBlocks) {
         ensureLoaded(level);
-        return com.lex0v0.piranport.content.decisive.DecisiveBattleTracker.isInsideActiveBattle(level, pos, radiusBlocks)
-                || isInsideActiveSite(ACTIVE_RUNS, level, pos, radiusBlocks);
+        if (com.lex0v0.piranport.content.decisive.DecisiveBattleTracker.isInsideActiveBattle(level, pos, radiusBlocks)) {
+            return true;
+        }
+        Map<BlockPos, ActiveRun> dimRuns = ACTIVE_RUNS.get(level.dimension());
+        if (dimRuns == null || dimRuns.isEmpty()) return false;
+        long r2 = (long) radiusBlocks * radiusBlocks;
+        for (ActiveRun run : dimRuns.values()) {
+            if (!run.extraWaveActive && run.extraWaveOfferedUntilTick > 0L) {
+                continue;
+            }
+            if (horizDistSqr(pos, run.buoyPos) <= r2) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // 战时 128 格远程提督终端干扰统一判定口（预留给 M4 决战主岛复用）。
@@ -365,6 +488,21 @@ public final class CampaignSiteTracker {
 
     @SubscribeEvent
     public static void onLivingDeath(LivingDeathEvent event) {
+        if (event.getEntity() instanceof ServerPlayer deadPlayer && deadPlayer.level() instanceof ServerLevel sl) {
+            ensureLoaded(sl);
+            Map<BlockPos, ActiveRun> dimRuns = ACTIVE_RUNS.get(sl.dimension());
+            if (dimRuns != null && !dimRuns.isEmpty()) {
+                long r2 = (long) CampaignRewardMath.LEASH_DISENGAGE_RADIUS * CampaignRewardMath.LEASH_DISENGAGE_RADIUS;
+                for (ActiveRun run : dimRuns.values()) {
+                    if (run.participantUuids.contains(deadPlayer.getUUID())
+                            && horizDistSqr(deadPlayer.blockPosition(), run.buoyPos) <= r2) {
+                        run.playerDeaths++;
+                        persistRun(sl, run);
+                    }
+                }
+            }
+            return;
+        }
         if (!(event.getEntity() instanceof AbstractAbyssalShipEntity ship) || !ship.isCampaignEnemy()) return;
         if (!(ship.level() instanceof ServerLevel sl)) return;
         ensureLoaded(sl);
@@ -378,6 +516,11 @@ public final class CampaignSiteTracker {
         boolean dirty = false;
         run.lastActivityGameTime = sl.getGameTime();
         if (run.waveEntityUuids.contains(ship.getUUID()) && run.killedWaveEntities.add(ship.getUUID())) {
+            run.totalKills++;
+            dirty = true;
+        }
+        if (run.waveTargetUuids.contains(ship.getUUID()) && run.killedTargetUuids.add(ship.getUUID())) {
+            run.objectiveTargetsKilled++;
             dirty = true;
         }
         if (event.getSource().getEntity() instanceof ServerPlayer sp
@@ -408,6 +551,10 @@ public final class CampaignSiteTracker {
         if (run != null && run.runId.equals(runId)
                 && run.waveEntityUuids.contains(ship.getUUID())
                 && run.killedWaveEntities.add(ship.getUUID())) {
+            run.totalKills++;
+            if (run.waveTargetUuids.contains(ship.getUUID()) && run.killedTargetUuids.add(ship.getUUID())) {
+                run.objectiveTargetsKilled++;
+            }
             run.lastActivityGameTime = sl.getGameTime();
             persistRun(sl, run);
         }
@@ -439,8 +586,22 @@ public final class CampaignSiteTracker {
     }
 
     private static boolean tickRun(ServerLevel sl, ActiveRun run) {
-        // 1. 移除 20s 撤退清场：允许玩家回家补给/跑尸无缝续战，仅保留 48,000t（2 游戏日）极长无交战自然退潮兜底。
+        // 0. 若正处于战后 30s 追击战待接窗（EXTRA_WAVE_OFFERED）：超时则和平收尾转冷却，绝不倒扣已结算保底奖励。
         long now = sl.getGameTime();
+        if (!run.extraWaveActive && run.extraWaveOfferedUntilTick > 0L) {
+            if (now >= run.extraWaveOfferedUntilTick) {
+                finalizeSiteCooldown(sl, run);
+                return true;
+            }
+            if (now % 10L == 0L) {
+                sl.sendParticles(ParticleTypes.END_ROD,
+                        run.buoyPos.getX() + 0.5, run.buoyPos.getY() + 1.5, run.buoyPos.getZ() + 0.5,
+                        8, 0.35, 3.0, 0.35, 0.03);
+            }
+            return false;
+        }
+
+        // 1. 移除 20s 撤退清场：允许玩家回家补给/跑尸无缝续战，仅保留 48,000t（2 游戏日）极长无交战自然退潮兜底。
         if (now < run.lastActivityGameTime) {
             run.lastActivityGameTime = now;
         }
@@ -462,9 +623,7 @@ public final class CampaignSiteTracker {
         }
 
         // 3. 高难词缀轻量氛围粒子（每 20t 在战场中心点缀，不加硬控减益）。
-        if (run.ominous && sl.getGameTime() % 20L == 0L
-                && (run.definition.ominousAffix() == CampaignOminousAffix.NIGHT_TORPEDO
-                || run.definition.ominousAffix() == CampaignOminousAffix.SILENT_WOLFPACK)) {
+        if (run.ominous && sl.getGameTime() % 20L == 0L) {
             emitAffixAtmosphere(sl, run.buoyPos, run.definition.ominousAffix(), true);
         }
 
@@ -479,9 +638,9 @@ public final class CampaignSiteTracker {
             int nextIdx = run.currentWaveIndex + 1;
             CampaignWaveSpec nextWave = run.definition.waves().get(nextIdx);
             WaveSpawnAttempt attempt = trySpawnWaveAtomically(
-                    sl, run.buoyPos, run.runId, run.definition, nextWave, run.ominous);
+                    sl, run.buoyPos, run.runId, run.definition, nextWave, run.ominous, true);
             if (!attempt.spawned().isEmpty()) {
-                advanceToWave(sl, run, nextIdx, attempt.spawned());
+                advanceToWave(sl, run, nextIdx, attempt.spawned(), nextWave.formation());
                 return false;
             }
             if (!attempt.anyCandidateUnloaded()) {
@@ -495,23 +654,80 @@ public final class CampaignSiteTracker {
             return false;
         }
 
-        // 5. 判定当前波次是否全部真正击杀（区块未加载敌舰绝不误判为死亡）。
-        if (run.killedWaveEntities.size() < run.waveEntityUuids.size()) {
+        // 5. 按目标模式裁决本波是否破波或推进。
+        boolean waveCleared;
+        if (run.extraWaveActive) {
+            waveCleared = run.killedWaveEntities.size() >= run.waveEntityUuids.size();
+            if (!waveCleared) {
+                return false;
+            }
+            completeExtraWaveVictory(sl, run);
+            return true;
+        }
+
+        CampaignObjectiveMode mode = run.definition.objectiveMode();
+        if (mode == CampaignObjectiveMode.CONVOY_INTERCEPT) {
+            run.objectiveElapsedTicks++;
+            int escapeTicks = run.definition.objectiveParams().escapeTicks();
+            int remainingEscape = escapeTicks - run.objectiveElapsedTicks;
+            if (remainingEscape <= 600 && !run.convoyWarningBroadcasted) {
+                run.convoyWarningBroadcasted = true;
+                sl.playSound(null, run.buoyPos, SoundEvents.BELL_BLOCK, SoundSource.HOSTILE, 1.15F, 0.85F);
+                broadcastNearby(sl, run.buoyPos, CampaignRewardMath.LEASH_DISENGAGE_RADIUS,
+                        Component.translatable("message.piranport.campaign.convoy_escape_warning")
+                                .withStyle(ChatFormatting.RED), true);
+            }
+            boolean allAoSunk = !run.waveTargetUuids.isEmpty()
+                    && run.killedTargetUuids.containsAll(run.waveTargetUuids);
+            if (allAoSunk) {
+                disengageSurvivingEscorts(sl, run.waveEntityUuids, run.waveTargetUuids);
+                waveCleared = true;
+            } else if (run.objectiveElapsedTicks >= escapeTicks) {
+                int escapedThisWave = 0;
+                for (UUID aoId : run.waveTargetUuids) {
+                    if (!run.killedTargetUuids.contains(aoId)) {
+                        escapedThisWave++;
+                    }
+                }
+                run.objectiveTargetsEscaped += escapedThisWave;
+                discardAliveEntities(sl, run.waveEntityUuids);
+                broadcastNearby(sl, run.buoyPos, CampaignRewardMath.LEASH_DISENGAGE_RADIUS,
+                        Component.translatable("message.piranport.campaign.convoy_wave_escaped", escapedThisWave)
+                                .withStyle(ChatFormatting.YELLOW), true);
+                waveCleared = true;
+            } else {
+                waveCleared = false;
+            }
+        } else if (mode == CampaignObjectiveMode.FLAGSHIP_DECAPITATION) {
+            boolean flagshipKilled = run.waveFlagshipUuid != null && run.killedWaveEntities.contains(run.waveFlagshipUuid);
+            if (flagshipKilled) {
+                disengageSurvivingEscorts(sl, run.waveEntityUuids, Set.of());
+                waveCleared = true;
+            } else {
+                waveCleared = run.killedWaveEntities.size() >= run.waveEntityUuids.size();
+                if (!waveCleared) {
+                    tickFlagshipReinforcement(sl, run);
+                }
+            }
+        } else {
+            waveCleared = run.killedWaveEntities.size() >= run.waveEntityUuids.size();
+        }
+
+        if (!waveCleared) {
             return false;
         }
 
         // 当前波次已肃清：推进下一波或胜利结算。
         int nextIdx = run.currentWaveIndex + 1;
         if (nextIdx >= run.definition.waves().size()) {
-            completeVictory(sl, run);
-            return true;
+            return completeVictory(sl, run);
         }
 
         CampaignWaveSpec nextWave = run.definition.waves().get(nextIdx);
         WaveSpawnAttempt attempt = trySpawnWaveAtomically(
-                sl, run.buoyPos, run.runId, run.definition, nextWave, run.ominous);
+                sl, run.buoyPos, run.runId, run.definition, nextWave, run.ominous, true);
         if (!attempt.spawned().isEmpty()) {
-            advanceToWave(sl, run, nextIdx, attempt.spawned());
+            advanceToWave(sl, run, nextIdx, attempt.spawned(), nextWave.formation());
             return false;
         }
         run.awaitingNextWave = true;
@@ -522,17 +738,17 @@ public final class CampaignSiteTracker {
     }
 
     private static void advanceToWave(ServerLevel sl, ActiveRun run, int nextIdx,
-                                      List<AbstractAbyssalShipEntity> spawned) {
+                                      List<AbstractAbyssalShipEntity> spawned,
+                                      AbyssalFormationType formation) {
         run.currentWaveIndex = nextIdx;
         run.awaitingNextWave = false;
         run.nextWaveRetryCount = 0;
         run.nextWaveRetryTicks = 0;
+        run.objectiveElapsedTicks = 0;
+        run.reinforceElapsedTicks = 0;
+        run.convoyWarningBroadcasted = false;
         run.lastActivityGameTime = sl.getGameTime();
-        run.waveEntityUuids.clear();
-        run.killedWaveEntities.clear();
-        for (AbstractAbyssalShipEntity ship : spawned) {
-            run.waveEntityUuids.add(ship.getUUID());
-        }
+        registerSpawnedWave(run, spawned);
         persistRun(sl, run);
         syncBossBar(sl, run, true);
         sl.playSound(null, run.buoyPos, SoundEvents.RAID_HORN.value(), SoundSource.HOSTILE, 0.9F, 1.0F);
@@ -540,30 +756,114 @@ public final class CampaignSiteTracker {
                 Component.translatable("message.piranport.campaign.next_wave",
                         nextIdx + 1, run.definition.waves().size()).withStyle(ChatFormatting.YELLOW),
                 true);
+        broadcastFormationBanner(sl, run.buoyPos, formation,
+                run.ominous && run.definition.ominousAffix() == CampaignOminousAffix.ABYSSAL_OFFENSIVE);
     }
 
-    private static void completeVictory(ServerLevel sl, ActiveRun run) {
+    private static void registerSpawnedWave(ActiveRun run, List<AbstractAbyssalShipEntity> spawned) {
+        run.waveEntityUuids.clear();
+        run.killedWaveEntities.clear();
+        run.waveTargetUuids.clear();
+        run.killedTargetUuids.clear();
+        run.waveFlagshipUuid = null;
+        for (AbstractAbyssalShipEntity ship : spawned) {
+            run.waveEntityUuids.add(ship.getUUID());
+            if (ship.isFlagship() && run.waveFlagshipUuid == null) {
+                run.waveFlagshipUuid = ship.getUUID();
+            }
+            if (run.definition.objectiveMode() == CampaignObjectiveMode.CONVOY_INTERCEPT
+                    && ship.activeSpec().hullClass() == AbyssalHullClass.SUPPLY_SHIP) {
+                run.waveTargetUuids.add(ship.getUUID());
+                run.objectiveTargetsSpawned++;
+            }
+        }
+    }
+
+    private static void disengageSurvivingEscorts(ServerLevel sl, Set<UUID> waveIds, Set<UUID> excludeIds) {
+        for (UUID id : waveIds) {
+            if (excludeIds.contains(id)) continue;
+            if (sl.getEntity(id) instanceof AbstractAbyssalShipEntity ship && ship.isAlive()) {
+                ship.beginCampaignDisengage(200);
+            }
+        }
+    }
+
+    private static void tickFlagshipReinforcement(ServerLevel sl, ActiveRun run) {
+        var params = run.definition.objectiveParams();
+        if (++run.reinforceElapsedTicks < params.reinforceIntervalTicks()) {
+            return;
+        }
+        run.reinforceElapsedTicks = 0;
+        int aliveCount = 0;
+        for (UUID id : run.waveEntityUuids) {
+            if (!run.killedWaveEntities.contains(id) && sl.getEntity(id) != null) {
+                aliveCount++;
+            }
+        }
+        if (aliveCount >= params.maxAliveCap()) {
+            return;
+        }
+        String[] choices = {"dd_beta_iii", "dd_tau_iv", "dd_delta_iii"};
+        ResourceLocation specId = ResourceLocation.fromNamespaceAndPath(
+                PiranPort.MODID, choices[sl.getRandom().nextInt(choices.length)]);
+        int seaLevel = resolveEffectiveSeaLevel(sl, run.buoyPos);
+        double angle = sl.getRandom().nextDouble() * Math.PI * 2.0;
+        double radius = 40.0 + sl.getRandom().nextDouble() * 14.0;
+        double tx = run.buoyPos.getX() + 0.5 + Math.cos(angle) * radius;
+        double tz = run.buoyPos.getZ() + 0.5 + Math.sin(angle) * radius;
+        boolean[] ignored = {false};
+        Vec3 pos = findValidWaterSlotNear(sl, run.buoyPos, tx, tz, seaLevel, false, ignored);
+        if (pos == null) return;
+        AbstractAbyssalShipEntity added = AbyssalShipSpawner.spawnCampaignReinforcement(
+                sl, specId, pos, AbyssalFormationType.LINE_AHEAD, run.buoyPos, run.runId,
+                run.ominous ? run.definition.ominousAffix() : null);
+        if (added != null) {
+            run.waveEntityUuids.add(added.getUUID());
+            persistRun(sl, run);
+            broadcastNearby(sl, run.buoyPos, CampaignRewardMath.LEASH_DISENGAGE_RADIUS,
+                    Component.translatable("message.piranport.campaign.flagship_strike_reinforcement")
+                            .withStyle(ChatFormatting.RED), true);
+        }
+    }
+
+    private static boolean completeVictory(ServerLevel sl, ActiveRun run) {
         run.bossEvent.removeAllPlayers();
-        long now = sl.getGameTime();
-        long cooldownTicks = Math.max(0, Config.CAMPAIGN_SITE_COOLDOWN_SECONDS.get()) * 20L;
-
-        // 维度级 SavedData 权威持久化冷却与单站首通，确保即便低视距下浮标区块已卸载也绝不绕过冷却或漏发首通券。
-        CampaignRewardSavedData rewardData = CampaignRewardSavedData.get(sl);
-        rewardData.removeActiveRun(run.buoyPos);
-        rewardData.setSiteCooldownUntil(run.buoyPos, cooldownTicks > 0L ? now + cooldownTicks : 0L, now);
-
-        CampaignCommandBuoyBlockEntity be = getLoadedBuoy(sl, run.buoyPos);
-        if (be != null) {
-            be.finishVictoryAndStartCooldown(sl, cooldownTicks);
+        if (run.definition.objectiveMode() == CampaignObjectiveMode.CONVOY_INTERCEPT
+                && run.objectiveTargetsSpawned > 0
+                && (run.objectiveTargetsKilled == 0
+                || run.objectiveTargetsKilled * 2 < run.objectiveTargetsSpawned)) {
+            abortRun(sl, run, "message.piranport.campaign.aborted_convoy_escaped");
+            return true;
         }
 
+        long now = sl.getGameTime();
+        long clearTicks = Math.max(1L, now - run.startedGameTime);
+        CampaignRewardSavedData rewardData = CampaignRewardSavedData.get(sl);
         RandomSource rng = sl.getRandom();
+        boolean fullConvoySink = run.definition.objectiveMode() == CampaignObjectiveMode.CONVOY_INTERCEPT
+                && run.objectiveTargetsEscaped == 0 && run.objectiveTargetsKilled > 0;
+        boolean partialConvoySink = run.definition.objectiveMode() == CampaignObjectiveMode.CONVOY_INTERCEPT
+                && run.objectiveTargetsEscaped > 0;
+        CampaignReportMath.Grade grade = CampaignReportMath.evaluateGrade(
+                run.definition.objectiveMode(), run.abyssalDimension,
+                clearTicks, run.playerDeaths, run.objectiveTargetsEscaped);
+        boolean offerPursuit = run.ominous || rng.nextDouble() < 0.35;
+
         for (UUID participantUuid : run.participantUuids) {
             boolean firstClear = rewardData.markFirstClearIfAbsent(run.buoyPos, participantUuid);
-            int tickets = CampaignRewardMath.computeTickets(
+            int baseTickets = CampaignRewardMath.computeTickets(
                     run.definition, run.ominous, firstClear, rng.nextDouble());
+            int tickets = partialConvoySink
+                    ? Math.max(1, (int) Math.ceil(baseTickets * 0.70))
+                    : baseTickets;
             List<ItemStack> extras = CampaignRewardSavedData.buildVictoryExtras(
                     run.abyssalDimension, run.ominous, rng);
+            if (fullConvoySink) {
+                int bonusBuckets = run.abyssalDimension ? 2 : 1;
+                for (int i = 0; i < bonusBuckets; i++) {
+                    extras.add(new ItemStack(ModItems.FUEL_OIL_BUCKET.get(), 1));
+                }
+            }
             rewardData.addPending(new CampaignRewardSavedData.PendingReward(
                     run.buoyPos,
                     run.runId,
@@ -578,6 +878,7 @@ public final class CampaignSiteTracker {
                     extras
             ), now);
 
+            boolean isNewRecord = rewardData.recordBestClearIfFaster(run.definition.id(), participantUuid, clearTicks);
             ServerPlayer sp = sl.getServer().getPlayerList().getPlayer(participantUuid);
             if (sp != null) {
                 awardAdvancement(sp, ADV_FIRST_CAMPAIGN, "completed_campaign");
@@ -587,20 +888,129 @@ public final class CampaignSiteTracker {
                 sp.displayClientMessage(Component.translatable("message.piranport.campaign.victory",
                         Component.translatable(run.definition.titleKey()), tickets)
                         .withStyle(ChatFormatting.GOLD), true);
-                sp.sendSystemMessage(Component.translatable("message.piranport.campaign.victory_claim_hint",
-                        Component.translatable(run.definition.titleKey()), tickets)
-                        .withStyle(ChatFormatting.GREEN));
+                sendThreeLineBattleReport(sp, run, grade, clearTicks, isNewRecord, tickets, offerPursuit);
                 sp.playNotifySound(
-                        run.ominous ? ModSounds.CAMPAIGN_VICTORY_OMINOUS.get() : ModSounds.CAMPAIGN_VICTORY.get(),
+                        (run.ominous || grade == CampaignReportMath.Grade.SS)
+                                ? ModSounds.CAMPAIGN_VICTORY_OMINOUS.get()
+                                : ModSounds.CAMPAIGN_VICTORY.get(),
                         SoundSource.AMBIENT, 0.85F, 1.0F);
             }
         }
+
         ModLog.debug(ModLog.Event.SEA_CAMPAIGN,
                 "action", "victory",
                 "campaign", run.definition.id().toString(),
                 "ominous", run.ominous,
+                "grade", grade.name(),
+                "clearTicks", clearTicks,
                 "participants", run.participantUuids.size(),
+                "offerPursuit", offerPursuit,
                 "pos", run.buoyPos.toShortString());
+
+        if (offerPursuit) {
+            run.extraWaveOfferedUntilTick = now + 600L;
+            run.lastActivityGameTime = now;
+            persistRun(sl, run);
+            CampaignCommandBuoyBlockEntity be = getLoadedBuoy(sl, run.buoyPos);
+            if (be != null) {
+                be.offerExtraWave(sl, run.runId, run.extraWaveOfferedUntilTick);
+            }
+            boolean nightTitle = run.definition.isOverworldNightPursueTitle(sl.getDayTime(), run.abyssalDimension);
+            Component pursueName = Component.translatable(
+                    nightTitle ? "message.piranport.campaign.pursue_night_name" : "message.piranport.campaign.pursue_day_name");
+            broadcastNearby(sl, run.buoyPos, CampaignRewardMath.LEASH_DISENGAGE_RADIUS,
+                    Component.translatable("message.piranport.campaign.pursue_offered", pursueName)
+                            .withStyle(ChatFormatting.GOLD), false);
+            return false;
+        }
+
+        finalizeSiteCooldown(sl, run);
+        return true;
+    }
+
+    private static void completeExtraWaveVictory(ServerLevel sl, ActiveRun run) {
+        run.bossEvent.removeAllPlayers();
+        long now = sl.getGameTime();
+        long clearTicks = Math.max(1L, now - run.startedGameTime);
+        CampaignRewardSavedData rewardData = CampaignRewardSavedData.get(sl);
+        RandomSource rng = sl.getRandom();
+        CampaignReportMath.Grade grade = CampaignReportMath.evaluateGrade(
+                CampaignObjectiveMode.ANNIHILATION, run.abyssalDimension, clearTicks, run.playerDeaths, 0);
+        double archiveChance = run.abyssalDimension ? 0.35 : 0.20;
+        boolean nightTitle = run.definition.isOverworldNightPursueTitle(sl.getDayTime(), run.abyssalDimension);
+        Component pursueName = Component.translatable(
+                nightTitle ? "message.piranport.campaign.pursue_night_name" : "message.piranport.campaign.pursue_day_name");
+
+        for (UUID participantUuid : run.participantUuids) {
+            int baseRoll = CampaignRewardMath.computeTickets(run.definition, false, false, rng.nextDouble());
+            int bonusTickets = Math.max(1, (int) Math.ceil(baseRoll * 0.40));
+            List<ItemStack> extras = new ArrayList<>();
+            extras.add(new ItemStack(ModItems.FUEL_OIL_BUCKET.get(), 1));
+            if (rng.nextDouble() < archiveChance) {
+                extras.add(new ItemStack(ModItems.ABYSSAL_COMBAT_ARCHIVE.get(), 1));
+            }
+            rewardData.addPending(new CampaignRewardSavedData.PendingReward(
+                    run.buoyPos,
+                    UUID.randomUUID(),
+                    participantUuid,
+                    run.definition.id(),
+                    run.abyssalDimension,
+                    run.ominous,
+                    false,
+                    bonusTickets,
+                    now,
+                    now + CampaignRewardMath.REWARD_TTL_TICKS,
+                    extras
+            ), now);
+            ServerPlayer sp = sl.getServer().getPlayerList().getPlayer(participantUuid);
+            if (sp != null) {
+                sp.displayClientMessage(Component.translatable("message.piranport.campaign.pursue_victory",
+                        pursueName, bonusTickets).withStyle(ChatFormatting.GOLD), true);
+                sp.sendSystemMessage(Component.translatable("message.piranport.campaign.report_pursue_line",
+                        pursueName, Component.literal(grade.name()),
+                        CampaignReportMath.formatDurationMmSsTenths(clearTicks),
+                        bonusTickets).withStyle(ChatFormatting.GREEN));
+                sp.playNotifySound(ModSounds.CAMPAIGN_VICTORY_OMINOUS.get(), SoundSource.AMBIENT, 0.85F, 1.0F);
+            }
+        }
+        finalizeSiteCooldown(sl, run);
+    }
+
+    private static void finalizeSiteCooldown(ServerLevel sl, ActiveRun run) {
+        long now = sl.getGameTime();
+        long cooldownTicks = Math.max(0, Config.CAMPAIGN_SITE_COOLDOWN_SECONDS.get()) * 20L;
+        CampaignRewardSavedData rewardData = CampaignRewardSavedData.get(sl);
+        rewardData.removeActiveRun(run.buoyPos);
+        rewardData.setSiteCooldownUntil(run.buoyPos, cooldownTicks > 0L ? now + cooldownTicks : 0L, now);
+        CampaignCommandBuoyBlockEntity be = getLoadedBuoy(sl, run.buoyPos);
+        if (be != null) {
+            be.finishVictoryAndStartCooldown(sl, cooldownTicks);
+        }
+    }
+
+    private static void sendThreeLineBattleReport(
+            ServerPlayer sp, ActiveRun run, CampaignReportMath.Grade grade,
+            long clearTicks, boolean isNewRecord, int tickets, boolean offerPursuit) {
+        Component affixComp = run.ominous
+                ? Component.translatable(run.definition.ominousAffix().titleKey())
+                : Component.translatable("message.piranport.campaign.affix_none");
+        sp.sendSystemMessage(Component.translatable("message.piranport.campaign.report_line_1",
+                Component.translatable(run.definition.titleKey()),
+                affixComp,
+                Component.literal(grade.name()))
+                .withStyle(grade == CampaignReportMath.Grade.SS ? ChatFormatting.GOLD : ChatFormatting.AQUA));
+        Component recordTag = isNewRecord
+                ? Component.translatable("message.piranport.campaign.report_new_record")
+                : Component.empty();
+        sp.sendSystemMessage(Component.translatable("message.piranport.campaign.report_line_2",
+                CampaignReportMath.formatDurationMmSsTenths(clearTicks),
+                run.totalKills,
+                recordTag).withStyle(ChatFormatting.GRAY));
+        Component pursueHint = offerPursuit
+                ? Component.translatable("message.piranport.campaign.report_pursue_tag")
+                : Component.empty();
+        sp.sendSystemMessage(Component.translatable("message.piranport.campaign.report_line_3",
+                tickets, pursueHint).withStyle(ChatFormatting.GREEN));
     }
 
     private static void abortRun(ServerLevel sl, ActiveRun run, String messageKey) {
@@ -609,11 +1019,21 @@ public final class CampaignSiteTracker {
         discardAliveEntities(sl, run.waveEntityUuids);
         CampaignRewardSavedData rewardData = CampaignRewardSavedData.get(sl);
         rewardData.removeActiveRun(run.buoyPos);
-        rewardData.setSiteCooldownUntil(
-                run.buoyPos, now + CampaignRewardMath.RETREAT_DEBOUNCE_TICKS, now);
-        CampaignCommandBuoyBlockEntity be = getLoadedBuoy(sl, run.buoyPos);
-        if (be != null) {
-            be.abortWithDebounce(sl, CampaignRewardMath.RETREAT_DEBOUNCE_TICKS);
+        if (run.extraWaveActive) {
+            // 追击战中止不倒扣常规战保底，并正常进入常规冷却。
+            long cooldownTicks = Math.max(0, Config.CAMPAIGN_SITE_COOLDOWN_SECONDS.get()) * 20L;
+            rewardData.setSiteCooldownUntil(run.buoyPos, cooldownTicks > 0L ? now + cooldownTicks : 0L, now);
+            CampaignCommandBuoyBlockEntity be = getLoadedBuoy(sl, run.buoyPos);
+            if (be != null) {
+                be.finishVictoryAndStartCooldown(sl, cooldownTicks);
+            }
+        } else {
+            rewardData.setSiteCooldownUntil(
+                    run.buoyPos, now + CampaignRewardMath.RETREAT_DEBOUNCE_TICKS, now);
+            CampaignCommandBuoyBlockEntity be = getLoadedBuoy(sl, run.buoyPos);
+            if (be != null) {
+                be.abortWithDebounce(sl, CampaignRewardMath.RETREAT_DEBOUNCE_TICKS);
+            }
         }
         broadcastNearby(sl, run.buoyPos, CampaignRewardMath.LEASH_DISENGAGE_RADIUS,
                 Component.translatable(messageKey, Component.translatable(run.definition.titleKey()))
@@ -631,7 +1051,7 @@ public final class CampaignSiteTracker {
     // 整波原子预检与提交：校验 flagship + >=75% 舰位同时满足 entity-ticking 与水深净空后统一刷出；失败自动回滚并如实反馈是否因区块未就绪。
     private static WaveSpawnAttempt trySpawnWaveAtomically(
             ServerLevel sl, BlockPos buoyPos, UUID runId,
-            SeaCampaignDefinition def, CampaignWaveSpec wave, boolean ominous) {
+            SeaCampaignDefinition def, CampaignWaveSpec wave, boolean ominous, boolean applyObjectiveHpScale) {
         List<ResourceLocation> specs = ominous ? wave.ominousSpecs() : wave.normalSpecs();
         if (specs.isEmpty()) {
             return new WaveSpawnAttempt(List.of(), false);
@@ -642,6 +1062,9 @@ public final class CampaignSiteTracker {
                 || (ominous && (def.ominousAffix() == CampaignOminousAffix.BIG_GUNS
                 || def.ominousAffix() == CampaignOminousAffix.ABYSSAL_OFFENSIVE
                 || def.ominousAffix() == CampaignOminousAffix.NIGHT_TORPEDO));
+        double convoyHpMult = (applyObjectiveHpScale && def.objectiveMode() == CampaignObjectiveMode.CONVOY_INTERCEPT)
+                ? def.objectiveParams().effectiveConvoyTargetHpMultiplier(ominous)
+                : 1.0;
 
         boolean sawUnloaded = false;
         double baseAngle = rng.nextDouble() * Math.PI * 2.0;
@@ -663,12 +1086,19 @@ public final class CampaignSiteTracker {
                 continue;
             }
             List<AbstractAbyssalShipEntity> spawned = AbyssalShipSpawner.spawnCampaignWave(
-                    sl, plan, wave.formation(), allowHandover, buoyPos, runId);
+                    sl, plan, wave.formation(), allowHandover, buoyPos, runId,
+                    ominous ? def.ominousAffix() : null, convoyHpMult);
             if (!spawned.isEmpty()) {
                 return new WaveSpawnAttempt(spawned, false);
             }
         }
         return new WaveSpawnAttempt(List.of(), sawUnloaded);
+    }
+
+    private static WaveSpawnAttempt trySpawnWaveAtomically(
+            ServerLevel sl, BlockPos buoyPos, UUID runId,
+            SeaCampaignDefinition def, CampaignWaveSpec wave, boolean ominous) {
+        return trySpawnWaveAtomically(sl, buoyPos, runId, def, wave, ominous, true);
     }
 
     private static @Nullable List<PlannedShipSpawn> buildValidatedWavePlan(
@@ -846,12 +1276,38 @@ public final class CampaignSiteTracker {
                 totalWaves);
     }
 
+    private static void broadcastFormationBanner(ServerLevel sl, BlockPos buoyPos,
+                                                 AbyssalFormationType formation, boolean doubleHorn) {
+        Component msg = Component.translatable("message.piranport.campaign.formation_banner",
+                Component.translatable(formation.translationKey()),
+                Component.translatable("message.piranport.campaign.formation_hint." + formation.serializedName()))
+                .withStyle(ChatFormatting.AQUA);
+        broadcastNearby(sl, buoyPos, CampaignRewardMath.LEASH_DISENGAGE_RADIUS, msg, false);
+        if (doubleHorn) {
+            sl.playSound(null, buoyPos, SoundEvents.RAID_HORN.value(), SoundSource.HOSTILE, 0.85F, 0.82F);
+        }
+    }
+
     private static void emitAffixAtmosphere(ServerLevel sl, BlockPos buoyPos, CampaignOminousAffix affix, boolean ominous) {
         if (!ominous) return;
-        if (affix == CampaignOminousAffix.NIGHT_TORPEDO || affix == CampaignOminousAffix.SILENT_WOLFPACK) {
+        if (affix == CampaignOminousAffix.NIGHT_TORPEDO) {
             sl.sendParticles(ParticleTypes.LARGE_SMOKE,
                     buoyPos.getX() + 0.5, buoyPos.getY() + 2.0, buoyPos.getZ() + 0.5,
                     18, 12.0, 1.5, 12.0, 0.01);
+        } else if (affix == CampaignOminousAffix.SILENT_WOLFPACK) {
+            sl.sendParticles(ParticleTypes.BUBBLE_POP,
+                    buoyPos.getX() + 0.5, buoyPos.getY() + 0.6, buoyPos.getZ() + 0.5,
+                    18, 12.0, 0.4, 12.0, 0.02);
+            if (sl.getGameTime() % 40L == 0L) {
+                sl.playSound(null, buoyPos, ModSounds.FCS_LOCK_READY.get(), SoundSource.HOSTILE, 0.55F, 1.55F);
+            }
+        } else if (affix == CampaignOminousAffix.AIR_PRESSURE) {
+            sl.sendParticles(ParticleTypes.CLOUD,
+                    buoyPos.getX() + 0.5, buoyPos.getY() + 18.0, buoyPos.getZ() + 0.5,
+                    14, 14.0, 1.2, 14.0, 0.02);
+            sl.sendParticles(ParticleTypes.SMOKE,
+                    buoyPos.getX() + 0.5, buoyPos.getY() + 18.0, buoyPos.getZ() + 0.5,
+                    8, 10.0, 0.8, 10.0, 0.02);
         }
     }
 

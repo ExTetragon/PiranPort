@@ -5,7 +5,7 @@
   "friendly_fire_override": "INHERIT",
   "members": [
     { "role": "FLAGSHIP",  "spec": "piranport:cl_theta_iii", "required": true,  "min_difficulty": "EASY" },
-    { "role": "SCREEN",    "spec": "piranport:dd_tau_iii",   "required": true,  "min_difficulty": "EASY" },
+    { "role": "SCREEN",    "spec": "piranport:dd_delta_iii", "required": true,  "min_difficulty": "EASY" },
     { "role": "SUB_FLANK", "spec": "piranport:ss_chi_iii",   "required": false, "min_difficulty": "NORMAL" }
   ]
 }

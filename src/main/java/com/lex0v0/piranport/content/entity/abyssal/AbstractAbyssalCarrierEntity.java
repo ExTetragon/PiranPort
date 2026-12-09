@@ -127,7 +127,7 @@ public abstract class AbstractAbyssalCarrierEntity extends AbstractAbyssalShipEn
             return;
         }
         if (!(level() instanceof ServerLevel sl)) return;
-        if (isNoAi() || !isAlive() || sl.getDifficulty() == Difficulty.PEACEFUL) {
+        if (isNoAi() || !isAlive() || sl.getDifficulty() == Difficulty.PEACEFUL || isCampaignDisengaging()) {
             combatTarget = null;
             setTarget(null);
             clearAllMissionAircraft();
@@ -138,7 +138,11 @@ public abstract class AbstractAbyssalCarrierEntity extends AbstractAbyssalShipEn
         AbyssalShipSpec spec = activeSpec();
         AbyssalFleetSquad squad = activeSquad(sl);
         weaponRuntime.tickPassiveCooldowns(sl);
-        airWingController.pruneEnded(sl, launchIntervalTicks(spec), maxConcurrentWaves(), 1.0);
+        var affix = activeOminousAffix();
+        double wingCdMult = affix == com.lex0v0.piranport.domain.campaign.CampaignOminousAffix.AIR_PRESSURE
+                ? 0.80
+                : (affix == com.lex0v0.piranport.domain.campaign.CampaignOminousAffix.ABYSSAL_OFFENSIVE ? 0.92 : 1.0);
+        airWingController.pruneEnded(sl, launchIntervalTicks(spec), maxConcurrentWaves(), wingCdMult);
 
         // 航母防空副炮/防空导弹独立警戒空域。
         Vec3 aaOrigin = position().add(0.0, 1.85, 0.0);
@@ -208,7 +212,7 @@ public abstract class AbstractAbyssalCarrierEntity extends AbstractAbyssalShipEn
         int maxWaves = maxConcurrentWaves();
         double maxRange = spec.sightRange() * (squad != null && squad.state() == AbyssalSquadState.ACTIVE ? squad.sharedContactRangeMultiplier() : 1.0);
         if (airWingController.activeCount() < maxWaves) {
-            airWingController.tickLaunch(sl, this, combatTarget, airWing, maxWaves, horizDist, maxRange, 1.0);
+            airWingController.tickLaunch(sl, this, combatTarget, airWing, maxWaves, horizDist, maxRange, wingCdMult);
             if (!airWingController.isTelegraphActive()) {
                 setChargingSalvo(false);
             }

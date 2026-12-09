@@ -1,0 +1,11 @@
+{
+  "id": "piranport:patrol_missile_picket_mini",
+  "formation": "ECHELON",
+  "allow_flagship_handover": false,
+  "friendly_fire_override": "INHERIT",
+  "members": [
+    { "role": "FLAGSHIP", "spec": "piranport:dd_beta_iii",  "required": true,  "min_difficulty": "EASY" },
+    { "role": "SCREEN",   "spec": "piranport:cl_theta_iii", "required": true,  "min_difficulty": "EASY" },
+    { "role": "VANGUARD", "spec": "piranport:dd_beta_iv",   "required": false, "min_difficulty": "HARD" }
+  ]
+}

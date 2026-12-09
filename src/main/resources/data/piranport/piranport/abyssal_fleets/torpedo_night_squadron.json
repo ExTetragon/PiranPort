@@ -1,0 +1,13 @@
+{
+  "id": "piranport:torpedo_night_squadron",
+  "formation": "ECHELON",
+  "allow_flagship_handover": true,
+  "friendly_fire_override": "INHERIT",
+  "members": [
+    { "role": "FLAGSHIP",  "spec": "piranport:cl_zeta_iii",  "required": true,  "min_difficulty": "EASY" },
+    { "role": "VANGUARD",  "spec": "piranport:dd_tau_iv",    "required": true,  "min_difficulty": "EASY" },
+    { "role": "VANGUARD",  "spec": "piranport:dd_tau_iii",   "required": true,  "min_difficulty": "EASY" },
+    { "role": "MAIN_LINE", "spec": "piranport:cl_theta_iv",  "required": false, "min_difficulty": "NORMAL" },
+    { "role": "SUB_FLANK", "spec": "piranport:ss_chi_elite", "required": false, "min_difficulty": "HARD" }
+  ]
+}

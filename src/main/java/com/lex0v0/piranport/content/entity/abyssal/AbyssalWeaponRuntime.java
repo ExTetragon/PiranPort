@@ -10,9 +10,11 @@ import com.lex0v0.piranport.domain.abyssal.AbyssalAaMode;
 import com.lex0v0.piranport.domain.abyssal.AbyssalAmmoPolicy;
 import com.lex0v0.piranport.domain.abyssal.AbyssalFormationGeometry;
 import com.lex0v0.piranport.domain.abyssal.AbyssalFormationRole;
+import com.lex0v0.piranport.domain.abyssal.AbyssalHullClass;
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpec;
 import com.lex0v0.piranport.domain.abyssal.AbyssalSquadState;
 import com.lex0v0.piranport.domain.abyssal.AbyssalWeaponLoadout;
+import com.lex0v0.piranport.domain.campaign.CampaignOminousAffix;
 import com.lex0v0.piranport.domain.combat.BallisticFcsSolver;
 import com.lex0v0.piranport.domain.combat.NavalSalvoAndArmorMath;
 import com.lex0v0.piranport.domain.combat.ShellType;
@@ -54,6 +56,7 @@ public final class AbyssalWeaponRuntime {
 
     private int torpedoCooldownTicks = 60;
     private int torpedoTelegraphRemaining;
+    private @Nullable Vec3 lockedTorpedoDirection;
 
     private int depthChargeCooldownTicks = 40;
 
@@ -65,6 +68,7 @@ public final class AbyssalWeaponRuntime {
     private @Nullable Entity cachedSamThreat;
 
     private int postTorpedoEvadeTicks;
+    private float silentWolfpackAccelRemainder;
 
     public AbyssalWeaponRuntime(int initialMainCooldown, int initialTorpedoCooldown) {
         this.mainCooldownTicks = Math.max(0, initialMainCooldown);
@@ -81,6 +85,29 @@ public final class AbyssalWeaponRuntime {
 
     public void setTorpedoCooldownTicks(int ticks) {
         this.torpedoCooldownTicks = Math.max(0, ticks);
+    }
+
+    public void accelerateTorpedoCooldownFromSilentWolfpack() {
+        if (torpedoCooldownTicks <= 1) {
+            silentWolfpackAccelRemainder = 0.0F;
+            return;
+        }
+        silentWolfpackAccelRemainder += (1.0F / 0.85F) - 1.0F;
+        if (silentWolfpackAccelRemainder >= 1.0F) {
+            int drop = (int) silentWolfpackAccelRemainder;
+            silentWolfpackAccelRemainder -= drop;
+            torpedoCooldownTicks = Math.max(1, torpedoCooldownTicks - drop);
+        }
+    }
+
+    private static int scaleAffixCooldown(AbstractAbyssalShipEntity owner, int baseTicks, float extraMult) {
+        if (baseTicks <= 0) return 0;
+        float mult = extraMult;
+        if (owner.activeOminousAffix() == CampaignOminousAffix.ABYSSAL_OFFENSIVE) {
+            mult *= 0.92F;
+        }
+        int floor = baseTicks >= 10 ? 10 : Math.min(4, baseTicks);
+        return Math.max(floor, Math.round(baseTicks * mult));
     }
 
     public int postTorpedoEvadeTicks() {
@@ -105,6 +132,7 @@ public final class AbyssalWeaponRuntime {
         mainStaggerUsedThisCycle = false;
         lockedAimPoint = null;
         torpedoTelegraphRemaining = 0;
+        lockedTorpedoDirection = null;
         antiShipMissileTelegraphRemaining = 0;
         cachedAirThreat = null;
         cachedSamThreat = null;
@@ -152,6 +180,14 @@ public final class AbyssalWeaponRuntime {
 
     public void setAntiShipMissileCooldownTicks(int ticks) {
         this.antiShipMissileCooldownTicks = Math.max(0, ticks);
+    }
+
+    public int aaCooldownTicks() {
+        return aaCooldownTicks;
+    }
+
+    public void setAaCooldownTicks(int ticks) {
+        this.aaCooldownTicks = Math.max(0, ticks);
     }
 
     public void tickPassiveCooldowns(ServerLevel sl) {
@@ -256,7 +292,7 @@ public final class AbyssalWeaponRuntime {
         lockedAimPoint = targetCenter.add(targetVelocity.scale(approxTicks * main.leadFactor()));
         pendingMainShellType = selectMainShellType(main, target);
         pendingMainExtraDispersionDeg = Math.max(0.0F, extraDispersionDeg);
-        mainCooldownTicks = main.fireIntervalTicks();
+        mainCooldownTicks = scaleAffixCooldown(owner, main.fireIntervalTicks(), 1.0F);
 
         if (main.telegraphTicks() <= 0) {
             mainVolleyShotsRemaining = main.volleySize();
@@ -293,16 +329,26 @@ public final class AbyssalWeaponRuntime {
         BallisticFcsSolver.SolveResult solved = BallisticFcsSolver.solveLowArcStatic(
                 spawnOrigin, lockedAimPoint, main.shellSpeed(), main.shellGravity());
         Vec3 launchDir = solved.solvable() ? solved.launchDirection() : lockedAimPoint.subtract(spawnOrigin).normalize();
-        float totalDispersion = main.dispersionDeg() + pendingMainExtraDispersionDeg;
+        float totalDispersion = (main.dispersionDeg() + pendingMainExtraDispersionDeg)
+                * owner.consumeBigGunsDispersionMultiplier();
         Vec3 dispersed = BallisticFcsSolver.applyAngularDispersion(launchDir, totalDispersion, ThreadLocalRandom.current());
         ShellType type = pendingMainShellType == null ? ShellType.HE : pendingMainShellType;
         float apIgnore = type == ShellType.AP ? main.apArmorIgnore() : 0.0F;
+        if (type == ShellType.AP && owner.activeOminousAffix() == CampaignOminousAffix.BIG_GUNS) {
+            AbyssalHullClass hull = spec.hullClass();
+            if (hull == AbyssalHullClass.HEAVY_CRUISER
+                    || hull == AbyssalHullClass.BATTLECRUISER
+                    || hull == AbyssalHullClass.BATTLESHIP) {
+                apIgnore = Math.min(0.58F, apIgnore + 0.05F);
+            }
+        }
         NavalShellEntity shell = NavalShellEntity.createHostile(
                 sl, owner, spawnOrigin, dispersed, type,
                 main.shellSpeed(), main.shellGravity(), main.damage(), main.splashRadius(),
                 apIgnore, 0.5F, main.visualScale(),
                 main.friendlyFire(), main.terrainDestruction().allowsConfigTerrainDestruction());
         if (sl.addFreshEntity(shell)) {
+            owner.markWeaponFired(sl.getGameTime());
             var pType = type == ShellType.AP ? ParticleTypes.SOUL_FIRE_FLAME : ParticleTypes.FLAME;
             sl.sendParticles(pType, spawnOrigin.x, spawnOrigin.y, spawnOrigin.z, 6, 0.18, 0.18, 0.18, 0.05);
             sl.sendParticles(ParticleTypes.SMOKE, spawnOrigin.x, spawnOrigin.y, spawnOrigin.z, 5, 0.18, 0.18, 0.18, 0.025);
@@ -335,7 +381,7 @@ public final class AbyssalWeaponRuntime {
                 sec.surfaceShellSpeed(), 0.028F, sec.surfaceDamage(), sec.surfaceSplashRadius(),
                 0.0F, 0.5F, 0.72F, sec.friendlyFire(), sec.terrainDestruction().allowsConfigTerrainDestruction());
         if (sl.addFreshEntity(shell)) {
-            secondarySurfaceCooldownTicks = sec.surfaceCooldownTicks();
+            secondarySurfaceCooldownTicks = scaleAffixCooldown(owner, sec.surfaceCooldownTicks(), 1.0F);
             sl.sendParticles(ParticleTypes.FLAME, muzzle.x, muzzle.y, muzzle.z, 5, 0.14, 0.14, 0.14, 0.04);
             sl.playSound(null, muzzle.x, muzzle.y, muzzle.z,
                     com.lex0v0.piranport.registry.ModSounds.GUN_FIRE_LIGHT.get(), SoundSource.HOSTILE, 0.80F, 1.10F);
@@ -357,7 +403,10 @@ public final class AbyssalWeaponRuntime {
         float aaDamage = sec.aaDamage();
         if (airTarget instanceof NavalAircraftEntity plane) {
             int rankIndex = computePooledAaRankIndex(sl, owner, sec, plane);
-            aaDamage = (float) (aaDamage * NavalSalvoAndArmorMath.pooledAaDamageFactor(rankIndex));
+            double aaDecay = owner.activeOminousAffix() == CampaignOminousAffix.AIR_PRESSURE
+                    ? NavalSalvoAndArmorMath.AIR_PRESSURE_POOLED_AA_DECAY
+                    : NavalSalvoAndArmorMath.DEFAULT_POOLED_AA_DECAY;
+            aaDamage = (float) (aaDamage * NavalSalvoAndArmorMath.pooledAaDamageFactor(rankIndex, aaDecay));
         }
         if (sec.aaMode() == AbyssalAaMode.FLAK_BURST) {
             for (int i = 1; i <= 6; i++) {
@@ -397,7 +446,7 @@ public final class AbyssalWeaponRuntime {
                 }
             }
         }
-        aaCooldownTicks = sec.aaCooldownTicks();
+        aaCooldownTicks = scaleAffixCooldown(owner, sec.aaCooldownTicks(), 1.0F);
         return airTarget;
     }
 
@@ -431,13 +480,19 @@ public final class AbyssalWeaponRuntime {
             Vec3 targetVelocity, @Nullable AbyssalWeaponLoadout.TorpedoTubeSpec tt,
             boolean launchedUnderwater, Vec3 muzzle) {
         if (tt == null) return false;
+        float torpedoAffixMult = owner.activeOminousAffix() == CampaignOminousAffix.NIGHT_TORPEDO ? 0.80F : 1.0F;
         if (torpedoTelegraphRemaining > 0) {
             torpedoTelegraphRemaining--;
             owner.setChargingSalvo(true);
+            if (lockedTorpedoDirection != null && torpedoTelegraphRemaining % 4 == 0) {
+                Vec3 bow = owner.position().add(lockedTorpedoDirection.x * 1.65, 0.30, lockedTorpedoDirection.z * 1.65);
+                sl.sendParticles(ParticleTypes.BUBBLE_COLUMN_UP, bow.x, bow.y, bow.z, 8, 0.35, 0.12, 0.35, 0.08);
+            }
             if (torpedoTelegraphRemaining == 0) {
                 owner.setChargingSalvo(isAnyTelegraphActive());
-                boolean fired = fireTorpedoSalvo(sl, owner, target, targetVelocity, tt, launchedUnderwater, muzzle);
-                torpedoCooldownTicks = tt.cooldownTicks();
+                boolean fired = fireTorpedoSalvo(sl, owner, target, targetVelocity, tt, launchedUnderwater, muzzle, lockedTorpedoDirection);
+                lockedTorpedoDirection = null;
+                torpedoCooldownTicks = scaleAffixCooldown(owner, tt.cooldownTicks(), torpedoAffixMult);
                 if (fired) postTorpedoEvadeTicks = 60;
                 return fired;
             }
@@ -455,28 +510,42 @@ public final class AbyssalWeaponRuntime {
         if (dist < tt.minRange() || dist > tt.maxRange()) return false;
 
         if (tt.telegraphTicks() <= 0) {
-            boolean fired = fireTorpedoSalvo(sl, owner, target, targetVelocity, tt, launchedUnderwater, muzzle);
-            torpedoCooldownTicks = tt.cooldownTicks();
+            boolean fired = fireTorpedoSalvo(sl, owner, target, targetVelocity, tt, launchedUnderwater, muzzle, null);
+            torpedoCooldownTicks = scaleAffixCooldown(owner, tt.cooldownTicks(), torpedoAffixMult);
             if (fired) postTorpedoEvadeTicks = 60;
             return fired;
         }
+        lockedTorpedoDirection = computeTorpedoBaseDirection(target, targetVelocity, tt, launchedUnderwater, muzzle);
         torpedoTelegraphRemaining = tt.telegraphTicks();
         owner.setChargingSalvo(true);
+        sl.playSound(null, muzzle.x, muzzle.y, muzzle.z, SoundEvents.BUBBLE_COLUMN_WHIRLPOOL_INSIDE,
+                SoundSource.HOSTILE, 1.05F, 0.68F);
         return false;
     }
 
-    private boolean fireTorpedoSalvo(
-            ServerLevel sl, AbstractAbyssalShipEntity owner, LivingEntity target, Vec3 targetVelocity,
-            AbyssalWeaponLoadout.TorpedoTubeSpec tt, boolean launchedUnderwater, Vec3 muzzle) {
+    private static @Nullable Vec3 computeTorpedoBaseDirection(
+            LivingEntity target, Vec3 targetVelocity, AbyssalWeaponLoadout.TorpedoTubeSpec tt,
+            boolean launchedUnderwater, Vec3 muzzle) {
         Vec3 targetCenter = target.getBoundingBox().getCenter();
         double approxTicks = Math.clamp(muzzle.distanceTo(targetCenter) / Math.max(0.45, tt.waterSpeed()), 4.0, 55.0);
         Vec3 leadTarget = tt.guided() ? targetCenter : targetCenter.add(targetVelocity.scale(approxTicks * 0.55));
         Vec3 baseVec = launchedUnderwater
                 ? leadTarget.subtract(muzzle)
                 : new Vec3(leadTarget.x - muzzle.x, -0.08, leadTarget.z - muzzle.z);
-        if (baseVec.lengthSqr() < 1.0E-4) return false;
-        Vec3 baseDir = baseVec.normalize();
+        return baseVec.lengthSqr() < 1.0E-4 ? null : baseVec.normalize();
+    }
 
+    private boolean fireTorpedoSalvo(
+            ServerLevel sl, AbstractAbyssalShipEntity owner, LivingEntity target, Vec3 targetVelocity,
+            AbyssalWeaponLoadout.TorpedoTubeSpec tt, boolean launchedUnderwater, Vec3 muzzle,
+            @Nullable Vec3 prelockedDir) {
+        Vec3 baseDir = prelockedDir != null
+                ? prelockedDir
+                : computeTorpedoBaseDirection(target, targetVelocity, tt, launchedUnderwater, muzzle);
+        if (baseDir == null) return false;
+
+        double floodingMult = tt.floodingDurationMult()
+                * (owner.activeOminousAffix() == CampaignOminousAffix.NIGHT_TORPEDO ? 1.25 : 1.0);
         int count = Math.max(1, tt.salvoCount());
         boolean anySpawned = false;
         for (int i = 0; i < count; i++) {
@@ -486,13 +555,14 @@ public final class AbyssalWeaponRuntime {
             NavalTorpedoEntity torpedo = NavalTorpedoEntity.createHostile(
                     sl, owner, muzzle, dir,
                     tt.damage(), tt.waterSpeed(), launchedUnderwater, tt.guided(), target.getUUID(),
-                    tt.maxWaterTicks(), tt.floodingDurationMult(),
+                    tt.maxWaterTicks(), floodingMult,
                     tt.friendlyFire(), tt.terrainDestruction().allowsConfigTerrainDestruction());
             if (sl.addFreshEntity(torpedo)) {
                 anySpawned = true;
             }
         }
         if (anySpawned) {
+            owner.markWeaponFired(sl.getGameTime());
             AbyssalFleetSquad squad = owner.activeSquad(sl);
             if (squad != null && squad.state() == AbyssalSquadState.ACTIVE) {
                 squad.reportPressureWave(sl.getGameTime());
@@ -544,7 +614,8 @@ public final class AbyssalWeaponRuntime {
                 asw.landDamage(), asw.underwaterDamage(), asw.landRadius(), asw.underwaterRadius(),
                 targetFuseY, asw.friendlyFire(), asw.terrainDestruction().allowsConfigTerrainDestruction());
         if (sl.addFreshEntity(dc)) {
-            depthChargeCooldownTicks = asw.depthChargeCooldownTicks();
+            owner.markWeaponFired(sl.getGameTime());
+            depthChargeCooldownTicks = scaleAffixCooldown(owner, asw.depthChargeCooldownTicks(), 1.0F);
             sl.sendParticles(ParticleTypes.SMOKE, muzzle.x, muzzle.y, muzzle.z, 6, 0.2, 0.2, 0.2, 0.03);
             sl.playSound(null, muzzle.x, muzzle.y, muzzle.z, SoundEvents.PISTON_EXTEND, SoundSource.HOSTILE, 0.85F, 0.7F);
             return true;
@@ -556,9 +627,16 @@ public final class AbyssalWeaponRuntime {
     public boolean tickAntiShipMissile(
             ServerLevel sl, AbstractAbyssalShipEntity owner, LivingEntity target,
             @Nullable AbyssalWeaponLoadout.MissilePodSpec pod) {
+        return tickAntiShipMissile(sl, owner, target, pod, -1);
+    }
+
+    public boolean tickAntiShipMissile(
+            ServerLevel sl, AbstractAbyssalShipEntity owner, LivingEntity target,
+            @Nullable AbyssalWeaponLoadout.MissilePodSpec pod, int salvoCountOverride) {
         if (pod == null || pod.antiShip() == null) return false;
         AbyssalWeaponLoadout.AntiShipMissileSpec asm = pod.antiShip();
 
+        float ashmAffixMult = owner.activeOminousAffix() == CampaignOminousAffix.MISSILE_SCREEN ? 0.82F : 1.0F;
         if (antiShipMissileTelegraphRemaining > 0) {
             antiShipMissileTelegraphRemaining--;
             owner.setChargingSalvo(true);
@@ -568,8 +646,8 @@ public final class AbyssalWeaponRuntime {
             }
             if (antiShipMissileTelegraphRemaining == 0) {
                 owner.setChargingSalvo(isAnyTelegraphActive());
-                boolean fired = fireAntiShipMissiles(sl, owner, target, asm);
-                antiShipMissileCooldownTicks = asm.cooldownTicks();
+                boolean fired = fireAntiShipMissiles(sl, owner, target, asm, salvoCountOverride);
+                antiShipMissileCooldownTicks = scaleAffixCooldown(owner, asm.cooldownTicks(), ashmAffixMult);
                 return fired;
             }
             return false;
@@ -582,8 +660,8 @@ public final class AbyssalWeaponRuntime {
         if (!NavalCombatDamage.hasClearBlockLine(sl, owner, origin, origin.add(0.0, 4.0, 0.0))) return false;
 
         if (asm.telegraphTicks() <= 0) {
-            boolean fired = fireAntiShipMissiles(sl, owner, target, asm);
-            antiShipMissileCooldownTicks = asm.cooldownTicks();
+            boolean fired = fireAntiShipMissiles(sl, owner, target, asm, salvoCountOverride);
+            antiShipMissileCooldownTicks = scaleAffixCooldown(owner, asm.cooldownTicks(), ashmAffixMult);
             return fired;
         }
         antiShipMissileTelegraphRemaining = asm.telegraphTicks();
@@ -594,13 +672,14 @@ public final class AbyssalWeaponRuntime {
 
     private boolean fireAntiShipMissiles(
             ServerLevel sl, AbstractAbyssalShipEntity owner, LivingEntity target,
-            AbyssalWeaponLoadout.AntiShipMissileSpec asm) {
+            AbyssalWeaponLoadout.AntiShipMissileSpec asm, int salvoCountOverride) {
         Vec3 origin = owner.position().add(0.0, 2.1, 0.0);
         Vec3 horiz = new Vec3(target.getX() - origin.x, 0.0, target.getZ() - origin.z);
         Vec3 baseHoriz = horiz.lengthSqr() > 1.0E-4 ? horiz.normalize() : new Vec3(0.0, 0.0, 1.0);
         Vec3 launchDir = new Vec3(baseHoriz.x * 0.45, 0.89, baseHoriz.z * 0.45).normalize();
         boolean spawnedAny = false;
-        int shots = Math.min(asm.salvoCount(), Math.max(1, asm.maxActive() - activeAntiShipMissileUuids.size()));
+        int requestedSalvo = salvoCountOverride > 0 ? Math.min(salvoCountOverride, asm.salvoCount()) : asm.salvoCount();
+        int shots = Math.min(requestedSalvo, Math.max(1, asm.maxActive() - activeAntiShipMissileUuids.size()));
         for (int i = 0; i < shots; i++) {
             Vec3 offset = new Vec3(-baseHoriz.z * (i - (shots - 1) * 0.5) * 0.8, 0.0, baseHoriz.x * (i - (shots - 1) * 0.5) * 0.8);
             NavalMissileEntity m = NavalMissileEntity.createHostileAntiShip(
@@ -614,6 +693,8 @@ public final class AbyssalWeaponRuntime {
             }
         }
         if (spawnedAny) {
+            owner.markWeaponFired(sl.getGameTime());
+            owner.notifyFlagshipAntiShipMissileFired();
             sl.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, origin.x, origin.y, origin.z, 12, 0.45, 0.25, 0.45, 0.04);
             sl.playSound(null, origin.x, origin.y, origin.z, SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.HOSTILE, 1.2F, 0.72F);
         }
@@ -638,7 +719,7 @@ public final class AbyssalWeaponRuntime {
         NavalMissileEntity m = NavalMissileEntity.createHostileAntiAir(
                 sl, owner, origin, launchDir, threat.getUUID(), sam.damage(), sam.friendlyFire());
         if (sl.addFreshEntity(m)) {
-            antiAirMissileCooldownTicks = sam.cooldownTicks();
+            antiAirMissileCooldownTicks = scaleAffixCooldown(owner, sam.cooldownTicks(), 1.0F);
             sl.sendParticles(ParticleTypes.CLOUD, origin.x, origin.y, origin.z, 10, 0.35, 0.2, 0.35, 0.04);
             sl.playSound(null, origin.x, origin.y, origin.z, SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.HOSTILE, 1.1F, 1.25F);
         }
@@ -683,12 +764,16 @@ public final class AbyssalWeaponRuntime {
             }
         }
         if (checkAircraft) {
+            boolean isClaa = owner.specId().getPath().startsWith("cl_eta");
             for (NavalAircraftEntity plane : com.lex0v0.piranport.content.entity.combat.ActiveAirspaceIndex.collectAircraft(sl, box,
                     p -> !p.isTerminated() && !p.isHostile())) {
                 double d2 = owner.distanceToSqr(plane);
-                if (d2 > range * range || d2 >= bestScore) continue;
+                if (d2 > range * range) continue;
+                double score = d2 * com.lex0v0.piranport.domain.abyssal.AbyssalTargetPriorityMath
+                        .airThreatDistanceFactor(plane.role(), isClaa);
+                if (score >= bestScore) continue;
                 if (!NavalCombatDamage.hasClearBlockLine(sl, owner, origin, plane.position())) continue;
-                bestScore = d2;
+                bestScore = score;
                 best = plane;
             }
         }

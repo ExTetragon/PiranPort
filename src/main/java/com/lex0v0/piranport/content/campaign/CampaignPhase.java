@@ -7,6 +7,7 @@ public enum CampaignPhase implements StringRepresentable {
     IDLE("idle", 9),
     ACTIVE("active", 15),
     ACTIVE_OMINOUS("active_ominous", 15),
+    EXTRA_WAVE_OFFERED("extra_wave_offered", 14),
     COOLDOWN("cooldown", 5);
 
     private final String serializedName;
@@ -28,6 +29,10 @@ public enum CampaignPhase implements StringRepresentable {
 
     public boolean isActive() {
         return this == ACTIVE || this == ACTIVE_OMINOUS;
+    }
+
+    public boolean isExtraWaveOffered() {
+        return this == EXTRA_WAVE_OFFERED;
     }
 
     public static CampaignPhase byName(String name) {

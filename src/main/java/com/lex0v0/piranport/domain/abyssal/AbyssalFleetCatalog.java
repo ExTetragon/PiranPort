@@ -9,7 +9,7 @@ import java.util.Optional;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
 
-// 纯服务端深海编队模板目录（data/<ns>/piranport/abyssal_fleets/*.json），内置 6 套回退模板，停服时自动复位防串档。
+// 纯服务端深海编队模板目录（data/<ns>/piranport/abyssal_fleets/*.json），内置 14 套回退模板（旧 8 校准 + 新 6 特化/指令），停服时自动复位防串档。
 public final class AbyssalFleetCatalog {
     public static final ResourceLocation SUPPLY_ESCORT_DIAMOND_ID = id("supply_escort_diamond");
     public static final ResourceLocation OUTPOST_PATROL_DOUBLE_ID = id("outpost_patrol_double");
@@ -19,6 +19,12 @@ public final class AbyssalFleetCatalog {
     public static final ResourceLocation FLANK_ECHELON_RAIDERS_ID = id("flank_echelon_raiders");
     public static final ResourceLocation PATROL_VANGUARD_MINI_ID = id("patrol_vanguard_mini");
     public static final ResourceLocation PATROL_FJORD_ASW_MINI_ID = id("patrol_fjord_asw_mini");
+    public static final ResourceLocation PATROL_MISSILE_PICKET_MINI_ID = id("patrol_missile_picket_mini");
+    public static final ResourceLocation PATROL_AA_SCREEN_MINI_ID = id("patrol_aa_screen_mini");
+    public static final ResourceLocation PATROL_WOLFPACK_MINI_ID = id("patrol_wolfpack_mini");
+    public static final ResourceLocation CARRIER_STRIKE_DIAMOND_ID = id("carrier_strike_diamond");
+    public static final ResourceLocation MISSILE_CRUISER_RAIDERS_ID = id("missile_cruiser_raiders");
+    public static final ResourceLocation TORPEDO_NIGHT_SQUADRON_ID = id("torpedo_night_squadron");
 
     private static final ReloadableCatalog<ResourceLocation, AbyssalFleetTemplate> CATALOG;
 
@@ -84,15 +90,15 @@ public final class AbyssalFleetCatalog {
         registerBuiltin(m, new AbyssalFleetTemplate(
                 ASSAULT_LINE_AHEAD_ID,
                 AbyssalFormationType.LINE_AHEAD,
-                false,
+                true,
                 AbyssalFriendlyFireSpec.INHERIT,
                 List.of(
                         AbyssalFleetMemberSpec.fixed(AbyssalFormationRole.FLAGSHIP, id("bb_xi_iii"), true, AbyssalFleetMemberSpec.DIFFICULTY_EASY),
                         AbyssalFleetMemberSpec.fixed(AbyssalFormationRole.MAIN_LINE, id("bb_nu_ii"), true, AbyssalFleetMemberSpec.DIFFICULTY_EASY),
                         AbyssalFleetMemberSpec.fixed(AbyssalFormationRole.MAIN_LINE, id("bc_mu_iii"), true, AbyssalFleetMemberSpec.DIFFICULTY_EASY),
                         AbyssalFleetMemberSpec.fixed(AbyssalFormationRole.MAIN_LINE, id("ca_kappa_iii"), true, AbyssalFleetMemberSpec.DIFFICULTY_EASY),
-                        AbyssalFleetMemberSpec.fixed(AbyssalFormationRole.VANGUARD, id("cl_theta_iii"), false, AbyssalFleetMemberSpec.DIFFICULTY_NORMAL),
-                        AbyssalFleetMemberSpec.fixed(AbyssalFormationRole.SCREEN, id("dd_gamma_ii"), false, AbyssalFleetMemberSpec.DIFFICULTY_NORMAL)
+                        AbyssalFleetMemberSpec.fixed(AbyssalFormationRole.SCREEN, id("cl_eta_iii"), false, AbyssalFleetMemberSpec.DIFFICULTY_NORMAL),
+                        AbyssalFleetMemberSpec.fixed(AbyssalFormationRole.SCREEN, id("dd_delta_iii"), false, AbyssalFleetMemberSpec.DIFFICULTY_NORMAL)
                 )));
 
         registerBuiltin(m, new AbyssalFleetTemplate(
@@ -102,14 +108,14 @@ public final class AbyssalFleetCatalog {
                 AbyssalFriendlyFireSpec.INHERIT,
                 List.of(
                         AbyssalFleetMemberSpec.fixed(AbyssalFormationRole.FLAGSHIP, id("bc_lambda_ii"), true, AbyssalFleetMemberSpec.DIFFICULTY_EASY),
+                        AbyssalFleetMemberSpec.fixed(AbyssalFormationRole.VANGUARD, id("cl_zeta_iii"), true, AbyssalFleetMemberSpec.DIFFICULTY_EASY),
                         AbyssalFleetMemberSpec.fixed(AbyssalFormationRole.VANGUARD, id("dd_tau_iii"), true, AbyssalFleetMemberSpec.DIFFICULTY_EASY),
-                        AbyssalFleetMemberSpec.fixed(AbyssalFormationRole.VANGUARD, id("dd_alpha_i"), true, AbyssalFleetMemberSpec.DIFFICULTY_EASY),
                         AbyssalFleetMemberSpec.fixed(AbyssalFormationRole.MAIN_LINE, id("ca_iota_ii"), true, AbyssalFleetMemberSpec.DIFFICULTY_EASY),
                         AbyssalFleetMemberSpec.fixed(AbyssalFormationRole.SCREEN, id("cl_eta_ii"), false, AbyssalFleetMemberSpec.DIFFICULTY_NORMAL),
                         AbyssalFleetMemberSpec.fixed(AbyssalFormationRole.SUB_FLANK, id("ss_phi_ii"), false, AbyssalFleetMemberSpec.DIFFICULTY_NORMAL)
                 )));
 
-        // 0.4.0 深海意志世界 2–3 艘微型巡逻编队（复纵先锋 / 峡湾反潜单横）。
+        // 深海意志世界微型巡逻编队（5 套）与 0.5.5 新增 3 套大型指令/试炼编队。
         registerBuiltin(m, new AbyssalFleetTemplate(
                 PATROL_VANGUARD_MINI_ID,
                 AbyssalFormationType.DOUBLE_LINE,
@@ -118,7 +124,7 @@ public final class AbyssalFleetCatalog {
                 List.of(
                         AbyssalFleetMemberSpec.fixed(AbyssalFormationRole.FLAGSHIP, id("ca_kappa_iii"), true, AbyssalFleetMemberSpec.DIFFICULTY_EASY),
                         AbyssalFleetMemberSpec.fixed(AbyssalFormationRole.SCREEN, id("dd_tau_iii"), true, AbyssalFleetMemberSpec.DIFFICULTY_EASY),
-                        AbyssalFleetMemberSpec.fixed(AbyssalFormationRole.SCREEN, id("dd_gamma_ii"), false, AbyssalFleetMemberSpec.DIFFICULTY_NORMAL)
+                        AbyssalFleetMemberSpec.fixed(AbyssalFormationRole.SCREEN, id("dd_delta_iii"), false, AbyssalFleetMemberSpec.DIFFICULTY_NORMAL)
                 )));
 
         registerBuiltin(m, new AbyssalFleetTemplate(
@@ -128,8 +134,81 @@ public final class AbyssalFleetCatalog {
                 AbyssalFriendlyFireSpec.INHERIT,
                 List.of(
                         AbyssalFleetMemberSpec.fixed(AbyssalFormationRole.FLAGSHIP, id("cl_theta_iii"), true, AbyssalFleetMemberSpec.DIFFICULTY_EASY),
-                        AbyssalFleetMemberSpec.fixed(AbyssalFormationRole.SCREEN, id("dd_tau_iii"), true, AbyssalFleetMemberSpec.DIFFICULTY_EASY),
+                        AbyssalFleetMemberSpec.fixed(AbyssalFormationRole.SCREEN, id("dd_delta_iii"), true, AbyssalFleetMemberSpec.DIFFICULTY_EASY),
                         AbyssalFleetMemberSpec.fixed(AbyssalFormationRole.SUB_FLANK, id("ss_chi_iii"), false, AbyssalFleetMemberSpec.DIFFICULTY_NORMAL)
+                )));
+
+        registerBuiltin(m, new AbyssalFleetTemplate(
+                PATROL_MISSILE_PICKET_MINI_ID,
+                AbyssalFormationType.ECHELON,
+                false,
+                AbyssalFriendlyFireSpec.INHERIT,
+                List.of(
+                        AbyssalFleetMemberSpec.fixed(AbyssalFormationRole.FLAGSHIP, id("dd_beta_iii"), true, AbyssalFleetMemberSpec.DIFFICULTY_EASY),
+                        AbyssalFleetMemberSpec.fixed(AbyssalFormationRole.SCREEN, id("cl_theta_iii"), true, AbyssalFleetMemberSpec.DIFFICULTY_EASY),
+                        AbyssalFleetMemberSpec.fixed(AbyssalFormationRole.VANGUARD, id("dd_beta_iv"), false, AbyssalFleetMemberSpec.DIFFICULTY_HARD)
+                )));
+
+        registerBuiltin(m, new AbyssalFleetTemplate(
+                PATROL_AA_SCREEN_MINI_ID,
+                AbyssalFormationType.DIAMOND,
+                false,
+                AbyssalFriendlyFireSpec.INHERIT,
+                List.of(
+                        AbyssalFleetMemberSpec.fixed(AbyssalFormationRole.FLAGSHIP, id("cvl_pi_iii"), true, AbyssalFleetMemberSpec.DIFFICULTY_EASY),
+                        AbyssalFleetMemberSpec.fixed(AbyssalFormationRole.SCREEN, id("cl_eta_iii"), true, AbyssalFleetMemberSpec.DIFFICULTY_EASY),
+                        AbyssalFleetMemberSpec.fixed(AbyssalFormationRole.SCREEN, id("dd_tau_iii"), false, AbyssalFleetMemberSpec.DIFFICULTY_NORMAL)
+                )));
+
+        registerBuiltin(m, new AbyssalFleetTemplate(
+                PATROL_WOLFPACK_MINI_ID,
+                AbyssalFormationType.LINE_ABREAST,
+                false,
+                AbyssalFriendlyFireSpec.INHERIT,
+                List.of(
+                        AbyssalFleetMemberSpec.fixed(AbyssalFormationRole.FLAGSHIP, id("ss_chi_iii"), true, AbyssalFleetMemberSpec.DIFFICULTY_EASY),
+                        AbyssalFleetMemberSpec.fixed(AbyssalFormationRole.SUB_FLANK, id("ss_chi_iii"), true, AbyssalFleetMemberSpec.DIFFICULTY_EASY),
+                        AbyssalFleetMemberSpec.fixed(AbyssalFormationRole.CARRIER, id("cvl_omicron_iii"), false, AbyssalFleetMemberSpec.DIFFICULTY_NORMAL)
+                )));
+
+        registerBuiltin(m, new AbyssalFleetTemplate(
+                CARRIER_STRIKE_DIAMOND_ID,
+                AbyssalFormationType.DIAMOND,
+                true,
+                AbyssalFriendlyFireSpec.INHERIT,
+                List.of(
+                        AbyssalFleetMemberSpec.fixed(AbyssalFormationRole.FLAGSHIP, id("cv_sigma_iv"), true, AbyssalFleetMemberSpec.DIFFICULTY_EASY),
+                        AbyssalFleetMemberSpec.fixed(AbyssalFormationRole.CARRIER, id("cvl_pi_iii"), true, AbyssalFleetMemberSpec.DIFFICULTY_EASY),
+                        AbyssalFleetMemberSpec.fixed(AbyssalFormationRole.SCREEN, id("cl_eta_iv"), true, AbyssalFleetMemberSpec.DIFFICULTY_EASY),
+                        AbyssalFleetMemberSpec.fixed(AbyssalFormationRole.MAIN_LINE, id("ca_kappa_iii"), true, AbyssalFleetMemberSpec.DIFFICULTY_EASY),
+                        AbyssalFleetMemberSpec.fixed(AbyssalFormationRole.SCREEN, id("dd_delta_iv"), false, AbyssalFleetMemberSpec.DIFFICULTY_NORMAL),
+                        AbyssalFleetMemberSpec.fixed(AbyssalFormationRole.VANGUARD, id("dd_beta_iii"), false, AbyssalFleetMemberSpec.DIFFICULTY_HARD)
+                )));
+
+        registerBuiltin(m, new AbyssalFleetTemplate(
+                MISSILE_CRUISER_RAIDERS_ID,
+                AbyssalFormationType.LINE_AHEAD,
+                true,
+                AbyssalFriendlyFireSpec.INHERIT,
+                List.of(
+                        AbyssalFleetMemberSpec.fixed(AbyssalFormationRole.FLAGSHIP, id("ca_kappa_elite"), true, AbyssalFleetMemberSpec.DIFFICULTY_EASY),
+                        AbyssalFleetMemberSpec.fixed(AbyssalFormationRole.VANGUARD, id("dd_beta_iv"), true, AbyssalFleetMemberSpec.DIFFICULTY_EASY),
+                        AbyssalFleetMemberSpec.fixed(AbyssalFormationRole.VANGUARD, id("dd_beta_iii"), true, AbyssalFleetMemberSpec.DIFFICULTY_EASY),
+                        AbyssalFleetMemberSpec.fixed(AbyssalFormationRole.SCREEN, id("cl_eta_iii"), false, AbyssalFleetMemberSpec.DIFFICULTY_NORMAL),
+                        AbyssalFleetMemberSpec.fixed(AbyssalFormationRole.SCREEN, id("dd_tau_iv"), false, AbyssalFleetMemberSpec.DIFFICULTY_HARD)
+                )));
+
+        registerBuiltin(m, new AbyssalFleetTemplate(
+                TORPEDO_NIGHT_SQUADRON_ID,
+                AbyssalFormationType.ECHELON,
+                true,
+                AbyssalFriendlyFireSpec.INHERIT,
+                List.of(
+                        AbyssalFleetMemberSpec.fixed(AbyssalFormationRole.FLAGSHIP, id("cl_zeta_iii"), true, AbyssalFleetMemberSpec.DIFFICULTY_EASY),
+                        AbyssalFleetMemberSpec.fixed(AbyssalFormationRole.VANGUARD, id("dd_tau_iv"), true, AbyssalFleetMemberSpec.DIFFICULTY_EASY),
+                        AbyssalFleetMemberSpec.fixed(AbyssalFormationRole.VANGUARD, id("dd_tau_iii"), true, AbyssalFleetMemberSpec.DIFFICULTY_EASY),
+                        AbyssalFleetMemberSpec.fixed(AbyssalFormationRole.MAIN_LINE, id("cl_theta_iv"), false, AbyssalFleetMemberSpec.DIFFICULTY_NORMAL),
+                        AbyssalFleetMemberSpec.fixed(AbyssalFormationRole.SUB_FLANK, id("ss_chi_elite"), false, AbyssalFleetMemberSpec.DIFFICULTY_HARD)
                 )));
 
         CATALOG = ReloadableCatalog.withMapBuiltins(m, false, null, 1L);

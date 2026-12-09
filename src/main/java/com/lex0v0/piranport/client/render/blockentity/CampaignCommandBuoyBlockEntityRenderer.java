@@ -58,7 +58,7 @@ public final class CampaignCommandBuoyBlockEntityRenderer implements BlockEntity
         // 0. 始终渲染星辉式悬空多面棱晶本体（不受光柱/标签开关影响）
         ResourceLocation crystalTex = switch (effectivePhase) {
             case ACTIVE -> TEX_ACTIVE;
-            case ACTIVE_OMINOUS -> TEX_OMINOUS;
+            case ACTIVE_OMINOUS, EXTRA_WAVE_OFFERED -> TEX_OMINOUS;
             case COOLDOWN -> TEX_COOLDOWN;
             case IDLE -> TEX_IDLE;
         };
@@ -82,6 +82,10 @@ public final class CampaignCommandBuoyBlockEntityRenderer implements BlockEntity
                 RenderPrimitives.renderBeaconBeam(poseStack, buffer, partialTick, gameTime,
                         off[0], -2.0, off[1], BOUNDARY_BEAM_HEIGHT, boundaryColor, 0.10F, 0.15F);
             }
+        } else if (effectivePhase == CampaignPhase.EXTRA_WAVE_OFFERED) {
+            int pulseGold = RenderPrimitives.pulseRgb(timeTicks, 0xFF, 0xD8, 0x4A, 0xFF, 0x9C, 0x2A);
+            RenderPrimitives.renderBeaconBeam(poseStack, buffer, partialTick, gameTime,
+                    0.0, 0.5, 0.0, IDLE_BEAM_HEIGHT + 16, pulseGold, 0.14F, 0.22F);
         } else if (effectivePhase == CampaignPhase.COOLDOWN) {
             RenderPrimitives.renderBeaconBeam(poseStack, buffer, partialTick, gameTime,
                     0.0, 0.5, 0.0, victoryHighlight ? 28 : COOLDOWN_BEAM_HEIGHT,
@@ -110,6 +114,9 @@ public final class CampaignCommandBuoyBlockEntityRenderer implements BlockEntity
         } else if (effectivePhase == CampaignPhase.ACTIVE) {
             line2 = Component.translatable("label.piranport.campaign_buoy.active");
             line2Color = 0xFFFF7A7A;
+        } else if (effectivePhase == CampaignPhase.EXTRA_WAVE_OFFERED) {
+            line2 = Component.translatable("label.piranport.campaign_buoy.pursue_ready");
+            line2Color = 0xFFFFDF5A;
         } else if (victoryHighlight) {
             line2 = Component.translatable("label.piranport.campaign_buoy.claim_ready");
             line2Color = 0xFFFFDF5A;
@@ -143,6 +150,12 @@ public final class CampaignCommandBuoyBlockEntityRenderer implements BlockEntity
                     0.50F, 0.20F, 0.22F, 0.055F, 0.55F, 0.39F, 1, 2, 0.41F,
                     0xC8FFFFFF, victoryHighlight ? 0xFFFFE88A : 0xFF9AC0D4,
                     victoryHighlight ? 0xFFFFD84A : 0xFF6B92A8);
+            case EXTRA_WAVE_OFFERED -> {
+                int goldPulse = RenderPrimitives.pulseRgb(timeTicks, 0xFF, 0xDF, 0x5A, 0xFF, 0x9E, 0x2B);
+                yield new FloatingCrystalRenderer.CrystalStyle(
+                        0.58F, 0.24F, 0.26F, 0.115F, 2.55F, 0.46F, 1, 2, 0.48F,
+                        0xD8FFFFFF, 0xFFFFF4B8, goldPulse);
+            }
             case IDLE -> {
                 int ring = victoryHighlight ? 0xFFFFD84A : (0xFF000000 | (themeRgb & 0xFFFFFF));
                 yield new FloatingCrystalRenderer.CrystalStyle(

@@ -1,0 +1,107 @@
+{
+  "schema_version": 2,
+  "id": "boss_erika",
+  "identity": {
+    "hull_class": "DECISIVE_BOSS",
+    "model_code": "BOSS-Erika",
+    "tier": "BOSS",
+    "display_name_key": "abyssal.piranport.boss_erika",
+    "xp_reward": 260,
+    "kill_reward_tier": "BOSS",
+    "tags": [
+      "boss",
+      "decisive",
+      "submarine_admiral",
+      "abyssal_will"
+    ]
+  },
+  "visual": {
+    "geo_model": "piranport:geo/abyssal/abyssal_submarine.geo.json",
+    "render_scale": 1.24,
+    "charging_tint": "#7B2CBF",
+    "texture": "piranport:textures/abyssal/boss_erika.png"
+  },
+  "hull": {
+    "max_health": 820.0,
+    "armor": 16.0,
+    "armor_toughness": 7.0,
+    "knockback_resistance": 1.0,
+    "cruise_speed": 0.13,
+    "sight_range": 84.0,
+    "boss_impact_points": 18.0
+  },
+  "combat": {
+    "min_engage_range": 18.0,
+    "max_engage_range": 44.0,
+    "fire_interval_ticks": 96,
+    "telegraph_ticks": 14,
+    "volley_size": 2,
+    "volley_stagger_ticks": 4,
+    "shell_damage": 13.0,
+    "shell_speed": 1.75,
+    "shell_gravity": 0.025,
+    "shell_splash_radius": 2.2
+  },
+  "doctrine": {
+    "archetype": "SUB_AMBUSH_DIVE",
+    "min_engage_range": 18.0,
+    "max_engage_range": 44.0,
+    "preferred_role": "FLAGSHIP",
+    "submerged_cruise_depth": 3.5,
+    "submerged_evade_depth": 6.5,
+    "submerged_evade_ticks": 110
+  },
+  "friendly_fire": {
+    "mode": "INHERIT"
+  },
+  "weapons": {
+    "main_battery": {
+      "ammo_policy": "HE_ONLY",
+      "ap_armor_ignore": 0.20,
+      "dispersion_deg": 1.50,
+      "lead_factor": 0.52,
+      "visual_scale": 1.15,
+      "min_range": 0.0
+    },
+    "secondary_aa": {
+      "surface_close_range": 18.0,
+      "surface_cooldown_ticks": 22,
+      "surface_damage": 8.5,
+      "surface_shell_speed": 1.45,
+      "surface_splash_radius": 1.6,
+      "aa_mode": "AA_SHELL",
+      "aa_range": 40.0,
+      "aa_cooldown_ticks": 26,
+      "aa_damage": 9.5,
+      "aa_proximity_radius": 3.2,
+      "intercept_missiles": false
+    },
+    "missile_pod": {
+      "anti_ship": {
+        "cooldown_ticks": 260,
+        "telegraph_ticks": 30,
+        "salvo_count": 2,
+        "max_active": 3,
+        "min_range": 16.0,
+        "max_range": 84.0,
+        "damage": 20.0,
+        "armor_ignore": 0.35,
+        "submarine_launch": true
+      }
+    },
+    "torpedo_tube": {
+      "salvo_count": 6,
+      "spread_angle_deg": 10.0,
+      "guided": true,
+      "cooldown_ticks": 136,
+      "telegraph_ticks": 35,
+      "min_range": 8.0,
+      "max_range": 62.0,
+      "damage": 16.5,
+      "water_speed": 0.86,
+      "max_water_ticks": 135,
+      "flooding_duration_mult": 1.25,
+      "require_water_target": true
+    }
+  }
+}

@@ -6,17 +6,17 @@
 
 **PiranPort** — a comprehensive **Warship Girls R**-themed mod for **Minecraft 1.21.1 (NeoForge)**: play as a shipgirl, gather resources, cook official canteen dishes, build riggings and naval weapons, automate home-port expeditions and wireless refining, and battle Abyssal fleets across the Overworld, Sea Campaigns, and the Abyssal Will dimension.
 
-> **Status: in active development, version 0.5.4 (`+8` ship riggings [`16 → 24` total, incl. merit-exclusive `T4` BB Lion], `+14` endgame `T3–T4` equipment [`59 → 73` durable gear, incl. sub-launched YJ AShM, sextuple Bofors CIWS & A-4 Skyhawk], Yubari `50` / Ella `10` merit offers & Taihou fit rules, and all `48` canteen `food_effects` implemented).**
+> **Status: in active development, version 0.5.5 (all `12` Sea Campaign stations with `3` combat modes, `7` ominous affixes, free `30s` Pursuit bonus wave, Overworld day/night/storm modifiers & 3-line battle reports; shared 3-way water avoidance & `14` fleet templates with garrison/patrol weight tables; and `1:1:1` Decisive rotation across Pachina, Shinano, and Erika with breakable P3 mechanics & linked `6★/T4` drops).**
 
 ---
 
-## Implemented Systems (as of `0.5.4`)
+## Implemented Systems (as of `0.5.5`)
 
 ### Combat
 - **Riggings & Transformation**: `24` built-in ship rigging cores (`21` Shipyard-buildable + `3` merit-exclusive `T4` ships Missouri, Lion, and Taihou), transformation controls, proficiency progression, core storage, per-core isolated dive and truncated-health runtime states, and initial character models.
 - **Integrated Sea-Air Warfare**: Physical converged multi-barrel main-gun salvos with same-tick muzzle flashes, 40% quick ammo/torpedo switching, torpedoes (incl. `96m`-range Type 93 Mod 3 oxygen torpedoes) & depth charges (with land-dud alignment), submarine diving, stealth & sub-launched AShMs, automated close-defense secondaries with per-mount `can_intercept_missiles` filtering (incl. `0.4s` sextuple Bofors CIWS), full `T1–T4` `73`-item durable equipment roster (including `16` Tier-2 carrier aircraft: per-plane discrete HP & wingman loss VFX, `2–4t` ripple drops, `45t` `REGROUP` multi-pass orbits, `32m` auto-retarget, ASW `1.8×` Gannet, A-4 Skyhawk jet bomber, and left-click in-flight reassign/recall) & recon relay, plus bucketed combat rate limiting.
 - **Survival & Perception**: Three-class armor × 6-channel damage matrix, reference-scaled nonlinear armor protection, anti-shock mitigation incorporating `0.50×` base hull armor, configurable tiered mild EPF pierce, 4 modpack combat scaling toggles, size-based knockback resistance (`0.8/0.6/0.4`), heavy AP naval-only overpenetration, high-HP one-shot lethal guard, dynamic quick repair (`4.0 + 0.12 × MaxHP`) & damage control, weighted diminishing-return radar/sonar detection, dynamic equipment combat tooltips (including anti-missile capability flags), aiming zoom, friendly-fire protection, and an exercise target range.
-- **Abyssal Fleets & Audio-Visuals**: 59 Abyssal specifications (`11` base prototypes + `48` calibrated 6-slot named hulls including `960 HP` Pachina and `ASDG` / `DDE` / `CLAA` / `CLT` / `CVL-ASW` / flagship variants), deterministic pooled AA decay (`0.65^(i-1)`), coordinated fleet formations, shared target awareness, escort screening and disruption mechanics, and ruin garrisons, paired with lightweight textured 3D projectile models and custom battle SFX pack v1.
+- **Abyssal Fleets & Audio-Visuals**: 61 Abyssal specifications (`11` base prototypes + `50` named hulls & rotating `960/860/820 HP` regional bosses with locked torpedo telegraphs & role-weighted target selection), deterministic pooled AA decay (`0.65^(i-1)`), shared ±35° surface/submerged avoidance, 14 fleet formation templates, shared target awareness, escort screening, and garrison/patrol weight tables, paired with 3D projectile models and battle SFX v1.
 
 ### Logistics
 - **Resources & Oil**: New minerals, metal materials, crude and fuel oil fluids, and fuel storage containers.
@@ -27,7 +27,7 @@
 
 ### Exploration, Dimensions & Advancements
 - **Overworld Exploration**: Abyssal Waters biome, varied offshore ruins and bases, and a radar sea chart with home-port markers.
-- **Abyssal Will & Endgame**: Abyssal Will dimension with distinct sea biomes, portals and navigation/homing gear, persistent cross-dimensional Sea Campaigns & decisive island fortresses (with sub-island reward chests), rebalanced damaged base vault loot, and the multi-phase regional boss Pachina with obstacle-aware bay navigation and phase auras.
+- **Abyssal Will & Endgame**: Abyssal Will dimension with distinct sea biomes, portals and homing gear, `12`-station cross-dimensional Sea Campaigns (Annihilation / Convoy Intercept / Flagship Decapitation, `7` affixes, free `30s` Pursuit wave, Overworld night/weather modifiers, and 3-line battle reports), and `1:1:1` Decisive Fortresses featuring Pachina, Shinano, and Erika with distinct breakable Phase-3 mechanics, sea-chart pins, and linked `6★/T4` drops.
 - **Onboarding Advancements**: A unified progression tree guiding players through resource gathering, military industry, rigging combat, harbor construction, expeditions and refining, canteen cooking, ruin exploration, and endgame campaigns.
 
 ---
@@ -42,8 +42,9 @@
 | `0.5.1` | Merged naval combat upgrade: battle SFX v1, combat tooltips, persistent encounters & sub-island reward chests, damaged vault rebalance, `CL18`/`CL13`, physical converged salvos, 40% quick reload, aerial bombs, damage differentiation & 3D textured projectiles | Completed |
 | `0.5.2` | Unified balance foundation & carrier aircraft Tier 2: 3-class × 6-channel armor matrix, 4 modpack scaling toggles, mild EPF pierce & pooled AA, dynamic quick repair & weighted sensors, discrete wingman HP / ripple drops / multi-pass `REGROUP` / left-click reassign, 12-ship & 21-equipment rebalance, Gearing/Fubuki/Z16 (4/4 starter pack) & CVL Unicorn, CVL blueprint restoration & `monitor` advancement unlock fix | Completed |
 | `0.5.3` | Transition equipment & Abyssal expansion: `+38` `T1–T2` equipment (`21 → 59` durable items incl. 11 Tier-2 aircraft and secondary `can_intercept_missiles` toggle), B-25 shifted to Merit Shop, `T1` starter pack weapons, Yubari expanded to 39 offers & 6 chest loot tables `max_damage`-aligned, 36 legacy Abyssals calibrated (Pachina `960 HP` + `torpedo_tube` fix) & 12 new specialists/flagships (`59` total specs) | Completed |
-| `0.5.4` | Ship & endgame equipment completion + 48 canteen dishes: `+8` ships (`16 → 24` incl. merit-exclusive `T4` BB Lion), `+14` endgame `T3–T4` equipment (`59 → 73` durable gear), Yubari `50` / Ella `10` merit offers, Taihou small/medium-light gun exceptions, and full `48`-dish `food_effects` rollout | **Completed** |
-| `0.5.5+` | Parallel `0.5.3-Art` 3D pipeline; followed by 12-station campaign redesign & new bosses, JEI integration & full SFX pack v2 | Next up |
+| `0.5.4` | Ship & endgame equipment completion + 48 canteen dishes: `+8` ships (`16 → 24` incl. merit-exclusive `T4` BB Lion), `+14` endgame `T3–T4` equipment (`59 → 73` durable gear), Yubari `50` / Ella `10` merit offers, Taihou small/medium-light gun exceptions, and full `48`-dish `food_effects` rollout | Completed |
+| `0.5.5` | Full Abyssal campaign & Three-Boss Decisive: 12 stations (3 modes / 7 affixes / 30s Pursuit / weather & 3-line reports), shared 3-way avoidance & 14 fleet templates, `1:1:1` Pachina / Shinano / Erika Decisive rotation with breakable P3 mechanics & linked `6★/T4` drops | **Completed** |
+| `0.5.6+` | Parallel `0.5.3-Art` 3D pipeline; JEI integration & full SFX pack v2 | Next up |
 | `1.1` | 3 remaining Abyssal biomes (`M5`), dual-state ruins & lore (`M6`), final world boss (`M7`), Sanctuary PiranPort (`M8`) | Design locked |
 | `1.2+` | Overworld wild ports (`M9`), TLM soft compat (`M10`), more decisive fortresses & legendary gear (`M11`), story archive book (`M12`) | Design locked |
 
@@ -57,7 +58,7 @@
 | Mod ID | `piranport` |
 | Package / Maven Group | `com.lex0v0.piranport` |
 | Organization | lex0v0 |
-| Current artifact | `piranport-0.5.4.jar` |
+| Current artifact | `piranport-0.5.5.jar` |
 | Dependencies | Minecraft `1.21.1` / NeoForge `>=21.1.148` (dev baseline `21.1.259`) / GeckoLib 4 `[4.9.0,5.0)` |
 
 ---

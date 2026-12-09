@@ -213,18 +213,22 @@ public final class AbyssalDoctrineSteering {
         if (len < 1.0E-4) return SteeringResult.STOP;
         double ux = nx / len;
         double uz = nz / len;
+        if (ship.level() instanceof ServerLevel sl) {
+            NavalWaterNavigationSupport.ClearanceResult res = NavalWaterNavigationSupport.steerWithThreeWayClearance(
+                    sl, ship.position(), ux, uz, submergedNav, ship.navAvoidanceState());
+            if (res.blocked()) {
+                return new SteeringResult(0.0, 0.0, res.flipStrafe());
+            }
+            return new SteeringResult(res.dirX() * speed, res.dirZ() * speed, res.flipStrafe());
+        }
         if (hasClearAhead(ship, ux, uz, submergedNav)) {
             return new SteeringResult(ux * speed, uz * speed, false);
         }
-        // 优先向两侧顺滑绕障（避免因编队牵引撞岛卡死）。
         if (hasClearAhead(ship, -uz, ux, submergedNav)) {
             return new SteeringResult(-uz * speed, ux * speed, true);
         }
         if (hasClearAhead(ship, uz, -ux, submergedNav)) {
             return new SteeringResult(uz * speed, -ux * speed, true);
-        }
-        if (hasClearAhead(ship, -ux, -uz, submergedNav)) {
-            return new SteeringResult(-ux * speed, -uz * speed, true);
         }
         return new SteeringResult(0.0, 0.0, true);
     }

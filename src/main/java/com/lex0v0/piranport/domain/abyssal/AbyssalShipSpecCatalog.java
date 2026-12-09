@@ -26,6 +26,8 @@ public final class AbyssalShipSpecCatalog {
     public static final ResourceLocation ABYSSAL_CARRIER_ID = id("abyssal_carrier");
     public static final ResourceLocation ABYSSAL_FORTRESS_TURRET_ID = id("abyssal_fortress_turret");
     public static final ResourceLocation BOSS_PACHINA_ID = id("boss_pachina");
+    public static final ResourceLocation BOSS_SHINANO_ID = id("boss_shinano");
+    public static final ResourceLocation BOSS_ERIKA_ID = id("boss_erika");
     public static final ResourceLocation DECISIVE_NODE_SUB_A_ID = id("decisive_node_sub_a");
     public static final ResourceLocation DECISIVE_NODE_SUB_B_ID = id("decisive_node_sub_b");
     public static final ResourceLocation DECISIVE_NODE_SUB_C_ID = id("decisive_node_sub_c");
@@ -104,7 +106,11 @@ public final class AbyssalShipSpecCatalog {
 
     public static AbyssalShipSpec orDefault(@Nullable ResourceLocation specId, AbyssalShipSpec fallback) {
         AbyssalShipSpec found = specId == null ? null : active.byId().get(specId);
-        return found != null ? found : fallback;
+        if (found != null) return found;
+        if (BOSS_SHINANO_ID.equals(specId)) return AbyssalShipSpec.BOSS_SHINANO;
+        if (BOSS_ERIKA_ID.equals(specId)) return AbyssalShipSpec.BOSS_ERIKA;
+        if (BOSS_PACHINA_ID.equals(specId)) return AbyssalShipSpec.BOSS_PACHINA;
+        return fallback;
     }
 
     public static void replaceAll(@Nullable Map<ResourceLocation, AbyssalShipSpec> entries) {

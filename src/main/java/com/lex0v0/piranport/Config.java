@@ -46,6 +46,7 @@ public class Config {
     public static final ModConfigSpec.DoubleValue NON_NAVAL_TARGET_DAMAGE_MULTIPLIER;
     public static final ModConfigSpec.DoubleValue ABYSSAL_HEALTH_MULTIPLIER;
     public static final ModConfigSpec.BooleanValue ENABLE_ABYSSAL_EPF_PIERCE;
+    public static final ModConfigSpec.BooleanValue ENABLE_NAVAL_WEATHER_MODIFIERS;
     public static final ModConfigSpec.BooleanValue ENABLE_ABYSSAL_NATURAL_SPAWN;
     public static final ModConfigSpec.BooleanValue ENABLE_STRUCTURE_ABYSSAL_RESPAWN;
     public static final ModConfigSpec.DoubleValue ABYSSAL_DAMAGE_MULTIPLIER;
@@ -280,6 +281,11 @@ public class Config {
                         "Enable mild Protection enchantment penetration for high-tier Abyssal units (T1/T2 0%, T3 15%, T4/Elite 25%, Boss 35%). Enabled by default.")
                 .translation("piranport.configuration.enableAbyssalEpfPierce")
                 .define("enableAbyssalEpfPierce", true);
+        ENABLE_NAVAL_WEATHER_MODIFIERS = BUILDER
+                .comment("是否开启极简昼夜与雨天海战环境联动（主世界夜间无雷达锁距 -15% 与鱼雷气泡减半；雨/雷暴缩短易燃时长 30%；绝不禁飞）",
+                        "Enable minimalist day/night & rain naval combat modifiers (Overworld night -15% lock range without radar & halved torpedo bubbles; rain/thunder -30% flammable duration; never bans aircraft).")
+                .translation("piranport.configuration.enableNavalWeatherModifiers")
+                .define("enableNavalWeatherModifiers", true);
         BUILDER.pop();
 
         // 深海标靶与原型敌舰分组。
@@ -450,5 +456,9 @@ public class Config {
 
     public static boolean isAbyssalEpfPierceEnabled() {
         return !SPEC.isLoaded() || ENABLE_ABYSSAL_EPF_PIERCE.get();
+    }
+
+    public static boolean isNavalWeatherModifiersEnabled() {
+        return !SPEC.isLoaded() || ENABLE_NAVAL_WEATHER_MODIFIERS.get();
     }
 }

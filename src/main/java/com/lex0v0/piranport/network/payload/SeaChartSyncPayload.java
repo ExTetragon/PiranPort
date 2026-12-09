@@ -40,6 +40,8 @@ public record SeaChartSyncPayload(
     public static final byte KIND_CAMPAIGN_SITE = 8;
     public static final byte KIND_DECISIVE_MAIN_ISLAND = 9;
     public static final byte KIND_HARBOR = 10;
+    public static final byte KIND_DECISIVE_SHINANO = 11;
+    public static final byte KIND_DECISIVE_ERIKA = 12;
     public static final int MAX_MARKERS = 96;
 
     public static final CustomPacketPayload.Type<SeaChartSyncPayload> TYPE =
@@ -81,7 +83,7 @@ public record SeaChartSyncPayload(
             List<MarkerEntry> list = new ArrayList<>(count);
             for (int i = 0; i < count; i++) {
                 MarkerEntry entry = MarkerEntry.STREAM_CODEC.decode(buf);
-                if (entry.kind() < KIND_PORTAL_RUIN || entry.kind() > KIND_HARBOR) {
+                if (entry.kind() < KIND_PORTAL_RUIN || entry.kind() > KIND_DECISIVE_ERIKA) {
                     throw new DecoderException("Invalid sea chart marker kind: " + entry.kind());
                 }
                 list.add(entry);

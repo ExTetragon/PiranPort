@@ -13,7 +13,9 @@ import com.lex0v0.piranport.domain.abyssal.AbyssalGarrisonSite;
 import com.lex0v0.piranport.domain.abyssal.AbyssalHullClass;
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpec;
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpecCatalog;
+import com.lex0v0.piranport.domain.campaign.CampaignOminousAffix;
 import com.lex0v0.piranport.domain.campaign.CampaignRewardMath;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import com.lex0v0.piranport.registry.ModEntityTypes;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -209,6 +211,18 @@ public final class AbyssalShipSpawner {
             boolean allowFlagshipHandover,
             BlockPos buoyPos,
             UUID runId) {
+        return spawnCampaignWave(level, plan, formation, allowFlagshipHandover, buoyPos, runId, null, 1.0);
+    }
+
+    public static List<AbstractAbyssalShipEntity> spawnCampaignWave(
+            ServerLevel level,
+            List<CampaignSiteTracker.PlannedShipSpawn> plan,
+            AbyssalFormationType formation,
+            boolean allowFlagshipHandover,
+            BlockPos buoyPos,
+            UUID runId,
+            @Nullable CampaignOminousAffix ominousAffix,
+            double convoyTargetHpMultiplier) {
         if (plan == null || plan.isEmpty()) {
             return List.of();
         }
@@ -238,7 +252,15 @@ public final class AbyssalShipSpawner {
             ship.setPersistenceRequired();
             ship.applySpec(entry.specId(), true);
             ship.setHomeAnchor(null);
-            ship.bindCampaignSite(buoyPos, runId);
+            boolean isConvoyAo = specOpt.get().hullClass() == AbyssalHullClass.SUPPLY_SHIP && convoyTargetHpMultiplier > 1.0001;
+            if (isConvoyAo) {
+                var maxHpAttr = ship.getAttribute(Attributes.MAX_HEALTH);
+                if (maxHpAttr != null) {
+                    maxHpAttr.setBaseValue(Math.min(1024.0, Math.max(1.0, maxHpAttr.getBaseValue() * convoyTargetHpMultiplier)));
+                    ship.setHealth(ship.getMaxHealth());
+                }
+            }
+            ship.bindCampaignSite(buoyPos, runId, ominousAffix, isConvoyAo);
             ship.assignSquad(squadId, formation, entry.role(), entry.slotIndex(),
                     allowFlagshipHandover, AbyssalFriendlyFireSpec.INHERIT);
             if (entry.flagship()) {
@@ -269,6 +291,31 @@ public final class AbyssalShipSpawner {
         return List.copyOf(spawned);
     }
 
+    public static @Nullable AbstractAbyssalShipEntity spawnCampaignReinforcement(
+            ServerLevel level,
+            ResourceLocation specId,
+            Vec3 pos,
+            AbyssalFormationType formation,
+            BlockPos buoyPos,
+            UUID runId,
+            @Nullable CampaignOminousAffix ominousAffix) {
+        var specOpt = AbyssalShipSpecCatalog.find(specId);
+        if (specOpt.isEmpty()) return null;
+        EntityType<? extends AbstractAbyssalShipEntity> entityType = entityTypeForHull(specOpt.get().hullClass());
+        if (entityType == null) return null;
+        AbstractAbyssalShipEntity ship = entityType.create(level);
+        if (ship == null) return null;
+        ship.moveTo(pos.x, pos.y, pos.z, level.getRandom().nextFloat() * 360.0F, 0.0F);
+        ship.finalizeSpawn(level, level.getCurrentDifficultyAt(BlockPos.containing(pos)), MobSpawnType.EVENT, null);
+        ship.setPersistenceRequired();
+        ship.applySpec(specId, true);
+        ship.setHomeAnchor(null);
+        ship.bindCampaignSite(buoyPos, runId, ominousAffix, false);
+        ship.assignSquad(UUID.randomUUID(), formation, AbyssalFormationRole.VANGUARD, 0,
+                false, AbyssalFriendlyFireSpec.INHERIT);
+        return level.addFreshEntity(ship) ? ship : null;
+    }
+
     private static void rollbackSpawned(List<AbstractAbyssalShipEntity> spawned) {
         for (AbstractAbyssalShipEntity ship : spawned) {
             if (ship != null && !ship.isRemoved()) {
@@ -294,24 +341,33 @@ public final class AbyssalShipSpawner {
     private static final ResourceLocation DD_ALPHA_I = id("dd_alpha_i");
     private static final ResourceLocation DD_GAMMA_II = id("dd_gamma_ii");
     private static final ResourceLocation DD_TAU_III = id("dd_tau_iii");
+    private static final ResourceLocation DD_BETA_III = id("dd_beta_iii");
+    private static final ResourceLocation DD_DELTA_III = id("dd_delta_iii");
     private static final ResourceLocation CL_EPSILON_I = id("cl_epsilon_i");
     private static final ResourceLocation CL_ETA_II = id("cl_eta_ii");
+    private static final ResourceLocation CL_ETA_III = id("cl_eta_iii");
     private static final ResourceLocation CL_THETA_III = id("cl_theta_iii");
+    private static final ResourceLocation CL_ZETA_III = id("cl_zeta_iii");
     private static final ResourceLocation CA_IOTA_I = id("ca_iota_i");
     private static final ResourceLocation CA_IOTA_II = id("ca_iota_ii");
     private static final ResourceLocation CA_KAPPA_III = id("ca_kappa_iii");
+    private static final ResourceLocation CA_KAPPA_ELITE = id("ca_kappa_elite");
     private static final ResourceLocation BC_LAMBDA_II = id("bc_lambda_ii");
     private static final ResourceLocation BC_MU_III = id("bc_mu_iii");
     private static final ResourceLocation BB_NU_II = id("bb_nu_ii");
     private static final ResourceLocation BB_XI_III = id("bb_xi_iii");
     private static final ResourceLocation BB_XI_ELITE = id("bb_xi_elite");
     private static final ResourceLocation CVL_OMICRON_I = id("cvl_omicron_i");
+    private static final ResourceLocation CVL_OMICRON_III = id("cvl_omicron_iii");
     private static final ResourceLocation CVL_PI_II = id("cvl_pi_ii");
+    private static final ResourceLocation CVL_PI_III = id("cvl_pi_iii");
     private static final ResourceLocation CV_RHO_II = id("cv_rho_ii");
     private static final ResourceLocation CV_SIGMA_III = id("cv_sigma_iii");
+    private static final ResourceLocation CV_SIGMA_ELITE = id("cv_sigma_elite");
     private static final ResourceLocation SS_UPSILON_I = id("ss_upsilon_i");
     private static final ResourceLocation SS_PHI_II = id("ss_phi_ii");
     private static final ResourceLocation SS_CHI_III = id("ss_chi_iii");
+    private static final ResourceLocation SS_CHI_ELITE = id("ss_chi_elite");
     private static final ResourceLocation AO_PSI_I = id("ao_psi_i");
     private static final ResourceLocation AO_PSI_II = id("ao_psi_ii");
     private static final ResourceLocation TURRET_DUAL_II = id("turret_dual_ii");
@@ -388,7 +444,7 @@ public final class AbyssalShipSpawner {
             AbyssalHullClass hull, GarrisonSite site, Difficulty difficulty,
             float specialMultiplier, RandomSource random, boolean flagshipCandidate) {
         if (hull == null || hull == AbyssalHullClass.TARGET_DUMMY) return null;
-        float bonus = Math.clamp(specialMultiplier, 0.0F, 1.0F) * 0.15F;
+        float bonus = Math.clamp(specialMultiplier, 0.0F, 1.0F) * 0.10F;
         float roll = random.nextFloat();
 
         return switch (hull) {
@@ -400,13 +456,23 @@ public final class AbyssalShipSpawner {
                 }
                 case OUTPOST -> {
                     if (difficulty == Difficulty.EASY) yield roll < 0.45F ? DD_GAMMA_II : DD_ALPHA_I;
-                    float t3Chance = (difficulty == Difficulty.HARD ? 0.22F : 0.06F) + bonus;
-                    yield roll < t3Chance ? DD_TAU_III : DD_GAMMA_II;
+                    if (difficulty == Difficulty.NORMAL) yield roll < (0.06F + bonus) ? DD_TAU_III : DD_GAMMA_II;
+                    if (roll < 0.14F) yield DD_TAU_III;
+                    if (roll < 0.22F) yield DD_DELTA_III;
+                    yield DD_GAMMA_II;
                 }
                 case BASE -> {
-                    float t3Chance = difficulty == Difficulty.EASY ? 0.35F
-                            : (difficulty == Difficulty.NORMAL ? 0.65F : 0.85F) + bonus;
-                    yield roll < t3Chance ? DD_TAU_III : DD_GAMMA_II;
+                    if (difficulty == Difficulty.EASY) yield roll < 0.35F ? DD_TAU_III : DD_GAMMA_II;
+                    if (difficulty == Difficulty.NORMAL) {
+                        if (roll < 0.45F) yield DD_TAU_III;
+                        if (roll < 0.65F) yield DD_DELTA_III;
+                        if (roll < 0.73F) yield DD_BETA_III;
+                        yield DD_GAMMA_II;
+                    }
+                    if (roll < 0.68F) yield DD_TAU_III;
+                    if (roll < 0.83F) yield DD_DELTA_III;
+                    if (roll < 0.95F) yield DD_BETA_III;
+                    yield DD_GAMMA_II;
                 }
             };
             case LIGHT_CRUISER -> switch (site) {
@@ -417,41 +483,51 @@ public final class AbyssalShipSpawner {
                 }
                 case OUTPOST -> {
                     if (difficulty == Difficulty.EASY) yield roll < 0.50F ? CL_ETA_II : CL_EPSILON_I;
-                    float t3Chance = (difficulty == Difficulty.HARD ? 0.20F : 0.05F) + bonus;
-                    yield roll < t3Chance ? CL_THETA_III : CL_ETA_II;
+                    if (difficulty == Difficulty.NORMAL) yield roll < (0.05F + bonus) ? CL_THETA_III : CL_ETA_II;
+                    if (roll < 0.14F) yield CL_THETA_III;
+                    if (roll < 0.20F) yield CL_ETA_III;
+                    yield CL_ETA_II;
                 }
                 case BASE -> {
-                    float t3Chance = difficulty == Difficulty.EASY ? 0.30F
-                            : (difficulty == Difficulty.NORMAL ? 0.60F : 0.85F) + bonus;
-                    yield roll < t3Chance ? CL_THETA_III : CL_ETA_II;
+                    if (difficulty == Difficulty.EASY) yield roll < 0.35F ? CL_THETA_III : CL_ETA_II;
+                    if (difficulty == Difficulty.NORMAL) {
+                        if (roll < 0.42F) yield CL_THETA_III;
+                        if (roll < 0.60F) yield CL_ETA_III;
+                        if (roll < 0.70F) yield CL_ZETA_III;
+                        yield CL_ETA_II;
+                    }
+                    if (roll < 0.48F) yield CL_THETA_III;
+                    if (roll < 0.70F) yield CL_ETA_III;
+                    if (roll < 0.85F) yield CL_ZETA_III;
+                    yield CL_ETA_II;
                 }
             };
             case HEAVY_CRUISER -> switch (site) {
-                case SUPPLY_STATION -> roll < (difficulty == Difficulty.HARD ? 0.20F + bonus : 0.0F) ? CA_IOTA_II : CA_IOTA_I;
+                case SUPPLY_STATION -> roll < (difficulty == Difficulty.HARD ? 0.20F : 0.0F) ? CA_IOTA_II : CA_IOTA_I;
                 case OUTPOST -> {
                     if (difficulty == Difficulty.EASY) yield roll < 0.50F ? CA_IOTA_II : CA_IOTA_I;
-                    float t3Chance = (difficulty == Difficulty.HARD ? 0.22F : 0.06F) + bonus;
+                    float t3Chance = difficulty == Difficulty.HARD ? 0.22F : 0.0F;
                     yield roll < t3Chance ? CA_KAPPA_III : CA_IOTA_II;
                 }
                 case BASE -> {
+                    if (difficulty == Difficulty.HARD && flagshipCandidate && roll < 0.15F) yield CA_KAPPA_ELITE;
                     float t3Chance = difficulty == Difficulty.EASY ? 0.35F
-                            : (difficulty == Difficulty.NORMAL ? 0.65F : 0.85F) + bonus;
+                            : (difficulty == Difficulty.NORMAL ? 0.65F : 0.85F);
                     yield roll < t3Chance ? CA_KAPPA_III : CA_IOTA_II;
                 }
             };
             case BATTLECRUISER -> switch (site) {
-                case SUPPLY_STATION, OUTPOST -> {
-                    float t3Chance = difficulty == Difficulty.HARD ? (0.25F + bonus) : 0.05F;
-                    yield roll < t3Chance ? BC_MU_III : BC_LAMBDA_II;
-                }
+                case SUPPLY_STATION -> roll < (difficulty == Difficulty.HARD ? 0.20F : 0.0F) ? BC_MU_III : BC_LAMBDA_II;
+                case OUTPOST -> roll < (difficulty == Difficulty.HARD ? 0.25F : 0.0F) ? BC_MU_III : BC_LAMBDA_II;
                 case BASE -> {
-                    float t3Chance = difficulty == Difficulty.EASY ? 0.40F : 0.78F + bonus;
+                    float t3Chance = difficulty == Difficulty.EASY ? 0.40F
+                            : (difficulty == Difficulty.NORMAL ? 0.75F : 0.85F);
                     yield roll < t3Chance ? BC_MU_III : BC_LAMBDA_II;
                 }
             };
             case BATTLESHIP -> {
                 if (site == GarrisonSite.BASE && flagshipCandidate && difficulty != Difficulty.EASY) {
-                    float eliteChance = difficulty == Difficulty.HARD ? 0.70F + bonus : 0.35F + bonus;
+                    float eliteChance = difficulty == Difficulty.HARD ? 0.60F : 0.30F;
                     if (roll < eliteChance) yield BB_XI_ELITE;
                 }
                 float t3Chance = difficulty == Difficulty.EASY ? 0.30F
@@ -460,23 +536,48 @@ public final class AbyssalShipSpawner {
             }
             case LIGHT_CARRIER -> switch (site) {
                 case SUPPLY_STATION -> CVL_OMICRON_I;
-                case OUTPOST -> (difficulty == Difficulty.EASY && roll < 0.50F) ? CVL_OMICRON_I : CVL_PI_II;
-                case BASE -> CVL_PI_II;
+                case OUTPOST -> {
+                    if (difficulty == Difficulty.EASY) yield roll < 0.50F ? CVL_OMICRON_I : CVL_PI_II;
+                    if (difficulty == Difficulty.HARD && roll < 0.12F) yield CVL_PI_III;
+                    yield CVL_PI_II;
+                }
+                case BASE -> {
+                    if (difficulty == Difficulty.EASY) yield CVL_PI_II;
+                    if (difficulty == Difficulty.NORMAL) {
+                        if (roll < 0.55F) yield CVL_PI_III;
+                        if (roll < 0.75F) yield CVL_OMICRON_III;
+                        yield CVL_PI_II;
+                    }
+                    if (roll < 0.65F) yield CVL_PI_III;
+                    if (roll < 0.90F) yield CVL_OMICRON_III;
+                    yield CVL_PI_II;
+                }
             };
             case CARRIER -> {
+                if (site == GarrisonSite.BASE && flagshipCandidate && difficulty == Difficulty.HARD && roll < 0.18F) {
+                    yield CV_SIGMA_ELITE;
+                }
                 float t3Chance = difficulty == Difficulty.EASY ? 0.25F
-                        : (difficulty == Difficulty.NORMAL ? 0.65F : 0.85F) + bonus;
+                        : (difficulty == Difficulty.NORMAL ? 0.65F : 0.85F);
                 yield roll < t3Chance ? CV_SIGMA_III : CV_RHO_II;
             }
-            case SUBMARINE -> {
-                if (difficulty == Difficulty.EASY) yield roll < 0.45F ? SS_PHI_II : SS_UPSILON_I;
-                float t3Chance = (difficulty == Difficulty.HARD ? 0.72F : 0.40F) + bonus;
-                yield roll < t3Chance ? SS_CHI_III : SS_PHI_II;
-            }
+            case SUBMARINE -> switch (site) {
+                case SUPPLY_STATION -> SS_UPSILON_I;
+                case OUTPOST -> SS_PHI_II;
+                case BASE -> {
+                    if (difficulty == Difficulty.HARD && roll < 0.10F) yield SS_CHI_ELITE;
+                    float t3Chance = difficulty == Difficulty.EASY ? 0.20F
+                            : (difficulty == Difficulty.NORMAL ? 0.45F : 0.72F);
+                    yield roll < t3Chance ? SS_CHI_III : SS_PHI_II;
+                }
+            };
             case SUPPLY_SHIP -> {
-                float t2Chance = difficulty == Difficulty.EASY ? 0.0F
-                        : (difficulty == Difficulty.NORMAL ? 0.15F : 0.35F) + bonus;
-                yield roll < t2Chance ? AO_PSI_II : AO_PSI_I;
+                if (site == GarrisonSite.SUPPLY_STATION) {
+                    float t2Chance = difficulty == Difficulty.EASY ? 0.0F
+                            : (difficulty == Difficulty.NORMAL ? 0.15F : 0.35F);
+                    yield roll < t2Chance ? AO_PSI_II : AO_PSI_I;
+                }
+                yield AO_PSI_II;
             }
             case FORTRESS_TURRET -> (difficulty == Difficulty.EASY && roll < 0.50F)
                     ? AbyssalShipSpecCatalog.ABYSSAL_FORTRESS_TURRET_ID : TURRET_DUAL_II;

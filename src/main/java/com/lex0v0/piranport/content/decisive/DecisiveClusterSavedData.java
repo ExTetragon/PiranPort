@@ -46,8 +46,25 @@ public final class DecisiveClusterSavedData extends SavedData {
             List<UUID> turretUuids,
             byte liveWeakenedMask,
             boolean unweakenedEligible,
-            long lastActivityGameTime
+            long lastActivityGameTime,
+            String bossVariant
     ) {
+        public PersistedDecisiveRun(
+                UUID runId,
+                BlockPos beaconPos,
+                long clusterKey,
+                boolean rematch,
+                UUID bossUuid,
+                List<UUID> participantUuids,
+                List<UUID> escortUuids,
+                List<UUID> turretUuids,
+                byte liveWeakenedMask,
+                boolean unweakenedEligible,
+                long lastActivityGameTime) {
+            this(runId, beaconPos, clusterKey, rematch, bossUuid, participantUuids, escortUuids, turretUuids,
+                    liveWeakenedMask, unweakenedEligible, lastActivityGameTime, "PACHINA");
+        }
+
         public PersistedDecisiveRun {
             beaconPos = beaconPos.immutable();
             participantUuids = participantUuids == null ? List.of() : List.copyOf(participantUuids);
@@ -55,6 +72,7 @@ public final class DecisiveClusterSavedData extends SavedData {
             turretUuids = turretUuids == null ? List.of() : List.copyOf(turretUuids);
             liveWeakenedMask = (byte) (liveWeakenedMask & DecisiveSubNodeType.ALL_WEAKENED_MASK);
             lastActivityGameTime = Math.max(0L, lastActivityGameTime);
+            bossVariant = (bossVariant == null || bossVariant.isBlank()) ? "PACHINA" : bossVariant;
         }
     }
 
@@ -154,6 +172,7 @@ public final class DecisiveClusterSavedData extends SavedData {
             .defaultValue("liveWeakenedMask", (byte) 0)
             .defaultValue("unweakenedEligible", true)
             .defaultValue("lastActivityGameTime", 0L)
+            .defaultValue("bossVariant", "PACHINA")
             .build();
     private static final Codec<RewardChestEntry> REWARD_CHEST_CODEC = RecordCodec.builder(RewardChestEntry.class)
             .codec("chestPositions", SavedDataCodecs.lenientList(SavedDataCodecs.PACKED_POS, "DecisiveRun.rewardChests"))

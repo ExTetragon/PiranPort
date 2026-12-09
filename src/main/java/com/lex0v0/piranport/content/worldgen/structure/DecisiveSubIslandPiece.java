@@ -2,6 +2,7 @@ package com.lex0v0.piranport.content.worldgen.structure;
 
 import com.lex0v0.piranport.content.entity.abyssal.AbyssalFortressTurretEntity;
 import com.lex0v0.piranport.content.entity.abyssal.AbyssalShipSpawner;
+import com.lex0v0.piranport.domain.decisive.DecisiveBossVariant;
 import com.lex0v0.piranport.domain.decisive.DecisiveSubNodeType;
 import com.lex0v0.piranport.registry.ModEntityTypes;
 import com.lex0v0.piranport.registry.ModStructurePieceTypes;
@@ -146,10 +147,23 @@ public final class DecisiveSubIslandPiece extends AbstractAbyssalTemplatePiece {
         if (level.getDifficulty() == Difficulty.PEACEFUL) return;
 
         int seaY = this.templatePosition.getY() + 3;
-        ResourceLocation[] specs = switch (this.nodeType) {
-            case SUB_A_AIRFIELD -> new ResourceLocation[]{SPEC_CVL_PI_IV, SPEC_DD_TAU_IV, SPEC_DD_TAU_IV};
-            case SUB_B_FORTRESS -> new ResourceLocation[]{SPEC_CA_KAPPA_IV, SPEC_DD_TAU_IV, SPEC_DD_TAU_IV};
-            case SUB_C_PORT -> new ResourceLocation[]{SPEC_SS_CHI_IV, SPEC_SS_CHI_IV, SPEC_AO_PSI_II};
+        DecisiveBossVariant variant = DecisiveBossVariant.forCluster(level.getLevel().getSeed(), this.clusterKey);
+        ResourceLocation[] specs = switch (variant) {
+            case PACHINA -> switch (this.nodeType) {
+                case SUB_A_AIRFIELD -> new ResourceLocation[]{SPEC_CVL_PI_IV, modId("cl_eta_iii"), modId("dd_beta_iii")};
+                case SUB_B_FORTRESS -> new ResourceLocation[]{SPEC_CA_KAPPA_IV, modId("dd_beta_iv"), SPEC_DD_TAU_IV};
+                case SUB_C_PORT -> new ResourceLocation[]{SPEC_SS_CHI_IV, modId("dd_delta_iii"), SPEC_AO_PSI_II};
+            };
+            case SHINANO -> switch (this.nodeType) {
+                case SUB_A_AIRFIELD -> new ResourceLocation[]{SPEC_CVL_PI_IV, modId("cl_eta_iv"), SPEC_DD_TAU_IV};
+                case SUB_B_FORTRESS -> new ResourceLocation[]{SPEC_CA_KAPPA_IV, modId("cl_eta_iii"), modId("dd_beta_iii")};
+                case SUB_C_PORT -> new ResourceLocation[]{modId("cl_eta_iii"), SPEC_SS_CHI_IV, SPEC_AO_PSI_II};
+            };
+            case ERIKA -> switch (this.nodeType) {
+                case SUB_A_AIRFIELD -> new ResourceLocation[]{modId("cvl_omicron_iii"), modId("dd_delta_iv"), SPEC_SS_CHI_IV};
+                case SUB_B_FORTRESS -> new ResourceLocation[]{modId("cl_zeta_iii"), modId("dd_delta_iv"), modId("dd_beta_iii")};
+                case SUB_C_PORT -> new ResourceLocation[]{SPEC_SS_CHI_IV, SPEC_SS_CHI_IV, SPEC_AO_PSI_II};
+            };
         };
 
         ChunkPos writeChunk = new ChunkPos(relayMount);
@@ -161,7 +175,7 @@ public final class DecisiveSubIslandPiece extends AbstractAbyssalTemplatePiece {
         int maxWriteZ = ((writeChunk.z + 2) << 4) - 2;
 
         for (int i = 0; i < specs.length; i++) {
-            boolean isSub = specs[i].equals(SPEC_SS_CHI_IV);
+            boolean isSub = specs[i].getPath().startsWith("ss_");
             BlockPos spot = findClearGarrisonSpot(level, centerX, centerZ, seaY, isSub, writeChunk, i, random);
             double sx;
             double sz;

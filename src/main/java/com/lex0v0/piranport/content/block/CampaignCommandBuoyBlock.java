@@ -59,12 +59,12 @@ public final class CampaignCommandBuoyBlock extends AbstractResonanceCoreBlock<C
     @Override
     public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
         CampaignPhase phase = state.getValue(PHASE);
-        int chance = phase.isActive() ? 2 : (phase == CampaignPhase.COOLDOWN ? 7 : 4);
+        int chance = phase.isActive() || phase.isExtraWaveOffered() ? 2 : (phase == CampaignPhase.COOLDOWN ? 7 : 4);
         var particle = switch (phase) {
             case ACTIVE -> ParticleTypes.FLAME;
             case ACTIVE_OMINOUS -> ParticleTypes.WITCH;
+            case EXTRA_WAVE_OFFERED, IDLE -> ParticleTypes.END_ROD;
             case COOLDOWN -> ParticleTypes.ENCHANT;
-            case IDLE -> ParticleTypes.END_ROD;
         };
         spawnAmbientOrbitParticle(level, pos, random, chance, 0.25, 0.35, 0.15, 0.75, 0.015, particle);
     }
@@ -87,11 +87,33 @@ public final class CampaignCommandBuoyBlock extends AbstractResonanceCoreBlock<C
             sp.sendSystemMessage(Component.translatable("message.piranport.campaign.bonus_relay_core_claimed",
                     claim.bonusRelayCores()).withStyle(ChatFormatting.AQUA));
         }
+        if (sl.getBlockEntity(pos) instanceof CampaignCommandBuoyBlockEntity be
+                && be.phase() == CampaignPhase.EXTRA_WAVE_OFFERED) {
+            boolean nightOrAbyssal = com.lex0v0.piranport.content.worldgen.dimension.AbyssalDimensions.isAbyssalWill(sl)
+                    || com.lex0v0.piranport.domain.campaign.SeaEnvironmentMath.isOverworldNight(false, sl.getDayTime());
+            Component pursueLabel = Component.translatable(
+                    nightOrAbyssal ? "message.piranport.campaign.pursue_night_name" : "message.piranport.campaign.pursue_day_name");
+            sp.sendSystemMessage(Component.translatable("message.piranport.campaign.pursue_ready_hint", pursueLabel)
+                    .withStyle(ChatFormatting.GOLD));
+        }
     }
 
     @Override
     protected void handleCoreInteraction(ServerLevel sl, BlockPos pos, CampaignCommandBuoyBlockEntity be, ServerPlayer sp) {
         CampaignPhase phase = be.phase();
+        if (phase == CampaignPhase.EXTRA_WAVE_OFFERED) {
+            CampaignSiteTracker.StartOutcome outcome = CampaignSiteTracker.tryAcceptExtraWave(sl, pos, be, sp);
+            if (outcome == CampaignSiteTracker.StartOutcome.STARTED) {
+                playStartSound(sl, pos, true, 1.1F);
+            } else if (outcome == CampaignSiteTracker.StartOutcome.BLOCKED_TERRAIN) {
+                sp.displayClientMessage(Component.translatable("message.piranport.campaign.spawn_blocked")
+                        .withStyle(ChatFormatting.RED), true);
+            } else if (outcome == CampaignSiteTracker.StartOutcome.PEACEFUL) {
+                sp.displayClientMessage(Component.translatable("message.piranport.campaign.peaceful_blocked")
+                        .withStyle(ChatFormatting.RED), true);
+            }
+            return;
+        }
         if (phase == CampaignPhase.COOLDOWN) {
             long remSec = Math.max(1L, (be.remainingCooldownTicks(sl.getGameTime()) + 19L) / 20L);
             sp.displayClientMessage(Component.translatable("message.piranport.campaign.on_cooldown",
@@ -130,9 +152,11 @@ public final class CampaignCommandBuoyBlock extends AbstractResonanceCoreBlock<C
         long remSec = (be.remainingCooldownTicks(sl.getGameTime()) + 19L) / 20L;
         Component statusLine = be.phase().isActive()
                 ? CampaignSiteTracker.describeActiveProgress(sl, pos)
-                : (be.phase() == CampaignPhase.COOLDOWN
-                        ? Component.translatable("message.piranport.campaign.status_cooldown", formatMmSs(remSec))
-                        : Component.translatable("message.piranport.campaign.status_idle"));
+                : (be.phase() == CampaignPhase.EXTRA_WAVE_OFFERED
+                        ? Component.translatable("message.piranport.campaign.status_pursue_offered")
+                        : (be.phase() == CampaignPhase.COOLDOWN
+                                ? Component.translatable("message.piranport.campaign.status_cooldown", formatMmSs(remSec))
+                                : Component.translatable("message.piranport.campaign.status_idle")));
         Component summary = Component.translatable(
                 "message.piranport.campaign.inspect",
                 title, statusLine, affix,

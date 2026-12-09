@@ -1,6 +1,6 @@
 {
   "id": "piranport:overworld_destroyer_raid",
-  "title_key": "campaign.piranport.destroyer_raid",
+  "title_key": "campaign.piranport.overworld_destroyer_raid",
   "dimension_scope": "OVERWORLD",
   "theme_color": 5032447,
   "ominous_affix": "NIGHT_TORPEDO",
@@ -8,13 +8,14 @@
   "base_tickets_max": 4,
   "first_clear_bonus_tickets": 2,
   "ominous_ticket_multiplier": 2.0,
+  "objective_mode": "ANNIHILATION",
   "waves": [
     {
       "wave_index": 1,
       "formation": "ECHELON",
       "allow_flagship_handover": false,
-      "normal_specs": ["piranport:cl_eta_ii", "piranport:dd_gamma_ii", "piranport:dd_gamma_ii"],
-      "ominous_specs": ["piranport:cl_theta_iii", "piranport:dd_tau_iii", "piranport:dd_tau_iii", "piranport:dd_gamma_ii"],
+      "normal_specs": ["piranport:cl_epsilon_i", "piranport:dd_gamma_ii", "piranport:dd_alpha_i"],
+      "ominous_specs": ["piranport:cl_theta_iii", "piranport:dd_tau_iii", "piranport:dd_gamma_ii", "piranport:dd_alpha_i"],
       "spawn_radius_min": 32,
       "spawn_radius_max": 52
     },
@@ -22,8 +23,8 @@
       "wave_index": 2,
       "formation": "LINE_AHEAD",
       "allow_flagship_handover": true,
-      "normal_specs": ["piranport:cl_theta_iii", "piranport:dd_tau_iii", "piranport:dd_gamma_ii", "piranport:dd_gamma_ii"],
-      "ominous_specs": ["piranport:dd_tau_iv", "piranport:cl_theta_iii", "piranport:dd_tau_iii", "piranport:dd_tau_iii"],
+      "normal_specs": ["piranport:cl_theta_iii", "piranport:dd_tau_iii", "piranport:dd_gamma_ii"],
+      "ominous_specs": ["piranport:cl_zeta_iii", "piranport:dd_tau_iii", "piranport:dd_tau_iii", "piranport:dd_gamma_ii"],
       "spawn_radius_min": 34,
       "spawn_radius_max": 54
     }

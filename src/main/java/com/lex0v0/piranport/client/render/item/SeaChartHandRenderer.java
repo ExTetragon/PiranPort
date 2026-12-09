@@ -48,6 +48,10 @@ public final class SeaChartHandRenderer {
     public static final float ATLAS_ROWS = 4.0F;
 
     public static int atlasColumnForKind(byte kind) {
+        if (kind == SeaChartSyncPayload.KIND_DECISIVE_SHINANO
+                || kind == SeaChartSyncPayload.KIND_DECISIVE_ERIKA) {
+            return SeaChartSyncPayload.KIND_DECISIVE_MAIN_ISLAND;
+        }
         if (kind >= SeaChartSyncPayload.KIND_PORTAL_RUIN && kind <= SeaChartSyncPayload.KIND_HARBOR) {
             return kind;
         }
@@ -225,6 +229,7 @@ public final class SeaChartHandRenderer {
                     if (isModRelic) inMapModZ += 0.00035F;
                     else inMapVanillaZ += 0.00035F;
                     drawFloatingSprite(poseStack, iconVc, pxF, pyF, z, SIZE_RELIC_ICON, 0.0F, colIdx, 1, chartLight);
+                    drawDecisiveVariantPip(poseStack, buffer, m.kind(), pxF, pyF, z + 0.00012F, chartLight);
                 } else {
                     double vx = pxF - MAP_CENTER;
                     double vy = pyF - MAP_CENTER;
@@ -233,6 +238,7 @@ public final class SeaChartHandRenderer {
                     double ex = MAP_CENTER + (vx / Math.max(1.0E-4, maxComp)) * halfLimit;
                     double ey = MAP_CENTER + (vy / Math.max(1.0E-4, maxComp)) * halfLimit;
                     drawFloatingSprite(poseStack, iconVc, ex, ey, offMapZ, SIZE_OFFMAP_PIP, 0.0F, colIdx, 2, chartLight);
+                    drawDecisiveVariantPip(poseStack, buffer, m.kind(), ex, ey, offMapZ + 0.00012F, chartLight);
                     offMapZ += 0.00025F;
                 }
             }
@@ -241,6 +247,31 @@ public final class SeaChartHandRenderer {
         // 2c. 最顶层玩家高清方向指针（白底深边，360° 浮点平滑旋转，无碍眼蓝环）
         float arrowRotDeg = headingUp ? 0.0F : (180.0F - yawDeg);
         drawFloatingSprite(poseStack, iconVc, MAP_CENTER, MAP_CENTER, 0.0140F, SIZE_PLAYER_ARROW, arrowRotDeg, 0, 0, chartLight);
+    }
+
+    private static void drawDecisiveVariantPip(PoseStack poseStack, MultiBufferSource buffer, byte kind,
+                                               double pxF, double pyF, float z, int light) {
+        var variant = com.lex0v0.piranport.domain.decisive.DecisiveBossVariant.byChartKind(kind);
+        if (variant == null || variant == com.lex0v0.piranport.domain.decisive.DecisiveBossVariant.PACHINA) {
+            return;
+        }
+        int argb = variant.iconTintArgb();
+        int r = (argb >> 16) & 0xFF;
+        int g = (argb >> 8) & 0xFF;
+        int b = argb & 0xFF;
+        float qx = (float) (pxF / TEX_SIZE);
+        float qy = (float) (1.0 - (pyF / TEX_SIZE));
+        float half = 0.011F;
+        VertexConsumer pipVc = buffer.getBuffer(RenderType.text(com.lex0v0.piranport.client.render.RenderPrimitives.WHITE_TEX));
+        poseStack.pushPose();
+        poseStack.translate(qx, qy, z);
+        poseStack.mulPose(Axis.ZP.rotationDegrees(45.0F));
+        Matrix4f m = poseStack.last().pose();
+        pipVc.addVertex(m, -half, -half, 0.0F).setColor(r, g, b, 255).setUv(0.0F, 1.0F).setLight(light);
+        pipVc.addVertex(m, half, -half, 0.0F).setColor(r, g, b, 255).setUv(1.0F, 1.0F).setLight(light);
+        pipVc.addVertex(m, half, half, 0.0F).setColor(r, g, b, 255).setUv(1.0F, 0.0F).setLight(light);
+        pipVc.addVertex(m, -half, half, 0.0F).setColor(r, g, b, 255).setUv(0.0F, 0.0F).setLight(light);
+        poseStack.popPose();
     }
 
     private static void drawFloatingSprite(PoseStack poseStack, VertexConsumer vc,

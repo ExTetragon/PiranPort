@@ -43,22 +43,71 @@ public final class AbyssalDimensionPatrolSpawner {
     private static final double NEARBY_COUNT_RADIUS = 128.0;
     private static final int CANDIDATE_ATTEMPTS = 6;
 
-    private static final ResourceLocation DD_GAMMA_II = id("dd_gamma_ii");
-    private static final ResourceLocation DD_TAU_III = id("dd_tau_iii");
-    private static final ResourceLocation DD_TAU_IV = id("dd_tau_iv");
-    private static final ResourceLocation CL_ETA_II = id("cl_eta_ii");
-    private static final ResourceLocation CL_THETA_III = id("cl_theta_iii");
-    private static final ResourceLocation CA_IOTA_II = id("ca_iota_ii");
-    private static final ResourceLocation CA_KAPPA_III = id("ca_kappa_iii");
-    private static final ResourceLocation CA_KAPPA_IV = id("ca_kappa_iv");
-    private static final ResourceLocation BC_LAMBDA_II = id("bc_lambda_ii");
-    private static final ResourceLocation BC_MU_III = id("bc_mu_iii");
-    private static final ResourceLocation BB_XI_III = id("bb_xi_iii");
-    private static final ResourceLocation BB_XI_IV = id("bb_xi_iv");
-    private static final ResourceLocation CV_SIGMA_III = id("cv_sigma_iii");
-    private static final ResourceLocation SS_PHI_II = id("ss_phi_ii");
-    private static final ResourceLocation SS_CHI_III = id("ss_chi_iii");
-    private static final ResourceLocation SS_CHI_IV = id("ss_chi_iv");
+    public record WeightedEntry(ResourceLocation id, double weight) {}
+
+    public static final List<WeightedEntry> DARKTIDE_FLEET_POOL = List.of(
+            new WeightedEntry(AbyssalFleetCatalog.PATROL_VANGUARD_MINI_ID, 0.50),
+            new WeightedEntry(AbyssalFleetCatalog.PATROL_AA_SCREEN_MINI_ID, 0.30),
+            new WeightedEntry(AbyssalFleetCatalog.PATROL_FJORD_ASW_MINI_ID, 0.20));
+    public static final List<WeightedEntry> FJORD_FLEET_POOL = List.of(
+            new WeightedEntry(AbyssalFleetCatalog.PATROL_FJORD_ASW_MINI_ID, 0.55),
+            new WeightedEntry(AbyssalFleetCatalog.PATROL_WOLFPACK_MINI_ID, 0.35),
+            new WeightedEntry(AbyssalFleetCatalog.PATROL_VANGUARD_MINI_ID, 0.10));
+    public static final List<WeightedEntry> CRIMSON_FLEET_POOL = List.of(
+            new WeightedEntry(AbyssalFleetCatalog.PATROL_MISSILE_PICKET_MINI_ID, 0.45),
+            new WeightedEntry(AbyssalFleetCatalog.PATROL_VANGUARD_MINI_ID, 0.35),
+            new WeightedEntry(AbyssalFleetCatalog.PATROL_AA_SCREEN_MINI_ID, 0.20));
+
+    public static final List<WeightedEntry> DARKTIDE_SPEC_POOL = List.of(
+            new WeightedEntry(id("dd_tau_iii"), 0.12),
+            new WeightedEntry(id("dd_delta_iii"), 0.08),
+            new WeightedEntry(id("dd_beta_iii"), 0.08),
+            new WeightedEntry(id("cl_theta_iii"), 0.10),
+            new WeightedEntry(id("cl_eta_iii"), 0.08),
+            new WeightedEntry(id("cl_zeta_iii"), 0.06),
+            new WeightedEntry(id("ca_kappa_iii"), 0.08),
+            new WeightedEntry(id("bc_mu_iii"), 0.06),
+            new WeightedEntry(id("bb_xi_iii"), 0.06),
+            new WeightedEntry(id("cvl_pi_iii"), 0.06),
+            new WeightedEntry(id("ss_chi_iii"), 0.06),
+            new WeightedEntry(id("dd_gamma_ii"), 0.04),
+            new WeightedEntry(id("cl_eta_ii"), 0.04),
+            new WeightedEntry(id("ca_iota_ii"), 0.04),
+            new WeightedEntry(id("ca_kappa_iv"), 0.02),
+            new WeightedEntry(id("dd_tau_iv"), 0.02));
+
+    public static final List<WeightedEntry> FJORD_SPEC_POOL = List.of(
+            new WeightedEntry(id("ss_chi_iii"), 0.22),
+            new WeightedEntry(id("ss_chi_iv"), 0.10),
+            new WeightedEntry(id("ss_phi_ii"), 0.08),
+            new WeightedEntry(id("dd_delta_iii"), 0.16),
+            new WeightedEntry(id("dd_delta_iv"), 0.06),
+            new WeightedEntry(id("dd_tau_iii"), 0.08),
+            new WeightedEntry(id("cl_theta_iii"), 0.08),
+            new WeightedEntry(id("cl_zeta_iii"), 0.08),
+            new WeightedEntry(id("cvl_omicron_iii"), 0.08),
+            new WeightedEntry(id("dd_gamma_ii"), 0.06));
+
+    public static final List<WeightedEntry> CRIMSON_SPEC_POOL = List.of(
+            new WeightedEntry(id("dd_tau_iv"), 0.06),
+            new WeightedEntry(id("dd_beta_iv"), 0.07),
+            new WeightedEntry(id("dd_delta_iv"), 0.04),
+            new WeightedEntry(id("cl_eta_iv"), 0.06),
+            new WeightedEntry(id("ca_kappa_iv"), 0.05),
+            new WeightedEntry(id("bb_xi_iv"), 0.04),
+            new WeightedEntry(id("cv_sigma_iv"), 0.04),
+            new WeightedEntry(id("cvl_pi_iv"), 0.04),
+            new WeightedEntry(id("ss_chi_iv"), 0.05),
+            new WeightedEntry(id("dd_beta_iii"), 0.08),
+            new WeightedEntry(id("cl_eta_iii"), 0.07),
+            new WeightedEntry(id("cl_zeta_iii"), 0.06),
+            new WeightedEntry(id("ca_kappa_iii"), 0.07),
+            new WeightedEntry(id("bc_mu_iii"), 0.06),
+            new WeightedEntry(id("bb_xi_iii"), 0.06),
+            new WeightedEntry(id("cv_sigma_iii"), 0.05),
+            new WeightedEntry(id("cvl_pi_iii"), 0.05),
+            new WeightedEntry(id("ca_kappa_elite"), 0.025),
+            new WeightedEntry(id("ss_chi_elite"), 0.025));
 
     private AbyssalDimensionPatrolSpawner() {}
 
@@ -247,67 +296,35 @@ public final class AbyssalDimensionPatrolSpawner {
 
     public static ResourceLocation pickPatrolFleet(Holder<Biome> biome, RandomSource random) {
         if (biome != null && biome.is(AbyssalDimensions.SHROUDED_FJORD)) {
-            return random.nextFloat() < 0.65F
-                    ? AbyssalFleetCatalog.PATROL_FJORD_ASW_MINI_ID
-                    : AbyssalFleetCatalog.PATROL_VANGUARD_MINI_ID;
+            return pickWeighted(FJORD_FLEET_POOL, random.nextDouble());
         }
-        return random.nextFloat() < 0.25F
-                ? AbyssalFleetCatalog.PATROL_FJORD_ASW_MINI_ID
-                : AbyssalFleetCatalog.PATROL_VANGUARD_MINI_ID;
+        if (biome != null && biome.is(AbyssalDimensions.CRIMSON_TIDE_SEA)) {
+            return pickWeighted(CRIMSON_FLEET_POOL, random.nextDouble());
+        }
+        return pickWeighted(DARKTIDE_FLEET_POOL, random.nextDouble());
     }
 
-    // 按深海 3 核心群系分配单舰巡逻型号：整体 TIER_3 为主，迷雾峡湾侧重潜艇与反潜驱逐，赤潮领海偶现首批 4 份 TIER_4 改型。
+    // 按深海 3 核心群系分配单舰巡逻型号（各池权重精确和为 1.000，迷雾峡湾禁重航母，赤潮领海接入 12 特化/旗舰）。
     public static ResourceLocation pickPatrolSpec(Holder<Biome> biome, RandomSource random) {
-        float roll = random.nextFloat();
         if (biome != null && biome.is(AbyssalDimensions.CRIMSON_TIDE_SEA)) {
-            if (roll < 0.22F) {
-                return switch (random.nextInt(4)) {
-                    case 0 -> DD_TAU_IV;
-                    case 1 -> CA_KAPPA_IV;
-                    case 2 -> BB_XI_IV;
-                    default -> SS_CHI_IV;
-                };
-            }
-            if (roll < 0.90F) {
-                return switch (random.nextInt(6)) {
-                    case 0 -> CA_KAPPA_III;
-                    case 1 -> BC_MU_III;
-                    case 2 -> BB_XI_III;
-                    case 3 -> DD_TAU_III;
-                    case 4 -> SS_CHI_III;
-                    default -> CV_SIGMA_III;
-                };
-            }
-            return random.nextBoolean() ? CA_IOTA_II : BC_LAMBDA_II;
+            return pickWeighted(CRIMSON_SPEC_POOL, random.nextDouble());
         }
-
         if (biome != null && biome.is(AbyssalDimensions.SHROUDED_FJORD)) {
-            if (roll < 0.34F) return SS_CHI_III;
-            if (roll < 0.58F) return DD_TAU_III;
-            if (roll < 0.72F) return CL_THETA_III;
-            if (roll < 0.80F) return CA_KAPPA_III;
-            if (roll < 0.92F) return SS_PHI_II;
-            return DD_GAMMA_II;
+            return pickWeighted(FJORD_SPEC_POOL, random.nextDouble());
         }
+        return pickWeighted(DARKTIDE_SPEC_POOL, random.nextDouble());
+    }
 
-        // 默认暗潮深洋（darktide_ocean）：约 72% TIER_3 + 28% TIER_2。
-        if (roll < 0.72F) {
-            return switch (random.nextInt(6)) {
-                case 0 -> DD_TAU_III;
-                case 1 -> CL_THETA_III;
-                case 2 -> CA_KAPPA_III;
-                case 3 -> BC_MU_III;
-                case 4 -> BB_XI_III;
-                default -> SS_CHI_III;
-            };
+    public static ResourceLocation pickWeighted(List<WeightedEntry> entries, double unitRoll) {
+        double r = Double.isNaN(unitRoll) ? 0.0 : Math.clamp(unitRoll, 0.0, 0.999999);
+        double acc = 0.0;
+        for (WeightedEntry entry : entries) {
+            acc += entry.weight();
+            if (r < acc) {
+                return entry.id();
+            }
         }
-        return switch (random.nextInt(5)) {
-            case 0 -> DD_GAMMA_II;
-            case 1 -> CL_ETA_II;
-            case 2 -> CA_IOTA_II;
-            case 3 -> BC_LAMBDA_II;
-            default -> SS_PHI_II;
-        };
+        return entries.getLast().id();
     }
 
     private static boolean isFarEnoughFromAllPlayers(List<ServerPlayer> players, BlockPos pos) {

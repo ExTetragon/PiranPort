@@ -92,9 +92,9 @@ public abstract class AbstractAbyssalGunshipEntity extends AbstractAbyssalShipEn
             return;
         }
         if (!(level() instanceof ServerLevel sl)) return;
-        if (!isAlive() || isNoAi()) {
+        if (!isAlive() || isNoAi() || isCampaignDisengaging()) {
             resetCombatCycle();
-            clearSurfaceDrive();
+            if (!isCampaignDisengaging()) clearSurfaceDrive();
             return;
         }
         syncSpecIfCatalogChanged();

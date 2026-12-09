@@ -4,7 +4,11 @@ import com.lex0v0.piranport.Config;
 import com.lex0v0.piranport.content.entity.combat.NavalCombatDamage;
 import com.lex0v0.piranport.content.blockentity.CampaignCommandBuoyBlockEntity;
 import com.lex0v0.piranport.content.campaign.CampaignSiteTracker;
+import com.lex0v0.piranport.domain.campaign.CampaignOminousAffix;
 import com.lex0v0.piranport.domain.campaign.CampaignRewardMath;
+import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.world.damagesource.DamageSource;
+import org.joml.Vector3f;
 import com.lex0v0.piranport.content.worldgen.structure.AbyssalSpawnGuard;
 import com.lex0v0.piranport.domain.abyssal.AbyssalFormationRole;
 import com.lex0v0.piranport.domain.abyssal.AbyssalFormationType;
@@ -17,6 +21,9 @@ import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpecCatalog;
 import com.lex0v0.piranport.domain.abyssal.AbyssalSquadState;
 import com.lex0v0.piranport.domain.combat.UnderwaterStealthPolicy;
 import com.lex0v0.piranport.registry.ModDamageTypes;
+import com.lex0v0.piranport.content.campaign.SeaEnvironmentModifier;
+import com.lex0v0.piranport.domain.abyssal.AbyssalTargetPriorityMath;
+import com.lex0v0.piranport.domain.campaign.CampaignOminousAffix;
 import com.lex0v0.piranport.rigging.RiggingTransformRules;
 import com.lex0v0.piranport.util.ModLog;
 import java.util.HashSet;
@@ -82,6 +89,15 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
     protected @Nullable ResourceKey<Level> homeDimension;
     private @Nullable BlockPos campaignBuoyPos;
     private @Nullable UUID campaignRunId;
+    private @Nullable CampaignOminousAffix campaignAffix;
+    private boolean convoyTargetAo;
+    private int campaignDisengageTicks;
+    private long lastWeaponFireTick = -1000L;
+    private int bigGunsCycleCooldown = 160;
+    private int bigGunsChargeTicks;
+    private int bigGunsFocusShotsRemaining;
+    private int missileScreenCycleTicks = 480;
+    private int missileScreenVulnTicks;
     private int campaignOrphanCheckCooldown;
     private @Nullable BlockPos decisiveBeaconPos;
     private @Nullable UUID decisiveRunId;
@@ -90,6 +106,7 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
     private final Set<ServerPlayer> trackingPlayers = new HashSet<>();
     private AbyssalFriendlyFireMode runtimeFriendlyFireMode = AbyssalFriendlyFireMode.INHERIT;
     private float runtimeFriendlyFireMultiplier = AbyssalFriendlyFireSpec.INHERIT_MULTIPLIER;
+    private final NavalWaterNavigationSupport.AvoidanceState navAvoidanceState = new NavalWaterNavigationSupport.AvoidanceState();
     private int taggedTargetScanCooldown;
     private @Nullable UUID squadId;
     private transient @Nullable AbyssalFleetSquad registeredSquad;
@@ -178,6 +195,10 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
 
     public boolean hasActiveBossBar() {
         return bossEvent != null;
+    }
+
+    public NavalWaterNavigationSupport.AvoidanceState navAvoidanceState() {
+        return navAvoidanceState;
     }
 
     public AbyssalFriendlyFireSpec runtimeFriendlyFireOverride() {
@@ -343,8 +364,15 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
     }
 
     public void bindCampaignSite(BlockPos buoyPos, UUID runId) {
+        bindCampaignSite(buoyPos, runId, null, false);
+    }
+
+    public void bindCampaignSite(BlockPos buoyPos, UUID runId,
+                                 @Nullable CampaignOminousAffix ominousAffix, boolean convoyTargetAo) {
         this.campaignBuoyPos = buoyPos == null ? null : buoyPos.immutable();
         this.campaignRunId = runId;
+        this.campaignAffix = (buoyPos != null && runId != null) ? ominousAffix : null;
+        this.convoyTargetAo = (buoyPos != null && runId != null) && convoyTargetAo;
     }
 
     public boolean isCampaignEnemy() {
@@ -357,6 +385,93 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
 
     public @Nullable UUID campaignRunId() {
         return campaignRunId;
+    }
+
+    public @Nullable CampaignOminousAffix activeOminousAffix() {
+        return isCampaignEnemy() ? campaignAffix : null;
+    }
+
+    public boolean isConvoyTargetAo() {
+        return isCampaignEnemy() && convoyTargetAo;
+    }
+
+    public boolean isCampaignDisengaging() {
+        return campaignDisengageTicks > 0;
+    }
+
+    public void beginCampaignDisengage(int ticks) {
+        this.campaignDisengageTicks = Math.max(this.campaignDisengageTicks, Math.max(20, ticks));
+        this.setTarget(null);
+    }
+
+    public void markWeaponFired(long gameTime) {
+        this.lastWeaponFireTick = gameTime;
+    }
+
+    public boolean isNightTorpedoConcealedFrom(Vec3 observerPos, long nowGameTime) {
+        if (activeOminousAffix() != CampaignOminousAffix.NIGHT_TORPEDO) {
+            return false;
+        }
+        AbyssalShipSpec spec = activeSpec();
+        boolean eligibleHull = spec.hullClass() == AbyssalHullClass.DESTROYER
+                || spec.id().startsWith("cl_zeta");
+        if (!eligibleHull || nowGameTime - lastWeaponFireTick <= 100L) {
+            return false;
+        }
+        return position().distanceToSqr(observerPos) > 36.0 * 36.0;
+    }
+
+    public boolean isBigGunsChargeActive() {
+        return bigGunsChargeTicks > 0;
+    }
+
+    public float consumeBigGunsDispersionMultiplier() {
+        if (bigGunsFocusShotsRemaining > 0) {
+            bigGunsFocusShotsRemaining--;
+            return 0.75F;
+        }
+        return 1.0F;
+    }
+
+    public void notifyFlagshipAntiShipMissileFired() {
+        if (activeOminousAffix() == CampaignOminousAffix.MISSILE_SCREEN
+                && isFlagship()
+                && missileScreenVulnTicks <= 0
+                && missileScreenCycleTicks <= 80) {
+            triggerMissileScreenVulnWindow();
+        }
+    }
+
+    private void triggerMissileScreenVulnWindow() {
+        this.missileScreenVulnTicks = 80;
+        this.missileScreenCycleTicks = 480;
+        if (level() instanceof ServerLevel sl) {
+            sl.sendParticles(ParticleTypes.CLOUD, getX(), getY() + 1.6, getZ(), 18, 0.7, 0.4, 0.7, 0.04);
+            sl.playSound(null, getX(), getY(), getZ(),
+                    com.lex0v0.piranport.registry.ModSounds.MAWS_ALERT.get(),
+                    net.minecraft.sounds.SoundSource.HOSTILE, 0.9F, 1.15F);
+        }
+    }
+
+    @Override
+    public boolean hurt(DamageSource source, float amount) {
+        float effective = amount;
+        if (!level().isClientSide && effective > 0.0F && level() instanceof ServerLevel sl) {
+            CampaignOminousAffix affix = activeOminousAffix();
+            if (affix == CampaignOminousAffix.ABYSSAL_OFFENSIVE && !isFlagship()) {
+                AbyssalFleetSquad squad = activeSquad(sl);
+                if (squad != null && squad.state() == AbyssalSquadState.ACTIVE && squad.activeFlagshipUuid() != null) {
+                    var flag = sl.getEntity(squad.activeFlagshipUuid());
+                    if (flag instanceof AbstractAbyssalShipEntity fs && fs.isAlive()
+                            && fs.distanceToSqr(this) <= 32.0 * 32.0) {
+                        effective *= 0.88F;
+                    }
+                }
+            } else if (affix == CampaignOminousAffix.MISSILE_SCREEN && isFlagship() && missileScreenVulnTicks > 0) {
+                effective *= 1.15F;
+            }
+        }
+        return super.hurt(source, effective);
     }
 
     public void bindDecisiveRun(@Nullable BlockPos beaconPos, @Nullable UUID runId) {
@@ -571,6 +686,23 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
                 }
             }
         }
+        if (campaignDisengageTicks > 0 && !level().isClientSide) {
+            campaignDisengageTicks--;
+            if (campaignDisengageTicks <= 0) {
+                discard();
+                return;
+            }
+            if (campaignBuoyPos != null) {
+                double dx = getX() - (campaignBuoyPos.getX() + 0.5);
+                double dz = getZ() - (campaignBuoyPos.getZ() + 0.5);
+                double len = Math.max(0.5, Math.hypot(dx, dz));
+                double spd = activeSpec().cruiseSpeed() * 1.15;
+                setSurfaceDrive((dx / len) * spd, (dz / len) * spd);
+            }
+        }
+        if (isAlive() && level() instanceof ServerLevel sl) {
+            tickCampaignAffixRuntime(sl);
+        }
         if (isDecisiveEnemy() && level() instanceof ServerLevel sl && ++decisiveOrphanCheckCooldown >= 20) {
             decisiveOrphanCheckCooldown = 0;
             if (!com.lex0v0.piranport.content.decisive.DecisiveBattleTracker.isRunActive(sl, decisiveBeaconPos, decisiveRunId)) {
@@ -695,15 +827,15 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
             @Nullable Vec3 customOrigin, boolean requireWater, boolean hasSonar) {
         LivingEntity best = findNearestPlayerTarget(
                 sl, sightRange, requireLos, requireClearBlockLine, customOrigin, requireWater, hasSonar);
-        double bestDistSqr = best != null ? distanceToSqr(best) : sightRange * sightRange;
+        double bestWeightedDist = best != null ? weightedTargetDistance(best) : Double.MAX_VALUE;
 
         LivingEntity retaliate = getLastHurtByMob();
         if (retaliate != null && tickCount - getLastHurtByMobTimestamp() <= 240
                 && isValidCombatTarget(sl, retaliate, sightRange, requireLos, requireClearBlockLine, customOrigin, requireWater, hasSonar)) {
-            double rDistSqr = distanceToSqr(retaliate);
-            if (best == null || rDistSqr <= bestDistSqr || tickCount - getLastHurtByMobTimestamp() <= 80) {
+            double rWeighted = weightedTargetDistance(retaliate);
+            if (best == null || rWeighted <= bestWeightedDist || tickCount - getLastHurtByMobTimestamp() <= 80) {
                 best = retaliate;
-                bestDistSqr = rDistSqr;
+                bestWeightedDist = rWeighted;
             }
         }
 
@@ -719,17 +851,96 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
                 List<LivingEntity> tagged = sl.getEntitiesOfClass(LivingEntity.class, box,
                         e -> e.getType().is(ModDamageTypes.ABYSSAL_HOSTILE_TARGETS));
                 for (LivingEntity cand : tagged) {
-                    double d2 = distanceToSqr(cand);
-                    if (d2 >= bestDistSqr) continue;
                     if (!isValidCombatTarget(sl, cand, sightRange, requireLos, requireClearBlockLine, customOrigin, requireWater, hasSonar)) {
                         continue;
                     }
-                    bestDistSqr = d2;
-                    best = cand;
+                    double wDist = weightedTargetDistance(cand);
+                    if (wDist < bestWeightedDist) {
+                        bestWeightedDist = wDist;
+                        best = cand;
+                    }
                 }
             }
         }
         return best;
+    }
+
+    private double weightedTargetDistance(LivingEntity cand) {
+        double dist = Math.sqrt(distanceToSqr(cand));
+        if (!(cand instanceof ServerPlayer sp)) {
+            return dist;
+        }
+        var size = com.lex0v0.piranport.rigging.PlayerRiggingRules.activeTransformedShipSize(sp);
+        var type = com.lex0v0.piranport.rigging.PlayerRiggingRules.activeTransformedShipType(sp);
+        boolean submerged = sp.isUnderWater() || RiggingTransformRules.isSubmarineStealthed(sp);
+        Vec3 look = sp.getLookAngle();
+        Vec3 toSelf = position().subtract(sp.position());
+        double horizLookLen = Math.hypot(look.x, look.z);
+        double horizToSelfLen = Math.hypot(toSelf.x, toSelf.z);
+        boolean flankOrRear = horizLookLen > 1.0E-4 && horizToSelfLen > 1.0E-4
+                && ((look.x / horizLookLen) * (toSelf.x / horizToSelfLen)
+                + (look.z / horizLookLen) * (toSelf.z / horizToSelfLen)) < 0.25;
+        double weight = AbyssalTargetPriorityMath.targetPriorityWeight(activeSpec(), size, type, submerged, flankOrRear);
+        return dist / Math.max(0.25, weight);
+    }
+
+    private static final DustParticleOptions OFFENSIVE_AURA_DUST =
+            new DustParticleOptions(new Vector3f(0.65F, 0.08F, 0.12F), 1.35F);
+
+    private void tickCampaignAffixRuntime(ServerLevel sl) {
+        CampaignOminousAffix affix = activeOminousAffix();
+        if (affix == null || isCampaignDisengaging()) {
+            bigGunsChargeTicks = 0;
+            missileScreenVulnTicks = 0;
+            return;
+        }
+        if (affix == CampaignOminousAffix.BIG_GUNS && isFlagship()) {
+            if (bigGunsChargeTicks > 0) {
+                bigGunsChargeTicks--;
+                setChargingSalvo(true);
+                if (bigGunsChargeTicks % 4 == 0) {
+                    sl.sendParticles(ParticleTypes.FLAME, getX(), getY() + 1.85, getZ(), 8, 0.6, 0.25, 0.6, 0.03);
+                }
+                if (bigGunsChargeTicks == 0) {
+                    setChargingSalvo(false);
+                    var main = activeSpec().weapons().mainBattery();
+                    bigGunsFocusShotsRemaining = Math.max(1, main != null ? main.volleySize() : 1);
+                    bigGunsCycleCooldown = 360;
+                }
+            } else if (getTarget() != null) {
+                if (bigGunsCycleCooldown > 0) {
+                    bigGunsCycleCooldown--;
+                } else {
+                    bigGunsChargeTicks = 30;
+                    setChargingSalvo(true);
+                    sl.playSound(null, getX(), getY(), getZ(),
+                            com.lex0v0.piranport.registry.ModSounds.GUN_FIRE_HEAVY.get(),
+                            net.minecraft.sounds.SoundSource.HOSTILE, 1.15F, 0.58F);
+                }
+            }
+        } else if (affix == CampaignOminousAffix.ABYSSAL_OFFENSIVE && isFlagship()) {
+            if (tickCount % 8 == 0) {
+                for (int i = 0; i < 6; i++) {
+                    double angle = (Math.PI * 2.0 * i) / 6.0 + tickCount * 0.08;
+                    sl.sendParticles(OFFENSIVE_AURA_DUST,
+                            getX() + Math.cos(angle) * 1.4, getY() + 0.35, getZ() + Math.sin(angle) * 1.4,
+                            1, 0.05, 0.05, 0.05, 0.0);
+                }
+            }
+        } else if (affix == CampaignOminousAffix.MISSILE_SCREEN && isFlagship()) {
+            if (missileScreenVulnTicks > 0) {
+                missileScreenVulnTicks--;
+                if (missileScreenVulnTicks % 4 == 0) {
+                    sl.sendParticles(ParticleTypes.CLOUD, getX(), getY() + 1.5, getZ(), 4, 0.5, 0.25, 0.5, 0.02);
+                }
+            } else if (getTarget() != null) {
+                if (missileScreenCycleTicks > 0) {
+                    missileScreenCycleTicks--;
+                } else {
+                    triggerMissileScreenVulnWindow();
+                }
+            }
+        }
     }
 
     // 计算对水下隐匿潜艇的有效发现距离：无声呐为 0.3×视距，有声呐则严格按 asw_suite.sonar_range 封顶于视距（不再被更长视距覆盖）。
@@ -777,10 +988,12 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
         if (cand.getType().is(ModDamageTypes.ABYSSAL_ENTITIES)) return false;
         if (cand instanceof NavalTargetDummyEntity || cand instanceof AerialTargetDummyEntity) return false;
         if (cand instanceof Player p && (p.isCreative() || p.isSpectator())) return false;
+        double envMult = isCampaignEnemy() ? SeaEnvironmentModifier.abyssalSurfaceDetectionMultiplier(sl, activeSpec()) : 1.0;
+        double effectiveRange = maxRange * envMult;
         double d2 = distanceToSqr(cand);
-        if (d2 > maxRange * maxRange) return false;
+        if (d2 > effectiveRange * effectiveRange) return false;
         if (enforceStealthRange && cand instanceof ServerPlayer sp && RiggingTransformRules.isSubmarineStealthed(sp)) {
-            double stealthMax = effectiveStealthDetectionRange(maxRange, hasSonar);
+            double stealthMax = effectiveStealthDetectionRange(effectiveRange, hasSonar);
             if (d2 > stealthMax * stealthMax) return false;
         }
         if (requireWater) {
@@ -802,15 +1015,18 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
     protected @Nullable Player findNearestPlayerTarget(
             ServerLevel sl, double sightRange, boolean requireLos, boolean requireClearBlockLine,
             @Nullable Vec3 customOrigin, boolean requireWater, boolean hasSonar) {
+        double envMult = isCampaignEnemy() ? SeaEnvironmentModifier.abyssalSurfaceDetectionMultiplier(sl, activeSpec()) : 1.0;
+        double effectiveSight = sightRange * envMult;
+        double maxDistSqr = effectiveSight * effectiveSight;
         Player nearest = null;
-        double bestDistSqr = sightRange * sightRange;
+        double bestWeightedDist = Double.MAX_VALUE;
         Vec3 origin = customOrigin != null ? customOrigin : getEyePosition();
         for (ServerPlayer cand : sl.players()) {
             if (!cand.isAlive() || cand.isCreative() || cand.isSpectator()) continue;
             double d2 = distanceToSqr(cand);
-            if (d2 >= bestDistSqr) continue;
+            if (d2 > maxDistSqr) continue;
             if (RiggingTransformRules.isSubmarineStealthed(cand)) {
-                double stealthMax = effectiveStealthDetectionRange(sightRange, hasSonar);
+                double stealthMax = effectiveStealthDetectionRange(effectiveSight, hasSonar);
                 if (d2 > stealthMax * stealthMax) continue;
             }
             if (requireWater) {
@@ -825,8 +1041,11 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
             } else if (requireWater) {
                 if (!isLoadedSegment(origin, cand.getEyePosition())) continue;
             }
-            bestDistSqr = d2;
-            nearest = cand;
+            double wDist = weightedTargetDistance(cand);
+            if (wDist < bestWeightedDist) {
+                bestWeightedDist = wDist;
+                nearest = cand;
+            }
         }
         return nearest;
     }
@@ -897,6 +1116,15 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
             campaignTag.putInt("BuoyY", campaignBuoyPos.getY());
             campaignTag.putInt("BuoyZ", campaignBuoyPos.getZ());
             campaignTag.putUUID("RunId", campaignRunId);
+            if (campaignAffix != null) {
+                campaignTag.putString("Affix", campaignAffix.name());
+            }
+            if (convoyTargetAo) {
+                campaignTag.putBoolean("ConvoyAO", true);
+            }
+            if (campaignDisengageTicks > 0) {
+                campaignTag.putInt("DisengageTicks", campaignDisengageTicks);
+            }
             tag.put("PiranPortCampaignSite", campaignTag);
         }
         if (decisiveBeaconPos != null && decisiveRunId != null) {
@@ -971,13 +1199,30 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
                         campaignTag.getInt("BuoyY"),
                         campaignTag.getInt("BuoyZ"));
                 campaignRunId = campaignTag.getUUID("RunId");
+                if (campaignTag.contains("Affix")) {
+                    try {
+                        campaignAffix = CampaignOminousAffix.parse(campaignTag.getString("Affix"));
+                    } catch (IllegalArgumentException ignored) {
+                        campaignAffix = null;
+                    }
+                } else {
+                    campaignAffix = null;
+                }
+                convoyTargetAo = campaignTag.getBoolean("ConvoyAO");
+                campaignDisengageTicks = Math.max(0, campaignTag.getInt("DisengageTicks"));
             } else {
                 campaignBuoyPos = null;
                 campaignRunId = null;
+                campaignAffix = null;
+                convoyTargetAo = false;
+                campaignDisengageTicks = 0;
             }
         } else {
             campaignBuoyPos = null;
             campaignRunId = null;
+            campaignAffix = null;
+            convoyTargetAo = false;
+            campaignDisengageTicks = 0;
         }
         if (tag.contains("PiranPortDecisiveSite", CompoundTag.TAG_COMPOUND)) {
             CompoundTag decTag = tag.getCompound("PiranPortDecisiveSite");

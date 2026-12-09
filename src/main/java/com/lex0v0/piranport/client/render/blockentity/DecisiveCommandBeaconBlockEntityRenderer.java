@@ -63,9 +63,11 @@ public final class DecisiveCommandBeaconBlockEntityRenderer implements BlockEnti
         }
 
         int beamHeight = st.isActive() ? ACTIVE_BEAM_HEIGHT : IDLE_BEAM_HEIGHT;
+        var variant = be.clientDisplayVariant();
         int beamColor = switch (st) {
-            case IDLE -> 0xFFB068FF;
-            case ACTIVE -> 0xFFFF2A55;
+            case IDLE -> variant == com.lex0v0.piranport.domain.decisive.DecisiveBossVariant.PACHINA
+                    ? 0xFFB068FF : variant.beamColorArgb();
+            case ACTIVE -> variant.beamColorArgb();
             case ACTIVE_REMATCH -> RenderPrimitives.pulseRgb(timeTicks, 0xD8, 0x4E, 0xFF, 0xFF, 0xD0, 0x48);
             case CONQUERED -> victoryHighlight ? 0xFFFFD84A : 0xFF42E6B5;
         };
@@ -78,7 +80,9 @@ public final class DecisiveCommandBeaconBlockEntityRenderer implements BlockEnti
         if (camPos.distanceToSqr(pos.getX() + 0.5, pos.getY() + 2.05, pos.getZ() + 0.5) > LABEL_MAX_DISTANCE_SQR) {
             return;
         }
-        Component line1 = Component.translatable("label.piranport.decisive_beacon.title");
+        Component line1 = Component.translatable("label.piranport.decisive_beacon.title")
+                .append(Component.literal(" · "))
+                .append(Component.translatable(variant.titleKey()));
         Component line2 = switch (st) {
             case IDLE -> Component.translatable("label.piranport.decisive_beacon.idle");
             case ACTIVE -> Component.translatable("label.piranport.decisive_beacon.active");

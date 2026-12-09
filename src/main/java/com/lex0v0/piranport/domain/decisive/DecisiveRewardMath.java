@@ -18,8 +18,17 @@ public final class DecisiveRewardMath {
     public static final double COILGUN_CHANCE_UNWEAKENED = 0.25;
     public static final ResourceLocation MISSOURI_ID = ResourceLocation.fromNamespaceAndPath("piranport", "missouri");
     public static final ResourceLocation TAIHOU_ID = ResourceLocation.fromNamespaceAndPath("piranport", "taihou");
+    public static final ResourceLocation LION_ID = ResourceLocation.fromNamespaceAndPath("piranport", "lion");
     public static final ResourceLocation EXPERIMENTAL_COILGUN_ID =
             ResourceLocation.fromNamespaceAndPath("piranport", "experimental_coilgun");
+    public static final ResourceLocation BRITISH_TRIPLE_16IN_MKIII_ID =
+            ResourceLocation.fromNamespaceAndPath("piranport", "british_triple_16in_mkiii");
+    public static final ResourceLocation B25_DOOLITTLE_ID =
+            ResourceLocation.fromNamespaceAndPath("piranport", "b25_doolittle");
+    public static final ResourceLocation TYPE93_MOD3_OXYGEN_ID =
+            ResourceLocation.fromNamespaceAndPath("piranport", "type93_mod3_oxygen");
+    public static final ResourceLocation YJ83_LAUNCHER_ID =
+            ResourceLocation.fromNamespaceAndPath("piranport", "yj83_launcher");
 
     private DecisiveRewardMath() {}
 
@@ -46,8 +55,30 @@ public final class DecisiveRewardMath {
         return unweakenedClear ? COILGUN_CHANCE_UNWEAKENED : COILGUN_CHANCE_WEAKENED;
     }
 
+    public static double bonusWeaponChance(boolean unweakenedClear) {
+        return bonusCoilgunChance(unweakenedClear);
+    }
+
     public static ResourceLocation pickLegendaryShip(double unitRoll) {
         return unitRoll < 0.5 ? MISSOURI_ID : TAIHOU_ID;
+    }
+
+    public static ResourceLocation pickLegendaryShip(DecisiveBossVariant variant) {
+        if (variant == null) return MISSOURI_ID;
+        return switch (variant) {
+            case PACHINA -> MISSOURI_ID;
+            case SHINANO -> TAIHOU_ID;
+            case ERIKA -> LION_ID;
+        };
+    }
+
+    public static ResourceLocation pickBossWeaponReward(DecisiveBossVariant variant, double unitRoll) {
+        if (variant == null) return EXPERIMENTAL_COILGUN_ID;
+        return switch (variant) {
+            case PACHINA -> unitRoll < 0.5 ? EXPERIMENTAL_COILGUN_ID : BRITISH_TRIPLE_16IN_MKIII_ID;
+            case SHINANO -> unitRoll < 0.65 ? B25_DOOLITTLE_ID : EXPERIMENTAL_COILGUN_ID;
+            case ERIKA -> unitRoll < 0.5 ? TYPE93_MOD3_OXYGEN_ID : YJ83_LAUNCHER_ID;
+        };
     }
 
     // 与 RandomGenerator.nextDouble() 一致，抽样范围为 [0, 1)。

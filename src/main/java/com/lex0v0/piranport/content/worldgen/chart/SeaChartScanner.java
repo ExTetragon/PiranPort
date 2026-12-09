@@ -1236,7 +1236,15 @@ public final class SeaChartScanner {
         List<Candidate> top = deduplicateTop(found, limit);
         List<SeaChartSyncPayload.MarkerEntry> out = new ArrayList<>(top.size());
         for (Candidate c : top) {
-            out.add(new SeaChartSyncPayload.MarkerEntry(kind, c.worldX(), c.worldZ()));
+            byte emittedKind = kind;
+            if (kind == SeaChartSyncPayload.KIND_DECISIVE_MAIN_ISLAND) {
+                long clusterKey = com.lex0v0.piranport.domain.decisive.DecisiveClusterMath.packClusterKey(
+                        c.worldX() >> 4, c.worldZ() >> 4);
+                emittedKind = com.lex0v0.piranport.domain.decisive.DecisiveBossVariant
+                        .forCluster(inputs.seed(), clusterKey)
+                        .chartKind();
+            }
+            out.add(new SeaChartSyncPayload.MarkerEntry(emittedKind, c.worldX(), c.worldZ()));
         }
         return out;
     }

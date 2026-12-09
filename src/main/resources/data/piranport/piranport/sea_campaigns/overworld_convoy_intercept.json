@@ -1,0 +1,38 @@
+{
+  "id": "piranport:overworld_convoy_intercept",
+  "title_key": "campaign.piranport.overworld_convoy_intercept",
+  "dimension_scope": "OVERWORLD",
+  "theme_color": 16754999,
+  "ominous_affix": "SUPPLY_INTERDICTION",
+  "base_tickets_min": 4,
+  "base_tickets_max": 5,
+  "first_clear_bonus_tickets": 2,
+  "ominous_ticket_multiplier": 2.0,
+  "objective_mode": "CONVOY_INTERCEPT",
+  "objective_params": {
+    "target_hp_multiplier": 2.2,
+    "escape_ticks": 2400,
+    "reinforce_interval_ticks": 900,
+    "max_alive_cap": 6
+  },
+  "waves": [
+    {
+      "wave_index": 1,
+      "formation": "DIAMOND",
+      "allow_flagship_handover": false,
+      "normal_specs": ["piranport:ao_psi_i", "piranport:dd_gamma_ii", "piranport:dd_alpha_i"],
+      "ominous_specs": ["piranport:ao_psi_ii", "piranport:cl_eta_ii", "piranport:dd_gamma_ii", "piranport:dd_gamma_ii"],
+      "spawn_radius_min": 32,
+      "spawn_radius_max": 52
+    },
+    {
+      "wave_index": 2,
+      "formation": "DIAMOND",
+      "allow_flagship_handover": false,
+      "normal_specs": ["piranport:ao_psi_ii", "piranport:ao_psi_i", "piranport:cl_eta_ii", "piranport:dd_gamma_ii"],
+      "ominous_specs": ["piranport:ao_psi_ii", "piranport:ao_psi_ii", "piranport:cl_eta_iii", "piranport:dd_delta_iii"],
+      "spawn_radius_min": 34,
+      "spawn_radius_max": 54
+    }
+  ]
+}

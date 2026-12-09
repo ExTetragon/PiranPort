@@ -125,7 +125,7 @@ public record AbyssalWeaponLoadout(
             AbyssalTerrainDestructionMode terrainDestruction) {
 
         public TorpedoTubeSpec {
-            if (salvoCount < 1 || salvoCount > 5
+            if (salvoCount < 1 || salvoCount > 8
                     || !Float.isFinite(spreadAngleDeg) || spreadAngleDeg < 0.0F || spreadAngleDeg > 45.0F
                     || cooldownTicks < 10 || telegraphTicks < 0
                     || !Double.isFinite(minRange) || minRange < 0.0

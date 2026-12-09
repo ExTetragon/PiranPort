@@ -1,6 +1,6 @@
 {
   "id": "piranport:overworld_battleship_duel",
-  "title_key": "campaign.piranport.battleship_duel",
+  "title_key": "campaign.piranport.overworld_battleship_duel",
   "dimension_scope": "OVERWORLD",
   "theme_color": 16742471,
   "ominous_affix": "BIG_GUNS",
@@ -8,14 +8,15 @@
   "base_tickets_max": 4,
   "first_clear_bonus_tickets": 2,
   "ominous_ticket_multiplier": 2.0,
+  "objective_mode": "ANNIHILATION",
   "waves": [
     {
       "wave_index": 1,
       "formation": "DOUBLE_LINE",
-      "allow_flagship_handover": false,
-      "normal_specs": ["piranport:ca_iota_ii", "piranport:bc_lambda_ii"],
+      "allow_flagship_handover": true,
+      "normal_specs": ["piranport:bc_lambda_ii", "piranport:ca_iota_ii", "piranport:dd_gamma_ii"],
       "ominous_specs": ["piranport:bc_mu_iii", "piranport:ca_kappa_iii", "piranport:cl_theta_iii"],
-      "spawn_radius_min": 36,
+      "spawn_radius_min": 32,
       "spawn_radius_max": 54
     },
     {
@@ -23,8 +24,8 @@
       "formation": "LINE_AHEAD",
       "allow_flagship_handover": true,
       "normal_specs": ["piranport:bb_nu_ii", "piranport:ca_kappa_iii", "piranport:cl_eta_ii"],
-      "ominous_specs": ["piranport:bb_xi_iv", "piranport:bc_mu_iii", "piranport:ca_kappa_iii"],
-      "spawn_radius_min": 38,
+      "ominous_specs": ["piranport:bb_xi_iii", "piranport:bc_mu_iii", "piranport:ca_kappa_iii"],
+      "spawn_radius_min": 34,
       "spawn_radius_max": 56
     }
   ]

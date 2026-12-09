@@ -1,0 +1,47 @@
+{
+  "id": "piranport:abyssal_flagship_strike",
+  "title_key": "campaign.piranport.abyssal_flagship_strike",
+  "dimension_scope": "ABYSSAL_WILL",
+  "theme_color": 14235903,
+  "ominous_affix": "MISSILE_SCREEN",
+  "base_tickets_min": 7,
+  "base_tickets_max": 9,
+  "first_clear_bonus_tickets": 4,
+  "ominous_ticket_multiplier": 2.0,
+  "objective_mode": "FLAGSHIP_DECAPITATION",
+  "objective_params": {
+    "target_hp_multiplier": 1.0,
+    "escape_ticks": 2400,
+    "reinforce_interval_ticks": 900,
+    "max_alive_cap": 6
+  },
+  "waves": [
+    {
+      "wave_index": 1,
+      "formation": "LINE_AHEAD",
+      "allow_flagship_handover": false,
+      "normal_specs": ["piranport:ca_kappa_elite", "piranport:dd_beta_iii", "piranport:cl_eta_iii"],
+      "ominous_specs": ["piranport:ca_kappa_elite", "piranport:dd_beta_iv", "piranport:cl_eta_iv", "piranport:dd_tau_iv"],
+      "spawn_radius_min": 32,
+      "spawn_radius_max": 54
+    },
+    {
+      "wave_index": 2,
+      "formation": "DIAMOND",
+      "allow_flagship_handover": false,
+      "normal_specs": ["piranport:cv_sigma_elite", "piranport:cl_eta_iii", "piranport:dd_delta_iii"],
+      "ominous_specs": ["piranport:cv_sigma_elite", "piranport:cl_eta_iv", "piranport:ss_chi_elite", "piranport:dd_beta_iii"],
+      "spawn_radius_min": 34,
+      "spawn_radius_max": 56
+    },
+    {
+      "wave_index": 3,
+      "formation": "DOUBLE_LINE",
+      "allow_flagship_handover": false,
+      "normal_specs": ["piranport:bb_xi_elite", "piranport:dd_beta_iv", "piranport:cl_eta_iv"],
+      "ominous_specs": ["piranport:bb_xi_elite", "piranport:dd_beta_iv", "piranport:cl_eta_iv", "piranport:dd_delta_iv"],
+      "spawn_radius_min": 36,
+      "spawn_radius_max": 58
+    }
+  ]
+}

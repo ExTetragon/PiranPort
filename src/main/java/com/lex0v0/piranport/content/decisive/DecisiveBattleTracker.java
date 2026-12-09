@@ -13,6 +13,7 @@ import com.lex0v0.piranport.domain.abyssal.AbyssalFormationType;
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpecCatalog;
 import com.lex0v0.piranport.domain.campaign.CampaignRewardMath;
 import com.lex0v0.piranport.domain.decisive.DecisiveBossPhase;
+import com.lex0v0.piranport.domain.decisive.DecisiveBossVariant;
 import com.lex0v0.piranport.domain.decisive.DecisiveRewardMath;
 import com.lex0v0.piranport.domain.decisive.DecisiveSubNodeType;
 import com.lex0v0.piranport.registry.ModEntityTypes;
@@ -97,6 +98,7 @@ public final class DecisiveBattleTracker {
         final long clusterKey;
         final boolean rematch;
         final UUID bossUuid;
+        final DecisiveBossVariant variant;
         final Set<UUID> participantUuids = new HashSet<>();
         final Set<UUID> escortUuids = new HashSet<>();
         final Set<UUID> turretUuids = new HashSet<>();
@@ -107,12 +109,14 @@ public final class DecisiveBattleTracker {
         int bossMissingTicks;
 
         ActiveDecisiveRun(UUID runId, BlockPos beaconPos, long clusterKey, boolean rematch,
-                          UUID bossUuid, byte initialWeakenedMask, long lastActivityGameTime) {
+                          UUID bossUuid, DecisiveBossVariant variant,
+                          byte initialWeakenedMask, long lastActivityGameTime) {
             this.runId = runId;
             this.beaconPos = beaconPos.immutable();
             this.clusterKey = clusterKey;
             this.rematch = rematch;
             this.bossUuid = bossUuid;
+            this.variant = variant == null ? DecisiveBossVariant.PACHINA : variant;
             this.liveWeakenedMask = rematch ? (byte) 0 : initialWeakenedMask;
             this.unweakenedEligible = rematch || initialWeakenedMask == 0;
             this.lastActivityGameTime = Math.max(0L, lastActivityGameTime);
@@ -141,7 +145,8 @@ public final class DecisiveBattleTracker {
             long activity = saved.lastActivityGameTime() > 0L ? Math.min(saved.lastActivityGameTime(), now) : now;
             ActiveDecisiveRun run = new ActiveDecisiveRun(
                     saved.runId(), saved.beaconPos(), saved.clusterKey(), saved.rematch(),
-                    saved.bossUuid(), saved.liveWeakenedMask(), activity);
+                    saved.bossUuid(), DecisiveBossVariant.fromName(saved.bossVariant()),
+                    saved.liveWeakenedMask(), activity);
             run.unweakenedEligible = saved.unweakenedEligible();
             run.participantUuids.addAll(saved.participantUuids());
             run.escortUuids.addAll(saved.escortUuids());
@@ -170,7 +175,8 @@ public final class DecisiveBattleTracker {
                 List.copyOf(run.turretUuids),
                 run.liveWeakenedMask,
                 run.unweakenedEligible,
-                run.lastActivityGameTime));
+                run.lastActivityGameTime,
+                run.variant.name()));
     }
 
     public static StartOutcome tryStartBattle(ServerLevel sl, BlockPos beaconPos,
@@ -187,18 +193,19 @@ public final class DecisiveBattleTracker {
         }
 
         long clusterKey = be.clusterKey();
+        DecisiveBossVariant variant = be.resolvedVariant(sl);
         byte savedMask = DecisiveClusterSavedData.get(sl).weakenedMask(clusterKey);
         byte effectiveMask = rematch ? (byte) 0 : savedMask;
         UUID runId = UUID.randomUUID();
 
-        // 1. 在内湾中心水面上生成帕奇娜（仅成功刷出后才推进提交，零吞票）
-        AbyssalDecisiveBossEntity boss = spawnPachina(sl, key, runId, effectiveMask, rematch);
+        // 1. 在内湾中心水面上生成决战 Boss（仅成功刷出后才推进提交，零吞票）
+        AbyssalDecisiveBossEntity boss = spawnBoss(sl, key, runId, variant, effectiveMask, rematch);
         if (boss == null) {
             return StartOutcome.SPAWN_FAILED;
         }
 
         ActiveDecisiveRun run = new ActiveDecisiveRun(runId, key, clusterKey, rematch, boss.getUUID(),
-                savedMask, sl.getGameTime());
+                variant, savedMask, sl.getGameTime());
         run.participantUuids.add(starter.getUUID());
         dimRuns.put(key, run);
 
@@ -229,6 +236,7 @@ public final class DecisiveBattleTracker {
         ModLog.debug(ModLog.Event.DECISIVE_BATTLE,
                 "action", "start",
                 "clusterKey", clusterKey,
+                "variant", variant.name(),
                 "rematch", rematch,
                 "weakenedMask", effectiveMask,
                 "turrets", run.turretUuids.size(),
@@ -236,8 +244,9 @@ public final class DecisiveBattleTracker {
         return StartOutcome.STARTED;
     }
 
-    private static @Nullable AbyssalDecisiveBossEntity spawnPachina(
-            ServerLevel sl, BlockPos beaconPos, UUID runId, byte effectiveMask, boolean rematch) {
+    private static @Nullable AbyssalDecisiveBossEntity spawnBoss(
+            ServerLevel sl, BlockPos beaconPos, UUID runId, DecisiveBossVariant variant,
+            byte effectiveMask, boolean rematch) {
         AbyssalDecisiveBossEntity boss = ModEntityTypes.ABYSSAL_DECISIVE_BOSS.get().create(sl);
         if (boss == null) return null;
         int seaY = sl.getChunkSource().getGenerator().getSeaLevel();
@@ -246,7 +255,7 @@ public final class DecisiveBattleTracker {
         if (spawnPos == null) return null;
         boss.moveTo(spawnPos.x, spawnPos.y, spawnPos.z, sl.random.nextFloat() * 360.0F, 0.0F);
         boss.finalizeSpawn(sl, sl.getCurrentDifficultyAt(BlockPos.containing(spawnPos)), MobSpawnType.EVENT, null);
-        boss.applySpec(AbyssalShipSpecCatalog.BOSS_PACHINA_ID, true);
+        boss.applySpec(variant.specId(), true);
         boss.bindDecisiveRun(beaconPos, runId);
         boss.configureDecisiveState(effectiveMask, rematch);
         boss.setHomeAnchor(beaconPos);
@@ -681,7 +690,7 @@ public final class DecisiveBattleTracker {
         long now = sl.getGameTime();
         CampaignRewardSavedData vault = CampaignRewardSavedData.get(sl);
         RandomSource rng = sl.random;
-        ResourceLocation decisiveId = AbyssalShipSpecCatalog.BOSS_PACHINA_ID;
+        ResourceLocation decisiveId = run.variant.specId();
 
         for (UUID pid : run.participantUuids) {
             int merit = DecisiveRewardMath.computeMainVictoryMerit(run.rematch, run.unweakenedEligible, rng.nextDouble());
