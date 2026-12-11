@@ -31,10 +31,32 @@ final class CargoBottomPanelHelper {
             int toggleX,
             int toggleY,
             int scrollbarX,
-            int scrollAreaW) {
+            int scrollAreaW,
+            int toggleW,
+            int toggleH,
+            boolean verticalToggle,
+            boolean hideToggleWhenUnavailable) {
+        Geometry(int gridX, int gridY, int titleX, int titleY,
+                 int toggleX, int toggleY, int scrollbarX, int scrollAreaW) {
+            this(gridX, gridY, titleX, titleY, toggleX, toggleY, scrollbarX, scrollAreaW,
+                    TOGGLE_HALF_W, TOGGLE_H, false, false);
+        }
+
         int titleMaxWidth() {
             return Math.max(24, toggleX - titleX - 6);
         }
+    }
+
+    private int cargoToggleX() {
+        return geo.verticalToggle ? geo.toggleX : geo.toggleX + geo.toggleW;
+    }
+
+    private int cargoToggleY() {
+        return geo.verticalToggle ? geo.toggleY + geo.toggleH : geo.toggleY;
+    }
+
+    private boolean isToggleVisible(ShipCargoMenuBridge bridge) {
+        return !geo.hideToggleWhenUnavailable || bridge.canUseCargoView() || bridge.cargoViewActive();
     }
 
     private final Geometry geo;
@@ -61,11 +83,13 @@ final class CargoBottomPanelHelper {
 
         if (cargoActive) {
             int cap = bridge.cargoCapacity();
-            Component titleComp = cap > ShipCargoMenuBridge.VIEWPORT_SLOTS
-                    ? tr(bridge.rowOffset() == 0 ? "cargo.title_rows_1_4" : "cargo.title_rows_2_5")
-                    : tr("cargo.title_fixed", cap);
-            g.drawString(font, shorten(font, titleComp.getString(), geo.titleMaxWidth()),
-                    leftPos + geo.titleX, topPos + geo.titleY, CYAN, false);
+            if (!geo.verticalToggle) {
+                Component titleComp = cap > ShipCargoMenuBridge.VIEWPORT_SLOTS
+                        ? tr(bridge.rowOffset() == 0 ? "cargo.title_rows_1_4" : "cargo.title_rows_2_5")
+                        : tr("cargo.title_fixed", cap);
+                g.drawString(font, shorten(font, titleComp.getString(), geo.titleMaxWidth()),
+                        leftPos + geo.titleX, topPos + geo.titleY, CYAN, false);
+            }
 
             for (int row = 0; row < ShipCargoMenuBridge.VIEWPORT_ROWS; row++) {
                 for (int col = 0; col < ShipCargoMenuBridge.COLS; col++) {
@@ -88,16 +112,23 @@ final class CargoBottomPanelHelper {
                         || inside(mouseX, mouseY, leftPos + geo.scrollbarX - 1, topPos + geo.gridY, 7, CargoScrollbarDrag.TRACK_HEIGHT);
                 g.fill(px, py, px + 5, py + CargoScrollbarDrag.TRACK_HEIGHT, 0xff142737);
                 g.fill(px + 1, py + thumbTop, px + 4, py + thumbTop + thumbH, hoverBar ? 0xff7fa2ba : 0xff617d91);
+                if (geo.verticalToggle && isToggleVisible(bridge)) {
+                    String page = bridge.rowOffset() == 0 ? "1-4/5" : "2-5/5";
+                    g.drawString(font, page, leftPos + geo.toggleX + (geo.toggleW - font.width(page)) / 2,
+                            topPos + geo.toggleY + geo.toggleH * 2 + 4, CYAN, false);
+                }
             }
         } else if (drawInventoryTitle && inventoryTitle != null) {
             g.drawString(font, shorten(font, inventoryTitle.getString(), geo.titleMaxWidth()),
                     leftPos + geo.titleX, topPos + geo.titleY, MUTED, false);
         }
 
-        drawSegmentHalf(g, font, leftPos + geo.toggleX, topPos + geo.toggleY,
-                TOGGLE_HALF_W, TOGGLE_H, !cargoActive, true, tr("bottom_toggle.inventory"));
-        drawSegmentHalf(g, font, leftPos + geo.toggleX + TOGGLE_HALF_W, topPos + geo.toggleY,
-                TOGGLE_HALF_W, TOGGLE_H, cargoActive, canCargo, tr("bottom_toggle.cargo"));
+        if (isToggleVisible(bridge)) {
+            drawSegmentHalf(g, font, leftPos + geo.toggleX, topPos + geo.toggleY,
+                    geo.toggleW, geo.toggleH, !cargoActive, true, tr("bottom_toggle.inventory"));
+            drawSegmentHalf(g, font, leftPos + cargoToggleX(), topPos + cargoToggleY(),
+                    geo.toggleW, geo.toggleH, cargoActive, canCargo, tr("bottom_toggle.cargo"));
+        }
     }
 
     // 处理 [物品栏|舰仓] 切换点击与右侧 5px 滚动条按下；返回 true 表示已消费点击。
@@ -105,24 +136,26 @@ final class CargoBottomPanelHelper {
                                CargoBridgeHost host, Runnable onBeforeSwitchToCargo,
                                BiConsumer<Integer, CompoundTag> sendAction) {
         if (button != 0) return false;
-        if (inside(scaledX, scaledY, leftPos + geo.toggleX, topPos + geo.toggleY, TOGGLE_HALF_W, TOGGLE_H)) {
-            if (host.cargoBridge().cargoViewActive()) {
-                scrollbar.cancel();
-                sendCargoView(false, sendAction);
-                playClickSound();
-            }
-            return true;
-        }
-        if (inside(scaledX, scaledY, leftPos + geo.toggleX + TOGGLE_HALF_W, topPos + geo.toggleY, TOGGLE_HALF_W, TOGGLE_H)) {
-            if (host.cargoBridge().canUseCargoView() && !host.cargoBridge().cargoViewActive()) {
-                if (onBeforeSwitchToCargo != null) onBeforeSwitchToCargo.run();
-                scrollbar.cancel();
-                sendCargoView(true, sendAction);
-                playClickSound();
-            }
-            return true;
-        }
         ShipCargoMenuBridge bridge = host.cargoBridge();
+        if (isToggleVisible(bridge)) {
+            if (inside(scaledX, scaledY, leftPos + geo.toggleX, topPos + geo.toggleY, geo.toggleW, geo.toggleH)) {
+                if (bridge.cargoViewActive()) {
+                    scrollbar.cancel();
+                    sendCargoView(false, sendAction);
+                    playClickSound();
+                }
+                return true;
+            }
+            if (inside(scaledX, scaledY, leftPos + cargoToggleX(), topPos + cargoToggleY(), geo.toggleW, geo.toggleH)) {
+                if (bridge.canUseCargoView() && !bridge.cargoViewActive()) {
+                    if (onBeforeSwitchToCargo != null) onBeforeSwitchToCargo.run();
+                    scrollbar.cancel();
+                    sendCargoView(true, sendAction);
+                    playClickSound();
+                }
+                return true;
+            }
+        }
         if (bridge.cargoViewActive() && bridge.maxRowOffset() > 0
                 && inside(scaledX, scaledY, leftPos + geo.scrollbarX - 1, topPos + geo.gridY, 7, CargoScrollbarDrag.TRACK_HEIGHT)) {
             int next = scrollbar.beginPress(scaledY - (topPos + geo.gridY), bridge.rowOffset(),
@@ -177,8 +210,10 @@ final class CargoBottomPanelHelper {
     }
 
     boolean hasDisabledCargoTooltip(int scaledX, int scaledY, int leftPos, int topPos, CargoBridgeHost host) {
-        return inside(scaledX, scaledY, leftPos + geo.toggleX + TOGGLE_HALF_W, topPos + geo.toggleY, TOGGLE_HALF_W, TOGGLE_H)
-                && !host.cargoBridge().canUseCargoView();
+        ShipCargoMenuBridge bridge = host.cargoBridge();
+        return isToggleVisible(bridge)
+                && inside(scaledX, scaledY, leftPos + cargoToggleX(), topPos + cargoToggleY(), geo.toggleW, geo.toggleH)
+                && !bridge.canUseCargoView();
     }
 
     void renderDisabledCargoTooltip(GuiGraphics g, Font font, int screenX, int screenY) {
@@ -208,7 +243,7 @@ final class CargoBottomPanelHelper {
         }
         String text = shorten(font, label.getString(), w - 4);
         int col = selected ? WHITE : (enabled ? MUTED : 0xff536e82);
-        g.drawString(font, text, x + (w - font.width(text)) / 2, y + 2, col, false);
+        g.drawString(font, text, x + (w - font.width(text)) / 2, y + (h - 8) / 2, col, false);
     }
 
     private static boolean inside(double x, double y, int left, int top, int w, int h) {

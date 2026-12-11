@@ -98,11 +98,11 @@ final class ShipyardJeiCategory extends AbstractNavalJeiCategory<ShipyardRecipe>
         Component title = ship != null ? Component.translatable(ship.translationKey()) : Component.literal(recipe.ship().getPath());
         g.drawString(font(), font().plainSubstrByWidth(title.getString(), 120), 6, 6, TEXT_MAIN, false);
         if (ship != null) {
-            String badge = ship.tier().name() + " · " + ship.type().name();
+            String badge = ship.tier().starString() + " · " + Component.translatable(ship.type().translationKey()).getString();
             g.drawString(font(), badge, WIDTH - 6 - font().width(badge), 6, TEXT_GOLD, false);
         }
-        String summary = recipe.fuel() + "mB / " + recipe.ammunition() + "弹 / "
-                + recipe.steel() + "钢 / " + recipe.aluminum() + "铝 · " + formatSeconds(recipe.seconds());
+        String summary = Component.translatable("jei.piranport.workshop.summary",
+                recipe.fuel(), recipe.ammunition(), recipe.steel(), recipe.aluminum(), formatSeconds(recipe.seconds())).getString();
         g.drawString(font(), font().plainSubstrByWidth(summary, WIDTH - 12), 6, 44, TEXT_MUTED, false);
     }
 }

@@ -31,12 +31,13 @@ public record HarborHubSnapshot(
         int activeExpeditionCount,
         long totalExpeditionsCompleted,
         long totalFuelRefinedMb,
-        boolean remoteMode) {
+        boolean remoteMode,
+        Map<ResourceLocation, Integer> cargoItemCounts) {
 
     public static final HarborHubSnapshot EMPTY = new HarborHubSnapshot(
             false, null, BlockPos.ZERO, false, false, 0, HarborInfrastructureMath.DEFAULT_RADIUS, "",
             0, null, CanteenMath.DEFAULT_CUISINE_ID, 0, Map.of(), false, 0, List.of(),
-            0, 0, 0L, 0L, false);
+            0, 0, 0L, 0L, false, Map.of());
 
     public HarborHubSnapshot {
         admiraltyPos = admiraltyPos == null ? BlockPos.ZERO : admiraltyPos.immutable();
@@ -53,6 +54,7 @@ public record HarborHubSnapshot(
         activeExpeditionCount = Math.max(0, activeExpeditionCount);
         totalExpeditionsCompleted = Math.max(0L, totalExpeditionsCompleted);
         totalFuelRefinedMb = Math.max(0L, totalFuelRefinedMb);
+        cargoItemCounts = cargoItemCounts == null ? Map.of() : Map.copyOf(cargoItemCounts);
     }
 
     public int cuisineXp(String cuisineId) {

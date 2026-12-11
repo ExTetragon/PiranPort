@@ -7,12 +7,18 @@
   "trigger_key": "tactic.piranport.unsinkable_legend.trigger",
   "desc_key": "tactic.piranport.unsinkable_legend.desc",
   "enroll_costs": [
-    { "item": "piranport:naval_trophy", "count": 4 },
-    { "item": "minecraft:book", "count": 1 }
+    {
+      "item": "piranport:naval_trophy",
+      "count": 8
+    },
+    {
+      "item": "piranport:outfitting_blueprint",
+      "count": 4
+    }
   ],
   "effects": {
     "hp_threshold": 0.35,
-    "reload_mult": 0.80,
-    "anti_shock_cap": 0.60
+    "reload_mult": 0.8,
+    "anti_shock_cap": 0.6
   }
 }

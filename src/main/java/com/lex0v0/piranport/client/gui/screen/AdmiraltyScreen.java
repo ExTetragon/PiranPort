@@ -418,12 +418,12 @@ public final class AdmiraltyScreen extends AbstractHarborScreen<AbstractHarborFa
         return switch (def.objectiveType()) {
             case DELIVER_ITEM -> {
                 Item target = BuiltInRegistries.ITEM.getOptional(def.target()).orElse(Items.AIR);
-                yield target == Items.AIR ? 0 : Math.min(def.requiredCount(),
-                        InventoryUtil.countMatching(player.getInventory(), s -> s.is(target)));
+                yield target == Items.AIR ? 0 : Math.min(def.requiredCount(), countPlayerItem(target));
             }
             case DELIVER_ITEM_TAG -> {
                 TagKey<Item> tag = TagKey.create(Registries.ITEM, def.target());
-                yield Math.min(def.requiredCount(), InventoryUtil.countMatching(player.getInventory(), s -> s.is(tag)));
+                yield Math.min(def.requiredCount(),
+                        countPlayerMatching(s -> s.is(tag), item -> item.builtInRegistryHolder().is(tag)));
             }
             case DELIVER_BLUEPRINT -> {
                 ItemStack main = player.getMainHandItem();

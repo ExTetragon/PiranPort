@@ -1,0 +1,18 @@
+{
+  "order": 155,
+  "category": "armor",
+  "tier": "T2",
+  "aliases": [
+    "水下防护系统",
+    "Underwater Protection System",
+    "水下防护"
+  ],
+  "max_damage": 1100,
+  "armor_class": "small",
+  "modifiers": {
+    "armor": 3.5
+  },
+  "armor_toughness": 2.0,
+  "impact_points": 4.5,
+  "flooding_duration_reduction": 0.2
+}

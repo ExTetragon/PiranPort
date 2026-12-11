@@ -7,8 +7,14 @@
   "trigger_key": "tactic.piranport.crossing_the_t.trigger",
   "desc_key": "tactic.piranport.crossing_the_t.desc",
   "enroll_costs": [
-    { "item": "piranport:naval_trophy", "count": 4 },
-    { "item": "minecraft:book", "count": 1 }
+    {
+      "item": "piranport:naval_trophy",
+      "count": 8
+    },
+    {
+      "item": "piranport:outfitting_blueprint",
+      "count": 4
+    }
   ],
   "effects": {
     "min_range": 36.0,

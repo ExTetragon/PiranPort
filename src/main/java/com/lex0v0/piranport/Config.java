@@ -289,12 +289,12 @@ public class Config {
                 .define("enableNavalWeatherModifiers", true);
         BUILDER.pop();
 
-        // 深海标靶与原型敌舰分组。
-        BUILDER.comment("深海测试标靶与原型深海舰配置", "Abyssal test target and prototype abyssal ship settings.")
+        // 深海标靶与敌舰分组。
+        BUILDER.comment("深海标靶与深海敌舰配置", "Abyssal target and hostile ship settings.")
                 .translation("piranport.configuration.abyssal")
                 .push("abyssal");
         ENABLE_ABYSSAL_NATURAL_SPAWN = BUILDER
-                .comment("是否允许原型深海重巡等敌舰在深海群系开阔水面低概率自然生成；默认关闭，开启后仅在深海深水生成",
+                .comment("是否允许深海重巡等敌舰在深海群系开阔水面低概率自然生成；默认关闭，开启后仅在深海深水生成",
                         "Allow Abyssal ships to naturally spawn rarely on open deep ocean water. Disabled by default.")
                 .translation("piranport.configuration.enableAbyssalNaturalSpawn")
                 .define("enableAbyssalNaturalSpawn", false);
@@ -466,5 +466,15 @@ public class Config {
 
     public static boolean isNavalWeatherModifiersEnabled() {
         return !SPEC.isLoaded() || ENABLE_NAVAL_WEATHER_MODIFIERS.get();
+    }
+
+    public static int minTransformFuelMb() {
+        return SPEC.isLoaded() ? Math.max(0, MIN_TRANSFORM_FUEL_MB.get()) : 100;
+    }
+
+    public static int mk10AutoGuardCooldownTicks() {
+        return SPEC.isLoaded()
+                ? Math.max(20, MK10_AUTO_GUARD_COOLDOWN_TICKS.get())
+                : com.lex0v0.piranport.domain.combat.MissileBallisticsMath.MK10_AUTO_GUARD_COOLDOWN_TICKS;
     }
 }

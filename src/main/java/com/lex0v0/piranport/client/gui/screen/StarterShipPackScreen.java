@@ -44,8 +44,7 @@ public final class StarterShipPackScreen extends AbstractContainerScreen<Starter
 
         NavalGuiTheme.drawWindow(g, style, x, y, imageWidth, imageHeight);
         NavalGuiTheme.drawTitleBand(g, font, style, x, y, imageWidth, Component.translatable("gui.piranport.starter_pack.title"));
-        ui.button(x + imageWidth - 18, y + 3, 14, 14, Component.literal("×"), true, false, this::onClose);
-        GuideHelpButtonSupport.drawHelpButton(ui, font, x + imageWidth - 36, y + 3, GuideChapterId.GETTING_STARTED);
+        GuideHelpButtonSupport.drawHelpButton(ui, font, x + imageWidth - 18, y + 3, GuideChapterId.GETTING_STARTED);
 
         List<StarterPackDefinition.Option> options = NpcCatalog.defaultStarterPack()
                 .map(StarterPackDefinition::options)

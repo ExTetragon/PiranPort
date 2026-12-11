@@ -429,7 +429,7 @@ public final class ModItems {
                                 .withStyle(ChatFormatting.GOLD);
                     }));
 
-    // 4.1.2 舾装图纸与夕张工程局工作台物品（0.3.6）
+    // 4.1.2 舾装图纸与工程局工作台物品（0.3.6）
     public static final DeferredItem<TooltipItem> OUTFITTING_BLUEPRINT = ITEMS.register("outfitting_blueprint",
             () -> new TooltipItem(new Item.Properties().stacksTo(64),
                     new TooltipItem.Line("tooltip.piranport.outfitting_blueprint.line1", ChatFormatting.AQUA),

@@ -201,7 +201,7 @@
             {
               "function": "minecraft:set_components",
               "components": {
-                "piranport:equipment_identity": "piranport:british_single_120mm",
+                "piranport:equipment_identity": "piranport:british_twin_47in",
                 "minecraft:max_damage": 1000,
                 "minecraft:damage": 0
               }
@@ -273,7 +273,7 @@
             {
               "function": "minecraft:set_components",
               "components": {
-                "piranport:equipment_identity": "piranport:us_twin_8in_mk9",
+                "piranport:equipment_identity": "piranport:british_twin_8in",
                 "minecraft:max_damage": 1200,
                 "minecraft:damage": 0
               }
@@ -609,7 +609,7 @@
             {
               "function": "minecraft:set_components",
               "components": {
-                "piranport:equipment_identity": "piranport:bulge_armor_small",
+                "piranport:equipment_identity": "piranport:underwater_protection_system",
                 "minecraft:max_damage": 1100,
                 "minecraft:damage": 0
               }

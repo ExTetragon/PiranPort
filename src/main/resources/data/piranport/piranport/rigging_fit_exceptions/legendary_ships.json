@@ -32,7 +32,7 @@
     },
     {
       "ship": "piranport:taihou",
-      "equipment": "piranport:british_single_120mm",
+      "equipment": "piranport:british_twin_47in",
       "action": "allow"
     },
     {

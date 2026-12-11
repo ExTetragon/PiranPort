@@ -4,11 +4,23 @@
   "title_key": "engineering.piranport.node.physical_conditioning",
   "desc_key": "engineering.piranport.node.physical_conditioning.desc",
   "max_level": 3,
-  "level_costs": [1, 2, 3],
+  "level_costs": [
+    2,
+    3,
+    5
+  ],
   "prerequisites": [],
   "min_branch_total_level": 0,
   "effects": {
-    "max_health": [2.0, 4.0, 6.0],
-    "movement_speed": [0.03, 0.06, 0.09]
+    "max_health": [
+      2.0,
+      4.0,
+      6.0
+    ],
+    "movement_speed": [
+      0.03,
+      0.06,
+      0.09
+    ]
   }
 }

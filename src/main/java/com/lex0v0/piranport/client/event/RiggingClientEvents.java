@@ -28,6 +28,8 @@ public final class RiggingClientEvents {
                 .orElse(RiggingCoreItem.NAME_COLOR);
         lines.set(0, lines.getFirst().copy().withStyle(style -> style.withColor(titleColor)));
         if (!shift) return;
+        lines.removeIf(l -> l.getContents() instanceof TranslatableContents text
+                && text.getKey().equals("tooltip.piranport.equipment.hold_shift"));
         for (int i = 1; i < lines.size(); i++) {
             if (lines.get(i).getContents() instanceof TranslatableContents text && text.getKey().equals("item.piranport.rigging_core")) {
                 lines.remove(i);

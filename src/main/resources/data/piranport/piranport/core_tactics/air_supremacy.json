@@ -7,11 +7,17 @@
   "trigger_key": "tactic.piranport.air_supremacy.trigger",
   "desc_key": "tactic.piranport.air_supremacy.desc",
   "enroll_costs": [
-    { "item": "piranport:naval_trophy", "count": 4 },
-    { "item": "minecraft:book", "count": 1 }
+    {
+      "item": "piranport:naval_trophy",
+      "count": 8
+    },
+    {
+      "item": "piranport:outfitting_blueprint",
+      "count": 4
+    }
   ],
   "effects": {
     "aa_damage_mult": 0.65,
-    "turnaround_mult": 0.70
+    "turnaround_mult": 0.7
   }
 }

@@ -64,9 +64,11 @@ final class HarborCanteenJeiCategory extends AbstractNavalJeiCategory<HarborCant
         drawSlotBox(g, 148, 19);
         drawArrowIcon(g, 118, 23);
 
-        String title = Component.translatable(recipe.cuisine().titleKey()).getString()
-                + " · Lv." + recipe.dish().tier()
-                + " (" + recipe.dish().costPoints() + "点/" + recipe.dish().count() + "份)";
+        String title = Component.translatable("jei.piranport.canteen.header",
+                Component.translatable(recipe.cuisine().titleKey()),
+                recipe.dish().tier(),
+                recipe.dish().costPoints(),
+                recipe.dish().count()).getString();
         g.drawString(font(), font().plainSubstrByWidth(title, WIDTH - 12), 6, 5, TEXT_GOLD, false);
 
         String line = summarizeBonus(recipe.outputStack());

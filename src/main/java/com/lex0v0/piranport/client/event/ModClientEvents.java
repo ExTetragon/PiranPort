@@ -25,6 +25,7 @@ import com.lex0v0.piranport.client.render.rigging.RiggingAssetRegistry;
 import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.client.render.item.DynamicIdentityItemModel;
 import com.lex0v0.piranport.client.render.model.ConnectedTextureRegistry;
+import com.lex0v0.piranport.content.item.EquipmentItem;
 import com.lex0v0.piranport.content.item.FuelBarrelItem;
 import com.lex0v0.piranport.registry.ModDataComponents;
 import com.lex0v0.piranport.registry.ModEntityTypes;
@@ -52,8 +53,10 @@ import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.ModelEvent;
 import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
+import net.neoforged.neoforge.client.IItemDecorator;
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
+import net.neoforged.neoforge.client.event.RegisterItemDecorationsEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
 import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
@@ -125,6 +128,8 @@ public final class ModClientEvents {
                 TargetBeaconBlockEntityRenderer::new);
         event.registerBlockEntityRenderer(com.lex0v0.piranport.registry.ModBlockEntities.ADMIRALTY.get(),
                 com.lex0v0.piranport.client.render.blockentity.AdmiraltyBlockEntityRenderer::new);
+        event.registerBlockEntityRenderer(com.lex0v0.piranport.registry.ModBlockEntities.EXPEDITION_DESK.get(),
+                com.lex0v0.piranport.client.render.blockentity.ExpeditionDeskBlockEntityRenderer::new);
         event.registerBlockEntityRenderer(com.lex0v0.piranport.registry.ModBlockEntities.CAMPAIGN_COMMAND_BUOY.get(),
                 com.lex0v0.piranport.client.render.blockentity.CampaignCommandBuoyBlockEntityRenderer::new);
         event.registerBlockEntityRenderer(com.lex0v0.piranport.registry.ModBlockEntities.DECISIVE_COMMAND_BEACON.get(),
@@ -187,6 +192,7 @@ public final class ModClientEvents {
         for (ResourceLocation modelId : DynamicIdentityItemModel.collectItemModelsForBaking(resourceManager)) {
             event.register(ModelResourceLocation.standalone(modelId));
         }
+        event.register(com.lex0v0.piranport.client.render.blockentity.ExpeditionDeskBlockEntityRenderer.WHEEL_MODEL_LOCATION);
     }
 
     @SubscribeEvent
@@ -385,6 +391,28 @@ public final class ModClientEvents {
                         ? riggingCoreFrameTint(stack)
                         : 0xFFFFFFFF,
                 ModItems.RIGGING_CORE.get());
+    }
+
+    @SubscribeEvent
+    public static void registerItemDecorations(RegisterItemDecorationsEvent event) {
+        IItemDecorator aircraftFuelBar = (guiGraphics, font, stack, xOffset, yOffset) -> {
+            if (!EquipmentItem.isAircraftFuelBarVisible(stack)) {
+                return false;
+            }
+            int barX = xOffset + 2;
+            int barY = yOffset + EquipmentItem.aircraftFuelBarOffsetY(stack.isBarVisible());
+            int width = EquipmentItem.aircraftFuelBarWidth(stack);
+            guiGraphics.fill(RenderType.guiOverlay(), barX, barY, barX + 13, barY + 2, 0xFF000000);
+            if (width > 0) {
+                guiGraphics.fill(RenderType.guiOverlay(), barX, barY, barX + width, barY + 1,
+                        0xFF000000 | EquipmentItem.AIRCRAFT_FUEL_BAR_COLOR);
+            }
+            return false;
+        };
+        event.register(ModItems.FIGHTER.get(), aircraftFuelBar);
+        event.register(ModItems.BOMBER.get(), aircraftFuelBar);
+        event.register(ModItems.TORPEDO_BOMBER.get(), aircraftFuelBar);
+        event.register(ModItems.RECONNAISSANCE_AIRCRAFT.get(), aircraftFuelBar);
     }
 
     private static int riggingCoreFrameTint(ItemStack stack) {

@@ -30,7 +30,7 @@ import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 
-// 提督终端：以持久 harborId 为主键绑定主世界在册提督府（严禁复活已注销惰性旧港）；迁港后自动续连并刷新缓存坐标与名称。
+// 提督终端：以持久 harborId 为主键绑定主世界在册提督府（严禁复活已注销的无主状态旧港）；迁港后自动续连并刷新缓存坐标与名称。
 public final class AdmiraltyTerminalItem extends Item {
     public AdmiraltyTerminalItem(Properties properties) {
         super(properties);
@@ -40,7 +40,7 @@ public final class AdmiraltyTerminalItem extends Item {
         return stack != null && Boolean.TRUE.equals(stack.get(ModDataComponents.TERMINAL_CROSS_DIMENSIONAL.get()));
     }
 
-    // 仅扫描主背包与副手（绝不递归潜影盒/舰仓），供雷达海图收集玩家可见的已绑定母港。
+    // 仅扫描主背包与副手（绝不递归潜影盒/舰舱），供雷达海图收集玩家可见的已绑定母港。
     public static Set<UUID> collectLinkedHarborIds(Player player) {
         if (player == null) return Set.of();
         Set<UUID> ids = new LinkedHashSet<>();
@@ -127,9 +127,12 @@ public final class AdmiraltyTerminalItem extends Item {
             return InteractionResult.FAIL;
         }
         if (!level.isClientSide && level instanceof ServerLevel sl) {
-            // 严禁为已注销的惰性旧港自动补登记复活！
+            // 严禁为已注销的无主状态旧港自动补登记复活！
             var recOpt = HarborRegistrySavedData.findRecord(sl, pos);
             if (recOpt.isEmpty()) {
+                if (!player.isSpectator()) {
+                    AdmiraltyBlock.breakAndDropClean(sl, pos);
+                }
                 player.displayClientMessage(Component.translatable("message.piranport.admiralty.inert"), true);
                 return InteractionResult.FAIL;
             }
@@ -201,10 +204,7 @@ public final class AdmiraltyTerminalItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        if (isCrossDimensional(stack)) {
-            tooltip.add(Component.translatable("tooltip.piranport.admiralty_terminal.cross_dimensional")
-                    .withStyle(ChatFormatting.LIGHT_PURPLE));
-        }
+        boolean crossDim = isCrossDimensional(stack);
         AdmiraltyLink link = stack.get(ModDataComponents.ADMIRALTY_LINK.get());
         if (link != null) {
             BlockPos pos = link.lastKnownPos();
@@ -215,8 +215,15 @@ public final class AdmiraltyTerminalItem extends Item {
                 tooltip.add(Component.translatable("tooltip.piranport.admiralty_terminal.bound",
                         pos.getX(), pos.getY(), pos.getZ()).withStyle(ChatFormatting.AQUA));
             }
-            tooltip.add(Component.translatable("tooltip.piranport.admiralty_terminal.use_hint").withStyle(ChatFormatting.GRAY));
+            tooltip.add(Component.translatable(crossDim
+                    ? "tooltip.piranport.admiralty_terminal.cross_dimensional"
+                    : "tooltip.piranport.admiralty_terminal.use_hint")
+                    .withStyle(crossDim ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.GRAY));
         } else {
+            if (crossDim) {
+                tooltip.add(Component.translatable("tooltip.piranport.admiralty_terminal.cross_dimensional")
+                        .withStyle(ChatFormatting.LIGHT_PURPLE));
+            }
             tooltip.add(Component.translatable("tooltip.piranport.admiralty_terminal.unbound").withStyle(ChatFormatting.YELLOW));
         }
     }

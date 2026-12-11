@@ -7,9 +7,18 @@
   "trigger_key": "tactic.piranport.land_navigation.trigger",
   "desc_key": "tactic.piranport.land_navigation.desc",
   "enroll_costs": [
-    { "item": "piranport:steel_ingot", "count": 4 },
-    { "item": "piranport:aluminum_ingot", "count": 2 },
-    { "item": "minecraft:book", "count": 1 }
+    {
+      "item": "piranport:steel_ingot",
+      "count": 12
+    },
+    {
+      "item": "piranport:aluminum_ingot",
+      "count": 6
+    },
+    {
+      "item": "piranport:outfitting_blueprint",
+      "count": 2
+    }
   ],
   "effects": {
     "land_navigation": 1.0

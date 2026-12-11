@@ -88,13 +88,13 @@ public final class CoreTacticMath {
     public static final double LIGHT_EQUIPMENT_OUT_OF_COMBAT_FUEL_MULT = 0.88;
 
     private static final List<CoreTacticDefinition.ItemCost> UTILITY_ENROLL_COSTS = List.of(
-            new CoreTacticDefinition.ItemCost(id("steel_ingot"), 4),
-            new CoreTacticDefinition.ItemCost(id("aluminum_ingot"), 2),
-            new CoreTacticDefinition.ItemCost(ResourceLocation.withDefaultNamespace("book"), 1));
+            new CoreTacticDefinition.ItemCost(id("steel_ingot"), 12),
+            new CoreTacticDefinition.ItemCost(id("aluminum_ingot"), 6),
+            new CoreTacticDefinition.ItemCost(id("outfitting_blueprint"), 2));
 
     private static final List<CoreTacticDefinition.ItemCost> COMBAT_ENROLL_COSTS = List.of(
-            new CoreTacticDefinition.ItemCost(id("naval_trophy"), 4),
-            new CoreTacticDefinition.ItemCost(ResourceLocation.withDefaultNamespace("book"), 1));
+            new CoreTacticDefinition.ItemCost(id("naval_trophy"), 8),
+            new CoreTacticDefinition.ItemCost(id("outfitting_blueprint"), 4));
 
     public static final List<CoreTacticDefinition> BUILTIN_TACTICS = List.of(
             builtin(LAND_NAVIGATION, CoreTacticDefinition.Category.NAVIGATION, 1, UTILITY_ENROLL_COSTS,

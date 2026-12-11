@@ -52,10 +52,13 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
 import net.minecraft.world.Containers;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
@@ -66,6 +69,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -86,6 +90,9 @@ public final class ExpeditionDeskBlockEntity extends BlockEntity implements Harb
     public static final int FUEL_CAPACITY = 32_000;
     public static final int CRUDE_CAPACITY = 16_000;
     public static final int DEFAULT_WATERMARK = 8_000;
+    public static final float WHEEL_SPIN_DEG_PER_TICK = 3.0F;
+    public static final float WHEEL_ACCEL_DEG_PER_TICK_SQ = 0.15F;
+    private static final String TAG_HAS_RUNNING = "HasRunningExpedition";
 
     private static final ResourceLocation DEFAULT_ROUTE_ID =
             ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "1_1");
@@ -170,6 +177,11 @@ public final class ExpeditionDeskBlockEntity extends BlockEntity implements Harb
     private int fuelWatermarkMb = DEFAULT_WATERMARK;
     private boolean harvestDrop;
     private boolean suppressSlotAuthReset;
+    private boolean syncedRunning;
+    private boolean clientHasRunningExpedition;
+    private float prevWheelAngleDeg;
+    private float wheelAngleDeg;
+    private float wheelSpeedDegPerTick;
 
     private static void resetAuthorizationCache(TeamSlot team) {
         team.visitedAbyssalWillCached = false;
@@ -296,9 +308,49 @@ public final class ExpeditionDeskBlockEntity extends BlockEntity implements Harb
         updateComparator();
     }
 
+    public boolean hasRunningExpedition() {
+        return (level != null && level.isClientSide) ? clientHasRunningExpedition : anyTeamRunning();
+    }
+
+    private boolean anyTeamRunning() {
+        for (TeamSlot team : teams) {
+            if (team.state == TeamState.RUNNING) return true;
+        }
+        return false;
+    }
+
+    public float wheelAngleDegrees(float partialTick) {
+        return Mth.lerp(partialTick, prevWheelAngleDeg, wheelAngleDeg);
+    }
+
+    public static void clientTick(Level level, BlockPos pos, BlockState state, ExpeditionDeskBlockEntity be) {
+        if (!be.clientHasRunningExpedition && be.wheelSpeedDegPerTick == 0.0F) {
+            be.prevWheelAngleDeg = be.wheelAngleDeg;
+            return;
+        }
+        be.prevWheelAngleDeg = be.wheelAngleDeg;
+        if (be.prevWheelAngleDeg >= 360.0F) {
+            be.prevWheelAngleDeg -= 360.0F;
+            be.wheelAngleDeg -= 360.0F;
+        }
+        float targetSpeed = be.clientHasRunningExpedition ? WHEEL_SPIN_DEG_PER_TICK : 0.0F;
+        be.wheelSpeedDegPerTick = Mth.approach(be.wheelSpeedDegPerTick, targetSpeed, WHEEL_ACCEL_DEG_PER_TICK_SQ);
+        be.wheelAngleDeg += be.wheelSpeedDegPerTick;
+    }
+
+    private void syncRunningStateIfChanged() {
+        if (level == null || level.isClientSide || isRemoved()) return;
+        boolean running = anyTeamRunning();
+        if (running == syncedRunning) return;
+        syncedRunning = running;
+        BlockState state = getBlockState();
+        level.sendBlockUpdated(worldPosition, state, state, Block.UPDATE_CLIENTS);
+    }
+
     private void updateComparator() {
         if (level != null && !level.isClientSide) {
             level.updateNeighbourForOutputSignal(worldPosition, getBlockState().getBlock());
+            syncRunningStateIfChanged();
         }
     }
 
@@ -317,13 +369,57 @@ public final class ExpeditionDeskBlockEntity extends BlockEntity implements Harb
     @Override
     public void onLoad() {
         super.onLoad();
-        if (level instanceof ServerLevel sl && sl.dimension() == Level.OVERWORLD && boundHarborId == null) {
-            UUID adopted = HarborRegistrySavedData.get(sl).resolveHarborForUnowned(worldPosition);
-            if (adopted != null) {
-                boundHarborId = adopted;
-                setChanged();
+        if (level instanceof ServerLevel sl && sl.dimension() == Level.OVERWORLD) {
+            HarborRegistrySavedData reg = HarborRegistrySavedData.get(sl);
+            if (boundHarborId != null && reg.isDeregistered(boundHarborId)) {
+                handleHarborDeregistered(false);
+            }
+            if (boundHarborId == null) {
+                UUID adopted = reg.resolveHarborForUnowned(worldPosition);
+                if (adopted != null) {
+                    boundHarborId = adopted;
+                    setChanged();
+                }
             }
         }
+    }
+
+    // 所属港区永久注销：立即停止并直接召回全部在途/暂停远征（解锁核心，保留 PENDING_CLAIM 待领产物），清空旧路由与绑定以便新提督府自动接入。
+    public void handleHarborDeregistered(boolean notifyNeighbors) {
+        boolean changed = false;
+        for (int i = 0; i < TEAM_COUNT; i++) {
+            TeamSlot team = teams[i];
+            if (team.state == TeamState.RUNNING || team.state == TeamState.PAUSED) {
+                resetTeamToIdle(team);
+                changed = true;
+            }
+        }
+        if (!routeTargets.isEmpty()) {
+            routeTargets.clear();
+            changed = true;
+        }
+        if (boundHarborId != null) {
+            boundHarborId = null;
+            changed = true;
+        }
+        if (changed) {
+            setChanged();
+            if (notifyNeighbors) {
+                updateComparator();
+            }
+        }
+    }
+
+    private void resetTeamToIdle(TeamSlot team) {
+        if (team.taskId != null && boundHarborId != null && level instanceof ServerLevel sl) {
+            HarborLogisticsSavedData.get(sl).releaseActiveExpedition(boundHarborId, team.taskId);
+        }
+        team.taskId = null;
+        team.state = TeamState.IDLE;
+        resetAuthorizationCache(team);
+        team.startGameTime = 0L;
+        team.endGameTime = 0L;
+        team.frozenRemainingTicks = 0;
     }
 
     public void releaseAllActiveTasksOnRemoval() {
@@ -562,15 +658,7 @@ public final class ExpeditionDeskBlockEntity extends BlockEntity implements Harb
         if (teamIdx < 0 || teamIdx >= TEAM_COUNT || !(level instanceof ServerLevel sl)) return false;
         TeamSlot team = teams[teamIdx];
         if (team.state != TeamState.RUNNING && team.state != TeamState.PAUSED) return false;
-        if (team.taskId != null && boundHarborId != null) {
-            HarborLogisticsSavedData.get(sl).releaseActiveExpedition(boundHarborId, team.taskId);
-        }
-        team.taskId = null;
-        team.state = TeamState.IDLE;
-        resetAuthorizationCache(team);
-        team.startGameTime = 0L;
-        team.endGameTime = 0L;
-        team.frozenRemainingTicks = 0;
+        resetTeamToIdle(team);
         if (actor != null) {
             actor.displayClientMessage(Component.translatable("message.piranport.expedition.recalled", teamIdx + 1), true);
         }
@@ -642,6 +730,18 @@ public final class ExpeditionDeskBlockEntity extends BlockEntity implements Harb
         if (!(level instanceof ServerLevel sl)) return;
         ServerLevel overworld = sl.getServer().overworld();
         long now = overworld.getGameTime();
+        if (be.boundHarborId != null) {
+            HarborRegistrySavedData reg = HarborRegistrySavedData.get(overworld);
+            if (reg.isDeregistered(be.boundHarborId)) {
+                be.handleHarborDeregistered(true);
+                if (sl.dimension() == Level.OVERWORLD) {
+                    UUID adopted = reg.resolveHarborForUnowned(pos);
+                    if (adopted != null) {
+                        be.setBoundHarborId(adopted);
+                    }
+                }
+            }
+        }
         boolean completedThisTick = false;
 
         // 1. 逐队检查主世界 gameTime 到期（每次到期严格只结算 1 轮，不受 dayTime/睡觉影响）。
@@ -696,6 +796,7 @@ public final class ExpeditionDeskBlockEntity extends BlockEntity implements Harb
                 }
             }
         }
+        be.syncRunningStateIfChanged();
     }
 
     private void completeTeam(ServerLevel overworld, int teamIdx) {
@@ -975,7 +1076,30 @@ public final class ExpeditionDeskBlockEntity extends BlockEntity implements Harb
         boundHarborId = tag.hasUUID("BoundHarborId") ? tag.getUUID("BoundHarborId") : null;
         if (tag.contains("DeskState", Tag.TAG_COMPOUND)) {
             readStateTag(tag.getCompound("DeskState"), registries);
+            syncedRunning = anyTeamRunning();
         }
+    }
+
+    @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        CompoundTag tag = new CompoundTag();
+        tag.putBoolean(TAG_HAS_RUNNING, anyTeamRunning());
+        return tag;
+    }
+
+    @Override
+    public ClientboundBlockEntityDataPacket getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    @Override
+    public void handleUpdateTag(CompoundTag tag, HolderLookup.Provider registries) {
+        clientHasRunningExpedition = tag.getBoolean(TAG_HAS_RUNNING);
+    }
+
+    @Override
+    public void onDataPacket(Connection connection, ClientboundBlockEntityDataPacket packet, HolderLookup.Provider registries) {
+        handleUpdateTag(packet.getTag(), registries);
     }
 
     @Override
@@ -1000,6 +1124,7 @@ public final class ExpeditionDeskBlockEntity extends BlockEntity implements Harb
         if (cd != null && !cd.isEmpty()) {
             readStateTag(cd.copyTag(), registries);
             setChanged();
+            syncRunningStateIfChanged();
         }
     }
 

@@ -1,0 +1,37 @@
+{
+  "order": 96,
+  "category": "missile_launcher",
+  "tier": "T3",
+  "aliases": [
+    "潜载发射筒（033G）",
+    "潜载发射筒(033G)",
+    "Submarine Missile Tube (Type 033G)",
+    "033G潜载发射筒",
+    "潜射导弹发射筒"
+  ],
+  "max_damage": 2000,
+  "missile_spec": {
+    "role": "anti_ship",
+    "submarine_capable": true
+  },
+  "combat": {
+    "barrels": 1,
+    "ammo_cost_per_shot": 1,
+    "reload_ticks": 170,
+    "converge_ticks": 30,
+    "base_damage": 44.0,
+    "secondary_damage": 0.0,
+    "muzzle_speed": 1.02,
+    "gravity": 0.0,
+    "effective_range": 128.0,
+    "spread_base_deg": 0.24,
+    "spread_free_deg": 0.58,
+    "he_splash_radius": 0.0,
+    "depth_charge_water_radius": 0.0,
+    "ap_armor_ignore": 0.4,
+    "aa_proximity_radius": 0.9,
+    "durability_cost": 1,
+    "guidance": "guided",
+    "requires_lock": true
+  }
+}

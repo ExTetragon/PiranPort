@@ -4,11 +4,25 @@
   "title_key": "engineering.piranport.node.heavy_salvo_director",
   "desc_key": "engineering.piranport.node.heavy_salvo_director.desc",
   "max_level": 3,
-  "level_costs": [1, 2, 3],
-  "prerequisites": ["piranport:heavy_boiler_boost"],
+  "level_costs": [
+    2,
+    3,
+    5
+  ],
+  "prerequisites": [
+    "piranport:heavy_boiler_boost"
+  ],
   "min_branch_total_level": 0,
   "effects": {
-    "heavy_gun_dispersion": [-0.06, -0.12, -0.18],
-    "heavy_gun_reload": [-0.04, -0.08, -0.12]
+    "heavy_gun_dispersion": [
+      -0.06,
+      -0.12,
+      -0.18
+    ],
+    "heavy_gun_reload": [
+      -0.04,
+      -0.08,
+      -0.12
+    ]
   }
 }

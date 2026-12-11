@@ -54,9 +54,9 @@ public final class OilRefineryScreen extends AbstractContainerScreen<OilRefinery
         if (fill > 0) g.fill(x + 94, y + 50, x + 94 + fill, y + 58, 0xFFE5A93B);
 
         String crudeText = Component.translatable("gui.piranport.oil_refinery.crude").getString()
-                + ": " + s.crudeMb() + " / " + OilRefineryMath.CRUDE_TANK_CAPACITY + " mB";
+                + ": " + s.crudeMb() + "/" + OilRefineryMath.CRUDE_TANK_CAPACITY + "mB";
         String fuelText = Component.translatable("gui.piranport.oil_refinery.fuel").getString()
-                + ": " + s.fuelMb() + " / " + OilRefineryMath.FUEL_TANK_CAPACITY + " mB";
+                + ": " + s.fuelMb() + "/" + OilRefineryMath.FUEL_TANK_CAPACITY + "mB";
         g.drawString(font, crudeText, x + 92, y + 64, NavalGuiTheme.TEXT_MAIN, false);
         g.drawString(font, fuelText, x + 92, y + 74, 0xFFF2C96B, false);
 

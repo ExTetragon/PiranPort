@@ -8,6 +8,7 @@ import com.lex0v0.piranport.domain.equipment.EquipmentCategory;
 import com.lex0v0.piranport.domain.equipment.EquipmentDefinition;
 import com.lex0v0.piranport.domain.equipment.EquipmentSurvivalMath;
 import com.lex0v0.piranport.domain.equipment.MissileSpec;
+import com.lex0v0.piranport.domain.ship.ShipStats;
 import com.lex0v0.piranport.content.item.EquipmentItem;
 import com.lex0v0.piranport.util.ClassificationText;
 import java.util.ArrayList;
@@ -15,7 +16,6 @@ import java.util.List;
 import java.util.Locale;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.item.ItemStack;
 
 // 普通提示显示分类和单件状态，Shift 详情显示属性修正与被动功能概要。
@@ -26,19 +26,17 @@ public final class EquipmentTooltips {
         var result = new ArrayList<Component>();
         if (!(stack.getItem() instanceof EquipmentItem item)) return result;
         var definition = EquipmentRules.definition(stack);
-        if (definition.isPresent()) {
-            var tier = definition.get().tier();
-            result.add(Component.literal(tier.starString() + " ")
-                    .append(Component.translatable(tier.translationKey()))
-                    .withStyle(style -> style.withColor(tier.colorRgb())));
-        }
         result.add(line("classification", definition.map(ClassificationText::equipment).orElseGet(() -> ClassificationText.equipment(item.category()))));
         if (definition.isEmpty()) return result;
         var value = definition.get();
-        result.add(line("durability", EquipmentRules.remainingDurability(stack), stack.getMaxDamage()));
+        int remaining = EquipmentRules.remainingDurability(stack);
+        if (remaining < stack.getMaxDamage()) result.add(line("durability", remaining, stack.getMaxDamage()));
         if (EquipmentRules.broken(stack)) result.add(Component.translatable("tooltip.piranport.equipment.broken").withStyle(ChatFormatting.RED));
-        if (value.category().group() == EquipmentCategory.Group.AIRCRAFT) result.add(line("fuel", EquipmentRules.fuel(stack).getFluid().getAmount(), value.fuelCapacity()));
-        result.add(line("hold_shift"));
+        if (value.category().group() == EquipmentCategory.Group.AIRCRAFT) {
+            int fuelAmount = EquipmentRules.fuel(stack).getFluid().getAmount();
+            if (fuelAmount > 0) result.add(line("fuel", fuelAmount, value.fuelCapacity()));
+        }
+        if (!details(stack).isEmpty()) result.add(line("hold_shift"));
         return result;
     }
     public static List<Component> details(ItemStack stack) {
@@ -47,91 +45,96 @@ public final class EquipmentTooltips {
         var value = definition.get();
         var stats = value.modifiers();
         var lines = new ArrayList<Component>();
-        lines.add(line("modifiers", stats.durability(), stats.armor(), stats.speed()));
+        appendNonZeroModifiers(lines, stats);
         switch (value.category()) {
-            case ARMOR -> lines.add(line("armor_detail",
-                    fmt((float) EquipmentSurvivalMath.armorToughnessBonus(value)),
-                    fmt((float) EquipmentSurvivalMath.armorImpactPoints(value))));
-            case PROPULSION_SYSTEM -> lines.add(line("propulsion_detail", fmtTrim((float) stats.speed())));
-            case RADAR -> {
-                lines.add(line("radar_detail"));
-                lines.add(line("hint.diminishing"));
-            }
-            case SONAR -> {
-                lines.add(line("sonar_detail"));
-                lines.add(line("hint.diminishing"));
+            case ARMOR -> {
+                lines.add(line("stat.toughness", fmt((float) EquipmentSurvivalMath.armorToughnessBonus(value))));
+                lines.add(line("stat.impact", fmt((float) EquipmentSurvivalMath.armorImpactPoints(value))));
             }
             case MAIN_GUN -> WeaponCombatCatalog.find(value.id()).ifPresent(spec -> appendMainGunDetails(lines, spec));
-            case SECONDARY_GUN -> WeaponCombatCatalog.find(value.id()).ifPresent(spec -> {
-                lines.add(line(
-                        "secondary_gun_detail", spec.barrels(), fmt(spec.baseDamage()),
-                        fmtSec(spec.reloadTicks()), fmtInt(spec.effectiveRange()), fmt(spec.aaProximityRadius())));
-                lines.add(line(spec.canInterceptMissiles()
-                        ? "secondary_anti_missile.yes" : "secondary_anti_missile.no"));
-            });
+            case SECONDARY_GUN -> WeaponCombatCatalog.find(value.id()).ifPresent(spec -> appendSecondaryGunDetails(lines, spec));
             case TORPEDO_LAUNCHER -> WeaponCombatCatalog.find(value.id()).ifPresent(spec -> appendTorpedoDetails(lines, spec));
-            case DEPTH_CHARGE_PROJECTOR -> WeaponCombatCatalog.find(value.id()).ifPresent(spec -> lines.add(line(
-                    "depth_charge_detail", spec.barrels(), fmt(spec.underwaterDamage()),
-                    fmt(spec.underwaterSplashRadius()), fmtSec(spec.reloadTicks()))));
+            case DEPTH_CHARGE_PROJECTOR -> WeaponCombatCatalog.find(value.id()).ifPresent(spec -> appendDepthChargeDetails(lines, spec));
             case MISSILE_LAUNCHER -> WeaponCombatCatalog.find(value.id()).ifPresent(spec -> appendMissileDetails(lines, value, spec));
             case FIGHTER, BOMBER, TORPEDO_BOMBER, RECONNAISSANCE_AIRCRAFT ->
                     AircraftCombatCatalog.find(value.id()).ifPresent(spec -> appendAircraftDetails(lines, spec));
-            case QUICK_REPAIR, DAMAGE_CONTROL -> lines.add(line("consumable_detail"));
+            case PROPULSION_SYSTEM, RADAR, SONAR, QUICK_REPAIR, DAMAGE_CONTROL -> {}
         }
         return lines;
     }
 
+    private static void appendNonZeroModifiers(List<Component> lines, ShipStats stats) {
+        if (Math.abs(stats.durability()) > 1e-6) {
+            lines.add(line("mod_durability", signedFmt(stats.durability())));
+        }
+        if (Math.abs(stats.armor()) > 1e-6) {
+            lines.add(line("mod_armor", signedFmt(stats.armor())));
+        }
+        if (Math.abs(stats.speed()) > 1e-6) {
+            lines.add(line("mod_speed", signedFmt(stats.speed())));
+        }
+    }
+
+    private static String signedFmt(double value) {
+        return (value > 0 ? "+" : "") + fmtTrim((float) value);
+    }
+
     private static void appendMainGunDetails(List<Component> lines, WeaponCombatSpec spec) {
-        lines.add(line("main_gun_detail_1", spec.barrels(), fmt(spec.baseDamage()),
-                fmtSec(spec.reloadTicks()), fmtInt(spec.effectiveRange())));
-        lines.add(line("main_gun_detail_2", pct(spec.apArmorIgnore()),
-                fmt(spec.heSplashRadius()), fmt(spec.aaProximityRadius())));
-        lines.add(line("hint.main_gun_armor"));
+        lines.add(line("stat.damage", fmt(spec.baseDamage())));
+        lines.add(line("stat.reload", fmtSec(spec.reloadTicks())));
+        lines.add(line("stat.range", fmtInt(spec.effectiveRange())));
+        lines.add(line("stat.ap_pen", pct(spec.apArmorIgnore())));
+        lines.add(line("stat.he_splash", fmt(spec.heSplashRadius())));
+        lines.add(line("stat.aa_prox", fmt(spec.aaProximityRadius())));
+    }
+
+    private static void appendSecondaryGunDetails(List<Component> lines, WeaponCombatSpec spec) {
+        lines.add(line("stat.damage", fmt(spec.baseDamage())));
+        lines.add(line("stat.reload", fmtSec(spec.reloadTicks())));
+        lines.add(line("stat.secondary_range", fmtInt(spec.effectiveRange())));
+        lines.add(line("stat.aa_prox", fmt(spec.aaProximityRadius())));
+        lines.add(line(spec.canInterceptMissiles()
+                ? "secondary_anti_missile.yes" : "secondary_anti_missile.no"));
     }
 
     private static void appendTorpedoDetails(List<Component> lines, WeaponCombatSpec spec) {
-        lines.add(line("torpedo_detail_1", spec.barrels(), fmt(spec.baseDamage()),
-                fmt(spec.underwaterDamage()), fmtSec(spec.reloadTicks())));
-        lines.add(line("torpedo_detail_2", fmtInt(spec.effectiveRange()), pct(spec.apArmorIgnore())));
-        lines.add(line("hint.torpedo_armor"));
+        lines.add(line("stat.torpedo_straight", fmt(spec.baseDamage())));
+        lines.add(line("stat.torpedo_guided", fmt(spec.underwaterDamage())));
+        lines.add(line("stat.reload", fmtSec(spec.reloadTicks())));
+        lines.add(line("stat.range", fmtInt(spec.effectiveRange())));
+        lines.add(line("stat.armor_pen", pct(spec.apArmorIgnore())));
+    }
+
+    private static void appendDepthChargeDetails(List<Component> lines, WeaponCombatSpec spec) {
+        lines.add(line("stat.damage", fmt(spec.underwaterDamage())));
+        lines.add(line("stat.splash", fmt(spec.underwaterSplashRadius())));
+        lines.add(line("stat.reload", fmtSec(spec.reloadTicks())));
     }
 
     private static void appendMissileDetails(List<Component> lines, EquipmentDefinition def, WeaponCombatSpec spec) {
         MissileSpec ms = spec.missileSpec().or(() -> def.missileSpec()).orElse(MissileSpec.SURFACE_ANTI_SHIP);
-        MutableComponent role = Component.translatable("tooltip.piranport.equipment.missile_role."
-                + (ms.isAntiAir() ? "anti_air" : "anti_ship"));
-        if (ms.submarineCapable()) {
-            role = role.append(Component.translatable("tooltip.piranport.equipment.missile_role.sub_suffix"));
-        }
-        lines.add(line("missile_detail_1", role, fmt(spec.baseDamage()),
-                fmtSec(spec.reloadTicks()), fmtInt(spec.effectiveRange())));
+        lines.add(line("stat.damage", fmt(spec.baseDamage())));
+        lines.add(line("stat.reload", fmtSec(spec.reloadTicks())));
+        lines.add(line("stat.range", fmtInt(spec.effectiveRange())));
         if (ms.isAntiAir()) {
-            lines.add(line("missile_detail_2_aa", fmt(spec.aaProximityRadius())));
+            lines.add(line("stat.missile_aa_prox", fmt(spec.aaProximityRadius())));
         } else {
-            lines.add(line("missile_detail_2_as", pct(spec.apArmorIgnore()), fmt(spec.aaProximityRadius())));
-            lines.add(line("hint.missile_armor"));
+            lines.add(line("stat.armor_pen", pct(spec.apArmorIgnore())));
+            lines.add(line("stat.contact_prox", fmt(spec.aaProximityRadius())));
         }
     }
 
     private static void appendAircraftDetails(List<Component> lines, AircraftCombatSpec spec) {
-        String roleKey = "tooltip.piranport.equipment.aircraft_role." + spec.role().name().toLowerCase(Locale.ROOT);
-        lines.add(line("aircraft_detail_1", Component.translatable(roleKey),
-                spec.maxVisualWingmen(), fmtInt(spec.maxOperatingRadius())));
+        lines.add(line("stat.operating_radius", fmtInt(spec.maxOperatingRadius())));
         if (!spec.requiresAmmo()) {
-            lines.add(line("aircraft_detail_recon", fmtSec(spec.turnAroundCooldownTicks())));
+            lines.add(line("stat.turnaround", fmtSec(spec.turnAroundCooldownTicks())));
         } else if (spec.category() == EquipmentCategory.FIGHTER && spec.secondaryBaseDamage() > 0.0F) {
-            lines.add(line("aircraft_detail_fighter", spec.minSortieAmmo(), spec.maxSortieAmmo(),
-                    spec.ammoPerEngagement(), fmt(spec.primaryBaseDamage()),
-                    fmt(spec.secondaryBaseDamage()), fmtSec(spec.turnAroundCooldownTicks())));
+            lines.add(line("stat.cap_damage", fmt(spec.primaryBaseDamage())));
+            lines.add(line("stat.intercept_damage", fmt(spec.secondaryBaseDamage())));
+            lines.add(line("stat.turnaround", fmtSec(spec.turnAroundCooldownTicks())));
         } else {
-            lines.add(line("aircraft_detail_strike", spec.minSortieAmmo(), spec.maxSortieAmmo(),
-                    spec.ammoPerEngagement(), fmt(spec.primaryBaseDamage()),
-                    fmtSec(spec.turnAroundCooldownTicks())));
-            if (spec.category() == EquipmentCategory.BOMBER) {
-                lines.add(line("hint.bomber_armor"));
-            } else if (spec.category() == EquipmentCategory.TORPEDO_BOMBER) {
-                lines.add(line("hint.torpedo_armor"));
-            }
+            lines.add(line("stat.damage", fmt(spec.primaryBaseDamage())));
+            lines.add(line("stat.turnaround", fmtSec(spec.turnAroundCooldownTicks())));
         }
     }
 

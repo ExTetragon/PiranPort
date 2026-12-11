@@ -72,12 +72,7 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
     private int clientEquipCapacity;
     private byte clientLockedAircraftMask;
     private int clientPrecisionLevel;
-    private int clientDismantleLevel;
     private double clientRepairCostDelta;
-    private double clientSalvageMetalBonus;
-    private double clientSalvageBpT2;
-    private double clientSalvageBpT3;
-    private double clientSalvageBpT4;
 
     public DevelopmentFactoryMenu(int id, Inventory inventory, RegistryFriendlyByteBuf buffer) {
         this(id, inventory, clientEntity(inventory, buffer, DevelopmentFactoryBlockEntity.class));
@@ -115,18 +110,7 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
     public int mirrorWeaponCapacity() { return clientWeaponCapacity; }
     public int mirrorEquipCapacity() { return clientEquipCapacity; }
     public int clientPrecisionLevel() { return clientPrecisionLevel; }
-    public int clientDismantleLevel() { return clientDismantleLevel; }
     public double clientRepairCostDelta() { return clientRepairCostDelta; }
-    public double clientSalvageMetalBonus() { return clientSalvageMetalBonus; }
-    public double clientSalvageBlueprintBonus(NavalTier tier) {
-        if (tier == null) return 0.0;
-        return switch (tier) {
-            case T2 -> clientSalvageBpT2;
-            case T3 -> clientSalvageBpT3;
-            case T4 -> clientSalvageBpT4;
-            default -> 0.0;
-        };
-    }
 
     public ItemStack mirrorStack(int mirrorIndex) {
         if (mirrorIndex < 0 || mirrorIndex >= MIRROR_TOTAL) return ItemStack.EMPTY;
@@ -194,12 +178,7 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
         writeBaseCargoViewFields(tag, serverPlayer);
         var bonuses = EngineeringAttributeApplier.bonusesFor(serverPlayer, null);
         tag.putByte("PrecisionLv", (byte) bonuses.level(EngineeringTechMath.PRECISION_MAINTENANCE));
-        tag.putByte("DismantleLv", (byte) bonuses.level(EngineeringTechMath.RIGGING_DISMANTLING));
         tag.putDouble("RepairCostDelta", bonuses.effectValue("repair_cost"));
-        tag.putDouble("SalvageMetalBonus", bonuses.effectValue("salvage_metal"));
-        tag.putDouble("SalvageBpT2", bonuses.salvageBlueprintBonus(NavalTier.T2));
-        tag.putDouble("SalvageBpT3", bonuses.salvageBlueprintBonus(NavalTier.T3));
-        tag.putDouble("SalvageBpT4", bonuses.salvageBlueprintBonus(NavalTier.T4));
         ItemStack core = PlayerRiggingRules.coreCopy(serverPlayer);
         var shipOpt = !core.isEmpty() && RiggingCoreRules.status(core) == RiggingCoreRules.IdentityStatus.VALID
                 ? RiggingCoreRules.definition(core) : java.util.Optional.<com.lex0v0.piranport.domain.ship.ShipDefinition>empty();
@@ -246,12 +225,7 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
         return Objects.hash(activeTab, super.computeViewHash(serverPlayer), lockedMask,
                 NpcCatalog.revision(),
                 bonuses.level(EngineeringTechMath.PRECISION_MAINTENANCE),
-                bonuses.level(EngineeringTechMath.RIGGING_DISMANTLING),
-                Double.hashCode(bonuses.effectValue("repair_cost")),
-                Double.hashCode(bonuses.effectValue("salvage_metal")),
-                Double.hashCode(bonuses.salvageBlueprintBonus(NavalTier.T2)),
-                Double.hashCode(bonuses.salvageBlueprintBonus(NavalTier.T3)),
-                Double.hashCode(bonuses.salvageBlueprintBonus(NavalTier.T4)));
+                Double.hashCode(bonuses.effectValue("repair_cost")));
     }
 
     @Override
@@ -276,12 +250,7 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
         this.activeTab = (rawTab == TAB_REPAIR || rawTab == TAB_DISMANTLE) ? rawTab : TAB_BUILD;
         applyBaseCargoViewFields(view);
         this.clientPrecisionLevel = view.contains("PrecisionLv", Tag.TAG_BYTE) ? Math.clamp(view.getByte("PrecisionLv"), 0, 3) : 0;
-        this.clientDismantleLevel = view.contains("DismantleLv", Tag.TAG_BYTE) ? Math.clamp(view.getByte("DismantleLv"), 0, 3) : 0;
         this.clientRepairCostDelta = view.contains("RepairCostDelta", Tag.TAG_DOUBLE) ? view.getDouble("RepairCostDelta") : -0.10 * this.clientPrecisionLevel;
-        this.clientSalvageMetalBonus = view.contains("SalvageMetalBonus", Tag.TAG_DOUBLE) ? view.getDouble("SalvageMetalBonus") : 0.10 * this.clientDismantleLevel;
-        this.clientSalvageBpT2 = view.contains("SalvageBpT2", Tag.TAG_DOUBLE) ? view.getDouble("SalvageBpT2") : 0.10 * this.clientDismantleLevel;
-        this.clientSalvageBpT3 = view.contains("SalvageBpT3", Tag.TAG_DOUBLE) ? view.getDouble("SalvageBpT3") : (this.clientDismantleLevel == 3 ? 0.50 : 0.15 * this.clientDismantleLevel);
-        this.clientSalvageBpT4 = view.contains("SalvageBpT4", Tag.TAG_DOUBLE) ? view.getDouble("SalvageBpT4") : 0.20 * this.clientDismantleLevel;
         this.clientShipId = view.contains("ShipId", Tag.TAG_STRING)
                 ? ResourceLocation.tryParse(view.getString("ShipId")) : null;
         this.clientWeaponCapacity = view.getInt("WeaponCap");

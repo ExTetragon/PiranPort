@@ -11,6 +11,7 @@ import com.lex0v0.piranport.domain.npc.HarborInfrastructureMath;
 import com.lex0v0.piranport.domain.npc.NpcCatalog;
 import com.lex0v0.piranport.network.NpcNetworking;
 import com.lex0v0.piranport.registry.ModAttachments;
+import com.lex0v0.piranport.rigging.PlayerRiggingRules;
 import com.lex0v0.piranport.rigging.npc.CanteenSlotSnapshot;
 import com.lex0v0.piranport.rigging.npc.HarborHubSnapshot;
 import com.lex0v0.piranport.rigging.npc.PlayerNpcLedgerData;
@@ -219,7 +220,8 @@ public final class HarborFacilityOpener {
                 activeExpeditions,
                 totalExpDone,
                 totalFuelRefined,
-                remoteMode);
+                remoteMode,
+                PlayerRiggingRules.snapshotCargoItemCounts(player));
     }
 
     public static UUID resolveOpenNpcUuid(@Nullable AbstractPortNpcAnchorBlockEntity anchor) {

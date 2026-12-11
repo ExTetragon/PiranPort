@@ -6,7 +6,9 @@ import com.lex0v0.piranport.content.item.harbor.AdmiraltyStorageData;
 import com.lex0v0.piranport.domain.npc.HarborFacilityType;
 import com.lex0v0.piranport.domain.npc.HarborInfrastructureMath;
 import com.lex0v0.piranport.registry.ModBlockEntities;
+import com.lex0v0.piranport.registry.ModBlocks;
 import com.lex0v0.piranport.registry.ModDataComponents;
+import com.lex0v0.piranport.registry.ModItems;
 import com.mojang.serialization.MapCodec;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
@@ -25,6 +27,7 @@ import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LevelEvent;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -33,6 +36,7 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
@@ -84,6 +88,41 @@ public final class AdmiraltyBlock extends AbstractPortNpcAnchorBlock {
     /** 将玩家点击/绑定的提督府任意格位置归一化到持有 BE 的唯一主锚（LOWER）。 */
     public static BlockPos resolveAnchorPos(BlockState state, BlockPos pos) {
         return VerticalDoubleBlockSupport.resolveAnchorPos(state, pos, AdmiraltyBlock.class);
+    }
+
+    /** 零区块强载安全拆除已注销提督府：清空方块实体信息并驱散秘书舰，移除上下两格后掉落无组件的干净提督府物品。 */
+    public static boolean breakAndDropClean(ServerLevel overworld, @Nullable BlockPos pos) {
+        if (overworld == null || pos == null || overworld.dimension() != Level.OVERWORLD) {
+            return false;
+        }
+        LevelChunk chunk = overworld.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
+        if (chunk == null) {
+            return false;
+        }
+        BlockState state = chunk.getBlockState(pos);
+        if (!(state.getBlock() instanceof AdmiraltyBlock)) {
+            return false;
+        }
+        BlockPos lowerPos = resolveAnchorPos(state, pos);
+        BlockState lowerState = lowerPos.equals(pos) ? state : chunk.getBlockState(lowerPos);
+        if (chunk.getBlockEntity(lowerPos) instanceof AdmiraltyBlockEntity admBe) {
+            admBe.clearHarborState();
+        }
+        BlockPos upperPos = lowerPos.above();
+        BlockState upperState = chunk.getBlockState(upperPos);
+        if (upperState.is(ModBlocks.ADMIRALTY.get()) && upperState.getValue(HALF) == DoubleBlockHalf.UPPER) {
+            int upperFlags = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS;
+            overworld.setBlock(upperPos, Blocks.AIR.defaultBlockState(), upperFlags);
+            overworld.updateNeighborsAt(upperPos, ModBlocks.ADMIRALTY.get());
+        }
+        if (lowerState.is(ModBlocks.ADMIRALTY.get())) {
+            int lowerFlags = Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS;
+            overworld.setBlock(lowerPos, Blocks.AIR.defaultBlockState(), lowerFlags);
+            overworld.levelEvent(LevelEvent.PARTICLES_DESTROY_BLOCK, lowerPos, Block.getId(lowerState));
+            Block.popResource(overworld, lowerPos, new ItemStack(ModItems.ADMIRALTY_ITEM.get()));
+            return true;
+        }
+        return false;
     }
 
     @Override

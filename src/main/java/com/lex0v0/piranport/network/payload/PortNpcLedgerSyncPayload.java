@@ -30,7 +30,8 @@ public record PortNpcLedgerSyncPayload(PlayerNpcLedgerData.Snapshot snapshot) im
                 || s.weeklyCommissions().size() > MAX_COMMISSIONS
                 || s.unlockedBriefings().size() > MAX_ID_SET
                 || s.harbor().activeCanteenCuisineXp().size() > MAX_STRING_SET
-                || s.harbor().canteens().size() > HarborInfrastructureMath.MAX_BOUND_CANTEENS) {
+                || s.harbor().canteens().size() > HarborInfrastructureMath.MAX_BOUND_CANTEENS
+                || s.harbor().cargoItemCounts().size() > MAX_ID_SET) {
             throw new IllegalArgumentException("Port NPC ledger snapshot collection exceeds limit");
         }
         return new PortNpcLedgerSyncPayload(s);

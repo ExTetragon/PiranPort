@@ -23,6 +23,9 @@ import com.lex0v0.piranport.domain.campaign.CampaignWaveSpec;
 import com.lex0v0.piranport.domain.campaign.SeaCampaignCatalog;
 import com.lex0v0.piranport.domain.campaign.SeaCampaignDefinition;
 import com.lex0v0.piranport.domain.campaign.SeaEnvironmentMath;
+import com.lex0v0.piranport.domain.npc.EngineeringTechMath;
+import com.lex0v0.piranport.network.NpcNetworking;
+import com.lex0v0.piranport.registry.ModAttachments;
 import com.lex0v0.piranport.registry.ModBlocks;
 import com.lex0v0.piranport.registry.ModItems;
 import com.lex0v0.piranport.registry.ModSounds;
@@ -849,35 +852,65 @@ public final class CampaignSiteTracker {
                 clearTicks, run.playerDeaths, run.objectiveTargetsEscaped);
         boolean offerPursuit = run.ominous || rng.nextDouble() < 0.35;
 
+        List<ServerPlayer> onlineParticipants = new ArrayList<>();
+        boolean anyFirstClear = false;
         for (UUID participantUuid : run.participantUuids) {
-            boolean firstClear = rewardData.markFirstClearIfAbsent(run.buoyPos, participantUuid);
-            int baseTickets = CampaignRewardMath.computeTickets(
-                    run.definition, run.ominous, firstClear, rng.nextDouble());
-            int tickets = partialConvoySink
-                    ? Math.max(1, (int) Math.ceil(baseTickets * 0.70))
-                    : baseTickets;
-            List<ItemStack> extras = CampaignRewardSavedData.buildVictoryExtras(
-                    run.abyssalDimension, run.ominous, rng);
-            if (fullConvoySink) {
-                int bonusBuckets = run.abyssalDimension ? 2 : 1;
-                for (int i = 0; i < bonusBuckets; i++) {
-                    extras.add(new ItemStack(ModItems.FUEL_OIL_BUCKET.get(), 1));
+            ServerPlayer sp = RewardChestSupport.asEligibleActivePlayer(sl.getServer().getPlayerList().getPlayer(participantUuid));
+            if (sp != null) {
+                onlineParticipants.add(sp);
+                if (rewardData.markFirstClearIfAbsent(run.buoyPos, participantUuid)) {
+                    anyFirstClear = true;
                 }
             }
-            rewardData.addPending(new CampaignRewardSavedData.PendingReward(
-                    run.buoyPos,
-                    run.runId,
-                    participantUuid,
-                    run.definition.id(),
-                    run.abyssalDimension,
-                    run.ominous,
-                    firstClear,
-                    tickets,
-                    now,
-                    now + CampaignRewardMath.REWARD_TTL_TICKS,
-                    extras
-            ), now);
+        }
+        int baseTickets = CampaignRewardMath.computeTickets(
+                run.definition, run.ominous, anyFirstClear, rng.nextDouble());
+        int ticketsBeforeBonus = partialConvoySink
+                ? Math.max(1, (int) Math.ceil(baseTickets * 0.70))
+                : baseTickets;
+        double ticketBonus = RewardChestSupport.sumOnlineCombatBonus(
+                sl, run.participantUuids, EngineeringTechMath.EFFECT_COMBAT_TICKET_BONUS);
+        int tickets = EngineeringTechMath.applyExpectedBonus(ticketsBeforeBonus, ticketBonus, rng.nextDouble());
+        int blueprints = CampaignRewardSavedData.computeCampaignBlueprints(
+                run.abyssalDimension, run.ominous, anyFirstClear, partialConvoySink);
 
+        List<ItemStack> rewards = new ArrayList<>();
+        RewardChestSupport.addChunked(rewards, ModItems.REQUISITION_TICKET.get(), tickets);
+        rewards.addAll(CampaignRewardSavedData.buildVictoryExtras(
+                run.abyssalDimension, run.ominous, blueprints, rng));
+        if (fullConvoySink) {
+            int bonusBuckets = run.abyssalDimension ? 2 : 1;
+            for (int i = 0; i < bonusBuckets; i++) {
+                rewards.add(new ItemStack(ModItems.FUEL_OIL_BUCKET.get(), 1));
+            }
+        }
+
+        boolean grantedFirstRelay = false;
+        int bonusRelayCores = 0;
+        if (run.abyssalDimension) {
+            List<ServerPlayer> firstRelayPlayers = new ArrayList<>();
+            for (ServerPlayer sp : onlineParticipants) {
+                if (!sp.getData(ModAttachments.PLAYER_NPC_LEDGER).abyssalCampaignRelayClaimed()) {
+                    firstRelayPlayers.add(sp);
+                }
+            }
+            if (!firstRelayPlayers.isEmpty()) {
+                rewards.add(new ItemStack(ModItems.DIMENSIONAL_RELAY_CORE.get(), 1));
+                grantedFirstRelay = true;
+                for (ServerPlayer sp : firstRelayPlayers) {
+                    sp.getData(ModAttachments.PLAYER_NPC_LEDGER).markAbyssalCampaignRelayClaimed();
+                    NpcNetworking.syncLedgerTo(sp, null);
+                }
+            } else if (rng.nextDouble() < CampaignRewardMath.FIRST_CLEAR_RELAY_FALLBACK_CHANCE) {
+                rewards.add(new ItemStack(ModItems.DIMENSIONAL_RELAY_CORE.get(), 1));
+                bonusRelayCores = 1;
+            }
+        }
+
+        List<BlockPos> placedChests = RewardChestSupport.spawnRewardChests(sl, run.buoyPos, rewards, true, null);
+        Component locationMsg = RewardChestSupport.formatLocationMessage(run.buoyPos, placedChests);
+
+        for (UUID participantUuid : run.participantUuids) {
             boolean isNewRecord = rewardData.recordBestClearIfFaster(run.definition.id(), participantUuid, clearTicks);
             ServerPlayer sp = sl.getServer().getPlayerList().getPlayer(participantUuid);
             if (sp != null) {
@@ -886,9 +919,17 @@ public final class CampaignSiteTracker {
                     awardAdvancement(sp, ADV_OMINOUS_CAMPAIGN, "completed_ominous_campaign");
                 }
                 sp.displayClientMessage(Component.translatable("message.piranport.campaign.victory",
-                        Component.translatable(run.definition.titleKey()), tickets)
+                        Component.translatable(run.definition.titleKey()), tickets, blueprints)
                         .withStyle(ChatFormatting.GOLD), true);
-                sendThreeLineBattleReport(sp, run, grade, clearTicks, isNewRecord, tickets, offerPursuit);
+                sendThreeLineBattleReport(sp, run, grade, clearTicks, isNewRecord, tickets, blueprints, offerPursuit);
+                sp.sendSystemMessage(locationMsg);
+                if (grantedFirstRelay) {
+                    sp.sendSystemMessage(Component.translatable("message.piranport.campaign.first_relay_core_claimed")
+                            .withStyle(ChatFormatting.AQUA));
+                } else if (bonusRelayCores > 0) {
+                    sp.sendSystemMessage(Component.translatable("message.piranport.campaign.bonus_relay_core_claimed",
+                            bonusRelayCores).withStyle(ChatFormatting.AQUA));
+                }
                 sp.playNotifySound(
                         (run.ominous || grade == CampaignReportMath.Grade.SS)
                                 ? ModSounds.CAMPAIGN_VICTORY_OMINOUS.get()
@@ -932,7 +973,6 @@ public final class CampaignSiteTracker {
         run.bossEvent.removeAllPlayers();
         long now = sl.getGameTime();
         long clearTicks = Math.max(1L, now - run.startedGameTime);
-        CampaignRewardSavedData rewardData = CampaignRewardSavedData.get(sl);
         RandomSource rng = sl.getRandom();
         CampaignReportMath.Grade grade = CampaignReportMath.evaluateGrade(
                 CampaignObjectiveMode.ANNIHILATION, run.abyssalDimension, clearTicks, run.playerDeaths, 0);
@@ -941,27 +981,22 @@ public final class CampaignSiteTracker {
         Component pursueName = Component.translatable(
                 nightTitle ? "message.piranport.campaign.pursue_night_name" : "message.piranport.campaign.pursue_day_name");
 
+        int baseRoll = CampaignRewardMath.computeTickets(run.definition, false, false, rng.nextDouble());
+        int baseBonusTickets = Math.max(1, (int) Math.ceil(baseRoll * 0.40));
+        double ticketBonus = RewardChestSupport.sumOnlineCombatBonus(
+                sl, run.participantUuids, EngineeringTechMath.EFFECT_COMBAT_TICKET_BONUS);
+        int bonusTickets = EngineeringTechMath.applyExpectedBonus(baseBonusTickets, ticketBonus, rng.nextDouble());
+        List<ItemStack> rewards = new ArrayList<>();
+        RewardChestSupport.addChunked(rewards, ModItems.REQUISITION_TICKET.get(), bonusTickets);
+        rewards.add(new ItemStack(ModItems.OUTFITTING_BLUEPRINT.get(), 1));
+        rewards.add(new ItemStack(ModItems.FUEL_OIL_BUCKET.get(), 1));
+        if (rng.nextDouble() < archiveChance) {
+            rewards.add(new ItemStack(ModItems.ABYSSAL_COMBAT_ARCHIVE.get(), 1));
+        }
+        List<BlockPos> placedChests = RewardChestSupport.spawnRewardChests(sl, run.buoyPos, rewards, true, null);
+        Component locationMsg = RewardChestSupport.formatLocationMessage(run.buoyPos, placedChests);
+
         for (UUID participantUuid : run.participantUuids) {
-            int baseRoll = CampaignRewardMath.computeTickets(run.definition, false, false, rng.nextDouble());
-            int bonusTickets = Math.max(1, (int) Math.ceil(baseRoll * 0.40));
-            List<ItemStack> extras = new ArrayList<>();
-            extras.add(new ItemStack(ModItems.FUEL_OIL_BUCKET.get(), 1));
-            if (rng.nextDouble() < archiveChance) {
-                extras.add(new ItemStack(ModItems.ABYSSAL_COMBAT_ARCHIVE.get(), 1));
-            }
-            rewardData.addPending(new CampaignRewardSavedData.PendingReward(
-                    run.buoyPos,
-                    UUID.randomUUID(),
-                    participantUuid,
-                    run.definition.id(),
-                    run.abyssalDimension,
-                    run.ominous,
-                    false,
-                    bonusTickets,
-                    now,
-                    now + CampaignRewardMath.REWARD_TTL_TICKS,
-                    extras
-            ), now);
             ServerPlayer sp = sl.getServer().getPlayerList().getPlayer(participantUuid);
             if (sp != null) {
                 sp.displayClientMessage(Component.translatable("message.piranport.campaign.pursue_victory",
@@ -970,6 +1005,7 @@ public final class CampaignSiteTracker {
                         pursueName, Component.literal(grade.name()),
                         CampaignReportMath.formatDurationMmSsTenths(clearTicks),
                         bonusTickets).withStyle(ChatFormatting.GREEN));
+                sp.sendSystemMessage(locationMsg);
                 sp.playNotifySound(ModSounds.CAMPAIGN_VICTORY_OMINOUS.get(), SoundSource.AMBIENT, 0.85F, 1.0F);
             }
         }
@@ -990,7 +1026,7 @@ public final class CampaignSiteTracker {
 
     private static void sendThreeLineBattleReport(
             ServerPlayer sp, ActiveRun run, CampaignReportMath.Grade grade,
-            long clearTicks, boolean isNewRecord, int tickets, boolean offerPursuit) {
+            long clearTicks, boolean isNewRecord, int tickets, int blueprints, boolean offerPursuit) {
         Component affixComp = run.ominous
                 ? Component.translatable(run.definition.ominousAffix().titleKey())
                 : Component.translatable("message.piranport.campaign.affix_none");
@@ -1010,7 +1046,7 @@ public final class CampaignSiteTracker {
                 ? Component.translatable("message.piranport.campaign.report_pursue_tag")
                 : Component.empty();
         sp.sendSystemMessage(Component.translatable("message.piranport.campaign.report_line_3",
-                tickets, pursueHint).withStyle(ChatFormatting.GREEN));
+                tickets, blueprints, pursueHint).withStyle(ChatFormatting.GREEN));
     }
 
     private static void abortRun(ServerLevel sl, ActiveRun run, String messageKey) {

@@ -209,27 +209,19 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
     }
 
     private record RepairSummary(int equippedCount, int manualCount, int totalCount, EquipmentSurvivalMath.RepairCost cost) {}
-    private record DismantleSummary(int count, EquipmentSurvivalMath.SalvageMetalYield metals, int guaranteedBlueprints, double expectedBlueprints) {}
+    private record DismantleSummary(int count, EquipmentSurvivalMath.SalvageMetalYield metals) {}
 
     private DismantleSummary computeDismantleSummary() {
         int count = 0;
-        double metalBonus = menu.clientSalvageMetalBonus();
         EquipmentSurvivalMath.SalvageMetalYield metals = EquipmentSurvivalMath.SalvageMetalYield.ZERO;
-        int guaranteed = 0;
-        double expected = 0.0;
         for (int i = 0; i < DevelopmentFactoryMenu.MANUAL_REPAIR_COUNT; i++) {
             ItemStack stack = menu.getSlot(DevelopmentFactoryMenu.MANUAL_SLOTS_START + i).getItem();
             if (!DevelopmentFactoryMenu.isDismantlableEquipment(stack)) continue;
-            var defOpt = EquipmentRules.definition(stack);
-            if (defOpt.isEmpty()) continue;
+            if (EquipmentRules.definition(stack).isEmpty()) continue;
             count++;
-            metals = metals.add(menu.factory.salvageMetalForBonus(stack, metalBonus));
-            var tier = defOpt.get().tier();
-            var spec = EquipmentSurvivalMath.salvageBlueprintSpecWithBonus(tier, menu.clientSalvageBlueprintBonus(tier));
-            guaranteed += spec.guaranteedCount();
-            expected += spec.expectedCount();
+            metals = metals.add(menu.factory.salvageMetalFor(stack));
         }
-        return new DismantleSummary(count, metals, guaranteed, expected);
+        return new DismantleSummary(count, metals);
     }
 
     private RepairSummary computeRepairSummary() {
@@ -386,7 +378,7 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
         // 2. 中栏：3×4 手动维修槽（12 格）
         ManufacturingGuiStyle.frame(g, leftPos + 142, topPos + 24, 92, 114);
         g.drawString(font, tr("repair.manual_title"), leftPos + 148, topPos + 28, WHITE, false);
-        String manCountStr = countManualDamaged() + " / " + DevelopmentFactoryMenu.MANUAL_REPAIR_COUNT;
+        String manCountStr = countManualDamaged() + "/" + DevelopmentFactoryMenu.MANUAL_REPAIR_COUNT;
         g.drawString(font, manCountStr, leftPos + 228 - font.width(manCountStr), topPos + 28, CYAN, false);
         g.fill(leftPos + 146, topPos + 40, leftPos + 230, topPos + 41, 0xff2b526d);
         center(g, tr("repair.manual_hint_top"), 188, 43, MUTED);
@@ -416,9 +408,9 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
         long haveSteel = ManufacturingMaterials.available(cache, "steel");
         long haveAlum = ManufacturingMaterials.available(cache, "aluminum");
         String ingotUnit = tr("unit_ingots").getString();
-        drawRepairCostRow(g, 53, tr("fuel"), summary.cost.fuelMb() + " / " + haveFuel + " mB", !creative && haveFuel < summary.cost.fuelMb());
-        drawRepairCostRow(g, 64, tr("steel"), ManufacturingText.metal(summary.cost.steelNuggets()) + " / " + ManufacturingText.metal(haveSteel) + " " + ingotUnit, !creative && haveSteel < summary.cost.steelNuggets());
-        drawRepairCostRow(g, 75, tr("aluminum"), ManufacturingText.metal(summary.cost.aluminumNuggets()) + " / " + ManufacturingText.metal(haveAlum) + " " + ingotUnit, !creative && haveAlum < summary.cost.aluminumNuggets());
+        drawRepairCostRow(g, 53, tr("fuel"), summary.cost.fuelMb() + "/" + haveFuel + "mB", !creative && haveFuel < summary.cost.fuelMb());
+        drawRepairCostRow(g, 64, tr("steel"), ManufacturingText.metal(summary.cost.steelNuggets()) + "/" + ManufacturingText.metal(haveSteel) + ingotUnit, !creative && haveSteel < summary.cost.steelNuggets());
+        drawRepairCostRow(g, 75, tr("aluminum"), ManufacturingText.metal(summary.cost.aluminumNuggets()) + "/" + ManufacturingText.metal(haveAlum) + ingotUnit, !creative && haveAlum < summary.cost.aluminumNuggets());
 
         ManufacturingGuiStyle.frame(g, leftPos + 240, topPos + 114, 136, 24);
         center(g, Component.literal(shorten(tr("repair.note_instant").getString(), 128)), 308, 117, GREEN);
@@ -426,33 +418,20 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
     }
 
     private void renderDismantleUpper(GuiGraphics g) {
-        int dLv = menu.clientDismantleLevel();
         DismantleSummary summary = computeDismantleSummary();
 
-        // 1. 左栏：当前解体掉率面板（随舰装解体回收等级实时变化）
+        // 1. 左栏：基础金属粒回收说明
         ManufacturingGuiStyle.frame(g, leftPos + 8, topPos + 24, 128, 114);
         g.drawString(font, tr("dismantle.rates_title"), leftPos + 14, topPos + 28, WHITE, false);
-        String lvStr = "Lv." + dLv;
-        g.drawString(font, lvStr, leftPos + 130 - font.width(lvStr), topPos + 28, dLv > 0 ? GOLD : MUTED, false);
         g.fill(leftPos + 12, topPos + 40, leftPos + 132, topPos + 41, 0xff2b526d);
-
-        NavalTier[] displayTiers = {NavalTier.T1, NavalTier.T2, NavalTier.T3, NavalTier.T4};
-        for (int i = 0; i < displayTiers.length; i++) {
-            NavalTier tier = displayTiers[i];
-            int y = topPos + 46 + i * 14;
-            g.drawString(font, tier.starString(), leftPos + 14, y, tier.colorRgb(), false);
-            var spec = EquipmentSurvivalMath.salvageBlueprintSpecWithBonus(tier, menu.clientSalvageBlueprintBonus(tier));
-            String rateText = formatBlueprintSpec(spec);
-            g.drawString(font, rateText, leftPos + 130 - font.width(rateText), y, spec.expectedCount() > 0.0 ? WHITE : MUTED, false);
-        }
+        g.drawWordWrap(font, tr("dismantle.metal_rate_desc"), leftPos + 14, topPos + 48, 116, SUBTLE);
         g.fill(leftPos + 12, topPos + 104, leftPos + 132, topPos + 105, 0xff23455d);
-        center(g, Component.literal(shorten(tr("dismantle.route_metal").getString(), 120)), 72, 110, SUBTLE);
-        center(g, Component.literal(shorten(tr("dismantle.route_bp").getString(), 120)), 72, 122, CYAN);
+        center(g, Component.literal(shorten(tr("dismantle.route_metal").getString(), 120)), 72, 114, SUBTLE);
 
         // 2. 中栏：3×4 瞬态待解体槽（12 格）
         ManufacturingGuiStyle.frame(g, leftPos + 142, topPos + 24, 92, 114);
         g.drawString(font, tr("dismantle.manual_title"), leftPos + 148, topPos + 28, WHITE, false);
-        String cntStr = summary.count + " / " + DevelopmentFactoryMenu.MANUAL_REPAIR_COUNT;
+        String cntStr = summary.count + "/" + DevelopmentFactoryMenu.MANUAL_REPAIR_COUNT;
         g.drawString(font, cntStr, leftPos + 228 - font.width(cntStr), topPos + 28, ORANGE, false);
         g.fill(leftPos + 146, topPos + 40, leftPos + 230, topPos + 41, 0xff2b526d);
         center(g, tr("dismantle.manual_hint_top"), 188, 43, MUTED);
@@ -471,28 +450,13 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
         String totalStr = tr("dismantle.total_count", summary.count).getString();
         g.drawString(font, totalStr, leftPos + 370 - font.width(totalStr), topPos + 28, GOLD, false);
         g.fill(leftPos + 244, topPos + 39, leftPos + 372, topPos + 40, 0xff2b526d);
-        int metalBonusPct = (int) Math.round(menu.clientSalvageMetalBonus() * 100.0);
-        String metalBonusStr = tr("dismantle.metal_bonus", metalBonusPct).getString();
-        g.drawString(font, metalBonusStr, leftPos + 246, topPos + 42, metalBonusPct > 0 ? GREEN : MUTED, false);
-
         String ingotUnit = tr("unit_ingots").getString();
-        drawRepairCostRow(g, 53, tr("steel"), "+" + ManufacturingText.metal(summary.metals.steelNuggets()) + " " + ingotUnit, false);
-        drawRepairCostRow(g, 64, tr("aluminum"), "+" + ManufacturingText.metal(summary.metals.aluminumNuggets()) + " " + ingotUnit, false);
-        String bpText = summary.count == 0
-                ? "0"
-                : tr("dismantle.bp_preview", summary.guaranteedBlueprints, String.format(java.util.Locale.ROOT, "%.2f", summary.expectedBlueprints)).getString();
-        drawRepairCostRow(g, 75, tr("dismantle.bp_label"), bpText, false);
+        drawRepairCostRow(g, 48, tr("steel"), "+" + ManufacturingText.metal(summary.metals.steelNuggets()) + ingotUnit, false);
+        drawRepairCostRow(g, 62, tr("aluminum"), "+" + ManufacturingText.metal(summary.metals.aluminumNuggets()) + ingotUnit, false);
 
         ManufacturingGuiStyle.frame(g, leftPos + 240, topPos + 114, 136, 24);
         center(g, Component.literal(shorten(tr("dismantle.warn_irreversible").getString(), 128)), 308, 117, RED);
         center(g, Component.literal(shorten(tr("dismantle.note_no_fuel").getString(), 128)), 308, 127, MUTED);
-    }
-
-    private String formatBlueprintSpec(EquipmentSurvivalMath.BlueprintDropSpec spec) {
-        int pct = (int) Math.round(spec.bonusChance() * 100.0);
-        if (spec.guaranteedCount() == 0) return pct + "%";
-        if (pct == 0) return spec.guaranteedCount() + " (100%)";
-        return spec.guaranteedCount() + " + " + pct + "%";
     }
 
     @Override
@@ -533,7 +497,7 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
         }
         if (damaged == 0) return tr("repair.section_intact").getString();
         if (checked == 0) return tr("repair.section_damaged", damaged).getString();
-        return checked + " / " + damaged;
+        return checked + "/" + damaged;
     }
 
     private String formatNuggets(int nuggets) {
@@ -617,7 +581,7 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
             } else if (inside(mx, my, 8, 24, 128, 114)) {
                 g.renderComponentTooltip(font, List.of(
                         tr("dismantle.rates_title").copy().withStyle(ChatFormatting.GOLD),
-                        tr("dismantle.rates_tooltip_hint", menu.clientDismantleLevel()).copy().withStyle(ChatFormatting.AQUA)), screenX, screenY);
+                        tr("dismantle.metal_rate_desc").copy().withStyle(ChatFormatting.AQUA)), screenX, screenY);
             }
             return;
         }
@@ -675,7 +639,7 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
         String[] keys = {"fuel", "ammunition", "steel", "aluminum"};
         long have = switch (row) { case 0 -> menu.factory.fuel().getAmount(); case 1 -> ManufacturingMaterials.ammunition(cache); default -> ManufacturingMaterials.available(cache, keys[row]) / 9; };
         int need = switch (row) { case 0 -> value.fuel(); case 1 -> value.ammunition(); case 2 -> value.steel(); default -> value.aluminum(); };
-        lines.add(tr(keys[row]).copy().append(": " + need + " / " + have + " ").append(row == 0 ? Component.literal("mB") : tr(row == 1 ? "unit_points" : "unit_ingots")));
+        lines.add(tr(keys[row]).copy().append(": " + need + "/" + have).append(row == 0 ? Component.literal("mB") : tr(row == 1 ? "unit_points" : "unit_ingots")));
         if (row == 1) ammunitionPlan(lines, value);
     }
 

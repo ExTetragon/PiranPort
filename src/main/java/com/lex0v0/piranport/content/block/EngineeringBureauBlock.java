@@ -17,7 +17,7 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
-// 夕张工程局工作台：首席技师「夕张」的唯一入驻与传召锚点方块（1:1 精密舾装整备台 + 后置工业蓝穿孔工具背板）。
+// 工程局工作台：首席技师「夕张」的唯一入驻与传召锚点方块（1:1 精密舾装整备台 + 后置工业蓝穿孔工具背板）。
 public final class EngineeringBureauBlock extends AbstractPortNpcAnchorBlock {
     public static final MapCodec<EngineeringBureauBlock> CODEC = simpleCodec(EngineeringBureauBlock::new);
     private static final Map<Direction, VoxelShape> SHAPES = Shapes4Way.buildHorizontalCache(Shapes.or(

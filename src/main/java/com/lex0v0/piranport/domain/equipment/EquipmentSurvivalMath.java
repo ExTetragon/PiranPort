@@ -336,63 +336,11 @@ public final class EquipmentSurvivalMath {
     }
 
     public static SalvageMetalYield computeSalvageMetal(int damage, int maxDamage,
-            int recipeSteelIngots, int recipeAluminumIngots, int dismantlingLevel) {
-        return computeSalvageMetalWithBonus(damage, maxDamage, recipeSteelIngots, recipeAluminumIngots,
-                0.10 * Math.clamp(dismantlingLevel, 0, MAX_ENGINEERING_NODE_LEVEL));
-    }
-
-    public static SalvageMetalYield computeSalvageMetalWithBonus(int damage, int maxDamage,
-            int recipeSteelIngots, int recipeAluminumIngots, double salvageMetalBonus) {
+            int recipeSteelIngots, int recipeAluminumIngots) {
         double remaining = maxDamage <= 0 ? 0.0 : (double) (maxDamage - Math.clamp(damage, 0, maxDamage)) / maxDamage;
-        double factor = Math.max(0.0, (0.10 + 0.14 * remaining) * Math.max(0.0, 1.0 + salvageMetalBonus));
+        double factor = 0.10 + 0.14 * remaining;
         int steel = recipeSteelIngots > 0 ? (int) Math.floor(recipeSteelIngots * 9.0 * factor) : 0;
         int aluminum = recipeAluminumIngots > 0 ? (int) Math.floor(recipeAluminumIngots * 9.0 * factor) : 0;
         return new SalvageMetalYield(steel, aluminum);
-    }
-
-    public record BlueprintDropSpec(int guaranteedCount, double bonusChance) {
-        public double expectedCount() {
-            return guaranteedCount + bonusChance;
-        }
-
-        public int roll(double randomUnit) {
-            return guaranteedCount + (randomUnit >= 0.0 && randomUnit < bonusChance ? 1 : 0);
-        }
-    }
-
-    public static BlueprintDropSpec salvageBlueprintSpec(NavalTier tier, int dismantlingLevel) {
-        int level = Math.clamp(dismantlingLevel, 0, MAX_ENGINEERING_NODE_LEVEL);
-        double bonus = switch (tier) {
-            case T2 -> 0.10 * level;
-            case T3 -> level == 3 ? 0.50 : 0.15 * level;
-            case T4 -> 0.20 * level;
-            default -> 0.0;
-        };
-        return salvageBlueprintSpecWithBonus(tier, bonus);
-    }
-
-    public static BlueprintDropSpec salvageBlueprintSpecWithBonus(NavalTier tier, double tierBonus) {
-        if (tier == null || tier == NavalTier.COMMON_1 || tier == NavalTier.UNCOMMON_2 || tier == NavalTier.T1) {
-            return new BlueprintDropSpec(0, 0.0);
-        }
-        double baseExpected = switch (tier) {
-            case T2 -> 0.30;
-            case T3 -> 0.65;
-            case T4 -> 2.00;
-            default -> 0.0;
-        };
-        double bonus = Double.isFinite(tierBonus) ? Math.max(0.0, tierBonus) : 0.0;
-        long bps = Math.round((baseExpected + bonus) * 10000.0);
-        int guaranteed = (int) (bps / 10000L);
-        double frac = (bps % 10000L) / 10000.0;
-        return new BlueprintDropSpec(guaranteed, frac);
-    }
-
-    public static double expectedSalvageBlueprints(NavalTier tier, int dismantlingLevel) {
-        return salvageBlueprintSpec(tier, dismantlingLevel).expectedCount();
-    }
-
-    public static int rollSalvageBlueprints(NavalTier tier, int dismantlingLevel, double randomUnit) {
-        return salvageBlueprintSpec(tier, dismantlingLevel).roll(randomUnit);
     }
 }

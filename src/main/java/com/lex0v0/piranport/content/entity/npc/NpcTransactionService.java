@@ -40,6 +40,7 @@ import com.lex0v0.piranport.network.payload.PortNpcActionPayload;
 import com.lex0v0.piranport.registry.ModAttachments;
 import com.lex0v0.piranport.registry.ModItems;
 import com.lex0v0.piranport.rigging.CoreTacticRuntime;
+import com.lex0v0.piranport.rigging.PlayerRiggingRules;
 import com.lex0v0.piranport.rigging.npc.EngineeringAttributeApplier;
 import com.lex0v0.piranport.rigging.npc.PlayerNpcLedgerData;
 import com.lex0v0.piranport.util.InventoryUtil;
@@ -50,6 +51,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -141,36 +143,42 @@ public final class NpcTransactionService {
             return false;
         }
 
+        menu.syncCargoCoreIfChanged();
+        boolean cargoFirst = menu.cargoBridge().cargoViewActive();
+
         boolean success = switch (payload.action()) {
-            case BUY_OFFER -> executeBuyOffer(player, ledger, menu.facilityType(), payload.entryId());
+            case BUY_OFFER -> executeBuyOffer(player, ledger, menu.facilityType(), payload.entryId(), cargoFirst);
             case CLAIM_COMMISSION -> menu.facilityType() == HarborFacilityType.ADMIRALTY
-                    && executeClaimCommission(player, ledger, payload.entryId());
+                    && executeClaimCommission(player, ledger, payload.entryId(), cargoFirst);
             case UNLOCK_BRIEFING -> menu.facilityType() == HarborFacilityType.ADMIRALTY
-                    && executeUnlockBriefing(player, ledger, payload.entryId());
+                    && executeUnlockBriefing(player, ledger, payload.entryId(), cargoFirst);
             case UPGRADE_ENGINEERING_NODE -> menu.facilityType() == HarborFacilityType.ENGINEERING
-                    && executeUpgradeEngineeringNode(player, ledger, payload.entryId());
+                    && executeUpgradeEngineeringNode(player, ledger, payload.entryId(), cargoFirst);
             case SET_SECRETARY -> executeSetSecretary(player, sl, menu, localAnchor, payload.entryId());
             case CLEAR_SECRETARY -> executeClearSecretary(player, sl, menu, localAnchor);
             case SELECT_CUISINE -> executeSelectCuisine(player, sl, menu, localAnchor, payload.entryId());
             case CANTEEN_DEPOSIT_INGREDIENT -> menu.facilityType() == HarborFacilityType.CANTEEN
-                    && executeCanteenDeposit(player, sl, menu, localAnchor, payload.entryId(), payload.amount());
+                    && executeCanteenDeposit(player, sl, menu, localAnchor, payload.entryId(), payload.amount(), cargoFirst);
             case CANTEEN_ORDER_DISH -> menu.facilityType() == HarborFacilityType.CANTEEN
                     && executeCanteenOrder(player, sl, menu, localAnchor, payload.entryId(), payload.amount());
             case UPGRADE_HARBOR -> menu.facilityType() == HarborFacilityType.ADMIRALTY
-                    && executeUpgradeHarbor(player, sl, menu, localAnchor);
+                    && executeUpgradeHarbor(player, sl, menu, localAnchor, cargoFirst);
             case ADJUST_HARBOR_RADIUS -> menu.facilityType() == HarborFacilityType.ADMIRALTY
                     && executeAdjustHarborRadius(player, sl, menu, localAnchor, payload.amount());
             case ACADEMY_START_TRAINING -> menu.facilityType() == HarborFacilityType.ACADEMY
-                    && executeAcademyStartTraining(player, payload.entryId());
+                    && executeAcademyStartTraining(player, payload.entryId(), cargoFirst);
             case ACADEMY_XP_BOOST -> menu.facilityType() == HarborFacilityType.ACADEMY
                     && executeAcademyXpBoost(player, payload.entryId(), payload.amount());
             case ACADEMY_TOGGLE_EQUIP -> menu.facilityType() == HarborFacilityType.ACADEMY
                     && executeAcademyToggleEquip(player, payload.entryId());
             case ACADEMY_DRILL -> menu.facilityType() == HarborFacilityType.ACADEMY
-                    && executeAcademyDrill(player);
+                    && executeAcademyDrill(player, cargoFirst);
             default -> false;
         };
         NpcNetworking.syncLedgerTo(player, localAnchor);
+        if (success) {
+            menu.broadcastChanges();
+        }
         return success;
     }
 
@@ -255,7 +263,7 @@ public final class NpcTransactionService {
     }
 
     private static boolean executeUnlockBriefing(
-            ServerPlayer player, PlayerNpcLedgerData ledger, ResourceLocation briefingId) {
+            ServerPlayer player, PlayerNpcLedgerData ledger, ResourceLocation briefingId, boolean cargoFirst) {
         if (briefingId == null) return false;
         NpcBriefingDefinition briefing = NpcCatalog.briefing(briefingId).orElse(null);
         if (briefing == null) return false;
@@ -264,11 +272,11 @@ public final class NpcTransactionService {
         }
         int cost = briefing.unlockCostTrophy();
         Item trophyItem = ModItems.NAVAL_TROPHY.get();
-        if (InventoryUtil.countMatching(player.getInventory(), s -> s.is(trophyItem)) < cost) {
+        if (countAvailable(player, s -> s.is(trophyItem)) < cost) {
             player.displayClientMessage(Component.translatable("message.piranport.harbor_desk.insufficient_trophy"), true);
             return false;
         }
-        if (!InventoryUtil.consumeMatching(player.getInventory(), s -> s.is(trophyItem), cost)) {
+        if (!consumeAvailable(player, s -> s.is(trophyItem), cost, cargoFirst)) {
             return false;
         }
         ledger.unlockBriefing(briefing.id());
@@ -279,7 +287,7 @@ public final class NpcTransactionService {
 
     private static boolean executeUpgradeHarbor(
             ServerPlayer player, ServerLevel sl, AbstractHarborFacilityMenu menu,
-            @Nullable AbstractPortNpcAnchorBlockEntity localAnchor) {
+            @Nullable AbstractPortNpcAnchorBlockEntity localAnchor, boolean cargoFirst) {
         if (menu.remoteMode() || !(localAnchor instanceof AdmiraltyBlockEntity admBe)
                 || sl.dimension() != net.minecraft.world.level.Level.OVERWORLD) {
             player.displayClientMessage(Component.translatable("message.piranport.admiralty.local_only"), true);
@@ -302,27 +310,29 @@ public final class NpcTransactionService {
         }
         List<HarborInfrastructureMath.UpgradeCostItem> costs =
                 HarborInfrastructureMath.upgradeCostsForNextLevel(rec.harborLevel());
+        ConsumedBatch consumedBatch = null;
         if (!player.isCreative()) {
             Map<Item, Integer> aggregated = new LinkedHashMap<>();
             for (var c : costs) {
                 Item item = BuiltInRegistries.ITEM.getOptional(c.itemId()).orElse(Items.AIR);
-                if (item == Items.AIR || c.count() <= 0) return false;
-                aggregated.merge(item, c.count(), Integer::sum);
+                if (item == Items.AIR || !tryAddCost(aggregated, item, c.count())) return false;
             }
             for (var e : aggregated.entrySet()) {
-                if (InventoryUtil.countMatching(player.getInventory(), s -> s.is(e.getKey())) < e.getValue()) {
+                if (countAvailable(player, s -> s.is(e.getKey())) < e.getValue()) {
                     player.displayClientMessage(Component.translatable("message.piranport.admiralty.upgrade_insufficient"), true);
                     return false;
                 }
             }
-            for (var e : aggregated.entrySet()) {
-                if (!InventoryUtil.consumeMatching(player.getInventory(), s -> s.is(e.getKey()), e.getValue())) {
-                    return false;
-                }
+            consumedBatch = consumeAllOrRollback(player, aggregated, cargoFirst);
+            if (consumedBatch == null) {
+                return false;
             }
         }
         var updatedOpt = reg.upgradeHarborLevel(sl, admBe.getBlockPos());
-        if (updatedOpt.isEmpty()) return false;
+        if (updatedOpt.isEmpty()) {
+            rollbackBatch(player, consumedBatch);
+            return false;
+        }
         var updated = updatedOpt.get();
         admBe.applyStateFromRecord(updated);
         sl.playSound(null, admBe.getBlockPos(), SoundEvents.PLAYER_LEVELUP, SoundSource.BLOCKS, 0.7F, 1.15F);
@@ -527,7 +537,7 @@ public final class NpcTransactionService {
     private static boolean executeCanteenDeposit(
             ServerPlayer player, ServerLevel sl, AbstractHarborFacilityMenu menu,
             @Nullable AbstractPortNpcAnchorBlockEntity localAnchor,
-            ResourceLocation ingredientItemId, int requestedAmount) {
+            ResourceLocation ingredientItemId, int requestedAmount, boolean cargoFirst) {
         if (ingredientItemId == null || CanteenMath.isForbiddenMilitaryOrCurrencyItem(ingredientItemId)) {
             return false;
         }
@@ -542,13 +552,13 @@ public final class NpcTransactionService {
         if (item == Items.AIR) return false;
 
         int maxBatch = CanteenMath.clampDepositBatch(requestedAmount);
-        int available = InventoryUtil.countMatching(player.getInventory(), s -> s.is(item));
-        int actual = Math.min(maxBatch, available);
+        long available = countAvailable(player, s -> s.is(item));
+        int actual = (int) Math.min(maxBatch, available);
         if (actual <= 0) {
             player.displayClientMessage(Component.translatable("message.piranport.canteen.no_ingredient"), true);
             return false;
         }
-        if (!InventoryUtil.consumeMatching(player.getInventory(), s -> s.is(item), actual)) {
+        if (!consumeAvailable(player, s -> s.is(item), actual, cargoFirst)) {
             return false;
         }
         // 退回容器（如牛奶桶 -> 空桶、蜂蜜瓶 -> 玻璃瓶），走 giveOrDrop 防满包吞件。
@@ -637,13 +647,10 @@ public final class NpcTransactionService {
     }
 
     private static boolean executeBuyOffer(
-            ServerPlayer player, PlayerNpcLedgerData ledger, HarborFacilityType facilityType, ResourceLocation offerId) {
-        ResourceLocation expectedProfile = switch (facilityType) {
-            case SHOP -> NpcCatalog.ELLA_PROFILE_ID;
-            case ENGINEERING -> NpcCatalog.YUBARI_PROFILE_ID;
-            default -> null;
-        };
-        if (expectedProfile == null) return false;
+            ServerPlayer player, PlayerNpcLedgerData ledger, HarborFacilityType facilityType,
+            ResourceLocation offerId, boolean cargoFirst) {
+        if (facilityType != HarborFacilityType.SHOP) return false;
+        ResourceLocation expectedProfile = NpcCatalog.ELLA_PROFILE_ID;
         NpcTradeOffer offer = NpcCatalog.trade(offerId).orElse(null);
         if (offer == null || !offer.npcProfile().equals(expectedProfile)) {
             return false;
@@ -681,7 +688,7 @@ public final class NpcTransactionService {
         Item ticketItem = ModItems.REQUISITION_TICKET.get();
         Item meritItem = ModItems.MERIT_MEDAL.get();
         for (var entry : aggregatedCosts.entrySet()) {
-            if (InventoryUtil.countMatching(player.getInventory(), stack -> stack.is(entry.getKey())) < entry.getValue()) {
+            if (countAvailable(player, stack -> stack.is(entry.getKey())) < entry.getValue()) {
                 String msgKey = entry.getKey() == trophyItem
                         ? "message.piranport.harbor_desk.insufficient_trophy"
                         : (entry.getKey() == ticketItem
@@ -699,7 +706,7 @@ public final class NpcTransactionService {
         if (rewardStack.isEmpty()) {
             return false;
         }
-        if (!consumeAllOrRollback(player, aggregatedCosts)) {
+        if (consumeAllOrRollback(player, aggregatedCosts, cargoFirst) == null) {
             return false;
         }
         ledger.recordPurchase(offer.id(), offer.limitType(), offer.exclusiveGroup());
@@ -717,7 +724,7 @@ public final class NpcTransactionService {
     }
 
     private static boolean executeUpgradeEngineeringNode(
-            ServerPlayer player, PlayerNpcLedgerData ledger, ResourceLocation nodeId) {
+            ServerPlayer player, PlayerNpcLedgerData ledger, ResourceLocation nodeId, boolean cargoFirst) {
         if (nodeId == null) return false;
         EngineeringNodeDefinition node = NpcCatalog.engineeringNode(nodeId).orElse(null);
         if (node == null) return false;
@@ -730,11 +737,11 @@ public final class NpcTransactionService {
         if (cost <= 0) return false;
 
         Item bpItem = ModItems.OUTFITTING_BLUEPRINT.get();
-        if (InventoryUtil.countMatching(player.getInventory(), stack -> stack.is(bpItem)) < cost) {
+        if (countAvailable(player, stack -> stack.is(bpItem)) < cost) {
             player.displayClientMessage(Component.translatable("message.piranport.engineering_bureau.insufficient_blueprints", cost), true);
             return false;
         }
-        if (!InventoryUtil.consumeMatching(player.getInventory(), stack -> stack.is(bpItem), cost)) {
+        if (!consumeAvailable(player, stack -> stack.is(bpItem), cost, cargoFirst)) {
             return false;
         }
         int nextLv = currentLv + 1;
@@ -780,7 +787,7 @@ public final class NpcTransactionService {
     }
 
     private static boolean executeClaimCommission(
-            ServerPlayer player, PlayerNpcLedgerData ledger, ResourceLocation commissionId) {
+            ServerPlayer player, PlayerNpcLedgerData ledger, ResourceLocation commissionId, boolean cargoFirst) {
         PlayerNpcLedgerData.CommissionSlotState slot = ledger.findCommission(commissionId);
         if (slot == null || slot.claimed()) {
             return false;
@@ -794,11 +801,11 @@ public final class NpcTransactionService {
             case DELIVER_ITEM -> {
                 Item target = BuiltInRegistries.ITEM.getOptional(def.target()).orElse(Items.AIR);
                 if (target == Items.AIR) return false;
-                if (InventoryUtil.countMatching(player.getInventory(), s -> s.is(target)) < def.requiredCount()) {
+                if (countAvailable(player, s -> s.is(target)) < def.requiredCount()) {
                     player.displayClientMessage(Component.translatable("message.piranport.harbor_desk.insufficient_items"), true);
                     return false;
                 }
-                if (!InventoryUtil.consumeMatching(player.getInventory(), s -> s.is(target), def.requiredCount())) {
+                if (!consumeAvailable(player, s -> s.is(target), def.requiredCount(), cargoFirst)) {
                     return false;
                 }
                 if (def.returnEmptyContainer()) {
@@ -810,11 +817,11 @@ public final class NpcTransactionService {
             }
             case DELIVER_ITEM_TAG -> {
                 TagKey<Item> tag = TagKey.create(Registries.ITEM, def.target());
-                if (InventoryUtil.countMatching(player.getInventory(), s -> s.is(tag)) < def.requiredCount()) {
+                if (countAvailable(player, s -> s.is(tag)) < def.requiredCount()) {
                     player.displayClientMessage(Component.translatable("message.piranport.harbor_desk.insufficient_items"), true);
                     return false;
                 }
-                if (!InventoryUtil.consumeMatching(player.getInventory(), s -> s.is(tag), def.requiredCount())) {
+                if (!consumeAvailable(player, s -> s.is(tag), def.requiredCount(), cargoFirst)) {
                     return false;
                 }
             }
@@ -851,7 +858,7 @@ public final class NpcTransactionService {
 
     // ---- 0.3.8 港区学院 · 胜利号单核战术研修、固定 XP 加速与实弹演习原子事务 ----
 
-    private static boolean executeAcademyStartTraining(ServerPlayer player, ResourceLocation tacticId) {
+    private static boolean executeAcademyStartTraining(ServerPlayer player, ResourceLocation tacticId, boolean cargoFirst) {
         if (tacticId == null) return false;
         CoreTacticDefinition def = NpcCatalog.coreTactic(tacticId).orElse(null);
         if (def == null) return false;
@@ -869,7 +876,7 @@ public final class NpcTransactionService {
             return false;
         }
 
-        Map<Item, Integer> consumedCosts = Map.of();
+        ConsumedBatch consumedBatch = null;
         if (!player.isCreative()) {
             Map<Item, Integer> aggregated = new LinkedHashMap<>();
             for (var cost : def.enrollCosts()) {
@@ -877,15 +884,15 @@ public final class NpcTransactionService {
                 if (item == Items.AIR || !tryAddCost(aggregated, item, cost.count())) return false;
             }
             for (var entry : aggregated.entrySet()) {
-                if (InventoryUtil.countMatching(player.getInventory(), s -> s.is(entry.getKey())) < entry.getValue()) {
+                if (countAvailable(player, s -> s.is(entry.getKey())) < entry.getValue()) {
                     player.displayClientMessage(Component.translatable("message.piranport.harbor_desk.insufficient_items"), true);
                     return false;
                 }
             }
-            if (!consumeAllOrRollback(player, aggregated)) {
+            consumedBatch = consumeAllOrRollback(player, aggregated, cargoFirst);
+            if (consumedBatch == null) {
                 return false;
             }
-            consumedCosts = aggregated;
         }
 
         boolean ok = CoreTacticRuntime.commitEquippedCoreTacticsChange(player, activeCore -> {
@@ -896,7 +903,7 @@ public final class NpcTransactionService {
             return true;
         });
         if (!ok) {
-            refundCosts(player, consumedCosts);
+            rollbackBatch(player, consumedBatch);
             return false;
         }
         player.level().playSound(null, player.blockPosition(), SoundEvents.BOOK_PAGE_TURN,
@@ -989,7 +996,7 @@ public final class NpcTransactionService {
         return ok;
     }
 
-    private static boolean executeAcademyDrill(ServerPlayer player) {
+    private static boolean executeAcademyDrill(ServerPlayer player, boolean cargoFirst) {
         ItemStack core = CoreTacticRuntime.peekValidEquippedCore(player);
         if (core == null) {
             player.displayClientMessage(Component.translatable("message.piranport.academy.no_equipped_core"), true);
@@ -1013,24 +1020,27 @@ public final class NpcTransactionService {
                         CoreTacticMath.DRILL_FUEL_MB), true);
                 return false;
             }
-            int invAmmo = InventoryUtil.countMatching(player.getInventory(), s -> s.getItem() instanceof AmmunitionItem);
-            int coreAmmo = countCoreAmmoTotal(core);
-            if ((long) invAmmo + coreAmmo < CoreTacticMath.DRILL_AMMO_COUNT) {
+            Predicate<ItemStack> isAmmo = s -> s.getItem() instanceof AmmunitionItem;
+            long playerAndCargoAmmo = countAvailable(player, isAmmo);
+            int coreAmmo = PlayerRiggingRules.canModifyRegion(player, RiggingRegion.AMMUNITION)
+                    ? PlayerRiggingRules.countRegionMatching(player, RiggingRegion.AMMUNITION, isAmmo)
+                    : 0;
+            if (playerAndCargoAmmo + coreAmmo < CoreTacticMath.DRILL_AMMO_COUNT) {
                 player.displayClientMessage(Component.translatable("message.piranport.academy.insufficient_ammo",
                         CoreTacticMath.DRILL_AMMO_COUNT), true);
                 return false;
             }
 
-            // 全部预检通过，执行原子扣除（XP + 核心燃油 + 优先背包其次核心弹药库弹药）。
+            // 全部预检通过，执行原子扣除（XP + 核心燃油 + 优先当前显示页，不足再跨页，最后兜底核心弹药库）。
             deductFixedXp(player, CoreTacticMath.DRILL_XP_COST);
             RiggingCoreRules.fuel(core).drain(CoreTacticMath.DRILL_FUEL_MB, IFluidHandler.FluidAction.EXECUTE);
-            int fromInv = Math.min(invAmmo, CoreTacticMath.DRILL_AMMO_COUNT);
-            if (fromInv > 0) {
-                InventoryUtil.consumeMatching(player.getInventory(), s -> s.getItem() instanceof AmmunitionItem, fromInv);
+            int fromPlayerAndCargo = (int) Math.min(playerAndCargoAmmo, CoreTacticMath.DRILL_AMMO_COUNT);
+            if (fromPlayerAndCargo > 0) {
+                consumeAvailable(player, isAmmo, fromPlayerAndCargo, cargoFirst);
             }
-            int remainAmmo = CoreTacticMath.DRILL_AMMO_COUNT - fromInv;
+            int remainAmmo = CoreTacticMath.DRILL_AMMO_COUNT - fromPlayerAndCargo;
             if (remainAmmo > 0) {
-                consumeCoreAmmoAny(core, remainAmmo);
+                PlayerRiggingRules.consumeRegionMatching(player, RiggingRegion.AMMUNITION, isAmmo, remainAmmo, null, true);
             }
         }
 
@@ -1055,29 +1065,74 @@ public final class NpcTransactionService {
         player.totalExperience = ExperienceMath.currentTotalXp(next.level(), next.progress());
     }
 
-    private static int countCoreAmmoTotal(ItemStack core) {
-        var inv = RiggingCoreRules.inventory(core, RiggingRegion.AMMUNITION);
-        int total = 0;
-        for (int i = 0; i < inv.getSlots(); i++) {
-            ItemStack st = inv.getStackInSlot(i);
-            if (!st.isEmpty() && st.getItem() instanceof AmmunitionItem) {
-                total += st.getCount();
-            }
+    private record ConsumedBatch(List<ItemStack> fromCargo, List<ItemStack> fromInventory) {
+        static ConsumedBatch empty() {
+            return new ConsumedBatch(new ArrayList<>(), new ArrayList<>());
         }
-        return total;
+
+        boolean isEmpty() {
+            return fromCargo.isEmpty() && fromInventory.isEmpty();
+        }
     }
 
-    private static void consumeCoreAmmoAny(ItemStack core, int count) {
-        int remaining = count;
-        var inv = RiggingCoreRules.inventory(core, RiggingRegion.AMMUNITION);
-        for (int i = 0; i < inv.getSlots() && remaining > 0; i++) {
-            ItemStack st = inv.getStackInSlot(i);
-            if (!st.isEmpty() && st.getItem() instanceof AmmunitionItem) {
-                int take = Math.min(remaining, st.getCount());
-                inv.extractItem(i, take, false);
-                remaining -= take;
-            }
+    private static int countAccessibleCargo(ServerPlayer player, Predicate<ItemStack> predicate) {
+        return PlayerRiggingRules.canModifyRegion(player, RiggingRegion.CARGO)
+                ? PlayerRiggingRules.countRegionMatching(player, RiggingRegion.CARGO, predicate)
+                : 0;
+    }
+
+    private static long countAvailable(ServerPlayer player, Predicate<ItemStack> predicate) {
+        return (long) InventoryUtil.countMatching(player.getInventory(), predicate)
+                + countAccessibleCargo(player, predicate);
+    }
+
+    private static int consumeInventoryMatching(
+            Inventory inv, Predicate<ItemStack> predicate, int needed, List<ItemStack> extractedOut) {
+        if (needed <= 0) return 0;
+        int remaining = needed;
+        for (int i = 0; i < inv.getContainerSize() && remaining > 0; i++) {
+            ItemStack stack = inv.getItem(i);
+            if (stack.isEmpty() || !predicate.test(stack)) continue;
+            int take = Math.min(remaining, stack.getCount());
+            extractedOut.add(stack.copyWithCount(take));
+            stack.shrink(take);
+            remaining -= take;
         }
+        int consumed = needed - remaining;
+        if (consumed > 0) {
+            inv.setChanged();
+        }
+        return consumed;
+    }
+
+    private static boolean consumeIntoBatch(
+            ServerPlayer player, Predicate<ItemStack> predicate, int needed, boolean cargoFirst, ConsumedBatch batch) {
+        if (needed < 0 || countAvailable(player, predicate) < needed) return false;
+        if (needed == 0) return true;
+        int remaining = needed;
+        if (cargoFirst) {
+            remaining -= PlayerRiggingRules.consumeRegionMatching(
+                    player, RiggingRegion.CARGO, predicate, remaining, batch.fromCargo(), false);
+            remaining -= consumeInventoryMatching(player.getInventory(), predicate, remaining, batch.fromInventory());
+        } else {
+            remaining -= consumeInventoryMatching(player.getInventory(), predicate, remaining, batch.fromInventory());
+            remaining -= PlayerRiggingRules.consumeRegionMatching(
+                    player, RiggingRegion.CARGO, predicate, remaining, batch.fromCargo(), false);
+        }
+        return remaining == 0;
+    }
+
+    private static boolean consumeAvailable(
+            ServerPlayer player, Predicate<ItemStack> predicate, int needed, boolean cargoFirst) {
+        ConsumedBatch batch = ConsumedBatch.empty();
+        if (!consumeIntoBatch(player, predicate, needed, cargoFirst, batch)) {
+            rollbackBatch(player, batch);
+            return false;
+        }
+        if (!batch.fromCargo().isEmpty()) {
+            PlayerRiggingRules.notifyAfterRegionChange(player, RiggingRegion.CARGO);
+        }
+        return true;
     }
 
     private static boolean tryAddCost(Map<Item, Integer> costs, Item item, int delta) {
@@ -1088,23 +1143,36 @@ public final class NpcTransactionService {
         return true;
     }
 
-    private static boolean consumeAllOrRollback(ServerPlayer player, Map<Item, Integer> costs) {
-        Map<Item, Integer> consumed = new LinkedHashMap<>();
+    private static @Nullable ConsumedBatch consumeAllOrRollback(
+            ServerPlayer player, Map<Item, Integer> costs, boolean cargoFirst) {
+        ConsumedBatch batch = ConsumedBatch.empty();
         for (var entry : costs.entrySet()) {
             Item item = entry.getKey();
-            int needed = entry.getValue();
-            if (!InventoryUtil.consumeMatching(player.getInventory(), stack -> stack.is(item), needed)) {
-                refundCosts(player, consumed);
-                return false;
+            if (!consumeIntoBatch(player, stack -> stack.is(item), entry.getValue(), cargoFirst, batch)) {
+                rollbackBatch(player, batch);
+                return null;
             }
-            consumed.put(item, needed);
         }
-        return true;
+        if (!batch.fromCargo().isEmpty()) {
+            PlayerRiggingRules.notifyAfterRegionChange(player, RiggingRegion.CARGO);
+        }
+        return batch;
     }
 
-    private static void refundCosts(ServerPlayer player, Map<Item, Integer> consumed) {
-        for (var entry : consumed.entrySet()) {
-            InventoryUtil.giveOrDropCount(player, new ItemStack(entry.getKey()), entry.getValue());
+    private static void rollbackBatch(ServerPlayer player, @Nullable ConsumedBatch batch) {
+        if (batch == null || batch.isEmpty()) return;
+        boolean cargoTouched = !batch.fromCargo().isEmpty();
+        for (ItemStack stack : batch.fromCargo()) {
+            ItemStack leftover = PlayerRiggingRules.insertIntoRegion(player, RiggingRegion.CARGO, stack, false);
+            if (!leftover.isEmpty()) {
+                InventoryUtil.giveOrDrop(player, leftover);
+            }
+        }
+        for (ItemStack stack : batch.fromInventory()) {
+            InventoryUtil.giveOrDrop(player, stack);
+        }
+        if (cargoTouched) {
+            PlayerRiggingRules.notifyAfterRegionChange(player, RiggingRegion.CARGO);
         }
     }
 }

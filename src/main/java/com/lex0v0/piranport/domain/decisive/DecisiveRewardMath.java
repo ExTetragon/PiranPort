@@ -27,8 +27,8 @@ public final class DecisiveRewardMath {
             ResourceLocation.fromNamespaceAndPath("piranport", "b25_doolittle");
     public static final ResourceLocation TYPE93_MOD3_OXYGEN_ID =
             ResourceLocation.fromNamespaceAndPath("piranport", "type93_mod3_oxygen");
-    public static final ResourceLocation YJ83_LAUNCHER_ID =
-            ResourceLocation.fromNamespaceAndPath("piranport", "yj83_launcher");
+    public static final ResourceLocation TOMAHAWK_BOX_LAUNCHER_ID =
+            ResourceLocation.fromNamespaceAndPath("piranport", "tomahawk_box_launcher");
 
     private DecisiveRewardMath() {}
 
@@ -77,7 +77,7 @@ public final class DecisiveRewardMath {
         return switch (variant) {
             case PACHINA -> unitRoll < 0.5 ? EXPERIMENTAL_COILGUN_ID : BRITISH_TRIPLE_16IN_MKIII_ID;
             case SHINANO -> unitRoll < 0.65 ? B25_DOOLITTLE_ID : EXPERIMENTAL_COILGUN_ID;
-            case ERIKA -> unitRoll < 0.5 ? TYPE93_MOD3_OXYGEN_ID : YJ83_LAUNCHER_ID;
+            case ERIKA -> unitRoll < 0.5 ? TYPE93_MOD3_OXYGEN_ID : TOMAHAWK_BOX_LAUNCHER_ID;
         };
     }
 

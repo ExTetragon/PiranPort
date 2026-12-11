@@ -1,5 +1,6 @@
 package com.lex0v0.piranport.content.blockentity;
 
+import com.lex0v0.piranport.content.block.AdmiraltyBlock;
 import com.lex0v0.piranport.content.entity.npc.AbstractPortNpcEntity;
 import com.lex0v0.piranport.content.entity.npc.PortSecretaryEntity;
 import com.lex0v0.piranport.content.harbor.HarborRegistrySavedData;
@@ -28,7 +29,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
-// 提督府方块实体：镜像持久化 harborId/基建等级/有效半径/秘书舰投影/港区名供拆除打包；严禁自动复活已注销惰性旧港。
+// 提督府方块实体：镜像持久化 harborId/基建等级/有效半径/秘书舰投影/港区名供拆除打包；严禁自动复活已注销的无主状态旧港。
 public final class AdmiraltyBlockEntity extends AbstractPortNpcAnchorBlockEntity {
     private @Nullable UUID harborId;
     private int harborLevel = HarborInfrastructureMath.MIN_LEVEL;
@@ -71,6 +72,24 @@ public final class AdmiraltyBlockEntity extends AbstractPortNpcAnchorBlockEntity
         setChanged();
     }
 
+    public void clearHarborState() {
+        boolean dirty = managedNpcUuid != null
+                || harborId != null
+                || harborLevel != HarborInfrastructureMath.MIN_LEVEL
+                || activeRadius != HarborInfrastructureMath.DEFAULT_RADIUS
+                || secretaryShipId != null
+                || !customName.isEmpty();
+        despawnManagedNpc();
+        this.harborId = null;
+        this.harborLevel = HarborInfrastructureMath.MIN_LEVEL;
+        this.activeRadius = HarborInfrastructureMath.DEFAULT_RADIUS;
+        this.secretaryShipId = null;
+        this.customName = "";
+        if (dirty) {
+            setChanged();
+        }
+    }
+
     @Override
     public Component npcDisplayTitle() {
         if (secretaryShipId != null) {
@@ -107,6 +126,9 @@ public final class AdmiraltyBlockEntity extends AbstractPortNpcAnchorBlockEntity
     public void openPortMenu(ServerPlayer player) {
         if (level instanceof ServerLevel sl && sl.dimension() == Level.OVERWORLD
                 && HarborRegistrySavedData.findRecord(sl, worldPosition).isEmpty()) {
+            if (!player.isSpectator()) {
+                AdmiraltyBlock.breakAndDropClean(sl, worldPosition);
+            }
             player.displayClientMessage(Component.translatable("message.piranport.admiralty.inert"), true);
             return;
         }
@@ -178,7 +200,7 @@ public final class AdmiraltyBlockEntity extends AbstractPortNpcAnchorBlockEntity
         super.onLoad();
         if (level instanceof ServerLevel sl && sl.dimension() == Level.OVERWORLD) {
             HarborRegistrySavedData.findRecord(sl, worldPosition)
-                    .ifPresent(this::applyStateFromRecord);
+                    .ifPresentOrElse(this::applyStateFromRecord, this::clearHarborState);
         }
     }
 

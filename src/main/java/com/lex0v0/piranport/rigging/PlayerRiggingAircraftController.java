@@ -451,7 +451,8 @@ public final class PlayerRiggingAircraftController {
             return null;
         }
         if (player.position().distanceTo(living.position()) > AircraftBallisticsMath.STRAFE_MAX_LOCK_RANGE) {
-            player.displayClientMessage(Component.translatable("message.piranport.aircraft.strafe_out_of_range"), true);
+            player.displayClientMessage(Component.translatable("message.piranport.aircraft.strafe_out_of_range",
+                    Math.round(AircraftBallisticsMath.STRAFE_MAX_LOCK_RANGE)), true);
             return null;
         }
         boolean hasLos = FireControlLockState.hasClearLineOfSight(player, player.getEyePosition(), living.getBoundingBox().getCenter(), living)
@@ -494,7 +495,8 @@ public final class PlayerRiggingAircraftController {
         }
         double maxRange = Math.max(AircraftBallisticsMath.RECON_RELAY_MAX_RANGE, spec.maxOperatingRadius());
         if (player.position().distanceTo(living.position()) > maxRange) {
-            player.displayClientMessage(Component.translatable("message.piranport.aircraft.out_of_range"), true);
+            player.displayClientMessage(Component.translatable("message.piranport.aircraft.out_of_range",
+                    Math.round(maxRange)), true);
             return null;
         }
         return living;

@@ -7,11 +7,16 @@ import com.lex0v0.piranport.rigging.PlayerRiggingSurvivalController;
 import com.lex0v0.piranport.rigging.RiggingTransformRules;
 import com.lex0v0.piranport.rigging.SensorContactTracker;
 import com.lex0v0.piranport.rigging.npc.EngineeringAttributeApplier;
-import com.lex0v0.piranport.domain.combat.UnderwaterStealthPolicy;
+import com.lex0v0.piranport.content.campaign.RewardChestSupport;
+import com.lex0v0.piranport.content.entity.abyssal.AbstractAbyssalShipEntity;
 import com.lex0v0.piranport.content.entity.combat.NavalCombatDamage;
-import com.lex0v0.piranport.util.ModLog;
+import com.lex0v0.piranport.domain.combat.UnderwaterStealthPolicy;
+import com.lex0v0.piranport.domain.npc.EngineeringTechMath;
 import com.lex0v0.piranport.network.PlayerRiggingNetworking;
+import com.lex0v0.piranport.registry.ModItems;
+import com.lex0v0.piranport.util.ModLog;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Mob;
@@ -122,6 +127,40 @@ public final class PlayerRiggingEvents {
         item.setUnlimitedLifetime();
         item.setDefaultPickUpDelay();
         event.getDrops().add(item);
+    }
+
+    // 保留野外与战役深海补给舰/敌舰的海面战利品实体掉落，仅按击杀者「战地缴获」期望增幅追加战利品掉落物。
+    @SubscribeEvent(priority = EventPriority.LOW)
+    public static void onAbyssalTrophyDrops(LivingDropsEvent event) {
+        if (event.isCanceled()) return;
+        if (!(event.getEntity() instanceof AbstractAbyssalShipEntity ship) || !(ship.level() instanceof ServerLevel sl)) {
+            return;
+        }
+        ServerPlayer killer = RewardChestSupport.resolveKillerPlayer(event.getSource(), ship);
+        if (killer == null) return;
+        var trophyItem = ModItems.NAVAL_TROPHY.get();
+        long baseCount = 0L;
+        for (ItemEntity drop : event.getDrops()) {
+            ItemStack stack = drop.getItem();
+            if (!stack.isEmpty() && stack.is(trophyItem)) {
+                baseCount += stack.getCount();
+            }
+        }
+        if (baseCount <= 0L) return;
+        int clampedBase = (int) Math.min(Integer.MAX_VALUE, baseCount);
+        double bonus = EngineeringAttributeApplier.bonusesFor(killer, null)
+                .effectValue(EngineeringTechMath.EFFECT_COMBAT_TROPHY_BONUS);
+        int boosted = EngineeringTechMath.applyExpectedBonus(clampedBase, bonus, sl.getRandom().nextDouble());
+        int extra = boosted - clampedBase;
+        if (extra <= 0) return;
+        int maxStack = Math.max(1, trophyItem.getDefaultMaxStackSize());
+        while (extra > 0) {
+            int take = Math.min(extra, maxStack);
+            ItemEntity bonusDrop = new ItemEntity(sl, ship.getX(), ship.getY(), ship.getZ(), new ItemStack(trophyItem, take));
+            bonusDrop.setDefaultPickUpDelay();
+            event.getDrops().add(bonusDrop);
+            extra -= take;
+        }
     }
 
     // 死亡重生不重读 KEEP_INVENTORY，只接收旧玩家仍保留的核心；已移交掉落的核心绝不补发。

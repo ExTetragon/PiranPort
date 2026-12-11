@@ -198,7 +198,7 @@ public final class PiranPortJeiPlugin implements IModPlugin {
         registerEquipInfoIfPresent(registration, "b25_doolittle", "jei.piranport.info.equip.b25_doolittle");
         registerEquipInfoIfPresent(registration, "british_triple_16in_mkiii", "jei.piranport.info.equip.british_triple_16in_mkiii");
         registerEquipInfoIfPresent(registration, "type93_mod3_oxygen", "jei.piranport.info.equip.type93_mod3_oxygen");
-        registerEquipInfoIfPresent(registration, "yj83_launcher", "jei.piranport.info.equip.yj83_launcher");
+        registerEquipInfoIfPresent(registration, "tomahawk_box_launcher", "jei.piranport.info.equip.tomahawk_box_launcher");
 
         for (BlueprintSubclass sub : BlueprintSubclass.values()) {
             String key = sub.family() == BlueprintFamily.SHIP

@@ -1,7 +1,6 @@
 package com.lex0v0.piranport.content.block;
 
 import com.lex0v0.piranport.content.blockentity.DecisiveCommandBeaconBlockEntity;
-import com.lex0v0.piranport.content.campaign.CampaignRewardSavedData;
 import com.lex0v0.piranport.content.decisive.DecisiveBattleTracker;
 import com.lex0v0.piranport.content.decisive.DecisiveBeaconState;
 import com.lex0v0.piranport.content.decisive.DecisiveClusterSavedData;
@@ -29,7 +28,7 @@ import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
-// 深渊共鸣核心方块（决战主岛星辉式悬空主晶）：仅战中或有未领宝库时保护本 1 格；潜行查进度与副岛方位，右键领奖/开首克/投档案满配复战。
+// 深渊共鸣核心方块（决战主岛星辉式悬空主晶）：战中保护本 1 格；潜行查进度与副岛方位，右键开首克或投档案满配复战。
 public final class DecisiveCommandBeaconBlock extends AbstractResonanceCoreBlock<DecisiveCommandBeaconBlockEntity> {
     public static final MapCodec<DecisiveCommandBeaconBlock> CODEC = simpleCodec(DecisiveCommandBeaconBlock::new);
     public static final EnumProperty<DecisiveBeaconState> STATE = EnumProperty.create("state", DecisiveBeaconState.class);
@@ -65,24 +64,6 @@ public final class DecisiveCommandBeaconBlock extends AbstractResonanceCoreBlock
     @Override
     protected void prepareOnInteract(ServerLevel sl, BlockPos pos, DecisiveCommandBeaconBlockEntity be) {
         be.syncWithSavedData(sl);
-    }
-
-    @Override
-    protected void onRewardClaimed(ServerLevel sl, BlockPos pos, ServerPlayer sp, CampaignRewardSavedData.ClaimResult claim) {
-        playRewardClaimEffects(sl, pos, 0.95F, 1.4, 16, 0.55, 0.45);
-        sp.displayClientMessage(Component.translatable("message.piranport.decisive.reward_claimed",
-                claim.totalMeritMedals()).withStyle(ChatFormatting.GOLD), true);
-        if (claim.grantedFirstCoilgun()) {
-            sp.sendSystemMessage(Component.translatable("message.piranport.decisive.first_coilgun_claimed")
-                    .withStyle(ChatFormatting.AQUA));
-        } else if (claim.bonusCoilguns() > 0) {
-            sp.sendSystemMessage(Component.translatable("message.piranport.decisive.bonus_coilgun_claimed",
-                    claim.bonusCoilguns()).withStyle(ChatFormatting.AQUA));
-        }
-        if (claim.legendaryCores() > 0) {
-            sp.sendSystemMessage(Component.translatable("message.piranport.decisive.legendary_core_claimed",
-                    claim.legendaryCores()).withStyle(ChatFormatting.LIGHT_PURPLE));
-        }
     }
 
     @Override
@@ -124,15 +105,13 @@ public final class DecisiveCommandBeaconBlock extends AbstractResonanceCoreBlock
     }
 
     @Override
-    protected void sendInspectStatus(ServerLevel sl, BlockPos pos, DecisiveCommandBeaconBlockEntity be,
-                                     ServerPlayer sp, CampaignRewardSavedData rewardData) {
+    protected void sendInspectStatus(ServerLevel sl, BlockPos pos, DecisiveCommandBeaconBlockEntity be, ServerPlayer sp) {
         long clusterKey = be.clusterKey();
         DecisiveClusterSavedData.ClusterState st = DecisiveClusterSavedData.get(sl).stateOf(clusterKey);
-        int pending = rewardData.pendingCountForPlayer(pos, sp.getUUID(), sl.getGameTime());
         var bossVariant = be.resolvedVariant(sl);
         sp.sendSystemMessage(Component.translatable(
                 st.conquered() ? "message.piranport.decisive.inspect_header_conquered" : "message.piranport.decisive.inspect_header",
-                st.weakenedCount(), pending
+                st.weakenedCount()
         ).append(Component.literal(" [")).append(Component.translatable(bossVariant.titleKey())).append(Component.literal("]"))
                 .withStyle(ChatFormatting.GOLD));
 

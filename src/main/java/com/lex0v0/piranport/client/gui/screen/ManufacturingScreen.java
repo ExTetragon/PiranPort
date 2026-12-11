@@ -220,7 +220,7 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
         }
         center(g, tr("fuel"), 36 + layout.offset() / 2, 224, MUTED);
         center(g, tr("cache"), 90 + layout.offset() / 2, 224, MUTED);
-        center(g, Component.literal(fuel + " / " + capacity + " mB"), 68 + layout.offset() / 2, 236, WHITE);
+        center(g, Component.literal(fuel + "/" + capacity + "mB"), 68 + layout.offset() / 2, 236, WHITE);
         ManufacturingGuiStyle.fuel(g, leftPos + 31 + layout.offset() / 2, topPos + 166, Math.clamp((int) (fuel * 50L / capacity), 0, 50));
         if (isBuildPageActive()) {
             E preview = preview();
@@ -293,7 +293,7 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
             String have = row >= 2 ? metal(available[row]) : Long.toString(available[row]);
             String unit = row == 0 ? "mB" : tr(row == 1 ? "unit_points" : "unit_ingots").getString();
             int room = layout.countsSpan() == 0 ? 94 : Math.min(94, layout.countsSpan() - font.width(tr(keys[row])) - 5);
-            String counts = shorten(need + " / " + have + " " + unit, room);
+            String counts = shorten(need + "/" + have + unit, room);
             g.drawString(font, counts, leftPos + dx(336) - font.width(counts), y, color, false);
         }
     }
@@ -366,8 +366,8 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
             if (entry != null) { lines.add(Component.translatable(translationKey(entry)).append(tr("building"))); lines.add(classification(entry)); }
             lines.add(tr("progress", time(task.elapsed()), time(task.totalTicks()), time(Math.max(0, task.totalTicks() - task.elapsed()))));
             lines.add(tr("spent")); lines.add(tr("refund_metals", task.recipe.steel(), task.recipe.aluminum()));
-            lines.add(Component.literal(task.fuel.getAmount() + " mB"));
-            task.ammunition.forEach(stack -> lines.add(stack.getHoverName().copy().append(" ×" + stack.getCount())));
+            lines.add(Component.literal(task.fuel.getAmount() + "mB"));
+            task.ammunition.forEach(stack -> lines.add(stack.getHoverName().copy().append("×" + stack.getCount())));
         } else if (inside(x, y, dx(212), 108, 128, 12)) {
             var entry = job() == null ? outputEntry() : entry(job().recipe.target());
             if (entry != null) { lines.add(Component.translatable(translationKey(entry)).append(tr(job() == null ? "pending" : "building"))); lines.add(classification(entry)); }
@@ -387,7 +387,7 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
         if (plan == null) return;
         int points = plan.ammunition().stream().mapToInt(stack -> AmmunitionItem.points(stack) * stack.getCount()).sum();
         lines.add(tr("ammo_budget", value.ammunition(), points));
-        plan.ammunition().forEach(stack -> lines.add(stack.getHoverName().copy().append(" ×" + stack.getCount())));
+        plan.ammunition().forEach(stack -> lines.add(stack.getHoverName().copy().append("×" + stack.getCount())));
     }
 
     private List<FormattedCharSequence> confirmationLines(int width) {
@@ -397,7 +397,7 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
         lines.add(entry == null ? Component.literal(task.recipe.target().toString()) : Component.translatable(translationKey(entry)));
         lines.add(tr("refund_metals", task.recipe.steel(), task.recipe.aluminum()));
         MutableComponent ammo = Component.empty();
-        for (var stack : task.ammunition) { if (!ammo.getString().isEmpty()) ammo.append(", "); ammo.append(stack.getHoverName()).append(" ×" + stack.getCount()); }
+        for (var stack : task.ammunition) { if (!ammo.getString().isEmpty()) ammo.append(", "); ammo.append(stack.getHoverName()).append("×" + stack.getCount()); }
         lines.add(tr("refund_ammo", ammo));
         int loss = machine().destroyedFuelOnCancel();
         lines.add(tr("refund_fuel", task.fuel.getAmount() - loss));
@@ -429,6 +429,11 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
         at += 8;
         for (var line : confirmationLines(confirmationWidth - 24)) { g.drawString(font, line, x + (confirmationWidth - font.width(line)) / 2, at, WHITE, false); at += 11; }
         confirm.render(g, mx, my, tick); back.render(g, mx, my, tick);
+    }
+
+    @Override
+    protected boolean isInsideExtraBounds(double mouseX, double mouseY, int guiLeft, int guiTop) {
+        return isInsideTopTabStrip(mouseX, mouseY, guiLeft, guiTop, 8, -24, layout.tabs().size(), 26, 25, 28);
     }
 
     @Override public boolean mouseClicked(double x, double y, int button) {

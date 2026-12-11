@@ -9,8 +9,13 @@ import com.lex0v0.piranport.util.ModLog;
 import com.lex0v0.piranport.network.PlayerRiggingNetworking;
 import com.lex0v0.piranport.registry.ModAttachments;
 import com.lex0v0.piranport.registry.ModFluids;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.function.Predicate;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
 import net.minecraft.server.level.ServerPlayer;
@@ -20,6 +25,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction;
@@ -132,6 +138,95 @@ public final class PlayerRiggingRules {
         if (slot >= RiggingCoreRules.capacity(core, region)) return ItemStack.EMPTY;
         var handler = RiggingCoreRules.inventory(core, region);
         return slot < handler.getSlots() ? handler.getStackInSlot(slot).copy() : ItemStack.EMPTY;
+    }
+
+    // 零拷贝聚合玩家当前有效且可修改舰舱内的物品 ID 计数（供港区 GUI 快照同步与客户端显示，不创建附件）。
+    public static Map<ResourceLocation, Integer> snapshotCargoItemCounts(Player player) {
+        if (!canModifyRegion(player, RiggingRegion.CARGO)) return Map.of();
+        ItemStack core = player.getData(ModAttachments.PLAYER_RIGGING).internalCore();
+        int cap = RiggingCoreRules.capacity(core, RiggingRegion.CARGO);
+        if (cap <= 0) return Map.of();
+        var handler = RiggingCoreRules.inventory(core, RiggingRegion.CARGO);
+        int limit = Math.min(cap, handler.getSlots());
+        Map<ResourceLocation, Integer> counts = new LinkedHashMap<>();
+        for (int i = 0; i < limit; i++) {
+            ItemStack stack = handler.getStackInSlot(i);
+            if (stack.isEmpty() || stack.is(Items.AIR)) continue;
+            ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
+            long next = (long) counts.getOrDefault(itemId, 0) + stack.getCount();
+            counts.put(itemId, (int) Math.min(Integer.MAX_VALUE, next));
+        }
+        return counts.isEmpty() ? Map.of() : Map.copyOf(counts);
+    }
+
+    // 统计玩家有效核心指定区域内匹配条件的物品总数（饱和至 Integer.MAX_VALUE，不创建附件）。
+    public static int countRegionMatching(Player player, RiggingRegion region, Predicate<ItemStack> predicate) {
+        if (region == null || predicate == null || !hasValidCorePlayer(player)) return 0;
+        ItemStack core = player.getData(ModAttachments.PLAYER_RIGGING).internalCore();
+        int cap = RiggingCoreRules.capacity(core, region);
+        if (cap <= 0) return 0;
+        var handler = RiggingCoreRules.inventory(core, region);
+        int limit = Math.min(cap, handler.getSlots());
+        long total = 0L;
+        for (int i = 0; i < limit; i++) {
+            ItemStack stack = handler.getStackInSlot(i);
+            if (!stack.isEmpty() && predicate.test(stack)) {
+                total += stack.getCount();
+                if (total >= Integer.MAX_VALUE) return Integer.MAX_VALUE;
+            }
+        }
+        return (int) total;
+    }
+
+    // 从玩家有效核心指定区域按槽序受控扣减至多 needed 件匹配物品，返回实际扣减数并可选回传抽出的原栈副本供事务回滚。
+    public static int consumeRegionMatching(
+            ServerPlayer player, RiggingRegion region, Predicate<ItemStack> predicate,
+            int needed, @Nullable List<ItemStack> extractedOut, boolean notifyClients) {
+        if (needed <= 0 || region == null || predicate == null || !canAccessValidCoreRegion(player, region)) return 0;
+        PlayerRiggingData data = player.getData(ModAttachments.PLAYER_RIGGING);
+        ItemStack core = data.internalCore();
+        int cap = RiggingCoreRules.capacity(core, region);
+        if (cap <= 0) return 0;
+        var handler = RiggingCoreRules.inventory(core, region);
+        int limit = Math.min(cap, handler.getSlots());
+        int remaining = needed;
+        for (int slot = 0; slot < limit && remaining > 0; slot++) {
+            if (RiggingTransformRules.isSlotLockedByDeployedAircraft(player, region, slot)) continue;
+            ItemStack stack = handler.getStackInSlot(slot);
+            if (stack.isEmpty() || !predicate.test(stack)) continue;
+            ItemStack extracted = handler.extractItem(slot, Math.min(remaining, stack.getCount()), false);
+            if (!extracted.isEmpty()) {
+                remaining -= extracted.getCount();
+                if (extractedOut != null) extractedOut.add(extracted);
+                if (handler.getStackInSlot(slot).isEmpty()) {
+                    onRegionSlotMutated(player, data, region, slot, false);
+                }
+            }
+        }
+        int consumed = needed - remaining;
+        if (consumed > 0) {
+            commit(player, data, notifyClients, notifyClients && region == RiggingRegion.WEAPONS);
+        }
+        return consumed;
+    }
+
+    // 向指定区域先合并同类非空槽、再填入空槽（供事务回滚归还舰舱），返回未容纳的剩余栈。
+    public static ItemStack insertIntoRegion(ServerPlayer player, RiggingRegion region, ItemStack stack, boolean notifyClients) {
+        if (stack == null || stack.isEmpty()) return ItemStack.EMPTY;
+        ItemStack remaining = stack.copy();
+        if (!canAccessValidCoreRegion(player, region)) return remaining;
+        int cap = RiggingCoreRules.capacity(player.getData(ModAttachments.PLAYER_RIGGING).internalCore(), region);
+        for (int pass = 0; pass < 2 && !remaining.isEmpty(); pass++) {
+            for (int slot = 0; slot < cap && !remaining.isEmpty(); slot++) {
+                boolean empty = readRegionItem(player, region, slot).isEmpty();
+                if ((pass == 0 && empty) || (pass == 1 && !empty)) continue;
+                remaining = insertRegionItem(player, region, slot, remaining, false, false);
+            }
+        }
+        if (notifyClients && remaining.getCount() != stack.getCount()) {
+            notifyAfterRegionChange(player, region);
+        }
+        return remaining;
     }
 
     public static boolean canReplaceOrExtractCore(Player player) {

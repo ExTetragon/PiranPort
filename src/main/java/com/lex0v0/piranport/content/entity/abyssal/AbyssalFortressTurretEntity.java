@@ -1,5 +1,6 @@
 package com.lex0v0.piranport.content.entity.abyssal;
 
+import com.lex0v0.piranport.content.campaign.RewardChestSupport;
 import com.lex0v0.piranport.content.decisive.DecisiveBattleTracker;
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpec;
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpecCatalog;
@@ -141,7 +142,8 @@ public final class AbyssalFortressTurretEntity extends AbstractAbyssalShipEntity
     public void die(DamageSource source) {
         super.die(source);
         if (!level().isClientSide && level() instanceof ServerLevel sl && this.isDeadOrDying() && decisiveNodeBit() != 0) {
-            DecisiveBattleTracker.onSubNodeDestroyed(sl, this, decisiveClusterKey, decisiveNodeBit());
+            DecisiveBattleTracker.onSubNodeDestroyed(sl, this, decisiveClusterKey, decisiveNodeBit(),
+                    RewardChestSupport.resolveKillerPlayer(source, this));
         }
     }
 

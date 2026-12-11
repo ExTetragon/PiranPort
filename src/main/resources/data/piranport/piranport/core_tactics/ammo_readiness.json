@@ -7,8 +7,14 @@
   "trigger_key": "tactic.piranport.ammo_readiness.trigger",
   "desc_key": "tactic.piranport.ammo_readiness.desc",
   "enroll_costs": [
-    { "item": "piranport:naval_trophy", "count": 4 },
-    { "item": "minecraft:book", "count": 1 }
+    {
+      "item": "piranport:naval_trophy",
+      "count": 8
+    },
+    {
+      "item": "piranport:outfitting_blueprint",
+      "count": 4
+    }
   ],
   "effects": {
     "reload_refund_ratio": 0.35,

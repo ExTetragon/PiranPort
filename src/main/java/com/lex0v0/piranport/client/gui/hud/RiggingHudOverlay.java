@@ -225,10 +225,10 @@ public final class RiggingHudOverlay {
         ManufacturingGuiStyle.horizontalFuel(g, HUD_X + 5, HUD_Y + 15, HUD_W - 10, 9, self.fuelAmount(), self.fuelCapacity());
 
         // 第三行：当前航行油耗档位与副炮/哨戒徽标（左）+ 燃油数值与冷却提示（右）。
-        String fuelStr = self.fuelAmount() + " / " + self.fuelCapacity() + " mB";
+        String fuelStr = self.fuelAmount() + "/" + self.fuelCapacity() + "mB";
         if (self.transformed() && remainingCd > 0L) {
             int sec = (int) Math.ceil(remainingCd / 20.0);
-            fuelStr = "CD " + sec + "s  " + self.fuelAmount() + " mB";
+            fuelStr = "CD" + sec + "s  " + self.fuelAmount() + "mB";
         }
         int fuelW = font.width(fuelStr);
         if (self.transformed()) {
@@ -433,7 +433,7 @@ public final class RiggingHudOverlay {
                         .filter(c -> c > 0)
                         .orElse(com.lex0v0.piranport.domain.combat.AircraftCombatSpec.FUEL_CAPACITY_MB);
                 int fuelPct = Math.clamp(Math.round(combat.aircraftLiveFuelMb(sel) * 100.0F / fuelCap), 0, 100);
-                ammoLabel = Component.translatable(flightState.translationKey()).getString() + " " + fuelPct + "%";
+                ammoLabel = Component.translatable(flightState.translationKey()).getString() + fuelPct + "%";
             } else {
                 ammoLabel = selectedSpec.category() == com.lex0v0.piranport.domain.equipment.EquipmentCategory.RECONNAISSANCE_AIRCRAFT
                         ? Component.translatable("hud.piranport.aircraft.recon_ready").getString()

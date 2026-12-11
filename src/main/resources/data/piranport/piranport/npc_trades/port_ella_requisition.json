@@ -10,7 +10,9 @@
       "reward_type": "SHIP_BLUEPRINT",
       "reward_target": "piranport:ship_blueprint",
       "reward_count": 1,
-      "blueprint_permits": ["piranport:ship/heavy_cruiser"],
+      "blueprint_permits": [
+        "piranport:ship/heavy_cruiser"
+      ],
       "limit_type": "ONE_TIME",
       "limit_count": 1,
       "sort_order": 10
@@ -24,7 +26,9 @@
       "reward_type": "SHIP_BLUEPRINT",
       "reward_target": "piranport:ship_blueprint",
       "reward_count": 1,
-      "blueprint_permits": ["piranport:ship/light_aircraft_carrier"],
+      "blueprint_permits": [
+        "piranport:ship/light_aircraft_carrier"
+      ],
       "limit_type": "ONE_TIME",
       "limit_count": 1,
       "sort_order": 11
@@ -38,7 +42,9 @@
       "reward_type": "SHIP_BLUEPRINT",
       "reward_target": "piranport:ship_blueprint",
       "reward_count": 1,
-      "blueprint_permits": ["piranport:ship/battlecruiser"],
+      "blueprint_permits": [
+        "piranport:ship/battlecruiser"
+      ],
       "limit_type": "ONE_TIME",
       "limit_count": 1,
       "sort_order": 12
@@ -52,7 +58,9 @@
       "reward_type": "SHIP_BLUEPRINT",
       "reward_target": "piranport:ship_blueprint",
       "reward_count": 1,
-      "blueprint_permits": ["piranport:ship/battleship"],
+      "blueprint_permits": [
+        "piranport:ship/battleship"
+      ],
       "limit_type": "ONE_TIME",
       "limit_count": 1,
       "sort_order": 13
@@ -66,7 +74,9 @@
       "reward_type": "SHIP_BLUEPRINT",
       "reward_target": "piranport:ship_blueprint",
       "reward_count": 1,
-      "blueprint_permits": ["piranport:ship/aircraft_carrier"],
+      "blueprint_permits": [
+        "piranport:ship/aircraft_carrier"
+      ],
       "limit_type": "ONE_TIME",
       "limit_count": 1,
       "sort_order": 14
@@ -80,7 +90,9 @@
       "reward_type": "EQUIPMENT_BLUEPRINT",
       "reward_target": "piranport:equipment_blueprint",
       "reward_count": 1,
-      "blueprint_permits": ["piranport:equipment/torpedo_launcher"],
+      "blueprint_permits": [
+        "piranport:equipment/torpedo_launcher"
+      ],
       "limit_type": "ONE_TIME",
       "limit_count": 1,
       "sort_order": 20
@@ -94,7 +106,9 @@
       "reward_type": "EQUIPMENT_BLUEPRINT",
       "reward_target": "piranport:equipment_blueprint",
       "reward_count": 1,
-      "blueprint_permits": ["piranport:equipment/depth_charge_projector"],
+      "blueprint_permits": [
+        "piranport:equipment/depth_charge_projector"
+      ],
       "limit_type": "ONE_TIME",
       "limit_count": 1,
       "sort_order": 21
@@ -108,7 +122,9 @@
       "reward_type": "EQUIPMENT_BLUEPRINT",
       "reward_target": "piranport:equipment_blueprint",
       "reward_count": 1,
-      "blueprint_permits": ["piranport:equipment/secondary_gun"],
+      "blueprint_permits": [
+        "piranport:equipment/secondary_gun"
+      ],
       "limit_type": "ONE_TIME",
       "limit_count": 1,
       "sort_order": 22
@@ -122,7 +138,9 @@
       "reward_type": "EQUIPMENT_BLUEPRINT",
       "reward_target": "piranport:equipment_blueprint",
       "reward_count": 1,
-      "blueprint_permits": ["piranport:equipment/damage_control"],
+      "blueprint_permits": [
+        "piranport:equipment/damage_control"
+      ],
       "limit_type": "ONE_TIME",
       "limit_count": 1,
       "sort_order": 23
@@ -136,7 +154,9 @@
       "reward_type": "EQUIPMENT_BLUEPRINT",
       "reward_target": "piranport:equipment_blueprint",
       "reward_count": 1,
-      "blueprint_permits": ["piranport:equipment/missile_launcher"],
+      "blueprint_permits": [
+        "piranport:equipment/missile_launcher"
+      ],
       "limit_type": "ONE_TIME",
       "limit_count": 1,
       "sort_order": 24
@@ -150,7 +170,9 @@
       "reward_type": "EQUIPMENT_BLUEPRINT",
       "reward_target": "piranport:equipment_blueprint",
       "reward_count": 1,
-      "blueprint_permits": ["piranport:equipment/fighter"],
+      "blueprint_permits": [
+        "piranport:equipment/fighter"
+      ],
       "limit_type": "ONE_TIME",
       "limit_count": 1,
       "sort_order": 25
@@ -164,7 +186,9 @@
       "reward_type": "EQUIPMENT_BLUEPRINT",
       "reward_target": "piranport:equipment_blueprint",
       "reward_count": 1,
-      "blueprint_permits": ["piranport:equipment/bomber"],
+      "blueprint_permits": [
+        "piranport:equipment/bomber"
+      ],
       "limit_type": "ONE_TIME",
       "limit_count": 1,
       "sort_order": 26
@@ -178,7 +202,9 @@
       "reward_type": "EQUIPMENT_BLUEPRINT",
       "reward_target": "piranport:equipment_blueprint",
       "reward_count": 1,
-      "blueprint_permits": ["piranport:equipment/torpedo_bomber"],
+      "blueprint_permits": [
+        "piranport:equipment/torpedo_bomber"
+      ],
       "limit_type": "ONE_TIME",
       "limit_count": 1,
       "sort_order": 27
@@ -192,7 +218,9 @@
       "reward_type": "EQUIPMENT_BLUEPRINT",
       "reward_target": "piranport:equipment_blueprint",
       "reward_count": 1,
-      "blueprint_permits": ["piranport:equipment/reconnaissance_aircraft"],
+      "blueprint_permits": [
+        "piranport:equipment/reconnaissance_aircraft"
+      ],
       "limit_type": "ONE_TIME",
       "limit_count": 1,
       "sort_order": 28
@@ -328,16 +356,16 @@
       "sort_order": 71
     },
     {
-      "id": "piranport:ella_req_weekly_outfitting_blueprint",
+      "id": "piranport:ella_req_outfitting_blueprint",
       "category": "requisition_supply",
       "title_key": "npc.piranport.ella.offer.req_outfitting_blueprint",
       "currency_type": "REQUISITION_TICKET",
-      "cost_trophy": 4,
+      "cost_trophy": 2,
       "reward_type": "ITEM",
       "reward_target": "piranport:outfitting_blueprint",
-      "reward_count": 2,
-      "limit_type": "PER_WEEKLY",
-      "limit_count": 4,
+      "reward_count": 1,
+      "limit_type": "NONE",
+      "limit_count": 1,
       "sort_order": 72
     },
     {

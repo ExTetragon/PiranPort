@@ -118,11 +118,14 @@ public final class OilRefineryBlockEntity extends BlockEntity implements HarborB
     @Override
     public void onLoad() {
         super.onLoad();
-        if (level instanceof ServerLevel sl && sl.dimension() == Level.OVERWORLD && boundHarborId == null) {
-            UUID adopted = HarborRegistrySavedData.get(sl).resolveHarborForUnowned(worldPosition);
-            if (adopted != null) {
-                boundHarborId = adopted;
-                setChanged();
+        if (level instanceof ServerLevel sl && sl.dimension() == Level.OVERWORLD) {
+            HarborRegistrySavedData reg = HarborRegistrySavedData.get(sl);
+            if (boundHarborId == null || reg.isDeregistered(boundHarborId)) {
+                UUID adopted = reg.resolveHarborForUnowned(worldPosition);
+                if (!java.util.Objects.equals(boundHarborId, adopted)) {
+                    boundHarborId = adopted;
+                    setChanged();
+                }
             }
         }
     }

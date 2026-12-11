@@ -10,6 +10,8 @@ import com.lex0v0.piranport.domain.npc.HarborFacilityType;
 import com.lex0v0.piranport.domain.npc.HarborInfrastructureMath;
 import com.lex0v0.piranport.network.NpcNetworking;
 import com.lex0v0.piranport.registry.ModMenus;
+import com.lex0v0.piranport.rigging.PlayerRiggingRules;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import net.minecraft.ChatFormatting;
@@ -22,6 +24,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -29,19 +33,56 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
-// 港区五大设施（提督府/商店/工程局/餐厅/学院）统一容器：保留 5 个独立 MenuType 映射各自 Screen，统一零强载远程校验、本地提督府跳转距离绑定与底部 3×9+1×9 背包。
-public class AbstractHarborFacilityMenu extends AbstractContainerMenu {
+// 港区五大设施（提督府/商店/工程局/餐厅/学院）统一容器：保留 5 个独立 MenuType 映射各自 Screen，统一零强载远程校验、本地提督府跳转距离绑定与底部居中「物品栏｜舰舱」切换。
+public class AbstractHarborFacilityMenu extends AbstractContainerMenu implements CargoBridgeHost {
     public static final int GUI_WIDTH = 384;
     public static final int GUI_HEIGHT = 236;
-    public static final int INV_X = 111;
+    public static final int INV_X = 163;
     public static final int INV_Y = 152;
     public static final int HOTBAR_Y = 210;
+    public static final int PLAYER_SLOTS_END = 36;
+    public static final int CARGO_SLOTS_START = PLAYER_SLOTS_END;
+    public static final int CARGO_SLOTS_END = CARGO_SLOTS_START + ShipCargoMenuBridge.VIEWPORT_SLOTS;
 
     protected final HarborFacilityType facilityType;
     protected final BlockPos anchorPos;
     protected final @Nullable BlockPos admiraltyPos;
     protected final boolean remoteMode;
     protected final Player viewer;
+    private final ShipCargoMenuBridge cargoBridge;
+    private boolean clientCargoView;
+    private int clientCargoRow;
+    private int clientCargoCapacity;
+    private long clientCargoGen;
+    private final ContainerData cargoSyncData = new ContainerData() {
+        @Override
+        public int get(int index) {
+            return switch (index) {
+                case 0 -> cargoBridge.cargoViewActive() ? 1 : 0;
+                case 1 -> cargoBridge.rowOffset();
+                case 2 -> cargoBridge.cargoCapacity();
+                case 3 -> (int) (cargoBridge.observedCoreGeneration() & 0xFFFFL);
+                default -> 0;
+            };
+        }
+
+        @Override
+        public void set(int index, int value) {
+            switch (index) {
+                case 0 -> clientCargoView = value != 0;
+                case 1 -> clientCargoRow = value;
+                case 2 -> clientCargoCapacity = value;
+                case 3 -> clientCargoGen = value & 0xFFFFL;
+                default -> { return; }
+            }
+            cargoBridge.applyClientState(clientCargoView, clientCargoRow, clientCargoCapacity, clientCargoGen);
+        }
+
+        @Override
+        public int getCount() {
+            return 4;
+        }
+    };
 
     private int lastSyncedCooldownSec = -1;
     private boolean lastSyncedAlive = false;
@@ -56,6 +97,7 @@ public class AbstractHarborFacilityMenu extends AbstractContainerMenu {
     private int lastSyncedCanteenXp = -1;
     private int lastSyncedCanteensHash = 0;
     private boolean lastSyncedRemoteCanteenLoaded = false;
+    private Map<ResourceLocation, Integer> lastSyncedCargoCounts = Map.of();
     private int selectedCanteenIndex = 0;
     private @Nullable BlockPos selectedCanteenPos = null;
     private boolean jamNoticeSent = false;
@@ -117,7 +159,34 @@ public class AbstractHarborFacilityMenu extends AbstractContainerMenu {
         this.admiraltyPos = admiraltyPos == null ? null : admiraltyPos.immutable();
         this.remoteMode = remoteMode;
         this.viewer = playerInventory.player;
-        AbstractBlockEntityMenu.addPlayerInventorySlots(this::addSlot, playerInventory, INV_X, INV_Y, null);
+        this.cargoBridge = new ShipCargoMenuBridge(this.viewer);
+        this.cargoBridge.addPlayerAndCargoSlots(this::addSlot, playerInventory, INV_X, INV_Y, HOTBAR_Y);
+        addDataSlots(this.cargoSyncData);
+        if (this.viewer instanceof ServerPlayer sp) {
+            this.lastSyncedCargoCounts = PlayerRiggingRules.snapshotCargoItemCounts(sp);
+        }
+    }
+
+    public void markCargoCountsSynced(Map<ResourceLocation, Integer> cargoCounts) {
+        this.lastSyncedCargoCounts = cargoCounts == null ? Map.of() : cargoCounts;
+    }
+
+    public void syncCargoCoreIfChanged() {
+        if (!viewer.level().isClientSide && cargoBridge.reconcileServerCore()) {
+            resetQuickCraft();
+            super.broadcastChanges();
+            sendAllDataToRemote();
+        }
+    }
+
+    @Override
+    public ShipCargoMenuBridge cargoBridge() {
+        return cargoBridge;
+    }
+
+    @Override
+    public long observedCoreGeneration() {
+        return cargoBridge.observedCoreGeneration();
     }
 
     public HarborFacilityType facilityType() { return facilityType; }
@@ -143,7 +212,14 @@ public class AbstractHarborFacilityMenu extends AbstractContainerMenu {
 
     @Override
     public void broadcastChanges() {
+        boolean cargoReconciled = !viewer.level().isClientSide && cargoBridge.reconcileServerCore();
+        if (cargoReconciled) {
+            resetQuickCraft();
+        }
         super.broadcastChanges();
+        if (cargoReconciled) {
+            sendAllDataToRemote();
+        }
         if (!(viewer instanceof ServerPlayer sp) || !(sp.level() instanceof ServerLevel sl)) {
             return;
         }
@@ -217,14 +293,73 @@ public class AbstractHarborFacilityMenu extends AbstractContainerMenu {
                 dirty = true;
             }
         }
+        Map<ResourceLocation, Integer> cargoCounts = PlayerRiggingRules.snapshotCargoItemCounts(sp);
+        if (!cargoCounts.equals(lastSyncedCargoCounts)) {
+            lastSyncedCargoCounts = cargoCounts;
+            dirty = true;
+        }
         if (dirty) {
             NpcNetworking.syncLedgerTo(sp, syncAnchor);
         }
     }
 
     @Override
+    public boolean clickMenuButton(Player player, int id) {
+        if (player == null || player.level().isClientSide || player.isSpectator() || !stillValid(player)) {
+            return false;
+        }
+        boolean changed;
+        if (id == BUTTON_SET_CARGO_VIEW_INVENTORY) {
+            changed = cargoBridge.setCargoViewActive(false);
+        } else if (id == BUTTON_SET_CARGO_VIEW_CARGO) {
+            changed = cargoBridge.setCargoViewActive(true);
+        } else if (id >= BUTTON_SET_CARGO_ROW_BASE && id <= BUTTON_SET_CARGO_ROW_BASE + 1) {
+            changed = cargoBridge.setRowOffset(id - BUTTON_SET_CARGO_ROW_BASE);
+        } else {
+            return false;
+        }
+        if (changed) {
+            resetQuickCraft();
+        }
+        broadcastChanges();
+        if (changed) {
+            sendAllDataToRemote();
+        }
+        return true;
+    }
+
+    @Override
+    public void clicked(int index, int button, ClickType type, Player player) {
+        if (!player.level().isClientSide && cargoBridge.reconcileServerCore()) {
+            resetQuickCraft();
+            broadcastChanges();
+            sendAllDataToRemote();
+            if (index >= CARGO_SLOTS_START && index < CARGO_SLOTS_END) {
+                return;
+            }
+        }
+        if (index >= 0 && index < slots.size() && !slots.get(index).isActive()) {
+            return;
+        }
+        if (ShipCargoMenuBridge.tryHandleBundleRightClick(this, index, button, type, player)) {
+            return;
+        }
+        super.clicked(index, button, type, player);
+    }
+
+    @Override
+    public boolean canTakeItemForPickAll(ItemStack stack, Slot slot) {
+        return slot.isActive() && super.canTakeItemForPickAll(stack, slot);
+    }
+
+    @Override
+    public boolean canDragTo(Slot slot) {
+        return slot.isActive() && super.canDragTo(slot);
+    }
+
+    @Override
     public ItemStack quickMoveStack(Player player, int index) {
-        if (index < 0 || index >= slots.size()) {
+        if (cargoBridge.cargoViewActive() || index < 0 || index >= PLAYER_SLOTS_END) {
             return ItemStack.EMPTY;
         }
         Slot slot = slots.get(index);

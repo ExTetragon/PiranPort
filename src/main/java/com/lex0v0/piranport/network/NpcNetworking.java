@@ -27,9 +27,9 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import org.jetbrains.annotations.Nullable;
 
-// 港区 NPC、中枢切换、基建改名/注销、公共食堂与初始舰礼包网络通道（协议 "7"，由 PiranPort 在 Mod 总线显式注册）。
+// 港区 NPC、中枢切换、基建改名/注销、公共食堂与初始舰礼包网络通道（协议 "8"，由 PiranPort 在 Mod 总线显式注册）。
 public final class NpcNetworking {
-    public static final String PROTOCOL_VERSION = "7";
+    public static final String PROTOCOL_VERSION = "8";
 
     private static volatile PlayerNpcLedgerData.Snapshot clientSnapshot = PlayerNpcLedgerData.Snapshot.EMPTY;
     private static volatile long clientSnapshotReceivedMillis = 0L;
@@ -158,6 +158,9 @@ public final class NpcNetworking {
         }
         HarborHubSnapshot hub = HarborFacilityOpener.buildHubSnapshot(
                 player, menuAnchorPos, menuAdmiraltyPos, remoteMode, remoteMode ? null : resolved, selectedCanteenIndex);
+        if (player.containerMenu instanceof AbstractHarborFacilityMenu hm) {
+            hm.markCargoCountsSynced(hub.cargoItemCounts());
+        }
         PacketDistributor.sendToPlayer(player, new PortNpcLedgerSyncPayload(
                 ledger.toSnapshot(cdSec, alive, uuid, NpcCatalog.revision(), profileId, hub)));
     }

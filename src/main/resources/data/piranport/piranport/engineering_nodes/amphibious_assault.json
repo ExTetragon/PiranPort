@@ -4,12 +4,31 @@
   "title_key": "engineering.piranport.node.amphibious_assault",
   "desc_key": "engineering.piranport.node.amphibious_assault.desc",
   "max_level": 3,
-  "level_costs": [1, 2, 3],
-  "prerequisites": ["piranport:cbrn_damage_control", "piranport:composite_impact_rig"],
+  "level_costs": [
+    2,
+    3,
+    5
+  ],
+  "prerequisites": [
+    "piranport:cbrn_damage_control",
+    "piranport:composite_impact_rig"
+  ],
   "min_branch_total_level": 4,
   "effects": {
-    "oxygen_bonus": [1.5, 3.0, 4.5],
-    "water_movement_efficiency": [0.25, 0.50, 0.75],
-    "safe_fall_distance": [1.5, 3.0, 4.5]
+    "oxygen_bonus": [
+      1.5,
+      3.0,
+      4.5
+    ],
+    "water_movement_efficiency": [
+      0.25,
+      0.5,
+      0.75
+    ],
+    "safe_fall_distance": [
+      1.5,
+      3.0,
+      4.5
+    ]
   }
 }

@@ -1,6 +1,7 @@
 package com.lex0v0.piranport.client.event;
 
 import com.lex0v0.piranport.PiranPort;
+import com.lex0v0.piranport.registry.ModCreativeTabs;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
@@ -27,7 +28,7 @@ public final class ModTooltipEvents {
             if (!(elements.get(i).left().orElse(null) instanceof Component component
                     && component.getContents() instanceof TranslatableContents text)) continue;
             String key = text.getKey();
-            if (categoryIndex < 0 && key.equals("itemGroup.piranport.main")) categoryIndex = i;
+            if (categoryIndex < 0 && ModCreativeTabs.isModTabTitleKey(key)) categoryIndex = i;
             else if (key.startsWith("tooltip.piranport.") || key.equals("item.piranport.rigging_core")) lastModLine = i;
         }
         if (categoryIndex >= 0 && categoryIndex < lastModLine)

@@ -3,8 +3,6 @@ package com.lex0v0.piranport.domain.npc;
 import static com.lex0v0.piranport.domain.equipment.EquipmentSurvivalMath.MAX_ENGINEERING_NODE_LEVEL;
 import static com.lex0v0.piranport.domain.npc.EngineeringBranch.*;
 
-import com.lex0v0.piranport.domain.NavalTier;
-import com.lex0v0.piranport.domain.equipment.EquipmentDefinition;
 import com.lex0v0.piranport.domain.equipment.EquipmentSurvivalMath;
 import com.lex0v0.piranport.domain.ship.ShipSize;
 import java.util.ArrayList;
@@ -25,8 +23,11 @@ public final class EngineeringTechMath {
     public static final ResourceLocation AMPHIBIOUS_ASSAULT = id("amphibious_assault");
     public static final ResourceLocation PRODUCTION_SCHEDULING = id("production_scheduling");
     public static final ResourceLocation PRECISION_MAINTENANCE = id("precision_maintenance");
-    public static final ResourceLocation RIGGING_DISMANTLING = id("rigging_dismantling");
+    public static final ResourceLocation COMBAT_SPOILS = id("combat_spoils");
     public static final ResourceLocation FIELD_SUPPLY_AND_MINING = id("field_supply_and_mining");
+    public static final String EFFECT_COMBAT_TROPHY_BONUS = "combat_trophy_bonus";
+    public static final String EFFECT_COMBAT_TICKET_BONUS = "combat_ticket_bonus";
+    public static final String EFFECT_COMBAT_MERIT_BONUS = "combat_merit_bonus";
     public static final ResourceLocation SMALL_PROPULSION_TUNING = id("small_propulsion_tuning");
     public static final ResourceLocation SUBMARINE_BALLAST = id("submarine_ballast");
     public static final ResourceLocation ASW_TORPEDO_CALIBRATION = id("asw_torpedo_calibration");
@@ -59,12 +60,11 @@ public final class EngineeringTechMath {
                     "production_ticks", List.of(-0.1, -0.2, -0.3))),
             node(PRECISION_MAINTENANCE, PORT_LOGISTICS, 1, List.of(PRODUCTION_SCHEDULING), Map.of(
                     "repair_cost", List.of(-0.1, -0.2, -0.3))),
-            node(RIGGING_DISMANTLING, PORT_LOGISTICS, 2, List.of(PRODUCTION_SCHEDULING), Map.of(
-                    "salvage_metal", List.of(0.1, 0.2, 0.3),
-                    "salvage_blueprints_t2", List.of(0.1, 0.2, 0.3),
-                    "salvage_blueprints_t3", List.of(0.15, 0.3, 0.5),
-                    "salvage_blueprints_t4", List.of(0.2, 0.4, 0.6))),
-            node(FIELD_SUPPLY_AND_MINING, PORT_LOGISTICS, 3, List.of(PRECISION_MAINTENANCE, RIGGING_DISMANTLING), Map.of(
+            node(COMBAT_SPOILS, PORT_LOGISTICS, 2, List.of(PRODUCTION_SCHEDULING), Map.of(
+                    EFFECT_COMBAT_TROPHY_BONUS, List.of(0.15, 0.30, 0.40),
+                    EFFECT_COMBAT_TICKET_BONUS, List.of(0.15, 0.30, 0.40),
+                    EFFECT_COMBAT_MERIT_BONUS, List.of(0.15, 0.30, 0.40))),
+            node(FIELD_SUPPLY_AND_MINING, PORT_LOGISTICS, 3, List.of(PRECISION_MAINTENANCE, COMBAT_SPOILS), Map.of(
                     "block_break_speed", List.of(0.06, 0.12, 0.18),
                     "submerged_mining_speed", List.of(0.25, 0.5, 0.75),
                     "food_saturation", List.of(1.0, 2.0, 3.0),
@@ -119,7 +119,7 @@ public final class EngineeringTechMath {
             List<ResourceLocation> prerequisites, Map<String, List<Double>> effects) {
         String key = "engineering.piranport.node." + id.getPath();
         return new EngineeringNodeDefinition(id, branch, slot, key, key + ".desc",
-                MAX_ENGINEERING_NODE_LEVEL, List.of(1, 2, 3), prerequisites, slot == 3 ? 4 : 0, effects);
+                MAX_ENGINEERING_NODE_LEVEL, List.of(2, 3, 5), prerequisites, slot == 3 ? 4 : 0, effects);
     }
 
     public static int branchTotalLevel(EngineeringBranch branch, Map<ResourceLocation, Integer> levels,
@@ -248,19 +248,20 @@ public final class EngineeringTechMath {
         return Math.max(Math.min(incomingDamage, 1.0F), (float) (incomingDamage * (1.0 - mitigation)));
     }
 
-    public static boolean isValidYubariOfferAntiArbitrage(EquipmentDefinition equip, int costOutfittingBlueprint) {
-        return equip != null && equip.tier() != NavalTier.T4
-                && costOutfittingBlueprint >= 2.0 * EquipmentSurvivalMath.expectedSalvageBlueprints(equip.tier(), 3);
-    }
-
-    public static @Nullable String salvageBlueprintEffectKey(@Nullable NavalTier tier) {
-        if (tier == null) return null;
-        return switch (tier) {
-            case T2 -> "salvage_blueprints_t2";
-            case T3 -> "salvage_blueprints_t3";
-            case T4 -> "salvage_blueprints_t4";
-            default -> null;
-        };
+    // 按在线参与者加算总增幅结算战斗货币产出（整数保底 + 小数部分概率 +1），消除浮点尾数噪点并饱和至 Integer.MAX_VALUE。
+    public static int applyExpectedBonus(int baseAmount, double totalBonus, double rollUnit) {
+        if (baseAmount <= 0 || !Double.isFinite(totalBonus) || totalBonus <= 0.0) {
+            return Math.max(0, baseAmount);
+        }
+        double scaled = baseAmount * (1.0 + totalBonus);
+        if (!Double.isFinite(scaled) || scaled >= Integer.MAX_VALUE) {
+            return Integer.MAX_VALUE;
+        }
+        long scaledBps = Math.round(scaled * 10000.0);
+        long guaranteed = scaledBps / 10000L;
+        double frac = (scaledBps % 10000L) / 10000.0;
+        boolean extra = Double.isFinite(rollUnit) && rollUnit >= 0.0 && rollUnit < frac;
+        return (int) Math.min(Integer.MAX_VALUE, guaranteed + (extra ? 1L : 0L));
     }
 
     private static int clampLevel(int level) {
@@ -286,11 +287,6 @@ public final class EngineeringTechMath {
 
         public double fuelMultiplier() {
             return Math.max(0.60, (1.0 + effectValue("general_fuel")) * (1.0 + effectValue("ship_fuel")));
-        }
-
-        public double salvageBlueprintBonus(NavalTier tier) {
-            String key = salvageBlueprintEffectKey(tier);
-            return key == null ? 0.0 : effectValue(key);
         }
     }
 

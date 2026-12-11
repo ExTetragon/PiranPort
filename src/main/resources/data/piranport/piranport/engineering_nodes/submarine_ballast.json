@@ -4,11 +4,25 @@
   "title_key": "engineering.piranport.node.submarine_ballast",
   "desc_key": "engineering.piranport.node.submarine_ballast.desc",
   "max_level": 3,
-  "level_costs": [1, 2, 3],
-  "prerequisites": ["piranport:small_propulsion_tuning"],
+  "level_costs": [
+    2,
+    3,
+    5
+  ],
+  "prerequisites": [
+    "piranport:small_propulsion_tuning"
+  ],
   "min_branch_total_level": 0,
   "effects": {
-    "submerged_seconds": [15.0, 30.0, 45.0],
-    "submerged_recharge": [0.15, 0.30, 0.45]
+    "submerged_seconds": [
+      15.0,
+      30.0,
+      45.0
+    ],
+    "submerged_recharge": [
+      0.15,
+      0.3,
+      0.45
+    ]
   }
 }

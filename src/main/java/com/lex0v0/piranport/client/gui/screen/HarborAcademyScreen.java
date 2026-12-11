@@ -19,7 +19,6 @@ import com.lex0v0.piranport.network.payload.PortNpcActionPayload;
 import com.lex0v0.piranport.network.payload.PortNpcActionPayload.ActionType;
 import com.lex0v0.piranport.rigging.PlayerRiggingSummary;
 import com.lex0v0.piranport.rigging.npc.PlayerNpcLedgerData;
-import com.lex0v0.piranport.util.InventoryUtil;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -175,7 +174,7 @@ public final class HarborAcademyScreen extends AbstractHarborScreen<AbstractHarb
         } else {
             ActiveTraining tr = activeOpt.get();
             String title = Component.translatable("tactic.piranport." + tr.tacticId().getPath()).getString();
-            g.drawString(font, font.plainSubstrByWidth(title + " " + Math.round(tr.progress() / 10.0F) + "%", 118),
+            g.drawString(font, font.plainSubstrByWidth(title + Math.round(tr.progress() / 10.0F) + "%", 118),
                     topX + 4, topY + 3, COLOR_GOLD, false);
             UiFrame.drawProgressBar(g, topX + 4, topY + 13, 116, 4, tr.progress() / 1000.0F, 0xFF0A1D2D, COLOR_CYAN);
 
@@ -334,7 +333,6 @@ public final class HarborAcademyScreen extends AbstractHarborScreen<AbstractHarb
     }
 
     private static int countPlayerAmmo() {
-        var p = Minecraft.getInstance().player;
-        return p == null ? 0 : InventoryUtil.countMatching(p.getInventory(), s -> s.getItem() instanceof AmmunitionItem);
+        return countPlayerMatching(s -> s.getItem() instanceof AmmunitionItem, item -> item instanceof AmmunitionItem);
     }
 }

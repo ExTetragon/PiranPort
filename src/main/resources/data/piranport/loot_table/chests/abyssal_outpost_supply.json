@@ -333,7 +333,7 @@
             {
               "function": "minecraft:set_components",
               "components": {
-                "piranport:equipment_identity": "piranport:bulge_armor_small",
+                "piranport:equipment_identity": "piranport:underwater_protection_system",
                 "minecraft:max_damage": 1100,
                 "minecraft:damage": 0
               }

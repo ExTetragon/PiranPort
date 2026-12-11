@@ -167,9 +167,6 @@ public final class HarborGuideScreen extends Screen {
                     Math.min(leftPos + TERM_W - 120, leftPos + titleEnd + 8), topPos + 6,
                     NavalGuiTheme.TEXT_MUTED, false);
 
-            ui.button(leftPos + TERM_W - 18, topPos + 3, 14, 14, Component.literal("×"),
-                    true, false, this::onClose);
-
             int paneY = topPos + 24;
             int leftX = leftPos + 6;
             int rightX = leftPos + 150;
@@ -316,7 +313,7 @@ public final class HarborGuideScreen extends Screen {
         ui.button(rightX + 74, footY, 58, 16, Component.translatable("gui.piranport.guide.scroll_top"),
                 scrollOffset > 0, false, () -> scrollOffset = 0);
 
-        String pageIndicator = (currentChapter.ordinal() + 1) + " / " + GuideChapterId.values().length;
+        String pageIndicator = (currentChapter.ordinal() + 1) + "/" + GuideChapterId.values().length;
         g.drawString(font, pageIndicator,
                 rightX + 134 + (58 - font.width(pageIndicator)) / 2, footY + 4, NavalGuiTheme.TEXT_MUTED, false);
 

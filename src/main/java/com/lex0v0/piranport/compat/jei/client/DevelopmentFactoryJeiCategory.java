@@ -102,11 +102,11 @@ final class DevelopmentFactoryJeiCategory extends AbstractNavalJeiCategory<Devel
                 : Component.literal(recipe.target().getPath());
         g.drawString(font(), font().plainSubstrByWidth(title.getString(), 134), 6, 6, TEXT_MAIN, false);
         if (eqDef != null) {
-            String tier = eqDef.tier().name();
+            String tier = eqDef.tier().starString();
             g.drawString(font(), tier, WIDTH - 6 - font().width(tier), 6, TEXT_GOLD, false);
         }
-        String summary = recipe.fuel() + "mB / " + recipe.ammunition() + "弹 / "
-                + recipe.steel() + "钢 / " + recipe.aluminum() + "铝 · " + formatSeconds(recipe.seconds());
+        String summary = Component.translatable("jei.piranport.workshop.summary",
+                recipe.fuel(), recipe.ammunition(), recipe.steel(), recipe.aluminum(), formatSeconds(recipe.seconds())).getString();
         g.drawString(font(), font().plainSubstrByWidth(summary, WIDTH - 12), 6, 44, TEXT_MUTED, false);
     }
 }

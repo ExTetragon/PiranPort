@@ -440,7 +440,7 @@
             {
               "function": "minecraft:set_components",
               "components": {
-                "piranport:equipment_identity": "piranport:british_single_120mm",
+                "piranport:equipment_identity": "piranport:british_twin_47in",
                 "minecraft:max_damage": 1000,
                 "minecraft:damage": 0
               }

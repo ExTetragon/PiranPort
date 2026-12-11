@@ -1,26 +1,16 @@
 package com.lex0v0.piranport.content.campaign;
 
 import com.lex0v0.piranport.content.item.equipment.EquipmentRules;
-import com.lex0v0.piranport.content.item.rigging.RiggingCoreRules;
 import com.lex0v0.piranport.domain.NavalTier;
-import com.lex0v0.piranport.domain.campaign.CampaignRewardMath;
 import com.lex0v0.piranport.domain.codec.RecordCodec;
-import com.lex0v0.piranport.domain.decisive.DecisiveRewardMath;
 import com.lex0v0.piranport.domain.equipment.EquipmentDefinition;
 import com.lex0v0.piranport.domain.equipment.EquipmentDefinitions;
-import com.lex0v0.piranport.domain.ship.ShipDefinitions;
-import com.lex0v0.piranport.network.NpcNetworking;
-import com.lex0v0.piranport.registry.ModAttachments;
 import com.lex0v0.piranport.registry.ModItems;
-import com.lex0v0.piranport.rigging.npc.PlayerNpcLedgerData;
-import com.lex0v0.piranport.util.InventoryUtil;
-import com.lex0v0.piranport.util.ModLog;
 import com.lex0v0.piranport.util.SavedDataCodecs;
 import com.mojang.serialization.Codec;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -32,69 +22,15 @@ import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.saveddata.SavedData;
 import org.jetbrains.annotations.Nullable;
 
-// 维度级海域战役解耦宝库：按 (sitePos, runId, playerUuid) 持久化待领战备券与补给，保留 2 个游戏日，绝不阻塞站点冷却与复刷。
+// 维度级海域战役状态存档：维护站点冷却、单站首通、最优用时与活跃战局元数据，并提供战役/决战奖励箱附加物品构建。
 public final class CampaignRewardSavedData extends SavedData {
     private static final String DATA_NAME = "piranport_campaign_rewards";
-
-    public record PendingReward(
-            BlockPos sitePos,
-            UUID runId,
-            UUID playerUuid,
-            ResourceLocation campaignId,
-            boolean abyssalDimension,
-            boolean ominous,
-            boolean firstClearAtSite,
-            int tickets,
-            long createdGameTime,
-            long expiresAtGameTime,
-            List<ItemStack> extraItems,
-            boolean decisiveReward,
-            int meritMedals
-    ) {
-        public PendingReward(
-                BlockPos sitePos, UUID runId, UUID playerUuid, ResourceLocation campaignId,
-                boolean abyssalDimension, boolean ominous, boolean firstClearAtSite,
-                int tickets, long createdGameTime, long expiresAtGameTime, List<ItemStack> extraItems) {
-            this(sitePos, runId, playerUuid, campaignId, abyssalDimension, ominous, firstClearAtSite,
-                    tickets, createdGameTime, expiresAtGameTime, extraItems, false, 0);
-        }
-
-        public PendingReward {
-            sitePos = sitePos.immutable();
-            tickets = Math.max(0, tickets);
-            extraItems = extraItems == null ? List.of() : extraItems.stream().filter(s -> s != null && !s.isEmpty()).toList();
-            meritMedals = Math.max(0, meritMedals);
-        }
-
-        public boolean isExpired(long nowGameTime) {
-            return nowGameTime >= expiresAtGameTime;
-        }
-    }
-
-    public record ClaimResult(
-            int claimedRuns,
-            int totalTickets,
-            boolean grantedFirstRelayCore,
-            int bonusRelayCores,
-            int extraStackCount,
-            int totalMeritMedals,
-            boolean grantedFirstCoilgun,
-            int bonusCoilguns,
-            int legendaryCores
-    ) {
-        public static final ClaimResult EMPTY = new ClaimResult(0, 0, false, 0, 0, 0, false, 0, 0);
-
-        public boolean claimedAny() {
-            return claimedRuns > 0;
-        }
-    }
 
     public record PersistedCampaignRun(
             UUID runId,
@@ -158,8 +94,6 @@ public final class CampaignRewardSavedData extends SavedData {
         }
     }
 
-    private final List<PendingReward> pendingRewards = new ArrayList<>();
-    // 维度级权威站点冷却、单站首通、轻量最优用时与活跃战局元数据（冷重启无缝续战，防丢档/僵尸波次）。
     private final Map<BlockPos, Long> siteCooldownUntil = new HashMap<>();
     private final Map<BlockPos, Set<UUID>> siteFirstClears = new HashMap<>();
     private final Map<BlockPos, PersistedCampaignRun> activeRuns = new HashMap<>();
@@ -250,189 +184,24 @@ public final class CampaignRewardSavedData extends SavedData {
     }
 
     public int purgeExpired(long nowGameTime) {
-        int removed = 0;
-        Iterator<PendingReward> it = pendingRewards.iterator();
-        while (it.hasNext()) {
-            if (it.next().isExpired(nowGameTime)) {
-                it.remove();
-                removed++;
-            }
-        }
-        boolean cooldownCleaned = siteCooldownUntil.entrySet().removeIf(e -> e.getValue() <= nowGameTime);
-        if (removed > 0 || cooldownCleaned) {
+        int before = siteCooldownUntil.size();
+        if (siteCooldownUntil.entrySet().removeIf(e -> e.getValue() <= nowGameTime)) {
             setDirty();
+            return before - siteCooldownUntil.size();
         }
-        return removed;
+        return 0;
     }
 
-    public void addPending(PendingReward reward, long nowGameTime) {
-        purgeExpired(nowGameTime);
-        pendingRewards.removeIf(existing ->
-                existing.sitePos().equals(reward.sitePos())
-                        && existing.runId().equals(reward.runId())
-                        && existing.playerUuid().equals(reward.playerUuid()));
-        pendingRewards.add(reward);
-        setDirty();
+    public static int computeCampaignBlueprints(boolean abyssalDimension, boolean ominous, boolean firstClear, boolean partialConvoySink) {
+        int base = (abyssalDimension ? (ominous ? 4 : 2) : (ominous ? 2 : 1)) + (firstClear ? 1 : 0);
+        return partialConvoySink ? Math.max(1, (int) Math.ceil(base * 0.70)) : base;
     }
 
-    public boolean hasAnyPendingAtSite(BlockPos sitePos, long nowGameTime) {
-        for (PendingReward reward : pendingRewards) {
-            if (reward.sitePos().equals(sitePos) && !reward.isExpired(nowGameTime)) {
-                return true;
-            }
-        }
-        return false;
+    public static int computeDecisiveBlueprints(boolean rematch, boolean unweakened) {
+        return rematch ? 3 : (unweakened ? 5 : 3);
     }
 
-    public boolean hasPendingForPlayer(BlockPos sitePos, UUID playerUuid, long nowGameTime) {
-        for (PendingReward reward : pendingRewards) {
-            if (reward.sitePos().equals(sitePos)
-                    && reward.playerUuid().equals(playerUuid)
-                    && !reward.isExpired(nowGameTime)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    public int pendingCountForPlayer(BlockPos sitePos, UUID playerUuid, long nowGameTime) {
-        int count = 0;
-        for (PendingReward reward : pendingRewards) {
-            if (reward.sitePos().equals(sitePos)
-                    && reward.playerUuid().equals(playerUuid)
-                    && !reward.isExpired(nowGameTime)) {
-                count++;
-            }
-        }
-        return count;
-    }
-
-    public ClaimResult claimAllForPlayerAtSite(ServerLevel level, BlockPos sitePos, ServerPlayer player) {
-        long now = level.getGameTime();
-        purgeExpired(now);
-
-        List<PendingReward> matched = new ArrayList<>();
-        for (PendingReward reward : pendingRewards) {
-            if (reward.sitePos().equals(sitePos) && reward.playerUuid().equals(player.getUUID())) {
-                matched.add(reward);
-            }
-        }
-        if (matched.isEmpty()) {
-            return ClaimResult.EMPTY;
-        }
-
-        int totalTickets = 0;
-        int extraStacks = 0;
-        boolean grantedFirstRelay = false;
-        int bonusRelayCores = 0;
-        int totalMeritMedals = 0;
-        boolean grantedFirstCoilgun = false;
-        int bonusCoilguns = 0;
-        int legendaryCores = 0;
-
-        PlayerNpcLedgerData ledger = player.getData(ModAttachments.PLAYER_NPC_LEDGER);
-        boolean firstCoilgunClaimed = ledger.firstDecisiveCoilgunClaimed();
-        boolean firstRelayClaimed = ledger.abyssalCampaignRelayClaimed();
-        boolean markFirstCoilgun = false;
-        boolean markFirstRelay = false;
-        List<ItemStack> toGrant = new ArrayList<>();
-        RandomSource rng = level.getRandom();
-
-        // 原子预构建全部待发物品，校验 /reload 后目录定义是否仍存在，成功后再扣减 pendingRewards 并 setDirty()。
-        for (PendingReward reward : matched) {
-            for (ItemStack extra : reward.extraItems()) {
-                if (!extra.isEmpty()) {
-                    toGrant.add(extra.copy());
-                    extraStacks++;
-                }
-            }
-            if (reward.decisiveReward()) {
-                // 决战主岛宝库严格独立分支：绝不触发 M3 跨维中继核心保底，专职结算功勋、首次实验电磁炮保底与各院长 6★/T4 抽取。
-                totalMeritMedals += Math.max(0, reward.meritMedals());
-                boolean unweakened = reward.ominous();
-                var bossVariant = com.lex0v0.piranport.domain.decisive.DecisiveBossVariant.bySpecId(reward.campaignId());
-                if (!firstCoilgunClaimed) {
-                    if (EquipmentDefinitions.find(DecisiveRewardMath.EXPERIMENTAL_COILGUN_ID).isPresent()) {
-                        toGrant.add(EquipmentRules.create(DecisiveRewardMath.EXPERIMENTAL_COILGUN_ID));
-                        firstCoilgunClaimed = true;
-                        markFirstCoilgun = true;
-                        grantedFirstCoilgun = true;
-                    } else {
-                        ModLog.warn(ModLog.Event.DECISIVE_BATTLE, "action", "claim_missing_equipment",
-                                "id", DecisiveRewardMath.EXPERIMENTAL_COILGUN_ID, "site", sitePos.toShortString());
-                    }
-                } else if (rng.nextDouble() < DecisiveRewardMath.bonusWeaponChance(unweakened)) {
-                    ResourceLocation weaponId = DecisiveRewardMath.pickBossWeaponReward(bossVariant, rng.nextDouble());
-                    if (EquipmentDefinitions.find(weaponId).isPresent()) {
-                        toGrant.add(EquipmentRules.create(weaponId));
-                        bonusCoilguns++;
-                    } else {
-                        ModLog.warn(ModLog.Event.DECISIVE_BATTLE, "action", "claim_missing_equipment",
-                                "id", weaponId, "site", sitePos.toShortString());
-                    }
-                }
-                if (rng.nextDouble() < DecisiveRewardMath.legendaryCoreChance(unweakened)) {
-                    ResourceLocation shipId = DecisiveRewardMath.pickLegendaryShip(bossVariant);
-                    if (ShipDefinitions.byId(shipId) != null) {
-                        toGrant.add(RiggingCoreRules.create(shipId));
-                        legendaryCores++;
-                    } else {
-                        ModLog.warn(ModLog.Event.DECISIVE_BATTLE, "action", "claim_missing_ship",
-                                "id", shipId, "site", sitePos.toShortString());
-                    }
-                }
-                continue;
-            }
-            totalTickets += Math.max(0, reward.tickets());
-            if (reward.abyssalDimension()) {
-                if (!firstRelayClaimed) {
-                    toGrant.add(new ItemStack(ModItems.DIMENSIONAL_RELAY_CORE.get(), 1));
-                    firstRelayClaimed = true;
-                    markFirstRelay = true;
-                    grantedFirstRelay = true;
-                } else if (rng.nextDouble() < CampaignRewardMath.FIRST_CLEAR_RELAY_FALLBACK_CHANCE) {
-                    toGrant.add(new ItemStack(ModItems.DIMENSIONAL_RELAY_CORE.get(), 1));
-                    bonusRelayCores++;
-                }
-            }
-        }
-
-        // 所有物品构建完成后再原子移除记录并落盘。
-        Iterator<PendingReward> it = pendingRewards.iterator();
-        while (it.hasNext()) {
-            PendingReward reward = it.next();
-            if (reward.sitePos().equals(sitePos) && reward.playerUuid().equals(player.getUUID())) {
-                it.remove();
-            }
-        }
-        setDirty();
-
-        boolean ledgerChanged = false;
-        if (markFirstCoilgun) {
-            ledger.markFirstDecisiveCoilgunClaimed();
-            ledgerChanged = true;
-        }
-        if (markFirstRelay) {
-            ledger.markAbyssalCampaignRelayClaimed();
-            ledgerChanged = true;
-        }
-        for (ItemStack grant : toGrant) {
-            InventoryUtil.giveOrDrop(player, grant);
-        }
-        if (totalTickets > 0) {
-            InventoryUtil.giveOrDropCount(player, new ItemStack(ModItems.REQUISITION_TICKET.get()), totalTickets);
-        }
-        if (totalMeritMedals > 0) {
-            InventoryUtil.giveOrDropCount(player, new ItemStack(ModItems.MERIT_MEDAL.get()), totalMeritMedals);
-        }
-        if (ledgerChanged) {
-            NpcNetworking.syncLedgerTo(player, null);
-        }
-        return new ClaimResult(matched.size(), totalTickets, grantedFirstRelay, bonusRelayCores, extraStacks,
-                totalMeritMedals, grantedFirstCoilgun, bonusCoilguns, legendaryCores);
-    }
-
-    public static List<ItemStack> buildDecisiveVictoryExtras(boolean unweakened, RandomSource rng) {
+    public static List<ItemStack> buildDecisiveVictoryExtras(boolean rematch, boolean unweakened, RandomSource rng) {
         List<ItemStack> extras = new ArrayList<>();
         int fuelBuckets = unweakened ? 4 : 3;
         for (int i = 0; i < fuelBuckets; i++) {
@@ -446,13 +215,15 @@ public final class CampaignRewardSavedData extends SavedData {
         extras.add(new ItemStack(ammoPool[rng.nextInt(ammoPool.length)], unweakened ? 32 : 24));
         extras.add(new ItemStack(ModItems.QUICK_REPAIR.get(), unweakened ? 4 : 3));
         extras.add(new ItemStack(ModItems.DAMAGE_CONTROL.get(), unweakened ? 2 : 1));
-        extras.add(new ItemStack(ModItems.OUTFITTING_BLUEPRINT.get(), unweakened ? 3 : 2));
+        RewardChestSupport.addChunked(extras, ModItems.OUTFITTING_BLUEPRINT.get(), computeDecisiveBlueprints(rematch, unweakened));
         return extras;
     }
 
-    // 按维度与难度生成战地续航微盈补给及高难附加掉落（严禁产出 6★ 核心、T4 实验装备或功勋）。
-    public static List<ItemStack> buildVictoryExtras(boolean abyssalDimension, boolean ominous, RandomSource rng) {
+    // 按维度与难度生成海域战役奖励箱中的固定舾装图纸、续航补给与凶兆附加掉落（严禁产出 6★ 核心、T4 实验装备或功勋）。
+    public static List<ItemStack> buildVictoryExtras(boolean abyssalDimension, boolean ominous, int blueprints, RandomSource rng) {
         List<ItemStack> extras = new ArrayList<>();
+        RewardChestSupport.addChunked(extras, ModItems.OUTFITTING_BLUEPRINT.get(), blueprints);
+
         int fuelBuckets = abyssalDimension ? (ominous ? 3 : 2) : (ominous ? 2 : 1);
         for (int i = 0; i < fuelBuckets; i++) {
             extras.add(new ItemStack(ModItems.FUEL_OIL_BUCKET.get(), 1));
@@ -482,9 +253,7 @@ public final class CampaignRewardSavedData extends SavedData {
         extras.add(new ItemStack(ModItems.QUICK_REPAIR.get(), quickRepairs));
 
         if (ominous) {
-            int blueprints = abyssalDimension ? 2 + rng.nextInt(2) : 1;
             int damageControls = abyssalDimension ? 1 + rng.nextInt(2) : 1;
-            extras.add(new ItemStack(ModItems.OUTFITTING_BLUEPRINT.get(), blueprints));
             extras.add(new ItemStack(ModItems.DAMAGE_CONTROL.get(), damageControls));
 
             double equipChance = abyssalDimension ? 0.25 : 0.20;
@@ -506,16 +275,6 @@ public final class CampaignRewardSavedData extends SavedData {
     private record FirstClearEntry(BlockPos pos, List<UUID> players) {}
     private record BestClearEntry(String key, long ticks) {}
 
-    private static final ResourceLocation DEFAULT_CAMPAIGN_ID =
-            ResourceLocation.fromNamespaceAndPath("piranport", "overworld_destroyer_raid");
-    private static final Codec<PendingReward> REWARD_CODEC = RecordCodec.builder(PendingReward.class)
-            .codec("sitePos", SavedDataCodecs.PACKED_POS)
-            .defaultValue("campaignId", DEFAULT_CAMPAIGN_ID)
-            .defaultValue("abyssalDimension", false).defaultValue("ominous", false)
-            .defaultValue("firstClearAtSite", false).defaultValue("tickets", 0)
-            .codec("extraItems", SavedDataCodecs.lenientList(ItemStack.CODEC, "CampaignReward.extraItems"))
-            .defaultValue("extraItems", List.of())
-            .defaultValue("decisiveReward", false).defaultValue("meritMedals", 0).build();
     private static final Codec<CooldownEntry> COOLDOWN_CODEC = RecordCodec.builder(CooldownEntry.class)
             .codec("pos", SavedDataCodecs.PACKED_POS).build();
     private static final Codec<FirstClearEntry> FIRST_CLEAR_CODEC = RecordCodec.builder(FirstClearEntry.class)
@@ -557,7 +316,6 @@ public final class CampaignRewardSavedData extends SavedData {
 
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
-        SavedDataCodecs.writeList(tag, "PendingRewards", REWARD_CODEC, pendingRewards, registries);
         List<CooldownEntry> cooldowns = new ArrayList<>(siteCooldownUntil.size());
         siteCooldownUntil.forEach((pos, until) -> cooldowns.add(new CooldownEntry(pos, until)));
         SavedDataCodecs.writeList(tag, "SiteCooldowns", COOLDOWN_CODEC, cooldowns);
@@ -575,7 +333,6 @@ public final class CampaignRewardSavedData extends SavedData {
 
     public static CampaignRewardSavedData load(CompoundTag tag, HolderLookup.Provider registries) {
         CampaignRewardSavedData data = new CampaignRewardSavedData();
-        data.pendingRewards.addAll(SavedDataCodecs.readList(tag, "PendingRewards", REWARD_CODEC, registries));
         for (CooldownEntry entry : SavedDataCodecs.readList(tag, "SiteCooldowns", COOLDOWN_CODEC)) {
             if (entry.until() > 0L) data.siteCooldownUntil.put(entry.pos().immutable(), entry.until());
         }

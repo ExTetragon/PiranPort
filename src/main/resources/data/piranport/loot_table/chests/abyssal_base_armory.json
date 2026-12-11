@@ -369,30 +369,6 @@
         },
         {
           "type": "minecraft:item",
-          "name": "piranport:armor",
-          "weight": 8,
-          "functions": [
-            {
-              "function": "minecraft:set_components",
-              "components": {
-                "piranport:equipment_identity": "piranport:bulge_armor_medium",
-                "minecraft:max_damage": 1700,
-                "minecraft:damage": 0
-              }
-            },
-            {
-              "function": "minecraft:set_damage",
-              "damage": {
-                "type": "minecraft:uniform",
-                "min": 0.5,
-                "max": 0.85
-              },
-              "add": false
-            }
-          ]
-        },
-        {
-          "type": "minecraft:item",
           "name": "piranport:missile_launcher",
           "weight": 6,
           "functions": [

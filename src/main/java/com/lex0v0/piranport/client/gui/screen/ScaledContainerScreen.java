@@ -84,9 +84,25 @@ public abstract class ScaledContainerScreen<T extends AbstractContainerMenu> ext
         return super.isHovering(x, y, width, height, mouseX, mouseY);
     }
 
+    protected boolean isInsideExtraBounds(double mouseX, double mouseY, int guiLeft, int guiTop) {
+        return false;
+    }
+
+    // 首尾顶部框外页签组成的连续包络条（含页签间窄缝），避免持物切页、右键或点偏到缝隙时触发框外丢弃。
+    protected static boolean isInsideTopTabStrip(
+            double mouseX, double mouseY, int guiLeft, int guiTop,
+            int startX, int offsetY, int count, int tabW, int tabH, int stride) {
+        if (count <= 0) return false;
+        double x0 = guiLeft + startX;
+        double y0 = guiTop + offsetY;
+        double totalW = (count - 1) * (double) stride + tabW;
+        return mouseX >= x0 && mouseX < x0 + totalW && mouseY >= y0 && mouseY < y0 + tabH;
+    }
+
     @Override
     protected boolean hasClickedOutside(double mouseX, double mouseY, int guiLeft, int guiTop, int mouseButton) {
         if (scaledCallDepth == 0 && screenScale < 1.0F) { mouseX /= screenScale; mouseY /= screenScale; }
+        if (isInsideExtraBounds(mouseX, mouseY, guiLeft, guiTop)) return false;
         return super.hasClickedOutside(mouseX, mouseY, guiLeft, guiTop, mouseButton);
     }
 }

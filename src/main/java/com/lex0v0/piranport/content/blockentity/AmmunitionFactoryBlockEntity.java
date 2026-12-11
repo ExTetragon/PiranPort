@@ -313,9 +313,12 @@ public final class AmmunitionFactoryBlockEntity extends BlockEntity implements c
     }
     @Override public void onLoad(){
         super.onLoad();
-        if(level instanceof net.minecraft.server.level.ServerLevel sl&&sl.dimension()==Level.OVERWORLD&&boundHarborId==null){
-            UUID adopted=com.lex0v0.piranport.content.harbor.HarborRegistrySavedData.get(sl).resolveHarborForUnowned(worldPosition);
-            if(adopted!=null){boundHarborId=adopted;setChanged();}
+        if(level instanceof net.minecraft.server.level.ServerLevel sl&&sl.dimension()==Level.OVERWORLD){
+            var reg=com.lex0v0.piranport.content.harbor.HarborRegistrySavedData.get(sl);
+            if(boundHarborId==null||reg.isDeregistered(boundHarborId)){
+                UUID adopted=reg.resolveHarborForUnowned(worldPosition);
+                if(!java.util.Objects.equals(boundHarborId,adopted)){boundHarborId=adopted;setChanged();}
+            }
         }
         if(invalidJob)ModLog.invalidRestore(this,"Job");else if(job!=null)ModLog.machine(ModLog.Event.JOB_RESTORE,this,"job",job.id,"completed",job.completedRuns);invalidJob=false;
     }

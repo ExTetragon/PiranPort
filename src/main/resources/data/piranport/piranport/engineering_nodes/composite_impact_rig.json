@@ -4,11 +4,25 @@
   "title_key": "engineering.piranport.node.composite_impact_rig",
   "desc_key": "engineering.piranport.node.composite_impact_rig.desc",
   "max_level": 3,
-  "level_costs": [1, 2, 3],
-  "prerequisites": ["piranport:physical_conditioning"],
+  "level_costs": [
+    2,
+    3,
+    5
+  ],
+  "prerequisites": [
+    "piranport:physical_conditioning"
+  ],
   "min_branch_total_level": 0,
   "effects": {
-    "armor_toughness": [1.0, 2.0, 3.0],
-    "knockback_resistance": [0.10, 0.20, 0.30]
+    "armor_toughness": [
+      1.0,
+      2.0,
+      3.0
+    ],
+    "knockback_resistance": [
+      0.1,
+      0.2,
+      0.3
+    ]
   }
 }

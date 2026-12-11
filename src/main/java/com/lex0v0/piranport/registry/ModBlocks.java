@@ -287,7 +287,7 @@ public final class ModBlocks {
                     .strength(2.5F, 6.0F)
                     .pushReaction(PushReaction.BLOCK)));
 
-    // 4.1.2 夕张工程局工作台（0.3.6 工程局与定向整备锚点）
+    // 4.1.2 工程局工作台（0.3.6 工程局与定向整备锚点）
     public static final DeferredBlock<com.lex0v0.piranport.content.block.EngineeringBureauBlock> ENGINEERING_BUREAU = BLOCKS.register("engineering_bureau",
             () -> new com.lex0v0.piranport.content.block.EngineeringBureauBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.METAL)

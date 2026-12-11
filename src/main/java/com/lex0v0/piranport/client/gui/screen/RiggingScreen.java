@@ -226,7 +226,7 @@ public final class RiggingScreen extends ScaledContainerScreen<RiggingMenu> {
         // 横向带刻度燃油箱面板。
         ManufacturingGuiStyle.frame(g, leftPos + 9, topPos + 169, 167, 50);
         g.drawString(font, tr("fuel_label"), leftPos + 15, topPos + 174, WHITE, false);
-        String fuelText = summary.fuelAmount() + " / " + summary.fuelCapacity() + " mB";
+        String fuelText = summary.fuelAmount() + "/" + summary.fuelCapacity() + "mB";
         g.drawString(font, fuelText, leftPos + 170 - font.width(fuelText), topPos + 174, MUTED, false);
         ManufacturingGuiStyle.horizontalFuel(g, leftPos + FUEL_BAR_X, topPos + FUEL_BAR_Y, FUEL_BAR_W, FUEL_BAR_H,
                 summary.fuelAmount(), summary.fuelCapacity());
@@ -299,17 +299,17 @@ public final class RiggingScreen extends ScaledContainerScreen<RiggingMenu> {
             int aCap = menu.regionCapacity(RiggingRegion.AMMUNITION);
 
             g.drawString(font, tr("section.weapons"), leftPos + 194, topPos + 24, WHITE, false);
-            String wCount = summary.weaponOccupied() + " / " + wCap;
+            String wCount = summary.weaponOccupied() + "/" + wCap;
             g.drawString(font, wCount, leftPos + 300 - font.width(wCount), topPos + 24, MUTED, false);
 
             g.drawString(font, tr("section.equipment"), leftPos + 194, topPos + 56, WHITE, false);
-            String eCount = summary.equipmentOccupied() + " / " + eCap;
+            String eCount = summary.equipmentOccupied() + "/" + eCap;
             g.drawString(font, eCount, leftPos + 264 - font.width(eCount), topPos + 56, MUTED, false);
 
             g.drawString(font, tr("section.ammunition"), leftPos + 194, topPos + 88, WHITE, false);
             String orderHint = tr("section.ammo_order").getString();
             int hintX = leftPos + 198 + font.width(tr("section.ammunition"));
-            String aCount = summary.ammunitionOccupied() + " / " + aCap;
+            String aCount = summary.ammunitionOccupied() + "/" + aCap;
             int maxHintW = Math.max(0, leftPos + 354 - font.width(aCount) - 4 - hintX);
             if (maxHintW > 12) {
                 g.drawString(font, shorten(orderHint, maxHintW), hintX, topPos + 88, SUBTLE, false);
@@ -322,7 +322,7 @@ public final class RiggingScreen extends ScaledContainerScreen<RiggingMenu> {
         } else {
             int cCap = menu.regionCapacity(RiggingRegion.CARGO);
             g.drawString(font, tr("section.cargo"), leftPos + 194, topPos + 24, WHITE, false);
-            String cCount = summary.cargoOccupied() + " / " + cCap;
+            String cCount = summary.cargoOccupied() + "/" + cCap;
             g.drawString(font, cCount, leftPos + 354 - font.width(cCount), topPos + 24, MUTED, false);
             for (int i = RiggingMenu.CARGO_START; i < RiggingMenu.RIGGING_SLOT_COUNT; i++) {
                 drawRiggingSlotBase(g, (RiggingMenu.RiggingRegionSlot) menu.getSlot(i));
@@ -499,7 +499,11 @@ public final class RiggingScreen extends ScaledContainerScreen<RiggingMenu> {
         } else if (inside(mx, my, CORE_SLOT_X, CORE_SLOT_Y, 18, 18)) {
             buildCoreSlotTooltip(lines, summary);
         } else if (mk10GuardButton != null && mk10GuardButton.visible && inside(mx, my, 307, 35, 47, 18)) {
-            lines.add(tr("mk10_guard_tooltip"));
+            int guardTicks = com.lex0v0.piranport.Config.mk10AutoGuardCooldownTicks();
+            String guardSec = (guardTicks % 20 == 0)
+                    ? Integer.toString(guardTicks / 20)
+                    : String.format(java.util.Locale.ROOT, "%.1f", guardTicks / 20.0);
+            lines.add(tr("mk10_guard_tooltip", guardSec));
         } else if (inside(mx, my, 80, 135, 96, 22)) {
             buildTransformTooltip(lines, summary);
         } else if (inside(mx, my, FUEL_BAR_X, FUEL_BAR_Y, FUEL_BAR_W, FUEL_BAR_H)) {
@@ -622,6 +626,11 @@ public final class RiggingScreen extends ScaledContainerScreen<RiggingMenu> {
             return;
         }
         super.slotClicked(slot, slotId, mouseButton, type);
+    }
+
+    @Override
+    protected boolean isInsideExtraBounds(double mouseX, double mouseY, int guiLeft, int guiTop) {
+        return isInsideTopTabStrip(mouseX, mouseY, guiLeft, guiTop, 8, -24, 2, 26, 25, 28);
     }
 
     @Override

@@ -7,12 +7,18 @@
   "trigger_key": "tactic.piranport.aa_barrage.trigger",
   "desc_key": "tactic.piranport.aa_barrage.desc",
   "enroll_costs": [
-    { "item": "piranport:naval_trophy", "count": 4 },
-    { "item": "minecraft:book", "count": 1 }
+    {
+      "item": "piranport:naval_trophy",
+      "count": 8
+    },
+    {
+      "item": "piranport:outfitting_blueprint",
+      "count": 4
+    }
   ],
   "effects": {
-    "secondary_reload_mult": 0.50,
+    "secondary_reload_mult": 0.5,
     "aa_prox_mult": 1.25,
-    "mk10_refund_ratio": 0.30
+    "mk10_refund_ratio": 0.3
   }
 }

@@ -1,12 +1,10 @@
 package com.lex0v0.piranport.content.block;
 
-import com.lex0v0.piranport.content.campaign.CampaignRewardSavedData;
 import com.lex0v0.piranport.registry.ModItems;
 import com.lex0v0.piranport.rigging.PlayerRiggingRules;
 import java.util.function.BiConsumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleOptions;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -30,7 +28,7 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
-// 海域/深渊共鸣核心方块共享基类：统一射控右键穿透、主手单次裁决、潜行只读查询、战中/待领奖破坏与爆炸保护及领奖/开战声效。
+// 海域/深渊共鸣核心方块共享基类：统一射控右键穿透、主手单次裁决、潜行只读查询、战中破坏与爆炸保护及开战声效。
 public abstract class AbstractResonanceCoreBlock<BE extends BlockEntity> extends BaseEntityBlock {
     private final Class<BE> blockEntityClass;
     private final VoxelShape shape;
@@ -43,8 +41,7 @@ public abstract class AbstractResonanceCoreBlock<BE extends BlockEntity> extends
 
     protected abstract boolean isStateActive(BlockState state);
     protected abstract void prepareOnInteract(ServerLevel level, BlockPos pos, BE be);
-    protected abstract void sendInspectStatus(ServerLevel level, BlockPos pos, BE be, ServerPlayer player, CampaignRewardSavedData rewardData);
-    protected abstract void onRewardClaimed(ServerLevel level, BlockPos pos, ServerPlayer player, CampaignRewardSavedData.ClaimResult claim);
+    protected abstract void sendInspectStatus(ServerLevel level, BlockPos pos, BE be, ServerPlayer player);
     protected abstract void handleCoreInteraction(ServerLevel level, BlockPos pos, BE be, ServerPlayer player);
     protected boolean forwardEmptyHandUse() { return false; }
 
@@ -56,9 +53,7 @@ public abstract class AbstractResonanceCoreBlock<BE extends BlockEntity> extends
     }
 
     protected boolean isProtected(BlockGetter level, BlockPos pos, BlockState state) {
-        if (isStateActive(state)) return true;
-        return level instanceof ServerLevel sl
-                && CampaignRewardSavedData.get(sl).hasAnyPendingAtSite(pos, sl.getGameTime());
+        return isStateActive(state);
     }
 
     @Override
@@ -90,14 +85,8 @@ public abstract class AbstractResonanceCoreBlock<BE extends BlockEntity> extends
         BE be = blockEntityClass.cast(raw);
 
         prepareOnInteract(sl, pos, be);
-        CampaignRewardSavedData rewardData = CampaignRewardSavedData.get(sl);
         if (player.isShiftKeyDown()) {
-            sendInspectStatus(sl, pos, be, sp, rewardData);
-            return ItemInteractionResult.CONSUME;
-        }
-        if (rewardData.hasPendingForPlayer(pos, sp.getUUID(), sl.getGameTime())) {
-            CampaignRewardSavedData.ClaimResult claim = rewardData.claimAllForPlayerAtSite(sl, pos, sp);
-            if (claim.claimedAny()) onRewardClaimed(sl, pos, sp, claim);
+            sendInspectStatus(sl, pos, be, sp);
             return ItemInteractionResult.CONSUME;
         }
         handleCoreInteraction(sl, pos, be, sp);
@@ -130,14 +119,6 @@ public abstract class AbstractResonanceCoreBlock<BE extends BlockEntity> extends
                 pos.getY() + minY + random.nextDouble() * spanY,
                 pos.getZ() + 0.5 + Math.sin(angle) * radius,
                 0.0, vy, 0.0);
-    }
-
-    protected static void playRewardClaimEffects(ServerLevel sl, BlockPos pos, float volume,
-                                                 double yOffset, int count, double spreadXZ, double spreadY) {
-        sl.playSound(null, pos, SoundEvents.PLAYER_LEVELUP, SoundSource.BLOCKS, volume, 1.15F);
-        sl.sendParticles(ParticleTypes.HAPPY_VILLAGER,
-                pos.getX() + 0.5, pos.getY() + yOffset, pos.getZ() + 0.5,
-                count, spreadXZ, spreadY, spreadXZ, 0.05);
     }
 
     protected static void playStartSound(ServerLevel sl, BlockPos pos, boolean enhanced, float basePitch) {

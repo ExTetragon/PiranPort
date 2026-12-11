@@ -66,13 +66,13 @@ public final class ClientConfig {
                 .translation("piranport.configuration.autoRotateShipyardPreview")
                 .define("autoRotateShipyardPreview", true);
         ENABLE_SHIPGIRL_BODY_MODEL = BUILDER
-                .comment("当存在对应舰娘本体 3D 模型时，变身态是否替换为舰娘模型（关闭或无模型时保持原版玩家加背挂舰装）",
-                        "Replace the player body with a 3D shipgirl model while transformed when available.")
+                .comment("变身态是否切换为当前舰装核心对应的舰娘 Slim 皮肤（支持资源包热替换与未来 3D 本体模型；关闭或无皮肤时回退原外观）",
+                        "Switch transformed players to their equipped core's Slim shipgirl skin (supports resource-pack hot reload and future 3D body models).")
                 .translation("piranport.configuration.enableShipgirlBodyModel")
                 .define("enableShipgirlBodyModel", true);
         HIDE_ARMOR_ON_SHIPGIRL_BODY = BUILDER
-                .comment("启用舰娘本体 3D 模型时是否默认隐藏原版盔甲，避免原版方甲与舰娘造型穿模",
-                        "Hide vanilla armor layers while displaying a 3D shipgirl body model to prevent clipping.")
+                .comment("处于舰娘皮肤或本体外观时是否默认隐藏原版盔甲，避免原版方甲遮挡舰娘造型",
+                        "Hide vanilla armor layers while displaying a shipgirl skin or body model to prevent clipping.")
                 .translation("piranport.configuration.hideArmorOnShipgirlBody")
                 .define("hideArmorOnShipgirlBody", true);
         ENABLE_CONNECTED_TEXTURES = BUILDER
@@ -127,7 +127,7 @@ public final class ClientConfig {
                 .translation("piranport.configuration.perception")
                 .push("perception");
         SHOW_SONAR_UNDERWATER_CONTACTS = BUILDER
-                .comment("装备有效先进型声呐时，是否在 HUD 上绘制水下敌对目标的四角探测框标",
+                .comment("装备有效声呐时，是否在 HUD 上绘制水下敌对目标的四角探测框标",
                         "Render underwater contact corner brackets on the HUD when an operational sonar is equipped.")
                 .translation("piranport.configuration.showSonarUnderwaterContacts")
                 .define("showSonarUnderwaterContacts", true);
@@ -137,7 +137,7 @@ public final class ClientConfig {
                 .translation("piranport.configuration.sonarContactsRequireFireControl")
                 .define("sonarContactsRequireFireControl", false);
         SHOW_RADAR_SURFACE_CONTACTS = BUILDER
-                .comment("装备有效先进型雷达时，是否在 HUD 上绘制水上敌对目标的四角探测框标",
+                .comment("装备有效雷达时，是否在 HUD 上绘制水上敌对目标的四角探测框标",
                         "Render surface contact corner brackets on the HUD when an operational radar is equipped.")
                 .translation("piranport.configuration.showRadarSurfaceContacts")
                 .define("showRadarSurfaceContacts", true);

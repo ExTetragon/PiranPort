@@ -4,12 +4,31 @@
   "title_key": "engineering.piranport.node.aa_fleet_coordination",
   "desc_key": "engineering.piranport.node.aa_fleet_coordination.desc",
   "max_level": 3,
-  "level_costs": [1, 2, 3],
-  "prerequisites": ["piranport:fire_control_stabilizer", "piranport:wide_area_sensors"],
+  "level_costs": [
+    2,
+    3,
+    5
+  ],
+  "prerequisites": [
+    "piranport:fire_control_stabilizer",
+    "piranport:wide_area_sensors"
+  ],
   "min_branch_total_level": 4,
   "effects": {
-    "secondary_reload": [-0.06, -0.12, -0.18],
-    "aa_proximity_radius": [0.06, 0.12, 0.18],
-    "transformed_health": [3.0, 6.0, 9.0]
+    "secondary_reload": [
+      -0.06,
+      -0.12,
+      -0.18
+    ],
+    "aa_proximity_radius": [
+      0.06,
+      0.12,
+      0.18
+    ],
+    "transformed_health": [
+      3.0,
+      6.0,
+      9.0
+    ]
   }
 }

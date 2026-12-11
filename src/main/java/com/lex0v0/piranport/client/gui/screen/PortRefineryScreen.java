@@ -196,6 +196,11 @@ public final class PortRefineryScreen extends ScaledContainerScreen<PortRefinery
     }
 
     @Override
+    protected boolean isInsideExtraBounds(double mouseX, double mouseY, int guiLeft, int guiTop) {
+        return isInsideTopTabStrip(mouseX, mouseY, guiLeft, guiTop, 6, -TAB_H + 1, TAB_KEYS.length, 82, TAB_H, 86);
+    }
+
+    @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         double smx = mouseX / screenScale;
         double smy = mouseY / screenScale;

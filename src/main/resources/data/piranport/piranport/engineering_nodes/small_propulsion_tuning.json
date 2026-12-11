@@ -4,11 +4,23 @@
   "title_key": "engineering.piranport.node.small_propulsion_tuning",
   "desc_key": "engineering.piranport.node.small_propulsion_tuning.desc",
   "max_level": 3,
-  "level_costs": [1, 2, 3],
+  "level_costs": [
+    2,
+    3,
+    5
+  ],
   "prerequisites": [],
   "min_branch_total_level": 0,
   "effects": {
-    "water_speed": [0.04, 0.08, 0.12],
-    "ship_fuel": [-0.05, -0.10, -0.15]
+    "water_speed": [
+      0.04,
+      0.08,
+      0.12
+    ],
+    "ship_fuel": [
+      -0.05,
+      -0.1,
+      -0.15
+    ]
   }
 }

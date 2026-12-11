@@ -138,7 +138,8 @@ public final class ExpeditionDeskScreen extends ScaledContainerScreen<Expedition
                     r.requireAbyssalWill() ? 0xFFD9A6FF : NavalGuiTheme.TEXT_MAIN, false);
             String dur = formatDuration(r.durationSeconds());
             g.drawString(font, dur, rx + 157 - font.width(dur), ry + 4, NavalGuiTheme.TEXT_MUTED, false);
-            String sub = "油" + r.fuelCostMb() + " 弹" + r.ammoPointsCost() + " 舰≥" + r.requirements().minShips();
+            String sub = Component.translatable("gui.piranport.expedition_desk.route_brief",
+                    r.fuelCostMb(), r.ammoPointsCost(), r.requirements().minShips()).getString();
             g.drawString(font, sub, rx + 5, ry + 14, NavalGuiTheme.TEXT_MUTED, false);
         }
 
@@ -220,8 +221,10 @@ public final class ExpeditionDeskScreen extends ScaledContainerScreen<Expedition
         g.fill(x + 22, wmY, x + 52, wmY + 1, 0xFF55E0FF);
         UiFrame.drawFluidTank(g, x + 68, y + 40, 26, 106, crude, ExpeditionDeskBlockEntity.CRUDE_CAPACITY, 0xFF282D38, 0xFF4C576C);
 
-        g.drawString(font, "油 " + (fuel / 1000) + "k", x + 20, y + 150, 0xFFF2C96B, false);
-        g.drawString(font, "原 " + (crude / 1000) + "k", x + 64, y + 150, NavalGuiTheme.TEXT_MUTED, false);
+        g.drawString(font, Component.translatable("gui.piranport.expedition_desk.tank_fuel_short", fuel / 1000).getString(),
+                x + 20, y + 150, 0xFFF2C96B, false);
+        g.drawString(font, Component.translatable("gui.piranport.expedition_desk.tank_crude_short", crude / 1000).getString(),
+                x + 64, y + 150, NavalGuiTheme.TEXT_MUTED, false);
         String wmTxt = Component.translatable("gui.piranport.expedition_desk.watermark", watermark).getString();
         g.drawString(font, font.plainSubstrByWidth(wmTxt, 98), x + 15, y + 168, 0xFF7CE0FF, false);
         ui.button(x + 18, y + 184, 38, 16, Component.literal("-1000"), s != null && watermark > 0, false,
@@ -277,6 +280,11 @@ public final class ExpeditionDeskScreen extends ScaledContainerScreen<Expedition
         double smx = mouseX / screenScale;
         double smy = mouseY / screenScale;
         return ui.scroll(smx, smy, scrollY) || superMouseScrolledScaled(smx, smy, scrollX, scrollY);
+    }
+
+    @Override
+    protected boolean isInsideExtraBounds(double mouseX, double mouseY, int guiLeft, int guiTop) {
+        return isInsideTopTabStrip(mouseX, mouseY, guiLeft, guiTop, 6, -TAB_H + 1, TAB_KEYS.length, 70, TAB_H, 74);
     }
 
     @Override

@@ -1,0 +1,11 @@
+{
+  "type": "piranport:development_factory",
+  "target": "piranport:british_twin_47in",
+  "kind": "model",
+  "count": 1,
+  "fuel": 200,
+  "ammunition": 4,
+  "steel": 3,
+  "aluminum": 1,
+  "seconds": 10
+}

@@ -2,7 +2,6 @@ package com.lex0v0.piranport.content.block;
 
 import com.lex0v0.piranport.content.blockentity.CampaignCommandBuoyBlockEntity;
 import com.lex0v0.piranport.content.campaign.CampaignPhase;
-import com.lex0v0.piranport.content.campaign.CampaignRewardSavedData;
 import com.lex0v0.piranport.content.campaign.CampaignSiteTracker;
 import com.lex0v0.piranport.domain.campaign.SeaCampaignDefinition;
 import com.mojang.serialization.MapCodec;
@@ -28,7 +27,7 @@ import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
-// 海域共鸣核心方块（星辉式悬空水晶）：零 GUI 双手统一右键交互、射控穿透、持物潜行只读查询及战中/待领奖爆炸保护。
+// 海域共鸣核心方块（星辉式悬空水晶）：零 GUI 双手统一右键交互、射控穿透、持物潜行只读查询及战中爆炸保护。
 public final class CampaignCommandBuoyBlock extends AbstractResonanceCoreBlock<CampaignCommandBuoyBlockEntity> {
     public static final MapCodec<CampaignCommandBuoyBlock> CODEC = simpleCodec(CampaignCommandBuoyBlock::new);
     public static final EnumProperty<CampaignPhase> PHASE = EnumProperty.create("phase", CampaignPhase.class);
@@ -76,29 +75,6 @@ public final class CampaignCommandBuoyBlock extends AbstractResonanceCoreBlock<C
     }
 
     @Override
-    protected void onRewardClaimed(ServerLevel sl, BlockPos pos, ServerPlayer sp, CampaignRewardSavedData.ClaimResult claim) {
-        playRewardClaimEffects(sl, pos, 0.9F, 1.3, 14, 0.5, 0.4);
-        sp.displayClientMessage(Component.translatable("message.piranport.campaign.reward_claimed",
-                claim.totalTickets()).withStyle(ChatFormatting.GOLD), true);
-        if (claim.grantedFirstRelayCore()) {
-            sp.sendSystemMessage(Component.translatable("message.piranport.campaign.first_relay_core_claimed")
-                    .withStyle(ChatFormatting.AQUA));
-        } else if (claim.bonusRelayCores() > 0) {
-            sp.sendSystemMessage(Component.translatable("message.piranport.campaign.bonus_relay_core_claimed",
-                    claim.bonusRelayCores()).withStyle(ChatFormatting.AQUA));
-        }
-        if (sl.getBlockEntity(pos) instanceof CampaignCommandBuoyBlockEntity be
-                && be.phase() == CampaignPhase.EXTRA_WAVE_OFFERED) {
-            boolean nightOrAbyssal = com.lex0v0.piranport.content.worldgen.dimension.AbyssalDimensions.isAbyssalWill(sl)
-                    || com.lex0v0.piranport.domain.campaign.SeaEnvironmentMath.isOverworldNight(false, sl.getDayTime());
-            Component pursueLabel = Component.translatable(
-                    nightOrAbyssal ? "message.piranport.campaign.pursue_night_name" : "message.piranport.campaign.pursue_day_name");
-            sp.sendSystemMessage(Component.translatable("message.piranport.campaign.pursue_ready_hint", pursueLabel)
-                    .withStyle(ChatFormatting.GOLD));
-        }
-    }
-
-    @Override
     protected void handleCoreInteraction(ServerLevel sl, BlockPos pos, CampaignCommandBuoyBlockEntity be, ServerPlayer sp) {
         CampaignPhase phase = be.phase();
         if (phase == CampaignPhase.EXTRA_WAVE_OFFERED) {
@@ -141,14 +117,12 @@ public final class CampaignCommandBuoyBlock extends AbstractResonanceCoreBlock<C
     }
 
     @Override
-    protected void sendInspectStatus(ServerLevel sl, BlockPos pos, CampaignCommandBuoyBlockEntity be,
-                                     ServerPlayer sp, CampaignRewardSavedData rewardData) {
+    protected void sendInspectStatus(ServerLevel sl, BlockPos pos, CampaignCommandBuoyBlockEntity be, ServerPlayer sp) {
         Optional<SeaCampaignDefinition> defOpt = be.resolveDefinition();
         Component title = defOpt.map(d -> Component.translatable(d.titleKey()))
                 .orElseGet(() -> Component.translatable(be.displayTitleKey()));
         Component affix = defOpt.map(d -> Component.translatable(d.ominousAffix().titleKey()))
                 .orElseGet(() -> Component.literal("-"));
-        int pendingCount = rewardData.pendingCountForPlayer(pos, sp.getUUID(), sl.getGameTime());
         long remSec = (be.remainingCooldownTicks(sl.getGameTime()) + 19L) / 20L;
         Component statusLine = be.phase().isActive()
                 ? CampaignSiteTracker.describeActiveProgress(sl, pos)
@@ -162,8 +136,7 @@ public final class CampaignCommandBuoyBlock extends AbstractResonanceCoreBlock<C
                 title, statusLine, affix,
                 Component.translatable(be.hasFirstCleared(sp.getUUID())
                         ? "message.piranport.campaign.first_clear_done"
-                        : "message.piranport.campaign.first_clear_ready"),
-                pendingCount
+                        : "message.piranport.campaign.first_clear_ready")
         ).withStyle(ChatFormatting.AQUA);
         sp.displayClientMessage(summary, true);
         sp.sendSystemMessage(summary);

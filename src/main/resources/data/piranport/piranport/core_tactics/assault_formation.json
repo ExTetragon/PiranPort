@@ -7,8 +7,14 @@
   "trigger_key": "tactic.piranport.assault_formation.trigger",
   "desc_key": "tactic.piranport.assault_formation.desc",
   "enroll_costs": [
-    { "item": "piranport:naval_trophy", "count": 4 },
-    { "item": "minecraft:book", "count": 1 }
+    {
+      "item": "piranport:naval_trophy",
+      "count": 8
+    },
+    {
+      "item": "piranport:outfitting_blueprint",
+      "count": 4
+    }
   ],
   "effects": {
     "sprint_damage_mult": 0.75,

@@ -19,28 +19,32 @@ import org.jetbrains.annotations.Nullable;
 
 // 一类注册物品对应多个型号，耐久和燃油随具体物品保存。
 public final class EquipmentItem extends Item implements RiggingEquipment, EquipmentFunctions {
-    // 飞机燃油条采用燃油金色，与 GUI 燃油条视觉统一。
+    // 飞机燃油条采用燃油金色，通过客户端 IItemDecorator 独立绘制；满耐久居底（y=13），受损抬至 y=10 在 y=12 净留 1px 底板透空缝防黑底粘连。
     public static final int AIRCRAFT_FUEL_BAR_COLOR = 0xE4B949;
+    public static final int BAR_OFFSET_Y_BOTTOM = 13;
+    public static final int BAR_OFFSET_Y_STACKED = 10;
     private final EquipmentCategory category;
     public EquipmentItem(EquipmentCategory category, Properties properties) { super(properties.stacksTo(1).setNoRepair()); this.category = category; }
     public EquipmentCategory category() { return category; }
-    @Override public boolean isBarVisible(ItemStack stack) {
-        if (category.group() == EquipmentCategory.Group.AIRCRAFT) return EquipmentRules.fuelCapacity(stack) > 0;
-        return super.isBarVisible(stack);
+
+    public static boolean isAircraftFuelBarVisible(ItemStack stack) {
+        return stack.getItem() instanceof EquipmentItem item
+                && item.category.group() == EquipmentCategory.Group.AIRCRAFT
+                && EquipmentRules.fuelCapacity(stack) > 0;
     }
-    @Override public int getBarWidth(ItemStack stack) {
-        if (category.group() == EquipmentCategory.Group.AIRCRAFT) {
-            int capacity = EquipmentRules.fuelCapacity(stack);
-            if (capacity <= 0) return 0;
-            int fuel = EquipmentRules.fuel(stack).getFluid().getAmount();
-            if (fuel <= 0) return 0;
-            return Math.clamp((int) Math.max(1L, Math.round(fuel * 13.0 / capacity)), 1, 13);
-        }
-        return super.getBarWidth(stack);
+
+    public static int aircraftFuelBarWidth(int fuelAmount, int capacity) {
+        if (capacity <= 0 || fuelAmount <= 0) return 0;
+        return Math.clamp((int) Math.max(1L, Math.round(fuelAmount * 13.0 / capacity)), 1, 13);
     }
-    @Override public int getBarColor(ItemStack stack) {
-        if (category.group() == EquipmentCategory.Group.AIRCRAFT) return AIRCRAFT_FUEL_BAR_COLOR;
-        return super.getBarColor(stack);
+
+    public static int aircraftFuelBarWidth(ItemStack stack) {
+        if (!isAircraftFuelBarVisible(stack)) return 0;
+        return aircraftFuelBarWidth(EquipmentRules.fuel(stack).getFluid().getAmount(), EquipmentRules.fuelCapacity(stack));
+    }
+
+    public static int aircraftFuelBarOffsetY(boolean durabilityBarVisible) {
+        return durabilityBarVisible ? BAR_OFFSET_Y_STACKED : BAR_OFFSET_Y_BOTTOM;
     }
     @Override public Component getName(ItemStack stack) {
         return EquipmentRules.definition(stack).map(value ->

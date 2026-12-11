@@ -159,7 +159,8 @@ public final class ExpeditionDeskBlock extends BaseEntityBlock {
     @Override
     public <T extends BlockEntity> @Nullable BlockEntityTicker<T> getTicker(
             Level level, BlockState state, BlockEntityType<T> type) {
-        if (level.isClientSide || state.getValue(HALF) != DoubleBlockHalf.LOWER) return null;
-        return createTickerHelper(type, ModBlockEntities.EXPEDITION_DESK.get(), ExpeditionDeskBlockEntity::serverTick);
+        if (state.getValue(HALF) != DoubleBlockHalf.LOWER) return null;
+        return createTickerHelper(type, ModBlockEntities.EXPEDITION_DESK.get(),
+                level.isClientSide ? ExpeditionDeskBlockEntity::clientTick : ExpeditionDeskBlockEntity::serverTick);
     }
 }

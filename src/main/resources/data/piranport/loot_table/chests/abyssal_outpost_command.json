@@ -228,30 +228,6 @@
             {
               "function": "minecraft:set_components",
               "components": {
-                "piranport:equipment_identity": "piranport:bulge_armor_medium",
-                "minecraft:max_damage": 1700,
-                "minecraft:damage": 0
-              }
-            },
-            {
-              "function": "minecraft:set_damage",
-              "damage": {
-                "type": "minecraft:uniform",
-                "min": 0.55,
-                "max": 0.9
-              },
-              "add": false
-            }
-          ]
-        },
-        {
-          "type": "minecraft:item",
-          "name": "piranport:armor",
-          "weight": 5,
-          "functions": [
-            {
-              "function": "minecraft:set_components",
-              "components": {
                 "piranport:equipment_identity": "piranport:additional_armor_large",
                 "minecraft:max_damage": 1800,
                 "minecraft:damage": 0

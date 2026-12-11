@@ -4,12 +4,31 @@
   "title_key": "engineering.piranport.node.flight_deck_launch",
   "desc_key": "engineering.piranport.node.flight_deck_launch.desc",
   "max_level": 3,
-  "level_costs": [1, 2, 3],
-  "prerequisites": ["piranport:reinforced_bulkhead", "piranport:heavy_salvo_director"],
+  "level_costs": [
+    2,
+    3,
+    5
+  ],
+  "prerequisites": [
+    "piranport:reinforced_bulkhead",
+    "piranport:heavy_salvo_director"
+  ],
   "min_branch_total_level": 4,
   "effects": {
-    "aircraft_ready_cooldown": [-0.08, -0.16, -0.24],
-    "aircraft_fuel": [-0.06, -0.12, -0.18],
-    "quick_repair_cooldown": [-0.05, -0.10, -0.15]
+    "aircraft_ready_cooldown": [
+      -0.08,
+      -0.16,
+      -0.24
+    ],
+    "aircraft_fuel": [
+      -0.06,
+      -0.12,
+      -0.18
+    ],
+    "quick_repair_cooldown": [
+      -0.05,
+      -0.1,
+      -0.15
+    ]
   }
 }

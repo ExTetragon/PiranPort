@@ -93,13 +93,13 @@
       "sort_order": 23
     },
     {
-      "id": "piranport:ella_merit_yj83_launcher",
+      "id": "piranport:ella_merit_tomahawk_box_launcher",
       "category": "merit_t4_equipment",
-      "title_key": "equipment.piranport.yj83_launcher",
+      "title_key": "equipment.piranport.tomahawk_box_launcher",
       "currency_type": "MERIT",
       "cost_trophy": 24,
       "reward_type": "EQUIPMENT",
-      "reward_target": "piranport:yj83_launcher",
+      "reward_target": "piranport:tomahawk_box_launcher",
       "reward_count": 1,
       "limit_type": "PER_WEEKLY",
       "limit_count": 1,
@@ -117,19 +117,6 @@
       "limit_type": "PER_WEEKLY",
       "limit_count": 3,
       "sort_order": 30
-    },
-    {
-      "id": "piranport:ella_merit_weekly_outfitting_blueprint",
-      "category": "merit_supply",
-      "title_key": "npc.piranport.ella.offer.merit_outfitting_blueprint",
-      "currency_type": "MERIT",
-      "cost_trophy": 5,
-      "reward_type": "ITEM",
-      "reward_target": "piranport:outfitting_blueprint",
-      "reward_count": 4,
-      "limit_type": "PER_WEEKLY",
-      "limit_count": 4,
-      "sort_order": 31
     }
   ]
 }

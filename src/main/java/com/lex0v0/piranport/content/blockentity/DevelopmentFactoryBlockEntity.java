@@ -88,13 +88,8 @@ public final class DevelopmentFactoryBlockEntity extends ManufacturingBlockEntit
                 stack.getDamageValue(), stack.getMaxDamage(), fuel, steel, alum, repairCostDelta);
     }
 
-    // 计算单件耐久装备的解体金属粒回收（满耐久/半损/损毁均可解体，接入舰装解体回收效果值增幅）。
-    public EquipmentSurvivalMath.SalvageMetalYield salvageMetalFor(ItemStack stack, int dismantlingLevel) {
-        int lv = Math.clamp(dismantlingLevel, 0, EquipmentSurvivalMath.MAX_ENGINEERING_NODE_LEVEL);
-        return salvageMetalForBonus(stack, 0.10 * lv);
-    }
-
-    public EquipmentSurvivalMath.SalvageMetalYield salvageMetalForBonus(ItemStack stack, double salvageMetalBonus) {
+    // 计算单件耐久装备的解体金属粒回收（满耐久/半损/损毁均可解体，仅返还基础钢/铝粒）。
+    public EquipmentSurvivalMath.SalvageMetalYield salvageMetalFor(ItemStack stack) {
         if (!DevelopmentFactoryMenu.isDismantlableEquipment(stack)) {
             return EquipmentSurvivalMath.SalvageMetalYield.ZERO;
         }
@@ -103,8 +98,8 @@ public final class DevelopmentFactoryBlockEntity extends ManufacturingBlockEntit
         DevelopmentFactoryRecipe r = recipe(defOpt.get().id());
         int steel = r != null ? r.steel() : EquipmentSurvivalMath.DEFAULT_RECIPE_STEEL_INGOTS;
         int alum = r != null ? r.aluminum() : EquipmentSurvivalMath.DEFAULT_RECIPE_ALUMINUM_INGOTS;
-        return EquipmentSurvivalMath.computeSalvageMetalWithBonus(
-                stack.getDamageValue(), stack.getMaxDamage(), steel, alum, salvageMetalBonus);
+        return EquipmentSurvivalMath.computeSalvageMetal(
+                stack.getDamageValue(), stack.getMaxDamage(), steel, alum);
     }
 
     // 原子执行本轮所选在装与手动装备的瞬时修复：校验目标与材料充足后一次性扣料并修满，失败零副作用。
@@ -174,7 +169,7 @@ public final class DevelopmentFactoryBlockEntity extends ManufacturingBlockEntit
         return true;
     }
 
-    // 原子执行本轮装备解体：金属粒优先回填工厂 12 格缓存（溢出进背包/掉落），舾装图纸直发玩家背包/掉落，零耗油不扰开发。
+    // 原子执行本轮装备解体：金属粒优先回填工厂 12 格缓存（溢出进背包/掉落），零耗油不扰开发。
     public boolean executeAtomicDismantle(ServerPlayer player, Container manualContainer, List<Integer> manualSlots) {
         if (!usable() || player == null || player.isSpectator() || manualContainer == null) return false;
         if (manualSlots == null || manualSlots.isEmpty()) return false;
@@ -186,41 +181,31 @@ public final class DevelopmentFactoryBlockEntity extends ManufacturingBlockEntit
             }
         }
 
-        var bonuses = EngineeringAttributeApplier.bonusesFor(player, null);
-        int dismantleLv = bonuses.level(EngineeringTechMath.RIGGING_DISMANTLING);
-        double salvageMetalBonus = bonuses.effectValue("salvage_metal");
         EquipmentSurvivalMath.SalvageMetalYield totalMetals = EquipmentSurvivalMath.SalvageMetalYield.ZERO;
-        int totalBlueprints = 0;
 
         for (int slot : manualSlots) {
             ItemStack cur = manualContainer.getItem(slot);
             if (!DevelopmentFactoryMenu.isDismantlableEquipment(cur)) return false;
-            totalMetals = totalMetals.add(salvageMetalForBonus(cur, salvageMetalBonus));
+            totalMetals = totalMetals.add(salvageMetalFor(cur));
         }
 
         for (int slot : manualSlots) {
-            ItemStack cur = manualContainer.getItem(slot);
-            var def = EquipmentRules.definition(cur).orElseThrow();
-            totalBlueprints += EquipmentSurvivalMath.salvageBlueprintSpecWithBonus(
-                    def.tier(), bonuses.salvageBlueprintBonus(def.tier())).roll(player.getRandom().nextDouble());
             manualContainer.setItem(slot, ItemStack.EMPTY);
         }
         manualContainer.setChanged();
 
         returnItemChunked(ModItems.STEEL_NUGGET.get(), totalMetals.steelNuggets(), player);
         returnItemChunked(ModItems.ALUMINUM_NUGGET.get(), totalMetals.aluminumNuggets(), player);
-        giveBlueprintsChunked(player, totalBlueprints);
         changed();
 
         if (level != null) {
             level.playSound(null, worldPosition, ModSounds.REPAIR_COMPLETE.get(), SoundSource.BLOCKS, 0.65F, 1.22F);
         }
         player.displayClientMessage(Component.translatable("message.piranport.development_factory.dismantle_done",
-                manualSlots.size(), totalMetals.steelNuggets(), totalMetals.aluminumNuggets(), totalBlueprints), true);
+                manualSlots.size(), totalMetals.steelNuggets(), totalMetals.aluminumNuggets()), true);
         ModLog.machine(ModLog.Event.FACTORY_DISMANTLE, this, "player", player.getUUID(),
-                "count", manualSlots.size(), "dismantleLv", dismantleLv,
-                "steelNuggets", totalMetals.steelNuggets(), "aluminumNuggets", totalMetals.aluminumNuggets(),
-                "outfittingBlueprints", totalBlueprints);
+                "count", manualSlots.size(),
+                "steelNuggets", totalMetals.steelNuggets(), "aluminumNuggets", totalMetals.aluminumNuggets());
         return true;
     }
 
@@ -229,15 +214,6 @@ public final class DevelopmentFactoryBlockEntity extends ManufacturingBlockEntit
         while (remaining > 0) {
             int batch = Math.min(64, remaining);
             returnItem(new ItemStack(item, batch), actor);
-            remaining -= batch;
-        }
-    }
-
-    private static void giveBlueprintsChunked(ServerPlayer player, int totalCount) {
-        int remaining = totalCount;
-        while (remaining > 0) {
-            int batch = Math.min(64, remaining);
-            StarterShipPackItem.giveOrDrop(player, new ItemStack(ModItems.OUTFITTING_BLUEPRINT.get(), batch));
             remaining -= batch;
         }
     }

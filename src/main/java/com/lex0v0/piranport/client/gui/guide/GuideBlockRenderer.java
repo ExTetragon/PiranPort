@@ -264,7 +264,12 @@ public final class GuideBlockRenderer {
     }
 
     private static String trText(String key) {
-        return GuideCatalog.interpolateLiveMetrics(Component.translatable(key).getString());
+        String text = GuideCatalog.interpolateLiveMetrics(Component.translatable(key).getString());
+        if (text.contains("{min_fuel}")) {
+            int minFuel = com.lex0v0.piranport.Config.minTransformFuelMb();
+            text = text.replace("{min_fuel}", Integer.toString(minFuel));
+        }
+        return text;
     }
 
     private static String resolveKeyLabel(GuideBlock.KeybindRow row) {

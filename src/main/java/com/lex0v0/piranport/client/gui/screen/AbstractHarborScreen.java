@@ -4,6 +4,7 @@ import com.lex0v0.piranport.client.gui.theme.NavalGuiTheme;
 import com.lex0v0.piranport.client.gui.theme.NavalWindowStyle;
 import com.lex0v0.piranport.domain.guide.GuideChapterId;
 import com.lex0v0.piranport.content.menu.AbstractHarborFacilityMenu;
+import com.lex0v0.piranport.content.menu.CargoBridgeHost;
 import com.lex0v0.piranport.domain.npc.HarborFacilityType;
 import com.lex0v0.piranport.domain.npc.NpcCatalog;
 import com.lex0v0.piranport.domain.npc.NpcProfileDefinition;
@@ -11,15 +12,18 @@ import com.lex0v0.piranport.network.NpcNetworking;
 import com.lex0v0.piranport.network.payload.PortNpcActionPayload;
 import com.lex0v0.piranport.rigging.npc.PlayerNpcLedgerData;
 import com.lex0v0.piranport.util.InventoryUtil;
+import java.util.function.Predicate;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import org.jetbrains.annotations.Nullable;
 
@@ -41,7 +45,22 @@ public abstract class AbstractHarborScreen<M extends AbstractHarborFacilityMenu>
     protected static final int COLOR_RED = 0xFFEC7979;
     protected static final int COLOR_ORANGE = 0xFFEDB05D;
 
+    private static final CargoBottomPanelHelper.Geometry CARGO_GEO = new CargoBottomPanelHelper.Geometry(
+            AbstractHarborFacilityMenu.INV_X - 1,
+            AbstractHarborFacilityMenu.INV_Y - 1,
+            AbstractHarborFacilityMenu.INV_X - 1,
+            AbstractHarborFacilityMenu.INV_Y - 1,
+            334,
+            AbstractHarborFacilityMenu.INV_Y - 1,
+            326,
+            170,
+            40,
+            14,
+            true,
+            true);
+
     protected final UiFrame ui = new UiFrame().withClickSound();
+    private final CargoBottomPanelHelper cargoPanel = new CargoBottomPanelHelper(CARGO_GEO);
 
     protected AbstractHarborScreen(M menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
@@ -68,6 +87,12 @@ public abstract class AbstractHarborScreen<M extends AbstractHarborFacilityMenu>
     protected void init() {
         initScale(imageWidth, imageHeight + 8);
         super.init();
+    }
+
+    @Override
+    protected void containerTick() {
+        super.containerTick();
+        cargoPanel.cancelScrollbarIfInvalid(menu);
     }
 
     @Override
@@ -100,7 +125,9 @@ public abstract class AbstractHarborScreen<M extends AbstractHarborFacilityMenu>
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         double smx = mouseX / screenScale;
         double smy = mouseY / screenScale;
-        if (ui.click(smx, smy, button) || handleHarborMouseClicked(smx, smy, button)) {
+        if (ui.click(smx, smy, button)
+                || cargoPanel.handleMouseClicked(smx, smy, button, leftPos, topPos, menu, null, this::sendCargoAction)
+                || handleHarborMouseClicked(smx, smy, button)) {
             return true;
         }
         return superMouseClickedScaled(smx, smy, button);
@@ -112,11 +139,17 @@ public abstract class AbstractHarborScreen<M extends AbstractHarborFacilityMenu>
 
     @Override
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dx, double dy) {
+        if (cargoPanel.handleMouseDragged(mouseY / screenScale, button, topPos, menu, this::sendCargoAction)) {
+            return true;
+        }
         return superMouseDraggedScaled(mouseX / screenScale, mouseY / screenScale, button, dx / screenScale, dy / screenScale);
     }
 
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (cargoPanel.handleMouseReleased(mouseY / screenScale, button, topPos, menu, this::sendCargoAction)) {
+            return true;
+        }
         return superMouseReleasedScaled(mouseX / screenScale, mouseY / screenScale, button);
     }
 
@@ -124,10 +157,26 @@ public abstract class AbstractHarborScreen<M extends AbstractHarborFacilityMenu>
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         double smx = mouseX / screenScale;
         double smy = mouseY / screenScale;
-        if (ui.scroll(smx, smy, scrollY) || handleHarborMouseScrolled(smx, smy, scrollY)) {
+        if (ui.scroll(smx, smy, scrollY)
+                || cargoPanel.handleMouseScrolled(smx, smy, scrollY, leftPos, topPos, menu, this::sendCargoAction)
+                || handleHarborMouseScrolled(smx, smy, scrollY)) {
             return true;
         }
         return superMouseScrolledScaled(smx, smy, scrollX, scrollY);
+    }
+
+    private void sendCargoAction(int action, CompoundTag data) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null || mc.gameMode == null) return;
+        if (action == CargoBridgeHost.ACTION_SET_CARGO_VIEW) {
+            int id = data.getBoolean("CargoView")
+                    ? CargoBridgeHost.BUTTON_SET_CARGO_VIEW_CARGO
+                    : CargoBridgeHost.BUTTON_SET_CARGO_VIEW_INVENTORY;
+            mc.gameMode.handleInventoryButtonClick(menu.containerId, id);
+        } else if (action == CargoBridgeHost.ACTION_SET_CARGO_ROW) {
+            int row = Math.clamp(data.getByte("Row"), 0, 1);
+            mc.gameMode.handleInventoryButtonClick(menu.containerId, CargoBridgeHost.BUTTON_SET_CARGO_ROW_BASE + row);
+        }
     }
 
     protected boolean handleHarborMouseScrolled(double smx, double smy, double scrollY) {
@@ -148,10 +197,7 @@ public abstract class AbstractHarborScreen<M extends AbstractHarborFacilityMenu>
                 : windowTitle();
         NavalGuiTheme.drawTitleBand(g, font, style, x, y, imageWidth, fullTitle);
 
-        int closeX = x + imageWidth - 18;
-        ui.button(closeX, y + 3, 14, 14, Component.literal("×"), true, false, this::onClose);
-
-        int helpX = closeX - 18;
+        int helpX = x + imageWidth - 18;
         GuideHelpButtonSupport.drawHelpButton(ui, font, helpX, y + 3, helpChapter());
 
         int nextRight = helpX - 4;
@@ -170,10 +216,13 @@ public abstract class AbstractHarborScreen<M extends AbstractHarborFacilityMenu>
                     () -> sendAction(PortNpcActionPayload.ActionType.SWITCH_FACILITY, HarborFacilityType.ADMIRALTY.actionId()));
         }
 
-        // 底部玩家物品栏凹槽
+        // 底部居中「物品栏｜舰舱」槽位区（无有效舰装核心时隐藏右侧切换按钮）
         g.fill(x + RIGHT_X, y + 148, x + RIGHT_X + RIGHT_W, y + 149, NavalGuiTheme.DIVIDER);
-        UiFrame.drawPlayerInventorySlots(g, x + AbstractHarborFacilityMenu.INV_X - 1,
-                y + AbstractHarborFacilityMenu.INV_Y - 1, y + AbstractHarborFacilityMenu.HOTBAR_Y - 1);
+        if (!menu.cargoBridge().cargoViewActive()) {
+            UiFrame.drawPlayerInventorySlots(g, x + AbstractHarborFacilityMenu.INV_X - 1,
+                    y + AbstractHarborFacilityMenu.INV_Y - 1, y + AbstractHarborFacilityMenu.HOTBAR_Y - 1);
+        }
+        cargoPanel.render(g, font, x, y, mouseX, mouseY, menu, null, false);
     }
 
     protected final void sendAction(PortNpcActionPayload.ActionType type, ResourceLocation target) {
@@ -257,7 +306,26 @@ public abstract class AbstractHarborScreen<M extends AbstractHarborFacilityMenu>
     protected static int countPlayerItem(Item item) {
         var player = Minecraft.getInstance().player;
         if (player == null || item == null || item == Items.AIR) return 0;
-        return InventoryUtil.countMatching(player.getInventory(), s -> s.is(item));
+        long invCount = InventoryUtil.countMatching(player.getInventory(), s -> s.is(item));
+        ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(item);
+        int cargoCount = Math.max(0, NpcNetworking.clientSnapshot().harbor().cargoItemCounts().getOrDefault(itemId, 0));
+        return (int) Math.min(Integer.MAX_VALUE, invCount + cargoCount);
+    }
+
+    protected static int countPlayerMatching(Predicate<ItemStack> invPredicate, Predicate<Item> cargoItemPredicate) {
+        var player = Minecraft.getInstance().player;
+        if (player == null || invPredicate == null || cargoItemPredicate == null) return 0;
+        long total = InventoryUtil.countMatching(player.getInventory(), invPredicate);
+        for (var entry : NpcNetworking.clientSnapshot().harbor().cargoItemCounts().entrySet()) {
+            int count = entry.getValue();
+            if (count <= 0) continue;
+            Item item = BuiltInRegistries.ITEM.getOptional(entry.getKey()).orElse(Items.AIR);
+            if (item != Items.AIR && cargoItemPredicate.test(item)) {
+                total += count;
+                if (total >= Integer.MAX_VALUE) return Integer.MAX_VALUE;
+            }
+        }
+        return (int) total;
     }
 
     protected static void drawScrollbar(GuiGraphics g, int x, int y, int h, int total, int visible, int scroll) {

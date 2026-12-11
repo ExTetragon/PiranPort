@@ -1,0 +1,33 @@
+{
+  "branch": "port_logistics",
+  "slot_index": 2,
+  "title_key": "engineering.piranport.node.combat_spoils",
+  "desc_key": "engineering.piranport.node.combat_spoils.desc",
+  "max_level": 3,
+  "level_costs": [
+    2,
+    3,
+    5
+  ],
+  "prerequisites": [
+    "piranport:production_scheduling"
+  ],
+  "min_branch_total_level": 0,
+  "effects": {
+    "combat_trophy_bonus": [
+      0.15,
+      0.3,
+      0.4
+    ],
+    "combat_ticket_bonus": [
+      0.15,
+      0.3,
+      0.4
+    ],
+    "combat_merit_bonus": [
+      0.15,
+      0.3,
+      0.4
+    ]
+  }
+}

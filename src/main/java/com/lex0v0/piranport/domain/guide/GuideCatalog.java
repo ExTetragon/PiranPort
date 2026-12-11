@@ -1,5 +1,6 @@
 package com.lex0v0.piranport.domain.guide;
 
+import com.lex0v0.piranport.domain.NavalTier;
 import com.lex0v0.piranport.domain.combat.AircraftCombatCatalog;
 import com.lex0v0.piranport.domain.equipment.EquipmentDefinitions;
 import com.lex0v0.piranport.domain.npc.NpcCatalog;
@@ -40,11 +41,18 @@ public final class GuideCatalog {
         if (raw == null || !raw.contains("{")) {
             return raw == null ? "" : raw;
         }
+        int shipCount = ShipDefinitions.all().size();
+        int exclusiveShips = (int) ShipDefinitions.all().stream().filter(s -> s.tier() == NavalTier.T4).count();
+        int equipCount = EquipmentDefinitions.all().size();
+        int exclusiveEquip = (int) EquipmentDefinitions.all().stream().filter(e -> e.tier() == NavalTier.T4).count();
         int dishCount = Math.max(48, NpcCatalog.canteenCuisines().stream()
                 .mapToInt(c -> c.dishes().size()).sum());
         return raw
-                .replace("{ships}", Integer.toString(ShipDefinitions.all().size()))
-                .replace("{equipment}", Integer.toString(EquipmentDefinitions.all().size()))
+                .replace("{ships}", Integer.toString(shipCount))
+                .replace("{standard_ships}", Integer.toString(shipCount - exclusiveShips))
+                .replace("{equipment}", Integer.toString(equipCount))
+                .replace("{standard_equipment}", Integer.toString(equipCount - exclusiveEquip))
+                .replace("{exclusive_equipment}", Integer.toString(exclusiveEquip))
                 .replace("{aircraft}", Integer.toString(AircraftCombatCatalog.all().size()))
                 .replace("{dishes}", Integer.toString(dishCount))
                 .replace("{campaigns}", "12");

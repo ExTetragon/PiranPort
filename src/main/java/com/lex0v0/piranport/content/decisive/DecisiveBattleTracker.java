@@ -3,6 +3,7 @@ package com.lex0v0.piranport.content.decisive;
 import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.content.blockentity.DecisiveCommandBeaconBlockEntity;
 import com.lex0v0.piranport.content.campaign.CampaignRewardSavedData;
+import com.lex0v0.piranport.content.campaign.RewardChestSupport;
 import com.lex0v0.piranport.content.entity.abyssal.AbstractAbyssalShipEntity;
 import com.lex0v0.piranport.content.entity.abyssal.AbyssalDecisiveBossEntity;
 import com.lex0v0.piranport.content.entity.abyssal.AbyssalFortressTurretEntity;
@@ -14,8 +15,15 @@ import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpecCatalog;
 import com.lex0v0.piranport.domain.campaign.CampaignRewardMath;
 import com.lex0v0.piranport.domain.decisive.DecisiveBossPhase;
 import com.lex0v0.piranport.domain.decisive.DecisiveBossVariant;
+import com.lex0v0.piranport.content.item.equipment.EquipmentRules;
+import com.lex0v0.piranport.content.item.rigging.RiggingCoreRules;
 import com.lex0v0.piranport.domain.decisive.DecisiveRewardMath;
 import com.lex0v0.piranport.domain.decisive.DecisiveSubNodeType;
+import com.lex0v0.piranport.domain.equipment.EquipmentDefinitions;
+import com.lex0v0.piranport.domain.npc.EngineeringTechMath;
+import com.lex0v0.piranport.domain.ship.ShipDefinitions;
+import com.lex0v0.piranport.network.NpcNetworking;
+import com.lex0v0.piranport.registry.ModAttachments;
 import com.lex0v0.piranport.registry.ModEntityTypes;
 import com.lex0v0.piranport.registry.ModItems;
 import com.lex0v0.piranport.registry.ModSounds;
@@ -47,7 +55,6 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.MobSpawnType;
-import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import static com.lex0v0.piranport.content.campaign.EncounterTrackerSupport.*;
@@ -227,10 +234,11 @@ public final class DecisiveBattleTracker {
 
         persistRun(sl, run);
         be.beginActiveRun(sl, runId, rematch);
-        Component msg = Component.translatable(
-                rematch ? "message.piranport.decisive.started_rematch" : "message.piranport.decisive.started",
-                DecisiveSubNodeType.countWeakened(effectiveMask)
-        ).withStyle(rematch ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.RED);
+        Component bossName = Component.translatable(variant.variantNameKey());
+        Component msg = (rematch
+                ? Component.translatable("message.piranport.decisive.started_rematch", bossName)
+                : Component.translatable("message.piranport.decisive.started", bossName, DecisiveSubNodeType.countWeakened(effectiveMask)))
+                .withStyle(rematch ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.RED);
         broadcastNearby(sl, key, DecisiveBossPhase.TERMINAL_JAM_RADIUS, msg, true);
 
         ModLog.debug(ModLog.Event.DECISIVE_BATTLE,
@@ -373,7 +381,7 @@ public final class DecisiveBattleTracker {
                 ? "message.piranport.decisive.phase2"
                 : "message.piranport.decisive.phase3";
         broadcastNearby(sl, beaconPos, DecisiveBossPhase.TERMINAL_JAM_RADIUS,
-                Component.translatable(key).withStyle(ChatFormatting.LIGHT_PURPLE), false);
+                Component.translatable(key, Component.translatable(run.variant.variantNameKey())).withStyle(ChatFormatting.LIGHT_PURPLE), false);
     }
 
     private static void spawnEscortWave(ServerLevel sl, ActiveDecisiveRun run, int count) {
@@ -401,9 +409,9 @@ public final class DecisiveBattleTracker {
         }
     }
 
-    // 副岛物理中继塔被摧毁：写持久化削弱位、在共鸣核心（炮塔）下方生成 1 个单份奖励箱（无位时回退掉落）、广播并实时赋能交战中主岛。
+    // 副岛物理中继塔被摧毁：写持久化削弱位、按参与者加算战地缴获功勋增幅并在炮塔下/旁生成奖励箱、广播并实时赋能交战中主岛。
     public static void onSubNodeDestroyed(ServerLevel sl, AbyssalFortressTurretEntity turret,
-                                          long clusterKey, byte nodeBit) {
+                                          long clusterKey, byte nodeBit, @Nullable ServerPlayer killer) {
         ensureLoaded(sl);
         DecisiveSubNodeType node = DecisiveSubNodeType.fromBitMask(nodeBit).orElse(null);
         if (node == null) return;
@@ -414,24 +422,35 @@ public final class DecisiveBattleTracker {
             return;
         }
 
+        Map<BlockPos, ActiveDecisiveRun> dimRuns = ACTIVE_RUNS.get(sl.dimension());
+        Set<UUID> activeMainParticipants = new HashSet<>();
+        if (dimRuns != null) {
+            for (ActiveDecisiveRun run : dimRuns.values()) {
+                if (run.clusterKey == clusterKey) {
+                    activeMainParticipants.addAll(run.participantUuids);
+                }
+            }
+        }
+
         RandomSource rng = sl.random;
         double dx = turret.getX();
         double dy = turret.getY() + 1.0;
         double dz = turret.getZ();
-        int meritCount = DecisiveRewardMath.rollSubNodeMerit(rng.nextDouble());
+        Set<UUID> participants = RewardChestSupport.collectSubNodeParticipants(
+                sl, turret.blockPosition(), killer, activeMainParticipants);
+        double meritBonus = RewardChestSupport.sumOnlineCombatBonus(
+                sl, participants, EngineeringTechMath.EFFECT_COMBAT_MERIT_BONUS);
+        int baseMerit = DecisiveRewardMath.rollSubNodeMerit(rng.nextDouble());
+        int meritCount = EngineeringTechMath.applyExpectedBonus(baseMerit, meritBonus, rng.nextDouble());
         List<ItemStack> rewards = new ArrayList<>(4);
-        rewards.add(new ItemStack(ModItems.MERIT_MEDAL.get(), meritCount));
+        RewardChestSupport.addChunked(rewards, ModItems.MERIT_MEDAL.get(), meritCount);
         rewards.add(new ItemStack(ModItems.FUEL_OIL_BUCKET.get(), 1));
         rewards.add(new ItemStack(ModItems.ARMOR_PIERCING_SHELL.get(), 8 + rng.nextInt(5)));
         if (DecisiveRewardMath.rollSubNodeArchive(rng.nextDouble())) {
             rewards.add(new ItemStack(ModItems.ABYSSAL_COMBAT_ARCHIVE.get(), 1));
         }
-        BlockPos chestPos = placeSubNodeRewardChest(sl, turret.blockPosition(), clusterKey, clusterData, rewards);
-        if (chestPos == null) {
-            for (ItemStack stack : rewards) {
-                spawnDeckDrop(sl, dx, dy, dz, stack);
-            }
-        }
+        List<BlockPos> placedChests = RewardChestSupport.spawnRewardChests(
+                sl, turret.blockPosition(), rewards, false, pos -> clusterData.addSubNodeRewardChest(clusterKey, pos));
 
         sl.playSound(null, dx, dy, dz, ModSounds.CAMPAIGN_ALERT.get(), SoundSource.HOSTILE, 1.2F, 0.90F);
         sl.sendParticles(ParticleTypes.EXPLOSION_EMITTER, dx, dy, dz, 1, 0.0, 0.0, 0.0, 0.0);
@@ -441,9 +460,10 @@ public final class DecisiveBattleTracker {
         Component msg = Component.translatable(node.weakenedMessageKey(), weakenedCount)
                 .withStyle(ChatFormatting.AQUA);
         broadcastNearby(sl, turret.blockPosition(), 256, msg, false);
+        broadcastNearby(sl, turret.blockPosition(), 256,
+                RewardChestSupport.formatLocationMessage(turret.blockPosition(), placedChests), false);
 
         // 实时同步给交战中同簇主岛（非满配复战局）
-        Map<BlockPos, ActiveDecisiveRun> dimRuns = ACTIVE_RUNS.get(sl.dimension());
         if (dimRuns != null) {
             for (ActiveDecisiveRun run : dimRuns.values()) {
                 if (run.clusterKey == clusterKey && !run.rematch) {
@@ -464,67 +484,6 @@ public final class DecisiveBattleTracker {
                 }
             }
         }
-    }
-
-    private static @Nullable BlockPos placeSubNodeRewardChest(ServerLevel sl, BlockPos origin, long clusterKey,
-                                                              DecisiveClusterSavedData clusterData,
-                                                              List<ItemStack> rewards) {
-        BlockPos spot = findSubNodeRewardChestPos(sl, origin);
-        if (spot == null) return null;
-        boolean waterlogged = sl.getFluidState(spot).is(FluidTags.WATER);
-        BlockState chestState = Blocks.CHEST.defaultBlockState().setValue(ChestBlock.WATERLOGGED, waterlogged);
-        if (!sl.setBlock(spot, chestState, Block.UPDATE_ALL)) {
-            return null;
-        }
-        if (!(sl.getBlockEntity(spot) instanceof ChestBlockEntity chest)) {
-            return null;
-        }
-        int slot = 0;
-        for (ItemStack stack : rewards) {
-            if (stack.isEmpty()) continue;
-            if (slot < chest.getContainerSize()) {
-                chest.setItem(slot++, stack.copy());
-            } else {
-                spawnDeckDrop(sl, spot.getX() + 0.5, spot.getY() + 0.8, spot.getZ() + 0.5, stack);
-            }
-        }
-        chest.setChanged();
-        clusterData.addSubNodeRewardChest(clusterKey, spot);
-        return spot;
-    }
-
-    private static @Nullable BlockPos findSubNodeRewardChestPos(ServerLevel sl, BlockPos origin) {
-        // 优先在共鸣核心（炮塔）正下方向下落至首个实心支撑面上的可替换格；不覆盖方块实体与不可破坏方块。
-        if (canPlaceRewardChestAt(sl, origin)) {
-            BlockPos cursor = origin;
-            for (int down = 0; down < 4; down++) {
-                BlockPos below = cursor.below();
-                if (!sl.isInWorldBounds(below) || !canPlaceRewardChestAt(sl, below)) {
-                    break;
-                }
-                cursor = below;
-            }
-            return cursor.immutable();
-        }
-        BlockPos[] fallbacks = {
-                origin.below(),
-                origin.north(), origin.south(), origin.east(), origin.west(),
-                origin.above()
-        };
-        for (BlockPos p : fallbacks) {
-            if (canPlaceRewardChestAt(sl, p)) {
-                return p.immutable();
-            }
-        }
-        return null;
-    }
-
-    private static boolean canPlaceRewardChestAt(ServerLevel sl, BlockPos pos) {
-        if (!sl.isInWorldBounds(pos)) return false;
-        if (sl.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4) == null) return false;
-        BlockState state = sl.getBlockState(pos);
-        if (state.hasBlockEntity() || state.getDestroySpeed(sl, pos) < 0.0F) return false;
-        return state.isAir() || state.canBeReplaced();
     }
 
     // 零强载清理指定决战簇已加载区块中的副岛奖励箱，并将其内残余物品直接掉落出来。
@@ -552,13 +511,6 @@ public final class DecisiveBattleTracker {
             data.removeSubNodeRewardChest(clusterKey, pos);
         }
         return cleared;
-    }
-
-    private static void spawnDeckDrop(ServerLevel sl, double x, double y, double z, ItemStack stack) {
-        if (stack.isEmpty()) return;
-        ItemEntity item = new ItemEntity(sl, x, y, z, stack);
-        item.setDeltaMovement((sl.random.nextDouble() - 0.5) * 0.14, 0.24, (sl.random.nextDouble() - 0.5) * 0.14);
-        sl.addFreshEntity(item);
     }
 
     public static boolean isRunActive(ServerLevel sl, @Nullable BlockPos beaconPos, @Nullable UUID runId) {
@@ -591,12 +543,13 @@ public final class DecisiveBattleTracker {
         if (run == null) {
             return Component.translatable("message.piranport.decisive.status_idle");
         }
+        Component bossName = Component.translatable(run.variant.variantNameKey());
         if (sl.getEntity(run.bossUuid) instanceof AbyssalDecisiveBossEntity boss && boss.isAlive()) {
             int hpPct = Math.max(1, (int) Math.round(100.0 * boss.getHealth() / Math.max(1.0F, boss.getMaxHealth())));
             return Component.translatable("message.piranport.decisive.status_active",
-                    boss.currentPhase().ordinal() + 1, hpPct).withStyle(ChatFormatting.RED);
+                    bossName, boss.currentPhase().ordinal() + 1, hpPct).withStyle(ChatFormatting.RED);
         }
-        return Component.translatable("message.piranport.decisive.status_active", 1, 100).withStyle(ChatFormatting.RED);
+        return Component.translatable("message.piranport.decisive.status_active", bossName, 1, 100).withStyle(ChatFormatting.RED);
     }
 
     @SubscribeEvent
@@ -687,25 +640,86 @@ public final class DecisiveBattleTracker {
         clusterData.removeActiveRun(run.beaconPos);
         clusterData.markConquered(run.clusterKey);
 
-        long now = sl.getGameTime();
-        CampaignRewardSavedData vault = CampaignRewardSavedData.get(sl);
         RandomSource rng = sl.random;
-        ResourceLocation decisiveId = run.variant.specId();
+        List<ServerPlayer> onlineParticipants = new ArrayList<>();
+        for (UUID pid : run.participantUuids) {
+            ServerPlayer sp = RewardChestSupport.asEligibleActivePlayer(sl.getServer().getPlayerList().getPlayer(pid));
+            if (sp != null) {
+                onlineParticipants.add(sp);
+            }
+        }
+        int baseMerit = DecisiveRewardMath.computeMainVictoryMerit(run.rematch, run.unweakenedEligible, rng.nextDouble());
+        double meritBonus = RewardChestSupport.sumOnlineCombatBonus(
+                sl, run.participantUuids, EngineeringTechMath.EFFECT_COMBAT_MERIT_BONUS);
+        int merit = EngineeringTechMath.applyExpectedBonus(baseMerit, meritBonus, rng.nextDouble());
+        int blueprints = CampaignRewardSavedData.computeDecisiveBlueprints(run.rematch, run.unweakenedEligible);
+
+        List<ItemStack> rewards = new ArrayList<>();
+        RewardChestSupport.addChunked(rewards, ModItems.MERIT_MEDAL.get(), merit);
+        rewards.addAll(CampaignRewardSavedData.buildDecisiveVictoryExtras(run.rematch, run.unweakenedEligible, rng));
+
+        boolean grantedFirstCoilgun = false;
+        int bonusWeapons = 0;
+        int legendaryCores = 0;
+        List<ServerPlayer> firstCoilgunPlayers = new ArrayList<>();
+        for (ServerPlayer sp : onlineParticipants) {
+            if (!sp.getData(ModAttachments.PLAYER_NPC_LEDGER).firstDecisiveCoilgunClaimed()) {
+                firstCoilgunPlayers.add(sp);
+            }
+        }
+        if (!firstCoilgunPlayers.isEmpty()) {
+            if (EquipmentDefinitions.find(DecisiveRewardMath.EXPERIMENTAL_COILGUN_ID).isPresent()) {
+                rewards.add(EquipmentRules.create(DecisiveRewardMath.EXPERIMENTAL_COILGUN_ID));
+                grantedFirstCoilgun = true;
+                for (ServerPlayer sp : firstCoilgunPlayers) {
+                    sp.getData(ModAttachments.PLAYER_NPC_LEDGER).markFirstDecisiveCoilgunClaimed();
+                    NpcNetworking.syncLedgerTo(sp, null);
+                }
+            } else {
+                ModLog.warn(ModLog.Event.DECISIVE_BATTLE, "action", "chest_missing_equipment",
+                        "id", DecisiveRewardMath.EXPERIMENTAL_COILGUN_ID, "site", run.beaconPos.toShortString());
+            }
+        } else if (rng.nextDouble() < DecisiveRewardMath.bonusWeaponChance(run.unweakenedEligible)) {
+            ResourceLocation weaponId = DecisiveRewardMath.pickBossWeaponReward(run.variant, rng.nextDouble());
+            if (EquipmentDefinitions.find(weaponId).isPresent()) {
+                rewards.add(EquipmentRules.create(weaponId));
+                bonusWeapons = 1;
+            } else {
+                ModLog.warn(ModLog.Event.DECISIVE_BATTLE, "action", "chest_missing_equipment",
+                        "id", weaponId, "site", run.beaconPos.toShortString());
+            }
+        }
+        if (rng.nextDouble() < DecisiveRewardMath.legendaryCoreChance(run.unweakenedEligible)) {
+            ResourceLocation shipId = DecisiveRewardMath.pickLegendaryShip(run.variant);
+            if (ShipDefinitions.byId(shipId) != null) {
+                rewards.add(RiggingCoreRules.create(shipId));
+                legendaryCores = 1;
+            } else {
+                ModLog.warn(ModLog.Event.DECISIVE_BATTLE, "action", "chest_missing_ship",
+                        "id", shipId, "site", run.beaconPos.toShortString());
+            }
+        }
+
+        List<BlockPos> placedChests = RewardChestSupport.spawnRewardChests(sl, run.beaconPos, rewards, false, null);
+        Component locationMsg = RewardChestSupport.formatLocationMessage(run.beaconPos, placedChests);
 
         for (UUID pid : run.participantUuids) {
-            int merit = DecisiveRewardMath.computeMainVictoryMerit(run.rematch, run.unweakenedEligible, rng.nextDouble());
-            List<ItemStack> extras = CampaignRewardSavedData.buildDecisiveVictoryExtras(run.unweakenedEligible, rng);
-            vault.addPending(new CampaignRewardSavedData.PendingReward(
-                    run.beaconPos, run.runId, pid, decisiveId,
-                    true, run.unweakenedEligible, !run.rematch,
-                    0, now, now + CampaignRewardMath.REWARD_TTL_TICKS,
-                    extras, true, merit), now);
-
             ServerPlayer sp = sl.getServer().getPlayerList().getPlayer(pid);
             if (sp != null) {
                 grantAdvancement(sp, ADV_FIRST_DECISIVE);
                 if (run.unweakenedEligible) {
                     grantAdvancement(sp, ADV_UNWEAKENED_CLEAR);
+                }
+                if (grantedFirstCoilgun) {
+                    sp.sendSystemMessage(Component.translatable("message.piranport.decisive.first_coilgun_claimed")
+                            .withStyle(ChatFormatting.AQUA));
+                } else if (bonusWeapons > 0) {
+                    sp.sendSystemMessage(Component.translatable("message.piranport.decisive.bonus_coilgun_claimed",
+                            bonusWeapons).withStyle(ChatFormatting.AQUA));
+                }
+                if (legendaryCores > 0) {
+                    sp.sendSystemMessage(Component.translatable("message.piranport.decisive.legendary_core_claimed",
+                            legendaryCores).withStyle(ChatFormatting.LIGHT_PURPLE));
                 }
                 sp.playNotifySound(ModSounds.DECISIVE_VICTORY.get(), SoundSource.AMBIENT, 0.9F, 1.0F);
             }
@@ -716,9 +730,11 @@ public final class DecisiveBattleTracker {
             be.finishVictory(sl);
         }
         Component msg = Component.translatable(
-                run.unweakenedEligible ? "message.piranport.decisive.victory_unweakened" : "message.piranport.decisive.victory"
+                run.unweakenedEligible ? "message.piranport.decisive.victory_unweakened" : "message.piranport.decisive.victory",
+                Component.translatable(run.variant.variantNameKey()), merit, blueprints
         ).withStyle(ChatFormatting.GOLD);
         broadcastNearby(sl, run.beaconPos, DecisiveBossPhase.TERMINAL_JAM_RADIUS, msg, false);
+        broadcastNearby(sl, run.beaconPos, DecisiveBossPhase.TERMINAL_JAM_RADIUS, locationMsg, false);
     }
 
     private static void abortRun(ServerLevel sl, ActiveDecisiveRun run, String msgKey) {

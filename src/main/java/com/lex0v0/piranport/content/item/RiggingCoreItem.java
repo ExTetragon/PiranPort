@@ -79,23 +79,20 @@ public final class RiggingCoreItem extends Item {
     }
     @Override public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
         var shipOpt = RiggingCoreRules.definition(stack);
-        shipOpt.ifPresent(ship -> {
-            var tier = ship.tier();
-            lines.add(Component.literal(tier.starString() + " ")
-                    .append(Component.translatable(tier.translationKey()))
-                    .withStyle(style -> style.withColor(tier.colorRgb())));
-        });
         lines.add(Component.translatable("item.piranport.rigging_core").withStyle(ChatFormatting.GRAY));
+        lines.add(Component.translatable("tooltip.piranport.equipment.hold_shift").withStyle(ChatFormatting.DARK_GRAY));
         shipOpt.ifPresent(ship -> {
             int prof = RiggingCoreRules.getProficiency(stack);
             var tactics = RiggingCoreRules.tactics(stack);
-            if (prof > 0 || !tactics.equippedTactics().isEmpty() || tactics.activeTraining().isPresent()) {
-                int pTier = com.lex0v0.piranport.domain.rigging.CoreTacticMath.proficiencyTier(prof);
-                String badgeKey = pTier >= 2 ? "tooltip.piranport.core.proficiency_ace"
-                        : (pTier == 1 ? "tooltip.piranport.core.proficiency_elite" : "tooltip.piranport.core.proficiency_normal");
-                ChatFormatting badgeColor = pTier >= 2 ? ChatFormatting.GOLD : (pTier == 1 ? ChatFormatting.AQUA : ChatFormatting.GRAY);
-                lines.add(Component.translatable(badgeKey, prof, com.lex0v0.piranport.domain.rigging.CoreTacticMath.PROFICIENCY_MAX)
-                        .withStyle(badgeColor));
+            if (com.lex0v0.piranport.content.item.rigging.RiggingTooltips.hasProgressSummary(stack)) {
+                if (prof > 0) {
+                    int pTier = com.lex0v0.piranport.domain.rigging.CoreTacticMath.proficiencyTier(prof);
+                    String badgeKey = pTier >= 2 ? "tooltip.piranport.core.proficiency_ace"
+                            : (pTier == 1 ? "tooltip.piranport.core.proficiency_elite" : "tooltip.piranport.core.proficiency_normal");
+                    ChatFormatting badgeColor = pTier >= 2 ? ChatFormatting.GOLD : (pTier == 1 ? ChatFormatting.AQUA : ChatFormatting.GRAY);
+                    lines.add(Component.translatable(badgeKey, prof, com.lex0v0.piranport.domain.rigging.CoreTacticMath.PROFICIENCY_MAX)
+                            .withStyle(badgeColor));
+                }
                 if (!tactics.equippedTactics().isEmpty()) {
                     net.minecraft.network.chat.MutableComponent joined = Component.empty();
                     for (int i = 0; i < tactics.equippedTactics().size(); i++) {
