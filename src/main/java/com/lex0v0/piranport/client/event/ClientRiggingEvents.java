@@ -29,9 +29,11 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.CalculatePlayerTurnEvent;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.CustomizeGuiOverlayEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.MovementInputUpdateEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
+import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
 import net.neoforged.neoforge.client.event.RenderHandEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
@@ -325,6 +327,19 @@ public final class ClientRiggingEvents {
         }
     }
 
+    // 零反射双缓冲采集当前帧 Boss 血条底边高度，供顶部锚定的锁定条与告警横幅自动下移避让。
+    @SubscribeEvent
+    public static void onRenderGuiPre(RenderGuiEvent.Pre event) {
+        RiggingHudOverlay.beginGuiFrame();
+    }
+
+    @SubscribeEvent
+    public static void onBossEventProgress(CustomizeGuiOverlayEvent.BossEventProgress event) {
+        if (!event.isCanceled()) {
+            RiggingHudOverlay.recordBossBarBottom(event.getY() + event.getIncrement());
+        }
+    }
+
     // 潜艇独立潜航预算未耗尽时隐藏原版水下氧气气泡栏；射控态取消原版快捷栏选中方框（保留栏位与物品）并隐藏选中物品名提示。
     @SubscribeEvent
     public static void onRenderGuiLayerPre(RenderGuiLayerEvent.Pre event) {
@@ -486,6 +501,7 @@ public final class ClientRiggingEvents {
             rKeyHoldTriggered = false;
             RiggingZoomController.onClientDimensionOrWorldReset(Minecraft.getInstance());
             TacticalWheelOverlay.clear();
+            RiggingHudOverlay.clearBossBarState();
             CombatHudProjection.clear();
             ClientRiggingCache.clearSensorSnapshot();
             ClientRiggingCache.clearAppearances();
@@ -515,6 +531,7 @@ public final class ClientRiggingEvents {
         rKeyHoldTriggered = false;
         RiggingZoomController.clearAll();
         TacticalWheelOverlay.clear();
+        RiggingHudOverlay.clearBossBarState();
         CombatHudProjection.clear();
         ClientRiggingCache.clear();
         RiggingAnimationManager.clear();

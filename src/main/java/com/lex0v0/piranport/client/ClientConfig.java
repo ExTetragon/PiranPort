@@ -1,9 +1,19 @@
 package com.lex0v0.piranport.client;
 
+import com.lex0v0.piranport.client.gui.hud.HudAnchor;
+import com.lex0v0.piranport.client.gui.hud.HudModuleId;
+import java.util.EnumMap;
+import java.util.Map;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 // 独立客户端显示配置（piranport-client.toml），仅在客户端加载，不影响专用服务器与战斗逻辑。
 public final class ClientConfig {
+    public record HudModuleConfig(
+            ModConfigSpec.EnumValue<HudAnchor> anchor,
+            ModConfigSpec.IntValue offsetX,
+            ModConfigSpec.IntValue offsetY,
+            ModConfigSpec.DoubleValue scale) {}
+
     private static final ModConfigSpec.Builder BUILDER = new ModConfigSpec.Builder();
 
     public static final ModConfigSpec.BooleanValue RENDER_SELF_RIGGING;
@@ -15,9 +25,13 @@ public final class ClientConfig {
     public static final ModConfigSpec.BooleanValue HIDE_ARMOR_ON_SHIPGIRL_BODY;
     public static final ModConfigSpec.BooleanValue ENABLE_CONNECTED_TEXTURES;
 
-    public static final ModConfigSpec.IntValue HUD_ANCHOR_OFFSET_X;
-    public static final ModConfigSpec.IntValue HUD_ANCHOR_OFFSET_Y;
     public static final ModConfigSpec.DoubleValue HUD_SCALE;
+    public static final ModConfigSpec.BooleanValue HUD_SNAP_TO_GRID;
+    public static final ModConfigSpec.BooleanValue HUD_AUTO_AVOID_BOSS_BAR;
+    public static final ModConfigSpec.BooleanValue HUD_SHOW_CROSSHAIR_ARCS;
+    public static final ModConfigSpec.BooleanValue HUD_SHOW_ZOOM_RANGEFINDER_SCALE;
+    public static final ModConfigSpec.BooleanValue HUD_USE_BARE_ICONS;
+    private static final Map<HudModuleId, HudModuleConfig> HUD_MODULES = new EnumMap<>(HudModuleId.class);
     public static final ModConfigSpec.DoubleValue FIRST_PERSON_RIGGING_OFFSET_X;
     public static final ModConfigSpec.DoubleValue FIRST_PERSON_RIGGING_OFFSET_Y;
     public static final ModConfigSpec.DoubleValue FIRST_PERSON_RIGGING_OFFSET_Z;
@@ -81,22 +95,58 @@ public final class ClientConfig {
                 .translation("piranport.configuration.enableConnectedTextures")
                 .define("enableConnectedTextures", true);
 
-        BUILDER.comment("舰装 HUD 布局微调（仅偏移左上角信息/武器面板，不影响准星与世界投影框标）",
-                        "Client-side HUD layout adjustments (offsets only the top-left status/weapon panel).")
+        BUILDER.comment("战斗 HUD 模块布局与视域样式配置（准星与世界投影框标固定贴合视域，可在 HUD 布局界面实时拖拽）",
+                        "Client-side combat HUD layout and indicator preferences (crosshair/world markers remain view-locked).")
                 .translation("piranport.configuration.hud")
                 .push("hud");
-        HUD_ANCHOR_OFFSET_X = BUILDER
-                .comment("舰装 HUD 水平像素偏移（正数右移）", "Horizontal pixel offset for the rigging HUD panel.")
-                .translation("piranport.configuration.hudAnchorOffsetX")
-                .defineInRange("hudAnchorOffsetX", 0, -400, 400);
-        HUD_ANCHOR_OFFSET_Y = BUILDER
-                .comment("舰装 HUD 垂直像素偏移（正数下移）", "Vertical pixel offset for the rigging HUD panel.")
-                .translation("piranport.configuration.hudAnchorOffsetY")
-                .defineInRange("hudAnchorOffsetY", 0, -400, 400);
         HUD_SCALE = BUILDER
-                .comment("舰装 HUD 缩放倍率", "Scale multiplier for the top-left rigging HUD panel.")
+                .comment("战斗 HUD 全局缩放总倍率（与各模块独立缩放相乘）",
+                        "Global scale multiplier applied to all draggable combat HUD modules.")
                 .translation("piranport.configuration.hudScale")
                 .defineInRange("hudScale", 1.0, 0.5, 2.0);
+        HUD_SNAP_TO_GRID = BUILDER
+                .comment("HUD 布局编辑器是否启用 4px 网格、边距与屏幕中线磁吸",
+                        "Snap HUD modules to the 4px grid, margins, and center guides in the layout editor.")
+                .translation("piranport.configuration.hudSnapToGrid")
+                .define("snapToGrid", true);
+        HUD_AUTO_AVOID_BOSS_BAR = BUILDER
+                .comment("顶部锚定的锁定目标条与紧急告警区是否自动下移避让活跃 Boss 血条",
+                        "Automatically shift top-anchored lock bar and alert banner below active Boss health bars.")
+                .translation("piranport.configuration.hudAutoAvoidBossBar")
+                .define("autoAvoidBossBar", true);
+        HUD_SHOW_CROSSHAIR_ARCS = BUILDER
+                .comment("射控态是否在准星左右两侧绘制极细装填进度与锁定收敛微弧",
+                        "Show slim reload and lock-convergence micro-arcs flanking the crosshair in fire-control mode.")
+                .translation("piranport.configuration.hudShowCrosshairArcs")
+                .define("showCrosshairArcs", true);
+        HUD_SHOW_ZOOM_RANGEFINDER_SCALE = BUILDER
+                .comment("射控右键瞄准放大时是否显示轻量水平光学分划刻尺",
+                        "Show the translucent horizontal optical mil-scale while zooming in fire-control mode.")
+                .translation("piranport.configuration.hudShowZoomRangefinderScale")
+                .define("showZoomRangefinderScale", true);
+        HUD_USE_BARE_ICONS = BUILDER
+                .comment("战斗 HUD 武装槽与战术轮盘中的装备/弹药是否显示无稀有度底板的通透裸图",
+                        "Render bare equipment and ammo icons without rarity slot plates in the combat HUD and tactical wheel.")
+                .translation("piranport.configuration.hudUseBareIcons")
+                .define("useBareHudIcons", true);
+        for (HudModuleId id : HudModuleId.values()) {
+            String key = id.configKey();
+            BUILDER.translation(id.translationKey()).push(key);
+            var anchor = BUILDER
+                    .translation("piranport.configuration.hudModule.anchor")
+                    .defineEnum("anchor", id.defaultAnchor());
+            var offsetX = BUILDER
+                    .translation("piranport.configuration.hudModule.offsetX")
+                    .defineInRange("offsetX", id.defaultOffsetX(), -HudAnchor.MAX_OFFSET, HudAnchor.MAX_OFFSET);
+            var offsetY = BUILDER
+                    .translation("piranport.configuration.hudModule.offsetY")
+                    .defineInRange("offsetY", id.defaultOffsetY(), -HudAnchor.MAX_OFFSET, HudAnchor.MAX_OFFSET);
+            var scale = BUILDER
+                    .translation("piranport.configuration.hudModule.scale")
+                    .defineInRange("scale", id.defaultScale(), HudModuleId.MIN_SCALE, HudModuleId.MAX_SCALE);
+            HUD_MODULES.put(id, new HudModuleConfig(anchor, offsetX, offsetY, scale));
+            BUILDER.pop();
+        }
         BUILDER.pop();
 
         BUILDER.comment("第一人称舰装侧翼显示位置与缩放微调（叠加在 visuals.json 基准之上）",
@@ -190,6 +240,10 @@ public final class ClientConfig {
     }
 
     public static final ModConfigSpec SPEC = BUILDER.build();
+
+    public static HudModuleConfig hudModule(HudModuleId id) {
+        return HUD_MODULES.get(id);
+    }
 
     private ClientConfig() {}
 }

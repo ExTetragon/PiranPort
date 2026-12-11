@@ -4,7 +4,9 @@ import com.lex0v0.piranport.rigging.PlayerRiggingRules;
 import com.lex0v0.piranport.rigging.PlayerRiggingSummary;
 import com.lex0v0.piranport.client.ClientRiggingCache;
 import com.lex0v0.piranport.client.event.ModClientEvents;
+import com.lex0v0.piranport.client.gui.hud.HudLayoutConfigScreen;
 import com.lex0v0.piranport.client.gui.theme.NavalGuiTheme;
+import com.lex0v0.piranport.client.gui.theme.NavalWindowStyle;
 import com.lex0v0.piranport.client.render.item.DynamicIdentityItemModel;
 import com.lex0v0.piranport.client.render.rigging.RiggingPreviewContext;
 import com.lex0v0.piranport.client.render.rigging.RiggingRenderState;
@@ -33,6 +35,7 @@ import java.util.Optional;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.sounds.SoundManager;
@@ -86,6 +89,9 @@ public final class RiggingScreen extends ScaledContainerScreen<RiggingMenu> {
         transformButton = addRenderableWidget(new TransformButton(leftPos + 80, topPos + 135, 96, 22));
         mk10GuardButton = addRenderableWidget(new Mk10GuardButton(leftPos + 307, topPos + 35, 47, 18));
         mk10GuardButton.syncState();
+        addRenderableWidget(new HudLayoutButton(
+                leftPos + WINDOW_WIDTH - GuideHelpButtonSupport.OFFSET_RIGHT - GuideHelpButtonSupport.SIZE - 2,
+                topPos + GuideHelpButtonSupport.OFFSET_Y));
         helpButton = addRenderableWidget(GuideHelpButtonSupport.createWidget(
                 leftPos + WINDOW_WIDTH - GuideHelpButtonSupport.OFFSET_RIGHT, topPos + GuideHelpButtonSupport.OFFSET_Y,
                 () -> menu.activeTab() == RiggingMenu.Tab.ARMAMENT && menu.summary().hasCore()
@@ -783,6 +789,41 @@ public final class RiggingScreen extends ScaledContainerScreen<RiggingMenu> {
             }
         }
         return false;
+    }
+
+    // 标题栏 HUD 布局编辑直达按钮（紧邻 `?` 指南左侧；按 HarborGuideScreen 惯例不回传已关闭容器屏）。
+    private final class HudLayoutButton extends Button {
+        HudLayoutButton(int x, int y) {
+            super(x, y, GuideHelpButtonSupport.SIZE, GuideHelpButtonSupport.SIZE, Component.empty(), btn -> {
+                if (minecraft != null) {
+                    minecraft.setScreen(new HudLayoutConfigScreen(null));
+                }
+            }, DEFAULT_NARRATION);
+            setTooltip(Tooltip.create(Component.translatable("gui.piranport.hud_layout.open_tooltip")));
+        }
+
+        @Override
+        public void playDownSound(SoundManager soundManager) {
+            UiFrame.playClick();
+        }
+
+        @Override
+        protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+            boolean hov = isHoveredOrFocused();
+            NavalGuiTheme.drawButton(g, font, NavalWindowStyle.HARBOR_NAVY,
+                    getX(), getY(), width, height, Component.empty(), hov, active, false);
+            int c = hov ? NavalGuiTheme.TEXT_MAIN : NavalGuiTheme.TEXT_MUTED;
+            int x0 = getX() + 3, y0 = getY() + 3, x1 = getX() + width - 3, y1 = getY() + height - 3;
+            g.fill(x0, y0, x0 + 3, y0 + 1, c);
+            g.fill(x0, y0, x0 + 1, y0 + 3, c);
+            g.fill(x1 - 3, y0, x1, y0 + 1, c);
+            g.fill(x1 - 1, y0, x1, y0 + 3, c);
+            g.fill(x0, y1 - 1, x0 + 3, y1, c);
+            g.fill(x0, y1 - 3, x0 + 1, y1, c);
+            g.fill(x1 - 3, y1 - 1, x1, y1, c);
+            g.fill(x1 - 1, y1 - 3, x1, y1, c);
+            g.fill(getX() + 6, getY() + 6, getX() + 8, getY() + 8, hov ? AMBER : c);
+        }
     }
 
     // MK-10 自动反导警戒开关：仅在武装页签且核心装有 mk10_launcher 时显示，避免占满无导弹舰种布局。
