@@ -53,7 +53,7 @@ public final class AdmiraltyBlockEntity extends AbstractPortNpcAnchorBlockEntity
 
     @Override
     public boolean shouldSpawnNpc() {
-        return secretaryShipId != null;
+        return super.shouldSpawnNpc() && secretaryShipId != null;
     }
 
     public @Nullable UUID harborId() { return harborId; }
@@ -74,12 +74,14 @@ public final class AdmiraltyBlockEntity extends AbstractPortNpcAnchorBlockEntity
 
     public void clearHarborState() {
         boolean dirty = managedNpcUuid != null
+                || !isNpcVisible()
                 || harborId != null
                 || harborLevel != HarborInfrastructureMath.MIN_LEVEL
                 || activeRadius != HarborInfrastructureMath.DEFAULT_RADIUS
                 || secretaryShipId != null
                 || !customName.isEmpty();
         despawnManagedNpc();
+        resetNpcVisible();
         this.harborId = null;
         this.harborLevel = HarborInfrastructureMath.MIN_LEVEL;
         this.activeRadius = HarborInfrastructureMath.DEFAULT_RADIUS;

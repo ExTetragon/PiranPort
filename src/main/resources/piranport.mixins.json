@@ -1,6 +1,7 @@
 {
   "required": true,
   "package": "com.lex0v0.piranport.mixin",
+  "plugin": "com.lex0v0.piranport.mixin.PiranPortMixinPlugin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
     "BiomeSourceMixin",
@@ -8,7 +9,10 @@
   ],
   "client": [
     "client.AbstractClientPlayerSkinMixin",
-    "client.ClientAdvancementsAccessor"
+    "client.AbstractContainerScreenMixin",
+    "client.ClientAdvancementsAccessor",
+    "client.GuiMixin",
+    "client.JeiItemStackRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -3,6 +3,7 @@ package com.lex0v0.piranport.client.gui.guide;
 import com.lex0v0.piranport.client.gui.screen.UiFrame;
 import com.lex0v0.piranport.client.gui.theme.NavalGuiTheme;
 import com.lex0v0.piranport.client.gui.theme.NavalWindowStyle;
+import com.lex0v0.piranport.client.render.item.DynamicIdentityItemModel;
 import com.lex0v0.piranport.content.item.equipment.EquipmentRules;
 import com.lex0v0.piranport.domain.guide.GuideBlock;
 import com.lex0v0.piranport.domain.guide.GuideCatalog;
@@ -119,7 +120,7 @@ public final class GuideBlockRenderer {
                               int x, int y, int width, boolean highlight) {
         String text = trText(block.titleKey());
         if (g != null) {
-            g.fill(x, y + 1, x + 2, y + 11, highlight ? 0xFFE6C25A : NavalGuiTheme.ACCENT_CYAN);
+            g.fill(x, y + 1, x + 2, y + 11, highlight ? NavalGuiTheme.GOLD : NavalGuiTheme.ACCENT_CYAN);
             g.drawString(font, text, x + 6, y + 2, NavalGuiTheme.TEXT_MAIN, false);
             g.fill(x, y + 13, x + width, y + 14, NavalGuiTheme.DIVIDER);
         }
@@ -145,17 +146,16 @@ public final class GuideBlockRenderer {
         if (g != null) {
             int barCol = switch (block.kind()) {
                 case INFO -> NavalGuiTheme.ACCENT_CYAN;
-                case WARNING -> 0xFFE6A23C;
-                case INTEGRATION -> 0xFF4EE896;
+                case WARNING -> NavalGuiTheme.AMBER;
+                case INTEGRATION -> NavalGuiTheme.GREEN;
             };
             int bgCol = switch (block.kind()) {
-                case INFO -> 0x99123047;
-                case WARNING -> 0x9935240E;
-                case INTEGRATION -> 0x99103326;
+                case INFO -> 0x8F0E263A;
+                case WARNING -> 0x8F2F210D;
+                case INTEGRATION -> 0x8F0E2D22;
             };
             g.fill(x, y, x + width, y + boxH, bgCol);
             g.fill(x, y, x + 2, y + boxH, barCol);
-            NavalGuiTheme.drawOutline(g, x, y, width, boxH, NavalGuiTheme.DIVIDER);
             g.drawString(font, trText(block.titleKey()), x + 6, y + 4, barCol, false);
             for (int i = 0; i < bodyLines.size(); i++) {
                 g.drawString(font, bodyLines.get(i), x + 6, y + 16 + i * LINE_H, NavalGuiTheme.TEXT_MAIN, false);
@@ -172,12 +172,12 @@ public final class GuideBlockRenderer {
         List<FormattedCharSequence> descLines = font.split(Component.literal(trText(block.descKey())), descW);
         int rowH = Math.max(16, descLines.size() * LINE_H + 4);
         if (g != null) {
-            g.fill(x, y, x + width, y + rowH, 0x80102235);
-            NavalGuiTheme.drawOutline(g, x, y, width, rowH, 0xFF234B69);
+            g.fill(x, y, x + width, y + rowH, 0x660A1D2D);
+            g.fill(x, y + rowH - 1, x + width, y + rowH, NavalGuiTheme.SUB_DIVIDER);
             int pillY = y + (rowH - 12) / 2;
             g.fill(x + 3, pillY, x + 3 + pillW, pillY + 12, 0xFF1A4668);
             NavalGuiTheme.drawOutline(g, x + 3, pillY, pillW, 12, NavalGuiTheme.ACCENT_CYAN);
-            String shortKey = font.plainSubstrByWidth(keyLabel, pillW - 6);
+            String shortKey = NavalGuiTheme.shorten(font, keyLabel, pillW - 6);
             g.drawString(font, shortKey, x + 3 + (pillW - font.width(shortKey)) / 2, pillY + 2, NavalGuiTheme.TEXT_MAIN, false);
             for (int i = 0; i < descLines.size(); i++) {
                 g.drawString(font, descLines.get(i), x + pillW + 8, y + 3 + i * LINE_H, NavalGuiTheme.TEXT_MUTED, false);
@@ -205,13 +205,18 @@ public final class GuideBlockRenderer {
                 int tx = x + col * (tileW + gap);
                 int ty = y + row * (tileH + gap);
                 boolean hovered = mouseX >= tx && mouseX < tx + tileW && mouseY >= ty && mouseY < ty + tileH;
-                NavalGuiTheme.drawListRow(g, NavalWindowStyle.HARBOR_NAVY, tx, ty, tileW, tileH, true, false, hovered);
+                g.fill(tx, ty, tx + tileW, ty + tileH, hovered ? 0xCC1A4360 : 0x780A1D2D);
+                if (hovered) {
+                    NavalGuiTheme.drawOutline(g, tx, ty, tileW, tileH, NavalGuiTheme.ACCENT_CYAN);
+                }
                 NavalGuiTheme.drawSlot(g, tx + 2, ty + 2);
                 ItemStack stack = resolveItemStack(entry);
                 if (!stack.isEmpty()) {
-                    g.renderItem(stack, tx + 3, ty + 3);
+                    try (var ignored = DynamicIdentityItemModel.withSlotBackdrop()) {
+                        g.renderItem(stack, tx + 3, ty + 3);
+                    }
                 }
-                String label = font.plainSubstrByWidth(trText(entry.labelKey()), Math.max(12, tileW - 25));
+                String label = NavalGuiTheme.shorten(font, trText(entry.labelKey()), Math.max(12, tileW - 25));
                 g.drawString(font, label, tx + 22, ty + 7, hovered ? NavalGuiTheme.TEXT_MAIN : NavalGuiTheme.TEXT_MUTED, false);
                 if (state != null && !stack.isEmpty()) {
                     state.itemHits.add(new ItemHit(tx, ty, tileW, tileH, stack));
@@ -244,9 +249,9 @@ public final class GuideBlockRenderer {
         }
         int h = 18;
         if (g != null) {
-            g.fill(x, y, x + width, y + h, 0x6612283C);
-            NavalGuiTheme.drawOutline(g, x, y, width, h, NavalGuiTheme.DIVIDER);
-            String caption = font.plainSubstrByWidth(trText(block.captionKey()), Math.max(20, width - 12));
+            g.fill(x, y, x + width, y + h, NavalGuiTheme.BAND_TINT);
+            g.fill(x, y, x + 2, y + h, NavalGuiTheme.DIVIDER);
+            String caption = NavalGuiTheme.shorten(font, trText(block.captionKey()), Math.max(20, width - 12));
             g.drawString(font, caption, x + 6, y + 5, NavalGuiTheme.TEXT_MUTED, false);
         }
         return h + BLOCK_GAP;

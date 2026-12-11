@@ -1,9 +1,11 @@
 package com.lex0v0.piranport.client.gui.hud;
 
 import com.lex0v0.piranport.client.gui.screen.ManufacturingGuiStyle;
+import com.lex0v0.piranport.client.gui.theme.NavalGuiTheme;
 import com.lex0v0.piranport.rigging.PlayerRiggingSummary;
 import com.lex0v0.piranport.client.ClientRiggingCache;
 import com.lex0v0.piranport.client.event.ModClientEvents;
+import com.lex0v0.piranport.client.render.item.DynamicIdentityItemModel;
 import com.lex0v0.piranport.domain.combat.AircraftFlightState;
 import com.lex0v0.piranport.domain.combat.AircraftTacticalMode;
 import com.lex0v0.piranport.domain.combat.FireMode;
@@ -28,7 +30,6 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -54,13 +55,12 @@ public final class TacticalWheelOverlay {
     private static final int COL_RING_ACTIVE = 0xD8153E66;
     private static final int COL_RING_HOVER = 0xE81E6898;
     private static final int COL_BORDER_IDLE = 0xDD326A99;
-    private static final int COL_BORDER_HOVER = 0xFF68EAFF;
-    private static final int COL_OUTER_FRAME = 0xEE52C9F2;
-    private static final int COL_OUTER_GLOW = 0x552278A8;
+    private static final int COL_BORDER_HOVER = NavalGuiTheme.SELECTED_BRIGHT;
+    private static final int COL_OUTER_FRAME = 0xEE29B9E5;
     private static final int COL_CENTER_FILL = 0xE8081526;
-    private static final int COL_TEXT_MAIN = 0xFFEAF7FF;
-    private static final int COL_TEXT_ACTIVE = 0xFF68EAFF;
-    private static final int COL_TEXT_DIM = 0xFF8CA8C4;
+    private static final int COL_TEXT_MAIN = NavalGuiTheme.TEXT_MAIN;
+    private static final int COL_TEXT_ACTIVE = NavalGuiTheme.SELECTED_BRIGHT;
+    private static final int COL_TEXT_DIM = NavalGuiTheme.TEXT_DIM;
 
     private static final Map<ResourceLocation, ItemStack> ICON_CACHE = new HashMap<>();
 
@@ -93,6 +93,12 @@ public final class TacticalWheelOverlay {
         rawMouseInitialized = false;
     }
 
+    private static float computeWheelScale(Minecraft mc) {
+        int sw = mc.getWindow().getGuiScaledWidth();
+        int sh = mc.getWindow().getGuiScaledHeight();
+        return Math.max(0.5F, Math.min(1.0F, Math.min((sw - 16) / 280.0F, (sh - 16) / 276.0F)));
+    }
+
     // 每渲染帧更新轮盘激活状态与虚拟游标位置（松手瞬间自动提交高亮项）。
     public static void onRenderFramePre(Minecraft mc) {
         if (mc == null || mc.player == null || mc.level == null) {
@@ -117,7 +123,7 @@ public final class TacticalWheelOverlay {
                 return;
             }
             if (rawMouseInitialized) {
-                double scale = Math.max(1.0, mc.getWindow().getGuiScale());
+                double scale = Math.max(1.0, mc.getWindow().getGuiScale()) * computeWheelScale(mc);
                 double dx = (rawX - lastRawMouseX) / scale;
                 double dy = (rawY - lastRawMouseY) / scale;
                 cursorX += dx;
@@ -159,110 +165,123 @@ public final class TacticalWheelOverlay {
         var self = ClientRiggingCache.self();
         if (!self.transformed()) return;
 
-        int cx = mc.getWindow().getGuiScaledWidth() / 2;
-        int cy = mc.getWindow().getGuiScaledHeight() / 2;
+        int sw = mc.getWindow().getGuiScaledWidth();
+        int sh = mc.getWindow().getGuiScaledHeight();
+        float wheelScale = computeWheelScale(mc);
         Font font = mc.font;
         var layout = buildLayout(mc, self);
         int hoveredRingIdx = hitTestRing(layout.ringOptions().size());
         int hoveredCapsuleIdx = hoveredRingIdx >= 0 ? -1 : hitTestCapsule(layout.capsules().size());
+        float originX = sw * 0.5F;
+        float originY = sh * 0.5F - (layout.capsules().size() > CAPSULE_MAX_PER_ROW ? 26.0F : 16.0F) * wheelScale;
+        int cx = 0;
+        int cy = 0;
 
-        // 0. 绘制完整圆形外框（深海青外光晕 + 锐利青金外圈 + 内圈装饰线）
-        drawArcSector(g, cx, cy, RING_OUTER_RADIUS + 4.0F, RING_OUTER_RADIUS + 7.2F, 0.0, Math.PI * 2.0, COL_OUTER_GLOW);
-        drawArcSector(g, cx, cy, RING_OUTER_RADIUS + 1.8F, RING_OUTER_RADIUS + 4.0F, 0.0, Math.PI * 2.0, COL_OUTER_FRAME);
-        drawArcSector(g, cx, cy, RING_INNER_RADIUS - 1.5F, RING_INNER_RADIUS, 0.0, Math.PI * 2.0, COL_BORDER_IDLE);
-
-        // 1. 绘制主环动态扇区
-        int count = layout.ringOptions().size();
-        if (count > 0) {
-            double stepRad = (Math.PI * 2.0) / count;
-            double startOffset = -Math.PI / 2.0 - stepRad / 2.0;
-            for (int i = 0; i < count; i++) {
-                WheelOption opt = layout.ringOptions().get(i);
-                double a0 = startOffset + i * stepRad + 0.03;
-                double a1 = startOffset + (i + 1) * stepRad - 0.03;
-                boolean hovered = i == hoveredRingIdx;
-                int fill = hovered ? COL_RING_HOVER : (opt.currentActive() ? COL_RING_ACTIVE : COL_RING_IDLE);
-                int border = hovered ? COL_BORDER_HOVER : (opt.currentActive() ? COL_TEXT_ACTIVE : COL_BORDER_IDLE);
-                drawArcSector(g, cx, cy, RING_INNER_RADIUS, RING_OUTER_RADIUS, a0, a1, fill);
-                drawArcBorder(g, cx, cy, RING_OUTER_RADIUS - 1.8F, RING_OUTER_RADIUS, a0, a1, border);
-
-                double mid = (a0 + a1) * 0.5;
-                float labelR = (RING_INNER_RADIUS + RING_OUTER_RADIUS) * 0.52F;
-                int lx = cx + Math.round((float) (Math.cos(mid) * labelR));
-                int ly = cy + Math.round((float) (Math.sin(mid) * labelR));
-                String text = opt.label().getString();
-                int tw = font.width(text);
-                int textColor = hovered ? COL_TEXT_MAIN : (opt.currentActive() ? COL_TEXT_ACTIVE : COL_TEXT_MAIN);
-                g.drawString(font, text, lx - tw / 2, ly - 4, textColor, true);
-            }
-        } else {
-            drawArcSector(g, cx, cy, RING_INNER_RADIUS, RING_OUTER_RADIUS, 0.0, Math.PI * 2.0, COL_RING_IDLE);
-            String empty = Component.translatable("gui.piranport.tactical_wheel.no_slot_modes").getString();
-            g.drawString(font, empty, cx - font.width(empty) / 2, cy - 66, COL_TEXT_DIM, true);
+        g.pose().pushPose();
+        g.pose().translate(originX, originY, 0.0F);
+        if (wheelScale < 1.0F) {
+            g.pose().scale(wheelScale, wheelScale, 1.0F);
         }
+        try {
+            // 0. 绘制利落 1.2px 结构外圈与内圈装饰线（收敛弥散外光晕）
+            drawArcSector(g, cx, cy, RING_OUTER_RADIUS + 1.5F, RING_OUTER_RADIUS + 2.7F, 0.0, Math.PI * 2.0, COL_OUTER_FRAME);
+            drawArcSector(g, cx, cy, RING_INNER_RADIUS - 1.2F, RING_INNER_RADIUS, 0.0, Math.PI * 2.0, COL_BORDER_IDLE);
 
-        // 2. 绘制中心圆（取消盲区 + 当前武器高清图标 + 槽号/状态）
-        boolean inCancelZone = Math.hypot(cursorX, cursorY) < DEADZONE_RADIUS;
-        drawArcSector(g, cx, cy, 0.0F, RING_INNER_RADIUS - 2.0F, 0.0, Math.PI * 2.0, COL_CENTER_FILL);
-        drawArcBorder(g, cx, cy, RING_INNER_RADIUS - 3.6F, RING_INNER_RADIUS - 2.0F, 0.0, Math.PI * 2.0,
-                inCancelZone ? COL_BORDER_HOVER : COL_BORDER_IDLE);
-        g.flush();
+            // 1. 绘制主环动态扇区
+            int count = layout.ringOptions().size();
+            if (count > 0) {
+                double stepRad = (Math.PI * 2.0) / count;
+                double startOffset = -Math.PI / 2.0 - stepRad / 2.0;
+                for (int i = 0; i < count; i++) {
+                    WheelOption opt = layout.ringOptions().get(i);
+                    double a0 = startOffset + i * stepRad + 0.03;
+                    double a1 = startOffset + (i + 1) * stepRad - 0.03;
+                    boolean hovered = i == hoveredRingIdx;
+                    int fill = hovered ? COL_RING_HOVER : (opt.currentActive() ? COL_RING_ACTIVE : COL_RING_IDLE);
+                    int border = hovered ? COL_BORDER_HOVER : (opt.currentActive() ? COL_TEXT_ACTIVE : COL_BORDER_IDLE);
+                    drawArcSector(g, cx, cy, RING_INNER_RADIUS, RING_OUTER_RADIUS, a0, a1, fill);
+                    drawArcBorder(g, cx, cy, RING_OUTER_RADIUS - 1.5F, RING_OUTER_RADIUS, a0, a1, border);
 
-        if (!layout.slotIcon().isEmpty()) {
-            g.renderItem(layout.slotIcon(), cx - 8, cy - 24);
-            String header = "[" + (layout.selectedSlot() + 1) + "] " + layout.slotTitle();
-            g.drawString(font, header, cx - font.width(header) / 2, cy - 4, COL_TEXT_MAIN, true);
+                    double mid = (a0 + a1) * 0.5;
+                    float labelR = (RING_INNER_RADIUS + RING_OUTER_RADIUS) * 0.52F;
+                    int lx = cx + Math.round((float) (Math.cos(mid) * labelR));
+                    int ly = cy + Math.round((float) (Math.sin(mid) * labelR));
+                    String text = opt.label().getString();
+                    int tw = font.width(text);
+                    int textColor = hovered ? COL_TEXT_MAIN : (opt.currentActive() ? COL_TEXT_ACTIVE : COL_TEXT_MAIN);
+                    g.drawString(font, text, lx - tw / 2, ly - 4, textColor, false);
+                }
+            } else {
+                drawArcSector(g, cx, cy, RING_INNER_RADIUS, RING_OUTER_RADIUS, 0.0, Math.PI * 2.0, COL_RING_IDLE);
+                String empty = Component.translatable("gui.piranport.tactical_wheel.no_slot_modes").getString();
+                g.drawString(font, empty, cx - font.width(empty) / 2, cy - 66, COL_TEXT_DIM, false);
+            }
+
+            // 2. 绘制中心圆（取消盲区 + 当前武器高清图标 + 槽号/状态）
+            boolean inCancelZone = Math.hypot(cursorX, cursorY) < DEADZONE_RADIUS;
+            drawArcSector(g, cx, cy, 0.0F, RING_INNER_RADIUS - 2.0F, 0.0, Math.PI * 2.0, COL_CENTER_FILL);
+            drawArcBorder(g, cx, cy, RING_INNER_RADIUS - 3.2F, RING_INNER_RADIUS - 2.0F, 0.0, Math.PI * 2.0,
+                    inCancelZone ? COL_BORDER_HOVER : COL_BORDER_IDLE);
+            g.flush();
+
+            String header = "[" + (layout.selectedSlot() + 1) + "]" + layout.slotTitle();
             String sub = inCancelZone
                     ? Component.translatable("gui.piranport.tactical_wheel.cancel").getString()
                     : layout.statusSummary();
-            g.drawString(font, sub, cx - font.width(sub) / 2, cy + 7, inCancelZone ? COL_TEXT_DIM : COL_TEXT_ACTIVE, true);
-        } else {
-            String header = "[" + (layout.selectedSlot() + 1) + "] " + layout.slotTitle();
-            g.drawString(font, header, cx - font.width(header) / 2, cy - 9, COL_TEXT_MAIN, true);
-            String sub = inCancelZone
-                    ? Component.translatable("gui.piranport.tactical_wheel.cancel").getString()
-                    : layout.statusSummary();
-            g.drawString(font, sub, cx - font.width(sub) / 2, cy + 2, inCancelZone ? COL_TEXT_DIM : COL_TEXT_ACTIVE, true);
-        }
-
-        // 3. 绘制底部全舰通用胶囊开关（与命中检测共享双排自适应坐标，4–6 枚胶囊全部落入游标半径内）
-        List<WheelOption> capsules = layout.capsules();
-        int capsuleBottomY = CAPSULE_OFFSET_Y;
-        if (!capsules.isEmpty()) {
-            for (int i = 0; i < capsules.size(); i++) {
-                WheelOption cap = capsules.get(i);
-                int[] rect = capsuleLocalRect(i, capsules.size());
-                int bx = cx + rect[0];
-                int y = cy + rect[1];
-                capsuleBottomY = Math.max(capsuleBottomY, rect[1] + CAPSULE_H);
-                boolean hovered = i == hoveredCapsuleIdx;
-                int fill = hovered ? COL_RING_HOVER : (cap.currentActive() ? COL_RING_ACTIVE : COL_RING_IDLE);
-                int border = hovered ? COL_BORDER_HOVER : (cap.currentActive() ? COL_TEXT_ACTIVE : COL_BORDER_IDLE);
-                g.fill(bx, y, bx + CAPSULE_W, y + CAPSULE_H, fill);
-                ManufacturingGuiStyle.outline(g, bx, y, CAPSULE_W, CAPSULE_H, border);
-                String text = cap.label().getString();
-                int tw = font.width(text);
-                g.drawString(font, text, bx + (CAPSULE_W - tw) / 2, y + 6,
-                        hovered || cap.currentActive() ? COL_TEXT_MAIN : COL_TEXT_DIM, false);
+            if (!layout.slotIcon().isEmpty()) {
+                try (var ignored = DynamicIdentityItemModel.withSlotBackdrop()) {
+                    g.renderItem(layout.slotIcon(), cx - 8, cy - 24);
+                }
+                g.drawString(font, header, cx - font.width(header) / 2, cy - 4, COL_TEXT_MAIN, false);
+                g.drawString(font, sub, cx - font.width(sub) / 2, cy + 7, inCancelZone ? COL_TEXT_DIM : COL_TEXT_ACTIVE, false);
+            } else {
+                g.drawString(font, header, cx - font.width(header) / 2, cy - 9, COL_TEXT_MAIN, false);
+                g.drawString(font, sub, cx - font.width(sub) / 2, cy + 2, inCancelZone ? COL_TEXT_DIM : COL_TEXT_ACTIVE, false);
             }
-        }
 
-        // 4. 底部操作提示行（悬停未装配旱地行舟胶囊时优先提示学院获取指引）
-        String hint = Component.translatable("gui.piranport.tactical_wheel.hint").getString();
-        if (hoveredCapsuleIdx >= 0 && hoveredCapsuleIdx < capsules.size()) {
-            Component capHint = capsules.get(hoveredCapsuleIdx).disabledHint();
-            if (capHint != null) {
-                hint = capHint.getString();
+            // 3. 绘制底部全舰通用胶囊开关（与命中检测共享双排自适应坐标，4–6 枚胶囊全部落入游标半径内）
+            List<WheelOption> capsules = layout.capsules();
+            int capsuleBottomY = CAPSULE_OFFSET_Y;
+            if (!capsules.isEmpty()) {
+                for (int i = 0; i < capsules.size(); i++) {
+                    WheelOption cap = capsules.get(i);
+                    int[] rect = capsuleLocalRect(i, capsules.size());
+                    int bx = cx + rect[0];
+                    int y = cy + rect[1];
+                    capsuleBottomY = Math.max(capsuleBottomY, rect[1] + CAPSULE_H);
+                    boolean hovered = i == hoveredCapsuleIdx;
+                    int fill = hovered ? COL_RING_HOVER : (cap.currentActive() ? COL_RING_ACTIVE : COL_RING_IDLE);
+                    int border = hovered ? COL_BORDER_HOVER : (cap.currentActive() ? COL_TEXT_ACTIVE : COL_BORDER_IDLE);
+                    g.fill(bx, y, bx + CAPSULE_W, y + CAPSULE_H, fill);
+                    ManufacturingGuiStyle.outline(g, bx, y, CAPSULE_W, CAPSULE_H, border);
+                    String text = NavalGuiTheme.shorten(font, cap.label().getString(), CAPSULE_W - 6);
+                    int tw = font.width(text);
+                    g.drawString(font, text, bx + (CAPSULE_W - tw) / 2, y + 6,
+                            hovered || cap.currentActive() ? COL_TEXT_MAIN : COL_TEXT_DIM, false);
+                }
             }
-        }
-        int hintY = cy + (capsules.isEmpty() ? CAPSULE_OFFSET_Y + 4 : capsuleBottomY + 6);
-        g.drawString(font, hint, cx - font.width(hint) / 2, hintY, COL_TEXT_DIM, true);
 
-        // 5. 绘制柔和虚拟游标
-        int px = cx + Math.round((float) cursorX);
-        int py = cy + Math.round((float) cursorY);
-        g.fill(px - 3, py - 1, px + 4, py + 2, COL_BORDER_HOVER);
-        g.fill(px - 1, py - 3, px + 2, py + 4, COL_BORDER_HOVER);
+            // 4. 底部操作提示行（垫半透明深海底条保证强背景可读性，全盘统一无投影字形）
+            String hint = Component.translatable("gui.piranport.tactical_wheel.hint").getString();
+            if (hoveredCapsuleIdx >= 0 && hoveredCapsuleIdx < capsules.size()) {
+                Component capHint = capsules.get(hoveredCapsuleIdx).disabledHint();
+                if (capHint != null) {
+                    hint = capHint.getString();
+                }
+            }
+            int hintW = font.width(hint);
+            int hintY = cy + (capsules.isEmpty() ? CAPSULE_OFFSET_Y + 4 : capsuleBottomY + 6);
+            g.fill(cx - hintW / 2 - 4, hintY - 1, cx + hintW / 2 + 4, hintY + 9, NavalGuiTheme.BAND_TINT);
+            g.drawString(font, hint, cx - hintW / 2, hintY, COL_TEXT_DIM, false);
+
+            // 5. 绘制柔和虚拟游标
+            int px = cx + Math.round((float) cursorX);
+            int py = cy + Math.round((float) cursorY);
+            g.fill(px - 3, py - 1, px + 4, py + 2, COL_BORDER_HOVER);
+            g.fill(px - 1, py - 3, px + 2, py + 4, COL_BORDER_HOVER);
+        } finally {
+            g.pose().popPose();
+        }
     }
 
     private record WheelLayout(int selectedSlot, String slotTitle, String statusSummary, ItemStack slotIcon,
@@ -301,7 +320,7 @@ public final class TacticalWheelOverlay {
                             RiggingCombatActionPayload.setFireMode(sel, fm.ordinal())));
                 }
                 summary = Component.translatable(combat.selectedShell().translationKey()).getString()
-                        + " · " + Component.translatable(combat.fireMode().translationKey()).getString();
+                        + "·" + Component.translatable(combat.fireMode().translationKey()).getString();
             } else if (spec.isTorpedo()) {
                 for (TorpedoType tt : TorpedoType.values()) {
                     ring.add(new WheelOption(
@@ -316,7 +335,7 @@ public final class TacticalWheelOverlay {
                             RiggingCombatActionPayload.setFireMode(sel, fm.ordinal())));
                 }
                 summary = Component.translatable(combat.selectedTorpedo().translationKey()).getString()
-                        + " · " + Component.translatable(combat.fireMode().translationKey()).getString();
+                        + "·" + Component.translatable(combat.fireMode().translationKey()).getString();
             } else if (spec.isDepthCharge()) {
                 for (FireMode fm : FireMode.values()) {
                     ring.add(new WheelOption(

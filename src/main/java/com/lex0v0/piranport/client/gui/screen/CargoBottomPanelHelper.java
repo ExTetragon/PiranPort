@@ -2,18 +2,16 @@ package com.lex0v0.piranport.client.gui.screen;
 
 import static com.lex0v0.piranport.client.gui.screen.ManufacturingGuiStyle.outline;
 
+import com.lex0v0.piranport.client.gui.theme.NavalGuiTheme;
 import com.lex0v0.piranport.content.menu.CargoBridgeHost;
 import com.lex0v0.piranport.content.menu.ShipCargoMenuBridge;
 import java.util.List;
 import java.util.function.BiConsumer;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.sounds.SoundEvents;
 
 // 开发工厂、船坞、弹药生产线共享的底部「物品栏｜舰仓」渲染与 5px 滚动条拖拽控制辅助类。
 final class CargoBottomPanelHelper {
@@ -251,8 +249,7 @@ final class CargoBottomPanelHelper {
     }
 
     private static String shorten(Font font, String value, int maxW) {
-        if (font.width(value) <= maxW) return value;
-        return font.plainSubstrByWidth(value, Math.max(0, maxW - font.width("…"))) + "…";
+        return NavalGuiTheme.shorten(font, value, maxW);
     }
 
     private static Component tr(String key, Object... args) {
@@ -260,9 +257,6 @@ final class CargoBottomPanelHelper {
     }
 
     private static void playClickSound() {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc != null) {
-            mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
-        }
+        UiFrame.playClick();
     }
 }

@@ -67,11 +67,37 @@ public final class DynamicIdentityItemModel extends BakedModelWrapper<BakedModel
     private static final float Z_EXPAND_T4_ACCENT = 0.0075F;
     private static final float Z_EXPAND_BADGE = 0.009F;
 
-    // S1 装备 GUI 零贴图偏移柔影参数（64×64 格向右/下偏移 1px = 32×32 的 +0.5 格，冷暗蓝 #101624 @ 36% 不透明度，裁切于有效底板 [2/64, 62/64] 内）。
+    // 严格白名单槽位底板作用域：仅在容器 Slot、快捷栏、JEI 与显式包裹的自绘槽位渲染期间开启星级底板与 S1 柔影；光标抓取浮空件、创造栏标签页与指南图标自动回退裸图。
+    private static final ThreadLocal<int[]> SLOT_BACKDROP_DEPTH = ThreadLocal.withInitial(() -> new int[1]);
+    private static final SlotBackdropScope SLOT_BACKDROP_SCOPE = DynamicIdentityItemModel::exitSlotBackdrop;
+
+    @FunctionalInterface
+    public interface SlotBackdropScope extends AutoCloseable {
+        @Override
+        void close();
+    }
+
+    public static SlotBackdropScope withSlotBackdrop() {
+        SLOT_BACKDROP_DEPTH.get()[0]++;
+        return SLOT_BACKDROP_SCOPE;
+    }
+
+    public static boolean isSlotBackdropEnabled() {
+        return SLOT_BACKDROP_DEPTH.get()[0] > 0;
+    }
+
+    private static void exitSlotBackdrop() {
+        int[] depth = SLOT_BACKDROP_DEPTH.get();
+        if (depth[0] > 0) {
+            depth[0]--;
+        }
+    }
+
+    // S1 装备 GUI 零贴图偏移柔影参数（64×64 格向右/下偏移 1px = 32×32 的 +0.5 格，冷暗蓝 #101624 @ 36% 不透明度，裁切于满铺底板 [0, 1] 内）。
     static final float EQUIPMENT_SHADOW_SHIFT_X = 1.0F / 64.0F;
     static final float EQUIPMENT_SHADOW_SHIFT_Y = -1.0F / 64.0F;
-    static final float SLOT_PLATE_MIN = 2.0F / 64.0F;
-    static final float SLOT_PLATE_MAX = 62.0F / 64.0F;
+    static final float SLOT_PLATE_MIN = 0.0F;
+    static final float SLOT_PLATE_MAX = 1.0F;
     static final int EQUIPMENT_SHADOW_ABGR = FastColor.ABGR32.color(0x5C, 0x24, 0x16, 0x10);
 
     // 专用稀有度外框染色索引（避开原版 item/generated layer0 默认 tintIndex=0，防止异常回退裸头像时把边框色染到立绘上）。
@@ -552,11 +578,12 @@ public final class DynamicIdentityItemModel extends BakedModelWrapper<BakedModel
             return side == null ? unculledQuads : sidedQuads.getOrDefault(side, List.of());
         }
 
-        // 必须重写 applyTransform 与 getRenderPasses 防止 BakedModelWrapper 剥壳；仅 GUI 态保留共享稀有度底板（及装备偏移暗影通道），非 GUI 切回纯裸装备或纯八角勋章。
+        // 必须重写 applyTransform 与 getRenderPasses 防止 BakedModelWrapper 剥壳；仅在 GUI 且处于槽位白名单作用域内时保留底板与装备偏移暗影，光标浮空抓取物与非 GUI 切回裸图。
         @Override
         public BakedModel applyTransform(ItemDisplayContext cameraTransformType, PoseStack poseStack, boolean applyLeftHandTransform) {
             this.originalModel.getTransforms().getTransform(cameraTransformType).apply(applyLeftHandTransform, poseStack);
-            return (cameraTransformType != ItemDisplayContext.GUI && nonGuiDelegate != null) ? nonGuiDelegate : this;
+            boolean showBackdrop = cameraTransformType == ItemDisplayContext.GUI && isSlotBackdropEnabled();
+            return (!showBackdrop && nonGuiDelegate != null) ? nonGuiDelegate : this;
         }
 
         @Override

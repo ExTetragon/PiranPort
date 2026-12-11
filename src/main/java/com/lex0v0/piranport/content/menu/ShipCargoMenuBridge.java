@@ -4,6 +4,7 @@ import com.lex0v0.piranport.rigging.PlayerRiggingRules;
 import com.lex0v0.piranport.content.item.rigging.RiggingCoreRules;
 import com.lex0v0.piranport.content.item.rigging.RiggingRegion;
 import com.lex0v0.piranport.content.item.rigging.RiggingSlotRules;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleContainer;
@@ -29,6 +30,11 @@ public final class ShipCargoMenuBridge {
     private int rowOffset;
     private long observedCoreGeneration;
     private int clientCargoCapacity;
+    private BooleanSupplier visiblePredicate = () -> true;
+
+    public void setVisiblePredicate(BooleanSupplier predicate) {
+        this.visiblePredicate = predicate != null ? predicate : () -> true;
+    }
 
     public ShipCargoMenuBridge(Player viewer) {
         this.viewer = viewer;
@@ -215,7 +221,7 @@ public final class ShipCargoMenuBridge {
 
         @Override
         public boolean isActive() {
-            return !cargoViewActive;
+            return visiblePredicate.getAsBoolean() && !cargoViewActive;
         }
 
         @Override
@@ -251,7 +257,7 @@ public final class ShipCargoMenuBridge {
 
         @Override
         public boolean isActive() {
-            if (!cargoViewActive) return false;
+            if (!visiblePredicate.getAsBoolean() || !cargoViewActive) return false;
             int backing = backingSlot();
             return backing >= 0 && backing < cargoCapacity();
         }

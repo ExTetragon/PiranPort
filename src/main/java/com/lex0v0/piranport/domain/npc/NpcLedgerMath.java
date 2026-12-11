@@ -13,6 +13,8 @@ import net.minecraft.resources.ResourceLocation;
 public final class NpcLedgerMath {
     public static final long TICKS_PER_DAY = 24_000L;
     public static final int HARBOR_RADIUS = HarborInfrastructureMath.DEFAULT_RADIUS;
+    public static final int MAX_PURCHASE_BATCH = 10;
+    public static final int HIGH_PRICE_CONFIRM_THRESHOLD = 20;
 
     private NpcLedgerMath() {}
 
@@ -75,6 +77,47 @@ public final class NpcLedgerMath {
         return List.copyOf(selected);
     }
 
+    public static int clampPurchaseBatch(int requestedAmount) {
+        return Math.clamp(requestedAmount, 1, MAX_PURCHASE_BATCH);
+    }
+
+    public static boolean requiresPurchaseConfirm(NpcTradeOffer offer, long totalPrimaryCost) {
+        if (offer == null) return false;
+        if (totalPrimaryCost >= HIGH_PRICE_CONFIRM_THRESHOLD) return true;
+        return offer.limitType() == NpcTradeOffer.LimitType.ONE_TIME
+                && (offer.rewardType() == NpcTradeOffer.RewardType.RIGGING_CORE
+                        || offer.rewardType() == NpcTradeOffer.RewardType.EQUIPMENT);
+    }
+
+    public static int remainingOfferPurchases(
+            NpcTradeOffer offer,
+            Map<ResourceLocation, Integer> lifetimeCounts,
+            Set<String> claimedExclusiveGroups,
+            Map<ResourceLocation, Integer> dailyCounts,
+            Map<ResourceLocation, Integer> weeklyCounts,
+            int totalCommissionsCompleted) {
+        if (offer == null) return 0;
+        if (totalCommissionsCompleted < offer.minCommissionsCompleted()) return 0;
+        if (offer.exclusiveGroup() != null
+                && claimedExclusiveGroups != null
+                && claimedExclusiveGroups.contains(offer.exclusiveGroup())) {
+            return 0;
+        }
+        int remaining = switch (offer.limitType()) {
+            case NONE -> Integer.MAX_VALUE;
+            case ONE_TIME -> remainingInMap(offer, lifetimeCounts);
+            case PER_DAILY -> remainingInMap(offer, dailyCounts);
+            case PER_WEEKLY -> remainingInMap(offer, weeklyCounts);
+        };
+        return offer.exclusiveGroup() != null ? Math.min(1, remaining) : remaining;
+    }
+
+    private static int remainingInMap(NpcTradeOffer offer, Map<ResourceLocation, Integer> counts) {
+        int cap = Math.max(1, offer.limitCount());
+        int used = counts == null ? 0 : Math.max(0, counts.getOrDefault(offer.id(), 0));
+        return Math.max(0, cap - used);
+    }
+
     public static boolean canPurchaseOffer(
             NpcTradeOffer offer,
             Map<ResourceLocation, Integer> lifetimeCounts,
@@ -82,31 +125,8 @@ public final class NpcLedgerMath {
             Map<ResourceLocation, Integer> dailyCounts,
             Map<ResourceLocation, Integer> weeklyCounts,
             int totalCommissionsCompleted) {
-        if (offer == null) return false;
-        if (totalCommissionsCompleted < offer.minCommissionsCompleted()) return false;
-        if (offer.exclusiveGroup() != null
-                && claimedExclusiveGroups != null
-                && claimedExclusiveGroups.contains(offer.exclusiveGroup())) {
-            return false;
-        }
-        return switch (offer.limitType()) {
-            case NONE -> true;
-            case ONE_TIME -> {
-                int cap = Math.max(1, offer.limitCount());
-                int used = lifetimeCounts == null ? 0 : lifetimeCounts.getOrDefault(offer.id(), 0);
-                yield used < cap;
-            }
-            case PER_DAILY -> {
-                int cap = Math.max(1, offer.limitCount());
-                int used = dailyCounts == null ? 0 : dailyCounts.getOrDefault(offer.id(), 0);
-                yield used < cap;
-            }
-            case PER_WEEKLY -> {
-                int cap = Math.max(1, offer.limitCount());
-                int used = weeklyCounts == null ? 0 : weeklyCounts.getOrDefault(offer.id(), 0);
-                yield used < cap;
-            }
-        };
+        return remainingOfferPurchases(
+                offer, lifetimeCounts, claimedExclusiveGroups, dailyCounts, weeklyCounts, totalCommissionsCompleted) > 0;
     }
 
     private static long mixHash(long worldSeed, UUID playerUuid, int cycleKind, long cycleIndex, int slot) {

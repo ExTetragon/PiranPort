@@ -4,6 +4,7 @@ import com.lex0v0.piranport.Config;
 import com.lex0v0.piranport.content.block.AbstractPortNpcAnchorBlock;
 import com.lex0v0.piranport.content.entity.npc.AbstractPortNpcEntity;
 import com.lex0v0.piranport.content.harbor.HarborFacilityOpener;
+import com.lex0v0.piranport.content.harbor.HarborLogisticsEngine;
 import com.lex0v0.piranport.content.harbor.HarborRegistrySavedData;
 import com.lex0v0.piranport.domain.npc.HarborFacilityType;
 import java.util.UUID;
@@ -11,6 +12,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -29,8 +31,10 @@ import org.jetbrains.annotations.Nullable;
 // 通用港区独立 NPC 锚点方块实体基类：统一不落盘驻员托管、参数化状态提示（杜绝串名）、防重叠站位与零强载开窗。
 public abstract class AbstractPortNpcAnchorBlockEntity extends BlockEntity {
     private static final double MAX_LEASH_DISTANCE_SQR = 36.0D;
+    private static final String TAG_NPC_VISIBLE = "NpcVisible";
 
     protected @Nullable UUID managedNpcUuid;
+    private boolean npcVisible = true;
     private long respawnReadyGameTime;
     private int tickCounter;
 
@@ -46,8 +50,52 @@ public abstract class AbstractPortNpcAnchorBlockEntity extends BlockEntity {
 
     protected abstract Class<? extends AbstractPortNpcEntity> npcEntityClass();
 
-    // 是否应当存在驻员实体（提督府未任命秘书舰时返回 false，保持空岗不派生）。
+    public final boolean isNpcVisible() {
+        return npcVisible;
+    }
+
+    protected final void resetNpcVisible() {
+        this.npcVisible = true;
+    }
+
+    // 是否应当存在驻员实体（关闭显示开关或提督府未任命秘书舰时返回 false，保持空岗不派生）。
     public boolean shouldSpawnNpc() {
+        return npcVisible;
+    }
+
+    public boolean setNpcVisible(ServerLevel sl, boolean visible, @Nullable ServerPlayer caller) {
+        if (caller != null && sl.dimension() == Level.OVERWORLD) {
+            BlockPos harborAdm = facilityType() == HarborFacilityType.ADMIRALTY
+                    ? worldPosition
+                    : HarborRegistrySavedData.findCoveringAdmiralty(sl, worldPosition);
+            if (harborAdm != null) {
+                var recOpt = HarborRegistrySavedData.findRecord(sl, harborAdm);
+                if (recOpt.isPresent() && !HarborLogisticsEngine.canOperateHarbor(recOpt.get(), caller)) {
+                    caller.displayClientMessage(Component.translatable("message.piranport.admiralty.owner_only"), true);
+                    return false;
+                }
+            }
+        }
+        int cdSec = remainingCooldownSeconds(sl);
+        if (cdSec > 0) {
+            if (caller != null) {
+                caller.displayClientMessage(
+                        Component.translatable("message.piranport.harbor_anchor.cooldown", npcDisplayTitle(), cdSec), true);
+            }
+            return false;
+        }
+        if (this.npcVisible != visible) {
+            this.npcVisible = visible;
+            setChanged();
+        }
+        if (!visible) {
+            despawnManagedNpc();
+            return true;
+        }
+        if (shouldSpawnNpc() && getManagedNpc() == null && !spawnManagedNpc(sl) && caller != null) {
+            caller.displayClientMessage(
+                    Component.translatable("message.piranport.harbor_anchor.blocked", npcDisplayTitle()), true);
+        }
         return true;
     }
 
@@ -109,7 +157,10 @@ public abstract class AbstractPortNpcAnchorBlockEntity extends BlockEntity {
     public boolean trySummonOrRecall(ServerLevel sl, @Nullable ServerPlayer caller) {
         if (!shouldSpawnNpc()) {
             if (caller != null) {
-                caller.displayClientMessage(Component.translatable("message.piranport.admiralty.no_secretary"), true);
+                Component msg = !npcVisible
+                        ? Component.translatable("message.piranport.harbor_anchor.hidden", npcDisplayTitle())
+                        : Component.translatable("message.piranport.admiralty.no_secretary");
+                caller.displayClientMessage(msg, true);
             }
             return false;
         }
@@ -266,6 +317,9 @@ public abstract class AbstractPortNpcAnchorBlockEntity extends BlockEntity {
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
+        if (!npcVisible) {
+            tag.putBoolean(TAG_NPC_VISIBLE, false);
+        }
         if (respawnReadyGameTime > 0L) {
             tag.putLong("RespawnReadyGameTime", respawnReadyGameTime);
         }
@@ -274,6 +328,7 @@ public abstract class AbstractPortNpcAnchorBlockEntity extends BlockEntity {
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
+        npcVisible = !tag.contains(TAG_NPC_VISIBLE, Tag.TAG_ANY_NUMERIC) || tag.getBoolean(TAG_NPC_VISIBLE);
         respawnReadyGameTime = tag.getLong("RespawnReadyGameTime");
     }
 }

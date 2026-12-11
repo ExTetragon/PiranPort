@@ -10,6 +10,7 @@ import com.lex0v0.piranport.client.ClientConfig;
 import com.lex0v0.piranport.client.ClientRiggingCache;
 import com.lex0v0.piranport.client.event.ClientRiggingEvents;
 import com.lex0v0.piranport.client.event.ModClientEvents;
+import com.lex0v0.piranport.client.render.item.DynamicIdentityItemModel;
 import com.lex0v0.piranport.domain.combat.BallisticFcsSolver;
 import com.lex0v0.piranport.domain.combat.FireMode;
 import com.lex0v0.piranport.domain.combat.LockSensorProfile;
@@ -140,7 +141,9 @@ public final class RiggingHudOverlay {
             g.pose().scale(1.0F / scale, (scale + 1.0F) / 2.0F, 1.0F);
             g.pose().translate(-(x + 8.0F), -(y + 12.0F), 0.0F);
         }
-        g.renderItem(player, stack, x, y, seed);
+        try (var ignored = DynamicIdentityItemModel.withSlotBackdrop()) {
+            g.renderItem(player, stack, x, y, seed);
+        }
         if (pop > 0.0F) {
             g.pose().popPose();
         }
@@ -497,7 +500,9 @@ public final class RiggingHudOverlay {
             if (!iconStack.isEmpty()) {
                 int iconX = sx + (slotW - 16) / 2;
                 int iconY = slotTop + 2;
-                g.renderItem(iconStack, iconX, iconY);
+                try (var ignored = DynamicIdentityItemModel.withSlotBackdrop()) {
+                    g.renderItem(iconStack, iconX, iconY);
+                }
                 if (noAmmo) {
                     g.fill(sx + 1, slotTop + 1, sx + slotW - 1, barY, 0x70000000);
                 }

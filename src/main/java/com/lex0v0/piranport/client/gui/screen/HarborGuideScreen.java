@@ -50,9 +50,11 @@ public final class HarborGuideScreen extends Screen {
     private String searchQuery = "";
     private int scrollOffset;
     private int maxScroll;
-    private boolean draggingScrollbar;
+    private final UiFrame.ThinScrollbarDrag scrollRail = new UiFrame.ThinScrollbarDrag();
 
     private float screenScale = 1.0F;
+    private int rawScreenWidth;
+    private int rawScreenHeight;
     private int scaledWidth;
     private int scaledHeight;
     private int leftPos;
@@ -100,6 +102,8 @@ public final class HarborGuideScreen extends Screen {
 
     @Override
     protected void init() {
+        rawScreenWidth = width;
+        rawScreenHeight = height;
         screenScale = Math.max(0.25F, Math.min(1.0F,
                 Math.min((width - 12) / (float) TERM_W, (height - 12) / (float) TERM_H)));
         scaledWidth = (int) (width / screenScale);
@@ -157,15 +161,20 @@ public final class HarborGuideScreen extends Screen {
             if (screenScale < 1.0F) {
                 g.pose().scale(screenScale, screenScale, 1.0F);
             }
-            g.fillGradient(0, 0, scaledWidth, scaledHeight, 0x90060F1A, 0xAC03080F);
+            renderTransparentBackground(g);
 
             ui.begin(g, font, NavalWindowStyle.HARBOR_NAVY, smx, smy);
             NavalGuiTheme.drawWindow(g, NavalWindowStyle.HARBOR_NAVY, leftPos, topPos, TERM_W, TERM_H);
             int titleEnd = NavalGuiTheme.drawTitleBand(g, font, NavalWindowStyle.HARBOR_NAVY,
                     leftPos, topPos, TERM_W, Component.translatable("gui.piranport.guide.title"));
-            g.drawString(font, Component.translatable("gui.piranport.guide.subtitle"),
-                    Math.min(leftPos + TERM_W - 120, leftPos + titleEnd + 8), topPos + 6,
-                    NavalGuiTheme.TEXT_MUTED, false);
+            int subX = Math.min(leftPos + TERM_W - 120, leftPos + titleEnd + 8);
+            int subMaxW = Math.max(24, leftPos + TERM_W - 8 - subX);
+            Component subComp = Component.translatable("gui.piranport.guide.subtitle");
+            String subTxt = NavalGuiTheme.shorten(font, subComp.getString(), subMaxW);
+            g.drawString(font, subTxt, subX, topPos + 6, NavalGuiTheme.TEXT_MUTED, false);
+            if (!subTxt.equals(subComp.getString())) {
+                ui.tooltip(subX, topPos + 4, subMaxW, 12, () -> List.of(subComp));
+            }
 
             int paneY = topPos + 24;
             int leftX = leftPos + 6;
@@ -174,14 +183,15 @@ public final class HarborGuideScreen extends Screen {
             renderRightContent(ui, g, rightX, paneY, smx, smy);
 
             super.render(g, smx, smy, partialTick);
-            renderDeferredTooltips(ui, g, smx, smy);
         } finally {
             g.pose().popPose();
         }
+        renderDeferredTooltips(ui, g, smx, smy, mouseX, mouseY);
     }
 
     private void renderLeftNav(UiFrame ui, GuiGraphics g, int leftX, int paneY, int smx, int smy) {
-        NavalGuiTheme.drawPanel(g, NavalWindowStyle.HARBOR_NAVY, leftX, paneY, LEFT_W, PANE_H);
+        // 左侧导航直接落于海军底板，由单道竖向分隔线与右侧阅读凹框区分层级。
+        g.fill(leftPos + 146, paneY + 1, leftPos + 147, paneY + PANE_H - 1, NavalGuiTheme.DIVIDER);
 
         // 搜索框右侧清除按钮
         boolean hasQuery = !searchQuery.isEmpty();
@@ -212,11 +222,11 @@ public final class HarborGuideScreen extends Screen {
                     ? "(" + matches + ")"
                     : adv.total > 0 ? (adv.done >= adv.total ? "★" : adv.done + "/" + adv.total) : "";
             int badgeCol = hasQuery && matches > 0
-                    ? 0xFFE6C25A
-                    : (adv.total > 0 && adv.done >= adv.total ? 0xFFE6C25A : NavalGuiTheme.ACCENT_CYAN);
+                    ? NavalGuiTheme.GOLD
+                    : (adv.total > 0 && adv.done >= adv.total ? NavalGuiTheme.GOLD : NavalGuiTheme.ACCENT_CYAN);
             int badgeW = badgeText.isEmpty() ? 0 : font.width(badgeText) + 4;
             int textMaxW = Math.max(24, rw - 26 - badgeW);
-            String navLabel = font.plainSubstrByWidth(
+            String navLabel = NavalGuiTheme.shorten(font,
                     Component.translatable(chapter.id().navTitleKey()).getString(), textMaxW);
             g.drawString(font, navLabel, rx + 21, ry + 8,
                     available ? (selected ? NavalGuiTheme.TEXT_MAIN : NavalGuiTheme.TEXT_MUTED) : 0xFF5D7283, false);
@@ -235,14 +245,21 @@ public final class HarborGuideScreen extends Screen {
                 ? Component.translatable("gui.piranport.guide.footer.key_unbound")
                 : Component.translatable("gui.piranport.guide.footer.key_bound",
                         ModClientEvents.OPEN_GUIDE_KEY.getTranslatedKeyMessage());
-        g.drawString(font, font.plainSubstrByWidth(keyLine.getString(), LEFT_W - 12),
-                leftX + 6, footY, NavalGuiTheme.TEXT_MUTED, false);
+        String shortKey = NavalGuiTheme.shorten(font, keyLine.getString(), LEFT_W - 12);
+        g.drawString(font, shortKey, leftX + 6, footY, NavalGuiTheme.TEXT_MUTED, false);
+        if (!shortKey.equals(keyLine.getString())) {
+            ui.tooltip(leftX + 6, footY, LEFT_W - 12, 9, () -> List.of(keyLine));
+        }
 
         Component jeiLine = Component.translatable(isJeiAvailable()
                 ? "gui.piranport.guide.footer.jei_ready"
                 : "gui.piranport.guide.footer.jei_missing");
-        g.drawString(font, font.plainSubstrByWidth(jeiLine.getString(), LEFT_W - 12),
-                leftX + 6, footY + 11, isJeiAvailable() ? 0xFF4EE896 : 0xFF6B8194, false);
+        String shortJei = NavalGuiTheme.shorten(font, jeiLine.getString(), LEFT_W - 12);
+        g.drawString(font, shortJei, leftX + 6, footY + 11,
+                isJeiAvailable() ? NavalGuiTheme.GREEN : NavalGuiTheme.TEXT_DIM, false);
+        if (!shortJei.equals(jeiLine.getString())) {
+            ui.tooltip(leftX + 6, footY + 11, LEFT_W - 12, 9, () -> List.of(jeiLine));
+        }
     }
 
     private void renderRightContent(UiFrame ui, GuiGraphics g, int rightX, int paneY, int smx, int smy) {
@@ -269,7 +286,11 @@ public final class HarborGuideScreen extends Screen {
         int clipMouseX = mouseInView ? smx : -9999;
         int clipMouseY = mouseInView ? smy : -9999;
 
-        g.enableScissor(vx, vy, vx + vw, vy + vh);
+        int sx1 = Mth.floor(vx * screenScale);
+        int sy1 = Mth.floor(vy * screenScale);
+        int sx2 = Mth.ceil((vx + vw) * screenScale);
+        int sy2 = Mth.ceil((vy + vh) * screenScale);
+        g.enableScissor(sx1, sy1, sx2, sy2);
         try {
             int cy = vy - scrollOffset;
             cy += renderChapterHeader(g, chapter, visibleSections.size(), vx, cy, vw);
@@ -292,16 +313,10 @@ public final class HarborGuideScreen extends Screen {
             g.disableScissor();
         }
 
-        // 右侧垂直滚动条
+        // 右侧 4px 细轨滚动条（支持精确抓握拖拽与悬浮提亮）
         int sbX = vx + vw + 4;
-        g.fill(sbX, vy, sbX + 5, vy + vh, 0xFF0B1826);
-        NavalGuiTheme.drawOutline(g, sbX, vy, 5, vh, 0xFF234863);
-        if (maxScroll > 0) {
-            int thumbH = Math.max(18, Math.round(vh * (vh / (float) totalH)));
-            int track = Math.max(1, vh - thumbH);
-            int thumbY = vy + Math.round((scrollOffset / (float) maxScroll) * track);
-            g.fill(sbX + 1, thumbY, sbX + 4, thumbY + thumbH, NavalGuiTheme.ACCENT_CYAN);
-        }
+        scrollRail.sync(sbX, vy, vh, vh, Math.max(vh, totalH));
+        scrollRail.render(g, smx, smy, scrollOffset);
 
         // 底部导航条
         int footY = vy + vh + 4;
@@ -341,32 +356,48 @@ public final class HarborGuideScreen extends Screen {
         AdvancementStats adv = readChapterProgress(chapter);
         int headerH = 24;
         if (g != null) {
-            g.fill(x, y, x + width, y + headerH, 0xAA0E2538);
-            NavalGuiTheme.drawOutline(g, x, y, width, headerH, 0xFF285B80);
+            g.fill(x, y, x + width, y + headerH, NavalGuiTheme.BAND_TINT);
+            g.fill(x, y, x + 2, y + headerH, NavalGuiTheme.ACCENT_CYAN);
             String title = Component.translatable(chapter.id().titleKey()).getString();
-            g.drawString(font, font.plainSubstrByWidth(title, width - 90), x + 6, y + 4, NavalGuiTheme.TEXT_MAIN, false);
-
             String rightStat = !searchQuery.isEmpty()
                     ? Component.translatable("gui.piranport.guide.search_hits", matchedSectionCount).getString()
                     : Component.translatable("gui.piranport.guide.chapter_progress", adv.done, adv.total).getString();
-            g.drawString(font, rightStat, x + width - font.width(rightStat) - 6, y + 4,
-                    !searchQuery.isEmpty() ? 0xFFE6C25A : NavalGuiTheme.ACCENT_CYAN, false);
+            int rightW = font.width(rightStat);
+            g.drawString(font, NavalGuiTheme.shorten(font, title, Math.max(32, width - rightW - 16)),
+                    x + 6, y + 4, NavalGuiTheme.TEXT_MAIN, false);
+            g.drawString(font, rightStat, x + width - rightW - 6, y + 4,
+                    !searchQuery.isEmpty() ? NavalGuiTheme.GOLD : NavalGuiTheme.ACCENT_CYAN, false);
 
             float ratio = adv.total > 0 ? adv.done / (float) adv.total : 1.0F;
-            UiFrame.drawProgressBar(g, x + 6, y + 16, width - 12, 3, ratio, 0xFF102436,
-                    adv.done >= adv.total ? 0xFFE6C25A : NavalGuiTheme.ACCENT_CYAN);
+            if (adv.done >= adv.total) {
+                UiFrame.drawProgressBar(g, x + 6, y + 16, width - 12, 3, ratio, 0xFF0A1D2D, NavalGuiTheme.GOLD);
+            } else {
+                ManufacturingGuiStyle.drawGradientProgressBar(g, x + 6, y + 16, width - 12, 3, ratio);
+            }
+            g.fill(x, y + headerH, x + width, y + headerH + 1, NavalGuiTheme.SUB_DIVIDER);
         }
         return headerH + 6;
     }
 
-    private void renderDeferredTooltips(UiFrame ui, GuiGraphics g, int smx, int smy) {
-        for (GuideBlockRenderer.ItemHit hit : contentHits.itemHits) {
-            if (smx >= hit.x() && smx < hit.x() + hit.w() && smy >= hit.y() && smy < hit.y() + hit.h()) {
-                GuideBlockRenderer.renderItemHoverTooltip(g, font, hit.stack(), smx, smy, isJeiAvailable());
-                return;
-            }
+    private void renderDeferredTooltips(UiFrame ui, GuiGraphics g, int smx, int smy, int screenX, int screenY) {
+        int savedW = this.width;
+        int savedH = this.height;
+        if (screenScale < 1.0F && rawScreenWidth > 0 && rawScreenHeight > 0) {
+            this.width = rawScreenWidth;
+            this.height = rawScreenHeight;
         }
-        ui.renderTooltips(g, font, smx, smy, smx, smy);
+        try {
+            for (GuideBlockRenderer.ItemHit hit : contentHits.itemHits) {
+                if (smx >= hit.x() && smx < hit.x() + hit.w() && smy >= hit.y() && smy < hit.y() + hit.h()) {
+                    GuideBlockRenderer.renderItemHoverTooltip(g, font, hit.stack(), screenX, screenY, isJeiAvailable());
+                    return;
+                }
+            }
+            ui.renderTooltips(g, font, smx, smy, screenX, screenY);
+        } finally {
+            this.width = savedW;
+            this.height = savedH;
+        }
     }
 
     private List<GuideChapterSpecs.Section> collectVisibleSections(GuideChapterSpecs.Chapter chapter, String query) {
@@ -442,16 +473,9 @@ public final class HarborGuideScreen extends Screen {
         double smx = mouseX / screenScale;
         double smy = mouseY / screenScale;
 
-        int rightX = leftPos + 150;
-        int paneY = topPos + 24;
-        int vx = rightX + 6;
-        int vy = paneY + 6;
-        int vw = RIGHT_W - 18;
-        int vh = PANE_H - 32;
-        int sbX = vx + vw + 4;
-        if (button == 0 && maxScroll > 0 && smx >= sbX - 1 && smx <= sbX + 6 && smy >= vy && smy <= vy + vh) {
-            draggingScrollbar = true;
-            updateScrollFromScrollbar(smy, vy, vh);
+        int nextScroll = scrollRail.mouseClicked(smx, smy, button, scrollOffset);
+        if (nextScroll >= 0) {
+            scrollOffset = nextScroll;
             return true;
         }
 
@@ -467,10 +491,9 @@ public final class HarborGuideScreen extends Screen {
     @Override
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
         double smy = mouseY / screenScale;
-        if (draggingScrollbar && maxScroll > 0) {
-            int vy = topPos + 30;
-            int vh = PANE_H - 32;
-            updateScrollFromScrollbar(smy, vy, vh);
+        int nextScroll = scrollRail.mouseDragged(smy, button);
+        if (nextScroll >= 0) {
+            scrollOffset = nextScroll;
             return true;
         }
         return super.mouseDragged(mouseX / screenScale, smy, button, dragX / screenScale, dragY / screenScale);
@@ -478,7 +501,9 @@ public final class HarborGuideScreen extends Screen {
 
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        draggingScrollbar = false;
+        if (scrollRail.mouseReleased(button)) {
+            return true;
+        }
         return super.mouseReleased(mouseX / screenScale, mouseY / screenScale, button);
     }
 
@@ -515,11 +540,6 @@ public final class HarborGuideScreen extends Screen {
             return searchBox.charTyped(codePoint, modifiers);
         }
         return super.charTyped(codePoint, modifiers);
-    }
-
-    private void updateScrollFromScrollbar(double smy, int vy, int vh) {
-        float ratio = Mth.clamp((float) ((smy - vy) / (double) Math.max(1, vh)), 0.0F, 1.0F);
-        scrollOffset = Math.round(ratio * maxScroll);
     }
 
     private record AdvancementStats(int done, int total) {}

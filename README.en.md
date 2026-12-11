@@ -6,11 +6,11 @@
 
 **PiranPort** — a comprehensive **Warship Girls R**-themed mod for **Minecraft 1.21.1 (NeoForge)**: play as a shipgirl, gather resources, cook official canteen dishes, build riggings and naval weapons, automate home-port expeditions and wireless refining, and battle Abyssal fleets across the Overworld, Sea Campaigns, and the Abyssal Will dimension.
 
-> **Status: in active development, version 0.6.1 (Requisition Ticket vs. Outfitting Blueprint economy split, Engineering Bureau directional-requisition removal, reworked *Combat Spoils* tech node, and unified physical reward chests for Sea Campaigns & Decisive Battles with additive participant bonus scaling; full bilingual copy audit & tightening [2,064 keys], two-tab creative inventory split, active-tab-first ship cargo consumption in harbor GUIs, clean Admiralty deregistration, rotating Expedition Desk wheel animation; plus all 24 ship core portraits, `72`-item WGR-aligned durable equipment roster, and GUI-only `64×64 D1` rarity backdrops).**
+> **Status: in active development, version 0.6.2 (modular 6-texture arbitrary-size naval backdrop, single-key harbor NPC hide/summon toggle, full flat-hierarchy redesign of all 6 harbor facility GUIs [Engineering Bureau dandelion tech tree, Expedition Desk direct refuel/routing, Admiralty/Canteen/Shop 1C showcase with `1..10` batch buy/Academy Victory chalkboard], and cross-screen unification across all 15 GUIs & Tactical Wheel; bundled with slot-whitelisted GUI-only `64×64 D1` rarity backdrops).**
 
 ---
 
-## Implemented Systems (as of `0.6.1`)
+## Implemented Systems (as of `0.6.2`)
 
 ### Combat
 - **Riggings & Transformation**: `24` built-in ship rigging cores (`21` Shipyard-buildable + `3` merit-exclusive `T4` ships Missouri, Lion, and Taihou), transformation controls, proficiency progression, core storage, per-core isolated dive and truncated-health runtime states, and initial character models.
@@ -46,8 +46,9 @@
 | `0.5.5` | Full Abyssal campaign & Three-Boss Decisive: 12 stations (3 modes / 7 affixes / 30s Pursuit / weather & 3-line reports), shared 3-way avoidance & 14 fleet templates, `1:1:1` Pachina / Shinano / Erika Decisive rotation with breakable P3 mechanics & linked `6★/T4` drops | Completed |
 | `0.5.6` | Ecosystem closure & 1.0 warmup: JEI 6-workshop & 48-dish tooltips, 14 WGR SFX v2 clips, ClientConfig HUD/first-person pose offsets, 3-class splits, native `lexington_cv2` body replacement & YSM soft compat, `CL11` fuel barrel fix & zero-error `art_lint` | Completed |
 | `0.5.7` | Harbor Guide & onboarding: zero-dependency `420×252` dual-pane naval manual (`6` unlocked chapters, live advancement badges, search & `SceneSlot` extension), independent join grant + config toggle, Portal Ruin Ch.5 preset & clue, JEI recipe lookup & header `?` quick-jump buttons | Completed |
-| `0.6.1` | Copy audit, UX polish & economy split: full bilingual copy tightening & unit normalization, pruned tooltips & removed window close buttons, split creative inventory tabs, clean Admiralty deregistration with expedition recall & auto-rebind, animated Expedition Desk wheel, active-tab-first ship cargo consumption in harbor GUIs, top-tab held-item drop guard; separated Requisition Tickets (unlocks + permanent unlimited `2→1` blueprint exchange) from Outfitting Blueprints (Engineering Bureau `[2,3,5]` & Harbor Academy tactics), stripped directional requisition & dismantle blueprint drops, added 3 weekly endurance shop offers & dropped trophy/merit weekly blueprint offers, reworked *Combat Spoils*, retired `PendingReward` in favor of unified physical reward chests with additive online participant scaling & expected-value killer trophy drop bonus on Abyssal supply ships; synced all 24 core portraits, `72` WGR-aligned durable equipment items, and GUI-only `64×64 D1` rarity backdrops | **Completed** |
-| `0.6.2+` | Continued `32×32` bare equipment icon polish, parallel `0.5.3-Art` 3D pipeline & 1.0 release preparation | Planned |
+| `0.6.1` | Copy audit, UX polish & economy split: full bilingual copy tightening & unit normalization, pruned tooltips & removed window close buttons, split creative inventory tabs, clean Admiralty deregistration with expedition recall & auto-rebind, animated Expedition Desk wheel, active-tab-first ship cargo consumption in harbor GUIs, top-tab held-item drop guard; separated Requisition Tickets (unlocks + permanent unlimited `2→1` blueprint exchange) from Outfitting Blueprints (Engineering Bureau `[2,3,5]` & Harbor Academy tactics), stripped directional requisition & dismantle blueprint drops, added 3 weekly endurance shop offers & dropped trophy/merit weekly blueprint offers, reworked *Combat Spoils*, retired `PendingReward` in favor of unified physical reward chests with additive online participant scaling & expected-value killer trophy drop bonus on Abyssal supply ships; synced all 24 core portraits, `72` WGR-aligned durable equipment items, and GUI-only `64×64 D1` rarity backdrops | Completed |
+| `0.6.2` | GUI overhaul & consistency unification: split the naval backdrop into 6 modular 4× textures supporting arbitrary window sizes; merged harbor NPC visibility toggle and summon into a single hide/summon button; redesigned all 6 harbor facility GUIs under the flat ≤3-layer spec (Engineering Bureau `v2.1` dandelion tech tree, Expedition Desk `v1.3` direct refuel & wireless routing, Admiralty `v1.1`, Canteen `v1.0`, Shop `v1.4` 1C showcase with `1..10` batch purchase, Academy `v1.0` Victory chalkboard); consolidated `NavalGuiTheme` palette, 3-tier typography scale (`1.0 / 0.75 / 0.625`), uniform header `?` anchor, warm-amber `3s` in-place confirm, `18×18` mini NPC avatars, `4px` draggable thin scroll rails, unscaled raw-viewport tooltips & unified `UI_CLICK` audio; refactored Ammunition Factory (`renderFakeItem` icons & input UX), modernized Target Beacon, Oil/Port Refineries, Starter Ship Pack, *Harbor Guide* (scaled `enableScissor` fix) & dynamic-scaled Tactical Wheel, alongside slot-whitelisted `64×64 D1` rarity backdrops | **Completed** |
+| `0.6.3+` | Continued `32×32` bare equipment icon polish, parallel `0.5.3-Art` 3D pipeline & 1.0 release preparation | Planned |
 | `1.1` | 3 remaining Abyssal biomes (`M5`), dual-state ruins & lore (`M6`), final world boss (`M7`), Sanctuary PiranPort (`M8`) | Design locked |
 | `1.2+` | Overworld wild ports (`M9`), TLM soft compat (`M10`), more decisive fortresses & legendary gear (`M11`), story archive book (`M12`) | Design locked |
 
@@ -61,7 +62,7 @@
 | Mod ID | `piranport` |
 | Package / Maven Group | `com.lex0v0.piranport` |
 | Organization | lex0v0 |
-| Current artifact | `piranport-0.6.1.jar` |
+| Current artifact | `piranport-0.6.2.jar` |
 | Dependencies | Minecraft `1.21.1` / NeoForge `>=21.1.148` (dev baseline `21.1.259`) / GeckoLib 4 `[4.9.0,5.0)` (external standalone dependency, not jar-in-jar) |
 
 ---

@@ -223,15 +223,28 @@ public final class PlayerNpcLedgerData {
             ResourceLocation offerId,
             com.lex0v0.piranport.domain.npc.NpcTradeOffer.LimitType limitType,
             String exclusiveGroup) {
+        recordPurchase(offerId, limitType, exclusiveGroup, 1);
+    }
+
+    public void recordPurchase(
+            ResourceLocation offerId,
+            com.lex0v0.piranport.domain.npc.NpcTradeOffer.LimitType limitType,
+            String exclusiveGroup,
+            int count) {
+        int safeCount = Math.max(1, count);
         if (exclusiveGroup != null && !exclusiveGroup.isBlank()) {
             claimedExclusiveGroups.add(exclusiveGroup);
         }
         switch (limitType) {
-            case ONE_TIME -> lifetimeCounts.merge(offerId, 1, Integer::sum);
-            case PER_DAILY -> dailyTradeCounts.merge(offerId, 1, Integer::sum);
-            case PER_WEEKLY -> weeklyTradeCounts.merge(offerId, 1, Integer::sum);
+            case ONE_TIME -> lifetimeCounts.merge(offerId, safeCount, PlayerNpcLedgerData::saturatingAdd);
+            case PER_DAILY -> dailyTradeCounts.merge(offerId, safeCount, PlayerNpcLedgerData::saturatingAdd);
+            case PER_WEEKLY -> weeklyTradeCounts.merge(offerId, safeCount, PlayerNpcLedgerData::saturatingAdd);
             case NONE -> {}
         }
+    }
+
+    private static int saturatingAdd(int a, int b) {
+        return (int) Math.min(Integer.MAX_VALUE, (long) a + b);
     }
 
     // 同步日常与周常双周期：严格将日/周限购清空与 cycleIdx 变更绑定，与委托列表为空解耦（彻底堵住空委托数据包无限重置限购漏洞）。

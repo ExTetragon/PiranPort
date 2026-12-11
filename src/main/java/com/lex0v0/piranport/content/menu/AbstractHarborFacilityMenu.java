@@ -43,6 +43,7 @@ public class AbstractHarborFacilityMenu extends AbstractContainerMenu implements
     public static final int PLAYER_SLOTS_END = 36;
     public static final int CARGO_SLOTS_START = PLAYER_SLOTS_END;
     public static final int CARGO_SLOTS_END = CARGO_SLOTS_START + ShipCargoMenuBridge.VIEWPORT_SLOTS;
+    public static final int BUTTON_TOGGLE_NPC_VISIBLE = 120;
 
     protected final HarborFacilityType facilityType;
     protected final BlockPos anchorPos;
@@ -54,6 +55,8 @@ public class AbstractHarborFacilityMenu extends AbstractContainerMenu implements
     private int clientCargoRow;
     private int clientCargoCapacity;
     private long clientCargoGen;
+    private boolean clientNpcVisible = true;
+    private boolean clientLocalAnchorLoaded = false;
     private final ContainerData cargoSyncData = new ContainerData() {
         @Override
         public int get(int index) {
@@ -62,6 +65,11 @@ public class AbstractHarborFacilityMenu extends AbstractContainerMenu implements
                 case 1 -> cargoBridge.rowOffset();
                 case 2 -> cargoBridge.cargoCapacity();
                 case 3 -> (int) (cargoBridge.observedCoreGeneration() & 0xFFFFL);
+                case 4 -> {
+                    AbstractPortNpcAnchorBlockEntity be = resolveLoadedLocalAnchor();
+                    yield be == null || be.isNpcVisible() ? 1 : 0;
+                }
+                case 5 -> resolveLoadedLocalAnchor() != null ? 1 : 0;
                 default -> 0;
             };
         }
@@ -73,6 +81,14 @@ public class AbstractHarborFacilityMenu extends AbstractContainerMenu implements
                 case 1 -> clientCargoRow = value;
                 case 2 -> clientCargoCapacity = value;
                 case 3 -> clientCargoGen = value & 0xFFFFL;
+                case 4 -> {
+                    clientNpcVisible = value != 0;
+                    return;
+                }
+                case 5 -> {
+                    clientLocalAnchorLoaded = value != 0;
+                    return;
+                }
                 default -> { return; }
             }
             cargoBridge.applyClientState(clientCargoView, clientCargoRow, clientCargoCapacity, clientCargoGen);
@@ -80,7 +96,7 @@ public class AbstractHarborFacilityMenu extends AbstractContainerMenu implements
 
         @Override
         public int getCount() {
-            return 4;
+            return 6;
         }
     };
 
@@ -160,7 +176,9 @@ public class AbstractHarborFacilityMenu extends AbstractContainerMenu implements
         this.remoteMode = remoteMode;
         this.viewer = playerInventory.player;
         this.cargoBridge = new ShipCargoMenuBridge(this.viewer);
-        this.cargoBridge.addPlayerAndCargoSlots(this::addSlot, playerInventory, INV_X, INV_Y, HOTBAR_Y);
+        if (hasInventorySlots()) {
+            this.cargoBridge.addPlayerAndCargoSlots(this::addSlot, playerInventory, INV_X, INV_Y, HOTBAR_Y);
+        }
         addDataSlots(this.cargoSyncData);
         if (this.viewer instanceof ServerPlayer sp) {
             this.lastSyncedCargoCounts = PlayerRiggingRules.snapshotCargoItemCounts(sp);
@@ -190,15 +208,30 @@ public class AbstractHarborFacilityMenu extends AbstractContainerMenu implements
     }
 
     public HarborFacilityType facilityType() { return facilityType; }
+    public boolean hasInventorySlots() {
+        return facilityType != HarborFacilityType.ENGINEERING
+                && facilityType != HarborFacilityType.ADMIRALTY
+                && facilityType != HarborFacilityType.CANTEEN
+                && facilityType != HarborFacilityType.SHOP
+                && facilityType != HarborFacilityType.ACADEMY;
+    }
     public BlockPos anchorPos() { return anchorPos; }
     public @Nullable BlockPos admiraltyPos() { return admiraltyPos; }
     public boolean remoteMode() { return remoteMode; }
+    public boolean clientNpcVisible() { return clientNpcVisible; }
+    public boolean clientLocalAnchorLoaded() { return clientLocalAnchorLoaded; }
     public int selectedCanteenIndex() { return selectedCanteenIndex; }
     public @Nullable BlockPos selectedCanteenPos() { return selectedCanteenPos; }
 
     public void setSelectedCanteen(int index, @Nullable BlockPos pos) {
         this.selectedCanteenIndex = Math.clamp(index, 0, HarborInfrastructureMath.MAX_BOUND_CANTEENS - 1);
         this.selectedCanteenPos = pos == null ? null : pos.immutable();
+    }
+
+    private @Nullable AbstractPortNpcAnchorBlockEntity resolveLoadedLocalAnchor() {
+        if (remoteMode) return null;
+        return getLoadedBlockEntity(viewer.level(), anchorPos) instanceof AbstractPortNpcAnchorBlockEntity be
+                && be.facilityType() == facilityType ? be : null;
     }
 
     private static @Nullable net.minecraft.world.level.block.entity.BlockEntity getLoadedBlockEntity(Level level, BlockPos pos) {
@@ -212,7 +245,7 @@ public class AbstractHarborFacilityMenu extends AbstractContainerMenu implements
 
     @Override
     public void broadcastChanges() {
-        boolean cargoReconciled = !viewer.level().isClientSide && cargoBridge.reconcileServerCore();
+        boolean cargoReconciled = hasInventorySlots() && !viewer.level().isClientSide && cargoBridge.reconcileServerCore();
         if (cargoReconciled) {
             resetQuickCraft();
         }
@@ -310,11 +343,25 @@ public class AbstractHarborFacilityMenu extends AbstractContainerMenu implements
         }
         boolean changed;
         if (id == BUTTON_SET_CARGO_VIEW_INVENTORY) {
+            if (!hasInventorySlots()) return false;
             changed = cargoBridge.setCargoViewActive(false);
         } else if (id == BUTTON_SET_CARGO_VIEW_CARGO) {
+            if (!hasInventorySlots()) return false;
             changed = cargoBridge.setCargoViewActive(true);
         } else if (id >= BUTTON_SET_CARGO_ROW_BASE && id <= BUTTON_SET_CARGO_ROW_BASE + 1) {
+            if (!hasInventorySlots()) return false;
             changed = cargoBridge.setRowOffset(id - BUTTON_SET_CARGO_ROW_BASE);
+        } else if (id == BUTTON_TOGGLE_NPC_VISIBLE) {
+            if (!(player instanceof ServerPlayer sp) || !(sp.level() instanceof ServerLevel sl)) {
+                return false;
+            }
+            AbstractPortNpcAnchorBlockEntity be = resolveLoadedLocalAnchor();
+            if (be == null) {
+                return false;
+            }
+            boolean ok = be.setNpcVisible(sl, !be.isNpcVisible(), sp);
+            broadcastChanges();
+            return ok;
         } else {
             return false;
         }
@@ -330,6 +377,9 @@ public class AbstractHarborFacilityMenu extends AbstractContainerMenu implements
 
     @Override
     public void clicked(int index, int button, ClickType type, Player player) {
+        if (!hasInventorySlots()) {
+            return;
+        }
         if (!player.level().isClientSide && cargoBridge.reconcileServerCore()) {
             resetQuickCraft();
             broadcastChanges();
@@ -359,7 +409,7 @@ public class AbstractHarborFacilityMenu extends AbstractContainerMenu implements
 
     @Override
     public ItemStack quickMoveStack(Player player, int index) {
-        if (cargoBridge.cargoViewActive() || index < 0 || index >= PLAYER_SLOTS_END) {
+        if (!hasInventorySlots() || cargoBridge.cargoViewActive() || index < 0 || index >= PLAYER_SLOTS_END) {
             return ItemStack.EMPTY;
         }
         Slot slot = slots.get(index);

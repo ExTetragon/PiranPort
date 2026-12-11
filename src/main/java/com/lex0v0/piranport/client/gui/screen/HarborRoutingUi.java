@@ -5,32 +5,72 @@ import com.lex0v0.piranport.content.harbor.HarborLogisticsSavedData.NodeKind;
 import com.lex0v0.piranport.domain.expedition.RouteCategory;
 import com.lex0v0.piranport.network.payload.ExpeditionDeskSyncPayload.NodeSummary;
 import com.lex0v0.piranport.network.payload.HarborOverlaySyncPayload;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BiConsumer;
 import java.util.function.ToIntFunction;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.Nullable;
 
-// 港区无线物流路由共享 UI 辅助：收口节点标签格式化、在线/离线/越界后缀、兼容节点循环与大类路由行绘制。
+// 港区无线物流路由共享 UI 辅助：收口节点标签、离线/越界状态条、坐标与测距 Tooltip 及大类路由行绘制。
 public final class HarborRoutingUi {
     private HarborRoutingUi() {}
 
+    public static @Nullable NodeSummary findNode(int nodeId, @Nullable List<NodeSummary> nodes) {
+        if (nodeId <= 0 || nodes == null) return null;
+        for (NodeSummary n : nodes) {
+            if (n.nodeId() == nodeId) return n;
+        }
+        return null;
+    }
+
     public static Component formatNodeLabel(int nodeId, @Nullable List<NodeSummary> nodes, String emptyKey) {
         if (nodeId <= 0) return Component.translatable(emptyKey);
-        if (nodes != null) {
-            for (NodeSummary n : nodes) {
-                if (n.nodeId() == nodeId) {
-                    String suffix = n.status() == HarborOverlaySyncPayload.STATUS_OFFLINE
-                            ? " " + Component.translatable("gui.piranport.expedition_desk.route_offline").getString()
-                            : (n.status() == HarborOverlaySyncPayload.STATUS_OOR
-                            ? " " + Component.translatable("gui.piranport.expedition_desk.route_oor").getString() : "");
-                    return Component.literal("#" + n.nodeId() + " " + n.label() + suffix);
-                }
-            }
+        NodeSummary n = findNode(nodeId, nodes);
+        if (n != null) {
+            String suffix = n.status() == HarborOverlaySyncPayload.STATUS_OFFLINE
+                    ? " " + Component.translatable("gui.piranport.expedition_desk.route_offline").getString()
+                    : (n.status() == HarborOverlaySyncPayload.STATUS_OOR
+                    ? " " + Component.translatable("gui.piranport.expedition_desk.route_oor").getString() : "");
+            return Component.literal("#" + n.nodeId() + " " + n.label() + suffix);
         }
         return Component.literal("#" + nodeId);
+    }
+
+    public static void drawNodeStatusStripe(
+            GuiGraphics g, int btnX, int btnY, int btnH, int nodeId, @Nullable List<NodeSummary> nodes) {
+        NodeSummary n = findNode(nodeId, nodes);
+        if (n == null) return;
+        int col = n.status() == HarborOverlaySyncPayload.STATUS_OOR ? NavalGuiTheme.RED
+                : (n.status() == HarborOverlaySyncPayload.STATUS_OFFLINE ? NavalGuiTheme.AMBER : 0);
+        if (col != 0 && btnH > 4) {
+            g.fill(btnX + 1, btnY + 2, btnX + 3, btnY + btnH - 2, col);
+        }
+    }
+
+    public static List<Component> buildNodeTooltip(
+            int nodeId, @Nullable List<NodeSummary> nodes, @Nullable BlockPos origin, Component fullLabel) {
+        List<Component> lines = new ArrayList<>(2);
+        NodeSummary n = findNode(nodeId, nodes);
+        ChatFormatting titleColor = n == null ? ChatFormatting.WHITE
+                : n.status() == HarborOverlaySyncPayload.STATUS_OOR ? ChatFormatting.RED
+                : n.status() == HarborOverlaySyncPayload.STATUS_OFFLINE ? ChatFormatting.GOLD
+                : ChatFormatting.AQUA;
+        lines.add(fullLabel.copy().withStyle(titleColor));
+        if (n != null && n.pos() != null) {
+            BlockPos p = n.pos();
+            String coords = p.getX() + "," + p.getY() + "," + p.getZ();
+            if (origin != null) {
+                int dist = (int) Math.round(Math.sqrt(origin.distSqr(p)));
+                coords += " (" + dist + "m)";
+            }
+            lines.add(Component.literal(coords).withStyle(ChatFormatting.GRAY));
+        }
+        return lines;
     }
 
     public static int nextNodeId(int currentId, List<NodeSummary> nodes, boolean wrapMissingToFirst) {
@@ -56,13 +96,25 @@ public final class HarborRoutingUi {
             int btnX, int btnW, List<RouteCategory> categories, ToIntFunction<RouteCategory> targetGetter,
             @Nullable List<NodeSummary> nodes, boolean online, boolean filterByKind,
             BiConsumer<RouteCategory, Integer> onSelect) {
+        renderCategoryRows(g, ui, font, labelX, startY, rowStep, labelMaxW, btnX, btnW,
+                categories, targetGetter, nodes, null, online, filterByKind, onSelect);
+    }
+
+    public static void renderCategoryRows(
+            GuiGraphics g, UiFrame ui, Font font, int labelX, int startY, int rowStep, int labelMaxW,
+            int btnX, int btnW, List<RouteCategory> categories, ToIntFunction<RouteCategory> targetGetter,
+            @Nullable List<NodeSummary> nodes, @Nullable BlockPos origin, boolean online, boolean filterByKind,
+            BiConsumer<RouteCategory, Integer> onSelect) {
         for (int i = 0; i < categories.size(); i++) {
             RouteCategory cat = categories.get(i);
             int ry = startY + i * rowStep;
             Component label = Component.translatable(cat.translationKey());
             if (labelMaxW > 0) {
-                g.drawString(font, font.plainSubstrByWidth(label.getString(), labelMaxW),
-                        labelX, ry + 5, NavalGuiTheme.TEXT_MAIN, false);
+                String clipped = NavalGuiTheme.shorten(font, label.getString(), labelMaxW);
+                g.drawString(font, clipped, labelX, ry + 5, NavalGuiTheme.TEXT_MAIN, false);
+                if (!clipped.equals(label.getString())) {
+                    ui.tooltip(labelX, ry + 3, labelMaxW, 12, () -> List.of(label));
+                }
             } else {
                 g.drawString(font, label, labelX, ry + 5, NavalGuiTheme.TEXT_MAIN, false);
             }
@@ -79,6 +131,10 @@ public final class HarborRoutingUi {
                                         : nextNodeId(targetId, nodes, true));
                         onSelect.accept(cat, next);
                     });
+            drawNodeStatusStripe(g, btnX, ry, 18, targetId, nodes);
+            if (targetId > 0 || font.width(btnLabel) > btnW - 4) {
+                ui.tooltip(btnX, ry, btnW, 18, () -> buildNodeTooltip(targetId, nodes, origin, btnLabel));
+            }
         }
     }
 }

@@ -147,7 +147,7 @@ public final class NpcTransactionService {
         boolean cargoFirst = menu.cargoBridge().cargoViewActive();
 
         boolean success = switch (payload.action()) {
-            case BUY_OFFER -> executeBuyOffer(player, ledger, menu.facilityType(), payload.entryId(), cargoFirst);
+            case BUY_OFFER -> executeBuyOffer(player, ledger, menu.facilityType(), payload.entryId(), payload.amount(), cargoFirst);
             case CLAIM_COMMISSION -> menu.facilityType() == HarborFacilityType.ADMIRALTY
                     && executeClaimCommission(player, ledger, payload.entryId(), cargoFirst);
             case UNLOCK_BRIEFING -> menu.facilityType() == HarborFacilityType.ADMIRALTY
@@ -648,7 +648,7 @@ public final class NpcTransactionService {
 
     private static boolean executeBuyOffer(
             ServerPlayer player, PlayerNpcLedgerData ledger, HarborFacilityType facilityType,
-            ResourceLocation offerId, boolean cargoFirst) {
+            ResourceLocation offerId, int requestedAmount, boolean cargoFirst) {
         if (facilityType != HarborFacilityType.SHOP) return false;
         ResourceLocation expectedProfile = NpcCatalog.ELLA_PROFILE_ID;
         NpcTradeOffer offer = NpcCatalog.trade(offerId).orElse(null);
@@ -664,24 +664,26 @@ public final class NpcTransactionService {
         if (offer.costTrophy() > 0 && currencyItem == null) {
             return false;
         }
-        if (!NpcLedgerMath.canPurchaseOffer(
+        int batch = NpcLedgerMath.clampPurchaseBatch(requestedAmount);
+        int remaining = NpcLedgerMath.remainingOfferPurchases(
                 offer,
                 ledger.lifetimeCounts(),
                 ledger.claimedExclusiveGroups(),
                 ledger.dailyTradeCounts(),
                 ledger.weeklyTradeCounts(),
-                ledger.totalCommissionsCompleted())) {
+                ledger.totalCommissionsCompleted());
+        if (remaining < batch) {
             player.displayClientMessage(Component.translatable("message.piranport.harbor_desk.limit_reached"), true);
             return false;
         }
 
         Map<Item, Integer> aggregatedCosts = new LinkedHashMap<>();
-        if (currencyItem != null && offer.costTrophy() > 0 && !tryAddCost(aggregatedCosts, currencyItem, offer.costTrophy())) {
+        if (currencyItem != null && offer.costTrophy() > 0 && !tryAddScaledCost(aggregatedCosts, currencyItem, offer.costTrophy(), batch)) {
             return false;
         }
         for (var extra : offer.extraItemCosts()) {
             Item item = BuiltInRegistries.ITEM.getOptional(extra.itemId()).orElse(Items.AIR);
-            if (item == Items.AIR || !tryAddCost(aggregatedCosts, item, extra.count())) return false;
+            if (item == Items.AIR || !tryAddScaledCost(aggregatedCosts, item, extra.count(), batch)) return false;
         }
         if (aggregatedCosts.isEmpty()) return false;
         Item trophyItem = ModItems.NAVAL_TROPHY.get();
@@ -702,6 +704,9 @@ public final class NpcTransactionService {
         }
 
         if (offer.rewardCount() <= 0) return false;
+        long totalRewardsLong = (long) offer.rewardCount() * batch;
+        if (totalRewardsLong <= 0L || totalRewardsLong > Integer.MAX_VALUE) return false;
+        int totalRewards = (int) totalRewardsLong;
         ItemStack rewardStack = buildOfferReward(offer);
         if (rewardStack.isEmpty()) {
             return false;
@@ -709,16 +714,17 @@ public final class NpcTransactionService {
         if (consumeAllOrRollback(player, aggregatedCosts, cargoFirst) == null) {
             return false;
         }
-        ledger.recordPurchase(offer.id(), offer.limitType(), offer.exclusiveGroup());
+        ledger.recordPurchase(offer.id(), offer.limitType(), offer.exclusiveGroup(), batch);
 
-        if (rewardStack.getMaxStackSize() == 1 && offer.rewardCount() > 1) {
-            for (int i = 0; i < offer.rewardCount(); i++) {
+        if (rewardStack.getMaxStackSize() == 1) {
+            InventoryUtil.giveOrDrop(player, rewardStack);
+            for (int i = 1; i < totalRewards; i++) {
                 InventoryUtil.giveOrDrop(player, buildOfferReward(offer));
             }
-        } else if (offer.rewardCount() > rewardStack.getMaxStackSize()) {
-            InventoryUtil.giveOrDropCount(player, rewardStack.copyWithCount(1), offer.rewardCount());
+        } else if (totalRewards > rewardStack.getMaxStackSize()) {
+            InventoryUtil.giveOrDropCount(player, rewardStack.copyWithCount(1), totalRewards);
         } else {
-            InventoryUtil.giveOrDrop(player, rewardStack);
+            InventoryUtil.giveOrDrop(player, rewardStack.copyWithCount(totalRewards));
         }
         return true;
     }
@@ -1133,6 +1139,13 @@ public final class NpcTransactionService {
             PlayerRiggingRules.notifyAfterRegionChange(player, RiggingRegion.CARGO);
         }
         return true;
+    }
+
+    private static boolean tryAddScaledCost(Map<Item, Integer> costs, Item item, int unitCost, int batch) {
+        if (unitCost <= 0 || batch <= 0) return false;
+        long scaled = (long) unitCost * batch;
+        if (scaled > Integer.MAX_VALUE) return false;
+        return tryAddCost(costs, item, (int) scaled);
     }
 
     private static boolean tryAddCost(Map<Item, Integer> costs, Item item, int delta) {

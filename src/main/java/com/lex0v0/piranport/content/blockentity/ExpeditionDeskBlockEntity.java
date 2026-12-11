@@ -34,6 +34,7 @@ import com.lex0v0.piranport.registry.ModBlockEntities;
 import com.lex0v0.piranport.registry.ModDataComponents;
 import com.lex0v0.piranport.registry.ModFluids;
 import com.lex0v0.piranport.rigging.npc.EngineeringAttributeApplier;
+import com.lex0v0.piranport.util.InventoryUtil;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EnumMap;
@@ -58,6 +59,8 @@ import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.Containers;
 import net.minecraft.world.MenuProvider;
@@ -72,7 +75,9 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.fluids.FluidActionResult;
 import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.FluidUtil;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
 import net.neoforged.neoforge.items.IItemHandler;
@@ -96,7 +101,7 @@ public final class ExpeditionDeskBlockEntity extends BlockEntity implements Harb
 
     private static final ResourceLocation DEFAULT_ROUTE_ID =
             ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "1_1");
-    private static final ResourceLocation ADV_ENTER_ABYSSAL_WILL =
+    public static final ResourceLocation ADV_ENTER_ABYSSAL_WILL =
             ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "exploration/enter_abyssal_will");
     private static final ResourceLocation ADV_FIRST_EXPEDITION =
             ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "exploration/first_expedition");
@@ -267,6 +272,38 @@ public final class ExpeditionDeskBlockEntity extends BlockEntity implements Harb
     public int fillFuelDirect(int mb) {
         if (mb <= 0) return 0;
         return fuelTank.fill(new FluidStack(ModFluids.FUEL_OIL.get(), mb), IFluidHandler.FluidAction.EXECUTE);
+    }
+
+    // 界面容器直点抽注油（tankIndex: 0=燃油可注可抽，1=原油仅抽；创造注油不消耗容器且支持 Shift+左键加满，排除航空器）。
+    public FluidActionResult transferTankContainer(int tankIndex, ItemStack source, boolean inject, Player actor, boolean fillAll) {
+        if (source.isEmpty() || EquipmentRules.isAircraft(source) || (tankIndex != 0 && tankIndex != 1)) {
+            return FluidActionResult.FAILURE;
+        }
+        if (tankIndex == 1 && inject) {
+            return FluidActionResult.FAILURE;
+        }
+        FluidTank target = tankIndex == 0 ? fuelTank : crudeTank;
+        if (inject && actor != null && actor.hasInfiniteMaterials()) {
+            FluidStack contained = FluidUtil.getFluidContained(source.copyWithCount(1)).orElse(FluidStack.EMPTY);
+            if (contained.isEmpty() || !target.isFluidValid(contained)) return FluidActionResult.FAILURE;
+            int missing = Math.max(0, target.getCapacity() - target.getFluidAmount());
+            int toFill = fillAll ? missing : Math.min(missing, contained.getAmount());
+            int filled = toFill > 0 ? target.fill(new FluidStack(contained.getFluid(), toFill), IFluidHandler.FluidAction.EXECUTE) : 0;
+            if (filled <= 0) return FluidActionResult.FAILURE;
+            if (level != null) {
+                level.playSound(null, worldPosition, SoundEvents.BUCKET_EMPTY, SoundSource.PLAYERS, 0.7F, 1.0F);
+            }
+            return new FluidActionResult(source);
+        }
+        ItemStack single = source.copyWithCount(1);
+        FluidActionResult result = inject
+                ? FluidUtil.tryEmptyContainer(single, target, Integer.MAX_VALUE, actor, true)
+                : FluidUtil.tryFillContainer(single, target, Integer.MAX_VALUE, actor, true);
+        if (!result.isSuccess() || source.getCount() == 1) return result;
+        ItemStack remaining = source.copy();
+        remaining.shrink(1);
+        InventoryUtil.giveOrDrop(actor, result.getResult().copy());
+        return new FluidActionResult(remaining);
     }
 
     public boolean ownsRunningTask(UUID taskId, UUID harborId) {
@@ -466,48 +503,55 @@ public final class ExpeditionDeskBlockEntity extends BlockEntity implements Harb
         }
     }
 
+    public static @Nullable ExpeditionMemberSnapshot snapshotCore(ItemStack core) {
+        if (core.isEmpty()) return null;
+        ShipDefinition def = RiggingCoreRules.definition(core).orElse(null);
+        if (def == null) return null;
+        int weapons = 0;
+        int armor = 0;
+        int sonar = 0;
+        int radar = 0;
+        int propulsion = 0;
+
+        var weaponInv = RiggingCoreRules.inventory(core, RiggingRegion.WEAPONS);
+        for (int w = 0; w < weaponInv.getSlots(); w++) {
+            ItemStack eq = weaponInv.getStackInSlot(w);
+            EquipmentDefinition eqDef = EquipmentRules.definition(eq).orElse(null);
+            if (eqDef != null && !EquipmentRules.broken(eq)
+                    && ExpeditionMemberSnapshot.isEscortWeapon(eqDef.category())) {
+                weapons++;
+            }
+        }
+        var equipInv = RiggingCoreRules.inventory(core, RiggingRegion.EQUIPMENT);
+        for (int e = 0; e < equipInv.getSlots(); e++) {
+            ItemStack eq = equipInv.getStackInSlot(e);
+            EquipmentDefinition eqDef = EquipmentRules.definition(eq).orElse(null);
+            if (eqDef == null || EquipmentRules.broken(eq)) continue;
+            EquipmentCategory cat = eqDef.category();
+            if (cat == EquipmentCategory.ARMOR) armor++;
+            else if (cat == EquipmentCategory.SONAR) sonar++;
+            else if (cat == EquipmentCategory.RADAR) radar++;
+            else if (cat == EquipmentCategory.PROPULSION_SYSTEM) propulsion++;
+            else if (ExpeditionMemberSnapshot.isEscortWeapon(cat)) weapons++;
+        }
+        Map<ResourceLocation, Integer> tactics = new LinkedHashMap<>();
+        for (ResourceLocation tacticId : RiggingCoreRules.activeEquippedTactics(core)) {
+            tactics.put(tacticId, 1);
+        }
+        return new ExpeditionMemberSnapshot(
+                def.id(), def.type(), RiggingCoreRules.getProficiency(core),
+                weapons, armor, sonar, radar, propulsion, tactics);
+    }
+
     public @Nullable List<ExpeditionMemberSnapshot> buildMemberSnapshots(int teamIdx) {
         int base = teamIdx * CORES_PER_TEAM;
         List<ExpeditionMemberSnapshot> members = new ArrayList<>(CORES_PER_TEAM);
         for (int i = 0; i < CORES_PER_TEAM; i++) {
             ItemStack core = coreSlots.getStackInSlot(base + i);
             if (core.isEmpty()) continue;
-            ShipDefinition def = RiggingCoreRules.definition(core).orElse(null);
-            if (def == null) return null; // 存在未初始化/损坏核心
-            int weapons = 0;
-            int armor = 0;
-            int sonar = 0;
-            int radar = 0;
-            int propulsion = 0;
-
-            var weaponInv = RiggingCoreRules.inventory(core, RiggingRegion.WEAPONS);
-            for (int w = 0; w < weaponInv.getSlots(); w++) {
-                ItemStack eq = weaponInv.getStackInSlot(w);
-                EquipmentDefinition eqDef = EquipmentRules.definition(eq).orElse(null);
-                if (eqDef != null && !EquipmentRules.broken(eq)
-                        && ExpeditionMemberSnapshot.isEscortWeapon(eqDef.category())) {
-                    weapons++;
-                }
-            }
-            var equipInv = RiggingCoreRules.inventory(core, RiggingRegion.EQUIPMENT);
-            for (int e = 0; e < equipInv.getSlots(); e++) {
-                ItemStack eq = equipInv.getStackInSlot(e);
-                EquipmentDefinition eqDef = EquipmentRules.definition(eq).orElse(null);
-                if (eqDef == null || EquipmentRules.broken(eq)) continue;
-                EquipmentCategory cat = eqDef.category();
-                if (cat == EquipmentCategory.ARMOR) armor++;
-                else if (cat == EquipmentCategory.SONAR) sonar++;
-                else if (cat == EquipmentCategory.RADAR) radar++;
-                else if (cat == EquipmentCategory.PROPULSION_SYSTEM) propulsion++;
-                else if (ExpeditionMemberSnapshot.isEscortWeapon(cat)) weapons++;
-            }
-            Map<ResourceLocation, Integer> tactics = new LinkedHashMap<>();
-            for (ResourceLocation tacticId : RiggingCoreRules.activeEquippedTactics(core)) {
-                tactics.put(tacticId, 1);
-            }
-            members.add(new ExpeditionMemberSnapshot(
-                    def.id(), def.type(), RiggingCoreRules.getProficiency(core),
-                    weapons, armor, sonar, radar, propulsion, tactics));
+            ExpeditionMemberSnapshot snap = snapshotCore(core);
+            if (snap == null) return null; // 存在未初始化/损坏核心
+            members.add(snap);
         }
         return members;
     }

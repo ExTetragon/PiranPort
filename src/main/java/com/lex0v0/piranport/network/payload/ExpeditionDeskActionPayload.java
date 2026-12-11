@@ -21,6 +21,7 @@ public record ExpeditionDeskActionPayload(
         CLAIM,
         TOGGLE_REPEAT,
         SET_WATERMARK,
+        TRANSFER_FUEL,
         SET_ROUTE_TARGET,
         SET_OIL_OVERFLOW,
         SET_PORT_REFINERY_ROUTE,

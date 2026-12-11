@@ -15,6 +15,8 @@ import net.minecraft.network.chat.Component;
 // 统一界面右上角 `?` 指南直达按钮助手：同时支持 UiFrame 即时绘制界面与 AbstractContainerScreen 控件界面。
 public final class GuideHelpButtonSupport {
     public static final int SIZE = 14;
+    public static final int OFFSET_RIGHT = NavalGuiTheme.HELP_OFFSET_RIGHT;
+    public static final int OFFSET_Y = NavalGuiTheme.HEADER_BTN_Y;
 
     private GuideHelpButtonSupport() {}
 
@@ -46,6 +48,11 @@ public final class GuideHelpButtonSupport {
                 setTooltip(Tooltip.create(Component.translatable("gui.piranport.guide.help_tooltip",
                         Component.translatable(chapter.titleKey()))));
             }
+        }
+
+        @Override
+        public void playDownSound(net.minecraft.client.sounds.SoundManager handler) {
+            UiFrame.playClick();
         }
 
         @Override

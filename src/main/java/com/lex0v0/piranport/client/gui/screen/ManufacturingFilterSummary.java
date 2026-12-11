@@ -1,5 +1,6 @@
 package com.lex0v0.piranport.client.gui.screen;
 
+import com.lex0v0.piranport.client.gui.theme.NavalGuiTheme;
 import java.util.List;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -20,8 +21,7 @@ public final class ManufacturingFilterSummary {
     }
 
     public static void draw(GuiGraphics g, Font font, Component summary, int x, int y, int width, int color) {
-        String value=summary.getString();
-        if(font.width(value)>width)value=font.plainSubstrByWidth(value,width-font.width("…"))+"…";
-        g.drawString(font,value,x,y,color,false);
+        String value = NavalGuiTheme.shorten(font, summary.getString(), width);
+        g.drawString(font, value, x, y, color, false);
     }
 }

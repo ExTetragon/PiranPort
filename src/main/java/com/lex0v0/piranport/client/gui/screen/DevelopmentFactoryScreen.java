@@ -2,7 +2,8 @@ package com.lex0v0.piranport.client.gui.screen;
 
 import static com.lex0v0.piranport.client.gui.screen.ManufacturingGuiStyle.outline;
 
-import com.lex0v0.piranport.rigging.PlayerRiggingRules;
+import com.lex0v0.piranport.client.gui.theme.NavalGuiTheme;
+import com.lex0v0.piranport.client.render.item.DynamicIdentityItemModel;
 import com.lex0v0.piranport.content.blockentity.DevelopmentFactoryBlockEntity;
 import com.lex0v0.piranport.content.blockentity.manufacturing.FactoryFilter;
 import com.lex0v0.piranport.content.blockentity.manufacturing.ManufacturingBlockEntity;
@@ -25,22 +26,23 @@ import com.lex0v0.piranport.util.ManufacturingText;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.ChatFormatting;
+import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 
 // 开发工厂界面：支持「装备开发」「装备维修」「装备解体」三页签及底部「物品栏｜舰仓」切换。
 public final class DevelopmentFactoryScreen extends ManufacturingScreen<DevelopmentFactoryMenu, FactoryEntry, FactoryFilter, FactoryFilterDialog> {
     private static final Layout LAYOUT = new Layout(36, List.of("tab_build", "tab_repair", "tab_dismantle"), 48, 114, 112);
-    private static final int CYAN = 0xff78d8ff, GOLD = 0xfff5c445, RED = 0xffec6868, SUBTLE = 0xff7290a6;
+    private static final int CYAN = NavalGuiTheme.CYAN, GOLD = NavalGuiTheme.GOLD, RED = NavalGuiTheme.RED, SUBTLE = NavalGuiTheme.TEXT_DIM;
+    private final UiFrame.InPlaceConfirm dismantleConfirm = new UiFrame.InPlaceConfirm();
 
     private final boolean[] selectedMirror = new boolean[DevelopmentFactoryMenu.MIRROR_TOTAL];
     private final boolean[] knownDamaged = new boolean[DevelopmentFactoryMenu.MIRROR_TOTAL];
@@ -91,10 +93,10 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
     @Override
     protected void onTabSelected(int tabIndex) {
         if (menu.activeTab() == tabIndex) return;
+        dismantleConfirm.clear();
         CompoundTag data = new CompoundTag();
         data.putByte("Tab", (byte) tabIndex);
         action(DevelopmentFactoryMenu.ACTION_SET_TAB, data);
-        playClickSound();
     }
 
     @Override
@@ -127,10 +129,19 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
         }
         if (dismantleButton != null) {
             DismantleSummary dSummary = computeDismantleSummary();
-            dismantleButton.visible = dismantleTab;
-            dismantleButton.setMessage(tr("dismantle.action", dSummary.count));
-            dismantleButton.active = dismantleTab && !modal && minecraft != null && minecraft.player != null
+            long nowMs = Util.getMillis();
+            boolean canDismantle = dismantleTab && !modal && minecraft != null && minecraft.player != null
                     && !minecraft.player.isSpectator() && dSummary.count > 0;
+            if (!canDismantle) {
+                dismantleConfirm.clear();
+            }
+            boolean armed = canDismantle && dismantleConfirm.isArmed(dSummary.count, nowMs);
+            dismantleButton.visible = dismantleTab;
+            dismantleButton.confirming = armed;
+            dismantleButton.setMessage(armed
+                    ? Component.translatable("gui.piranport.ui.confirm_dismantle", dismantleConfirm.secondsLeft(nowMs))
+                    : tr("dismantle.action", dSummary.count));
+            dismantleButton.active = canDismantle;
         }
     }
 
@@ -163,7 +174,6 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
             selectedMirror[i] = selectAll && !menu.isMirrorSlotLockedByAircraft(i)
                     && DevelopmentFactoryMenu.isRepairableEquipment(menu.mirrorStack(i));
         }
-        playClickSound();
     }
 
     private void submitRepair() {
@@ -191,7 +201,6 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
         payload.putIntArray("ManualSlots", manualSlots.stream().mapToInt(Integer::intValue).toArray());
         if (equippedList.isEmpty() && manualSlots.isEmpty()) return;
         action(DevelopmentFactoryMenu.ACTION_EXECUTE_REPAIR, payload);
-        playClickSound();
     }
 
     private void submitDismantle() {
@@ -201,11 +210,21 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
                 manualSlots.add(i);
             }
         }
-        if (manualSlots.isEmpty()) return;
+        int confirmCount = computeDismantleSummary().count;
+        if (manualSlots.isEmpty() || confirmCount <= 0) {
+            dismantleConfirm.clear();
+            return;
+        }
+        long nowMs = Util.getMillis();
+        if (!dismantleConfirm.isArmed(confirmCount, nowMs)) {
+            dismantleConfirm.arm(confirmCount, nowMs);
+            refreshButtons();
+            return;
+        }
+        dismantleConfirm.clear();
         CompoundTag payload = new CompoundTag();
         payload.putIntArray("ManualSlots", manualSlots.stream().mapToInt(Integer::intValue).toArray());
         action(DevelopmentFactoryMenu.ACTION_EXECUTE_DISMANTLE, payload);
-        playClickSound();
     }
 
     private record RepairSummary(int equippedCount, int manualCount, int totalCount, EquipmentSurvivalMath.RepairCost cost) {}
@@ -257,7 +276,7 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
     private int countDamagedEquipped() {
         int count = 0;
         for (int i = 0; i < DevelopmentFactoryMenu.MIRROR_TOTAL; i++) {
-            if (DevelopmentFactoryMenu.isRepairableEquipment(menu.mirrorStack(i))) count++;
+            if (!menu.isMirrorSlotLockedByAircraft(i) && DevelopmentFactoryMenu.isRepairableEquipment(menu.mirrorStack(i))) count++;
         }
         return count;
     }
@@ -265,7 +284,7 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
     private int countSelectedEquipped() {
         int count = 0;
         for (int i = 0; i < DevelopmentFactoryMenu.MIRROR_TOTAL; i++) {
-            if (selectedMirror[i] && DevelopmentFactoryMenu.isRepairableEquipment(menu.mirrorStack(i))) count++;
+            if (selectedMirror[i] && !menu.isMirrorSlotLockedByAircraft(i) && DevelopmentFactoryMenu.isRepairableEquipment(menu.mirrorStack(i))) count++;
         }
         return count;
     }
@@ -283,7 +302,9 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
         g.pose().pushPose();
         g.pose().translate(leftPos + 40, topPos + 32, 0);
         g.pose().scale(2, 2, 1);
-        g.renderItem(preview.create(1), 0, 0);
+        try (var ignored = DynamicIdentityItemModel.withSlotBackdrop()) {
+            g.renderItem(preview.create(1), 0, 0);
+        }
         g.pose().popPose();
         var definition = EquipmentDefinitions.find(preview.id());
         int titleColor = definition.map(d -> d.tier().colorRgb()).orElse(WHITE);
@@ -299,7 +320,9 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
     }
 
     @Override protected void drawListIcon(GuiGraphics g, FactoryEntry entry, int x, int y, boolean available) {
-        g.renderItem(entry.create(1), x + 2, y + 3);
+        try (var ignored = DynamicIdentityItemModel.withSlotBackdrop()) {
+            g.renderItem(entry.create(1), x + 2, y + 3);
+        }
     }
 
     @Override protected void drawBuildTab(GuiGraphics g, int x, int y) {
@@ -490,7 +513,7 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
     private String formatSectionCount(int start, int length) {
         int damaged = 0, checked = 0;
         for (int i = start; i < start + length; i++) {
-            if (DevelopmentFactoryMenu.isRepairableEquipment(menu.mirrorStack(i))) {
+            if (!menu.isMirrorSlotLockedByAircraft(i) && DevelopmentFactoryMenu.isRepairableEquipment(menu.mirrorStack(i))) {
                 damaged++;
                 if (selectedMirror[i]) checked++;
             }
@@ -501,7 +524,7 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
     }
 
     private String formatNuggets(int nuggets) {
-        return ManufacturingText.metal(nuggets) + " " + tr("unit_ingots").getString();
+        return ManufacturingText.metal(nuggets) + tr("unit_ingots").getString();
     }
 
     private void drawMirrorSlot(GuiGraphics g, int x, int y, int mirrorIndex, boolean unlocked) {
@@ -512,7 +535,9 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
         ManufacturingGuiStyle.slot(g, x, y);
         ItemStack stack = menu.mirrorStack(mirrorIndex);
         if (stack.isEmpty()) return;
-        g.renderItem(stack, x + 1, y + 1);
+        try (var ignored = DynamicIdentityItemModel.withSlotBackdrop()) {
+            g.renderItem(stack, x + 1, y + 1);
+        }
         g.renderItemDecorations(font, stack, x + 1, y + 1);
         boolean locked = menu.isMirrorSlotLockedByAircraft(mirrorIndex);
         boolean repairable = !locked && DevelopmentFactoryMenu.isRepairableEquipment(stack);
@@ -554,7 +579,7 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
                 if (!menu.isMirrorSlotLockedByAircraft(mirrorIdx)
                         && DevelopmentFactoryMenu.isRepairableEquipment(menu.mirrorStack(mirrorIdx))) {
                     selectedMirror[mirrorIdx] = !selectedMirror[mirrorIdx];
-                    playClickSound();
+                    UiFrame.playClick();
                 }
                 return true;
             }
@@ -626,12 +651,6 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
         return -1;
     }
 
-    private void playClickSound() {
-        if (minecraft != null) {
-            minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
-        }
-    }
-
     // 需求区逐行悬浮显示所需与现有数量，弹药行另附扣料规划。
     @Override protected void requirementTooltip(List<Component> lines, int x, int y) {
         if (!inside(x, y, 252, 41, 120, 40)) return;
@@ -645,6 +664,7 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
 
     private final class RepairActionButton extends Button {
         private final boolean chevrons;
+        private boolean confirming;
 
         private RepairActionButton(int x, int y, int w, int h, Component label, OnPress onPress, boolean chevrons) {
             super(x, y, w, h, label, onPress, DEFAULT_NARRATION);
@@ -652,8 +672,17 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
         }
 
         @Override
+        public void playDownSound(SoundManager soundManager) {
+            UiFrame.playClick();
+        }
+
+        @Override
         protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
             int x = getX(), y = getY(), w = getWidth(), h = getHeight();
+            if (confirming && active) {
+                NavalGuiTheme.drawConfirmButton(g, font, x, y, w, h, getMessage().getString(), isHoveredOrFocused(), NavalGuiTheme.FONT_BODY);
+                return;
+            }
             ManufacturingGuiStyle.button(g, x, y, w, h, active, isHoveredOrFocused());
             String text = shorten(getMessage().getString(), w - 6);
             g.drawString(font, text, x + (w - font.width(text)) / 2, y + (h - 8) / 2, active ? WHITE : MUTED, false);

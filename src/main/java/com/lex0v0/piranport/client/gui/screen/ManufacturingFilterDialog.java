@@ -2,6 +2,7 @@ package com.lex0v0.piranport.client.gui.screen;
 
 import static com.lex0v0.piranport.client.gui.screen.ManufacturingGuiStyle.outline;
 
+import com.lex0v0.piranport.client.gui.theme.NavalGuiTheme;
 import com.lex0v0.piranport.content.blockentity.manufacturing.ManufacturingFilter;
 import java.util.ArrayList;
 import java.util.List;
@@ -13,11 +14,12 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.network.chat.Component;
 
 // 筛选弹窗只编辑临时条件，应用后交给主界面同步与保存；两台设施各自保留布局坐标。
 public abstract class ManufacturingFilterDialog<F extends ManufacturingFilter> {
-    protected static final int WHITE = 0xffe3eaf2, MUTED = 0xff9db1c1;
+    protected static final int WHITE = ManufacturingGuiStyle.TEXT, MUTED = ManufacturingGuiStyle.MUTED;
     public record Layout(int width, int height, int top, int inputWidth, int boxWidth, int matchesY, int labelMargin) {}
     public final EditBox input;
     public Button apply;
@@ -89,12 +91,14 @@ public abstract class ManufacturingFilterDialog<F extends ManufacturingFilter> {
         private FilterButton(int x, int y, int w, int h, Component label, Runnable pressed, BooleanSupplier checked) {
             super(x, y, w, h, label, b -> pressed.run(), DEFAULT_NARRATION); this.checked = checked;
         }
+        @Override public void playDownSound(SoundManager soundManager) {
+            UiFrame.playClick();
+        }
         @Override protected void renderWidget(GuiGraphics g, int mx, int my, float tick) {
             int x = getX(), y = getY(), w = getWidth(), h = getHeight(); boolean selected = checked.getAsBoolean();
             ManufacturingGuiStyle.button(g, x, y, w, h, true, isHoveredOrFocused() || selected);
             if (selected) { g.fillGradient(x + 1, y + 2, x + w - 1, y + h - 1, 0xff28658a, 0xff174465); outline(g, x, y, w, h, ManufacturingGuiStyle.SELECTED); }
-            String label = getMessage().getString(); int room = w - layout.labelMargin();
-            if (font.width(label) > room) label = font.plainSubstrByWidth(label, room - font.width("…")) + "…";
+            String label = NavalGuiTheme.shorten(font, getMessage().getString(), w - layout.labelMargin());
             g.drawString(font, label, x + (w - font.width(label)) / 2, y + (h - 8) / 2, WHITE, false);
         }
     }

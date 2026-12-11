@@ -45,9 +45,11 @@ public record ExpeditionDeskSyncPayload(
         }
     }
 
-    public record NodeSummary(int nodeId, String label, byte kindOrdinal, byte status) {
+    public record NodeSummary(int nodeId, String label, byte kindOrdinal, byte status, BlockPos pos) {
         public NodeSummary {
             label = label == null ? "" : label;
+            if (pos == null) throw new IllegalArgumentException("Missing node pos");
+            pos = pos.immutable();
         }
     }
 

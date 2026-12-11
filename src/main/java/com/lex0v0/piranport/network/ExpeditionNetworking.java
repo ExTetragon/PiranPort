@@ -37,9 +37,9 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import org.jetbrains.annotations.Nullable;
 
-// 远征调度台、原油精炼釜与无线物流按需叠加层独立网络通道（协议 "3"，零 client 包直连以满足 ArchUnit R2）。
+// 远征调度台、原油精炼釜与无线物流按需叠加层独立网络通道（协议 "4"，零 client 包直连以满足 ArchUnit R2）。
 public final class ExpeditionNetworking {
-    public static final String PROTOCOL_VERSION = "3";
+    public static final String PROTOCOL_VERSION = "4";
 
     private static volatile @Nullable ExpeditionDeskSyncPayload clientDeskSync;
     private static volatile @Nullable OilRefinerySyncPayload clientOilSync;
@@ -171,6 +171,15 @@ public final class ExpeditionNetworking {
             case CLAIM -> desk.claimTeam(payload.index(), sp);
             case TOGGLE_REPEAT -> desk.toggleAutoRepeat(payload.index());
             case SET_WATERMARK -> desk.setFuelWatermarkMb(payload.value());
+            case TRANSFER_FUEL -> {
+                boolean inject = (payload.value() & 1) != 0;
+                boolean fillAll = (payload.value() & 2) != 0;
+                var result = desk.transferTankContainer(payload.index(), menu.getCarried(), inject, sp, fillAll);
+                if (result.isSuccess()) {
+                    menu.setCarried(result.getResult());
+                    menu.broadcastChanges();
+                }
+            }
             case SET_ROUTE_TARGET -> {
                 RouteCategory[] cats = RouteCategory.values();
                 if (payload.index() >= 0 && payload.index() < cats.length) {
@@ -232,7 +241,7 @@ public final class ExpeditionNetworking {
                     byte status = !HarborLogisticsEngine.isWithinHarbor(rec, n.pos())
                             ? HarborOverlaySyncPayload.STATUS_OOR
                             : (n.offline() ? HarborOverlaySyncPayload.STATUS_OFFLINE : HarborOverlaySyncPayload.STATUS_OK);
-                    fluidNodes.add(new NodeSummary(n.nodeId(), n.label(), (byte) n.kind().ordinal(), status));
+                    fluidNodes.add(new NodeSummary(n.nodeId(), n.label(), (byte) n.kind().ordinal(), status, n.pos()));
                 }
             }
         }
@@ -251,7 +260,7 @@ public final class ExpeditionNetworking {
                     byte status = !HarborLogisticsEngine.isWithinHarbor(rec, n.pos())
                             ? HarborOverlaySyncPayload.STATUS_OOR
                             : (n.offline() ? HarborOverlaySyncPayload.STATUS_OFFLINE : HarborOverlaySyncPayload.STATUS_OK);
-                    itemNodes.add(new NodeSummary(n.nodeId(), n.label(), (byte) n.kind().ordinal(), status));
+                    itemNodes.add(new NodeSummary(n.nodeId(), n.label(), (byte) n.kind().ordinal(), status, n.pos()));
                 }
             }
         }
@@ -280,7 +289,7 @@ public final class ExpeditionNetworking {
                 byte status = !HarborLogisticsEngine.isWithinHarbor(rec, n.pos())
                         ? HarborOverlaySyncPayload.STATUS_OOR
                         : (n.offline() ? HarborOverlaySyncPayload.STATUS_OFFLINE : HarborOverlaySyncPayload.STATUS_OK);
-                nodes.add(new NodeSummary(n.nodeId(), n.label(), (byte) n.kind().ordinal(), status));
+                nodes.add(new NodeSummary(n.nodeId(), n.label(), (byte) n.kind().ordinal(), status, n.pos()));
             }
         }
         double engDelta = EngineeringAttributeApplier.bonusesFor(sp).effectValue("expedition_duration");

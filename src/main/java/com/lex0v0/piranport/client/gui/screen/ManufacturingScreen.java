@@ -4,13 +4,13 @@ import static com.lex0v0.piranport.client.gui.screen.ManufacturingGuiStyle.outli
 import static com.lex0v0.piranport.util.ManufacturingText.metal;
 import static com.lex0v0.piranport.util.ManufacturingText.time;
 
+import com.lex0v0.piranport.client.gui.theme.NavalGuiTheme;
 import com.lex0v0.piranport.content.blockentity.manufacturing.ManufacturingBlockEntity;
 import com.lex0v0.piranport.content.blockentity.manufacturing.ManufacturingFilter;
 import com.lex0v0.piranport.content.blockentity.manufacturing.ManufacturingJob;
 import com.lex0v0.piranport.content.blockentity.manufacturing.ManufacturingMaterials;
 import com.lex0v0.piranport.content.item.AmmunitionItem;
 import com.lex0v0.piranport.content.menu.ManufacturingMenu;
-import com.lex0v0.piranport.content.menu.ShipCargoMenuBridge;
 import com.lex0v0.piranport.network.payload.ManufacturingActionPayload;
 import com.lex0v0.piranport.content.recipe.ManufacturingRecipe;
 import com.lex0v0.piranport.domain.NavalTier;
@@ -18,14 +18,13 @@ import com.lex0v0.piranport.domain.guide.GuideChapterId;
 import com.lex0v0.piranport.util.ManufacturingText;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 import java.util.UUID;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -39,7 +38,7 @@ import org.lwjgl.glfw.GLFW;
 // 船坞与开发工厂共用舰R定稿布局；工厂整体右移36像素，默认字体随整体GUI等比适配小窗口。
 public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, E, F extends ManufacturingFilter, D extends ManufacturingFilterDialog<F>>
         extends ScaledContainerScreen<M> {
-    protected static final int WHITE = ManufacturingGuiStyle.TEXT, MUTED = ManufacturingGuiStyle.MUTED, ORANGE = 0xffedb05d, GREEN = 0xff8acb98;
+    protected static final int WHITE = NavalGuiTheme.TEXT_MAIN, MUTED = NavalGuiTheme.TEXT_MUTED, ORANGE = NavalGuiTheme.AMBER, GREEN = NavalGuiTheme.GREEN;
     // 两台设施的差异项：右移量、标签页、预览区高度、需求数值可用宽度（0为固定94）和预览悬浮高度。
     protected record Layout(int offset, List<String> tabs, int previewHeight, int countsSpan, int modelHoverHeight) {}
     private final Layout layout;
@@ -51,7 +50,7 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
     private D filterDialog;
     private UUID confirmation;
     private int confirmationWidth, confirmationButtonY;
-    private boolean draggingScrollbar;
+    private final UiFrame.ThinScrollbarDrag listRail = new UiFrame.ThinScrollbarDrag();
     private boolean focusReturnOnNextTick;
 
     protected ManufacturingScreen(M menu, Inventory inventory, Component title, Layout layout) {
@@ -151,7 +150,8 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
         }, -1));
         back = addWidget(new MachineButton(0, 0, 64, 18, tr("return"), b -> dismissConfirmation(), -1));
         helpButton = addRenderableWidget(GuideHelpButtonSupport.createWidget(
-                leftPos + imageWidth - 18, topPos + 3, () -> GuideChapterId.MILITARY_INDUSTRY));
+                leftPos + imageWidth - GuideHelpButtonSupport.OFFSET_RIGHT, topPos + GuideHelpButtonSupport.OFFSET_Y,
+                () -> GuideChapterId.MILITARY_INDUSTRY));
         initCustomWidgets();
         refreshButtons();
         if (confirmation != null) { layoutConfirmation(); setFocused(back); }
@@ -160,7 +160,7 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
 
     private void dismissConfirmation() { confirmation = null; refreshButtons(); setFocused(build); }
     private void openFilter(F initial) {
-        draggingScrollbar = false;
+        listRail.cancel();
         filterDialog = openDialog(initial);
         filterDialog.widgets().forEach(this::addWidget); refreshButtons(); setFocused(filterDialog.input);
     }
@@ -185,6 +185,7 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
         build.active = buildPage && !modal && !minecraft.player.isSpectator() && (job() != null || output || (selected() != null
                 && machine().permitted(id(selected())) && machine().affordable(id(selected()))));
         confirm.visible = back.visible = confirmation != null; confirm.active = back.active = confirmation != null;
+        if (!buildPage || modal) listRail.cancel();
         if (helpButton != null) { helpButton.visible = !modal; helpButton.active = !modal; }
         refreshCustomWidgets(modal);
     }
@@ -214,18 +215,19 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
             ManufacturingGuiStyle.shell(g, leftPos, topPos, imageWidth, font.width(header));
             ManufacturingGuiStyle.lowerSharedSection(g, leftPos, topPos, imageWidth, customBottom);
         }
-        g.drawString(font, header, leftPos + 8, topPos + 7, WHITE, false);
+        g.drawString(font, header, leftPos + 9, topPos + 6, WHITE, false);
         if (!customBottom) {
-            g.drawString(font, playerInventoryTitle, leftPos + 150 + layout.offset() / 2, topPos + 152, WHITE, false);
+            g.drawString(font, playerInventoryTitle, leftPos + 150 + layout.offset() / 2, topPos + 151, WHITE, false);
         }
         center(g, tr("fuel"), 36 + layout.offset() / 2, 224, MUTED);
         center(g, tr("cache"), 90 + layout.offset() / 2, 224, MUTED);
         center(g, Component.literal(fuel + "/" + capacity + "mB"), 68 + layout.offset() / 2, 236, WHITE);
-        ManufacturingGuiStyle.fuel(g, leftPos + 31 + layout.offset() / 2, topPos + 166, Math.clamp((int) (fuel * 50L / capacity), 0, 50));
+        int fuelHeight = capacity <= 0 ? 0 : Math.clamp((int) (fuel * 50L / capacity), 0, 50);
+        ManufacturingGuiStyle.fuel(g, leftPos + 31 + layout.offset() / 2, topPos + 166, fuelHeight);
         if (isBuildPageActive()) {
             E preview = preview();
             drawPreview(g, preview, mouseX, mouseY);
-            drawList(g);
+            drawList(g, mouseX, mouseY);
             drawRequirements(g);
             drawProgress(g);
         } else {
@@ -236,8 +238,7 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
 
     protected final void center(GuiGraphics g, Component text, int x, int y, int color) { g.drawString(font, text, leftPos + x - font.width(text) / 2, topPos + y, color, false); }
     protected final String shorten(String value, int width) {
-        if (font.width(value) <= width) return value;
-        return font.plainSubstrByWidth(value, Math.max(0, width - font.width("…"))) + "…";
+        return NavalGuiTheme.shorten(font, value, width);
     }
 
     protected final Component name(E entry, String suffix, int width) {
@@ -254,7 +255,7 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
     // 未选择时预览产物槽中的完成品；船坞在图纸存在时保留空白预览。
     protected E preview() { E preview = selected(); return preview == null ? outputEntry() : preview; }
 
-    private void drawList(GuiGraphics g) {
+    private void drawList(GuiGraphics g, int mouseX, int mouseY) {
         List<E> entries = visible(currentFilter()); int start = menu.browse.scroll;
         if (entries.isEmpty() && currentFilter().active()) center(g, tr("no_matches"), dx(136), 80, MUTED);
         for (int row = 0; row < 4 && start + row < entries.size(); row++) {
@@ -270,15 +271,13 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
             g.drawString(font, time, x + 115 - font.width(time), y + 13, MUTED, false);
             if (stateFor(entry).equals("building")) g.fill(x, y, x + 1, y + 23, ORANGE);
         }
-        g.fill(leftPos + dx(197), topPos + 38, leftPos + dx(202), topPos + 134, 0xff142737);
-        int thumb = entries.size() <= 4 ? 96 : Math.max(12, 96 * 4 / entries.size());
-        int top = entries.size() <= 4 ? 0 : (96 - thumb) * start / (entries.size() - 4);
-        g.fill(leftPos + dx(198), topPos + 38 + top, leftPos + dx(201), topPos + 38 + top + thumb, 0xff617d91);
+        listRail.sync(leftPos + dx(197), topPos + 38, 96, 4, entries.size());
+        listRail.render(g, mouseX, mouseY, start);
     }
 
     private void drawRequirements(GuiGraphics g) {
         g.drawString(font, tr("requirements"), leftPos + dx(217), topPos + 28, MUTED, false);
-        g.fill(leftPos + dx(216), topPos + 38, leftPos + dx(336), topPos + 39, 0xff4b6578);
+        g.fill(leftPos + dx(216), topPos + 38, leftPos + dx(336), topPos + 39, ManufacturingGuiStyle.DIVIDER);
         var recipe = recipe(); if (recipe == null) return;
         var cache = machine().materials();
         long[] available = {machine().fuel().getAmount(), ManufacturingMaterials.ammunition(cache), ManufacturingMaterials.available(cache, "steel"), ManufacturingMaterials.available(cache, "aluminum")};
@@ -327,21 +326,23 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
             g.fill(0, 0, width, height, 0xb0000000); filterDialog.render(g, mx, my, partialTick); g.pose().popPose();
         }
         g.pose().popPose();
-        if (filterDialog != null) {
-            var lines = filterDialog.tooltip(mx, my);
-            if (!lines.isEmpty()) g.renderComponentTooltip(font, lines, mouseX, mouseY);
-        } else if (confirmation == null) {
-            if (hoveredSlot != null && hoveredSlot.index == ManufacturingBlockEntity.BLUEPRINT_SLOT && job() != null) {
-                var stack = hoveredSlot.getItem();
-                var lines = new ArrayList<>(Screen.getTooltipFromItem(minecraft, stack));
-                lines.add(tr("reserved")); lines.add(tr("refill"));
-                g.renderTooltip(font, lines, stack.getTooltipImage(), stack, mouseX, mouseY);
-            } else if (cargoPanel.hasDisabledCargoTooltip(mx, my, leftPos, topPos, menu)) {
-                cargoPanel.renderDisabledCargoTooltip(g, font, mouseX, mouseY);
-            } else if (hasCustomHoverTooltip(mx, my)) {
-                drawCustomTooltips(g, mx, my, mouseX, mouseY);
-            } else { renderTooltip(g, mouseX, mouseY); drawTooltips(g, mx, my, mouseX, mouseY); }
-        }
+        runWithRawScreenSize(() -> {
+            if (filterDialog != null) {
+                var lines = filterDialog.tooltip(mx, my);
+                if (!lines.isEmpty()) g.renderComponentTooltip(font, lines, mouseX, mouseY);
+            } else if (confirmation == null) {
+                if (hoveredSlot != null && hoveredSlot.index == ManufacturingBlockEntity.BLUEPRINT_SLOT && job() != null) {
+                    var stack = hoveredSlot.getItem();
+                    var lines = new ArrayList<>(Screen.getTooltipFromItem(minecraft, stack));
+                    lines.add(tr("reserved")); lines.add(tr("refill"));
+                    g.renderTooltip(font, lines, stack.getTooltipImage(), stack, mouseX, mouseY);
+                } else if (cargoPanel.hasDisabledCargoTooltip(mx, my, leftPos, topPos, menu)) {
+                    cargoPanel.renderDisabledCargoTooltip(g, font, mouseX, mouseY);
+                } else if (hasCustomHoverTooltip(mx, my)) {
+                    drawCustomTooltips(g, mx, my, mouseX, mouseY);
+                } else { renderTooltip(g, mouseX, mouseY); drawTooltips(g, mx, my, mouseX, mouseY); }
+            }
+        });
     }
 
     protected final boolean inside(double x, double y, int left, int top, int width, int height) {
@@ -465,10 +466,20 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
                 }
                 return true;
             }
-            if (button == 0 && inside(x, y, dx(197), 38, 5, 96)) { draggingScrollbar = true; scrollTo(y); return true; }
+            int railScroll = listRail.mouseClicked(x, y, button, menu.browse.scroll);
+            if (railScroll >= 0) {
+                if (railScroll != menu.browse.scroll) { menu.browse.scroll = railScroll; browseChanged(); }
+                return true;
+            }
             if (button == 0 && inside(x, y, dx(77), 38, 119, 96)) {
                 int row = (int) (y - topPos - 38) / 24 + menu.browse.scroll; var entries = visible(currentFilter());
-                if (row < entries.size()) { menu.browse.selected = id(entries.get(row)); browseChanged(); refreshButtons(); }
+                if (row < entries.size()) {
+                    ResourceLocation nextId = id(entries.get(row));
+                    if (!nextId.equals(menu.browse.selected)) {
+                        menu.browse.selected = nextId; browseChanged(); refreshButtons();
+                        UiFrame.playClick();
+                    }
+                }
                 return true;
             }
         }
@@ -477,16 +488,21 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
         return handled;
     }
 
-    private void scrollTo(double y) { int max = Math.max(0, visible(currentFilter()).size() - 4); menu.browse.scroll = Math.clamp((int) Math.round((y - topPos - 38) / 96 * max), 0, max); browseChanged(); }
     @Override public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
         if (cargoPanel.handleMouseDragged(y / screenScale, button, topPos, menu, this::action)) return true;
         if (filterDialog != null) { filterDialog.input.mouseDragged(x / screenScale, y / screenScale, button, dx / screenScale, dy / screenScale); return true; }
         if (confirmation != null) return true;
-        if (draggingScrollbar) { scrollTo(y / screenScale); return true; }
+        if (isBuildPageActive()) {
+            int railScroll = listRail.mouseDragged(y / screenScale, button);
+            if (railScroll >= 0) {
+                if (railScroll != menu.browse.scroll) { menu.browse.scroll = railScroll; browseChanged(); }
+                return true;
+            }
+        }
         return superMouseDraggedScaled(x / screenScale, y / screenScale, button, dx / screenScale, dy / screenScale);
     }
     @Override public boolean mouseReleased(double x, double y, int button) {
-        draggingScrollbar = false;
+        if (listRail.mouseReleased(button)) return true;
         if (cargoPanel.handleMouseReleased(y / screenScale, button, topPos, menu, this::action)) return true;
         if (filterDialog != null || confirmation != null) return true;
         return superMouseReleasedScaled(x / screenScale, y / screenScale, button);
@@ -496,7 +512,12 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
         double lx = x / screenScale, ly = y / screenScale;
         if (cargoPanel.handleMouseScrolled(lx, ly, vertical, leftPos, topPos, menu, this::action)) return true;
         if (handleCustomMouseScrolled(lx, ly, vertical)) return true;
-        if (isBuildPageActive() && inside(lx, ly, dx(76), 24, 128, 112)) { int max = Math.max(0, visible(currentFilter()).size() - 4); menu.browse.scroll = Math.clamp(menu.browse.scroll - (int) Math.signum(vertical), 0, max); browseChanged(); return true; }
+        if (isBuildPageActive() && inside(lx, ly, dx(76), 24, 128, 112)) {
+            int max = Math.max(0, visible(currentFilter()).size() - 4);
+            int next = Math.clamp(menu.browse.scroll - (int) Math.signum(vertical), 0, max);
+            if (next != menu.browse.scroll) { menu.browse.scroll = next; browseChanged(); }
+            return true;
+        }
         return superMouseScrolledScaled(lx, ly, horizontal, vertical);
     }
     @Override public boolean keyPressed(int key, int scan, int modifiers) {
@@ -529,10 +550,14 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
     private final class MachineButton extends Button {
         private final int kind;
         private MachineButton(int x, int y, int w, int h, Component label, OnPress pressed, int kind) { super(x, y, w, h, label, pressed, DEFAULT_NARRATION); this.kind = kind; }
+        @Override public void playDownSound(SoundManager soundManager) {
+            if (kind >= 0 && kind == activeTabIndex()) return;
+            UiFrame.playClick();
+        }
         @Override protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float tick) {
             int x = getX(), y = getY(), w = getWidth(), h = getHeight();
             if (kind >= 0) {
-                ManufacturingGuiStyle.tab(g, x, y, w, h, kind == activeTabIndex());
+                ManufacturingGuiStyle.drawTabShape(g, x, y, w, h, kind == activeTabIndex(), isHoveredOrFocused() && active, true);
                 if (kind == 0) {
                     drawBuildTab(g, x, y);
                     var task = job(); boolean pending = !machine().stack(ManufacturingBlockEntity.OUTPUT_SLOT).isEmpty();
@@ -546,7 +571,6 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
                     g.fill(x + 18, y + 14, x + 25, y + 22, 0xff142737); g.fill(x + 20, y + 12, x + 24, y + 17, 0xff142737);
                     g.fill(x + 20, y + 16, x + 24, y + 20, 0xffa0aeba); g.fill(x + 21, y + 14, x + 23, y + 16, 0xffa0aeba);
                 }
-                if (isHoveredOrFocused() && active) outline(g, x + 1, y + 1, w - 2, h - 2, 0xff86b9dc);
                 return;
             }
             ManufacturingGuiStyle.button(g, x, y, w, h, active, isHoveredOrFocused());

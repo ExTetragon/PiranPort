@@ -5,10 +5,13 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import org.jetbrains.annotations.Nullable;
 
-// 共用小窗等比缩放容器基类（仅用于总高 > 240px 的制造与舰装界面，避免重复维护 scaledCallDepth）。
+// 共用小窗等比缩放容器基类：统一逆缩放命中判定、框外顶签丢物保护，以及按真实屏幕尺寸在缩放栈外渲染 Tooltip。
 public abstract class ScaledContainerScreen<T extends AbstractContainerMenu> extends AbstractContainerScreen<T> {
     protected float screenScale = 1.0F;
+    protected int rawScreenWidth;
+    protected int rawScreenHeight;
     private int scaledCallDepth;
     protected int rawMouseX;
     protected int rawMouseY;
@@ -18,6 +21,8 @@ public abstract class ScaledContainerScreen<T extends AbstractContainerMenu> ext
     }
 
     protected final void initScale(int visualWidth, int visualHeight) {
+        rawScreenWidth = width;
+        rawScreenHeight = height;
         screenScale = Math.max(0.25F, Math.min(1.0F,
                 Math.min((width - 12) / (float) visualWidth, (height - 12) / (float) visualHeight)));
         width = (int) (width / screenScale);
@@ -27,6 +32,24 @@ public abstract class ScaledContainerScreen<T extends AbstractContainerMenu> ext
     protected final float screenScale() { return screenScale; }
     protected final int rawMouseX() { return rawMouseX; }
     protected final int rawMouseY() { return rawMouseY; }
+
+    // 临时恢复真实屏幕宽高绘制缩放外 Tooltip，避免 screenScale < 1 时右/下边缘自动翻折失效。
+    protected final void runWithRawScreenSize(Runnable action) {
+        if (screenScale >= 1.0F || rawScreenWidth <= 0 || rawScreenHeight <= 0) {
+            action.run();
+            return;
+        }
+        int savedW = width;
+        int savedH = height;
+        width = rawScreenWidth;
+        height = rawScreenHeight;
+        try {
+            action.run();
+        } finally {
+            width = savedW;
+            height = savedH;
+        }
+    }
 
     protected final void superRenderScaled(GuiGraphics g, int mx, int my, float partialTick) {
         scaledCallDepth++;
@@ -54,6 +77,11 @@ public abstract class ScaledContainerScreen<T extends AbstractContainerMenu> ext
     }
 
     protected final void renderScaledInside(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        renderScaled(g, mouseX, mouseY, partialTick, null);
+    }
+
+    protected final void renderScaled(
+            GuiGraphics g, int mouseX, int mouseY, float partialTick, @Nullable Runnable extraTooltips) {
         rawMouseX = mouseX;
         rawMouseY = mouseY;
         int smx = (int) (mouseX / screenScale);
@@ -63,14 +91,16 @@ public abstract class ScaledContainerScreen<T extends AbstractContainerMenu> ext
             try {
                 g.pose().scale(screenScale, screenScale, 1.0F);
                 superRenderScaled(g, smx, smy, partialTick);
-                renderTooltip(g, smx, smy);
             } finally {
                 g.pose().popPose();
             }
         } else {
             super.render(g, mouseX, mouseY, partialTick);
-            renderTooltip(g, mouseX, mouseY);
         }
+        runWithRawScreenSize(() -> {
+            renderTooltip(g, mouseX, mouseY);
+            if (extraTooltips != null) extraTooltips.run();
+        });
     }
 
     protected boolean blocksExternalHover() { return false; }
