@@ -154,6 +154,7 @@ public final class PlayerRiggingData {
     private int fuelSubRemainder;
     private CruiseGear cruiseGear = CruiseGear.IDLE;
     private int aircraftRefuelTickCounter;
+    private int surfaceAirborneGraceTicks;
     @Nullable private ResourceLocation activeCoreShipId;
     @Nullable private RiggingStatsSnapshot statsSnapshot;
     @Nullable private ShipStats appliedAttributeStats;
@@ -302,6 +303,7 @@ public final class PlayerRiggingData {
     public CruiseGear cruiseGear() { return cruiseGear; }
     public int fuelSubRemainder() { return fuelSubRemainder; }
     public int aircraftRefuelTickCounter() { return aircraftRefuelTickCounter; }
+    int surfaceAirborneGraceTicks() { return surfaceAirborneGraceTicks; }
     public @Nullable ResourceLocation activeCoreShipId() { return activeCoreShipId; }
     public int selectedWeaponSlot() { return selectedWeaponSlot; }
     public ShellType selectedShellType() { return selectedShellType; }
@@ -791,6 +793,7 @@ public final class PlayerRiggingData {
             this.fuelSubRemainder = 0;
             this.cruiseGear = CruiseGear.IDLE;
             this.aircraftRefuelTickCounter = 0;
+            this.surfaceAirborneGraceTicks = 0;
             this.activeCoreShipId = null;
             this.appliedAttributeStats = null;
             this.appliedToughnessBonus = Double.NaN;
@@ -842,6 +845,10 @@ public final class PlayerRiggingData {
 
     void setAircraftRefuelTickCounter(int counter) {
         this.aircraftRefuelTickCounter = Math.max(0, counter);
+    }
+
+    void setSurfaceAirborneGraceTicks(int ticks) {
+        this.surfaceAirborneGraceTicks = Math.max(0, ticks);
     }
 
     void setActiveCoreShipId(@Nullable ResourceLocation shipId) {

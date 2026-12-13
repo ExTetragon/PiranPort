@@ -372,12 +372,23 @@ public final class ClientRiggingEvents {
         var player = event.getEntity();
         if (mc.player != player || !player.level().isClientSide) return;
         var self = ClientRiggingCache.self();
-        if (!self.transformed() || self.shipType().orElse(null) != ShipType.SUBMARINE) return;
+        if (!self.transformed() || self.shipType().orElse(null) != ShipType.SUBMARINE) {
+            ClientRiggingCache.clearLocalSurfaceNavigationState();
+            return;
+        }
         boolean sprintHeld = mc.options.keySprint.isDown() || player.isSprinting();
         byte mask = mc.screen == null ? sampleSubmarineInputMask(mc, sprintHeld) : 0;
         boolean wantDive = (mask & ShipSurfaceNavigation.SUB_INPUT_DIVE) != 0;
+        ClientRiggingCache.setLocalSubmarineWantDive(wantDive);
+        boolean jumpKeyDown = mc.screen == null && mc.options.keyJump.isDown();
         if (!ShipSurfaceNavigation.isSubmarineSubmergedNavigable(player, ShipType.SUBMARINE, wantDive)) {
+            if (!jumpKeyDown) {
+                ClientRiggingCache.setSuppressLocalSurfaceJumpUntilRelease(false);
+            }
             return;
+        }
+        if (jumpKeyDown) {
+            ClientRiggingCache.setSuppressLocalSurfaceJumpUntilRelease(true);
         }
         var input = event.getInput();
         input.forwardImpulse = 0.0F;
@@ -413,6 +424,7 @@ public final class ClientRiggingEvents {
         var self = ClientRiggingCache.self();
         if (!self.transformed() || self.shipType().isEmpty()) {
             PlayerRiggingSurvivalController.syncSubmarinePoseLock(player, null, 0);
+            ClientRiggingCache.clearLocalSurfaceNavigationState();
             lastSentSurfaceSprint = false;
             if (lastSentSubmarineMask != 0) {
                 lastSentSubmarineMask = 0;
@@ -435,7 +447,12 @@ public final class ClientRiggingEvents {
                 PacketDistributor.sendToServer(RiggingTransformActionPayload.submarineInput(mask));
             }
             boolean wantDive = (mask & ShipSurfaceNavigation.SUB_INPUT_DIVE) != 0;
+            ClientRiggingCache.setLocalSubmarineWantDive(wantDive);
+            boolean jumpKeyDown = mc.screen == null && mc.options.keyJump.isDown();
             if (ShipSurfaceNavigation.isSubmarineSubmergedNavigable(player, shipType, wantDive)) {
+                if (jumpKeyDown) {
+                    ClientRiggingCache.setSuppressLocalSurfaceJumpUntilRelease(true);
+                }
                 CruiseGear subGear = ShipSurfaceNavigation.applyLocalSubmarineUnderwaterMotion(
                         player, effectiveBaseSpeed, mask & 0xFF,
                         self.diveTicksRemaining(), effectiveOverweight);
@@ -445,9 +462,12 @@ public final class ClientRiggingEvents {
                     PacketDistributor.sendToServer(RiggingTransformActionPayload.surfaceSprint(nowSprinting));
                 }
                 return;
+            } else if (!jumpKeyDown) {
+                ClientRiggingCache.setSuppressLocalSurfaceJumpUntilRelease(false);
             }
         } else {
             PlayerRiggingSurvivalController.syncSubmarinePoseLock(player, null, 0);
+            ClientRiggingCache.clearLocalSurfaceNavigationState();
             if (lastSentSubmarineMask != 0 || needSubmarineMaskResync) {
                 lastSentSubmarineMask = 0;
                 needSubmarineMaskResync = false;
@@ -504,6 +524,7 @@ public final class ClientRiggingEvents {
             RiggingHudOverlay.clearBossBarState();
             CombatHudProjection.clear();
             ClientRiggingCache.clearSensorSnapshot();
+            ClientRiggingCache.clearLocalSurfaceNavigationState();
             ClientRiggingCache.clearAppearances();
             RiggingAnimationManager.clear();
             AbyssalShipEntityRenderer.clearCache();

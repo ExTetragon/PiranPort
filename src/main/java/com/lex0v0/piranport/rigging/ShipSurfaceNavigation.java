@@ -1,21 +1,37 @@
 package com.lex0v0.piranport.rigging;
 
+import com.lex0v0.piranport.client.ClientRiggingCache;
+import com.lex0v0.piranport.content.entity.abyssal.AbstractNavalSurfaceEntity;
+import com.lex0v0.piranport.content.item.rigging.RiggingCoreRules;
 import com.lex0v0.piranport.domain.combat.UnderwaterStealthPolicy;
 import com.lex0v0.piranport.domain.equipment.EquipmentSurvivalMath;
 import com.lex0v0.piranport.domain.rigging.RiggingFitEvaluator;
 import com.lex0v0.piranport.domain.ship.ShipSize;
 import com.lex0v0.piranport.domain.ship.ShipType;
+import com.lex0v0.piranport.registry.ModAttachments;
 import com.lex0v0.piranport.registry.ModMobEffects;
 import com.lex0v0.piranport.rigging.npc.EngineeringAttributeApplier;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.stats.Stats;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.CommonHooks;
+import net.neoforged.neoforge.common.NeoForgeMod;
+import net.neoforged.neoforge.fluids.FluidType;
 import org.jetbrains.annotations.Nullable;
 
 // 双端共享水面航行与潜艇六向中性浮力潜航物理：仅修正 deltaMovement 与有限浮力，绝不瞬移改坐标，避免专服回弹。
@@ -34,6 +50,19 @@ public final class ShipSurfaceNavigation {
     private static final double HORIZONTAL_MAX_ACCEL = 0.15;
     private static final double VANILLA_WATER_ACCEL = 0.02;
     private static final double SUBMARINE_VERTICAL_BLOCKS_PER_SEC = 2.4;
+    public static final double WATER_SURFACE_JUMP_COMPENSATION = 0.035;
+    public static final int SURFACE_AIRBORNE_GRACE_TICKS = 12;
+    private static final double SURFACE_STEP_UP_MAX_VY = 0.15;
+    private static final double SURFACE_STEP_UP_SEARCH_MARGIN = 0.40;
+    private static final double WATER_SURFACE_JUMP_MAX_VY = 0.20;
+
+    public enum WaterSurfaceJumpResult {
+        PASS_THROUGH,
+        CONSUMED_JUMPED,
+        CONSUMED_COOLDOWN
+    }
+
+    private record ActiveSurfaceContext(ShipType shipType, boolean submarineWantDive, boolean fireControlActive) {}
 
     private ShipSurfaceNavigation() {}
 
@@ -94,6 +123,158 @@ public final class ShipSurfaceNavigation {
             return player.getFluidHeight(FluidTags.WATER) <= MAX_SURFACE_WATER_DEPTH;
         }
         return !player.onGround() && Double.isFinite(findWaterSurfaceY(player, 0.35));
+    }
+
+    // 双端同源：决定当前浮航/旱地行舟应挂载的动态 STEP_HEIGHT 加成（陆地/踩实心底 +0.5 合计 1.1，水面悬浮 +0.8 合计 1.4）。
+    public static double resolveSurfaceStepHeightBonus(Player player, boolean navigable,
+                                                       boolean submarineSubmerged, boolean airborneGrace) {
+        if (player == null || submarineSubmerged || (!navigable && !airborneGrace)) {
+            return 0.0;
+        }
+        return player.onGround()
+                ? PlayerRiggingRules.SURFACE_STEP_HEIGHT_BONUS
+                : PlayerRiggingRules.WATER_SURFACE_STEP_HEIGHT_BONUS;
+    }
+
+    // 双端同源水面原生跨阶门禁（供 EntityMixin 在 Entity#collide 放行水面浮航跨阶，避免海面跳跃上升期或潜航误触发）。
+    public static boolean canStepUpFromWaterSurface(@Nullable Entity entity) {
+        if (!(entity instanceof Player player) || player.onGround()) return false;
+        if (!player.isInWater() || player.isEyeInFluid(FluidTags.WATER)) return false;
+        if (player.getDeltaMovement().y > SURFACE_STEP_UP_MAX_VY) return false;
+        ActiveSurfaceContext ctx = resolveActiveSurfaceContext(player);
+        if (ctx == null) return false;
+        if (isSubmarineSubmergedNavigable(player, ctx.shipType(), ctx.submarineWantDive())) return false;
+        if (!isSurfaceNavigable(player, ctx.shipType(), ctx.submarineWantDive(), ctx.fireControlActive())) return false;
+        return Double.isFinite(findWaterSurfaceY(player, SURFACE_STEP_UP_SEARCH_MARGIN));
+    }
+
+    // 双端同源水面着火豁免：变身态舰娘浅吃水浮航/涉水或水面浮航的深海舰豁免脚下原版海水自动灭火；深潜/潜航/退变身立即恢复灭火。
+    public static boolean shouldExemptWaterExtinguish(@Nullable Entity entity) {
+        if (entity == null || !entity.isAlive() || entity.isSpectator()) return false;
+        if (entity instanceof AbstractNavalSurfaceEntity vessel) {
+            return vessel.shouldExemptWaterExtinguish();
+        }
+        if (!(entity instanceof Player player)) return false;
+        if (player.isEyeInFluid(FluidTags.WATER)) return false;
+        if (player.getFluidHeight(FluidTags.WATER) > MAX_SURFACE_WATER_DEPTH) return false;
+        if (player.level().isClientSide) {
+            if (player.isLocalPlayer()) {
+                var self = ClientRiggingCache.self();
+                if (!self.transformed() || self.shipType().isEmpty()) return false;
+                return !isSubmarineSubmergedNavigable(player, self.shipType().get(),
+                        ClientRiggingCache.isLocalSubmarineWantDive());
+            }
+            return ClientRiggingCache.appearance(player.getId()).transformed();
+        }
+        ActiveSurfaceContext ctx = resolveActiveSurfaceContext(player);
+        if (ctx == null) return false;
+        return !isSubmarineSubmergedNavigable(player, ctx.shipType(), ctx.submarineWantDive());
+    }
+
+    // 仅检测雨水与气泡柱（剥离脚下原版海水），用于豁免态保留原版降雨与气泡柱灭火逻辑。
+    public static boolean isInRainOrBubbleOnly(@Nullable Entity entity) {
+        if (entity == null) return false;
+        if (entity.getInBlockState().is(Blocks.BUBBLE_COLUMN)) return true;
+        Level level = entity.level();
+        BlockPos bp = entity.blockPosition();
+        return level.isRainingAt(bp)
+                || level.isRainingAt(BlockPos.containing(bp.getX(), entity.getBoundingBox().maxY, bp.getZ()));
+    }
+
+    // 检测原版水之外的可灭火流体（保留其他模组自定义灭火液体的兼容行为）。
+    public static boolean isInNonWaterExtinguishFluid(@Nullable Entity entity) {
+        if (entity == null) return false;
+        return entity.isInFluidType((fluidType, height) ->
+                fluidType != NeoForgeMod.WATER_TYPE.value() && entity.canFluidExtinguish(fluidType));
+    }
+
+    // 汇总脚下原版海水以外的全部自动灭火源（细雪/雨水/气泡柱/非原版水可灭火流体）。
+    public static boolean hasNonWaterExtinguishSource(@Nullable Entity entity) {
+        if (entity == null) return false;
+        return entity.isInPowderSnow
+                || isInRainOrBubbleOnly(entity)
+                || isInNonWaterExtinguishFluid(entity);
+    }
+
+    // 计算海面起跳初速度：基于原版 JUMP_STRENGTH + 跳跃提升药水，附加 +0.035 吃水补偿以确保可跃上高 1 格方块且远低于 1.5 格障碍。
+    public static double computeWaterSurfaceJumpVelocity(@Nullable Player player) {
+        if (player == null) return 0.0;
+        double base = player.getAttributeValue(Attributes.JUMP_STRENGTH) + player.getJumpBoostPower();
+        if (!Double.isFinite(base) || base <= 1.0E-5) return 0.0;
+        return base + WATER_SURFACE_JUMP_COMPENSATION;
+    }
+
+    // 海面跳跃条件：已处水面浮航接触带、非潜艇潜航、未处高速上升期，避免空中二段跳与深水上浮冲突。
+    public static boolean canJumpFromWaterSurface(@Nullable Player player, @Nullable ShipType shipType,
+                                                  boolean submarineWantDive, boolean ignoreShiftSink) {
+        if (player == null || shipType == null) return false;
+        if (!player.isInWater() || player.isEyeInFluid(FluidTags.WATER)) return false;
+        if (player.getDeltaMovement().y > WATER_SURFACE_JUMP_MAX_VY) return false;
+        if (isSubmarineSubmergedNavigable(player, shipType, submarineWantDive)) return false;
+        if (!isSurfaceNavigable(player, shipType, submarineWantDive, ignoreShiftSink)) return false;
+        return Double.isFinite(findWaterSurfaceY(player, MAX_SURFACE_WATER_DEPTH));
+    }
+
+    // 供 LivingEntityMixin 在 LivingEntity#aiStep 的 jumpInFluid 调用点拦截水流体：接管水面跳跃并遵循原版 noJumpDelay 节奏。
+    public static WaterSurfaceJumpResult tryHandleWaterSurfaceJump(@Nullable LivingEntity entity,
+                                                                   @Nullable FluidType fluidType,
+                                                                   int noJumpDelay) {
+        if (fluidType != NeoForgeMod.WATER_TYPE.value() || !(entity instanceof Player player)) {
+            return WaterSurfaceJumpResult.PASS_THROUGH;
+        }
+        ActiveSurfaceContext ctx = resolveActiveSurfaceContext(player);
+        if (ctx == null || !canJumpFromWaterSurface(player, ctx.shipType(), ctx.submarineWantDive(), ctx.fireControlActive())) {
+            return WaterSurfaceJumpResult.PASS_THROUGH;
+        }
+        if (player.level().isClientSide && player.isLocalPlayer()
+                && ClientRiggingCache.isSuppressLocalSurfaceJumpUntilRelease()) {
+            return WaterSurfaceJumpResult.CONSUMED_COOLDOWN;
+        }
+        if (noJumpDelay > 0) {
+            return WaterSurfaceJumpResult.CONSUMED_COOLDOWN;
+        }
+        double jumpVy = computeWaterSurfaceJumpVelocity(player);
+        if (jumpVy <= 1.0E-5) {
+            return WaterSurfaceJumpResult.CONSUMED_COOLDOWN;
+        }
+        Vec3 vel = player.getDeltaMovement();
+        player.setDeltaMovement(vel.x, jumpVy, vel.z);
+        player.hasImpulse = true;
+        player.awardStat(Stats.JUMP);
+        player.causeFoodExhaustion(player.isSprinting() ? 0.2F : 0.05F);
+        CommonHooks.onLivingJump(player);
+        if (player.level().isClientSide) {
+            Level level = player.level();
+            double px = player.getX();
+            double py = player.getY() + 0.1;
+            double pz = player.getZ();
+            for (int i = 0; i < 5; i++) {
+                double ox = (level.random.nextDouble() - 0.5) * 0.6;
+                double oz = (level.random.nextDouble() - 0.5) * 0.6;
+                level.addParticle(ParticleTypes.SPLASH, px + ox, py, pz + oz, vel.x * 0.25, 0.18, vel.z * 0.25);
+            }
+            level.playLocalSound(px, py, pz, SoundEvents.GENERIC_SPLASH, SoundSource.PLAYERS, 0.18F, 1.25F, false);
+        }
+        return WaterSurfaceJumpResult.CONSUMED_JUMPED;
+    }
+
+    private static @Nullable ActiveSurfaceContext resolveActiveSurfaceContext(Player player) {
+        if (player.level().isClientSide) {
+            if (!player.isLocalPlayer()) return null;
+            var self = ClientRiggingCache.self();
+            if (!self.transformed() || self.shipType().isEmpty()) return null;
+            return new ActiveSurfaceContext(
+                    self.shipType().get(),
+                    ClientRiggingCache.isLocalSubmarineWantDive(),
+                    self.fireControlActive());
+        }
+        if (!(player instanceof ServerPlayer sp) || !PlayerRiggingRules.hasData(sp)) return null;
+        PlayerRiggingData data = sp.getData(ModAttachments.PLAYER_RIGGING);
+        if (!data.transformed() || !data.hasCore()) return null;
+        ShipType shipType = RiggingCoreRules.definition(data.internalCore()).map(def -> def.type()).orElse(null);
+        if (shipType == null) return null;
+        boolean subWantDive = (data.submarineInputMask() & SUB_INPUT_DIVE) != 0;
+        return new ActiveSurfaceContext(shipType, subWantDive, data.fireControlActive());
     }
 
     // 潜艇水下六向潜航判定：眼部入水、按下下潜键，或浸水深度 > 浮航接棒阈值（消除 1.25..1.62 格上浮控制断层），不与飞行/旁观/骑乘冲突。
@@ -272,7 +453,11 @@ public final class ShipSurfaceNavigation {
         Vec3 vel = player.getDeltaMovement();
         double surfaceY = findWaterSurfaceY(player, player.isInWater() ? MAX_SURFACE_WATER_DEPTH : 0.35);
         double vy = vel.y;
-        if (Double.isFinite(surfaceY) && vel.y <= 0.28) {
+        // 主动海面起跳上升期（脚已接近/高于水表且 vy > 0）不施加浮力回拽，避免吞掉低跳高或刚离水上升轨迹。
+        boolean risingAboveSurface = Double.isFinite(surfaceY)
+                && vel.y > 0.0
+                && player.getY() >= surfaceY - SURFACE_SUBMERSION_TARGET * 0.5;
+        if (Double.isFinite(surfaceY) && vel.y <= 0.28 && !risingAboveSurface) {
             double targetY = surfaceY - SURFACE_SUBMERSION_TARGET;
             double dy = targetY - player.getY();
             vy = Mth.clamp(vel.y * 0.55 + dy * 0.38, -0.18, 0.26);

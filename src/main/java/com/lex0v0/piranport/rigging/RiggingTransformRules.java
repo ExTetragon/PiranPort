@@ -20,6 +20,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.player.Player;
@@ -371,13 +372,24 @@ public final class RiggingTransformRules {
         boolean subWantDive = (subMask & ShipSurfaceNavigation.SUB_INPUT_DIVE) != 0;
         boolean subSubmerged = ShipSurfaceNavigation.isSubmarineSubmergedNavigable(player, ship.type(), subWantDive);
         boolean navigable = ShipSurfaceNavigation.isSurfaceNavigable(player, ship.type(), subWantDive, data.fireControlActive());
-        PlayerRiggingRules.updateSurfaceStepHeight(player, navigable && !subSubmerged);
+        boolean airborneGrace = false;
+        if (subSubmerged || player.onGround() || player.isSpectator() || player.isPassenger()
+                || player.getAbilities().flying || player.isFallFlying() || player.isEyeInFluid(FluidTags.WATER)) {
+            data.setSurfaceAirborneGraceTicks(0);
+        } else if (navigable) {
+            data.setSurfaceAirborneGraceTicks(player.isInWater() ? ShipSurfaceNavigation.SURFACE_AIRBORNE_GRACE_TICKS : 0);
+        } else if (data.surfaceAirborneGraceTicks() > 0) {
+            data.setSurfaceAirborneGraceTicks(data.surfaceAirborneGraceTicks() - 1);
+            airborneGrace = true;
+        }
+        double stepBonus = ShipSurfaceNavigation.resolveSurfaceStepHeightBonus(player, navigable, subSubmerged, airborneGrace);
+        PlayerRiggingRules.updateSurfaceStepHeight(player, stepBonus);
         CruiseGear nextGear;
         if (subSubmerged) {
             int maxDive = PlayerRiggingSurvivalController.maxSubmarineDiveTicks(player);
             int diveRem = data.resolvedDiveTicksRemaining(maxDive);
             nextGear = ShipSurfaceNavigation.determineSubmarineGear(player, subMask, diveRem, dispSqr);
-        } else if (!navigable) {
+        } else if (!navigable && !airborneGrace) {
             data.setSurfaceSprinting(false);
             nextGear = CruiseGear.IDLE;
         } else {
@@ -395,7 +407,7 @@ public final class RiggingTransformRules {
         // 非创造模式按分数余数累加扣油（含超重倍率 + 工程局/熟练度/轻装上阵脱战巡航总地板 0.60×）；陆地脱战静止（含旱地行舟驻停）待机耗油为 0。
         boolean drainedFuel = false;
         if (!player.isCreative()) {
-            boolean landIdleZeroDrain = !player.isInWater() && !subSubmerged
+            boolean landIdleZeroDrain = !player.isInWater() && !subSubmerged && !airborneGrace
                     && nextGear == CruiseGear.IDLE
                     && !data.fireControlActive()
                     && !data.hasAnyActiveSortie()

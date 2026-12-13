@@ -6,9 +6,9 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
-// 0.3.3–0.4.6 海图定位仪独立 S2C 通道（由 PiranPort 在 Mod 总线显式注册；协议 "4" 新增玩家可见母港锚点 KIND_HARBOR=10 与 96 上限）。
+// 0.3.3–0.6.4 海图定位仪独立 S2C 通道（由 PiranPort 在 Mod 总线显式注册；协议 "5" 新增渐进扫描阶段标志 stage）。
 public final class SeaChartNetworking {
-    public static final String PROTOCOL_VERSION = "4";
+    public static final String PROTOCOL_VERSION = "5";
 
     private SeaChartNetworking() {}
 

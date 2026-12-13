@@ -108,6 +108,14 @@ public abstract class AbstractNavalSurfaceEntity extends PathfinderMob implement
         return 4.0;
     }
 
+    // 水面浮航态（非潜航、眼部未没水、浅吃水）豁免脚下原版海水自动熄灭，使 HE 炮弹等海战着火机制真实生效。
+    public boolean shouldExemptWaterExtinguish() {
+        return isAlive()
+                && !isSubmergedNavigation()
+                && !isEyeInFluid(FluidTags.WATER)
+                && getFluidHeight(FluidTags.WATER) <= 1.25;
+    }
+
     @Override
     public void travel(Vec3 travelVector) {
         if (!isEffectiveAi() && !isControlledByLocalInstance()) {

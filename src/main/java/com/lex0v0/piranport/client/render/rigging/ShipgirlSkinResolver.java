@@ -19,7 +19,10 @@ import org.jetbrains.annotations.Nullable;
 // 客户端舰娘皮肤解析与玩家换肤总控：统一服务变身玩家（第三人称/第一人称手臂/联机他人）与舰装/船坞/初始舰/学院预览，支持 F3+T 资源包热替换。
 public final class ShipgirlSkinResolver {
     private static final Map<ResourceLocation, Optional<ResourceLocation>> RESOLVED_CACHE = new ConcurrentHashMap<>();
+    private static final Map<ResourceLocation, Optional<ResourceLocation>> PORTRAIT_CACHE = new ConcurrentHashMap<>();
     private static final Map<SkinCacheKey, PlayerSkin> SKIN_CACHE = new ConcurrentHashMap<>();
+
+    public record ListIconChoice(ResourceLocation texture, boolean corePortrait) {}
 
     private record SkinCacheKey(
             ResourceLocation texture,
@@ -32,12 +35,18 @@ public final class ShipgirlSkinResolver {
 
     public static void clearCache() {
         RESOLVED_CACHE.clear();
+        PORTRAIT_CACHE.clear();
         SKIN_CACHE.clear();
     }
 
     public static ResourceLocation defaultShipSkinLocation(ResourceLocation shipId) {
         return ResourceLocation.fromNamespaceAndPath(
                 shipId.getNamespace(), "textures/entity/npc/ships/" + shipId.getPath() + ".png");
+    }
+
+    public static ResourceLocation defaultCorePortraitLocation(ResourceLocation shipId) {
+        return ResourceLocation.fromNamespaceAndPath(
+                shipId.getNamespace(), "textures/item/rigging_core/" + shipId.getPath() + ".png");
     }
 
     // 纯逻辑候选解析：优先采用 visuals.json 显式角色贴图覆写，其次映射默认 64×64 舰娘皮肤路径（已升级 512×512 萌系体素图集的舰娘不套用原版 Slim 玩家网格，避免花屏）。
@@ -144,46 +153,60 @@ public final class ShipgirlSkinResolver {
         }
     }
 
+    // 纯逻辑列表小头像解析：优先复用 64×64 舰装核心精绘立绘头像，缺失时回退 64×64 Slim 皮肤面部裁切。
+    public static @Nullable ListIconChoice resolveListIconCandidate(
+            @Nullable ResourceLocation shipId,
+            @Nullable ResourceLocation characterTextureOverride,
+            Predicate<ResourceLocation> exists) {
+        if (shipId == null || exists == null) return null;
+        ResourceLocation portrait = defaultCorePortraitLocation(shipId);
+        if (exists.test(portrait)) {
+            return new ListIconChoice(portrait, true);
+        }
+        ResourceLocation skin = resolveCandidateTexture(shipId, characterTextureOverride, exists);
+        return skin != null ? new ListIconChoice(skin, false) : null;
+    }
+
     public static @Nullable ResourceLocation resolveCorePortrait(@Nullable ResourceLocation shipId) {
         if (shipId == null) return null;
-        ResourceLocation portrait = ResourceLocation.fromNamespaceAndPath(
-                shipId.getNamespace(), "textures/item/rigging_core/" + shipId.getPath() + ".png");
-        Minecraft mc = Minecraft.getInstance();
-        if (mc != null && mc.getResourceManager() != null && mc.getResourceManager().getResource(portrait).isPresent()) {
-            return portrait;
+        Optional<ResourceLocation> cached = PORTRAIT_CACHE.get(shipId);
+        if (cached != null) {
+            return cached.orElse(null);
         }
-        return null;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null || mc.getResourceManager() == null) {
+            return null;
+        }
+        ResourceLocation portrait = defaultCorePortraitLocation(shipId);
+        ResourceLocation resolved = mc.getResourceManager().getResource(portrait).isPresent() ? portrait : null;
+        PORTRAIT_CACHE.put(shipId, Optional.ofNullable(resolved));
+        return resolved;
     }
 
     public static boolean hasShipListIcon(@Nullable ResourceLocation shipId) {
         if (shipId == null) return false;
-        if (NpcCatalog.hasCuteShipModel(shipId) && resolveCorePortrait(shipId) != null) {
-            return true;
-        }
-        return resolveShipSkin(shipId) != null;
+        return resolveCorePortrait(shipId) != null || resolveShipSkin(shipId) != null;
     }
 
-    // 列表小头像统一入口：已升级 512×512 萌系体素模型的舰娘直接复用包内 64×64 核心立绘头像（零新增贴图），其余沿用 64×64 Slim 面部裁切。
+    // 列表小头像统一入口：优先直接复用包内 64×64 精绘核心立绘头像，避免低色占位 Slim 皮肤面部露出；无核心立绘时回退 Slim 面部裁切。
     public static boolean drawShipListIcon(GuiGraphics g, @Nullable ResourceLocation shipId, int x, int y, int size, float brightness) {
         if (shipId == null || size <= 0) return false;
-        if (NpcCatalog.hasCuteShipModel(shipId)) {
-            ResourceLocation portrait = resolveCorePortrait(shipId);
-            if (portrait != null) {
-                RenderSystem.enableBlend();
-                boolean dimmed = brightness < 0.99F;
-                if (dimmed) {
-                    RenderSystem.setShaderColor(brightness, brightness, brightness, 1.0F);
-                }
-                try {
-                    g.blit(portrait, x, y, size, size, 0.0F, 0.0F, 64, 64, 64, 64);
-                } finally {
-                    if (dimmed) {
-                        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-                    }
-                    RenderSystem.disableBlend();
-                }
-                return true;
+        ResourceLocation portrait = resolveCorePortrait(shipId);
+        if (portrait != null) {
+            RenderSystem.enableBlend();
+            boolean dimmed = brightness < 0.99F;
+            if (dimmed) {
+                RenderSystem.setShaderColor(brightness, brightness, brightness, 1.0F);
             }
+            try {
+                g.blit(portrait, x, y, size, size, 0.0F, 0.0F, 64, 64, 64, 64);
+            } finally {
+                if (dimmed) {
+                    RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+                }
+                RenderSystem.disableBlend();
+            }
+            return true;
         }
         ResourceLocation skin = resolveShipSkin(shipId);
         if (skin != null) {

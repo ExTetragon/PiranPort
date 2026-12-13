@@ -11,14 +11,16 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 
-// 0.3.4 服务端 -> 客户端海图雷达快照载荷：携带 128x128 零加载 2-bit 地形格（4096 字节：海洋/陆地/真实河流/深海）及 7 类海上遗迹世界坐标。
+// 0.3.4–0.6.4 服务端 -> 客户端海图雷达快照载荷：携带 128x128 零加载 2-bit 地形格（4096 字节：海洋/陆地/真实河流/深海）、
+// 海上遗迹世界坐标，以及流式扫描阶段标志（完整 / 32x32 粗扫 / 高清待遗迹）。
 public record SeaChartSyncPayload(
         String dimensionId,
         int centerX,
         int centerZ,
         int scaleBlocks,
         byte[] landBitmask,
-        List<MarkerEntry> markers
+        List<MarkerEntry> markers,
+        byte stage
 ) implements CustomPacketPayload {
     public static final int GRID_SIZE = 128;
     public static final int CELL_BITS = 2;
@@ -28,6 +30,29 @@ public record SeaChartSyncPayload(
     public static final byte CELL_LAND = 1;
     public static final byte CELL_RIVER = 2;
     public static final byte CELL_DEEP_OCEAN = 3;
+
+    public static final byte STAGE_COMPLETE = 0;
+    public static final byte STAGE_COARSE = 1;
+    public static final byte STAGE_HD_SCANNING_MARKERS = 2;
+
+    public SeaChartSyncPayload(
+            String dimensionId,
+            int centerX,
+            int centerZ,
+            int scaleBlocks,
+            byte[] landBitmask,
+            List<MarkerEntry> markers
+    ) {
+        this(dimensionId, centerX, centerZ, scaleBlocks, landBitmask, markers, STAGE_COMPLETE);
+    }
+
+    public boolean isCoarse() {
+        return stage == STAGE_COARSE;
+    }
+
+    public boolean isScanning() {
+        return stage != STAGE_COMPLETE;
+    }
 
     public static final byte KIND_PORTAL_RUIN = 0;
     public static final byte KIND_SUPPLY_STATION = 1;
@@ -88,7 +113,11 @@ public record SeaChartSyncPayload(
                 }
                 list.add(entry);
             }
-            return new SeaChartSyncPayload(dim, cx, cz, scale, mask, List.copyOf(list));
+            byte stage = ByteBufCodecs.BYTE.decode(buf);
+            if (stage < STAGE_COMPLETE || stage > STAGE_HD_SCANNING_MARKERS) {
+                throw new DecoderException("Invalid sea chart stage: " + stage);
+            }
+            return new SeaChartSyncPayload(dim, cx, cz, scale, mask, List.copyOf(list), stage);
         }
 
         @Override
@@ -102,6 +131,7 @@ public record SeaChartSyncPayload(
             for (MarkerEntry entry : payload.markers) {
                 MarkerEntry.STREAM_CODEC.encode(buf, entry);
             }
+            ByteBufCodecs.BYTE.encode(buf, payload.stage);
         }
     };
 

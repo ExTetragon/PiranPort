@@ -226,14 +226,14 @@ public final class PlayerRiggingSurvivalController {
         return true;
     }
 
-    // 手动使用快修：仅在开启配置、非射控态、缺血且不在 2s 共享冷却时瞬时生效。
+    // 手动使用快修：仅在开启配置、非射控态、缺血或正在着火且不在 2s 共享冷却时瞬时生效。
     public static boolean tryManualQuickRepair(ServerPlayer player, InteractionHand hand) {
         if (!PlayerRiggingRules.isEligiblePlayer(player) || !player.isAlive() || player.isSpectator()) return false;
         if (!Config.ALLOW_MANUAL_QUICK_REPAIR.get()) return false;
         if (PlayerRiggingRules.isFireControlActive(player)) return false;
         ItemStack held = player.getItemInHand(hand);
         if (!held.is(ModItems.QUICK_REPAIR.get())) return false;
-        if (player.getHealth() >= player.getMaxHealth()) return false;
+        if (player.getHealth() >= player.getMaxHealth() && !player.isOnFire()) return false;
 
         long now = PlayerRiggingRules.overworldGameTime(player);
         PlayerRiggingData data = player.getData(ModAttachments.PLAYER_RIGGING);
@@ -304,6 +304,9 @@ public final class PlayerRiggingSurvivalController {
         CoreTacticRuntime.consumeHighAngleQuickRepairBonus(player, data);
         player.getFoodData().eat(EquipmentSurvivalMath.QUICK_REPAIR_FOOD,
                 EquipmentSurvivalMath.QUICK_REPAIR_SATURATION / (2.0F * EquipmentSurvivalMath.QUICK_REPAIR_FOOD));
+        if (player.isOnFire()) {
+            player.clearFire();
+        }
         if (player.hasEffect(ModMobEffects.FLOODING)) {
             int cfgDurationTicks = Math.max(40, Config.FLOODING_DURATION_SECONDS.get() * 20);
             boolean allowImmediate = Config.ALLOW_QUICK_REPAIR_IMMEDIATE_FLOODING_CLEAR.get();

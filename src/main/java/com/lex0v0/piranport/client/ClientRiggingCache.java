@@ -26,6 +26,8 @@ public final class ClientRiggingCache {
     private static volatile Consumer<RiggingFireEffectPayload> fireEffectHandler;
     private static volatile Consumer<RiggingHitFeedbackPayload> hitFeedbackHandler;
     private static volatile Runnable fireControlExitHandler;
+    private static volatile boolean localSubmarineWantDive;
+    private static volatile boolean suppressLocalSurfaceJumpUntilRelease;
 
     private ClientRiggingCache() {}
 
@@ -186,6 +188,27 @@ public final class ClientRiggingCache {
         }
     }
 
+    public static boolean isLocalSubmarineWantDive() {
+        return localSubmarineWantDive;
+    }
+
+    public static void setLocalSubmarineWantDive(boolean wantDive) {
+        localSubmarineWantDive = wantDive;
+    }
+
+    public static boolean isSuppressLocalSurfaceJumpUntilRelease() {
+        return suppressLocalSurfaceJumpUntilRelease;
+    }
+
+    public static void setSuppressLocalSurfaceJumpUntilRelease(boolean suppress) {
+        suppressLocalSurfaceJumpUntilRelease = suppress;
+    }
+
+    public static void clearLocalSurfaceNavigationState() {
+        localSubmarineWantDive = false;
+        suppressLocalSurfaceJumpUntilRelease = false;
+    }
+
     public static void clear() {
         self = PlayerRiggingSummary.SelfSummary.EMPTY;
         sensorSnapshot = RiggingSensorSnapshotPayload.EMPTY;
@@ -196,6 +219,8 @@ public final class ClientRiggingCache {
         lastMenuTab = 0;
         serverClockOffset = 0L;
         hasClockOffset = false;
+        localSubmarineWantDive = false;
+        suppressLocalSurfaceJumpUntilRelease = false;
         APPEARANCES.clear();
     }
 }

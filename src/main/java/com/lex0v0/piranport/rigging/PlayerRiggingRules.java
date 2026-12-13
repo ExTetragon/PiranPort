@@ -38,6 +38,7 @@ public final class PlayerRiggingRules {
     public static final ResourceLocation KNOCKBACK_RESISTANCE_MODIFIER_ID = ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "rigging_knockback_resistance");
     public static final ResourceLocation SURFACE_STEP_HEIGHT_MODIFIER_ID = ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "rigging_surface_step_height");
     public static final double SURFACE_STEP_HEIGHT_BONUS = 0.5;
+    public static final double WATER_SURFACE_STEP_HEIGHT_BONUS = 0.8;
     private static volatile RiggingAccessPolicy accessPolicy = RiggingTransformPolicy.INSTANCE;
 
     public record EquippedRepairTarget(RiggingRegion region, int slotIndex) {}
@@ -834,18 +835,30 @@ public final class PlayerRiggingRules {
         if (player.getHealth() > player.getMaxHealth()) player.setHealth(player.getMaxHealth());
     }
 
-    // 变身水面浮航动态跨阶修饰符（+0.5 合计 1.1 格，仅在状态边沿增删，避免每 tick 触发属性脏同步）。
+    // 变身浮航动态跨阶修饰符：陆地/踩实心底 +0.5（合计 1.1），水面悬浮态 +0.8（合计 1.4 补偿液面凹陷与吃水），仅在数值变化边沿增删避免每 tick 属性脏同步。
     public static void updateSurfaceStepHeight(ServerPlayer player, boolean active) {
+        updateSurfaceStepHeight(player, active ? SURFACE_STEP_HEIGHT_BONUS : 0.0);
+    }
+
+    public static void updateSurfaceStepHeight(ServerPlayer player, double bonus) {
         if (!isEligiblePlayer(player)) return;
         AttributeInstance stepAttr = player.getAttribute(Attributes.STEP_HEIGHT);
         if (stepAttr == null) return;
-        boolean has = stepAttr.hasModifier(SURFACE_STEP_HEIGHT_MODIFIER_ID);
-        if (active && !has) {
-            stepAttr.addTransientModifier(new AttributeModifier(
-                    SURFACE_STEP_HEIGHT_MODIFIER_ID, SURFACE_STEP_HEIGHT_BONUS, AttributeModifier.Operation.ADD_VALUE));
-        } else if (!active && has) {
+        AttributeModifier existing = stepAttr.getModifier(SURFACE_STEP_HEIGHT_MODIFIER_ID);
+        if (!Double.isFinite(bonus) || bonus <= 0.0) {
+            if (existing != null) {
+                stepAttr.removeModifier(SURFACE_STEP_HEIGHT_MODIFIER_ID);
+            }
+            return;
+        }
+        if (existing != null && Math.abs(existing.amount() - bonus) <= 1.0E-6) {
+            return;
+        }
+        if (existing != null) {
             stepAttr.removeModifier(SURFACE_STEP_HEIGHT_MODIFIER_ID);
         }
+        stepAttr.addTransientModifier(new AttributeModifier(
+                SURFACE_STEP_HEIGHT_MODIFIER_ID, bonus, AttributeModifier.Operation.ADD_VALUE));
     }
 
     private static void updatePermanentModifier(AttributeInstance attribute, ResourceLocation id, double amount) {

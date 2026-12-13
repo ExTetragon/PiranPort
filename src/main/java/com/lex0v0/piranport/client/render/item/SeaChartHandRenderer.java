@@ -2,8 +2,10 @@ package com.lex0v0.piranport.client.render.item;
 
 import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.client.ClientRiggingCache;
+import com.lex0v0.piranport.client.render.RenderPrimitives;
 import com.lex0v0.piranport.content.item.SeaChartLocatorItem;
 import com.lex0v0.piranport.content.item.chart.SeaChartSettings;
+import com.lex0v0.piranport.domain.decisive.DecisiveBossVariant;
 import com.lex0v0.piranport.domain.world.AbyssalDimensionConstants;
 import com.lex0v0.piranport.network.SeaChartClientState;
 import com.lex0v0.piranport.network.payload.SeaChartSyncPayload;
@@ -12,7 +14,10 @@ import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -47,6 +52,20 @@ public final class SeaChartHandRenderer {
     public static final float ATLAS_COLS = 11.0F;
     public static final float ATLAS_ROWS = 4.0F;
 
+    private record PendingVariantPip(int argb, double pxF, double pyF, float z) {}
+
+    enum ScanOverlayMode {
+        NONE,
+        SUBTLE,
+        ACTIVE
+    }
+
+    static final long SHARPEN_DURATION_MS = 280L;
+    private static final float MAX_SWEEP_RADIUS_PX = 58.0F;
+    private static final long RADAR_SWEEP_PERIOD_MS = 1150L;
+    private static final int SWEEP_TRAIL_SEGMENTS = 6;
+    private static final float SWEEP_TRAIL_STEP_DEG = 6.0F;
+
     public static int atlasColumnForKind(byte kind) {
         if (kind == SeaChartSyncPayload.KIND_DECISIVE_SHINANO
                 || kind == SeaChartSyncPayload.KIND_DECISIVE_ERIKA) {
@@ -71,6 +90,8 @@ public final class SeaChartHandRenderer {
     private static final int COL_FRAME_OUTER = abgr(255, 20, 28, 42);
     private static final int COL_FRAME_BEVEL = abgr(255, 58, 78, 102);
     private static final int COL_FRAME_RIVET = abgr(255, 118, 152, 186);
+    private static final int COL_UNSCANNED_BG = abgr(255, 6, 13, 22);     // #060D16 未扫描暗底（区分于真实海水）
+    private static final int COL_UNSCANNED_GRID = abgr(255, 16, 36, 54);  // #102436 未扫描雷达经纬网格
     private static final int COL_DEEP_SEA = abgr(255, 7, 16, 28);       // #07101C 深海（最暗深海军蓝）
     private static final int COL_SEA = abgr(255, 12, 28, 46);           // #0C1C2E 浅海/海湾
     private static final int COL_RIVER = abgr(255, 17, 40, 62);         // #11283E 河道（深水域蓝，与陆地拉开明度差）
@@ -80,24 +101,40 @@ public final class SeaChartHandRenderer {
 
     // 深海意志世界专用暗渊色板（56 格深渊海沟 / 浅礁陆架 / 荒芜暗礁 / 紫青海岸线）。
     private static final int COL_ABYSSAL_FRAME_BEVEL = abgr(255, 86, 66, 122);
+    private static final int COL_ABYSSAL_UNSCANNED_BG = abgr(255, 7, 5, 16);
+    private static final int COL_ABYSSAL_UNSCANNED_GRID = abgr(255, 34, 24, 54);
     private static final int COL_ABYSSAL_DEEP_SEA = abgr(255, 8, 6, 20);
     private static final int COL_ABYSSAL_SEA = abgr(255, 18, 14, 38);
     private static final int COL_ABYSSAL_LAND = abgr(255, 70, 60, 90);
     private static final int COL_ABYSSAL_COAST = abgr(255, 176, 120, 240);
     private static final int ABYSSAL_RING_R = 132, ABYSSAL_RING_G = 104, ABYSSAL_RING_B = 186;
+    private static final int ABYSSAL_SWEEP_R = 192, ABYSSAL_SWEEP_G = 132, ABYSSAL_SWEEP_B = 255;
 
     // 雷达测距圈与十字轴线改用柔和 alpha 叠加色（RGB），不与玩家指针或海岸线争抢视线。
     private static final int RING_R = 78, RING_G = 124, RING_B = 156;
+    private static final int SWEEP_R = 110, SWEEP_G = 224, SWEEP_B = 255;
     private static final float RING_ALPHA = 0.24F;
     private static final float AXIS_ALPHA = 0.14F;
 
     private record RedrawKey(long snapRevision, String dimId, int scaleBlocks, boolean headingUp,
-                             int quantX, int quantZ, int quantYaw) {}
+                             int quantX, int quantZ, int quantYaw, int sharpenBucket) {}
 
     private static final class HandTextureSlot {
         @Nullable DynamicTexture texture;
         @Nullable ResourceLocation textureId;
         @Nullable RedrawKey lastKey;
+        @Nullable SeaChartSyncPayload lastObservedSnap;
+        @Nullable SeaChartSyncPayload previousCoarseSnap;
+        long sharpenStartMs;
+        boolean lastRenderHadUnscanned;
+
+        void reset() {
+            lastKey = null;
+            lastObservedSnap = null;
+            previousCoarseSnap = null;
+            sharpenStartMs = 0L;
+            lastRenderHadUnscanned = false;
+        }
     }
 
     private static final HandTextureSlot MAIN_HAND_SLOT = new HandTextureSlot();
@@ -110,8 +147,8 @@ public final class SeaChartHandRenderer {
     @SubscribeEvent
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         SeaChartClientState.clear();
-        MAIN_HAND_SLOT.lastKey = null;
-        OFF_HAND_SLOT.lastKey = null;
+        MAIN_HAND_SLOT.reset();
+        OFF_HAND_SLOT.reset();
     }
 
     @SubscribeEvent
@@ -132,7 +169,8 @@ public final class SeaChartHandRenderer {
         HandTextureSlot slot = isMainHand ? MAIN_HAND_SLOT : OFF_HAND_SLOT;
         String dimId = player.level().dimension().location().toString();
         SeaChartSyncPayload snap = SeaChartClientState.latestForDimension(dimId);
-        updateChartTextureIfNeeded(mc, player, dimId, settings, snap, slot, isMainHand ? "main" : "off");
+        long nowMs = Util.getMillis();
+        updateChartTextureIfNeeded(mc, player, dimId, settings, snap, slot, isMainHand ? "main" : "off", nowMs);
         if (slot.textureId == null) return;
 
         HumanoidArm arm = isMainHand ? player.getMainArm() : player.getMainArm().getOpposite();
@@ -177,21 +215,67 @@ public final class SeaChartHandRenderer {
             baseVc.addVertex(mat, 1.0F, 1.0F, 0.0F).setColor(255, 255, 255, 255).setUv(1.0F, 0.0F).setLight(chartLight);
             baseVc.addVertex(mat, 0.0F, 1.0F, 0.0F).setColor(255, 255, 255, 255).setUv(0.0F, 0.0F).setLight(chartLight);
 
-            // 2. 独立高清悬浮图标层（z > 0，仿原版 MapRenderer 分层渲染，亚像素精确坐标与平滑旋转）
-            renderFloatingIcons(poseStack, buffer, player, settings, snap, chartLight);
+            // 2. 独立高清悬浮图标层与雷达扫频层（z > 0，仿原版 MapRenderer 分层渲染，亚像素精确坐标与平滑旋转）
+            ScanOverlayMode scanMode = resolveScanOverlayMode(snap, settings, slot.lastRenderHadUnscanned);
+            renderFloatingIcons(poseStack, buffer, player, dimId, settings, snap, scanMode, nowMs, chartLight);
         } finally {
             poseStack.popPose();
         }
     }
 
-    private static void renderFloatingIcons(PoseStack poseStack, MultiBufferSource buffer,
-                                            AbstractClientPlayer player, SeaChartSettings settings,
-                                            @Nullable SeaChartSyncPayload snap, int chartLight) {
-        VertexConsumer iconVc = buffer.getBuffer(RenderType.text(ICON_ATLAS));
+    static ScanOverlayMode resolveScanOverlayMode(@Nullable SeaChartSyncPayload snap,
+                                                  SeaChartSettings settings,
+                                                  boolean hadUnscanned) {
+        if (snap == null || snap.isCoarse() || snap.scaleBlocks() != settings.scaleBlocks()) {
+            return ScanOverlayMode.ACTIVE;
+        }
+        if (snap.isScanning() || hadUnscanned) {
+            return ScanOverlayMode.SUBTLE;
+        }
+        return ScanOverlayMode.NONE;
+    }
 
-        double playerX = player.getX();
-        double playerZ = player.getZ();
-        float yawDeg = player.getYRot();
+    static float computeSharpenRadiusPx(long elapsedMs) {
+        if (elapsedMs < 0L || elapsedMs >= SHARPEN_DURATION_MS) {
+            return -1.0F;
+        }
+        float t = (float) elapsedMs / (float) SHARPEN_DURATION_MS;
+        float inv = 1.0F - t;
+        return MAX_SWEEP_RADIUS_PX * (1.0F - inv * inv);
+    }
+
+    private static void renderFloatingIcons(PoseStack poseStack, MultiBufferSource buffer,
+                                            AbstractClientPlayer player, String dimId, SeaChartSettings settings,
+                                            @Nullable SeaChartSyncPayload snap, ScanOverlayMode scanMode,
+                                            long nowMs, int chartLight) {
+        renderFloatingIcons(
+                poseStack,
+                tex -> buffer.getBuffer(RenderType.text(tex)),
+                player.getX(),
+                player.getZ(),
+                player.getYRot(),
+                dimId,
+                settings,
+                snap,
+                scanMode,
+                nowMs,
+                chartLight);
+    }
+
+    static void renderFloatingIcons(PoseStack poseStack, Function<ResourceLocation, VertexConsumer> bufferProvider,
+                                    double playerX, double playerZ, float yawDeg,
+                                    SeaChartSettings settings, @Nullable SeaChartSyncPayload snap, int chartLight) {
+        String dimId = snap != null ? snap.dimensionId() : "";
+        ScanOverlayMode mode = resolveScanOverlayMode(snap, settings, false);
+        renderFloatingIcons(poseStack, bufferProvider, playerX, playerZ, yawDeg, dimId, settings, snap, mode, 0L, chartLight);
+    }
+
+    static void renderFloatingIcons(PoseStack poseStack, Function<ResourceLocation, VertexConsumer> bufferProvider,
+                                    double playerX, double playerZ, float yawDeg, String dimId,
+                                    SeaChartSettings settings, @Nullable SeaChartSyncPayload snap,
+                                    ScanOverlayMode scanMode, long nowMs, int chartLight) {
+        VertexConsumer iconVc = bufferProvider.apply(ICON_ATLAS);
+
         double yawRad = Math.toRadians(yawDeg);
         boolean headingUp = settings.headingUp();
         double rotAngle = headingUp ? (Math.PI - yawRad) : 0.0;
@@ -204,7 +288,9 @@ public final class SeaChartHandRenderer {
         double nyPx = Mth.clamp(MAP_CENTER - 53.5 * cosA, MAP_MIN + 3.5, MAP_MAX - 3.5);
         drawFloatingSprite(poseStack, iconVc, nxPx, nyPx, 0.0020F, SIZE_NORTH_BADGE, 0.0F, 1, 0, chartLight);
 
-        // 2b. 7 类海上遗迹高清图标与图外边缘指示点（先画图外圆点，再画原版遗迹，最后画本模组遗迹，避免高价值遗迹被遮挡）
+        // 2b. 海上遗迹高清图标与图外边缘指示点（先集中用完 ICON_ATLAS 缓冲，暂存决战变体角标到第二批绘制，
+        // 避免中途切换 WHITE_TEX 导致 MultiBufferSource.BufferSource 刷出并关闭共享 BufferBuilder）
+        @Nullable List<PendingVariantPip> pendingPips = null;
         if (snap != null) {
             List<SeaChartSyncPayload.MarkerEntry> markers = snap.markers();
             float offMapZ = 0.0030F;
@@ -229,7 +315,11 @@ public final class SeaChartHandRenderer {
                     if (isModRelic) inMapModZ += 0.00035F;
                     else inMapVanillaZ += 0.00035F;
                     drawFloatingSprite(poseStack, iconVc, pxF, pyF, z, SIZE_RELIC_ICON, 0.0F, colIdx, 1, chartLight);
-                    drawDecisiveVariantPip(poseStack, buffer, m.kind(), pxF, pyF, z + 0.00012F, chartLight);
+                    PendingVariantPip pip = createVariantPip(m.kind(), pxF, pyF, z + 0.00012F);
+                    if (pip != null) {
+                        if (pendingPips == null) pendingPips = new ArrayList<>(4);
+                        pendingPips.add(pip);
+                    }
                 } else {
                     double vx = pxF - MAP_CENTER;
                     double vy = pyF - MAP_CENTER;
@@ -238,7 +328,11 @@ public final class SeaChartHandRenderer {
                     double ex = MAP_CENTER + (vx / Math.max(1.0E-4, maxComp)) * halfLimit;
                     double ey = MAP_CENTER + (vy / Math.max(1.0E-4, maxComp)) * halfLimit;
                     drawFloatingSprite(poseStack, iconVc, ex, ey, offMapZ, SIZE_OFFMAP_PIP, 0.0F, colIdx, 2, chartLight);
-                    drawDecisiveVariantPip(poseStack, buffer, m.kind(), ex, ey, offMapZ + 0.00012F, chartLight);
+                    PendingVariantPip pip = createVariantPip(m.kind(), ex, ey, offMapZ + 0.00012F);
+                    if (pip != null) {
+                        if (pendingPips == null) pendingPips = new ArrayList<>(4);
+                        pendingPips.add(pip);
+                    }
                     offMapZ += 0.00025F;
                 }
             }
@@ -247,24 +341,102 @@ public final class SeaChartHandRenderer {
         // 2c. 最顶层玩家高清方向指针（白底深边，360° 浮点平滑旋转，无碍眼蓝环）
         float arrowRotDeg = headingUp ? 0.0F : (180.0F - yawDeg);
         drawFloatingSprite(poseStack, iconVc, MAP_CENTER, MAP_CENTER, 0.0140F, SIZE_PLAYER_ARROW, arrowRotDeg, 0, 0, chartLight);
+
+        // 2d. 雷达扫描扇形余辉 / 扫描指示灯 + 决战变体色菱形角标统一并入单次 WHITE_TEX 批次，
+        // 在 iconVc 写入完毕后再切换 WHITE_TEX，避免共享 BufferBuilder 提前刷出导致 Not building!。
+        if (scanMode != ScanOverlayMode.NONE || pendingPips != null) {
+            VertexConsumer whiteVc = bufferProvider.apply(RenderPrimitives.WHITE_TEX);
+            if (scanMode != ScanOverlayMode.NONE) {
+                drawRadarScanOverlay(poseStack, whiteVc, dimId, scanMode, nowMs, chartLight);
+            }
+            if (pendingPips != null) {
+                for (PendingVariantPip pip : pendingPips) {
+                    drawDecisiveVariantPip(poseStack, whiteVc, pip, chartLight);
+                }
+            }
+        }
     }
 
-    private static void drawDecisiveVariantPip(PoseStack poseStack, MultiBufferSource buffer, byte kind,
-                                               double pxF, double pyF, float z, int light) {
-        var variant = com.lex0v0.piranport.domain.decisive.DecisiveBossVariant.byChartKind(kind);
-        if (variant == null || variant == com.lex0v0.piranport.domain.decisive.DecisiveBossVariant.PACHINA) {
-            return;
+    // 60 FPS 悬浮层顺时针雷达扫描扇形 + 扫描射线 + 右上角呼吸指示灯（零底图纹理重传，alpha 严格高于 text 着色器 0.1 裁剪阈值）。
+    private static void drawRadarScanOverlay(PoseStack poseStack, VertexConsumer whiteVc, String dimId,
+                                             ScanOverlayMode scanMode, long nowMs, int light) {
+        boolean abyssal = AbyssalDimensionConstants.DIMENSION_ID.equals(dimId);
+        int sr = abyssal ? ABYSSAL_SWEEP_R : SWEEP_R;
+        int sg = abyssal ? ABYSSAL_SWEEP_G : SWEEP_G;
+        int sb = abyssal ? ABYSSAL_SWEEP_B : SWEEP_B;
+
+        double phase = (Math.floorMod(nowMs, RADAR_SWEEP_PERIOD_MS)) / (double) RADAR_SWEEP_PERIOD_MS;
+        double leadRad = phase * (Math.PI * 2.0);
+        float radius = 55.5F / TEX_SIZE;
+        float cx = 0.5F;
+        float cy = 0.5F;
+        float sweepZ = 0.0012F;
+
+        int maxTrailAlpha = scanMode == ScanOverlayMode.ACTIVE ? 112 : 68;
+        int minTrailAlpha = scanMode == ScanOverlayMode.ACTIVE ? 32 : 28;
+        int beamAlpha = scanMode == ScanOverlayMode.ACTIVE ? 188 : 118;
+
+        Matrix4f m = poseStack.last().pose();
+        for (int i = 0; i < SWEEP_TRAIL_SEGMENTS; i++) {
+            double aLead = leadRad - Math.toRadians(i * SWEEP_TRAIL_STEP_DEG);
+            double aTrail = leadRad - Math.toRadians((i + 1) * SWEEP_TRAIL_STEP_DEG);
+            float t = (float) i / (float) SWEEP_TRAIL_SEGMENTS;
+            int alpha = Math.round(Mth.lerp(t, maxTrailAlpha, minTrailAlpha));
+            emitRadarWedge(whiteVc, m, cx, cy, sweepZ, radius, aLead, aTrail, sr, sg, sb, alpha, light);
         }
-        int argb = variant.iconTintArgb();
+        // 前端高光扫描主射线（1.6° 窄楔）
+        emitRadarWedge(whiteVc, m, cx, cy, sweepZ + 0.00015F, radius,
+                leadRad, leadRad - Math.toRadians(1.6), sr, sg, sb, beamAlpha, light);
+
+        // 右上角脉冲呼吸指示灯（位于内框右上角外沿，不遮挡地图中心与四角铆钉）
+        float pulse = 0.55F + 0.45F * Mth.sin((float) (nowMs * 0.011));
+        int lampAlpha = Math.max(48, Math.round((scanMode == ScanOverlayMode.ACTIVE ? 235 : 155) * pulse));
+        float lampX = 117.5F / TEX_SIZE;
+        float lampY = 1.0F - (10.5F / TEX_SIZE);
+        float lampHalf = 0.013F;
+        poseStack.pushPose();
+        poseStack.translate(lampX, lampY, 0.0145F);
+        poseStack.mulPose(Axis.ZP.rotationDegrees(45.0F));
+        Matrix4f lm = poseStack.last().pose();
+        whiteVc.addVertex(lm, -lampHalf, -lampHalf, 0.0F).setColor(sr, sg, sb, lampAlpha).setUv(0.0F, 1.0F).setLight(light);
+        whiteVc.addVertex(lm, lampHalf, -lampHalf, 0.0F).setColor(sr, sg, sb, lampAlpha).setUv(1.0F, 1.0F).setLight(light);
+        whiteVc.addVertex(lm, lampHalf, lampHalf, 0.0F).setColor(sr, sg, sb, lampAlpha).setUv(1.0F, 0.0F).setLight(light);
+        whiteVc.addVertex(lm, -lampHalf, lampHalf, 0.0F).setColor(sr, sg, sb, lampAlpha).setUv(0.0F, 0.0F).setLight(light);
+        poseStack.popPose();
+    }
+
+    private static void emitRadarWedge(VertexConsumer vc, Matrix4f m, float cx, float cy, float z, float radius,
+                                       double aLead, double aTrail, int r, int g, int b, int a, int light) {
+        float xLead = cx + (float) Math.sin(aLead) * radius;
+        float yLead = cy + (float) Math.cos(aLead) * radius;
+        float xTrail = cx + (float) Math.sin(aTrail) * radius;
+        float yTrail = cy + (float) Math.cos(aTrail) * radius;
+        // CCW 绕序（正面朝 +Z）：圆心 -> 前端点 -> 拖尾点 -> 圆心
+        vc.addVertex(m, cx, cy, z).setColor(r, g, b, a).setUv(0.0F, 0.0F).setLight(light);
+        vc.addVertex(m, xLead, yLead, z).setColor(r, g, b, a).setUv(1.0F, 0.0F).setLight(light);
+        vc.addVertex(m, xTrail, yTrail, z).setColor(r, g, b, a).setUv(1.0F, 1.0F).setLight(light);
+        vc.addVertex(m, cx, cy, z).setColor(r, g, b, a).setUv(0.0F, 1.0F).setLight(light);
+    }
+
+    private static @Nullable PendingVariantPip createVariantPip(byte kind, double pxF, double pyF, float z) {
+        DecisiveBossVariant variant = DecisiveBossVariant.byChartKind(kind);
+        if (variant == null || variant == DecisiveBossVariant.PACHINA) {
+            return null;
+        }
+        return new PendingVariantPip(variant.iconTintArgb(), pxF, pyF, z);
+    }
+
+    private static void drawDecisiveVariantPip(PoseStack poseStack, VertexConsumer pipVc,
+                                               PendingVariantPip pip, int light) {
+        int argb = pip.argb();
         int r = (argb >> 16) & 0xFF;
         int g = (argb >> 8) & 0xFF;
         int b = argb & 0xFF;
-        float qx = (float) (pxF / TEX_SIZE);
-        float qy = (float) (1.0 - (pyF / TEX_SIZE));
+        float qx = (float) (pip.pxF() / TEX_SIZE);
+        float qy = (float) (1.0 - (pip.pyF() / TEX_SIZE));
         float half = 0.011F;
-        VertexConsumer pipVc = buffer.getBuffer(RenderType.text(com.lex0v0.piranport.client.render.RenderPrimitives.WHITE_TEX));
         poseStack.pushPose();
-        poseStack.translate(qx, qy, z);
+        poseStack.translate(qx, qy, pip.z());
         poseStack.mulPose(Axis.ZP.rotationDegrees(45.0F));
         Matrix4f m = poseStack.last().pose();
         pipVc.addVertex(m, -half, -half, 0.0F).setColor(r, g, b, 255).setUv(0.0F, 1.0F).setLight(light);
@@ -300,13 +472,45 @@ public final class SeaChartHandRenderer {
 
     private static void updateChartTextureIfNeeded(Minecraft mc, AbstractClientPlayer player, String dimId,
                                                    SeaChartSettings settings, @Nullable SeaChartSyncPayload snap,
-                                                   HandTextureSlot slot, String suffix) {
+                                                   HandTextureSlot slot, String suffix, long nowMs) {
+        if (snap != slot.lastObservedSnap) {
+            SeaChartSyncPayload prev = slot.lastObservedSnap;
+            if (prev != null && prev.isCoarse()
+                    && snap != null && !snap.isCoarse()
+                    && prev.dimensionId().equals(snap.dimensionId())
+                    && prev.scaleBlocks() == snap.scaleBlocks()) {
+                slot.previousCoarseSnap = prev;
+                slot.sharpenStartMs = nowMs;
+            } else if (snap == null || snap.isCoarse()
+                    || (slot.previousCoarseSnap != null
+                    && (!slot.previousCoarseSnap.dimensionId().equals(dimId)
+                    || slot.previousCoarseSnap.scaleBlocks() != snap.scaleBlocks()))) {
+                slot.previousCoarseSnap = null;
+                slot.sharpenStartMs = 0L;
+            }
+            slot.lastObservedSnap = snap;
+        }
+
+        float sharpenRadiusPx = -1.0F;
+        int sharpenBucket = -1;
+        if (slot.previousCoarseSnap != null) {
+            long elapsed = nowMs - slot.sharpenStartMs;
+            sharpenRadiusPx = computeSharpenRadiusPx(elapsed);
+            if (sharpenRadiusPx < 0.0F) {
+                slot.previousCoarseSnap = null;
+                slot.sharpenStartMs = 0L;
+            } else {
+                sharpenBucket = (int) (elapsed / 33L);
+            }
+        }
+
         int quantPos = Math.max(1, settings.scaleBlocks() / 128);
         int qX = Mth.floor(player.getX() / quantPos);
         int qZ = Mth.floor(player.getZ() / quantPos);
         // 北向上模式下底图不随视角旋转，原地转头无需重绘底图或上传纹理，仅由悬浮玩家箭头每帧平滑旋转。
         int qYaw = settings.headingUp() ? Math.floorMod(Math.round(player.getYRot() / 2.0F), 180) : 0;
-        RedrawKey key = new RedrawKey(SeaChartClientState.revision(), dimId, settings.scaleBlocks(), settings.headingUp(), qX, qZ, qYaw);
+        RedrawKey key = new RedrawKey(SeaChartClientState.revision(), dimId, settings.scaleBlocks(),
+                settings.headingUp(), qX, qZ, qYaw, sharpenBucket);
 
         if (slot.texture != null && key.equals(slot.lastKey)) {
             return;
@@ -320,14 +524,21 @@ public final class SeaChartHandRenderer {
         NativeImage img = slot.texture.getPixels();
         if (img == null) return;
 
-        renderTerrainBaseBitmap(img, player, dimId, settings, snap);
+        slot.lastRenderHadUnscanned = renderTerrainBaseBitmap(
+                img, player.getX(), player.getZ(), player.getYRot(),
+                dimId, settings, snap, slot.previousCoarseSnap, sharpenRadiusPx);
         slot.texture.upload();
     }
 
-    private static void renderTerrainBaseBitmap(NativeImage img, AbstractClientPlayer player, String dimId,
-                                                SeaChartSettings settings, @Nullable SeaChartSyncPayload snap) {
+    private static boolean renderTerrainBaseBitmap(NativeImage img, double playerX, double playerZ, float yawDeg,
+                                                   String dimId, SeaChartSettings settings,
+                                                   @Nullable SeaChartSyncPayload snap,
+                                                   @Nullable SeaChartSyncPayload coarseSnap,
+                                                   float sharpenRadiusPx) {
         boolean abyssalPalette = AbyssalDimensionConstants.DIMENSION_ID.equals(dimId);
         int colBevel = abyssalPalette ? COL_ABYSSAL_FRAME_BEVEL : COL_FRAME_BEVEL;
+        int colUnscannedBg = abyssalPalette ? COL_ABYSSAL_UNSCANNED_BG : COL_UNSCANNED_BG;
+        int colUnscannedGrid = abyssalPalette ? COL_ABYSSAL_UNSCANNED_GRID : COL_UNSCANNED_GRID;
         int colDeepSea = abyssalPalette ? COL_ABYSSAL_DEEP_SEA : COL_DEEP_SEA;
         int colSea = abyssalPalette ? COL_ABYSSAL_SEA : COL_SEA;
         int colLand = abyssalPalette ? COL_ABYSSAL_LAND : COL_LAND;
@@ -335,8 +546,11 @@ public final class SeaChartHandRenderer {
         int ringR = abyssalPalette ? ABYSSAL_RING_R : RING_R;
         int ringG = abyssalPalette ? ABYSSAL_RING_G : RING_G;
         int ringB = abyssalPalette ? ABYSSAL_RING_B : RING_B;
+        int sweepR = abyssalPalette ? ABYSSAL_SWEEP_R : SWEEP_R;
+        int sweepG = abyssalPalette ? ABYSSAL_SWEEP_G : SWEEP_G;
+        int sweepB = abyssalPalette ? ABYSSAL_SWEEP_B : SWEEP_B;
 
-        // 1. 外框与深海暗底
+        // 1. 外框与未扫描暗经纬网格底（明确区分“正在扫描/未覆盖区域”与“真实海水”）
         for (int y = 0; y < TEX_SIZE; y++) {
             for (int x = 0; x < TEX_SIZE; x++) {
                 boolean outer = x < 3 || x >= TEX_SIZE - 3 || y < 3 || y >= TEX_SIZE - 3;
@@ -347,7 +561,8 @@ public final class SeaChartHandRenderer {
                     img.setPixelRGBA(x, y, (x == 3 || y == 3 || x == TEX_SIZE - 4 || y == TEX_SIZE - 4)
                             ? colBevel : COL_FRAME_OUTER);
                 } else {
-                    img.setPixelRGBA(x, y, colSea);
+                    boolean gridLine = ((x - MAP_MIN) & 7) == 0 || ((y - MAP_MIN) & 7) == 0;
+                    img.setPixelRGBA(x, y, gridLine ? colUnscannedGrid : colUnscannedBg);
                 }
             }
         }
@@ -359,36 +574,58 @@ public final class SeaChartHandRenderer {
             }
         }
 
-        double playerX = player.getX();
-        double playerZ = player.getZ();
-        double yawRad = Math.toRadians(player.getYRot());
+        double yawRad = Math.toRadians(yawDeg);
         double rotAngle = settings.headingUp() ? (Math.PI - yawRad) : 0.0;
         double cosA = Math.cos(rotAngle);
         double sinA = Math.sin(rotAngle);
         double blocksPerPx = (settings.scaleBlocks() * 2.0) / MAP_SPAN;
+        boolean hadUnscanned = snap == null;
 
-        // 2. 绘制 128x128 2-bit 海陆/深海/河流底图，并仅对「陆地邻接海洋/深海」绘制 1px 亮青海岸线（河流不加高亮描边）
+        // 2. 绘制 128x128 2-bit 海陆/深海/河流底图；若处于粗->精锐化窗口，按径向锁波半径无缝过渡
         if (snap != null) {
             byte[] cellState = CELL_STATE_BUF;
             double snapStep = (snap.scaleBlocks() * 2.0) / SeaChartSyncPayload.GRID_SIZE;
             double snapOriginX = snap.centerX() - snap.scaleBlocks();
             double snapOriginZ = snap.centerZ() - snap.scaleBlocks();
 
+            boolean blendingSharpen = sharpenRadiusPx >= 0.0F && coarseSnap != null;
+            double coarseStep = blendingSharpen ? (coarseSnap.scaleBlocks() * 2.0) / SeaChartSyncPayload.GRID_SIZE : 0.0;
+            double coarseOriginX = blendingSharpen ? coarseSnap.centerX() - coarseSnap.scaleBlocks() : 0.0;
+            double coarseOriginZ = blendingSharpen ? coarseSnap.centerZ() - coarseSnap.scaleBlocks() : 0.0;
+            float sharpenRadiusSqr = sharpenRadiusPx * sharpenRadiusPx;
+
             for (int py = 0; py < MAP_SPAN; py++) {
-                double sy = (py + MAP_MIN - MAP_CENTER) * blocksPerPx;
+                double dyCenter = py + MAP_MIN - MAP_CENTER;
+                double sy = dyCenter * blocksPerPx;
                 int rowOff = py * MAP_SPAN;
                 for (int px = 0; px < MAP_SPAN; px++) {
-                    double sx = (px + MAP_MIN - MAP_CENTER) * blocksPerPx;
+                    double dxCenter = px + MAP_MIN - MAP_CENTER;
+                    double sx = dxCenter * blocksPerPx;
                     double wx = playerX + sx * cosA + sy * sinA;
                     double wz = playerZ - sx * sinA + sy * cosA;
-                    int gx = Mth.floor((wx - snapOriginX) / snapStep);
-                    int gz = Mth.floor((wz - snapOriginZ) / snapStep);
-                    if (!snap.isCellInBounds(gx, gz)) {
+
+                    byte sampled = -1;
+                    if (blendingSharpen && (dxCenter * dxCenter + dyCenter * dyCenter) > sharpenRadiusSqr) {
+                        int cgx = Mth.floor((wx - coarseOriginX) / coarseStep);
+                        int cgz = Mth.floor((wz - coarseOriginZ) / coarseStep);
+                        if (coarseSnap.isCellInBounds(cgx, cgz)) {
+                            sampled = coarseSnap.cellAt(cgx, cgz);
+                        }
+                    }
+                    if (sampled < 0) {
+                        int gx = Mth.floor((wx - snapOriginX) / snapStep);
+                        int gz = Mth.floor((wz - snapOriginZ) / snapStep);
+                        if (snap.isCellInBounds(gx, gz)) {
+                            sampled = snap.cellAt(gx, gz);
+                        }
+                    }
+
+                    if (sampled < 0) {
                         cellState[rowOff + px] = -1;
+                        hadUnscanned = true;
                     } else {
-                        byte c = snap.cellAt(gx, gz);
-                        cellState[rowOff + px] = c;
-                        int col = switch (c) {
+                        cellState[rowOff + px] = sampled;
+                        int col = switch (sampled) {
                             case SeaChartSyncPayload.CELL_LAND -> colLand;
                             case SeaChartSyncPayload.CELL_RIVER -> COL_RIVER;
                             case SeaChartSyncPayload.CELL_DEEP_OCEAN -> colDeepSea;
@@ -429,6 +666,42 @@ public final class SeaChartHandRenderer {
         drawCircle(img, MAP_CENTER, MAP_CENTER, 19, ringR, ringG, ringB, RING_ALPHA, colCoast);
         drawCircle(img, MAP_CENTER, MAP_CENTER, 38, ringR, ringG, ringB, RING_ALPHA, colCoast);
         drawCircle(img, MAP_CENTER, MAP_CENTER, 56, ringR, ringG, ringB, RING_ALPHA, colCoast);
+
+        // 4. 粗->精径向雷达锁波高光环（波前扫过时清晰点亮，凸显从模糊轮廓锁入高清海岸线的瞬间）
+        if (sharpenRadiusPx >= 1.0F && coarseSnap != null && snap != null) {
+            int outerR = Math.min(58, Mth.ceil(sharpenRadiusPx + 1.0F));
+            int minY = Math.max(MAP_MIN, MAP_CENTER - outerR);
+            int maxY = Math.min(MAP_MAX, MAP_CENTER + outerR);
+            int minX = Math.max(MAP_MIN, MAP_CENTER - outerR);
+            int maxX = Math.min(MAP_MAX, MAP_CENTER + outerR);
+            for (int y = minY; y <= maxY; y++) {
+                float dy = y - MAP_CENTER;
+                for (int x = minX; x <= maxX; x++) {
+                    float dx = x - MAP_CENTER;
+                    float dist = Mth.sqrt(dx * dx + dy * dy);
+                    float delta = sharpenRadiusPx - dist;
+                    if (delta >= -0.8F && delta <= 3.2F) {
+                        float waveAlpha = delta <= 0.8F ? 0.62F : 0.42F * (1.0F - (delta - 0.8F) / 2.4F);
+                        blendAlphaUnconditional(img, x, y, sweepR, sweepG, sweepB, waveAlpha);
+                    }
+                }
+            }
+        }
+
+        return hadUnscanned;
+    }
+
+    private static void blendAlphaUnconditional(NativeImage img, int x, int y, int sr, int sg, int sb, float alpha) {
+        if (x < MAP_MIN || x > MAP_MAX || y < MAP_MIN || y > MAP_MAX) return;
+        int bg = img.getPixelRGBA(x, y);
+        int br = bg & 0xFF;
+        int bgG = (bg >> 8) & 0xFF;
+        int bb = (bg >> 16) & 0xFF;
+        float inv = 1.0F - alpha;
+        int r = Math.min(255, Math.round(br * inv + sr * alpha));
+        int g = Math.min(255, Math.round(bgG * inv + sg * alpha));
+        int b = Math.min(255, Math.round(bb * inv + sb * alpha));
+        img.setPixelRGBA(x, y, abgr(255, r, g, b));
     }
 
     private static boolean isOceanState(byte state) {

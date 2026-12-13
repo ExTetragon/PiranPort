@@ -78,7 +78,7 @@ public final class EquipmentDefinitions {
             new EquipmentDefinition(id("improved_dc_projector"), EquipmentCategory.DEPTH_CHARGE_PROJECTOR,
                     List.of("改良型深弹投射器", "Improved Depth Charge Projector", "改良深弹", "改进深弹"), 1561, ShipStats.ZERO, 0, Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), NavalTier.T2),
             new EquipmentDefinition(id("hedgehog_projector"), EquipmentCategory.DEPTH_CHARGE_PROJECTOR,
-                    List.of("刺猬弹深弹投射器", "Hedgehog Projector", "刺猬弹", "刺猬", "Hedgehog"), 1850, ShipStats.ZERO, 0, Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), NavalTier.T3),
+                    List.of("先进型深弹投射器", "Advanced Depth Charge Projector", "刺猬弹深弹投射器", "Hedgehog Projector", "刺猬弹", "刺猬", "Hedgehog"), 1850, ShipStats.ZERO, 0, Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), NavalTier.T3),
             new EquipmentDefinition(id("sy1_launcher"), EquipmentCategory.MISSILE_LAUNCHER,
                     List.of("上游-1发射器", "SY-1 Launcher", "上游1", "SY1", "SY-1"), 1800, ShipStats.ZERO, 0, Optional.empty(), Optional.empty(), Optional.empty(), Optional.of(MissileSpec.SURFACE_ANTI_SHIP), NavalTier.T2),
             new EquipmentDefinition(id("kt15m_brk_launcher"), EquipmentCategory.MISSILE_LAUNCHER,

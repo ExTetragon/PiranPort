@@ -43,7 +43,7 @@ public final class RiggingTransformEvents {
         PlayerRiggingSurvivalController.onLivingIncomingDamage(event);
     }
 
-    // 手持快修右键瞬时回血（受 allowManualQuickRepair 开关、非射控态与非满血校验控制）。
+    // 手持快修右键瞬时回血/灭火（受 allowManualQuickRepair 开关、非射控态与缺血或着火校验控制）。
     @SubscribeEvent
     public static void onRightClickItem(PlayerInteractEvent.RightClickItem event) {
         if (!event.getItemStack().is(ModItems.QUICK_REPAIR.get())) return;
@@ -52,7 +52,7 @@ public final class RiggingTransformEvents {
         boolean fireControl = player.level().isClientSide
                 ? com.lex0v0.piranport.client.ClientRiggingCache.self().fireControlActive()
                 : PlayerRiggingRules.isFireControlActive(player);
-        if (fireControl || player.getHealth() >= player.getMaxHealth()) return;
+        if (fireControl || (player.getHealth() >= player.getMaxHealth() && !player.isOnFire())) return;
         if (player instanceof ServerPlayer serverPlayer) {
             if (PlayerRiggingSurvivalController.tryManualQuickRepair(serverPlayer, event.getHand())) {
                 event.setCanceled(true);
