@@ -285,11 +285,14 @@ public final class RiggingFitEvaluator {
             if (type == ShipType.SUBMARINE) {
                 return missileSpec.submarineCapable() ? null : SlotUnfitReason.MISSILE_FORBIDDEN;
             }
-            if (type == ShipType.AIRCRAFT_CARRIER || type == ShipType.LIGHT_AIRCRAFT_CARRIER) {
-                int usedForRole = missileSpec.role() == MissileRole.ANTI_AIR ? antiAirMissiles : antiShipMissiles;
-                if (usedForRole >= 1) {
-                    return SlotUnfitReason.MISSILE_LIMIT_EXCEEDED;
-                }
+            if (missileSpec.isAntiAir()) {
+                return null;
+            }
+            if (missileSpec.submarineCapable()) {
+                return SlotUnfitReason.MISSILE_FORBIDDEN;
+            }
+            if (antiShipMissiles >= 1) {
+                return SlotUnfitReason.MISSILE_LIMIT_EXCEEDED;
             }
             return null;
         }

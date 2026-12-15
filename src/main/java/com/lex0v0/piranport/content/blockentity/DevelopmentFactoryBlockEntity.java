@@ -169,6 +169,69 @@ public final class DevelopmentFactoryBlockEntity extends ManufacturingBlockEntit
         return true;
     }
 
+    // 0.6.5 战利品一键无料满修满油：瞬间修满身上穿戴核心与手动槽全部受损/缺油装备，0 耗油钢铝。
+    public boolean executeTrophyFullRefit(ServerPlayer player, Container manualContainer) {
+        if (!usable() || player == null || player.isSpectator()) return false;
+        int eqCount = PlayerRiggingRules.countEquippedRefitTargets(player);
+        java.util.List<Integer> manSlots = new java.util.ArrayList<>();
+        if (manualContainer != null) {
+            for (int i = 0; i < manualContainer.getContainerSize(); i++) {
+                if (PlayerRiggingRules.needsEquipmentRefit(manualContainer.getItem(i))) {
+                    manSlots.add(i);
+                }
+            }
+        }
+        int total = eqCount + manSlots.size();
+        if (total <= 0) {
+            player.displayClientMessage(Component.translatable("message.piranport.refit.none_needed"), true);
+            return false;
+        }
+        int cost = PlayerRiggingRules.computeRefitTrophyCost(total);
+        Item trophy = ModItems.NAVAL_TROPHY.get();
+        if (!player.isCreative()) {
+            int invCount = com.lex0v0.piranport.util.InventoryUtil.countMatching(player.getInventory(), s -> s.is(trophy));
+            int cargoCount = PlayerRiggingRules.canModifyRegion(player, com.lex0v0.piranport.content.item.rigging.RiggingRegion.CARGO)
+                    ? PlayerRiggingRules.countRegionMatching(player, com.lex0v0.piranport.content.item.rigging.RiggingRegion.CARGO, s -> s.is(trophy))
+                    : 0;
+            if ((long) invCount + cargoCount < cost) {
+                player.displayClientMessage(Component.translatable("message.piranport.harbor_desk.insufficient_trophy"), true);
+                return false;
+            }
+            int remaining = cost;
+            Inventory inv = player.getInventory();
+            for (int i = 0; i < inv.getContainerSize() && remaining > 0; i++) {
+                ItemStack st = inv.getItem(i);
+                if (!st.isEmpty() && st.is(trophy)) {
+                    int take = Math.min(remaining, st.getCount());
+                    st.shrink(take);
+                    remaining -= take;
+                }
+            }
+            if (remaining < cost) inv.setChanged();
+            if (remaining > 0) {
+                PlayerRiggingRules.consumeRegionMatching(player,
+                        com.lex0v0.piranport.content.item.rigging.RiggingRegion.CARGO, s -> s.is(trophy),
+                        remaining, null, true);
+            }
+        }
+        int done = eqCount > 0 ? PlayerRiggingRules.executeFullEquippedRefit(player) : 0;
+        for (int slot : manSlots) {
+            ItemStack st = manualContainer.getItem(slot);
+            PlayerRiggingRules.refitEquipmentStackInPlace(st);
+            manualContainer.setItem(slot, st);
+            done++;
+        }
+        if (manualContainer != null && !manSlots.isEmpty()) {
+            manualContainer.setChanged();
+        }
+        if (level != null) {
+            level.playSound(null, worldPosition, ModSounds.REPAIR_COMPLETE.get(), SoundSource.BLOCKS, 0.70F, 1.12F);
+        }
+        player.displayClientMessage(Component.translatable("message.piranport.refit.trophy_done",
+                done, player.isCreative() ? 0 : cost), true);
+        return true;
+    }
+
     // 原子执行本轮装备解体：金属粒优先回填工厂 12 格缓存（溢出进背包/掉落），零耗油不扰开发。
     public boolean executeAtomicDismantle(ServerPlayer player, Container manualContainer, List<Integer> manualSlots) {
         if (!usable() || player == null || player.isSpectator() || manualContainer == null) return false;
@@ -182,11 +245,23 @@ public final class DevelopmentFactoryBlockEntity extends ManufacturingBlockEntit
         }
 
         EquipmentSurvivalMath.SalvageMetalYield totalMetals = EquipmentSurvivalMath.SalvageMetalYield.ZERO;
+        int totalReturnedFuelMb = 0;
+        int totalXp = 0;
 
         for (int slot : manualSlots) {
             ItemStack cur = manualContainer.getItem(slot);
             if (!DevelopmentFactoryMenu.isDismantlableEquipment(cur)) return false;
             totalMetals = totalMetals.add(salvageMetalFor(cur));
+            if (EquipmentRules.isAircraft(cur)) {
+                int planeFuel = EquipmentRules.fuel(cur).getFluid().getAmount();
+                if (planeFuel > 0) {
+                    totalReturnedFuelMb = (int) Math.min(Integer.MAX_VALUE, (long) totalReturnedFuelMb + planeFuel);
+                }
+            }
+            var defOpt = EquipmentRules.definition(cur);
+            double remaining = cur.getMaxDamage() <= 0 ? 0.0
+                    : (double) (cur.getMaxDamage() - Math.clamp(cur.getDamageValue(), 0, cur.getMaxDamage())) / cur.getMaxDamage();
+            totalXp += EquipmentSurvivalMath.computeSalvageXp(defOpt.map(d -> d.tier()).orElse(null), remaining);
         }
 
         for (int slot : manualSlots) {
@@ -196,16 +271,26 @@ public final class DevelopmentFactoryBlockEntity extends ManufacturingBlockEntit
 
         returnItemChunked(ModItems.STEEL_NUGGET.get(), totalMetals.steelNuggets(), player);
         returnItemChunked(ModItems.ALUMINUM_NUGGET.get(), totalMetals.aluminumNuggets(), player);
+        int absorbedFuel = fillFuelDirect(totalReturnedFuelMb);
+        if (totalXp > 0) {
+            player.giveExperiencePoints(totalXp);
+        }
         changed();
 
         if (level != null) {
             level.playSound(null, worldPosition, ModSounds.REPAIR_COMPLETE.get(), SoundSource.BLOCKS, 0.65F, 1.22F);
         }
-        player.displayClientMessage(Component.translatable("message.piranport.development_factory.dismantle_done",
-                manualSlots.size(), totalMetals.steelNuggets(), totalMetals.aluminumNuggets()), true);
+        if (absorbedFuel > 0) {
+            player.displayClientMessage(Component.translatable("message.piranport.development_factory.dismantle_done_full",
+                    manualSlots.size(), totalMetals.steelNuggets(), totalMetals.aluminumNuggets(), absorbedFuel, totalXp), true);
+        } else {
+            player.displayClientMessage(Component.translatable("message.piranport.development_factory.dismantle_done_xp",
+                    manualSlots.size(), totalMetals.steelNuggets(), totalMetals.aluminumNuggets(), totalXp), true);
+        }
         ModLog.machine(ModLog.Event.FACTORY_DISMANTLE, this, "player", player.getUUID(),
                 "count", manualSlots.size(),
-                "steelNuggets", totalMetals.steelNuggets(), "aluminumNuggets", totalMetals.aluminumNuggets());
+                "steelNuggets", totalMetals.steelNuggets(), "aluminumNuggets", totalMetals.aluminumNuggets(),
+                "returnedFuelMb", absorbedFuel, "xp", totalXp);
         return true;
     }
 

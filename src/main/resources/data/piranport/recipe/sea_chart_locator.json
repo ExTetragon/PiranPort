@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "A",
+    "M",
+    "C"
+  ],
+  "key": {
+    "A": { "tag": "c:ingots/aluminum" },
+    "M": [
+      { "item": "minecraft:map" },
+      { "item": "minecraft:filled_map" }
+    ],
+    "C": { "item": "minecraft:compass" }
+  },
+  "result": {
+    "id": "piranport:sea_chart_locator",
+    "count": 1
+  }
+}

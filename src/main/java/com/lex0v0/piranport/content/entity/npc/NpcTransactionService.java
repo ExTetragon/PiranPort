@@ -122,6 +122,14 @@ public final class NpcTransactionService {
         if (payload.action() == PortNpcActionPayload.ActionType.DEREGISTER_HARBOR) {
             return executeRequestDeregisterHarbor(player, sl, menu);
         }
+        if (payload.action() == PortNpcActionPayload.ActionType.TOGGLE_HARBOR_CHUNK_LOADING) {
+            boolean ok = executeToggleHarborChunkLoading(player, sl, menu);
+            NpcNetworking.syncLedgerTo(player, localAnchor);
+            if (ok) {
+                menu.broadcastChanges();
+            }
+            return ok;
+        }
 
         if (payload.action() == PortNpcActionPayload.ActionType.SUMMON_NPC) {
             if (menu.remoteMode() || localAnchor == null) {
@@ -132,6 +140,16 @@ public final class NpcTransactionService {
             boolean ok = localAnchor.trySummonOrRecall(sl, player);
             NpcNetworking.syncLedgerTo(player, localAnchor);
             return ok;
+        }
+
+        // 0.6.5 统一 5 设施远程只读门禁：通过提督终端打开且目标母港区块未加载时，所有业务写操作统一拦截并提示一键开启常载。
+        if (menu.remoteMode()) {
+            ServerLevel overworld = sl.getServer().overworld();
+            if (!com.lex0v0.piranport.content.harbor.HarborChunkLoadManager.isHarborChunkLoaded(overworld, menu.admiraltyPos())) {
+                player.displayClientMessage(Component.translatable("message.piranport.harbor.remote_readonly_need_chunkload"), true);
+                NpcNetworking.syncLedgerTo(player, null);
+                return false;
+            }
         }
 
         // 仅在本地锚点处于驻员被击杀后的休整冷却期时拦截操作；严禁用 npcAlive==false 阻断空岗提督府或跨建筑跳转！
@@ -173,6 +191,15 @@ public final class NpcTransactionService {
                     && executeAcademyToggleEquip(player, payload.entryId());
             case ACADEMY_DRILL -> menu.facilityType() == HarborFacilityType.ACADEMY
                     && executeAcademyDrill(player, cargoFirst);
+            case TROPHY_FULL_REFIT -> menu.facilityType() == HarborFacilityType.ADMIRALTY
+                    && executeTrophyFullRefit(player, cargoFirst);
+            case CANTEEN_BUY_POINTS_TROPHY -> menu.facilityType() == HarborFacilityType.CANTEEN
+                    && executeCanteenBuyPointsWithTrophy(player, sl, menu, localAnchor, payload.amount(), cargoFirst);
+            case ACADEMY_MERIT_BOOST -> menu.facilityType() == HarborFacilityType.ACADEMY
+                    && executeAcademyMeritBoost(player, cargoFirst);
+            case ACTIVATE_FLAGSHIP_BLESSING -> (menu.facilityType() == HarborFacilityType.ADMIRALTY
+                    || menu.facilityType() == HarborFacilityType.SHOP)
+                    && executeActivateFlagshipBlessing(player, cargoFirst);
             default -> false;
         };
         NpcNetworking.syncLedgerTo(player, localAnchor);
@@ -443,6 +470,12 @@ public final class NpcTransactionService {
         }
         BlockPos admPos = menu.admiraltyPos() != null ? menu.admiraltyPos() : menu.anchorPos();
         ServerLevel overworld = sl.getServer().overworld();
+        if (menu.remoteMode()
+                && !com.lex0v0.piranport.content.harbor.HarborChunkLoadManager.isHarborChunkLoaded(overworld, admPos)) {
+            player.displayClientMessage(Component.translatable("message.piranport.harbor.remote_readonly_need_chunkload"), true);
+            NpcNetworking.syncLedgerTo(player, null);
+            return false;
+        }
         var recOpt = HarborRegistrySavedData.findRecord(overworld, admPos);
         if (recOpt.isEmpty()) {
             player.displayClientMessage(Component.translatable("message.piranport.admiralty.inert"), true);
@@ -789,6 +822,12 @@ public final class NpcTransactionService {
                 bp.setCount(offer.rewardCount());
                 yield bp;
             }
+            case SALVAGE_CRATE -> {
+                var kind = com.lex0v0.piranport.domain.expedition.SalvageCrateKind.byId(offer.rewardTarget().getPath());
+                yield com.lex0v0.piranport.content.item.harbor.SalvageCrateItem.create(
+                        kind != null ? kind : com.lex0v0.piranport.domain.expedition.SalvageCrateKind.OCEAN,
+                        offer.rewardCount());
+            }
         };
     }
 
@@ -852,9 +891,23 @@ public final class NpcTransactionService {
         if (!ledger.markCommissionClaimed(commissionId, def.requiredCount())) {
             return false;
         }
-        InventoryUtil.giveOrDropCount(player, new ItemStack(ModItems.NAVAL_TROPHY.get()), def.rewardTrophy());
-        player.displayClientMessage(
-                Component.translatable("message.piranport.commission.claimed", def.rewardTrophy()), true);
+        if (def.rewardTrophy() > 0) {
+            InventoryUtil.giveOrDropCount(player, new ItemStack(ModItems.NAVAL_TROPHY.get()), def.rewardTrophy());
+        }
+        if (def.rewardTicket() > 0) {
+            InventoryUtil.giveOrDropCount(player, new ItemStack(ModItems.REQUISITION_TICKET.get()), def.rewardTicket());
+        }
+        if (def.rewardTrophy() > 0 && def.rewardTicket() > 0) {
+            player.displayClientMessage(
+                    Component.translatable("message.piranport.commission.claimed_both",
+                            def.rewardTicket(), def.rewardTrophy()), true);
+        } else if (def.rewardTicket() > 0) {
+            player.displayClientMessage(
+                    Component.translatable("message.piranport.commission.claimed_ticket", def.rewardTicket()), true);
+        } else {
+            player.displayClientMessage(
+                    Component.translatable("message.piranport.commission.claimed", def.rewardTrophy()), true);
+        }
         return true;
     }
 
@@ -1061,6 +1114,192 @@ public final class NpcTransactionService {
             }
         }
         return res.changed();
+    }
+
+    // ---- 0.6.5 四项「0 新物品」设施即时扣币服务 ----
+
+    public static final int CANTEEN_POINTS_PER_TROPHY = 12;
+    public static final int CANTEEN_TROPHY_MAX_BATCH = 5;
+    public static final int ACADEMY_MERIT_BOOST_COST = 2;
+    public static final int ACADEMY_MERIT_PROFICIENCY_GAIN = 15;
+    public static final int ACADEMY_MERIT_TRAINING_GAIN = 250;
+
+    private static boolean executeTrophyFullRefit(ServerPlayer player, boolean cargoFirst) {
+        int refitCount = PlayerRiggingRules.countEquippedRefitTargets(player);
+        if (refitCount <= 0) {
+            player.displayClientMessage(Component.translatable("message.piranport.refit.none_needed"), true);
+            return false;
+        }
+        int cost = PlayerRiggingRules.computeRefitTrophyCost(refitCount);
+        Item trophy = ModItems.NAVAL_TROPHY.get();
+        if (!player.isCreative()) {
+            if (countAvailable(player, s -> s.is(trophy)) < cost) {
+                player.displayClientMessage(Component.translatable("message.piranport.harbor_desk.insufficient_trophy"), true);
+                return false;
+            }
+            if (!consumeAvailable(player, s -> s.is(trophy), cost, cargoFirst)) {
+                return false;
+            }
+        }
+        int done = PlayerRiggingRules.executeFullEquippedRefit(player);
+        if (done <= 0) {
+            if (!player.isCreative()) {
+                InventoryUtil.giveOrDropCount(player, new ItemStack(trophy), cost);
+            }
+            return false;
+        }
+        player.level().playSound(null, player.blockPosition(),
+                com.lex0v0.piranport.registry.ModSounds.REPAIR_COMPLETE.get(), SoundSource.PLAYERS, 0.70F, 1.12F);
+        player.displayClientMessage(Component.translatable("message.piranport.refit.trophy_done",
+                done, player.isCreative() ? 0 : cost), true);
+        return true;
+    }
+
+    private static boolean executeCanteenBuyPointsWithTrophy(
+            ServerPlayer player, ServerLevel sl, AbstractHarborFacilityMenu menu,
+            @Nullable AbstractPortNpcAnchorBlockEntity localAnchor, int requestedAmount, boolean cargoFirst) {
+        HarborCanteenBlockEntity canteenBe = resolveTargetCanteen(sl, menu, localAnchor);
+        if (canteenBe == null) {
+            player.displayClientMessage(Component.translatable("message.piranport.canteen.remote_unloaded"), true);
+            return false;
+        }
+        int batch = Math.clamp(requestedAmount, 1, CANTEEN_TROPHY_MAX_BATCH);
+        Item trophy = ModItems.NAVAL_TROPHY.get();
+        if (!player.isCreative()) {
+            long avail = countAvailable(player, s -> s.is(trophy));
+            if (avail < 1L) {
+                player.displayClientMessage(Component.translatable("message.piranport.harbor_desk.insufficient_trophy"), true);
+                return false;
+            }
+            batch = (int) Math.min(batch, avail);
+            if (!consumeAvailable(player, s -> s.is(trophy), batch, cargoFirst)) {
+                return false;
+            }
+        }
+        int gained = batch * CANTEEN_POINTS_PER_TROPHY;
+        ServerLevel canteenLevel = canteenBe.getLevel() instanceof ServerLevel cl ? cl : sl.getServer().overworld();
+        canteenBe.addSupplyPoints(canteenLevel, gained);
+        player.level().playSound(null, player.blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP,
+                SoundSource.PLAYERS, 0.45F, 1.30F);
+        player.displayClientMessage(Component.translatable("message.piranport.canteen.bought_points_trophy",
+                player.isCreative() ? 0 : batch, gained), true);
+        return true;
+    }
+
+    private static boolean executeAcademyMeritBoost(ServerPlayer player, boolean cargoFirst) {
+        ItemStack core = CoreTacticRuntime.peekValidEquippedCore(player);
+        if (core == null) {
+            player.displayClientMessage(Component.translatable("message.piranport.academy.no_equipped_core"), true);
+            return false;
+        }
+        int curProf = RiggingCoreRules.getProficiency(core);
+        boolean hasActiveTraining = RiggingCoreRules.tactics(core).activeTraining().isPresent();
+        if (curProf >= CoreTacticMath.PROFICIENCY_MAX && !hasActiveTraining) {
+            player.displayClientMessage(Component.translatable("message.piranport.academy.merit_boost_maxed"), true);
+            return false;
+        }
+        Item merit = ModItems.MERIT_MEDAL.get();
+        if (!player.isCreative()) {
+            if (countAvailable(player, s -> s.is(merit)) < ACADEMY_MERIT_BOOST_COST) {
+                player.displayClientMessage(Component.translatable("message.piranport.harbor_desk.insufficient_merit"), true);
+                return false;
+            }
+            if (!consumeAvailable(player, s -> s.is(merit), ACADEMY_MERIT_BOOST_COST, cargoFirst)) {
+                return false;
+            }
+        }
+        var res = CoreTacticRuntime.advanceEquippedCoreFromAcademy(
+                player, ACADEMY_MERIT_PROFICIENCY_GAIN, ACADEMY_MERIT_TRAINING_GAIN);
+        if (!res.changed()) {
+            if (!player.isCreative()) {
+                InventoryUtil.giveOrDropCount(player, new ItemStack(merit), ACADEMY_MERIT_BOOST_COST);
+            }
+            return false;
+        }
+        player.level().playSound(null, player.blockPosition(), SoundEvents.PLAYER_LEVELUP,
+                SoundSource.PLAYERS, 0.55F, 1.30F);
+        if (res.graduatedTacticId() == null) {
+            player.displayClientMessage(Component.translatable("message.piranport.academy.merit_boost_done",
+                    res.proficiencyGained(), res.newProficiency()), true);
+        }
+        return true;
+    }
+
+    private static boolean executeActivateFlagshipBlessing(ServerPlayer player, boolean cargoFirst) {
+        int cost = com.lex0v0.piranport.content.effect.FlagshipBlessingMobEffect.MERIT_COST;
+        Item merit = ModItems.MERIT_MEDAL.get();
+        if (!player.isCreative()) {
+            if (countAvailable(player, s -> s.is(merit)) < cost) {
+                player.displayClientMessage(Component.translatable("message.piranport.harbor_desk.insufficient_merit"), true);
+                return false;
+            }
+            if (!consumeAvailable(player, s -> s.is(merit), cost, cargoFirst)) {
+                return false;
+            }
+        }
+        player.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                com.lex0v0.piranport.registry.ModMobEffects.FLAGSHIP_BLESSING,
+                com.lex0v0.piranport.content.effect.FlagshipBlessingMobEffect.DURATION_TICKS,
+                0, false, true, true));
+        player.level().playSound(null, player.blockPosition(), SoundEvents.BEACON_POWER_SELECT,
+                SoundSource.PLAYERS, 0.65F, 1.25F);
+        player.displayClientMessage(Component.translatable("message.piranport.flagship_blessing.activated",
+                player.isCreative() ? 0 : cost), true);
+        return true;
+    }
+
+    private static boolean executeToggleHarborChunkLoading(
+            ServerPlayer player, ServerLevel sl, AbstractHarborFacilityMenu menu) {
+        BlockPos admPos = menu.admiraltyPos() != null
+                ? menu.admiraltyPos()
+                : (menu.facilityType() == HarborFacilityType.ADMIRALTY ? menu.anchorPos() : null);
+        if (admPos == null) return false;
+        if (!menu.remoteMode() && sl.dimension() != net.minecraft.world.level.Level.OVERWORLD) {
+            player.displayClientMessage(Component.translatable("message.piranport.admiralty.inert"), true);
+            return false;
+        }
+        ServerLevel overworld = sl.getServer().overworld();
+        var recOpt = HarborRegistrySavedData.findRecord(overworld, admPos);
+        if (recOpt.isEmpty()) {
+            player.displayClientMessage(Component.translatable("message.piranport.admiralty.inert"), true);
+            return false;
+        }
+        var rec = recOpt.get();
+        if (!HarborLogisticsEngine.canManageHarborStructure(rec, player)) {
+            player.displayClientMessage(Component.translatable("message.piranport.admiralty.owner_only"), true);
+            return false;
+        }
+        boolean targetEnabled = !rec.chunkLoadingEnabled();
+        if (targetEnabled) {
+            if (!Config.isAdmiraltyChunkLoadingEnabled()) {
+                player.displayClientMessage(Component.translatable("message.piranport.harbor.chunkload_disabled_by_server"), true);
+                return false;
+            }
+            if (rec.ownerUuid() == null) {
+                player.displayClientMessage(Component.translatable("message.piranport.harbor.chunkload_requires_owner"), true);
+                return false;
+            }
+        }
+        var resultOpt = HarborRegistrySavedData.get(overworld)
+                .setChunkLoadingEnabled(overworld, admPos, targetEnabled, player);
+        if (resultOpt.isEmpty()) {
+            return false;
+        }
+        var result = resultOpt.get();
+        if (targetEnabled) {
+            int chunks = com.lex0v0.piranport.content.harbor.HarborChunkLoadManager
+                    .countCoveredChunks(admPos, result.record().activeRadius());
+            if (!result.autoDisabled().isEmpty()) {
+                player.displayClientMessage(Component.translatable(
+                        "message.piranport.harbor.chunkload_enabled_switched", chunks, result.autoDisabled().size()), true);
+            } else {
+                player.displayClientMessage(Component.translatable(
+                        "message.piranport.harbor.chunkload_enabled", chunks), true);
+            }
+        } else {
+            player.displayClientMessage(Component.translatable("message.piranport.harbor.chunkload_disabled"), true);
+        }
+        return true;
     }
 
     public static void deductFixedXp(ServerPlayer player, int costPoints) {

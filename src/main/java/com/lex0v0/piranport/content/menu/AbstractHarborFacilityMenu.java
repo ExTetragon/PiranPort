@@ -113,6 +113,10 @@ public class AbstractHarborFacilityMenu extends AbstractContainerMenu implements
     private int lastSyncedCanteenXp = -1;
     private int lastSyncedCanteensHash = 0;
     private boolean lastSyncedRemoteCanteenLoaded = false;
+    private boolean lastSyncedChunkLoadingEnabled = false;
+    private boolean lastSyncedHarborLoaded = false;
+    private boolean lastSyncedServerChunkLoadingAllowed = true;
+    private int lastSyncedEquippedRefitCount = -1;
     private Map<ResourceLocation, Integer> lastSyncedCargoCounts = Map.of();
     private int selectedCanteenIndex = 0;
     private @Nullable BlockPos selectedCanteenPos = null;
@@ -187,6 +191,15 @@ public class AbstractHarborFacilityMenu extends AbstractContainerMenu implements
 
     public void markCargoCountsSynced(Map<ResourceLocation, Integer> cargoCounts) {
         this.lastSyncedCargoCounts = cargoCounts == null ? Map.of() : cargoCounts;
+    }
+
+    public void markHubStateSynced(com.lex0v0.piranport.rigging.npc.HarborHubSnapshot hub) {
+        if (hub == null) return;
+        this.lastSyncedCargoCounts = hub.cargoItemCounts();
+        this.lastSyncedChunkLoadingEnabled = hub.chunkLoadingEnabled();
+        this.lastSyncedHarborLoaded = hub.harborLoaded();
+        this.lastSyncedServerChunkLoadingAllowed = hub.serverChunkLoadingAllowed();
+        this.lastSyncedEquippedRefitCount = hub.equippedRefitCount();
     }
 
     public void syncCargoCoreIfChanged() {
@@ -268,6 +281,11 @@ public class AbstractHarborFacilityMenu extends AbstractContainerMenu implements
             int rad = recOpt.map(HarborRegistrySavedData.HarborRecord::activeRadius).orElse(HarborInfrastructureMath.DEFAULT_RADIUS);
             String name = recOpt.map(HarborRegistrySavedData.HarborRecord::customName).orElse("");
             int canteensHash = recOpt.map(r -> r.canteens().hashCode()).orElse(0);
+            boolean chunkLoadOn = recOpt.map(HarborRegistrySavedData.HarborRecord::chunkLoadingEnabled).orElse(false);
+            boolean serverChunkAllowed = com.lex0v0.piranport.Config.isAdmiraltyChunkLoadingEnabled();
+            boolean harborLoadedNow = !remoteMode
+                    || com.lex0v0.piranport.content.harbor.HarborChunkLoadManager.isHarborChunkLoaded(
+                            sl.getServer().overworld(), admiraltyPos);
             boolean remoteLoadedNow = false;
             if (remoteMode && facilityType == HarborFacilityType.CANTEEN && recOpt.isPresent()) {
                 var slots = recOpt.get().canteens();
@@ -284,6 +302,9 @@ public class AbstractHarborFacilityMenu extends AbstractContainerMenu implements
                     || rad != lastSyncedActiveRadius
                     || !Objects.equals(name, lastSyncedHarborName)
                     || canteensHash != lastSyncedCanteensHash
+                    || chunkLoadOn != lastSyncedChunkLoadingEnabled
+                    || serverChunkAllowed != lastSyncedServerChunkLoadingAllowed
+                    || (remoteMode && harborLoadedNow != lastSyncedHarborLoaded)
                     || (remoteMode && facilityType == HarborFacilityType.CANTEEN && remoteLoadedNow != lastSyncedRemoteCanteenLoaded)
                     || (remoteMode && !Objects.equals(regSec, lastSyncedSecretary))) {
                 lastSyncedFacilitiesMask = mask;
@@ -291,10 +312,20 @@ public class AbstractHarborFacilityMenu extends AbstractContainerMenu implements
                 lastSyncedActiveRadius = rad;
                 lastSyncedHarborName = name;
                 lastSyncedCanteensHash = canteensHash;
+                lastSyncedChunkLoadingEnabled = chunkLoadOn;
+                lastSyncedServerChunkLoadingAllowed = serverChunkAllowed;
+                lastSyncedHarborLoaded = harborLoadedNow;
                 lastSyncedRemoteCanteenLoaded = remoteLoadedNow;
                 if (remoteMode) {
                     lastSyncedSecretary = regSec;
                 }
+                dirty = true;
+            }
+        }
+        if (facilityType == HarborFacilityType.ADMIRALTY) {
+            int refitTargets = PlayerRiggingRules.countEquippedRefitTargets(sp);
+            if (refitTargets != lastSyncedEquippedRefitCount) {
+                lastSyncedEquippedRefitCount = refitTargets;
                 dirty = true;
             }
         }

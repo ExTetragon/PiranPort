@@ -421,9 +421,17 @@ public final class RiggingTransformRules {
                             com.lex0v0.piranport.domain.rigging.CoreTacticMath.LIGHT_EQUIPMENT,
                             "cruise_fuel_mult", com.lex0v0.piranport.domain.rigging.CoreTacticMath.LIGHT_EQUIPMENT_OUT_OF_COMBAT_FUEL_MULT), 0.5, 1.2)
                     : 1.0;
+            double buffFuelMult = 1.0;
+            if (player.hasEffect(ModMobEffects.FLAGSHIP_BLESSING)) {
+                buffFuelMult *= com.lex0v0.piranport.content.effect.FlagshipBlessingMobEffect.FUEL_MULTIPLIER;
+            }
+            var econEffect = player.getEffect(ModMobEffects.RATION_ECONOMY);
+            if (econEffect != null) {
+                buffFuelMult *= com.lex0v0.piranport.content.effect.NavalRationMobEffect.economyFuelMultiplier(econEffect.getAmplifier());
+            }
             double combinedFuelMult = Math.max(com.lex0v0.piranport.domain.rigging.CoreTacticMath.FUEL_FLOOR_MULTIPLIER,
                     engFuelMult * com.lex0v0.piranport.domain.rigging.CoreTacticMath.proficiencyFuelMultiplier(prof)
-                            * lightFuelMult * snapshot.fuelConsumptionMultiplier());
+                            * lightFuelMult * snapshot.fuelConsumptionMultiplier() * buffFuelMult);
             int ratePerSecond = landIdleZeroDrain ? 0
                     : (int) Math.round(nextGear.fuelPerSecond(ship.size()) * overweight.fuelMultiplier() * combinedFuelMult);
             int acc = data.fuelSubRemainder() + ratePerSecond;

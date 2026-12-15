@@ -11,6 +11,7 @@ import com.lex0v0.piranport.domain.combat.ShellType;
 import com.lex0v0.piranport.domain.combat.TorpedoType;
 import com.lex0v0.piranport.domain.combat.WeaponCombatCatalog;
 import com.lex0v0.piranport.domain.combat.WeaponCombatSpec;
+import com.lex0v0.piranport.domain.equipment.AutoQuickRepairMode;
 import com.lex0v0.piranport.domain.equipment.EquipmentDefinition;
 import com.lex0v0.piranport.domain.rigging.RiggingFitEvaluator;
 import com.lex0v0.piranport.domain.ship.ShipSize;
@@ -308,7 +309,8 @@ public final class PlayerRiggingSummary {
             Optional<RiggingTacticsData.ActiveTraining> activeTraining,
             boolean landNavigationEnabled,
             boolean highAngleEvasionActive,
-            boolean unsinkableActive) {
+            boolean unsinkableActive,
+            AutoQuickRepairMode autoQuickRepairMode) {
         public static final List<Long> ZERO_SECONDARY_RELOADS = List.of(0L, 0L, 0L, 0L);
         public static final List<Integer> ZERO_SECONDARY_DURATIONS = List.of(0, 0, 0, 0);
         public static final int DEFAULT_MAX_DIVE_TICKS = 2400;
@@ -318,7 +320,7 @@ public final class PlayerRiggingSummary {
                 0, 0, 0, false, false, 0L, 0, 0, 0, 0, ShipStats.ZERO, CruiseGear.IDLE, CombatSnapshot.EMPTY, 0L,
                 RiggingFitEvaluator.OverweightLevel.NONE, (byte) 0, 0, 0, 0L, 0L, 40,
                 ZERO_SECONDARY_RELOADS, ZERO_SECONDARY_DURATIONS, DEFAULT_MAX_DIVE_TICKS, DEFAULT_MAX_DIVE_TICKS, 0L, null,
-                List.of(), List.of(), Optional.empty(), true, false, false);
+                List.of(), List.of(), Optional.empty(), true, false, false, AutoQuickRepairMode.BALANCED);
 
         public SelfSummary withFuelHeartbeat(int newFuelAmount, int newFuelCapacity,
                                              int newDiveTicksRemaining, int newMaxDiveTicks,
@@ -336,7 +338,7 @@ public final class PlayerRiggingSummary {
                     Math.max(0, newDiveTicksRemaining), Math.max(20, newMaxDiveTicks),
                     stealthBrokenEndTick, mawsThreat,
                     learnedTactics, equippedTactics, activeTraining,
-                    landNavigationEnabled, highAngleEvasionActive, unsinkableActive);
+                    landNavigationEnabled, highAngleEvasionActive, unsinkableActive, autoQuickRepairMode);
         }
 
         private static int countOccupiedSlots(ItemStack core, RiggingRegion region) {
@@ -382,6 +384,7 @@ public final class PlayerRiggingSummary {
             learnedTactics = learnedTactics == null ? List.of() : List.copyOf(learnedTactics);
             equippedTactics = equippedTactics == null ? List.of() : List.copyOf(equippedTactics);
             activeTraining = activeTraining == null ? Optional.empty() : activeTraining;
+            autoQuickRepairMode = autoQuickRepairMode == null ? AutoQuickRepairMode.BALANCED : autoQuickRepairMode;
         }
 
         public boolean isWeaponSlotUnfit(int slot) {
@@ -439,7 +442,8 @@ public final class PlayerRiggingSummary {
                     && activeTraining.equals(other.activeTraining)
                     && landNavigationEnabled == other.landNavigationEnabled
                     && highAngleEvasionActive == other.highAngleEvasionActive
-                    && unsinkableActive == other.unsinkableActive;
+                    && unsinkableActive == other.unsinkableActive
+                    && autoQuickRepairMode == other.autoQuickRepairMode;
         }
 
         public static SelfSummary from(PlayerRiggingData data, long now) {
@@ -482,7 +486,8 @@ public final class PlayerRiggingSummary {
                         RiggingFitEvaluator.OverweightLevel.NONE, (byte) 0,
                         quickRepairs, damageControls, data.damageControlCooldownEndTick(),
                         qrEnd, qrCooldownTicks, secReloads, secDurations, diveRemaining, maxDiveTicks, stealthBrokenEnd,
-                        data.mawsThreat(), List.of(), List.of(), Optional.empty(), true, false, false);
+                        data.mawsThreat(), List.of(), List.of(), Optional.empty(),
+                        data.isLandNavigationEnabled(), false, false, data.autoQuickRepairMode());
             }
             var status = RiggingCoreRules.status(core);
             var identity = core.get(ModDataComponents.RIGGING_IDENTITY);
@@ -544,7 +549,7 @@ public final class PlayerRiggingSummary {
                     qrEnd, qrCooldownTicks, secReloads, secDurations, diveRemaining, maxDiveTicks, stealthBrokenEnd,
                     data.transformed() ? data.mawsThreat() : null,
                     learnedTactics, activeEquipped, activeTraining,
-                    data.isLandNavigationEnabled(), highAngleActive, unsinkableActive);
+                    data.isLandNavigationEnabled(), highAngleActive, unsinkableActive, data.autoQuickRepairMode());
         }
     }
 

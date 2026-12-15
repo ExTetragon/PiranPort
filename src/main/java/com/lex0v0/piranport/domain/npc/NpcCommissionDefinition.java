@@ -12,10 +12,28 @@ public record NpcCommissionDefinition(
         ResourceLocation target,
         int requiredCount,
         int rewardTrophy,
+        int rewardTicket,
         int weight,
         String titleKey,
         String descKey,
         boolean returnEmptyContainer) {
+
+    public NpcCommissionDefinition(
+            ResourceLocation id,
+            ResourceLocation npcProfile,
+            CycleType cycleType,
+            int slotIndex,
+            ObjectiveType objectiveType,
+            ResourceLocation target,
+            int requiredCount,
+            int rewardTrophy,
+            int weight,
+            String titleKey,
+            String descKey,
+            boolean returnEmptyContainer) {
+        this(id, npcProfile, cycleType, slotIndex, objectiveType, target, requiredCount,
+                rewardTrophy, 0, weight, titleKey, descKey, returnEmptyContainer);
+    }
 
     public enum CycleType {
         DAILY,
@@ -53,7 +71,11 @@ public record NpcCommissionDefinition(
         slotIndex = Math.max(0, slotIndex);
         objectiveType = objectiveType == null ? ObjectiveType.KILL_ENTITY_TAG : objectiveType;
         requiredCount = Math.max(1, requiredCount);
-        rewardTrophy = Math.max(1, rewardTrophy);
+        rewardTrophy = Math.max(0, rewardTrophy);
+        rewardTicket = Math.max(0, rewardTicket);
+        if (rewardTrophy == 0 && rewardTicket == 0) {
+            rewardTrophy = 1;
+        }
         weight = Math.max(1, weight);
         titleKey = titleKey == null ? "" : titleKey;
         descKey = descKey == null ? "" : descKey;

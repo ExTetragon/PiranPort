@@ -5,7 +5,10 @@ import com.lex0v0.piranport.client.render.RenderPrimitives;
 import com.lex0v0.piranport.client.render.geo.GeoCacheGuard;
 import com.lex0v0.piranport.client.render.geo.SimpleGeoAnimatable;
 import com.lex0v0.piranport.client.render.geo.SimpleGeoModel;
+import com.lex0v0.piranport.client.render.rigging.RiggingAssetRegistry;
 import com.lex0v0.piranport.content.entity.npc.AbstractPortNpcEntity;
+import com.lex0v0.piranport.content.entity.npc.PortCanteenChefEntity;
+import com.lex0v0.piranport.content.entity.npc.PortSecretaryEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -18,9 +21,14 @@ import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import software.bernie.geckolib.animation.AnimatableManager;
+import software.bernie.geckolib.animation.AnimationController;
 import software.bernie.geckolib.animation.AnimationState;
+import software.bernie.geckolib.animation.PlayState;
+import software.bernie.geckolib.animation.RawAnimation;
 import software.bernie.geckolib.cache.GeckoLibCache;
 import software.bernie.geckolib.cache.object.GeoBone;
+import software.bernie.geckolib.loading.object.BakedAnimations;
 import software.bernie.geckolib.renderer.GeoObjectRenderer;
 
 // 港区独立 NPC 渲染器：共用 port_humanoid_slim.geo.json，动态支持秘书舰/主厨换肤、缺失贴图回退与 WeakHashMap 零泄露缓存。
@@ -82,6 +90,10 @@ public final class PortNpcRenderer extends EntityRenderer<AbstractPortNpcEntity>
         poseStack.pushPose();
         try {
             poseStack.mulPose(Axis.YP.rotationDegrees(180.0F - bodyYaw));
+            float renderScale = resolveRenderScale(entity);
+            if (Math.abs(renderScale - 1.0F) > 1.0E-3F) {
+                poseStack.scale(renderScale, renderScale, renderScale);
+            }
             var models = GeckoLibCache.getBakedModels();
             CACHE_GUARD.refresh(models, GeckoLibCache.getBakedAnimations(), ANIMATABLES::clear);
             boolean geoPresent = models.containsKey(geo);
@@ -119,7 +131,25 @@ public final class PortNpcRenderer extends EntityRenderer<AbstractPortNpcEntity>
         return resolveExistingTexture(entity.skinTextureLocation());
     }
 
+    private static float resolveRenderScale(AbstractPortNpcEntity entity) {
+        ResourceLocation shipId = null;
+        if (entity instanceof PortSecretaryEntity sec) {
+            shipId = sec.shipId();
+        } else if (entity instanceof PortCanteenChefEntity chef) {
+            shipId = chef.chefShipId();
+        }
+        if (shipId != null) {
+            var charDef = RiggingAssetRegistry.INSTANCE.resolveCharacter(shipId);
+            if (charDef != null && Float.isFinite(charDef.scale()) && charDef.scale() > 0.0F) {
+                return charDef.scale();
+            }
+        }
+        return 1.0F;
+    }
+
     private static final class NpcAnimatable extends SimpleGeoAnimatable {
+        private static final RawAnimation BLINK_LOOP = RawAnimation.begin().thenLoop("pre_parallel1");
+
         final ResourceLocation geoModel;
         final ResourceLocation animation;
         ResourceLocation texture;
@@ -131,6 +161,17 @@ public final class PortNpcRenderer extends EntityRenderer<AbstractPortNpcEntity>
             this.geoModel = geoModel;
             this.texture = texture;
             this.animation = animation;
+        }
+
+        @Override
+        public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
+            super.registerControllers(controllers);
+            controllers.add(new AnimationController<>(this, "npc_blink", 0, state -> {
+                BakedAnimations anims = GeckoLibCache.getBakedAnimations().get(animation());
+                return (anims != null && anims.getAnimation("pre_parallel1") != null)
+                        ? state.setAndContinue(BLINK_LOOP)
+                        : PlayState.STOP;
+            }));
         }
 
         @Override public ResourceLocation geoModel() { return geoModel; }

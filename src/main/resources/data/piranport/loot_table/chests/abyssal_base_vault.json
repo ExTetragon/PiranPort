@@ -875,7 +875,11 @@
               "function": "piranport:set_random_rigging_core",
               "ship_ids": [
                 "piranport:vittorio_veneto",
+                "piranport:bismarck",
+                "piranport:richelieu",
                 "piranport:saratoga",
+                "piranport:shimakaze",
+                "piranport:lexington_cv2",
                 "piranport:changchun"
               ]
             }

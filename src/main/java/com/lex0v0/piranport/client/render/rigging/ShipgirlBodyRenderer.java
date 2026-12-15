@@ -292,6 +292,8 @@ public final class ShipgirlBodyRenderer {
     }
 
     private static final class ShipgirlAnimatable extends SimpleGeoAnimatable {
+        private static final RawAnimation BLINK_LOOP = RawAnimation.begin().thenLoop("pre_parallel1");
+
         final ResourceLocation geoModel;
         final ResourceLocation animation;
         ResourceLocation texture;
@@ -311,6 +313,12 @@ public final class ShipgirlBodyRenderer {
             controllers.add(new AnimationController<GeoAnimatable>(this, "shipgirl_body", 2, state -> {
                 state.getController().setAnimation(RawAnimation.begin().thenLoop(clipName));
                 return PlayState.CONTINUE;
+            }));
+            controllers.add(new AnimationController<GeoAnimatable>(this, "shipgirl_blink", 0, state -> {
+                BakedAnimations anims = GeckoLibCache.getBakedAnimations().get(animation);
+                return (anims != null && anims.getAnimation("pre_parallel1") != null)
+                        ? state.setAndContinue(BLINK_LOOP)
+                        : PlayState.STOP;
             }));
         }
 

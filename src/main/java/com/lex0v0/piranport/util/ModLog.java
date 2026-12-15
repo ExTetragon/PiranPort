@@ -55,6 +55,7 @@ public final class ModLog {
         ABYSSAL_DIMENSION("深海传送门与维度运行"),
         SEA_CAMPAIGN("海域战役运行"),
         DECISIVE_BATTLE("深海决战主副岛运行"),
+        HARBOR_CHUNK_LOAD("港区受控常载区块"),
         OIL_LAKE("油湖生成汇总"), SALTPETER("硝土生成汇总");
         private final String text;
         Event(String text) { this.text = text; }

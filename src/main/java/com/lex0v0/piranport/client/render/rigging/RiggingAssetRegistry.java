@@ -419,7 +419,18 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
             ResourceLocation anim = parsePrimitiveLoc(obj.get("animation"));
             float scale = Math.clamp(GsonHelper.getAsFloat(obj, "scale", 1.0F), 0.25F, 2.5F);
             String anchor = GsonHelper.getAsString(obj, "riggingAnchorBone", DEFAULT_RIGGING_ANCHOR_BONE);
-            characters.put(shipId, new CharacterVisualDef(geo, anim, tex, scale, anchor));
+            Map<String, ResourceLocation> variants = new HashMap<>();
+            JsonObject varObj = GsonHelper.getAsJsonObject(obj, "variants", null);
+            if (varObj != null) {
+                for (var ve : varObj.entrySet()) {
+                    String key = ve.getKey() == null ? "" : ve.getKey().trim();
+                    ResourceLocation varTex = parsePrimitiveLoc(ve.getValue());
+                    if (!key.isEmpty() && varTex != null) {
+                        variants.put(key, varTex);
+                    }
+                }
+            }
+            characters.put(shipId, new CharacterVisualDef(geo, anim, tex, scale, anchor, variants));
         }
     }
 
@@ -575,7 +586,20 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
             @Nullable ResourceLocation animation,
             ResourceLocation texture,
             float scale,
-            String riggingAnchorBone) {}
+            String riggingAnchorBone,
+            Map<String, ResourceLocation> variants) {
+        public CharacterVisualDef {
+            variants = variants == null || variants.isEmpty() ? Map.of() : Map.copyOf(variants);
+        }
+
+        public CharacterVisualDef(ResourceLocation geoModel,
+                                  @Nullable ResourceLocation animation,
+                                  ResourceLocation texture,
+                                  float scale,
+                                  String riggingAnchorBone) {
+            this(geoModel, animation, texture, scale, riggingAnchorBone, Map.of());
+        }
+    }
 
     public record HullVisualDef(
             ResourceLocation geoModel,

@@ -50,7 +50,7 @@ public final class PortCanteenChefEntity extends AbstractPortNpcEntity {
                 .orElse(ResourceLocation.fromNamespaceAndPath("piranport", "textures/entity/npc/ships/yat_sen.png"));
     }
 
-    private @Nullable ResourceLocation chefShipId() {
+    public @Nullable ResourceLocation chefShipId() {
         return NpcCatalog.canteenCuisine(cuisineId())
                 .map(CanteenCuisineDefinition::chefShipId)
                 .orElse(null);

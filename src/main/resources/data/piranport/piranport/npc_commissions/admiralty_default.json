@@ -93,7 +93,8 @@
       "objective_type": "KILL_ENTITY_TAG",
       "target": "piranport:abyssal_capital_ships",
       "required_count": 5,
-      "reward_trophy": 4,
+      "reward_trophy": 2,
+      "reward_ticket": 5,
       "weight": 10,
       "title_key": "npc.piranport.commission.weekly_capital_annihilation.title",
       "desc_key": "npc.piranport.commission.weekly_capital_annihilation.desc"
@@ -105,7 +106,8 @@
       "objective_type": "KILL_ENTITY_TAG",
       "target": "piranport:abyssal_hostile_ships",
       "required_count": 15,
-      "reward_trophy": 3,
+      "reward_trophy": 2,
+      "reward_ticket": 4,
       "weight": 10,
       "title_key": "npc.piranport.commission.weekly_frontline_sweep.title",
       "desc_key": "npc.piranport.commission.weekly_frontline_sweep.desc"
@@ -117,7 +119,8 @@
       "objective_type": "DELIVER_ITEM",
       "target": "piranport:abyssal_portal_fragment",
       "required_count": 2,
-      "reward_trophy": 3,
+      "reward_trophy": 0,
+      "reward_ticket": 4,
       "weight": 8,
       "title_key": "npc.piranport.commission.weekly_portal_archive.title",
       "desc_key": "npc.piranport.commission.weekly_portal_archive.desc"
@@ -129,7 +132,8 @@
       "objective_type": "DELIVER_BLUEPRINT",
       "target": "piranport:any",
       "required_count": 1,
-      "reward_trophy": 3,
+      "reward_trophy": 0,
+      "reward_ticket": 3,
       "weight": 8,
       "title_key": "npc.piranport.commission.weekly_blueprint_archive.title",
       "desc_key": "npc.piranport.commission.weekly_blueprint_archive.desc"

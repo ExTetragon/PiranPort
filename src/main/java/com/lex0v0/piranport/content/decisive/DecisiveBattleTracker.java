@@ -377,9 +377,9 @@ public final class DecisiveBattleTracker {
         spawnEscortWave(sl, run, count);
         run.lastActivityGameTime = sl.getGameTime();
         persistRun(sl, run);
-        String key = phase == DecisiveBossPhase.PHASE_2
-                ? "message.piranport.decisive.phase2"
-                : "message.piranport.decisive.phase3";
+        String variantSlug = run.variant.name().toLowerCase(java.util.Locale.ROOT);
+        String key = "message.piranport.decisive." + variantSlug
+                + (phase == DecisiveBossPhase.PHASE_2 ? ".phase2" : ".phase3");
         broadcastNearby(sl, beaconPos, DecisiveBossPhase.TERMINAL_JAM_RADIUS,
                 Component.translatable(key, Component.translatable(run.variant.variantNameKey())).withStyle(ChatFormatting.LIGHT_PURPLE), false);
     }

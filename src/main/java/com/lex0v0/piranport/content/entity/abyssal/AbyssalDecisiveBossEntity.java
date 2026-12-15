@@ -88,6 +88,7 @@ public final class AbyssalDecisiveBossEntity extends AbstractAbyssalShipEntity i
     private int erikaEvadeDeepTicks;
     private int erikaForcedSurfaceTicks;
     private float erikaDiveDepthChargeAccum;
+    private boolean erikaP3DiveAlertedThisWindow;
     private boolean processingBonusDetonation;
     private @Nullable Vec3 p3LockedAimPoint;
     private int scanCooldownTicks;
@@ -525,6 +526,7 @@ public final class AbyssalDecisiveBossEntity extends AbstractAbyssalShipEntity i
                 erikaSubmergedMode = true;
                 erikaModeTimerTicks = ERIKA_SUBMERGED_WINDOW_TICKS;
             }
+            erikaP3DiveAlertedThisWindow = false;
             return;
         }
         if (--erikaModeTimerTicks <= 0) {
@@ -532,7 +534,27 @@ public final class AbyssalDecisiveBossEntity extends AbstractAbyssalShipEntity i
             erikaDiveDepthChargeAccum = 0.0F;
             erikaModeTimerTicks = erikaSubmergedMode ? ERIKA_SUBMERGED_WINDOW_TICKS : ERIKA_SURFACE_WINDOW_TICKS;
         }
-        entityData.set(DATA_ERIKA_SUBMERGED, erikaSubmergedMode && isInWater());
+        boolean submergedNow = erikaSubmergedMode && isInWater();
+        entityData.set(DATA_ERIKA_SUBMERGED, submergedNow);
+        if (currentPhase == DecisiveBossPhase.PHASE_3 && submergedNow && erikaForcedSurfaceTicks <= 0) {
+            if (!erikaP3DiveAlertedThisWindow && level() instanceof ServerLevel sl) {
+                sendP3WindowActionBar(sl, "message.piranport.decisive.erika.p3_window");
+                erikaP3DiveAlertedThisWindow = true;
+            }
+        } else if (!submergedNow) {
+            erikaP3DiveAlertedThisWindow = false;
+        }
+    }
+
+    private void sendP3WindowActionBar(ServerLevel sl, String msgKey) {
+        double maxR2 = (double) DecisiveBossPhase.TERMINAL_JAM_RADIUS * DecisiveBossPhase.TERMINAL_JAM_RADIUS;
+        net.minecraft.network.chat.Component msg = net.minecraft.network.chat.Component.translatable(msgKey)
+                .withStyle(net.minecraft.ChatFormatting.GOLD);
+        for (ServerPlayer sp : sl.players()) {
+            if (sp.isAlive() && distanceToSqr(sp) <= maxR2) {
+                sp.displayClientMessage(msg, true);
+            }
+        }
     }
 
     private boolean tickPachinaPhase3Cycle(ServerLevel sl, AbyssalShipSpec spec) {
@@ -552,6 +574,7 @@ public final class AbyssalDecisiveBossEntity extends AbstractAbyssalShipEntity i
             if (cyclePos == 0) {
                 p3LockedAimPoint = combatTarget.getBoundingBox().getCenter();
                 sl.playSound(null, getX(), getY(), getZ(), ModSounds.BOSS_CHARGE.get(), SoundSource.HOSTILE, 1.25F, 1.0F);
+                sendP3WindowActionBar(sl, "message.piranport.decisive.pachina.p3_window");
             }
             if (cyclePos < DecisiveBossPhase.P3_TELEGRAPH_TICKS) {
                 setChargingSalvo(true);
@@ -603,6 +626,9 @@ public final class AbyssalDecisiveBossEntity extends AbstractAbyssalShipEntity i
         boolean telegraph = sc >= SHINANO_P3_TELEGRAPH_START && sc < SHINANO_P3_CHARGE_TICKS;
         entityData.set(DATA_P3_PULSE_ACTIVE, telegraph);
         if (telegraph) {
+            if (sc == SHINANO_P3_TELEGRAPH_START) {
+                sendP3WindowActionBar(sl, "message.piranport.decisive.shinano.p3_window");
+            }
             setChargingSalvo(true);
             if (sc % 4 == 0) {
                 sl.sendParticles(ParticleTypes.FLAME, getX(), getY() + 1.9, getZ(), 8, 0.75, 0.35, 0.75, 0.03);

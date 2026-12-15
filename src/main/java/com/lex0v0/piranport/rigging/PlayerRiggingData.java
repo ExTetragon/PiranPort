@@ -7,6 +7,7 @@ import com.lex0v0.piranport.domain.combat.CombatWeaponChannel;
 import com.lex0v0.piranport.domain.combat.FireMode;
 import com.lex0v0.piranport.domain.combat.ShellType;
 import com.lex0v0.piranport.domain.combat.TorpedoType;
+import com.lex0v0.piranport.domain.equipment.AutoQuickRepairMode;
 import com.lex0v0.piranport.domain.rigging.RiggingFitEvaluator;
 import com.lex0v0.piranport.domain.ship.ShipStats;
 import com.lex0v0.piranport.content.item.rigging.RiggingCoreRules;
@@ -87,7 +88,10 @@ public final class PlayerRiggingData {
             Codec.LONG.listOf().optionalFieldOf("equipment_warmups", List.of()).forGetter(data -> toList(data.equipmentWarmupEndTicks)),
             Codec.LONG.optionalFieldOf("damage_control_cooldown_end_tick", 0L).forGetter(PlayerRiggingData::damageControlCooldownEndTick),
             Codec.BYTE.optionalFieldOf("selected_torpedo", (byte) 0).forGetter(PlayerRiggingData::encodeTorpedoAndGuardFlags),
-            ActiveSortieRecord.CODEC.listOf().optionalFieldOf("active_sorties", List.of()).forGetter(PlayerRiggingData::exportActiveSorties)
+            ActiveSortieRecord.CODEC.listOf().optionalFieldOf("active_sorties", List.of()).forGetter(PlayerRiggingData::exportActiveSorties),
+            Codec.INT.optionalFieldOf("auto_quick_repair_mode", 0)
+                    .xmap(AutoQuickRepairMode::fromOrdinal, AutoQuickRepairMode::ordinal)
+                    .forGetter(PlayerRiggingData::autoQuickRepairMode)
     ).apply(instance, PlayerRiggingData::new));
 
     private ItemStack core;
@@ -168,6 +172,7 @@ public final class PlayerRiggingData {
 
     // 0.3.8 旱地行舟持久化个人开关（默认开启，编码于 torpedoAndGuardFlags 位 0x40 取反位）与机制战术瞬态运行态（不落盘）。
     private boolean landNavigationEnabled = true;
+    private AutoQuickRepairMode autoQuickRepairMode = AutoQuickRepairMode.BALANCED;
     private long highAngleEvasionCooldownEndTick;
     private long highAngleEvasionBuffEndTick;
     private boolean highAngleEvasionQuickRepairReady;
@@ -239,7 +244,8 @@ public final class PlayerRiggingData {
     private PlayerRiggingData(ItemStack core, boolean transformed, long cooldownEndTick,
                               List<Long> weaponWarmups, List<Long> equipmentWarmups,
                               long damageControlCooldownEndTick, byte torpedoAndGuardFlags,
-                              List<ActiveSortieRecord> persistedSorties) {
+                              List<ActiveSortieRecord> persistedSorties,
+                              AutoQuickRepairMode autoQuickRepairMode) {
         this.core = core == null || core.isEmpty() ? ItemStack.EMPTY : core.copy();
         this.transformed = transformed;
         this.cooldownEndTick = Math.max(0L, cooldownEndTick);
@@ -250,6 +256,7 @@ public final class PlayerRiggingData {
         this.missileAutoGuardEnabled = (torpedoAndGuardFlags & 0x10) != 0;
         this.weaponsFreeMode = (torpedoAndGuardFlags & 0x20) != 0;
         this.landNavigationEnabled = (torpedoAndGuardFlags & 0x40) == 0;
+        this.autoQuickRepairMode = autoQuickRepairMode == null ? AutoQuickRepairMode.BALANCED : autoQuickRepairMode;
         this.fireControlActive = false;
         this.coreGeneration = this.core.isEmpty() ? 0L : CORE_GENERATION_SEQ.incrementAndGet();
         this.activeCoreShipId = transformed ? RiggingCoreRules.definition(this.core).map(ship -> ship.id()).orElse(null) : null;
@@ -280,7 +287,7 @@ public final class PlayerRiggingData {
 
     public static PlayerRiggingData empty() {
         return new PlayerRiggingData(ItemStack.EMPTY, false, 0L, List.of(), List.of(),
-                0L, (byte) 0, List.of());
+                0L, (byte) 0, List.of(), AutoQuickRepairMode.BALANCED);
     }
 
     public boolean hasCore() { return !core.isEmpty(); }
@@ -320,6 +327,14 @@ public final class PlayerRiggingData {
     }
     public boolean isLandNavigationEnabled() { return landNavigationEnabled; }
     public void setLandNavigationEnabled(boolean enabled) { this.landNavigationEnabled = enabled; }
+    public AutoQuickRepairMode autoQuickRepairMode() { return autoQuickRepairMode; }
+    public void setAutoQuickRepairMode(@Nullable AutoQuickRepairMode mode) {
+        this.autoQuickRepairMode = mode == null ? AutoQuickRepairMode.BALANCED : mode;
+    }
+    public AutoQuickRepairMode cycleAutoQuickRepairMode() {
+        this.autoQuickRepairMode = this.autoQuickRepairMode.next();
+        return this.autoQuickRepairMode;
+    }
     public long highAngleEvasionCooldownEndTick() { return highAngleEvasionCooldownEndTick; }
     void setHighAngleEvasionCooldownEndTick(long tick) { this.highAngleEvasionCooldownEndTick = Math.max(0L, tick); }
     public long highAngleEvasionBuffEndTick() { return highAngleEvasionBuffEndTick; }
@@ -768,6 +783,9 @@ public final class PlayerRiggingData {
                 && quickRepairCooldownEndTick == 0L
                 && selectedTorpedoType == TorpedoType.STRAIGHT
                 && !missileAutoGuardEnabled
+                && !weaponsFreeMode
+                && landNavigationEnabled
+                && autoQuickRepairMode == AutoQuickRepairMode.BALANCED
                 && activeSorties.isEmpty();
     }
 

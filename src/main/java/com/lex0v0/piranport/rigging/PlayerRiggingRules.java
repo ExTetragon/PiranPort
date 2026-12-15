@@ -269,6 +269,118 @@ public final class PlayerRiggingRules {
         return hasData(player) ? player.getData(ModAttachments.PLAYER_RIGGING).damageControlCooldownEndTick() : 0L;
     }
 
+    // 0.6.5 战利品一键无料满修满油计价：max(1, ceil(待整备件数 / 2))（0 件返回 0）。
+    public static int computeRefitTrophyCost(int refitItemCount) {
+        if (refitItemCount <= 0) return 0;
+        return Math.max(1, (refitItemCount + 1) / 2);
+    }
+
+    public static boolean needsEquipmentRefit(ItemStack stack) {
+        if (stack == null || stack.isEmpty() || EquipmentRules.definition(stack).isEmpty()) return false;
+        if (stack.getMaxDamage() > 0 && stack.getDamageValue() > 0) return true;
+        if (EquipmentRules.isAircraft(stack)) {
+            int cap = EquipmentRules.fuelCapacity(stack);
+            if (cap > 0 && EquipmentRules.fuel(stack).getFluid().getAmount() < cap) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static void refitEquipmentStackInPlace(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) return;
+        if (stack.getMaxDamage() > 0 && stack.getDamageValue() > 0) {
+            stack.set(net.minecraft.core.component.DataComponents.DAMAGE, 0);
+        }
+        if (EquipmentRules.isAircraft(stack)) {
+            int cap = EquipmentRules.fuelCapacity(stack);
+            int cur = EquipmentRules.fuel(stack).getFluid().getAmount();
+            if (cap > cur) {
+                EquipmentRules.fuel(stack).fill(new FluidStack(ModFluids.FUEL_OIL.get(), cap - cur), FluidAction.EXECUTE);
+            }
+        }
+    }
+
+    public static int countEquippedRefitTargets(Player player) {
+        if (!hasValidCorePlayer(player)) return 0;
+        PlayerRiggingData data = player.getData(ModAttachments.PLAYER_RIGGING);
+        ItemStack core = data.internalCore();
+        var shipOpt = RiggingCoreRules.definition(core);
+        if (shipOpt.isEmpty()) return 0;
+        var shipSize = shipOpt.get().size();
+        int count = 0;
+        var wInv = RiggingCoreRules.inventory(core, RiggingRegion.WEAPONS);
+        int wCap = Math.min(shipSize.weapons(), wInv.getSlots());
+        for (int i = 0; i < wCap; i++) {
+            if (RiggingTransformRules.isSlotLockedByDeployedAircraft(player, RiggingRegion.WEAPONS, i)) continue;
+            if (needsEquipmentRefit(wInv.getStackInSlot(i))) count++;
+        }
+        var eInv = RiggingCoreRules.inventory(core, RiggingRegion.EQUIPMENT);
+        int eCap = Math.min(shipSize.equipment(), eInv.getSlots());
+        for (int i = 0; i < eCap; i++) {
+            if (needsEquipmentRefit(eInv.getStackInSlot(i))) count++;
+        }
+        return count;
+    }
+
+    // 服务端原地满修满油当前穿戴核心全部未锁定受损/缺油件（零耗油钢铝，返回实际整备件数）。
+    public static int executeFullEquippedRefit(ServerPlayer player) {
+        if (!hasValidCore(player)) return 0;
+        PlayerRiggingData data = player.getData(ModAttachments.PLAYER_RIGGING);
+        ItemStack core = data.internalCore();
+        var shipOpt = RiggingCoreRules.definition(core);
+        if (shipOpt.isEmpty()) return 0;
+        var shipSize = shipOpt.get().size();
+        if (!canAccessValidCoreRegion(player, RiggingRegion.WEAPONS)
+                || !canAccessValidCoreRegion(player, RiggingRegion.EQUIPMENT)) {
+            return 0;
+        }
+        record StagedRefit(RiggingRegion region, int slotIndex, ItemStack stack, boolean wasDamaged) {}
+        java.util.List<StagedRefit> staged = new java.util.ArrayList<>();
+        var wInv = RiggingCoreRules.inventory(core, RiggingRegion.WEAPONS);
+        int wCap = Math.min(shipSize.weapons(), wInv.getSlots());
+        for (int i = 0; i < wCap; i++) {
+            if (RiggingTransformRules.isSlotLockedByDeployedAircraft(player, RiggingRegion.WEAPONS, i)) continue;
+            ItemStack cur = wInv.getStackInSlot(i);
+            if (!needsEquipmentRefit(cur)) continue;
+            boolean wasDmg = cur.getDamageValue() > 0;
+            ItemStack copy = cur.copy();
+            refitEquipmentStackInPlace(copy);
+            if (!wInv.isItemValid(i, copy)) return 0;
+            staged.add(new StagedRefit(RiggingRegion.WEAPONS, i, copy, wasDmg));
+        }
+        var eInv = RiggingCoreRules.inventory(core, RiggingRegion.EQUIPMENT);
+        int eCap = Math.min(shipSize.equipment(), eInv.getSlots());
+        for (int i = 0; i < eCap; i++) {
+            ItemStack cur = eInv.getStackInSlot(i);
+            if (!needsEquipmentRefit(cur)) continue;
+            boolean wasDmg = cur.getDamageValue() > 0;
+            ItemStack copy = cur.copy();
+            refitEquipmentStackInPlace(copy);
+            if (!eInv.isItemValid(i, copy)) return 0;
+            staged.add(new StagedRefit(RiggingRegion.EQUIPMENT, i, copy, wasDmg));
+        }
+        if (staged.isEmpty()) return 0;
+        for (StagedRefit item : staged) {
+            RiggingCoreRules.inventory(core, item.region()).setStackInSlot(item.slotIndex(), item.stack());
+        }
+        long now = overworldGameTime(player);
+        long warmup = data.transformed() ? RiggingTransformRules.hotSwapWarmupTicks() : 0L;
+        var previewFit = data.transformed() ? RiggingStatsSnapshot.evaluatePreview(core).fitReport() : null;
+        for (StagedRefit item : staged) {
+            if (item.wasDamaged()) {
+                if (item.region() == RiggingRegion.WEAPONS) {
+                    data.pendingSalvoShots().removeIf(shot -> shot.slotIndex() == item.slotIndex());
+                }
+                if (data.transformed()) {
+                    scheduleRepairedSlotTimers(data, item.region(), item.slotIndex(), item.stack(), now, warmup, previewFit);
+                }
+            }
+        }
+        refreshEffectiveState(player);
+        return staged.size();
+    }
+
     // 服务端受控原地直修身上核心装备：预检与写入严格执行同一套准入校验（含 isItemValid/槽位上限），全部暂存通过后再提交，不覆盖同刻耗弹耗油且不触发 4s 预热。
     public static boolean repairEquippedCoreSlots(ServerPlayer player, long expectedCoreGeneration,
                                                   java.util.List<EquippedRepairTarget> targets, boolean simulate) {
@@ -804,6 +916,17 @@ public final class PlayerRiggingRules {
         if (src.stealthBrokenEndTick() > now) {
             dst.setStealthBrokenEndTick(src.stealthBrokenEndTick());
         }
+        next.setData(ModAttachments.PLAYER_RIGGING, dst);
+    }
+
+    // 死亡与跨维克隆均保留个人持久化战术偏好（自动快修档位、旱地行舟、武器自由开关）。
+    public static void copyPersistentPreferences(ServerPlayer original, ServerPlayer next) {
+        if (!isEligiblePlayer(original) || !isEligiblePlayer(next) || !hasData(original) || !hasData(next)) return;
+        PlayerRiggingData src = original.getData(ModAttachments.PLAYER_RIGGING);
+        PlayerRiggingData dst = next.getData(ModAttachments.PLAYER_RIGGING);
+        dst.setAutoQuickRepairMode(src.autoQuickRepairMode());
+        dst.setLandNavigationEnabled(src.isLandNavigationEnabled());
+        dst.setWeaponsFreeMode(src.isWeaponsFreeMode());
         next.setData(ModAttachments.PLAYER_RIGGING, dst);
     }
 

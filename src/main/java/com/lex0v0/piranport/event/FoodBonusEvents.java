@@ -71,8 +71,17 @@ public final class FoodBonusEvents {
             if (entry.probability() < 1.0F && entity.getRandom().nextFloat() >= entry.probability()) continue;
             var holder = BuiltInRegistries.MOB_EFFECT.getHolder(entry.effectId());
             if (holder.isPresent()) {
+                var effHolder = holder.get();
+                // 0.6.5 四类海战主餐效互斥：后吃自动替换其余 3 类主餐效，杜绝同时叠 4 层主餐效。
+                if (com.lex0v0.piranport.registry.ModMobEffects.isRationEffect(effHolder)) {
+                    for (var ration : com.lex0v0.piranport.registry.ModMobEffects.rationEffects()) {
+                        if (!ration.equals(effHolder)) {
+                            entity.removeEffect(ration);
+                        }
+                    }
+                }
                 int scaledDuration = Math.max(1, (int) Math.round(entry.durationTicks() * durationMultiplier));
-                entity.addEffect(new MobEffectInstance(holder.get(), scaledDuration, entry.amplifier()));
+                entity.addEffect(new MobEffectInstance(effHolder, scaledDuration, entry.amplifier()));
                 applied = true;
             }
         }

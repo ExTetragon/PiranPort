@@ -81,6 +81,13 @@ public final class ShipSurfaceNavigation {
                     com.lex0v0.piranport.domain.rigging.CoreTacticMath.HIGH_ANGLE_EVASION,
                     "speed_mult", com.lex0v0.piranport.domain.rigging.CoreTacticMath.HIGH_ANGLE_EVASION_SPEED_MULT));
         }
+        if (player.hasEffect(com.lex0v0.piranport.registry.ModMobEffects.FLAGSHIP_BLESSING)) {
+            speed *= com.lex0v0.piranport.content.effect.FlagshipBlessingMobEffect.SPEED_MULTIPLIER;
+        }
+        var econEffect = player.getEffect(com.lex0v0.piranport.registry.ModMobEffects.RATION_ECONOMY);
+        if (econEffect != null) {
+            speed *= com.lex0v0.piranport.content.effect.NavalRationMobEffect.economySpeedMultiplier(econEffect.getAmplifier());
+        }
         return speed;
     }
 

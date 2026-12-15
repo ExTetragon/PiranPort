@@ -783,6 +783,11 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
                 return isStructureRespawnWater(level, pos);
             }
             if (!Config.ENABLE_ABYSSAL_NATURAL_SPAWN.get()) return false;
+            if (level.getLevel() instanceof ServerLevel sl
+                    && sl.dimension() == Level.OVERWORLD
+                    && com.lex0v0.piranport.content.harbor.HarborRegistrySavedData.isWithinAnyHarborBuffer(sl, pos, 32)) {
+                return false;
+            }
             return isOpenDeepWater(level, pos);
         }
         return true;

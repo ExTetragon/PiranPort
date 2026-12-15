@@ -28,9 +28,9 @@ import net.minecraft.world.entity.player.Inventory;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
-// 船坞界面：未选择时显示玩家模型，舰船预览为默认剪影，三个页签中强化与改造锁定；复用基类底部「物品栏｜舰仓」切换。
+// 船坞界面：未选择时显示玩家模型，舰船预览为默认剪影，保留建造与锁定改造双页签；复用基类底部「物品栏｜舰仓」切换。
 public final class ShipyardScreen extends ManufacturingScreen<ShipyardMenu, ShipDefinition, ShipyardFilter, ShipyardFilterDialog> {
-    private static final Layout LAYOUT = new Layout(0, List.of("tab_build", "tab_enhance", "tab_refit"), 86, 0, 114);
+    private static final Layout LAYOUT = new Layout(0, List.of("tab_build", "tab_refit"), 86, 0, 114);
 
     public ShipyardScreen(ShipyardMenu menu, Inventory inventory, Component title) { super(menu, inventory, title, LAYOUT); }
 

@@ -70,9 +70,26 @@
     "ships": {
       "piranport:lexington_cv2": {
         "geo": "piranport:geo/npc/lexington_cv2.geo.json",
-        "animation": "piranport:animations/npc/shipgirl_cute_base.animation.json",
+        "animation": "piranport:animations/npc/lexington_cv2.animation.json",
         "texture": "piranport:textures/entity/npc/ships/lexington_cv2.png",
-        "scale": 1.0,
+        "scale": 0.96,
+        "riggingAnchorBone": "BackpackLocator"
+      },
+      "piranport:changchun": {
+        "geo": "piranport:geo/npc/changchun.geo.json",
+        "animation": "piranport:animations/npc/changchun.animation.json",
+        "texture": "piranport:textures/entity/npc/ships/changchun.png",
+        "scale": 0.96,
+        "riggingAnchorBone": "BackpackLocator",
+        "variants": {
+          "navy": "piranport:textures/entity/npc/ships/changchun_navy.png"
+        }
+      },
+      "piranport:vittorio_veneto": {
+        "geo": "piranport:geo/npc/vittorio_veneto.geo.json",
+        "animation": "piranport:animations/npc/vittorio_veneto.animation.json",
+        "texture": "piranport:textures/entity/npc/ships/vittorio_veneto.png",
+        "scale": 0.96,
         "riggingAnchorBone": "BackpackLocator"
       }
     }

@@ -89,6 +89,11 @@ public final class PlayerRiggingSurvivalController {
 
         RiggingStatsSnapshot snapshot = data.effectiveSnapshot(now);
         double armorPoints = snapshot.navalArmorPoints();
+        var rationDc = player.getEffect(com.lex0v0.piranport.registry.ModMobEffects.RATION_DAMAGE_CONTROL);
+        if (rationDc != null) {
+            armorPoints += com.lex0v0.piranport.content.effect.NavalRationMobEffect
+                    .damageControlArmorBonus(rationDc.getAmplifier());
+        }
         ShipSize activeSize = RiggingCoreRules.definition(data.internalCore()).map(ShipDefinition::size).orElse(null);
         double antiShockBonus = EngineeringAttributeApplier.bonusesFor(player, activeSize)
                 .effectValue("anti_shock");
@@ -261,7 +266,10 @@ public final class PlayerRiggingSurvivalController {
                 || data.isTransformRegenActive()) {
             return false;
         }
-        if (!EquipmentSurvivalMath.shouldAutoQuickRepair(player.getHealth(), player.getMaxHealth())) {
+        boolean unsinkableEquipped = RiggingCoreRules.hasActiveTactic(
+                data.internalCore(), com.lex0v0.piranport.domain.rigging.CoreTacticMath.UNSINKABLE_LEGEND);
+        if (!EquipmentSurvivalMath.shouldAutoQuickRepair(
+                player.getHealth(), player.getMaxHealth(), data.autoQuickRepairMode(), unsinkableEquipped)) {
             return false;
         }
 

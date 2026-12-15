@@ -50,6 +50,38 @@
       "sort_order": 12
     },
     {
+      "id": "piranport:ella_bp_light_carrier",
+      "category": "blueprint_t1",
+      "title_key": "npc.piranport.ella.offer.bp_light_carrier",
+      "currency_type": "TROPHY",
+      "cost_trophy": 4,
+      "reward_type": "SHIP_BLUEPRINT",
+      "reward_target": "piranport:ship_blueprint",
+      "reward_count": 1,
+      "blueprint_permits": [
+        "piranport:ship/light_aircraft_carrier"
+      ],
+      "limit_type": "ONE_TIME",
+      "limit_count": 1,
+      "sort_order": 13
+    },
+    {
+      "id": "piranport:ella_bp_battlecruiser",
+      "category": "blueprint_t1",
+      "title_key": "npc.piranport.ella.offer.bp_battlecruiser",
+      "currency_type": "TROPHY",
+      "cost_trophy": 4,
+      "reward_type": "SHIP_BLUEPRINT",
+      "reward_target": "piranport:ship_blueprint",
+      "reward_count": 1,
+      "blueprint_permits": [
+        "piranport:ship/battlecruiser"
+      ],
+      "limit_type": "ONE_TIME",
+      "limit_count": 1,
+      "sort_order": 14
+    },
+    {
       "id": "piranport:ella_bp_main_gun",
       "category": "blueprint_t1",
       "title_key": "npc.piranport.ella.offer.bp_main_gun",
@@ -146,6 +178,102 @@
       "sort_order": 25
     },
     {
+      "id": "piranport:ella_bp_torpedo_launcher",
+      "category": "blueprint_t1",
+      "title_key": "npc.piranport.ella.offer.bp_torpedo_launcher",
+      "currency_type": "TROPHY",
+      "cost_trophy": 3,
+      "reward_type": "EQUIPMENT_BLUEPRINT",
+      "reward_target": "piranport:equipment_blueprint",
+      "reward_count": 1,
+      "blueprint_permits": [
+        "piranport:equipment/torpedo_launcher"
+      ],
+      "limit_type": "ONE_TIME",
+      "limit_count": 1,
+      "sort_order": 26
+    },
+    {
+      "id": "piranport:ella_bp_depth_charge_projector",
+      "category": "blueprint_t1",
+      "title_key": "npc.piranport.ella.offer.bp_depth_charge_projector",
+      "currency_type": "TROPHY",
+      "cost_trophy": 3,
+      "reward_type": "EQUIPMENT_BLUEPRINT",
+      "reward_target": "piranport:equipment_blueprint",
+      "reward_count": 1,
+      "blueprint_permits": [
+        "piranport:equipment/depth_charge_projector"
+      ],
+      "limit_type": "ONE_TIME",
+      "limit_count": 1,
+      "sort_order": 27
+    },
+    {
+      "id": "piranport:ella_bp_secondary_gun",
+      "category": "blueprint_t1",
+      "title_key": "npc.piranport.ella.offer.bp_secondary_gun",
+      "currency_type": "TROPHY",
+      "cost_trophy": 3,
+      "reward_type": "EQUIPMENT_BLUEPRINT",
+      "reward_target": "piranport:equipment_blueprint",
+      "reward_count": 1,
+      "blueprint_permits": [
+        "piranport:equipment/secondary_gun"
+      ],
+      "limit_type": "ONE_TIME",
+      "limit_count": 1,
+      "sort_order": 28
+    },
+    {
+      "id": "piranport:ella_bp_fighter",
+      "category": "blueprint_t1",
+      "title_key": "npc.piranport.ella.offer.bp_fighter",
+      "currency_type": "TROPHY",
+      "cost_trophy": 4,
+      "reward_type": "EQUIPMENT_BLUEPRINT",
+      "reward_target": "piranport:equipment_blueprint",
+      "reward_count": 1,
+      "blueprint_permits": [
+        "piranport:equipment/fighter"
+      ],
+      "limit_type": "ONE_TIME",
+      "limit_count": 1,
+      "sort_order": 29
+    },
+    {
+      "id": "piranport:ella_bp_bomber",
+      "category": "blueprint_t1",
+      "title_key": "npc.piranport.ella.offer.bp_bomber",
+      "currency_type": "TROPHY",
+      "cost_trophy": 4,
+      "reward_type": "EQUIPMENT_BLUEPRINT",
+      "reward_target": "piranport:equipment_blueprint",
+      "reward_count": 1,
+      "blueprint_permits": [
+        "piranport:equipment/bomber"
+      ],
+      "limit_type": "ONE_TIME",
+      "limit_count": 1,
+      "sort_order": 30
+    },
+    {
+      "id": "piranport:ella_bp_torpedo_bomber",
+      "category": "blueprint_t1",
+      "title_key": "npc.piranport.ella.offer.bp_torpedo_bomber",
+      "currency_type": "TROPHY",
+      "cost_trophy": 4,
+      "reward_type": "EQUIPMENT_BLUEPRINT",
+      "reward_target": "piranport:equipment_blueprint",
+      "reward_count": 1,
+      "blueprint_permits": [
+        "piranport:equipment/torpedo_bomber"
+      ],
+      "limit_type": "ONE_TIME",
+      "limit_count": 1,
+      "sort_order": 31
+    },
+    {
       "id": "piranport:ella_emergency_quick_repair",
       "category": "emergency",
       "title_key": "npc.piranport.ella.offer.quick_repair",
@@ -156,7 +284,7 @@
       "reward_count": 4,
       "limit_type": "PER_DAILY",
       "limit_count": 1,
-      "sort_order": 30
+      "sort_order": 40
     },
     {
       "id": "piranport:ella_emergency_damage_control",
@@ -169,7 +297,7 @@
       "reward_count": 1,
       "limit_type": "PER_WEEKLY",
       "limit_count": 2,
-      "sort_order": 31
+      "sort_order": 41
     },
     {
       "id": "piranport:ella_weekly_he_shell",
@@ -182,7 +310,7 @@
       "reward_count": 16,
       "limit_type": "PER_WEEKLY",
       "limit_count": 2,
-      "sort_order": 32
+      "sort_order": 42
     },
     {
       "id": "piranport:ella_weekly_straight_torpedo",
@@ -195,7 +323,7 @@
       "reward_count": 12,
       "limit_type": "PER_WEEKLY",
       "limit_count": 2,
-      "sort_order": 33
+      "sort_order": 43
     },
     {
       "id": "piranport:ella_weekly_fuel_bucket",
@@ -208,7 +336,7 @@
       "reward_count": 2,
       "limit_type": "PER_WEEKLY",
       "limit_count": 2,
-      "sort_order": 34
+      "sort_order": 44
     },
     {
       "id": "piranport:ella_sea_chart",
@@ -219,9 +347,87 @@
       "reward_type": "ITEM",
       "reward_target": "piranport:sea_chart_locator",
       "reward_count": 1,
-      "limit_type": "ONE_TIME",
-      "limit_count": 2,
-      "sort_order": 40
+      "limit_type": "NONE",
+      "limit_count": 0,
+      "sort_order": 50
+    },
+    {
+      "id": "piranport:ella_perm_quick_repair",
+      "category": "permanent_supply",
+      "title_key": "npc.piranport.ella.offer.perm_quick_repair",
+      "currency_type": "TROPHY",
+      "cost_trophy": 2,
+      "reward_type": "ITEM",
+      "reward_target": "piranport:quick_repair",
+      "reward_count": 4,
+      "limit_type": "NONE",
+      "limit_count": 0,
+      "sort_order": 51
+    },
+    {
+      "id": "piranport:ella_perm_he_shell",
+      "category": "permanent_supply",
+      "title_key": "npc.piranport.ella.offer.perm_he_shell",
+      "currency_type": "TROPHY",
+      "cost_trophy": 2,
+      "reward_type": "ITEM",
+      "reward_target": "piranport:high_explosive_shell",
+      "reward_count": 16,
+      "limit_type": "NONE",
+      "limit_count": 0,
+      "sort_order": 52
+    },
+    {
+      "id": "piranport:ella_perm_aa_shell",
+      "category": "permanent_supply",
+      "title_key": "npc.piranport.ella.offer.perm_aa_shell",
+      "currency_type": "TROPHY",
+      "cost_trophy": 2,
+      "reward_type": "ITEM",
+      "reward_target": "piranport:anti_aircraft_shell",
+      "reward_count": 16,
+      "limit_type": "NONE",
+      "limit_count": 0,
+      "sort_order": 53
+    },
+    {
+      "id": "piranport:ella_perm_straight_torpedo",
+      "category": "permanent_supply",
+      "title_key": "npc.piranport.ella.offer.perm_straight_torpedo",
+      "currency_type": "TROPHY",
+      "cost_trophy": 2,
+      "reward_type": "ITEM",
+      "reward_target": "piranport:straight_running_torpedo",
+      "reward_count": 12,
+      "limit_type": "NONE",
+      "limit_count": 0,
+      "sort_order": 54
+    },
+    {
+      "id": "piranport:ella_perm_salvage_ocean",
+      "category": "permanent_supply",
+      "title_key": "item.piranport.salvage_crate.ocean",
+      "currency_type": "TROPHY",
+      "cost_trophy": 4,
+      "reward_type": "SALVAGE_CRATE",
+      "reward_target": "piranport:ocean",
+      "reward_count": 1,
+      "limit_type": "NONE",
+      "limit_count": 0,
+      "sort_order": 55
+    },
+    {
+      "id": "piranport:ella_perm_salvage_mixed",
+      "category": "permanent_supply",
+      "title_key": "item.piranport.salvage_crate.mixed",
+      "currency_type": "TROPHY",
+      "cost_trophy": 6,
+      "reward_type": "SALVAGE_CRATE",
+      "reward_target": "piranport:mixed",
+      "reward_count": 1,
+      "limit_type": "NONE",
+      "limit_count": 0,
+      "sort_order": 56
     }
   ]
 }

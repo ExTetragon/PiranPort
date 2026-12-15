@@ -25,8 +25,26 @@ public final class NpcCatalog {
     public static final ResourceLocation DEFAULT_STARTER_PACK_ID = ResourceLocation.fromNamespaceAndPath("piranport", "default_starter_pack");
     public static final ResourceLocation CUTE_BASE_ANIM =
             ResourceLocation.fromNamespaceAndPath("piranport", "animations/npc/shipgirl_cute_base.animation.json");
+    private static final ResourceLocation LEXINGTON_ID =
+            ResourceLocation.fromNamespaceAndPath("piranport", "lexington_cv2");
+    public static final ResourceLocation LEXINGTON_ANIM =
+            ResourceLocation.fromNamespaceAndPath("piranport", "animations/npc/lexington_cv2.animation.json");
+    private static final ResourceLocation CHANGCHUN_ID =
+            ResourceLocation.fromNamespaceAndPath("piranport", "changchun");
+    public static final ResourceLocation CHANGCHUN_ANIM =
+            ResourceLocation.fromNamespaceAndPath("piranport", "animations/npc/changchun.animation.json");
+    private static final ResourceLocation VITTORIO_VENETO_ID =
+            ResourceLocation.fromNamespaceAndPath("piranport", "vittorio_veneto");
+    public static final ResourceLocation VITTORIO_VENETO_ANIM =
+            ResourceLocation.fromNamespaceAndPath("piranport", "animations/npc/vittorio_veneto.animation.json");
     private static final Set<ResourceLocation> CUTE_SHIP_MODELS = Set.of(
-            ResourceLocation.fromNamespaceAndPath("piranport", "lexington_cv2"));
+            LEXINGTON_ID,
+            CHANGCHUN_ID,
+            VITTORIO_VENETO_ID);
+    private static final Map<ResourceLocation, ResourceLocation> CUTE_SHIP_ANIMS = Map.of(
+            LEXINGTON_ID, LEXINGTON_ANIM,
+            CHANGCHUN_ID, CHANGCHUN_ANIM,
+            VITTORIO_VENETO_ID, VITTORIO_VENETO_ANIM);
 
     public static boolean hasCuteShipModel(ResourceLocation shipId) {
         return shipId != null && CUTE_SHIP_MODELS.contains(shipId);
@@ -41,7 +59,10 @@ public final class NpcCatalog {
     }
 
     public static ResourceLocation shipAnimation(ResourceLocation shipId, ResourceLocation defaultFallback) {
-        return hasCuteShipModel(shipId) ? CUTE_BASE_ANIM : defaultFallback;
+        if (!hasCuteShipModel(shipId)) {
+            return defaultFallback;
+        }
+        return CUTE_SHIP_ANIMS.getOrDefault(shipId, CUTE_BASE_ANIM);
     }
 
     private static final AtomicLong REVISION_SEQ = new AtomicLong(1L);

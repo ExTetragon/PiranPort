@@ -49,8 +49,8 @@
       "reward_type": "EQUIPMENT",
       "reward_target": "piranport:experimental_coilgun",
       "reward_count": 1,
-      "limit_type": "PER_WEEKLY",
-      "limit_count": 1,
+      "limit_type": "NONE",
+      "limit_count": 0,
       "sort_order": 20
     },
     {
@@ -62,8 +62,8 @@
       "reward_type": "EQUIPMENT",
       "reward_target": "piranport:b25_doolittle",
       "reward_count": 1,
-      "limit_type": "PER_WEEKLY",
-      "limit_count": 1,
+      "limit_type": "NONE",
+      "limit_count": 0,
       "sort_order": 21
     },
     {
@@ -75,8 +75,8 @@
       "reward_type": "EQUIPMENT",
       "reward_target": "piranport:british_triple_16in_mkiii",
       "reward_count": 1,
-      "limit_type": "PER_WEEKLY",
-      "limit_count": 1,
+      "limit_type": "NONE",
+      "limit_count": 0,
       "sort_order": 22
     },
     {
@@ -88,8 +88,8 @@
       "reward_type": "EQUIPMENT",
       "reward_target": "piranport:type93_mod3_oxygen",
       "reward_count": 1,
-      "limit_type": "PER_WEEKLY",
-      "limit_count": 1,
+      "limit_type": "NONE",
+      "limit_count": 0,
       "sort_order": 23
     },
     {
@@ -101,8 +101,8 @@
       "reward_type": "EQUIPMENT",
       "reward_target": "piranport:tomahawk_box_launcher",
       "reward_count": 1,
-      "limit_type": "PER_WEEKLY",
-      "limit_count": 1,
+      "limit_type": "NONE",
+      "limit_count": 0,
       "sort_order": 24
     },
     {
@@ -114,9 +114,126 @@
       "reward_type": "ITEM",
       "reward_target": "piranport:damage_control",
       "reward_count": 4,
-      "limit_type": "PER_WEEKLY",
-      "limit_count": 3,
+      "limit_type": "NONE",
+      "limit_count": 0,
       "sort_order": 30
+    },
+    {
+      "id": "piranport:ella_merit_combat_archive",
+      "category": "merit_supply",
+      "title_key": "item.piranport.abyssal_combat_archive",
+      "currency_type": "MERIT",
+      "cost_trophy": 3,
+      "reward_type": "ITEM",
+      "reward_target": "piranport:abyssal_combat_archive",
+      "reward_count": 1,
+      "limit_type": "NONE",
+      "limit_count": 0,
+      "sort_order": 31
+    },
+    {
+      "id": "piranport:ella_merit_ap_shell",
+      "category": "merit_supply",
+      "title_key": "npc.piranport.ella.offer.merit_ap_shell",
+      "currency_type": "MERIT",
+      "cost_trophy": 2,
+      "reward_type": "ITEM",
+      "reward_target": "piranport:armor_piercing_shell",
+      "reward_count": 32,
+      "limit_type": "NONE",
+      "limit_count": 0,
+      "sort_order": 32
+    },
+    {
+      "id": "piranport:ella_merit_guided_torpedo",
+      "category": "merit_supply",
+      "title_key": "npc.piranport.ella.offer.merit_guided_torpedo",
+      "currency_type": "MERIT",
+      "cost_trophy": 2,
+      "reward_type": "ITEM",
+      "reward_target": "piranport:guided_torpedo",
+      "reward_count": 16,
+      "limit_type": "NONE",
+      "limit_count": 0,
+      "sort_order": 33
+    },
+    {
+      "id": "piranport:ella_merit_anti_ship_missile",
+      "category": "merit_supply",
+      "title_key": "npc.piranport.ella.offer.merit_anti_ship_missile",
+      "currency_type": "MERIT",
+      "cost_trophy": 2,
+      "reward_type": "ITEM",
+      "reward_target": "piranport:anti_ship_missile",
+      "reward_count": 16,
+      "limit_type": "NONE",
+      "limit_count": 0,
+      "sort_order": 34
+    },
+    {
+      "id": "piranport:ella_merit_anti_aircraft_missile",
+      "category": "merit_supply",
+      "title_key": "npc.piranport.ella.offer.merit_anti_aircraft_missile",
+      "currency_type": "MERIT",
+      "cost_trophy": 2,
+      "reward_type": "ITEM",
+      "reward_target": "piranport:anti_aircraft_missile",
+      "reward_count": 16,
+      "limit_type": "NONE",
+      "limit_count": 0,
+      "sort_order": 35
+    },
+    {
+      "id": "piranport:ella_merit_experience_bottle",
+      "category": "merit_supply",
+      "title_key": "npc.piranport.ella.offer.merit_experience_bottle",
+      "currency_type": "MERIT",
+      "cost_trophy": 2,
+      "reward_type": "ITEM",
+      "reward_target": "minecraft:experience_bottle",
+      "reward_count": 32,
+      "limit_type": "NONE",
+      "limit_count": 0,
+      "sort_order": 36
+    },
+    {
+      "id": "piranport:ella_merit_netherite_template",
+      "category": "merit_supply",
+      "title_key": "npc.piranport.ella.offer.merit_netherite_template",
+      "currency_type": "MERIT",
+      "cost_trophy": 6,
+      "reward_type": "ITEM",
+      "reward_target": "minecraft:netherite_upgrade_smithing_template",
+      "reward_count": 1,
+      "limit_type": "NONE",
+      "limit_count": 0,
+      "sort_order": 37
+    },
+    {
+      "id": "piranport:ella_merit_abyssal_stone_bricks",
+      "category": "merit_supply",
+      "title_key": "npc.piranport.ella.offer.merit_abyssal_stone_bricks",
+      "currency_type": "MERIT",
+      "cost_trophy": 1,
+      "reward_type": "ITEM",
+      "reward_target": "piranport:abyssal_stone_bricks",
+      "reward_count": 64,
+      "limit_type": "NONE",
+      "limit_count": 0,
+      "sort_order": 38
+    },
+    {
+      "id": "piranport:ella_merit_abyssal_steel_deck",
+      "category": "merit_supply",
+      "title_key": "npc.piranport.ella.offer.merit_abyssal_steel_deck",
+      "currency_type": "MERIT",
+      "cost_trophy": 1,
+      "reward_type": "ITEM",
+      "reward_target": "piranport:abyssal_steel_deck",
+      "reward_count": 64,
+      "limit_type": "NONE",
+      "limit_count": 0,
+      "sort_order": 39
     }
   ]
 }

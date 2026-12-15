@@ -132,7 +132,8 @@ public final class HarborShopScreen extends AbstractHarborScreen<AbstractHarborF
                 case ALL -> true;
                 case CORE -> offer.rewardType() == RewardType.RIGGING_CORE;
                 case EQUIPMENT -> offer.rewardType() == RewardType.EQUIPMENT;
-                case SUPPLY -> offer.rewardType() == RewardType.ITEM;
+                case SUPPLY -> offer.rewardType() == RewardType.ITEM
+                        || offer.rewardType() == RewardType.SALVAGE_CRATE;
                 case BLUEPRINT -> offer.rewardType() == RewardType.SHIP_BLUEPRINT
                         || offer.rewardType() == RewardType.EQUIPMENT_BLUEPRINT;
             };
@@ -222,7 +223,7 @@ public final class HarborShopScreen extends AbstractHarborScreen<AbstractHarborF
         int y = topPos;
         PlayerNpcLedgerData.Snapshot snap = NpcNetworking.clientSnapshot();
         int liveCooldownSec = menu.remoteMode() ? 0 : NpcNetworking.liveClientCooldownSeconds();
-        boolean actionsAllowed = liveCooldownSec == 0;
+        boolean actionsAllowed = liveCooldownSec == 0 && !isRemoteReadOnly(snap);
         long nowMs = Util.getMillis();
         buyConfirm.expireIfNeeded(nowMs);
 
@@ -336,6 +337,21 @@ public final class HarborShopScreen extends AbstractHarborScreen<AbstractHarborF
                 tip.add(Component.translatable("gui.piranport.harbor_shop.tooltip_currency_deduct").withStyle(ChatFormatting.GREEN));
                 return tip;
             });
+            if (spec.type() == CurrencyType.MERIT) {
+                int cost = com.lex0v0.piranport.content.effect.FlagshipBlessingMobEffect.MERIT_COST;
+                boolean canBless = liveCooldownSec == 0 && !isRemoteReadOnly(snap) && (isClientCreative() || balances[2] >= cost);
+                String blessLbl = Component.translatable("gui.piranport.flagship_blessing.btn_short").getString();
+                int bw = Math.max(42, font.width(blessLbl) + 10);
+                int bx = px - 3 - bw;
+                drawMiniButton(g, bx, py, bw, NavalGuiTheme.HEADER_BTN_H, blessLbl, canBless, () ->
+                        sendAction(ActionType.ACTIVATE_FLAGSHIP_BLESSING, com.lex0v0.piranport.network.payload.PortNpcActionPayload.NONE_ID));
+                ui.tooltip(bx, py, bw, NavalGuiTheme.HEADER_BTN_H, () -> List.of(
+                        Component.translatable("gui.piranport.flagship_blessing.tip_title").withStyle(ChatFormatting.AQUA),
+                        Component.translatable("gui.piranport.flagship_blessing.tip_effect").withStyle(ChatFormatting.WHITE),
+                        Component.translatable("gui.piranport.flagship_blessing.tip_cost", cost, balances[2])
+                                .withStyle(balances[2] >= cost ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.RED)));
+                return bx;
+            }
             return px;
         });
     }
@@ -834,7 +850,7 @@ public final class HarborShopScreen extends AbstractHarborScreen<AbstractHarborF
             case EQUIPMENT -> equipmentSubtitle(offer.rewardTarget());
             case SHIP_BLUEPRINT -> Component.translatable("gui.piranport.harbor_shop.kind.ship_blueprint").getString();
             case EQUIPMENT_BLUEPRINT -> Component.translatable("gui.piranport.harbor_shop.kind.equipment_blueprint").getString();
-            case ITEM -> EquipmentDefinitions.find(offer.rewardTarget()).isPresent()
+            case ITEM, SALVAGE_CRATE -> EquipmentDefinitions.find(offer.rewardTarget()).isPresent()
                     ? equipmentSubtitle(offer.rewardTarget())
                     : Component.translatable(offer.limitType() == LimitType.NONE
                             ? "gui.piranport.harbor_shop.kind.supply_permanent"
@@ -911,7 +927,7 @@ public final class HarborShopScreen extends AbstractHarborScreen<AbstractHarborF
                                 : "gui.piranport.harbor_shop.facility_factory").getString(),
                         NavalGuiTheme.TEXT_MAIN));
             }
-            case ITEM -> {
+            case ITEM, SALVAGE_CRATE -> {
                 specs.add(new SpecLine(
                         Component.translatable("gui.piranport.harbor_shop.spec.batch_gain").getString(),
                         "×" + offer.rewardCount(),
@@ -981,7 +997,7 @@ public final class HarborShopScreen extends AbstractHarborScreen<AbstractHarborF
             switch (e.offer().rewardType()) {
                 case RIGGING_CORE -> cores.add(e);
                 case EQUIPMENT -> equips.add(e);
-                case ITEM -> supplies.add(e);
+                case ITEM, SALVAGE_CRATE -> supplies.add(e);
                 case SHIP_BLUEPRINT, EQUIPMENT_BLUEPRINT -> blueprints.add(e);
             }
         }
@@ -1132,7 +1148,7 @@ public final class HarborShopScreen extends AbstractHarborScreen<AbstractHarborF
         return switch (type) {
             case RIGGING_CORE -> COLOR_GOLD_WARM;
             case EQUIPMENT -> COLOR_EQUIP_PURPLE;
-            case ITEM -> COLOR_GREEN;
+            case ITEM, SALVAGE_CRATE -> COLOR_GREEN;
             case SHIP_BLUEPRINT, EQUIPMENT_BLUEPRINT -> COLOR_CYAN;
         };
     }
@@ -1177,6 +1193,12 @@ public final class HarborShopScreen extends AbstractHarborScreen<AbstractHarborF
             case RIGGING_CORE -> ShipDefinitions.byId(offer.rewardTarget()) != null
                     ? RiggingCoreRules.create(offer.rewardTarget())
                     : new ItemStack(ModItems.RIGGING_CORE.get());
+            case SALVAGE_CRATE -> {
+                var kind = com.lex0v0.piranport.domain.expedition.SalvageCrateKind.byId(offer.rewardTarget().getPath());
+                yield com.lex0v0.piranport.content.item.harbor.SalvageCrateItem.create(
+                        kind != null ? kind : com.lex0v0.piranport.domain.expedition.SalvageCrateKind.OCEAN,
+                        offer.rewardCount());
+            }
         };
     }
 

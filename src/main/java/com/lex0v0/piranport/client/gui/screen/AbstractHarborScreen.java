@@ -176,7 +176,21 @@ public abstract class AbstractHarborScreen<M extends AbstractHarborFacilityMenu>
         return Component.literal(NavalGuiTheme.shorten(font, fullTitle.getString(), Math.max(40, maxWidth)));
     }
 
-    // 统一顶栏右侧按钮序列（`?` @ W-19、动态宽 `隐藏/传召`、动态宽 `返回提督府`、可选锚点胶囊），返回最左缘 X。
+    protected final boolean isRemoteReadOnly(PlayerNpcLedgerData.Snapshot snap) {
+        return menu.remoteMode() && snap != null && !snap.harbor().harborLoaded();
+    }
+
+    protected final boolean isClientOp() {
+        var player = minecraft != null ? minecraft.player : null;
+        return player != null && player.hasPermissions(2);
+    }
+
+    protected static boolean isClientCreative() {
+        var player = Minecraft.getInstance().player;
+        return player != null && player.isCreative();
+    }
+
+    // 统一顶栏右侧按钮序列（`?` @ W-19、动态宽 `隐藏/传召`、动态宽 `返回提督府`、远程常载胶囊、可选锚点胶囊），返回最左缘 X。
     protected final int renderHarborHeader(
             GuiGraphics g, int x, int y, PlayerNpcLedgerData.Snapshot snap,
             int liveCooldownSec, @Nullable IntUnaryOperator anchorPillDrawer) {
@@ -208,6 +222,52 @@ public abstract class AbstractHarborScreen<M extends AbstractHarborFacilityMenu>
             ui.button(bx, btnY, bw, btnH, backLbl, true, true,
                     () -> sendAction(PortNpcActionPayload.ActionType.SWITCH_FACILITY, HarborFacilityType.ADMIRALTY.actionId()));
             nextRight = bx - 3;
+        }
+
+        if (menu.remoteMode() && snap != null && snap.harbor().hasAdmiralty()) {
+            var hub = snap.harbor();
+            boolean chunkOn = hub.chunkLoadingEnabled();
+            boolean loaded = hub.harborLoaded();
+            boolean serverAllowed = hub.serverChunkLoadingAllowed();
+            boolean canToggle = !hub.unowned() && (hub.isOwner() || isClientOp()) && (chunkOn || serverAllowed);
+            Component pillLbl = chunkOn
+                    ? Component.translatable("gui.piranport.harbor.chunkload_pill_on").withStyle(ChatFormatting.GREEN)
+                    : (loaded
+                            ? Component.translatable("gui.piranport.harbor.chunkload_pill_off")
+                            : Component.translatable("gui.piranport.harbor.chunkload_pill_off_ro").withStyle(ChatFormatting.GOLD));
+            int cw = Math.max(42, font.width(pillLbl) + 6);
+            int cx = nextRight - cw;
+            ui.button(cx, btnY, cw, btnH, pillLbl, canToggle, chunkOn,
+                    () -> sendAction(PortNpcActionPayload.ActionType.TOGGLE_HARBOR_CHUNK_LOADING, PortNpcActionPayload.NONE_ID));
+            int covered = com.lex0v0.piranport.content.harbor.HarborChunkLoadManager
+                    .countCoveredChunks(hub.admiraltyPos(), hub.activeRadius());
+            ui.tooltip(cx, btnY, cw, btnH, () -> {
+                List<Component> lines = new ArrayList<>(5);
+                lines.add(Component.translatable(chunkOn
+                        ? "gui.piranport.harbor.chunkload_tip_title_on"
+                        : "gui.piranport.harbor.chunkload_tip_title_off")
+                        .withStyle(chunkOn ? ChatFormatting.GREEN : ChatFormatting.GOLD));
+                lines.add(Component.translatable("gui.piranport.harbor.chunkload_tip_chunks", covered)
+                        .withStyle(ChatFormatting.AQUA));
+                lines.add(Component.translatable("gui.piranport.harbor.chunkload_tip_online_only")
+                        .withStyle(ChatFormatting.GRAY));
+                if (!loaded) {
+                    lines.add(Component.translatable("message.piranport.harbor.remote_readonly_need_chunkload")
+                            .withStyle(ChatFormatting.YELLOW));
+                }
+                if (!serverAllowed && !chunkOn) {
+                    lines.add(Component.translatable("message.piranport.harbor.chunkload_disabled_by_server")
+                            .withStyle(ChatFormatting.RED));
+                } else if (hub.unowned()) {
+                    lines.add(Component.translatable("message.piranport.harbor.chunkload_requires_owner")
+                            .withStyle(ChatFormatting.RED));
+                } else if (!hub.isOwner() && !isClientOp()) {
+                    lines.add(Component.translatable("message.piranport.admiralty.owner_only")
+                            .withStyle(ChatFormatting.RED));
+                }
+                return lines;
+            });
+            nextRight = cx - 3;
         }
 
         if (anchorPillDrawer != null) {

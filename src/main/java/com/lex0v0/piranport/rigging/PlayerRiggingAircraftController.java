@@ -374,7 +374,12 @@ public final class PlayerRiggingAircraftController {
                                         "turnaround_mult", com.lex0v0.piranport.domain.rigging.CoreTacticMath.AIR_SUPREMACY_TURNAROUND_MULT), 0.25, 1.5);
                             }
                         }
-                        cd = Math.max(10, (int) Math.round(cd * (1.0 + readyBonus) * tacticMult));
+                        var rationReload = player.getEffect(com.lex0v0.piranport.registry.ModMobEffects.RATION_RELOAD);
+                        double rationMult = rationReload != null
+                                ? com.lex0v0.piranport.content.effect.NavalRationMobEffect
+                                        .reloadMultiplier(rationReload.getAmplifier())
+                                : 1.0;
+                        cd = Math.max(10, (int) Math.round(cd * (1.0 + readyBonus) * tacticMult * rationMult));
                         data.setWeaponReload(slot, now + cd, cd);
                     }
                 }

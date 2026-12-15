@@ -14,6 +14,8 @@ public class Config {
     public static final ModConfigSpec.BooleanValue FUEL_BARREL_AXIAL_CONNECTION;
     public static final ModConfigSpec.IntValue MAX_ADMIRALTIES_PER_PLAYER;
     public static final ModConfigSpec.BooleanValue RESTRICT_LOGISTICS_TO_OWNER;
+    public static final ModConfigSpec.BooleanValue ENABLE_ADMIRALTY_CHUNK_LOADING;
+    public static final ModConfigSpec.IntValue MAX_CHUNK_LOADED_HARBORS_PER_PLAYER;
     public static final ModConfigSpec.BooleanValue ALLOW_CORE_RIGHT_CLICK_OPEN;
     public static final ModConfigSpec.IntValue TRANSFORM_COOLDOWN_SECONDS;
     public static final ModConfigSpec.IntValue MIN_TRANSFORM_FUEL_MB;
@@ -47,6 +49,7 @@ public class Config {
     public static final ModConfigSpec.DoubleValue ABYSSAL_HEALTH_MULTIPLIER;
     public static final ModConfigSpec.BooleanValue ENABLE_ABYSSAL_EPF_PIERCE;
     public static final ModConfigSpec.BooleanValue ENABLE_NAVAL_WEATHER_MODIFIERS;
+    public static final ModConfigSpec.BooleanValue ENABLE_HOSTILE_HE_IGNITION;
     public static final ModConfigSpec.BooleanValue ENABLE_ABYSSAL_NATURAL_SPAWN;
     public static final ModConfigSpec.BooleanValue ENABLE_STRUCTURE_ABYSSAL_RESPAWN;
     public static final ModConfigSpec.DoubleValue ABYSSAL_DAMAGE_MULTIPLIER;
@@ -106,6 +109,16 @@ public class Config {
                         "If enabled, only the Admiralty owner may bind/unbind external containers; default false (any player within 8 blocks holding a linked terminal may edit).")
                 .translation("piranport.configuration.restrictLogisticsToOwner")
                 .define("restrictLogisticsToOwner", false);
+        ENABLE_ADMIRALTY_CHUNK_LOADING = BUILDER
+                .comment("是否允许港主在提督府或提督终端中开启港区受控区块常载（仅港主在线时生效，仅覆盖提督府半径内区块）；默认开启",
+                        "Allow harbor owners to toggle controlled chunk loading for their Admiralty radius while online. Enabled by default.")
+                .translation("piranport.configuration.enableAdmiraltyChunkLoading")
+                .define("enableAdmiraltyChunkLoading", true);
+        MAX_CHUNK_LOADED_HARBORS_PER_PLAYER = BUILDER
+                .comment("每名港主同时允许激活受控区块常载的提督府数量上限（默认 1，范围 1–4）",
+                        "Maximum number of chunk-loaded Admiralties active simultaneously per harbor owner (default 1, range 1-4).")
+                .translation("piranport.configuration.maxChunkLoadedHarborsPerPlayer")
+                .defineInRange("maxChunkLoadedHarborsPerPlayer", 1, 1, 4);
         BUILDER.pop();
 
         // 舰装与变身分组。
@@ -202,10 +215,10 @@ public class Config {
                 .translation("piranport.configuration.allowAutoQuickRepairFromInventoryAndCargo")
                 .define("allowAutoQuickRepairFromInventoryAndCargo", true);
         ALLOW_MANUAL_QUICK_REPAIR = BUILDER
-                .comment("是否允许玩家手动手持快修右键瞬时回血（不限是否变身态，满血禁止使用）；默认关闭",
-                        "Allow players to manually right-click quick repair tools for instant healing regardless of transformed state (blocked at full health). Disabled by default.")
+                .comment("是否允许玩家手动手持快修右键瞬时回血（不限是否变身态，满血且未着火禁止使用）；默认开启",
+                        "Allow players to manually right-click quick repair tools for instant healing regardless of transformed state (blocked when full health and not burning). Enabled by default.")
                 .translation("piranport.configuration.allowManualQuickRepair")
-                .define("allowManualQuickRepair", false);
+                .define("allowManualQuickRepair", true);
         QUICK_REPAIR_COOLDOWN_TICKS = BUILDER
                 .comment("快修的手动与自动共享冷却时长（tick，20 tick = 1 秒）；默认 40 tick（2 秒）",
                         "Shared cooldown in ticks for both automatic and manual quick repair (20 ticks = 1 second). Default is 40 ticks (2 seconds).")
@@ -287,6 +300,11 @@ public class Config {
                         "Enable minimalist day/night & rain naval combat modifiers (Overworld night -15% lock range without radar & halved torpedo bubbles; rain/thunder -30% flammable duration; never bans aircraft).")
                 .translation("piranport.configuration.enableNavalWeatherModifiers")
                 .define("enableNavalWeatherModifiers", true);
+        ENABLE_HOSTILE_HE_IGNITION = BUILDER
+                .comment("是否开启高阶深海（T3 15%/T4与精英 20%/院长 25%）HE 直击低概率点火（仅直击且实际扣血 > 0 时触发，溅射绝不点火）；默认开启",
+                        "Enable low-chance ignition from high-tier Abyssal HE direct hits (T3 15%, T4/Elite 20%, Boss 25%; direct hits with post-mitigation damage > 0 only). Enabled by default.")
+                .translation("piranport.configuration.enableHostileHeIgnition")
+                .define("enableHostileHeIgnition", true);
         BUILDER.pop();
 
         // 深海标靶与敌舰分组。
@@ -294,10 +312,10 @@ public class Config {
                 .translation("piranport.configuration.abyssal")
                 .push("abyssal");
         ENABLE_ABYSSAL_NATURAL_SPAWN = BUILDER
-                .comment("是否允许深海重巡等敌舰在深海群系开阔水面低概率自然生成；默认关闭，开启后仅在深海深水生成",
-                        "Allow Abyssal ships to naturally spawn rarely on open deep ocean water. Disabled by default.")
+                .comment("是否允许深海重巡等敌舰在深海群系开阔水面低概率自然生成（自动避开在册提督府半径 + 32 格安全区）；默认开启",
+                        "Allow Abyssal ships to naturally spawn rarely on open deep ocean water (automatically excluded within registered Admiralty radius + 32 blocks). Enabled by default.")
                 .translation("piranport.configuration.enableAbyssalNaturalSpawn")
-                .define("enableAbyssalNaturalSpawn", false);
+                .define("enableAbyssalNaturalSpawn", true);
         ENABLE_STRUCTURE_ABYSSAL_RESPAWN = BUILDER
                 .comment("是否启用三类战斗遗迹（补给站/前哨站/深海基地）包围盒内的常规深海战斗舰重刷新（不含补给舰）；默认开启，不受野外自然刷新开关限制",
                         "Allow regular combat Abyssal ships (excluding Supply Ships) to respawn inside battle structure bounding boxes. Enabled by default.")
@@ -466,6 +484,18 @@ public class Config {
 
     public static boolean isNavalWeatherModifiersEnabled() {
         return !SPEC.isLoaded() || ENABLE_NAVAL_WEATHER_MODIFIERS.get();
+    }
+
+    public static boolean isHostileHeIgnitionEnabled() {
+        return !SPEC.isLoaded() || ENABLE_HOSTILE_HE_IGNITION.get();
+    }
+
+    public static boolean isAdmiraltyChunkLoadingEnabled() {
+        return !SPEC.isLoaded() || ENABLE_ADMIRALTY_CHUNK_LOADING.get();
+    }
+
+    public static int maxChunkLoadedHarborsPerPlayer() {
+        return SPEC.isLoaded() ? Math.clamp(MAX_CHUNK_LOADED_HARBORS_PER_PLAYER.get(), 1, 4) : 1;
     }
 
     public static int minTransformFuelMb() {

@@ -45,7 +45,7 @@ final class HarborCatalogDataLoaders {
 
     private record CommissionDto(@Nullable ResourceLocation npcProfile, String cycleType, int slotIndex,
                                  String objectiveType, ResourceLocation target, int requiredCount,
-                                 int rewardTrophy, int weight, String titleKey, String descKey,
+                                 int rewardTrophy, int rewardTicket, int weight, String titleKey, String descKey,
                                  boolean returnEmptyContainer) {}
 
     private record BriefingDto(ResourceLocation npcProfile, String titleKey, List<ResourceLocation> autoUnlockStructures,
@@ -90,7 +90,8 @@ final class HarborCatalogDataLoaders {
 
     private static final Codec<CommissionDto> COMMISSION_CODEC = RecordCodec.builder(CommissionDto.class)
             .nullable("npcProfile").defaultValue("cycleType", "DAILY").defaultValue("slotIndex", 0)
-            .defaultValue("target", ANY_TARGET).defaultValue("requiredCount", 1).defaultValue("rewardTrophy", 1)
+            .defaultValue("target", ANY_TARGET).defaultValue("requiredCount", 1)
+            .defaultValue("rewardTrophy", 1).defaultValue("rewardTicket", 0)
             .defaultValue("weight", 10).defaultValue("descKey", "").defaultValue("returnEmptyContainer", false).build();
 
     private static final Codec<BriefingDto> BRIEFING_CODEC = RecordCodec.builder(BriefingDto.class)
@@ -209,7 +210,7 @@ final class HarborCatalogDataLoaders {
                 id, d.npcProfile != null ? d.npcProfile : defProfile,
                 NpcCommissionDefinition.CycleType.parse(d.cycleType), d.slotIndex,
                 NpcCommissionDefinition.ObjectiveType.parse(d.objectiveType), d.target,
-                d.requiredCount, d.rewardTrophy, d.weight, d.titleKey, d.descKey, d.returnEmptyContainer);
+                d.requiredCount, d.rewardTrophy, d.rewardTicket, d.weight, d.titleKey, d.descKey, d.returnEmptyContainer);
     }
 
     private static NpcBriefingDefinition parseBriefing(ResourceLocation id, JsonObject obj) {

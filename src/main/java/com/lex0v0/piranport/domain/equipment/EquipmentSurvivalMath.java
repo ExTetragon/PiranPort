@@ -162,10 +162,23 @@ public final class EquipmentSurvivalMath {
         return QUICK_REPAIR_BASE_HEAL + QUICK_REPAIR_MAX_HP_RATIO * safeMax;
     }
 
-    // 快修自动触发血量阈值：缺血 >= quickRepairHeal(maxHealth) 或血量 <= 50% 取高者，且必须实际缺血。
+    // 快修自动触发血量阈值（默认 BALANCED：中破 50%，装备不沉传奇压低至 30%；HIGH_SAFETY 为 80%；MANUAL_ONLY 停用）。
     public static boolean shouldAutoQuickRepair(float currentHealth, float maxHealth) {
-        if (currentHealth <= 0.0F || maxHealth <= 0.0F || currentHealth >= maxHealth) return false;
-        return currentHealth <= Math.max(maxHealth - quickRepairHeal(maxHealth), maxHealth * 0.5F);
+        return shouldAutoQuickRepair(currentHealth, maxHealth, AutoQuickRepairMode.BALANCED, false);
+    }
+
+    public static boolean shouldAutoQuickRepair(float currentHealth, float maxHealth,
+                                                @Nullable AutoQuickRepairMode mode, boolean unsinkableEquipped) {
+        if (!Float.isFinite(currentHealth) || !Float.isFinite(maxHealth)
+                || currentHealth <= 0.0F || maxHealth <= 0.0F || currentHealth >= maxHealth) {
+            return false;
+        }
+        AutoQuickRepairMode effective = mode == null ? AutoQuickRepairMode.BALANCED : mode;
+        return switch (effective) {
+            case MANUAL_ONLY -> false;
+            case HIGH_SAFETY -> currentHealth <= maxHealth * 0.80F;
+            case BALANCED -> currentHealth <= maxHealth * (unsinkableEquipped ? 0.30F : 0.50F);
+        };
     }
 
     // 变身 10s 整备恢复预算：首次/满血退变身/重生（savedTruncatedBonus < 0）享受完整上限增量，否则严格以截断值封顶，杜绝切态刷血。
@@ -338,9 +351,23 @@ public final class EquipmentSurvivalMath {
     public static SalvageMetalYield computeSalvageMetal(int damage, int maxDamage,
             int recipeSteelIngots, int recipeAluminumIngots) {
         double remaining = maxDamage <= 0 ? 0.0 : (double) (maxDamage - Math.clamp(damage, 0, maxDamage)) / maxDamage;
-        double factor = 0.10 + 0.14 * remaining;
+        double factor = 0.25 + 0.25 * remaining;
         int steel = recipeSteelIngots > 0 ? (int) Math.floor(recipeSteelIngots * 9.0 * factor) : 0;
         int aluminum = recipeAluminumIngots > 0 ? (int) Math.floor(recipeAluminumIngots * 9.0 * factor) : 0;
         return new SalvageMetalYield(steel, aluminum);
+    }
+
+    // 0.6.5 解体原版经验回收：T1(4-8), T2(8-14), T3(14-22), T4(22-32)，绝无制造-解体刷经验套利。
+    public static int computeSalvageXp(@Nullable NavalTier tier, double remainingRatio) {
+        double rem = Double.isFinite(remainingRatio) ? Math.clamp(remainingRatio, 0.0, 1.0) : 0.0;
+        if (tier == null) {
+            return (int) Math.round(4.0 + 4.0 * rem);
+        }
+        return switch (tier) {
+            case COMMON_1, UNCOMMON_2, T1 -> (int) Math.round(4.0 + 4.0 * rem);
+            case T2 -> (int) Math.round(8.0 + 6.0 * rem);
+            case T3 -> (int) Math.round(14.0 + 8.0 * rem);
+            case T4 -> (int) Math.round(22.0 + 10.0 * rem);
+        };
     }
 }

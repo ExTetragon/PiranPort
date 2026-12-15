@@ -18,38 +18,6 @@
       "sort_order": 10
     },
     {
-      "id": "piranport:ella_req_bp_light_carrier",
-      "category": "requisition_blueprint",
-      "title_key": "npc.piranport.ella.offer.bp_light_carrier",
-      "currency_type": "REQUISITION_TICKET",
-      "cost_trophy": 8,
-      "reward_type": "SHIP_BLUEPRINT",
-      "reward_target": "piranport:ship_blueprint",
-      "reward_count": 1,
-      "blueprint_permits": [
-        "piranport:ship/light_aircraft_carrier"
-      ],
-      "limit_type": "ONE_TIME",
-      "limit_count": 1,
-      "sort_order": 11
-    },
-    {
-      "id": "piranport:ella_req_bp_battlecruiser",
-      "category": "requisition_blueprint",
-      "title_key": "npc.piranport.ella.offer.bp_battlecruiser",
-      "currency_type": "REQUISITION_TICKET",
-      "cost_trophy": 10,
-      "reward_type": "SHIP_BLUEPRINT",
-      "reward_target": "piranport:ship_blueprint",
-      "reward_count": 1,
-      "blueprint_permits": [
-        "piranport:ship/battlecruiser"
-      ],
-      "limit_type": "ONE_TIME",
-      "limit_count": 1,
-      "sort_order": 12
-    },
-    {
       "id": "piranport:ella_req_bp_battleship",
       "category": "requisition_blueprint",
       "title_key": "npc.piranport.ella.offer.bp_battleship",
@@ -63,7 +31,7 @@
       ],
       "limit_type": "ONE_TIME",
       "limit_count": 1,
-      "sort_order": 13
+      "sort_order": 11
     },
     {
       "id": "piranport:ella_req_bp_aircraft_carrier",
@@ -79,55 +47,7 @@
       ],
       "limit_type": "ONE_TIME",
       "limit_count": 1,
-      "sort_order": 14
-    },
-    {
-      "id": "piranport:ella_req_bp_torpedo_launcher",
-      "category": "requisition_blueprint",
-      "title_key": "npc.piranport.ella.offer.bp_torpedo_launcher",
-      "currency_type": "REQUISITION_TICKET",
-      "cost_trophy": 8,
-      "reward_type": "EQUIPMENT_BLUEPRINT",
-      "reward_target": "piranport:equipment_blueprint",
-      "reward_count": 1,
-      "blueprint_permits": [
-        "piranport:equipment/torpedo_launcher"
-      ],
-      "limit_type": "ONE_TIME",
-      "limit_count": 1,
-      "sort_order": 20
-    },
-    {
-      "id": "piranport:ella_req_bp_depth_charge_projector",
-      "category": "requisition_blueprint",
-      "title_key": "npc.piranport.ella.offer.bp_depth_charge_projector",
-      "currency_type": "REQUISITION_TICKET",
-      "cost_trophy": 8,
-      "reward_type": "EQUIPMENT_BLUEPRINT",
-      "reward_target": "piranport:equipment_blueprint",
-      "reward_count": 1,
-      "blueprint_permits": [
-        "piranport:equipment/depth_charge_projector"
-      ],
-      "limit_type": "ONE_TIME",
-      "limit_count": 1,
-      "sort_order": 21
-    },
-    {
-      "id": "piranport:ella_req_bp_secondary_gun",
-      "category": "requisition_blueprint",
-      "title_key": "npc.piranport.ella.offer.bp_secondary_gun",
-      "currency_type": "REQUISITION_TICKET",
-      "cost_trophy": 8,
-      "reward_type": "EQUIPMENT_BLUEPRINT",
-      "reward_target": "piranport:equipment_blueprint",
-      "reward_count": 1,
-      "blueprint_permits": [
-        "piranport:equipment/secondary_gun"
-      ],
-      "limit_type": "ONE_TIME",
-      "limit_count": 1,
-      "sort_order": 22
+      "sort_order": 12
     },
     {
       "id": "piranport:ella_req_bp_damage_control",
@@ -143,7 +63,7 @@
       ],
       "limit_type": "ONE_TIME",
       "limit_count": 1,
-      "sort_order": 23
+      "sort_order": 20
     },
     {
       "id": "piranport:ella_req_bp_missile_launcher",
@@ -159,55 +79,7 @@
       ],
       "limit_type": "ONE_TIME",
       "limit_count": 1,
-      "sort_order": 24
-    },
-    {
-      "id": "piranport:ella_req_bp_fighter",
-      "category": "requisition_blueprint",
-      "title_key": "npc.piranport.ella.offer.bp_fighter",
-      "currency_type": "REQUISITION_TICKET",
-      "cost_trophy": 9,
-      "reward_type": "EQUIPMENT_BLUEPRINT",
-      "reward_target": "piranport:equipment_blueprint",
-      "reward_count": 1,
-      "blueprint_permits": [
-        "piranport:equipment/fighter"
-      ],
-      "limit_type": "ONE_TIME",
-      "limit_count": 1,
-      "sort_order": 25
-    },
-    {
-      "id": "piranport:ella_req_bp_bomber",
-      "category": "requisition_blueprint",
-      "title_key": "npc.piranport.ella.offer.bp_bomber",
-      "currency_type": "REQUISITION_TICKET",
-      "cost_trophy": 9,
-      "reward_type": "EQUIPMENT_BLUEPRINT",
-      "reward_target": "piranport:equipment_blueprint",
-      "reward_count": 1,
-      "blueprint_permits": [
-        "piranport:equipment/bomber"
-      ],
-      "limit_type": "ONE_TIME",
-      "limit_count": 1,
-      "sort_order": 26
-    },
-    {
-      "id": "piranport:ella_req_bp_torpedo_bomber",
-      "category": "requisition_blueprint",
-      "title_key": "npc.piranport.ella.offer.bp_torpedo_bomber",
-      "currency_type": "REQUISITION_TICKET",
-      "cost_trophy": 9,
-      "reward_type": "EQUIPMENT_BLUEPRINT",
-      "reward_target": "piranport:equipment_blueprint",
-      "reward_count": 1,
-      "blueprint_permits": [
-        "piranport:equipment/torpedo_bomber"
-      ],
-      "limit_type": "ONE_TIME",
-      "limit_count": 1,
-      "sort_order": 27
+      "sort_order": 21
     },
     {
       "id": "piranport:ella_req_bp_reconnaissance_aircraft",
@@ -223,111 +95,7 @@
       ],
       "limit_type": "ONE_TIME",
       "limit_count": 1,
-      "sort_order": 28
-    },
-    {
-      "id": "piranport:ella_req_core_quincy",
-      "category": "requisition_core_t2",
-      "title_key": "ship.piranport.quincy",
-      "currency_type": "REQUISITION_TICKET",
-      "cost_trophy": 24,
-      "reward_type": "RIGGING_CORE",
-      "reward_target": "piranport:quincy",
-      "reward_count": 1,
-      "limit_type": "ONE_TIME",
-      "limit_count": 1,
-      "sort_order": 40
-    },
-    {
-      "id": "piranport:ella_req_core_prinz_eugen",
-      "category": "requisition_core_t2",
-      "title_key": "ship.piranport.prinz_eugen",
-      "currency_type": "REQUISITION_TICKET",
-      "cost_trophy": 26,
-      "reward_type": "RIGGING_CORE",
-      "reward_target": "piranport:prinz_eugen",
-      "reward_count": 1,
-      "limit_type": "ONE_TIME",
-      "limit_count": 1,
-      "sort_order": 41
-    },
-    {
-      "id": "piranport:ella_req_core_hood",
-      "category": "requisition_core_t2",
-      "title_key": "ship.piranport.hood",
-      "currency_type": "REQUISITION_TICKET",
-      "cost_trophy": 28,
-      "reward_type": "RIGGING_CORE",
-      "reward_target": "piranport:hood",
-      "reward_count": 1,
-      "limit_type": "ONE_TIME",
-      "limit_count": 1,
-      "sort_order": 42
-    },
-    {
-      "id": "piranport:ella_req_core_u47",
-      "category": "requisition_core_t2",
-      "title_key": "ship.piranport.u47",
-      "currency_type": "REQUISITION_TICKET",
-      "cost_trophy": 28,
-      "reward_type": "RIGGING_CORE",
-      "reward_target": "piranport:u47",
-      "reward_count": 1,
-      "limit_type": "ONE_TIME",
-      "limit_count": 1,
-      "sort_order": 43
-    },
-    {
-      "id": "piranport:ella_req_core_lexington_cv2",
-      "category": "requisition_core_t3",
-      "title_key": "ship.piranport.lexington_cv2",
-      "currency_type": "REQUISITION_TICKET",
-      "cost_trophy": 52,
-      "reward_type": "RIGGING_CORE",
-      "reward_target": "piranport:lexington_cv2",
-      "reward_count": 1,
-      "limit_type": "ONE_TIME",
-      "limit_count": 1,
-      "sort_order": 50
-    },
-    {
-      "id": "piranport:ella_req_core_saratoga",
-      "category": "requisition_core_t3",
-      "title_key": "ship.piranport.saratoga",
-      "currency_type": "REQUISITION_TICKET",
-      "cost_trophy": 52,
-      "reward_type": "RIGGING_CORE",
-      "reward_target": "piranport:saratoga",
-      "reward_count": 1,
-      "limit_type": "ONE_TIME",
-      "limit_count": 1,
-      "sort_order": 51
-    },
-    {
-      "id": "piranport:ella_req_core_vittorio_veneto",
-      "category": "requisition_core_t3",
-      "title_key": "ship.piranport.vittorio_veneto",
-      "currency_type": "REQUISITION_TICKET",
-      "cost_trophy": 58,
-      "reward_type": "RIGGING_CORE",
-      "reward_target": "piranport:vittorio_veneto",
-      "reward_count": 1,
-      "limit_type": "ONE_TIME",
-      "limit_count": 1,
-      "sort_order": 52
-    },
-    {
-      "id": "piranport:ella_req_core_changchun",
-      "category": "requisition_core_t3",
-      "title_key": "ship.piranport.changchun",
-      "currency_type": "REQUISITION_TICKET",
-      "cost_trophy": 64,
-      "reward_type": "RIGGING_CORE",
-      "reward_target": "piranport:changchun",
-      "reward_count": 1,
-      "limit_type": "ONE_TIME",
-      "limit_count": 1,
-      "sort_order": 53
+      "sort_order": 22
     },
     {
       "id": "piranport:ella_req_weekly_quick_repair",

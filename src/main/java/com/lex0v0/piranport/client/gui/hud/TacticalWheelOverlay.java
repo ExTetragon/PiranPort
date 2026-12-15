@@ -546,6 +546,17 @@ public final class TacticalWheelOverlay {
         capsules.add(new WheelOption(
                 Component.translatable(weaponsFree ? "gui.piranport.tactical_wheel.iff_weapons_free" : "gui.piranport.tactical_wheel.iff_safe"),
                 weaponsFree, RiggingCombatActionPayload.toggleWeaponsFree(), weaponsFree ? PillTone.DANGER : PillTone.TOGGLE_ON));
+        var qrMode = self.autoQuickRepairMode();
+        boolean unsinkableEquipped = self.hasEquippedTactic(CoreTacticMath.UNSINKABLE_LEGEND);
+        PillTone qrTone = switch (qrMode) {
+            case BALANCED -> PillTone.TOGGLE_ON;
+            case HIGH_SAFETY -> PillTone.NEUTRAL;
+            case MANUAL_ONLY -> PillTone.TOGGLE_OFF;
+        };
+        capsules.add(new WheelOption(
+                Component.translatable(qrMode.wheelLabelKey(unsinkableEquipped)),
+                qrMode != com.lex0v0.piranport.domain.equipment.AutoQuickRepairMode.MANUAL_ONLY,
+                RiggingCombatActionPayload.cycleAutoQuickRepair(), qrTone));
         if (self.hasEquippedTactic(CoreTacticMath.LAND_NAVIGATION)) {
             boolean on = self.landNavigationEnabled();
             capsules.add(new WheelOption(

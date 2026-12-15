@@ -125,6 +125,11 @@ public abstract class ManufacturingBlockEntity<R extends Recipe<SingleRecipeInpu
         return true;
     }
     public int fuelCapacity() { return fuelCapacity; }
+
+    protected final int fillFuelDirect(int amountMb) {
+        if (amountMb <= 0) return 0;
+        return tank.fill(new FluidStack(ModFluids.FUEL_OIL.get(), amountMb), IFluidHandler.FluidAction.EXECUTE);
+    }
     public long revision() { return revision; }
     public @Nullable ManufacturingJob<R> job() { return job; }
     public ItemStack stack(int slot) { return inventory.getStackInSlot(slot).copy(); }

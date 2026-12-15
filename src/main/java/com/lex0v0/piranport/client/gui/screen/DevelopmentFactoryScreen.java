@@ -50,6 +50,7 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
     private int lastTrackedTab = -1;
     private RepairActionButton selectAllButton;
     private RepairActionButton repairButton;
+    private RepairActionButton trophyRefitButton;
     private RepairActionButton dismantleButton;
 
     public DevelopmentFactoryScreen(DevelopmentFactoryMenu menu, Inventory inventory, Component title) {
@@ -103,6 +104,7 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
     protected void initCustomWidgets() {
         selectAllButton = addRenderableWidget(new RepairActionButton(leftPos + 104, topPos + 27, 28, 11, tr("repair.select_all"), b -> toggleSelectAllEquipped(), false));
         repairButton = addRenderableWidget(new RepairActionButton(leftPos + 240, topPos + 92, 136, 18, tr("repair.action", 0), b -> submitRepair(), true));
+        trophyRefitButton = addRenderableWidget(new RepairActionButton(leftPos + 240, topPos + 114, 136, 18, tr("repair.trophy_refit", 0), b -> submitTrophyRefit(), false));
         dismantleButton = addRenderableWidget(new RepairActionButton(leftPos + 240, topPos + 92, 136, 18, tr("dismantle.action", 0), b -> submitDismantle(), true));
     }
 
@@ -126,6 +128,18 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
             repairButton.setMessage(tr("repair.action", summary.totalCount));
             repairButton.active = repairTab && !modal && minecraft != null && minecraft.player != null
                     && !minecraft.player.isSpectator() && summary.totalCount > 0 && affordable;
+        }
+        if (trophyRefitButton != null) {
+            int refitCount = totalRefitCount();
+            int trophyCost = com.lex0v0.piranport.rigging.PlayerRiggingRules.computeRefitTrophyCost(refitCount);
+            boolean creative = minecraft != null && minecraft.player != null && minecraft.player.isCreative();
+            boolean canAffordTrophy = creative || menu.clientTrophyCount() >= trophyCost;
+            trophyRefitButton.visible = repairTab;
+            trophyRefitButton.setMessage(refitCount > 0
+                    ? tr("repair.trophy_refit", trophyCost)
+                    : tr("repair.trophy_refit_intact"));
+            trophyRefitButton.active = repairTab && !modal && minecraft != null && minecraft.player != null
+                    && !minecraft.player.isSpectator() && refitCount > 0 && canAffordTrophy;
         }
         if (dismantleButton != null) {
             DismantleSummary dSummary = computeDismantleSummary();
@@ -203,6 +217,22 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
         action(DevelopmentFactoryMenu.ACTION_EXECUTE_REPAIR, payload);
     }
 
+    private void submitTrophyRefit() {
+        if (totalRefitCount() <= 0) return;
+        action(DevelopmentFactoryMenu.ACTION_TROPHY_FULL_REFIT, new CompoundTag());
+    }
+
+    private int totalRefitCount() {
+        int manual = 0;
+        for (int i = 0; i < DevelopmentFactoryMenu.MANUAL_REPAIR_COUNT; i++) {
+            if (com.lex0v0.piranport.rigging.PlayerRiggingRules.needsEquipmentRefit(
+                    menu.getSlot(DevelopmentFactoryMenu.MANUAL_SLOTS_START + i).getItem())) {
+                manual++;
+            }
+        }
+        return menu.clientEquippedRefitCount() + manual;
+    }
+
     private void submitDismantle() {
         List<Integer> manualSlots = new ArrayList<>();
         for (int i = 0; i < DevelopmentFactoryMenu.MANUAL_REPAIR_COUNT; i++) {
@@ -228,19 +258,28 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
     }
 
     private record RepairSummary(int equippedCount, int manualCount, int totalCount, EquipmentSurvivalMath.RepairCost cost) {}
-    private record DismantleSummary(int count, EquipmentSurvivalMath.SalvageMetalYield metals) {}
+    private record DismantleSummary(int count, EquipmentSurvivalMath.SalvageMetalYield metals, int returnedFuelMb, int xp) {}
 
     private DismantleSummary computeDismantleSummary() {
         int count = 0;
         EquipmentSurvivalMath.SalvageMetalYield metals = EquipmentSurvivalMath.SalvageMetalYield.ZERO;
+        int returnedFuel = 0;
+        int xp = 0;
         for (int i = 0; i < DevelopmentFactoryMenu.MANUAL_REPAIR_COUNT; i++) {
             ItemStack stack = menu.getSlot(DevelopmentFactoryMenu.MANUAL_SLOTS_START + i).getItem();
             if (!DevelopmentFactoryMenu.isDismantlableEquipment(stack)) continue;
-            if (EquipmentRules.definition(stack).isEmpty()) continue;
+            var defOpt = EquipmentRules.definition(stack);
+            if (defOpt.isEmpty()) continue;
             count++;
             metals = metals.add(menu.factory.salvageMetalFor(stack));
+            if (EquipmentRules.isAircraft(stack)) {
+                returnedFuel += Math.max(0, EquipmentRules.fuel(stack).getFluid().getAmount());
+            }
+            double rem = stack.getMaxDamage() <= 0 ? 0.0
+                    : (double) (stack.getMaxDamage() - Math.clamp(stack.getDamageValue(), 0, stack.getMaxDamage())) / stack.getMaxDamage();
+            xp += EquipmentSurvivalMath.computeSalvageXp(defOpt.get().tier(), rem);
         }
-        return new DismantleSummary(count, metals);
+        return new DismantleSummary(count, metals, returnedFuel, xp);
     }
 
     private RepairSummary computeRepairSummary() {
@@ -434,10 +473,6 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
         drawRepairCostRow(g, 53, tr("fuel"), summary.cost.fuelMb() + "/" + haveFuel + "mB", !creative && haveFuel < summary.cost.fuelMb());
         drawRepairCostRow(g, 64, tr("steel"), ManufacturingText.metal(summary.cost.steelNuggets()) + "/" + ManufacturingText.metal(haveSteel) + ingotUnit, !creative && haveSteel < summary.cost.steelNuggets());
         drawRepairCostRow(g, 75, tr("aluminum"), ManufacturingText.metal(summary.cost.aluminumNuggets()) + "/" + ManufacturingText.metal(haveAlum) + ingotUnit, !creative && haveAlum < summary.cost.aluminumNuggets());
-
-        ManufacturingGuiStyle.frame(g, leftPos + 240, topPos + 114, 136, 24);
-        center(g, Component.literal(shorten(tr("repair.note_instant").getString(), 128)), 308, 117, GREEN);
-        center(g, Component.literal(shorten(tr("repair.note_preserve").getString(), 128)), 308, 127, MUTED);
     }
 
     private void renderDismantleUpper(GuiGraphics g) {
@@ -474,8 +509,12 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
         g.drawString(font, totalStr, leftPos + 370 - font.width(totalStr), topPos + 28, GOLD, false);
         g.fill(leftPos + 244, topPos + 39, leftPos + 372, topPos + 40, 0xff2b526d);
         String ingotUnit = tr("unit_ingots").getString();
-        drawRepairCostRow(g, 48, tr("steel"), "+" + ManufacturingText.metal(summary.metals.steelNuggets()) + ingotUnit, false);
-        drawRepairCostRow(g, 62, tr("aluminum"), "+" + ManufacturingText.metal(summary.metals.aluminumNuggets()) + ingotUnit, false);
+        drawRepairCostRow(g, 44, tr("steel"), "+" + ManufacturingText.metal(summary.metals.steelNuggets()) + ingotUnit, false);
+        drawRepairCostRow(g, 54, tr("aluminum"), "+" + ManufacturingText.metal(summary.metals.aluminumNuggets()) + ingotUnit, false);
+        drawRepairCostRow(g, 64, tr("dismantle.xp"), "+" + summary.xp + "XP", false);
+        if (summary.returnedFuelMb > 0) {
+            drawRepairCostRow(g, 74, tr("fuel"), "+" + summary.returnedFuelMb + "mB", false);
+        }
 
         ManufacturingGuiStyle.frame(g, leftPos + 240, topPos + 114, 136, 24);
         center(g, Component.literal(shorten(tr("dismantle.warn_irreversible").getString(), 128)), 308, 117, RED);
@@ -611,10 +650,20 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
             return;
         }
         if (menu.activeTab() != DevelopmentFactoryMenu.TAB_REPAIR) return;
-        if (inside(mx, my, 240, 114, 136, 24)) {
-            g.renderComponentTooltip(font, List.of(
-                    tr("repair.note_instant").copy().withStyle(ChatFormatting.GREEN),
-                    tr("repair.note_preserve_tooltip").copy().withStyle(ChatFormatting.GRAY)), screenX, screenY);
+        if (inside(mx, my, 240, 114, 136, 20)) {
+            int refitCount = totalRefitCount();
+            int trophyCost = com.lex0v0.piranport.rigging.PlayerRiggingRules.computeRefitTrophyCost(refitCount);
+            List<Component> lines = new ArrayList<>();
+            lines.add(tr("repair.trophy_refit_tip_title").copy().withStyle(ChatFormatting.GOLD));
+            lines.add(tr("repair.trophy_refit_tip_desc").copy().withStyle(ChatFormatting.AQUA));
+            if (refitCount > 0) {
+                lines.add(tr("repair.trophy_refit_tip_cost", refitCount, trophyCost, menu.clientTrophyCount())
+                        .copy().withStyle(menu.clientTrophyCount() >= trophyCost ? ChatFormatting.GREEN : ChatFormatting.RED));
+            } else {
+                lines.add(tr("repair.trophy_refit_intact").copy().withStyle(ChatFormatting.GREEN));
+            }
+            lines.add(tr("repair.note_preserve_tooltip").copy().withStyle(ChatFormatting.GRAY));
+            g.renderComponentTooltip(font, lines, screenX, screenY);
             return;
         }
         int idx = hoveredMirrorSlot(mx, my);

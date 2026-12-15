@@ -23,6 +23,7 @@ public record RiggingCombatActionPayload(byte action, int expectedSlot) implemen
     public static final byte ACTION_RECALL_AIRCRAFT = 12;
     public static final byte ACTION_RECALL_ALL_AIRCRAFT = 13;
     public static final byte ACTION_TOGGLE_WEAPONS_FREE = 14;
+    public static final byte ACTION_CYCLE_AUTO_QUICK_REPAIR = 15;
     public static final byte ACTION_SELECT_SLOT_BASE = 16;
     public static final byte ACTION_SET_SHELL_BASE = 24;
     public static final byte ACTION_SET_TORPEDO_BASE = 32;
@@ -64,6 +65,7 @@ public record RiggingCombatActionPayload(byte action, int expectedSlot) implemen
     public static RiggingCombatActionPayload recallAircraft(int expectedSlot) { return new RiggingCombatActionPayload(ACTION_RECALL_AIRCRAFT, expectedSlot); }
     public static RiggingCombatActionPayload recallAllAircraft() { return new RiggingCombatActionPayload(ACTION_RECALL_ALL_AIRCRAFT); }
     public static RiggingCombatActionPayload toggleWeaponsFree() { return new RiggingCombatActionPayload(ACTION_TOGGLE_WEAPONS_FREE); }
+    public static RiggingCombatActionPayload cycleAutoQuickRepair() { return new RiggingCombatActionPayload(ACTION_CYCLE_AUTO_QUICK_REPAIR); }
     public static RiggingCombatActionPayload selectSlot(int slot) {
         int clamped = Math.clamp(slot, 0, 5);
         return new RiggingCombatActionPayload((byte) (ACTION_SELECT_SLOT_BASE + clamped));

@@ -276,6 +276,18 @@ public final class PlayerRiggingCombatController {
                 next ? "message.piranport.combat.weapons_free_on" : "message.piranport.combat.weapons_free_off"));
     }
 
+    public static boolean cycleAutoQuickRepairMode(ServerPlayer player) {
+        if (!PlayerRiggingRules.isEligiblePlayer(player) || !player.isAlive() || player.isSpectator()) return false;
+        PlayerRiggingData data = player.getData(ModAttachments.PLAYER_RIGGING);
+        var next = data.cycleAutoQuickRepairMode();
+        boolean unsinkable = data.hasCore()
+                && RiggingCoreRules.hasActiveTactic(data.internalCore(), CoreTacticMath.UNSINKABLE_LEGEND);
+        String msgKey = (next == com.lex0v0.piranport.domain.equipment.AutoQuickRepairMode.BALANCED && unsinkable)
+                ? "message.piranport.survival.auto_qr_mode.balanced_unsinkable"
+                : next.translationKey();
+        return commitAndNotify(player, data, Component.translatable(msgKey));
+    }
+
     public static boolean toggleLock(ServerPlayer player) {
         if (!canAdjustTacticalSettings(player, true)) return false;
         PlayerRiggingData data = player.getData(ModAttachments.PLAYER_RIGGING);

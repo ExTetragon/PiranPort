@@ -59,7 +59,7 @@ public final class HarborAcademyScreen extends AbstractHarborScreen<AbstractHarb
     private static final int RULER_Y = 215;
     private static final int RULER_W = 240;
     private static final int RULER_H = 23;
-    private static final int RULER_BAR_W = 191;
+    private static final int RULER_BAR_W = 146;
     private static final int DRILL_BTN_W = 43;
     private static final int DRILL_BTN_H = 20;
 
@@ -186,7 +186,7 @@ public final class HarborAcademyScreen extends AbstractHarborScreen<AbstractHarb
         PlayerNpcLedgerData.Snapshot snap = NpcNetworking.clientSnapshot();
         PlayerRiggingSummary.SelfSummary self = ClientRiggingCache.self();
         int liveCooldownSec = menu.remoteMode() ? 0 : NpcNetworking.liveClientCooldownSeconds();
-        boolean actionsAllowed = liveCooldownSec == 0;
+        boolean actionsAllowed = liveCooldownSec == 0 && !isRemoteReadOnly(snap);
         boolean hasValidCore = self.hasCore() && self.identityStatus() == RiggingCoreRules.IdentityStatus.VALID;
         int xpNow = currentPlayerTotalXp();
         boolean creative = isClientCreative();
@@ -691,7 +691,7 @@ public final class HarborAcademyScreen extends AbstractHarborScreen<AbstractHarb
         boolean okAmmo = creative || ammoInv >= CoreTacticMath.DRILL_AMMO_COUNT || (hasValidCore && self.ammunitionOccupied() > 0);
         boolean canDrill = actionsAllowed && hasValidCore && !maxed && okXp && okFuel && okAmmo;
 
-        int dx = rx + RULER_W - DRILL_BTN_W;
+        int dx = rx + RULER_BAR_W + 5;
         int dy = ry + 2;
         Component btnText = Component.translatable(maxed
                 ? "gui.piranport.harbor_academy.btn_drill_max"
@@ -719,6 +719,34 @@ public final class HarborAcademyScreen extends AbstractHarborScreen<AbstractHarb
             tip.add(Component.translatable("gui.piranport.harbor_academy.drill_cost_ammo",
                     CoreTacticMath.DRILL_AMMO_COUNT, ammoInv)
                     .withStyle(okAmmo ? (ammoInv >= CoreTacticMath.DRILL_AMMO_COUNT ? ChatFormatting.GREEN : ChatFormatting.YELLOW) : ChatFormatting.RED));
+            return tip;
+        });
+
+        // 0.6.5 功勋副舰熟练度与研修加速（2 功勋 -> +15 熟练度 & +250 研修进度，紧邻演习按钮）
+        int mx = rx + RULER_W - DRILL_BTN_W;
+        int meritHave = countPlayerItem(ModItems.MERIT_MEDAL.get());
+        int meritCost = com.lex0v0.piranport.content.entity.npc.NpcTransactionService.ACADEMY_MERIT_BOOST_COST;
+        boolean meritUseful = hasValidCore && (!maxed || hasActiveTraining);
+        boolean okMerit = creative || meritHave >= meritCost;
+        boolean canMeritBoost = actionsAllowed && meritUseful && okMerit;
+        ui.button(mx, dy, DRILL_BTN_W, DRILL_BTN_H,
+                Component.translatable("gui.piranport.harbor_academy.btn_merit_boost"),
+                canMeritBoost, false, hasValidCore,
+                () -> sendAction(ActionType.ACADEMY_MERIT_BOOST, PortNpcActionPayload.NONE_ID));
+        ui.tooltip(mx, dy, DRILL_BTN_W, DRILL_BTN_H, () -> {
+            List<Component> tip = new ArrayList<>(4);
+            if (!hasValidCore) {
+                tip.add(Component.translatable("gui.piranport.harbor_academy.no_core").withStyle(ChatFormatting.GOLD));
+                return tip;
+            }
+            if (!meritUseful) {
+                tip.add(Component.translatable("message.piranport.academy.merit_boost_maxed").withStyle(ChatFormatting.GOLD));
+                return tip;
+            }
+            tip.add(Component.translatable("gui.piranport.harbor_academy.merit_boost_tip_title").withStyle(ChatFormatting.LIGHT_PURPLE));
+            tip.add(Component.translatable("gui.piranport.harbor_academy.merit_boost_tip_gain").withStyle(ChatFormatting.AQUA));
+            tip.add(Component.translatable("gui.piranport.harbor_academy.merit_boost_tip_cost", meritCost, meritHave)
+                    .withStyle(okMerit ? ChatFormatting.GREEN : ChatFormatting.RED));
             return tip;
         });
     }
@@ -1193,11 +1221,6 @@ public final class HarborAcademyScreen extends AbstractHarborScreen<AbstractHarb
     private static int currentPlayerTotalXp() {
         var p = Minecraft.getInstance().player;
         return p == null ? 0 : ExperienceMath.currentTotalXp(p.experienceLevel, p.experienceProgress);
-    }
-
-    private static boolean isClientCreative() {
-        var p = Minecraft.getInstance().player;
-        return p != null && p.isCreative();
     }
 
     private static int countPlayerAmmo() {

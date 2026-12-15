@@ -33,7 +33,12 @@ public record PortNpcActionPayload(
         UPGRADE_HARBOR,
         ADJUST_HARBOR_RADIUS,
         DEREGISTER_HARBOR,
-        SELECT_CANTEEN_SLOT
+        SELECT_CANTEEN_SLOT,
+        TROPHY_FULL_REFIT,
+        CANTEEN_BUY_POINTS_TROPHY,
+        ACADEMY_MERIT_BOOST,
+        ACTIVATE_FLAGSHIP_BLESSING,
+        TOGGLE_HARBOR_CHUNK_LOADING
     }
 
     public static final ResourceLocation NONE_ID =

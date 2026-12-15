@@ -54,7 +54,22 @@ public final class HarborRegistrySavedData extends SavedData {
             int facilitiesMask,
             @Nullable ResourceLocation secretaryShipId,
             String customName,
-            List<CanteenSlotSnapshot> canteens) {
+            List<CanteenSlotSnapshot> canteens,
+            boolean chunkLoadingEnabled) {
+
+        public HarborRecord(
+                BlockPos admiraltyPos,
+                UUID harborId,
+                @Nullable UUID ownerUuid,
+                int harborLevel,
+                int activeRadius,
+                int facilitiesMask,
+                @Nullable ResourceLocation secretaryShipId,
+                String customName,
+                List<CanteenSlotSnapshot> canteens) {
+            this(admiraltyPos, harborId, ownerUuid, harborLevel, activeRadius,
+                    facilitiesMask, secretaryShipId, customName, canteens, false);
+        }
 
         public HarborRecord {
             admiraltyPos = Objects.requireNonNull(admiraltyPos, "admiraltyPos").immutable();
@@ -67,36 +82,44 @@ public final class HarborRegistrySavedData extends SavedData {
             canteens = raw.size() <= HarborInfrastructureMath.MAX_BOUND_CANTEENS
                     ? List.copyOf(raw)
                     : List.copyOf(raw.subList(0, HarborInfrastructureMath.MAX_BOUND_CANTEENS));
+            if (ownerUuid == null) {
+                chunkLoadingEnabled = false;
+            }
         }
 
         public HarborRecord withFacilitiesMask(int mask) {
             return new HarborRecord(admiraltyPos, harborId, ownerUuid, harborLevel, activeRadius,
-                    mask, secretaryShipId, customName, canteens);
+                    mask, secretaryShipId, customName, canteens, chunkLoadingEnabled);
         }
 
         public HarborRecord withSecretaryShipId(@Nullable ResourceLocation shipId) {
             return new HarborRecord(admiraltyPos, harborId, ownerUuid, harborLevel, activeRadius,
-                    facilitiesMask, shipId, customName, canteens);
+                    facilitiesMask, shipId, customName, canteens, chunkLoadingEnabled);
         }
 
         public HarborRecord withCustomName(String name) {
             return new HarborRecord(admiraltyPos, harborId, ownerUuid, harborLevel, activeRadius,
-                    facilitiesMask, secretaryShipId, name, canteens);
+                    facilitiesMask, secretaryShipId, name, canteens, chunkLoadingEnabled);
         }
 
         public HarborRecord withLevelAndRadius(int level, int radius) {
             return new HarborRecord(admiraltyPos, harborId, ownerUuid, level, radius,
-                    facilitiesMask, secretaryShipId, customName, canteens);
+                    facilitiesMask, secretaryShipId, customName, canteens, chunkLoadingEnabled);
         }
 
         public HarborRecord withActiveRadius(int radius) {
             return new HarborRecord(admiraltyPos, harborId, ownerUuid, harborLevel, radius,
-                    facilitiesMask, secretaryShipId, customName, canteens);
+                    facilitiesMask, secretaryShipId, customName, canteens, chunkLoadingEnabled);
         }
 
         public HarborRecord withCanteens(List<CanteenSlotSnapshot> nextCanteens) {
             return new HarborRecord(admiraltyPos, harborId, ownerUuid, harborLevel, activeRadius,
-                    facilitiesMask, secretaryShipId, customName, nextCanteens);
+                    facilitiesMask, secretaryShipId, customName, nextCanteens, chunkLoadingEnabled);
+        }
+
+        public HarborRecord withChunkLoadingEnabled(boolean enabled) {
+            return new HarborRecord(admiraltyPos, harborId, ownerUuid, harborLevel, activeRadius,
+                    facilitiesMask, secretaryShipId, customName, canteens, ownerUuid != null && enabled);
         }
 
         public HarborInfrastructureMath.HarborCandidate toCandidate() {
@@ -118,6 +141,8 @@ public final class HarborRegistrySavedData extends SavedData {
     }
 
     public record PlacementRegisterResult(HarborRecord record, boolean regeneratedDuplicateId) {}
+
+    public record ChunkLoadToggleResult(HarborRecord record, List<HarborRecord> autoDisabled) {}
 
     private final Map<BlockPos, HarborRecord> records = new LinkedHashMap<>();
     private final Map<UUID, BlockPos> byHarborId = new HashMap<>();
@@ -463,10 +488,60 @@ public final class HarborRegistrySavedData extends SavedData {
         return rec;
     }
 
+    // 0.6.5 纯内存水平距离判定：判断主世界给定坐标是否落在任意已登记港区的 activeRadius + extraBufferBlocks 保护圈内（零区块加载）。
+    public static boolean isWithinAnyHarborBuffer(ServerLevel overworld, BlockPos pos, int extraBufferBlocks) {
+        if (overworld == null || pos == null || overworld.dimension() != Level.OVERWORLD) return false;
+        long extra = Math.max(0L, extraBufferBlocks);
+        for (HarborRecord rec : get(overworld).records.values()) {
+            long dx = (long) pos.getX() - rec.admiraltyPos().getX();
+            long dz = (long) pos.getZ() - rec.admiraltyPos().getZ();
+            long limit = Math.max(0L, (long) rec.activeRadius() + extra);
+            if (dx * dx + dz * dz <= limit * limit) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public Optional<ChunkLoadToggleResult> setChunkLoadingEnabled(
+            ServerLevel overworld,
+            BlockPos admiraltyPos,
+            boolean enabled,
+            @Nullable net.minecraft.server.level.ServerPlayer actor) {
+        if (overworld == null || admiraltyPos == null) return Optional.empty();
+        BlockPos key = admiraltyPos.immutable();
+        HarborRecord existing = records.get(key);
+        if (existing == null) return Optional.empty();
+        if (enabled && existing.ownerUuid() == null) return Optional.empty();
+
+        List<HarborRecord> autoDisabled = new ArrayList<>();
+        if (enabled) {
+            int cap = com.lex0v0.piranport.Config.maxChunkLoadedHarborsPerPlayer();
+            List<HarborRecord> activeOthers = new ArrayList<>();
+            for (HarborRecord other : ownedHarbors(existing.ownerUuid())) {
+                if (!other.admiraltyPos().equals(key) && other.chunkLoadingEnabled()) {
+                    activeOthers.add(other);
+                }
+            }
+            int toDisable = Math.max(0, activeOthers.size() - Math.max(0, cap - 1));
+            for (int i = 0; i < toDisable; i++) {
+                HarborRecord disabled = activeOthers.get(i).withChunkLoadingEnabled(false);
+                putRecord(disabled);
+                HarborChunkLoadManager.onHarborUpdated(overworld, disabled, actor);
+                autoDisabled.add(disabled);
+            }
+        }
+        HarborRecord updated = existing.withChunkLoadingEnabled(enabled);
+        putRecord(updated);
+        HarborChunkLoadManager.onHarborUpdated(overworld, updated, actor);
+        return Optional.of(new ChunkLoadToggleResult(updated, List.copyOf(autoDisabled)));
+    }
+
     // 生存拆除（搬家）：直接切断并清空所有外部容器绑定与餐厅前 5 绑定快照，保留 activeExpeditions 与港史统计。
     public @Nullable HarborRecord dismantleHarbor(ServerLevel overworld, BlockPos admiraltyPos) {
         HarborRecord removed = removeRecordInternal(admiraltyPos);
         if (removed != null && overworld != null) {
+            HarborChunkLoadManager.onHarborRemoved(overworld, removed.admiraltyPos());
             HarborLogisticsSavedData.get(overworld).clearBindingsOnDismantle(removed.harborId());
         }
         return removed;
@@ -483,6 +558,7 @@ public final class HarborRegistrySavedData extends SavedData {
                 setDirty();
             }
             if (overworld != null) {
+                HarborChunkLoadManager.onHarborRemoved(overworld, removed.admiraltyPos());
                 HarborLogisticsSavedData log = HarborLogisticsSavedData.get(overworld);
                 Map<UUID, HarborLogisticsSavedData.ActiveExpeditionSlot> activeSlots = log.activeExpeditions(harborId);
                 log.removeHarbor(harborId);
@@ -582,6 +658,7 @@ public final class HarborRegistrySavedData extends SavedData {
                 .withFacilitiesMask(mask)
                 .withCanteens(canteens);
         putRecord(updated);
+        HarborChunkLoadManager.onHarborUpdated(overworld, updated);
         adoptUnownedMachinesInLoadedChunks(overworld, existing.admiraltyPos(), nextRadius);
         return Optional.of(updated);
     }
@@ -616,6 +693,7 @@ public final class HarborRegistrySavedData extends SavedData {
                 .withFacilitiesMask(mask)
                 .withCanteens(canteens);
         putRecord(updated);
+        HarborChunkLoadManager.onHarborUpdated(overworld, updated);
         if (expanded) {
             adoptUnownedMachinesInLoadedChunks(overworld, existing.admiraltyPos(), clamped);
         }
@@ -779,7 +857,8 @@ public final class HarborRegistrySavedData extends SavedData {
             .defaultValue("activeRadius", HarborInfrastructureMath.DEFAULT_RADIUS)
             .defaultValue("facilitiesMask", 0).defaultValue("customName", "")
             .codec("canteens", SavedDataCodecs.lenientList(CANTEEN_CODEC, "HarborRegistry.canteens"))
-            .defaultValue("canteens", List.of()).build();
+            .defaultValue("canteens", List.of())
+            .defaultValue("chunkLoadingEnabled", false).build();
 
     private record DeregisteredHarborDto(UUID harborId) {}
     private static final Codec<DeregisteredHarborDto> DEREGISTERED_CODEC = RecordCodec.of(DeregisteredHarborDto.class);

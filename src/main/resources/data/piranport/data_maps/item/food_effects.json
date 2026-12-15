@@ -1,871 +1,387 @@
 {
   "values": {
-    "piranport:latiao": {
+    "piranport:toast_bread": {
       "effects": [
-        {
-          "effect": "minecraft:speed",
-          "duration_ticks": 300,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        },
-        {
-          "effect": "minecraft:fire_resistance",
-          "duration_ticks": 160,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        }
-      ]
-    },
-    "piranport:savory_tofu_pudding": {
-      "effects": [
-        {
-          "effect": "minecraft:water_breathing",
-          "duration_ticks": 400,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        },
-        {
-          "effect": "minecraft:haste",
-          "duration_ticks": 180,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": true
-        }
-      ]
-    },
-    "piranport:sweet_tofu_pudding": {
-      "effects": [
-        {
-          "effect": "minecraft:water_breathing",
-          "duration_ticks": 400,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        },
-        {
-          "effect": "minecraft:speed",
-          "duration_ticks": 180,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": true
-        }
-      ]
-    },
-    "piranport:instant_noodles": {
-      "effects": [
-        {
-          "effect": "minecraft:night_vision",
-          "duration_ticks": 600,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        }
+        { "effect": "minecraft:saturation", "duration_ticks": 4, "amplifier": 0, "probability": 1.0, "transformed_only": false },
+        { "effect": "piranport:ration_economy", "duration_ticks": 1500, "amplifier": 0, "probability": 1.0, "transformed_only": false }
       ],
       "transformed_bonus_heal": 1.0
     },
-    "piranport:yokan": {
+    "piranport:navy_baked_beans": {
       "effects": [
-        {
-          "effect": "minecraft:jump_boost",
-          "duration_ticks": 300,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        }
+        { "effect": "minecraft:haste", "duration_ticks": 1800, "amplifier": 0, "probability": 1.0, "transformed_only": false },
+        { "effect": "piranport:ration_reload", "duration_ticks": 1500, "amplifier": 0, "probability": 1.0, "transformed_only": false }
       ],
-      "dive_restore_ticks": 120
+      "transformed_bonus_heal": 1.5
     },
     "piranport:hot_dog": {
       "effects": [
-        {
-          "effect": "minecraft:haste",
-          "duration_ticks": 320,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        }
-      ]
-    },
-    "piranport:navy_baked_beans": {
-      "effects": [
-        {
-          "effect": "minecraft:haste",
-          "duration_ticks": 240,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        }
+        { "effect": "minecraft:haste", "duration_ticks": 1800, "amplifier": 0, "probability": 1.0, "transformed_only": false },
+        { "effect": "minecraft:speed", "duration_ticks": 1500, "amplifier": 0, "probability": 1.0, "transformed_only": false }
       ],
-      "transformed_bonus_heal": 0.5
+      "transformed_bonus_heal": 1.0
     },
-    "piranport:toast_bread": {
+    "piranport:yorkshire_pudding": {
       "effects": [
-        {
-          "effect": "minecraft:saturation",
-          "duration_ticks": 2,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        }
+        { "effect": "minecraft:speed", "duration_ticks": 1800, "amplifier": 0, "probability": 1.0, "transformed_only": false },
+        { "effect": "minecraft:absorption", "duration_ticks": 1500, "amplifier": 0, "probability": 1.0, "transformed_only": false }
       ]
     },
     "piranport:torpedo_juice": {
       "effects": [
-        {
-          "effect": "minecraft:fire_resistance",
-          "duration_ticks": 360,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        },
-        {
-          "effect": "minecraft:haste",
-          "duration_ticks": 360,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        },
-        {
-          "effect": "minecraft:hunger",
-          "duration_ticks": 120,
-          "amplifier": 0,
-          "probability": 0.6,
-          "transformed_only": false
-        },
-        {
-          "effect": "minecraft:nausea",
-          "duration_ticks": 80,
-          "amplifier": 0,
-          "probability": 0.35,
-          "transformed_only": false
-        }
+        { "effect": "minecraft:fire_resistance", "duration_ticks": 2400, "amplifier": 0, "probability": 1.0, "transformed_only": false },
+        { "effect": "piranport:ration_reload", "duration_ticks": 1800, "amplifier": 0, "probability": 1.0, "transformed_only": false },
+        { "effect": "minecraft:hunger", "duration_ticks": 120, "amplifier": 0, "probability": 0.5, "transformed_only": false },
+        { "effect": "minecraft:nausea", "duration_ticks": 80, "amplifier": 0, "probability": 0.3, "transformed_only": false }
       ],
-      "dive_restore_ticks": 200
+      "dive_restore_ticks": 240
     },
-    "piranport:yorkshire_pudding": {
+    "piranport:fish_and_chips": {
       "effects": [
-        {
-          "effect": "minecraft:speed",
-          "duration_ticks": 240,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        }
-      ]
-    },
-    "piranport:kvass": {
-      "effects": [
-        {
-          "effect": "minecraft:speed",
-          "duration_ticks": 200,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": true
-        }
+        { "effect": "minecraft:dolphins_grace", "duration_ticks": 3000, "amplifier": 0, "probability": 1.0, "transformed_only": false },
+        { "effect": "minecraft:jump_boost", "duration_ticks": 3000, "amplifier": 1, "probability": 1.0, "transformed_only": false },
+        { "effect": "piranport:ration_economy", "duration_ticks": 3000, "amplifier": 0, "probability": 1.0, "transformed_only": false }
       ],
-      "dive_restore_ticks": 200
+      "transformed_bonus_heal": 1.5
     },
-    "piranport:rye_bread": {
+    "piranport:black_tea_sandwich": {
       "effects": [
-        {
-          "effect": "minecraft:saturation",
-          "duration_ticks": 3,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        }
+        { "effect": "minecraft:haste", "duration_ticks": 3000, "amplifier": 1, "probability": 1.0, "transformed_only": false },
+        { "effect": "minecraft:speed", "duration_ticks": 3000, "amplifier": 1, "probability": 1.0, "transformed_only": true },
+        { "effect": "piranport:ration_reload", "duration_ticks": 3600, "amplifier": 0, "probability": 1.0, "transformed_only": false }
+      ],
+      "transformed_bonus_heal": 1.5
+    },
+    "piranport:black_tea_scone": {
+      "effects": [
+        { "effect": "minecraft:absorption", "duration_ticks": 3600, "amplifier": 1, "probability": 1.0, "transformed_only": false },
+        { "effect": "minecraft:resistance", "duration_ticks": 3000, "amplifier": 0, "probability": 1.0, "transformed_only": false }
+      ],
+      "transformed_bonus_heal": 2.0
+    },
+    "piranport:eggs_benedict": {
+      "effects": [
+        { "effect": "minecraft:absorption", "duration_ticks": 3000, "amplifier": 1, "probability": 1.0, "transformed_only": false },
+        { "effect": "minecraft:night_vision", "duration_ticks": 4800, "amplifier": 0, "probability": 1.0, "transformed_only": false },
+        { "effect": "piranport:ration_damage_control", "duration_ticks": 3600, "amplifier": 0, "probability": 1.0, "transformed_only": false }
+      ],
+      "transformed_bonus_heal": 1.5
+    },
+    "piranport:apple_pie": {
+      "effects": [
+        { "effect": "minecraft:haste", "duration_ticks": 3000, "amplifier": 1, "probability": 1.0, "transformed_only": false },
+        { "effect": "minecraft:luck", "duration_ticks": 3600, "amplifier": 1, "probability": 1.0, "transformed_only": false },
+        { "effect": "piranport:ration_economy", "duration_ticks": 3600, "amplifier": 0, "probability": 1.0, "transformed_only": false }
+      ],
+      "transformed_bonus_heal": 1.5
+    },
+    "piranport:barbecue": {
+      "effects": [
+        { "effect": "minecraft:fire_resistance", "duration_ticks": 3600, "amplifier": 0, "probability": 1.0, "transformed_only": false },
+        { "effect": "piranport:ration_firepower", "duration_ticks": 3600, "amplifier": 0, "probability": 1.0, "transformed_only": false },
+        { "effect": "minecraft:strength", "duration_ticks": 3000, "amplifier": 0, "probability": 1.0, "transformed_only": false }
+      ],
+      "transformed_bonus_heal": 2.0
+    },
+    "piranport:stargazy_pie": {
+      "effects": [
+        { "effect": "minecraft:water_breathing", "duration_ticks": 6000, "amplifier": 0, "probability": 1.0, "transformed_only": false },
+        { "effect": "minecraft:dolphins_grace", "duration_ticks": 4800, "amplifier": 0, "probability": 1.0, "transformed_only": false },
+        { "effect": "minecraft:conduit_power", "duration_ticks": 4800, "amplifier": 0, "probability": 1.0, "transformed_only": false },
+        { "effect": "minecraft:nausea", "duration_ticks": 60, "amplifier": 0, "probability": 0.2, "transformed_only": false }
+      ],
+      "dive_restore_ticks": 300,
+      "transformed_bonus_heal": 3.0
+    },
+    "piranport:royal_naval_salted_beef": {
+      "effects": [
+        { "effect": "minecraft:regeneration", "duration_ticks": 500, "amplifier": 1, "probability": 1.0, "transformed_only": false },
+        { "effect": "minecraft:absorption", "duration_ticks": 4800, "amplifier": 2, "probability": 1.0, "transformed_only": false },
+        { "effect": "piranport:ration_damage_control", "duration_ticks": 5400, "amplifier": 1, "probability": 1.0, "transformed_only": false }
+      ],
+      "transformed_bonus_heal": 4.0
+    },
+    "piranport:american_burger": {
+      "effects": [
+        { "effect": "minecraft:resistance", "duration_ticks": 4800, "amplifier": 1, "probability": 1.0, "transformed_only": false },
+        { "effect": "minecraft:haste", "duration_ticks": 4800, "amplifier": 1, "probability": 1.0, "transformed_only": false },
+        { "effect": "piranport:ration_reload", "duration_ticks": 5400, "amplifier": 1, "probability": 1.0, "transformed_only": false }
+      ],
+      "transformed_bonus_heal": 5.0
+    },
+    "piranport:latiao": {
+      "effects": [
+        { "effect": "minecraft:speed", "duration_ticks": 1800, "amplifier": 0, "probability": 1.0, "transformed_only": false },
+        { "effect": "minecraft:fire_resistance", "duration_ticks": 1800, "amplifier": 0, "probability": 1.0, "transformed_only": false }
       ],
       "transformed_bonus_heal": 1.0
     },
+    "piranport:sweet_tofu_pudding": {
+      "effects": [
+        { "effect": "minecraft:water_breathing", "duration_ticks": 2400, "amplifier": 0, "probability": 1.0, "transformed_only": false },
+        { "effect": "minecraft:speed", "duration_ticks": 1800, "amplifier": 0, "probability": 1.0, "transformed_only": true }
+      ],
+      "dive_restore_ticks": 160,
+      "transformed_bonus_heal": 1.0
+    },
+    "piranport:savory_tofu_pudding": {
+      "effects": [
+        { "effect": "minecraft:water_breathing", "duration_ticks": 2400, "amplifier": 0, "probability": 1.0, "transformed_only": false },
+        { "effect": "minecraft:haste", "duration_ticks": 1800, "amplifier": 0, "probability": 1.0, "transformed_only": true }
+      ],
+      "dive_restore_ticks": 160,
+      "transformed_bonus_heal": 1.0
+    },
+    "piranport:tangyuan": {
+      "effects": [
+        { "effect": "minecraft:slow_falling", "duration_ticks": 3000, "amplifier": 0, "probability": 1.0, "transformed_only": false },
+        { "effect": "minecraft:saturation", "duration_ticks": 4, "amplifier": 0, "probability": 1.0, "transformed_only": false },
+        { "effect": "minecraft:regeneration", "duration_ticks": 400, "amplifier": 0, "probability": 1.0, "transformed_only": false },
+        { "effect": "piranport:ration_economy", "duration_ticks": 3600, "amplifier": 0, "probability": 1.0, "transformed_only": false }
+      ],
+      "transformed_bonus_heal": 2.5
+    },
+    "piranport:deluxe_baozi": {
+      "effects": [
+        { "effect": "minecraft:haste", "duration_ticks": 3000, "amplifier": 1, "probability": 1.0, "transformed_only": false },
+        { "effect": "minecraft:absorption", "duration_ticks": 3600, "amplifier": 1, "probability": 1.0, "transformed_only": false },
+        { "effect": "piranport:ration_damage_control", "duration_ticks": 3600, "amplifier": 0, "probability": 1.0, "transformed_only": false }
+      ],
+      "transformed_bonus_heal": 2.5
+    },
+    "piranport:mapo_tofu": {
+      "effects": [
+        { "effect": "minecraft:fire_resistance", "duration_ticks": 6000, "amplifier": 0, "probability": 1.0, "transformed_only": false },
+        { "effect": "piranport:ration_firepower", "duration_ticks": 5400, "amplifier": 1, "probability": 1.0, "transformed_only": false },
+        { "effect": "minecraft:speed", "duration_ticks": 4800, "amplifier": 0, "probability": 1.0, "transformed_only": false }
+      ],
+      "transformed_bonus_heal": 3.5
+    },
+    "piranport:assorted_char_siu_fried_rice": {
+      "effects": [
+        { "effect": "minecraft:haste", "duration_ticks": 4800, "amplifier": 1, "probability": 1.0, "transformed_only": false },
+        { "effect": "minecraft:speed", "duration_ticks": 4800, "amplifier": 1, "probability": 1.0, "transformed_only": true },
+        { "effect": "piranport:ration_economy", "duration_ticks": 6000, "amplifier": 1, "probability": 1.0, "transformed_only": false }
+      ],
+      "transformed_bonus_heal": 4.0
+    },
+    "piranport:dongpo_pork": {
+      "effects": [
+        { "effect": "minecraft:resistance", "duration_ticks": 5400, "amplifier": 1, "probability": 1.0, "transformed_only": false },
+        { "effect": "minecraft:absorption", "duration_ticks": 4800, "amplifier": 2, "probability": 1.0, "transformed_only": false },
+        { "effect": "piranport:ration_damage_control", "duration_ticks": 5400, "amplifier": 1, "probability": 1.0, "transformed_only": false }
+      ],
+      "transformed_bonus_heal": 6.0
+    },
+    "piranport:rye_bread": {
+      "effects": [
+        { "effect": "minecraft:saturation", "duration_ticks": 5, "amplifier": 0, "probability": 1.0, "transformed_only": false },
+        { "effect": "minecraft:resistance", "duration_ticks": 1500, "amplifier": 0, "probability": 1.0, "transformed_only": false }
+      ],
+      "transformed_bonus_heal": 2.0
+    },
+    "piranport:kvass": {
+      "effects": [
+        { "effect": "minecraft:speed", "duration_ticks": 1800, "amplifier": 0, "probability": 1.0, "transformed_only": true },
+        { "effect": "piranport:ration_economy", "duration_ticks": 1800, "amplifier": 0, "probability": 1.0, "transformed_only": false }
+      ],
+      "dive_restore_ticks": 240
+    },
     "piranport:surstromming": {
       "effects": [
-        {
-          "effect": "minecraft:strength",
-          "duration_ticks": 480,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        },
-        {
-          "effect": "minecraft:nausea",
-          "duration_ticks": 100,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        },
-        {
-          "effect": "minecraft:hunger",
-          "duration_ticks": 120,
-          "amplifier": 0,
-          "probability": 0.5,
-          "transformed_only": false
-        }
+        { "effect": "piranport:ration_firepower", "duration_ticks": 2400, "amplifier": 0, "probability": 1.0, "transformed_only": false },
+        { "effect": "minecraft:strength", "duration_ticks": 1800, "amplifier": 1, "probability": 1.0, "transformed_only": false },
+        { "effect": "minecraft:nausea", "duration_ticks": 100, "amplifier": 0, "probability": 1.0, "transformed_only": false },
+        { "effect": "minecraft:hunger", "duration_ticks": 120, "amplifier": 0, "probability": 0.4, "transformed_only": false }
+      ],
+      "transformed_bonus_heal": 2.0
+    },
+    "piranport:pelmeni": {
+      "effects": [
+        { "effect": "piranport:ration_firepower", "duration_ticks": 3600, "amplifier": 0, "probability": 1.0, "transformed_only": false },
+        { "effect": "minecraft:resistance", "duration_ticks": 3000, "amplifier": 0, "probability": 1.0, "transformed_only": false }
+      ],
+      "transformed_bonus_heal": 2.5
+    },
+    "piranport:weisswurst_with_bagel": {
+      "effects": [
+        { "effect": "minecraft:conduit_power", "duration_ticks": 3600, "amplifier": 0, "probability": 1.0, "transformed_only": false },
+        { "effect": "minecraft:water_breathing", "duration_ticks": 3600, "amplifier": 0, "probability": 1.0, "transformed_only": false }
+      ],
+      "dive_restore_ticks": 300,
+      "transformed_bonus_heal": 1.5
+    },
+    "piranport:kholodets": {
+      "effects": [
+        { "effect": "minecraft:absorption", "duration_ticks": 3600, "amplifier": 1, "probability": 1.0, "transformed_only": false },
+        { "effect": "minecraft:fire_resistance", "duration_ticks": 3600, "amplifier": 0, "probability": 1.0, "transformed_only": false },
+        { "effect": "piranport:ration_damage_control", "duration_ticks": 3600, "amplifier": 0, "probability": 1.0, "transformed_only": false }
+      ],
+      "transformed_bonus_heal": 2.0
+    },
+    "piranport:lablab_bean_soup_with_rye_bread": {
+      "effects": [
+        { "effect": "minecraft:speed", "duration_ticks": 3000, "amplifier": 1, "probability": 1.0, "transformed_only": false },
+        { "effect": "minecraft:saturation", "duration_ticks": 4, "amplifier": 0, "probability": 1.0, "transformed_only": false },
+        { "effect": "piranport:ration_economy", "duration_ticks": 3600, "amplifier": 0, "probability": 1.0, "transformed_only": false }
+      ],
+      "transformed_bonus_heal": 2.0
+    },
+    "piranport:thuringian_rostbratwurst_with_beer": {
+      "effects": [
+        { "effect": "minecraft:absorption", "duration_ticks": 4800, "amplifier": 2, "probability": 1.0, "transformed_only": false },
+        { "effect": "piranport:ration_firepower", "duration_ticks": 5400, "amplifier": 1, "probability": 1.0, "transformed_only": false },
+        { "effect": "minecraft:fire_resistance", "duration_ticks": 4800, "amplifier": 0, "probability": 1.0, "transformed_only": false }
+      ],
+      "transformed_bonus_heal": 4.0
+    },
+    "piranport:black_forest_gateau": {
+      "effects": [
+        { "effect": "minecraft:speed", "duration_ticks": 5400, "amplifier": 1, "probability": 1.0, "transformed_only": false },
+        { "effect": "minecraft:jump_boost", "duration_ticks": 4800, "amplifier": 1, "probability": 1.0, "transformed_only": false },
+        { "effect": "piranport:ration_economy", "duration_ticks": 6000, "amplifier": 1, "probability": 1.0, "transformed_only": false }
+      ],
+      "transformed_bonus_heal": 3.5
+    },
+    "piranport:schweinshaxe": {
+      "effects": [
+        { "effect": "minecraft:resistance", "duration_ticks": 5400, "amplifier": 1, "probability": 1.0, "transformed_only": false },
+        { "effect": "piranport:ration_firepower", "duration_ticks": 5400, "amplifier": 1, "probability": 1.0, "transformed_only": false },
+        { "effect": "minecraft:strength", "duration_ticks": 4800, "amplifier": 1, "probability": 1.0, "transformed_only": false }
+      ],
+      "transformed_bonus_heal": 5.0
+    },
+    "piranport:borscht": {
+      "effects": [
+        { "effect": "minecraft:regeneration", "duration_ticks": 600, "amplifier": 1, "probability": 1.0, "transformed_only": false },
+        { "effect": "minecraft:absorption", "duration_ticks": 4800, "amplifier": 2, "probability": 1.0, "transformed_only": false },
+        { "effect": "piranport:ration_damage_control", "duration_ticks": 6000, "amplifier": 1, "probability": 1.0, "transformed_only": false }
+      ],
+      "transformed_bonus_heal": 6.0
+    },
+    "piranport:yokan": {
+      "effects": [
+        { "effect": "minecraft:jump_boost", "duration_ticks": 1800, "amplifier": 0, "probability": 1.0, "transformed_only": false },
+        { "effect": "piranport:ration_economy", "duration_ticks": 1500, "amplifier": 0, "probability": 1.0, "transformed_only": false }
+      ],
+      "dive_restore_ticks": 160,
+      "transformed_bonus_heal": 1.0
+    },
+    "piranport:instant_noodles": {
+      "effects": [
+        { "effect": "minecraft:night_vision", "duration_ticks": 3600, "amplifier": 0, "probability": 1.0, "transformed_only": false },
+        { "effect": "minecraft:haste", "duration_ticks": 1500, "amplifier": 0, "probability": 1.0, "transformed_only": false }
+      ],
+      "transformed_bonus_heal": 1.5
+    },
+    "piranport:shrimp_tempura": {
+      "effects": [
+        { "effect": "minecraft:speed", "duration_ticks": 3000, "amplifier": 1, "probability": 1.0, "transformed_only": false },
+        { "effect": "minecraft:dolphins_grace", "duration_ticks": 3000, "amplifier": 0, "probability": 1.0, "transformed_only": false },
+        { "effect": "piranport:ration_economy", "duration_ticks": 3600, "amplifier": 0, "probability": 1.0, "transformed_only": false }
+      ],
+      "dive_restore_ticks": 240,
+      "transformed_bonus_heal": 1.5
+    },
+    "piranport:chicken_tatsuta_age": {
+      "effects": [
+        { "effect": "minecraft:haste", "duration_ticks": 3000, "amplifier": 1, "probability": 1.0, "transformed_only": false },
+        { "effect": "piranport:ration_reload", "duration_ticks": 3600, "amplifier": 0, "probability": 1.0, "transformed_only": false },
+        { "effect": "minecraft:strength", "duration_ticks": 3000, "amplifier": 0, "probability": 1.0, "transformed_only": false }
+      ],
+      "transformed_bonus_heal": 2.0
+    },
+    "piranport:naval_curry": {
+      "effects": [
+        { "effect": "minecraft:haste", "duration_ticks": 4800, "amplifier": 1, "probability": 1.0, "transformed_only": false },
+        { "effect": "minecraft:night_vision", "duration_ticks": 6000, "amplifier": 0, "probability": 1.0, "transformed_only": false },
+        { "effect": "piranport:ration_reload", "duration_ticks": 6000, "amplifier": 1, "probability": 1.0, "transformed_only": false }
+      ],
+      "dive_restore_ticks": 260,
+      "transformed_bonus_heal": 3.5
+    },
+    "piranport:grilled_fish_miso_soup": {
+      "effects": [
+        { "effect": "minecraft:water_breathing", "duration_ticks": 6000, "amplifier": 0, "probability": 1.0, "transformed_only": false },
+        { "effect": "minecraft:conduit_power", "duration_ticks": 4800, "amplifier": 0, "probability": 1.0, "transformed_only": false },
+        { "effect": "piranport:ration_damage_control", "duration_ticks": 5400, "amplifier": 1, "probability": 1.0, "transformed_only": false }
+      ],
+      "dive_restore_ticks": 520,
+      "transformed_bonus_heal": 4.0
+    },
+    "piranport:tempura_soba_noodles": {
+      "effects": [
+        { "effect": "minecraft:speed", "duration_ticks": 4800, "amplifier": 1, "probability": 1.0, "transformed_only": false },
+        { "effect": "minecraft:absorption", "duration_ticks": 4800, "amplifier": 1, "probability": 1.0, "transformed_only": false },
+        { "effect": "piranport:ration_firepower", "duration_ticks": 5400, "amplifier": 1, "probability": 1.0, "transformed_only": false }
+      ],
+      "transformed_bonus_heal": 4.5
+    },
+    "piranport:taptap_ice_cream": {
+      "effects": [
+        { "effect": "minecraft:luck", "duration_ticks": 3600, "amplifier": 0, "probability": 1.0, "transformed_only": false },
+        { "effect": "minecraft:fire_resistance", "duration_ticks": 2400, "amplifier": 0, "probability": 1.0, "transformed_only": false }
       ],
       "transformed_bonus_heal": 1.0
     },
     "piranport:macaron": {
       "effects": [
-        {
-          "effect": "minecraft:glowing",
-          "duration_ticks": 240,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        },
-        {
-          "effect": "minecraft:speed",
-          "duration_ticks": 240,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        },
-        {
-          "effect": "minecraft:jump_boost",
-          "duration_ticks": 200,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        }
-      ]
-    },
-    "piranport:taptap_ice_cream": {
-      "effects": [
-        {
-          "effect": "minecraft:luck",
-          "duration_ticks": 600,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        },
-        {
-          "effect": "minecraft:fire_resistance",
-          "duration_ticks": 240,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        }
-      ]
+        { "effect": "minecraft:glowing", "duration_ticks": 1200, "amplifier": 0, "probability": 1.0, "transformed_only": false },
+        { "effect": "minecraft:speed", "duration_ticks": 1800, "amplifier": 1, "probability": 1.0, "transformed_only": false },
+        { "effect": "minecraft:jump_boost", "duration_ticks": 1800, "amplifier": 0, "probability": 1.0, "transformed_only": false }
+      ],
+      "transformed_bonus_heal": 1.0
     },
     "piranport:tarte_tatin": {
       "effects": [
-        {
-          "effect": "minecraft:slow_falling",
-          "duration_ticks": 300,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        }
+        { "effect": "minecraft:slow_falling", "duration_ticks": 2400, "amplifier": 0, "probability": 1.0, "transformed_only": false },
+        { "effect": "minecraft:regeneration", "duration_ticks": 300, "amplifier": 0, "probability": 1.0, "transformed_only": false }
       ],
-      "transformed_bonus_heal": 1.0
-    },
-    "piranport:deluxe_baozi": {
-      "effects": [
-        {
-          "effect": "minecraft:haste",
-          "duration_ticks": 320,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        },
-        {
-          "effect": "minecraft:absorption",
-          "duration_ticks": 260,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        }
-      ]
-    },
-    "piranport:tangyuan": {
-      "effects": [
-        {
-          "effect": "minecraft:slow_falling",
-          "duration_ticks": 380,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        },
-        {
-          "effect": "minecraft:saturation",
-          "duration_ticks": 2,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        }
-      ],
-      "transformed_bonus_heal": 0.5
-    },
-    "piranport:chicken_tatsuta_age": {
-      "effects": [
-        {
-          "effect": "minecraft:haste",
-          "duration_ticks": 340,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        },
-        {
-          "effect": "minecraft:strength",
-          "duration_ticks": 300,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        }
-      ]
-    },
-    "piranport:shrimp_tempura": {
-      "effects": [
-        {
-          "effect": "minecraft:speed",
-          "duration_ticks": 320,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        },
-        {
-          "effect": "minecraft:dolphins_grace",
-          "duration_ticks": 200,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        }
-      ],
-      "dive_restore_ticks": 160
-    },
-    "piranport:apple_pie": {
-      "effects": [
-        {
-          "effect": "minecraft:haste",
-          "duration_ticks": 380,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        },
-        {
-          "effect": "minecraft:luck",
-          "duration_ticks": 480,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        }
-      ]
-    },
-    "piranport:barbecue": {
-      "effects": [
-        {
-          "effect": "minecraft:fire_resistance",
-          "duration_ticks": 380,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        },
-        {
-          "effect": "minecraft:strength",
-          "duration_ticks": 300,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        }
-      ]
-    },
-    "piranport:black_tea_sandwich": {
-      "effects": [
-        {
-          "effect": "minecraft:haste",
-          "duration_ticks": 380,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        },
-        {
-          "effect": "minecraft:speed",
-          "duration_ticks": 180,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": true
-        }
-      ]
-    },
-    "piranport:black_tea_scone": {
-      "effects": [
-        {
-          "effect": "minecraft:absorption",
-          "duration_ticks": 320,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        }
-      ],
-      "transformed_bonus_heal": 0.5
-    },
-    "piranport:eggs_benedict": {
-      "effects": [
-        {
-          "effect": "minecraft:absorption",
-          "duration_ticks": 240,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        },
-        {
-          "effect": "minecraft:night_vision",
-          "duration_ticks": 700,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        }
-      ]
-    },
-    "piranport:fish_and_chips": {
-      "effects": [
-        {
-          "effect": "minecraft:jump_boost",
-          "duration_ticks": 360,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        },
-        {
-          "effect": "minecraft:dolphins_grace",
-          "duration_ticks": 200,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        }
-      ]
-    },
-    "piranport:kholodets": {
-      "effects": [
-        {
-          "effect": "minecraft:absorption",
-          "duration_ticks": 340,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        },
-        {
-          "effect": "minecraft:fire_resistance",
-          "duration_ticks": 240,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        }
-      ]
-    },
-    "piranport:lablab_bean_soup_with_rye_bread": {
-      "effects": [
-        {
-          "effect": "minecraft:speed",
-          "duration_ticks": 340,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        },
-        {
-          "effect": "minecraft:saturation",
-          "duration_ticks": 2,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        }
-      ]
-    },
-    "piranport:pelmeni": {
-      "effects": [
-        {
-          "effect": "minecraft:strength",
-          "duration_ticks": 420,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        }
-      ],
-      "transformed_bonus_heal": 1.0
-    },
-    "piranport:weisswurst_with_bagel": {
-      "effects": [
-        {
-          "effect": "minecraft:conduit_power",
-          "duration_ticks": 300,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        }
-      ],
-      "dive_restore_ticks": 240
+      "transformed_bonus_heal": 2.0
     },
     "piranport:bolognese_lasagna": {
       "effects": [
-        {
-          "effect": "minecraft:speed",
-          "duration_ticks": 320,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        },
-        {
-          "effect": "minecraft:absorption",
-          "duration_ticks": 260,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        }
-      ]
+        { "effect": "minecraft:speed", "duration_ticks": 3000, "amplifier": 1, "probability": 1.0, "transformed_only": false },
+        { "effect": "minecraft:absorption", "duration_ticks": 3600, "amplifier": 1, "probability": 1.0, "transformed_only": false },
+        { "effect": "piranport:ration_reload", "duration_ticks": 3600, "amplifier": 0, "probability": 1.0, "transformed_only": false }
+      ],
+      "transformed_bonus_heal": 2.0
     },
     "piranport:venetian_cuttlefish_noodles": {
       "effects": [
-        {
-          "effect": "minecraft:jump_boost",
-          "duration_ticks": 340,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        },
-        {
-          "effect": "minecraft:night_vision",
-          "duration_ticks": 700,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        }
+        { "effect": "minecraft:jump_boost", "duration_ticks": 3000, "amplifier": 1, "probability": 1.0, "transformed_only": false },
+        { "effect": "minecraft:night_vision", "duration_ticks": 4800, "amplifier": 0, "probability": 1.0, "transformed_only": false },
+        { "effect": "minecraft:water_breathing", "duration_ticks": 3600, "amplifier": 0, "probability": 1.0, "transformed_only": false }
       ],
-      "dive_restore_ticks": 220
-    },
-    "piranport:dongpo_pork": {
-      "effects": [
-        {
-          "effect": "minecraft:resistance",
-          "duration_ticks": 600,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        },
-        {
-          "effect": "minecraft:absorption",
-          "duration_ticks": 440,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        }
-      ],
-      "transformed_bonus_heal": 2.0
-    },
-    "piranport:tempura_soba_noodles": {
-      "effects": [
-        {
-          "effect": "minecraft:speed",
-          "duration_ticks": 600,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        },
-        {
-          "effect": "minecraft:strength",
-          "duration_ticks": 540,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        },
-        {
-          "effect": "minecraft:absorption",
-          "duration_ticks": 360,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        }
-      ],
+      "dive_restore_ticks": 280,
       "transformed_bonus_heal": 1.5
-    },
-    "piranport:american_burger": {
-      "effects": [
-        {
-          "effect": "minecraft:resistance",
-          "duration_ticks": 600,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        },
-        {
-          "effect": "minecraft:haste",
-          "duration_ticks": 540,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        }
-      ],
-      "transformed_bonus_heal": 2.0
-    },
-    "piranport:borscht": {
-      "effects": [
-        {
-          "effect": "minecraft:regeneration",
-          "duration_ticks": 200,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        },
-        {
-          "effect": "minecraft:absorption",
-          "duration_ticks": 480,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        },
-        {
-          "effect": "minecraft:strength",
-          "duration_ticks": 400,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        }
-      ],
-      "transformed_bonus_heal": 2.0
-    },
-    "piranport:schweinshaxe": {
-      "effects": [
-        {
-          "effect": "minecraft:resistance",
-          "duration_ticks": 600,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        },
-        {
-          "effect": "minecraft:strength",
-          "duration_ticks": 480,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        }
-      ],
-      "transformed_bonus_heal": 2.0
-    },
-    "piranport:salami_pizza": {
-      "effects": [
-        {
-          "effect": "minecraft:haste",
-          "duration_ticks": 600,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        },
-        {
-          "effect": "minecraft:strength",
-          "duration_ticks": 600,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        },
-        {
-          "effect": "minecraft:saturation",
-          "duration_ticks": 3,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        }
-      ],
-      "transformed_bonus_heal": 2.0
-    },
-    "piranport:assorted_char_siu_fried_rice": {
-      "effects": [
-        {
-          "effect": "minecraft:haste",
-          "duration_ticks": 600,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        },
-        {
-          "effect": "minecraft:speed",
-          "duration_ticks": 300,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": true
-        }
-      ],
-      "transformed_bonus_heal": 1.0
-    },
-    "piranport:mapo_tofu": {
-      "effects": [
-        {
-          "effect": "minecraft:fire_resistance",
-          "duration_ticks": 600,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        },
-        {
-          "effect": "minecraft:strength",
-          "duration_ticks": 360,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        }
-      ],
-      "transformed_bonus_heal": 1.0
-    },
-    "piranport:grilled_fish_miso_soup": {
-      "effects": [
-        {
-          "effect": "minecraft:water_breathing",
-          "duration_ticks": 900,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        }
-      ],
-      "dive_restore_ticks": 400,
-      "transformed_bonus_heal": 1.0
-    },
-    "piranport:naval_curry": {
-      "effects": [
-        {
-          "effect": "minecraft:haste",
-          "duration_ticks": 600,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        },
-        {
-          "effect": "minecraft:night_vision",
-          "duration_ticks": 1200,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        }
-      ],
-      "dive_restore_ticks": 200
-    },
-    "piranport:royal_naval_salted_beef": {
-      "effects": [
-        {
-          "effect": "minecraft:regeneration",
-          "duration_ticks": 200,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        },
-        {
-          "effect": "minecraft:absorption",
-          "duration_ticks": 360,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        }
-      ],
-      "transformed_bonus_heal": 1.0
-    },
-    "piranport:stargazy_pie": {
-      "effects": [
-        {
-          "effect": "minecraft:water_breathing",
-          "duration_ticks": 900,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        },
-        {
-          "effect": "minecraft:dolphins_grace",
-          "duration_ticks": 400,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        },
-        {
-          "effect": "minecraft:nausea",
-          "duration_ticks": 60,
-          "amplifier": 0,
-          "probability": 0.25,
-          "transformed_only": false
-        }
-      ],
-      "transformed_bonus_heal": 1.0
-    },
-    "piranport:black_forest_gateau": {
-      "effects": [
-        {
-          "effect": "minecraft:speed",
-          "duration_ticks": 600,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        },
-        {
-          "effect": "minecraft:jump_boost",
-          "duration_ticks": 480,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        }
-      ],
-      "transformed_bonus_heal": 1.0
-    },
-    "piranport:thuringian_rostbratwurst_with_beer": {
-      "effects": [
-        {
-          "effect": "minecraft:absorption",
-          "duration_ticks": 500,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        },
-        {
-          "effect": "minecraft:strength",
-          "duration_ticks": 400,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        }
-      ],
-      "transformed_bonus_heal": 1.0
     },
     "piranport:bouillabaisse": {
       "effects": [
-        {
-          "effect": "minecraft:water_breathing",
-          "duration_ticks": 900,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        },
-        {
-          "effect": "minecraft:conduit_power",
-          "duration_ticks": 400,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        }
+        { "effect": "minecraft:water_breathing", "duration_ticks": 6000, "amplifier": 0, "probability": 1.0, "transformed_only": false },
+        { "effect": "minecraft:conduit_power", "duration_ticks": 5400, "amplifier": 0, "probability": 1.0, "transformed_only": false },
+        { "effect": "minecraft:dolphins_grace", "duration_ticks": 4800, "amplifier": 0, "probability": 1.0, "transformed_only": false },
+        { "effect": "piranport:ration_economy", "duration_ticks": 5400, "amplifier": 1, "probability": 1.0, "transformed_only": false }
       ],
-      "dive_restore_ticks": 360
+      "dive_restore_ticks": 480,
+      "transformed_bonus_heal": 3.5
     },
     "piranport:mussolinis_oo": {
       "effects": [
-        {
-          "effect": "minecraft:fire_resistance",
-          "duration_ticks": 600,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        },
-        {
-          "effect": "minecraft:absorption",
-          "duration_ticks": 400,
-          "amplifier": 0,
-          "probability": 1.0,
-          "transformed_only": false
-        },
-        {
-          "effect": "minecraft:nausea",
-          "duration_ticks": 60,
-          "amplifier": 0,
-          "probability": 0.2,
-          "transformed_only": false
-        }
+        { "effect": "minecraft:fire_resistance", "duration_ticks": 6000, "amplifier": 0, "probability": 1.0, "transformed_only": false },
+        { "effect": "minecraft:absorption", "duration_ticks": 4800, "amplifier": 2, "probability": 1.0, "transformed_only": false },
+        { "effect": "piranport:ration_damage_control", "duration_ticks": 5400, "amplifier": 1, "probability": 1.0, "transformed_only": false },
+        { "effect": "minecraft:nausea", "duration_ticks": 60, "amplifier": 0, "probability": 0.15, "transformed_only": false }
       ],
-      "transformed_bonus_heal": 1.0
+      "transformed_bonus_heal": 4.0
+    },
+    "piranport:salami_pizza": {
+      "effects": [
+        { "effect": "minecraft:haste", "duration_ticks": 4800, "amplifier": 1, "probability": 1.0, "transformed_only": false },
+        { "effect": "minecraft:saturation", "duration_ticks": 5, "amplifier": 0, "probability": 1.0, "transformed_only": false },
+        { "effect": "piranport:ration_reload", "duration_ticks": 6000, "amplifier": 1, "probability": 1.0, "transformed_only": false }
+      ],
+      "transformed_bonus_heal": 5.0
     }
   }
 }

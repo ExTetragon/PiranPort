@@ -50,6 +50,7 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
     public static final int ACTION_SET_CARGO_ROW = CargoBridgeHost.ACTION_SET_CARGO_ROW;
     public static final int ACTION_EXECUTE_REPAIR = 13;
     public static final int ACTION_EXECUTE_DISMANTLE = 15;
+    public static final int ACTION_TROPHY_FULL_REFIT = 16;
 
     public static final int MANUAL_REPAIR_COUNT = 12;
     public static final int MANUAL_SLOTS_START = CARGO_SLOTS_END;
@@ -73,6 +74,8 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
     private byte clientLockedAircraftMask;
     private int clientPrecisionLevel;
     private double clientRepairCostDelta;
+    private int clientTrophyCount;
+    private int clientEquippedRefitCount;
 
     public DevelopmentFactoryMenu(int id, Inventory inventory, RegistryFriendlyByteBuf buffer) {
         this(id, inventory, clientEntity(inventory, buffer, DevelopmentFactoryBlockEntity.class));
@@ -111,6 +114,8 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
     public int mirrorEquipCapacity() { return clientEquipCapacity; }
     public int clientPrecisionLevel() { return clientPrecisionLevel; }
     public double clientRepairCostDelta() { return clientRepairCostDelta; }
+    public int clientTrophyCount() { return clientTrophyCount; }
+    public int clientEquippedRefitCount() { return clientEquippedRefitCount; }
 
     public ItemStack mirrorStack(int mirrorIndex) {
         if (mirrorIndex < 0 || mirrorIndex >= MIRROR_TOTAL) return ItemStack.EMPTY;
@@ -179,6 +184,14 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
         var bonuses = EngineeringAttributeApplier.bonusesFor(serverPlayer, null);
         tag.putByte("PrecisionLv", (byte) bonuses.level(EngineeringTechMath.PRECISION_MAINTENANCE));
         tag.putDouble("RepairCostDelta", bonuses.effectValue("repair_cost"));
+        int invTrophies = com.lex0v0.piranport.util.InventoryUtil.countMatching(
+                serverPlayer.getInventory(), s -> s.is(com.lex0v0.piranport.registry.ModItems.NAVAL_TROPHY.get()));
+        int cargoTrophies = PlayerRiggingRules.canModifyRegion(serverPlayer, RiggingRegion.CARGO)
+                ? PlayerRiggingRules.countRegionMatching(serverPlayer, RiggingRegion.CARGO,
+                        s -> s.is(com.lex0v0.piranport.registry.ModItems.NAVAL_TROPHY.get()))
+                : 0;
+        tag.putInt("TrophyCount", (int) Math.min(Integer.MAX_VALUE, (long) invTrophies + cargoTrophies));
+        tag.putInt("EquippedRefitCount", PlayerRiggingRules.countEquippedRefitTargets(serverPlayer));
         ItemStack core = PlayerRiggingRules.coreCopy(serverPlayer);
         var shipOpt = !core.isEmpty() && RiggingCoreRules.status(core) == RiggingCoreRules.IdentityStatus.VALID
                 ? RiggingCoreRules.definition(core) : java.util.Optional.<com.lex0v0.piranport.domain.ship.ShipDefinition>empty();
@@ -251,6 +264,8 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
         applyBaseCargoViewFields(view);
         this.clientPrecisionLevel = view.contains("PrecisionLv", Tag.TAG_BYTE) ? Math.clamp(view.getByte("PrecisionLv"), 0, 3) : 0;
         this.clientRepairCostDelta = view.contains("RepairCostDelta", Tag.TAG_DOUBLE) ? view.getDouble("RepairCostDelta") : -0.10 * this.clientPrecisionLevel;
+        this.clientTrophyCount = Math.max(0, view.getInt("TrophyCount"));
+        this.clientEquippedRefitCount = Math.max(0, view.getInt("EquippedRefitCount"));
         this.clientShipId = view.contains("ShipId", Tag.TAG_STRING)
                 ? ResourceLocation.tryParse(view.getString("ShipId")) : null;
         this.clientWeaponCapacity = view.getInt("WeaponCap");
@@ -296,6 +311,15 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
         if (action == ACTION_EXECUTE_DISMANTLE) {
             if (!viewer.isSpectator() && activeTab == TAB_DISMANTLE && viewer instanceof ServerPlayer serverPlayer) {
                 handleDismantleAction(serverPlayer, data);
+            }
+            lastSyncedViewHash = Integer.MIN_VALUE;
+            sentRevision = Long.MIN_VALUE;
+            broadcastChanges();
+            return;
+        }
+        if (action == ACTION_TROPHY_FULL_REFIT) {
+            if (!viewer.isSpectator() && activeTab == TAB_REPAIR && viewer instanceof ServerPlayer serverPlayer) {
+                factory.executeTrophyFullRefit(serverPlayer, manualRepairContainer);
             }
             lastSyncedViewHash = Integer.MIN_VALUE;
             sentRevision = Long.MIN_VALUE;

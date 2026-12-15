@@ -332,9 +332,25 @@ public final class NavalShellEntity extends AbstractNavalProjectile {
         if (!claimDetonation()) return;
         boolean hostile = isHostile();
         float dmg = baseDamage * ShellType.HE.damageMultiplier();
-        LivingEntity igniteTarget = !hostile && directTarget instanceof LivingEntity living ? living : null;
+        LivingEntity igniteTarget = null;
+        float igniteSeconds = 0.0F;
+        if (directTarget instanceof LivingEntity living) {
+            if (!hostile) {
+                igniteTarget = living;
+                igniteSeconds = 3.0F;
+            } else if (com.lex0v0.piranport.Config.isHostileHeIgnitionEnabled()
+                    && getOwner() instanceof com.lex0v0.piranport.content.entity.abyssal.AbstractAbyssalShipEntity abyssal) {
+                var tier = abyssal.activeSpec().tier();
+                float chance = com.lex0v0.piranport.domain.combat.NavalArmorClass.hostileHeIgniteChance(tier);
+                if (chance > 0.0F && random.nextFloat() < chance) {
+                    igniteTarget = living;
+                    igniteSeconds = com.lex0v0.piranport.domain.combat.NavalArmorClass.hostileHeIgniteSeconds(tier);
+                }
+            }
+        }
         NavalCombatDamage.applySplashDamage(level(), this, getOwner(), impact, heSplashRadius, dmg,
-                ModDamageTypes.NAVAL_EXPLOSION, false, 1.0F, false, dmg, e -> true, igniteTarget, hostile, weaponsFree);
+                ModDamageTypes.NAVAL_EXPLOSION, false, 1.0F, false, dmg, e -> true,
+                igniteTarget, igniteSeconds, hostile, weaponsFree);
         if (allowTerrainDestruction) {
             NavalCombatDamage.triggerOptionalTerrainExplosion(level(), this, getOwner(), impact, heSplashRadius,
                     isInWater() || NavalCombatDamage.isWaterAt(level(), impact));

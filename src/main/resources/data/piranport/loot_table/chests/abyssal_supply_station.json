@@ -738,8 +738,14 @@
               "function": "piranport:set_random_rigging_core",
               "ship_ids": [
                 "piranport:glowworm",
+                "piranport:fubuki",
+                "piranport:gearing",
+                "piranport:z16",
+                "piranport:yat_sen",
+                "piranport:unicorn",
+                "piranport:renown",
                 "piranport:u47",
-                "piranport:yat_sen"
+                "piranport:helena"
               ]
             }
           ]

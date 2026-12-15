@@ -184,6 +184,7 @@ public final class PlayerRiggingEvents {
             PlayerRiggingRules.writeClonedData(next, carried, false,
                     PlayerRiggingRules.clampCooldown(nextCooldown, now, PlayerRiggingRules.policy().maxCooldownTicks()),
                     null);
+            PlayerRiggingRules.copyPersistentPreferences(original, next);
             PlayerRiggingRules.applyTransientModifiers(next, false, 0.0, 0.0);
             EngineeringAttributeApplier.reapply(next);
             ModLog.debug(ModLog.Event.PLAYER_RIGGING_LIFECYCLE, "player", next.getUUID(), "event", "clone_death", "keptCore", !carried.isEmpty());
@@ -196,6 +197,7 @@ public final class PlayerRiggingEvents {
         long[] oldWarmups = PlayerRiggingRules.warmupEndTicks(original);
         float oldHealth = original.getHealth();
         PlayerRiggingRules.writeClonedData(next, carried, wasTransformed, oldCooldown, oldWarmups, oldDcCooldown);
+        PlayerRiggingRules.copyPersistentPreferences(original, next);
         PlayerRiggingRules.copyNonDeathTransientCooldowns(original, next, now);
         PlayerRiggingRules.reconcilePlayerState(next, true, false);
         if (next.isAlive() && Float.isFinite(oldHealth) && oldHealth > next.getHealth()) {

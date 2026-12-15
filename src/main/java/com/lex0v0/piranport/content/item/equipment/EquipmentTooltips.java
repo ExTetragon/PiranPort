@@ -2,12 +2,14 @@ package com.lex0v0.piranport.content.item.equipment;
 
 import com.lex0v0.piranport.domain.combat.AircraftCombatCatalog;
 import com.lex0v0.piranport.domain.combat.AircraftCombatSpec;
+import com.lex0v0.piranport.domain.combat.LockSensorProfile;
 import com.lex0v0.piranport.domain.combat.WeaponCombatCatalog;
 import com.lex0v0.piranport.domain.combat.WeaponCombatSpec;
 import com.lex0v0.piranport.domain.equipment.EquipmentCategory;
 import com.lex0v0.piranport.domain.equipment.EquipmentDefinition;
 import com.lex0v0.piranport.domain.equipment.EquipmentSurvivalMath;
 import com.lex0v0.piranport.domain.equipment.MissileSpec;
+import com.lex0v0.piranport.domain.equipment.SensorSpec;
 import com.lex0v0.piranport.domain.ship.ShipStats;
 import com.lex0v0.piranport.content.item.EquipmentItem;
 import com.lex0v0.piranport.util.ClassificationText;
@@ -50,6 +52,36 @@ public final class EquipmentTooltips {
             case ARMOR -> {
                 lines.add(line("stat.toughness", fmt((float) EquipmentSurvivalMath.armorToughnessBonus(value))));
                 lines.add(line("stat.impact", fmt((float) EquipmentSurvivalMath.armorImpactPoints(value))));
+                double floodRed = EquipmentSurvivalMath.floodingDurationReduction(value);
+                if (floodRed > 0.001) {
+                    lines.add(line("stat.flooding_reduction", pct((float) floodRed)));
+                }
+            }
+            case PROPULSION_SYSTEM -> {
+                double fuelMult = EquipmentSurvivalMath.fuelConsumptionMultiplier(value);
+                if (fuelMult < 0.999) {
+                    lines.add(line("stat.fuel_saving", Math.round((1.0 - fuelMult) * 100.0)));
+                }
+            }
+            case RADAR -> {
+                SensorSpec s = EquipmentSurvivalMath.effectiveSensorSpec(value);
+                if (s != null) {
+                    double lockGain = EquipmentSurvivalMath.radarMaxLockRangeFromWeight(s.rangeWeight())
+                            - LockSensorProfile.OPTICAL_DEFAULT.maxLockRange();
+                    float convPct = (EquipmentSurvivalMath.radarConvergeMultiplierFromWeight(s.convergeWeight()) - 1.0F) * 100.0F;
+                    double secGain = EquipmentSurvivalMath.radarSecondaryRangeFromWeight(s.secondaryRangeWeight())
+                            - LockSensorProfile.OPTICAL_DEFAULT.secondaryRange();
+                    lines.add(line("stat.radar_lock_range", fmtInt(lockGain)));
+                    lines.add(line("stat.radar_converge", fmtInt(convPct)));
+                    lines.add(line("stat.radar_secondary_range", fmt((float) secGain)));
+                }
+            }
+            case SONAR -> {
+                SensorSpec s = EquipmentSurvivalMath.effectiveSensorSpec(value);
+                if (s != null) {
+                    double underwater = EquipmentSurvivalMath.sonarUnderwaterRangeFromWeight(s.underwaterWeight());
+                    lines.add(line("stat.sonar_range", fmtInt(underwater)));
+                }
             }
             case MAIN_GUN -> WeaponCombatCatalog.find(value.id()).ifPresent(spec -> appendMainGunDetails(lines, spec));
             case SECONDARY_GUN -> WeaponCombatCatalog.find(value.id()).ifPresent(spec -> appendSecondaryGunDetails(lines, spec));
@@ -58,7 +90,7 @@ public final class EquipmentTooltips {
             case MISSILE_LAUNCHER -> WeaponCombatCatalog.find(value.id()).ifPresent(spec -> appendMissileDetails(lines, value, spec));
             case FIGHTER, BOMBER, TORPEDO_BOMBER, RECONNAISSANCE_AIRCRAFT ->
                     AircraftCombatCatalog.find(value.id()).ifPresent(spec -> appendAircraftDetails(lines, spec));
-            case PROPULSION_SYSTEM, RADAR, SONAR, QUICK_REPAIR, DAMAGE_CONTROL -> {}
+            case QUICK_REPAIR, DAMAGE_CONTROL -> {}
         }
         return lines;
     }
@@ -122,6 +154,9 @@ public final class EquipmentTooltips {
             lines.add(line("stat.armor_pen", pct(spec.apArmorIgnore())));
             lines.add(line("stat.contact_prox", fmt(spec.aaProximityRadius())));
         }
+        if (ms.submarineCapable()) {
+            lines.add(line("stat.launch_submarine"));
+        }
     }
 
     private static void appendAircraftDetails(List<Component> lines, AircraftCombatSpec spec) {
@@ -135,6 +170,9 @@ public final class EquipmentTooltips {
         } else {
             lines.add(line("stat.damage", fmt(spec.primaryBaseDamage())));
             lines.add(line("stat.turnaround", fmtSec(spec.turnAroundCooldownTicks())));
+        }
+        if (spec.aswDamageMultiplier() > 1.001F) {
+            lines.add(line("stat.asw_multiplier", fmt(spec.aswDamageMultiplier())));
         }
     }
 

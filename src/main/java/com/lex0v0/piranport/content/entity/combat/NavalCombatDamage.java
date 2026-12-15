@@ -31,6 +31,7 @@ import java.util.ArrayDeque;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
@@ -695,6 +696,13 @@ public final class NavalCombatDamage {
         } else if (!(target instanceof NavalTargetDummyEntity || target instanceof AerialTargetDummyEntity)) {
             scaled = rawDamage * (float) Config.nonNavalTargetDamageMultiplier();
         }
+        if (!hostileShell && shooter instanceof LivingEntity livingShooter) {
+            var rationFp = livingShooter.getEffect(ModMobEffects.RATION_FIREPOWER);
+            if (rationFp != null) {
+                scaled *= com.lex0v0.piranport.content.effect.NavalRationMobEffect
+                        .firepowerMultiplier(rationFp.getAmplifier());
+            }
+        }
         return isPositiveFinite(scaled) ? scaled : 0.0F;
     }
 
@@ -831,6 +839,11 @@ public final class NavalCombatDamage {
                 mult *= Math.clamp(1.0 - red, 0.10, 1.0);
             }
         }
+        var rationDc = target.getEffect(ModMobEffects.RATION_DAMAGE_CONTROL);
+        if (rationDc != null) {
+            mult *= com.lex0v0.piranport.content.effect.NavalRationMobEffect
+                    .damageControlHazardMultiplier(rationDc.getAmplifier());
+        }
         int durationTicks = Math.max(40, (int) Math.round(Config.FLOODING_DURATION_SECONDS.get() * 20 * mult));
         boolean wasFlooded = target.hasEffect(ModMobEffects.FLOODING);
         target.addEffect(new MobEffectInstance(ModMobEffects.FLOODING, durationTicks, 0, false, true, true));
@@ -851,6 +864,17 @@ public final class NavalCombatDamage {
                                       boolean hostile, float armorIgnore, @Nullable NavalDamageChannel channel,
                                       Predicate<Entity> entityFilter,
                                       SplashDamageFn rawDamageFn, @Nullable Consumer<Entity> onHit) {
+        return dispatchSplash(level, direct, shooter, center, radius, damageType, hostile, armorIgnore, channel,
+                entityFilter, rawDamageFn, null, onHit == null ? null : (target, ctx) -> onHit.accept(target));
+    }
+
+    private static int dispatchSplash(Level level, Entity direct, @Nullable Entity shooter,
+                                      Vec3 center, float radius, ResourceKey<DamageType> damageType,
+                                      boolean hostile, float armorIgnore, @Nullable NavalDamageChannel channel,
+                                      Predicate<Entity> entityFilter,
+                                      SplashDamageFn rawDamageFn,
+                                      @Nullable Entity forceTrackTarget,
+                                      @Nullable BiConsumer<Entity, @Nullable ApContext> onHit) {
         if (!Float.isFinite(radius) || radius <= 0.05F) return 0;
         List<Entity> targets = level.getEntities(direct, AABB.ofSize(center, radius * 2.0, radius * 2.0, radius * 2.0), entityFilter);
         if (targets.isEmpty()) return 0;
@@ -866,11 +890,15 @@ public final class NavalCombatDamage {
             float raw = rawDamageFn.computeRaw(target, dist);
             if (!isPositiveFinite(raw)) continue;
             float finalDmg = resolveFinalDamage(level, direct, shooter, target, raw, hostile, false, channel);
-            if (isPositiveFinite(finalDmg) && hurtApplyingAp(target, source, finalDmg, armorIgnore, referenceScale, epfPierce)) {
+            if (!isPositiveFinite(finalDmg)) continue;
+            boolean forceTrack = forceTrackTarget != null && target == forceTrackTarget;
+            ApContext ctx = hurtWithOptionalAp(target, source, finalDmg, armorIgnore, referenceScale, epfPierce, forceTrack);
+            boolean hit = ctx != null ? ctx.hit : target.hurt(source, finalDmg);
+            if (hit) {
                 hitCount++;
                 maxApplied = Math.max(maxApplied, finalDmg);
                 if (target instanceof LivingEntity living && living.isDeadOrDying()) killedAny = true;
-                if (onHit != null) onHit.accept(target);
+                if (onHit != null) onHit.accept(target, ctx);
             }
         }
         if (hitCount > 0) sendPlayerHitFeedback(hostile, shooter, killedAny, RiggingHitFeedbackPayload.HIT_NORMAL, maxApplied);
@@ -965,9 +993,23 @@ public final class NavalCombatDamage {
                                         boolean underwaterBonus, float underwaterDamage,
                                         Predicate<Entity> canAffect, @Nullable LivingEntity igniteOnHit,
                                         boolean hostileShell, boolean weaponsFree) {
+        return applySplashDamage(level, direct, shooter, center, radius, baseDamage, damageType,
+                aerialBonus, aerialMultiplier, underwaterBonus, underwaterDamage, canAffect,
+                igniteOnHit, igniteOnHit != null ? 3.0F : 0.0F, hostileShell, weaponsFree);
+    }
+
+    public static int applySplashDamage(Level level, Entity direct, @Nullable Entity shooter,
+                                        Vec3 center, float radius, float baseDamage,
+                                        ResourceKey<DamageType> damageType,
+                                        boolean aerialBonus, float aerialMultiplier,
+                                        boolean underwaterBonus, float underwaterDamage,
+                                        Predicate<Entity> canAffect, @Nullable LivingEntity igniteOnHit,
+                                        float igniteSeconds, boolean hostileShell, boolean weaponsFree) {
         boolean crossingVuln = !hostileShell && direct instanceof NavalShellEntity shell && shell.isCrossingTheTHeVulnerability();
         NavalDamageChannel ch = (direct instanceof NavalShellEntity shell && shell.shellType() == ShellType.HE)
                 ? NavalDamageChannel.HE : null;
+        float safeIgniteSeconds = isPositiveFinite(igniteSeconds) ? igniteSeconds : 0.0F;
+        LivingEntity trackedIgnite = (hostileShell && igniteOnHit != null && safeIgniteSeconds > 0.0F) ? igniteOnHit : null;
         return dispatchSplash(level, direct, shooter, center, radius, damageType, hostileShell, 0.0F, ch,
                 e -> e instanceof LivingEntity
                         && !isFriendlyOrImmune(direct, e, shooter, hostileShell, false)
@@ -983,12 +1025,33 @@ public final class NavalCombatDamage {
                             : baseDamage;
                     return raw * falloff;
                 },
-                (igniteOnHit == null && !crossingVuln) ? null : target -> {
-                    if (target == igniteOnHit) igniteOnHit.igniteForSeconds(3.0F);
+                trackedIgnite,
+                (igniteOnHit == null && !crossingVuln) ? null : (target, ctx) -> {
+                    if (target == igniteOnHit && safeIgniteSeconds > 0.0F) {
+                        if (!hostileShell) {
+                            igniteOnHit.igniteForSeconds(safeIgniteSeconds);
+                        } else if (ctx != null && ctx.actualPostDamage > 0.0F && !ctx.damageControlTriggered && igniteOnHit.isAlive()) {
+                            applyHostileIgnition(level, igniteOnHit, safeIgniteSeconds);
+                        }
+                    }
                     if (crossingVuln && target instanceof LivingEntity living && living.isAlive() && level.getServer() != null) {
                         CoreTacticRuntime.applyCrossingTheTVulnerability(living, level.getServer().overworld().getGameTime());
                     }
                 });
+    }
+
+    public static void applyHostileIgnition(Level level, LivingEntity target, float baseSeconds) {
+        if (target == null || !target.isAlive() || !isPositiveFinite(baseSeconds)) return;
+        int baseTicks = Math.max(1, Math.round(baseSeconds * 20.0F));
+        int weatherTicks = com.lex0v0.piranport.content.campaign.SeaEnvironmentModifier.adjustFlammableDuration(level, baseTicks);
+        var rationDc = target.getEffect(ModMobEffects.RATION_DAMAGE_CONTROL);
+        if (rationDc != null) {
+            weatherTicks = Math.max(5, (int) Math.round(weatherTicks
+                    * com.lex0v0.piranport.content.effect.NavalRationMobEffect
+                            .damageControlHazardMultiplier(rationDc.getAmplifier())));
+        }
+        float effectiveSeconds = Math.max(0.25F, weatherTicks / 20.0F);
+        target.igniteForSeconds(effectiveSeconds);
     }
 
     public static boolean areChunksLoadedInRadius(Level level, Vec3 center, double radius) {

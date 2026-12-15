@@ -91,4 +91,25 @@ public enum NavalArmorClass {
             case BOSS -> 0.35F;
         };
     }
+
+    // 0.6.5 敌方高阶 HE 直击低概率点火参数（T1/T2 永不点火，仅 HE 直击生效）。
+    public static float hostileHeIgniteChance(@Nullable AbyssalTier tier) {
+        if (tier == null) return 0.0F;
+        return switch (tier) {
+            case TIER_1, TIER_2 -> 0.0F;
+            case TIER_3 -> 0.15F;
+            case TIER_4, ELITE -> 0.20F;
+            case BOSS -> 0.25F;
+        };
+    }
+
+    public static float hostileHeIgniteSeconds(@Nullable AbyssalTier tier) {
+        if (tier == null) return 0.0F;
+        return switch (tier) {
+            case TIER_1, TIER_2 -> 0.0F;
+            case TIER_3 -> 3.0F;
+            case TIER_4, ELITE -> 3.5F;
+            case BOSS -> 4.0F;
+        };
+    }
 }

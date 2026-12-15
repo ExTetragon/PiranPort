@@ -105,7 +105,7 @@ public final class EngineeringBureauScreen extends AbstractHarborScreen<Abstract
         PlayerNpcLedgerData.Snapshot snap = NpcNetworking.clientSnapshot();
         var catalog = NpcCatalog.allEngineeringNodes();
         int liveCooldownSec = menu.remoteMode() ? 0 : NpcNetworking.liveClientCooldownSeconds();
-        boolean actionsAllowed = liveCooldownSec == 0;
+        boolean actionsAllowed = liveCooldownSec == 0 && !isRemoteReadOnly(snap);
 
         Item bpItem = ModItems.OUTFITTING_BLUEPRINT.get();
         int invBp = countInventoryOnly(bpItem);

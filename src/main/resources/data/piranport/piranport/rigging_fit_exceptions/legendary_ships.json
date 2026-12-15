@@ -11,8 +11,33 @@
       "action": "allow"
     },
     {
-      "ship": "piranport:taihou",
-      "category": "missile_launcher",
+      "ship": "piranport:missouri",
+      "equipment": "piranport:sy1_launcher",
+      "action": "allow"
+    },
+    {
+      "ship": "piranport:missouri",
+      "equipment": "piranport:kt15m_brk_launcher",
+      "action": "allow"
+    },
+    {
+      "ship": "piranport:missouri",
+      "equipment": "piranport:tomahawk_box_launcher",
+      "action": "allow"
+    },
+    {
+      "ship": "piranport:changchun",
+      "equipment": "piranport:sy1_launcher",
+      "action": "allow"
+    },
+    {
+      "ship": "piranport:changchun",
+      "equipment": "piranport:kt15m_brk_launcher",
+      "action": "allow"
+    },
+    {
+      "ship": "piranport:changchun",
+      "equipment": "piranport:tomahawk_box_launcher",
       "action": "allow"
     },
     {

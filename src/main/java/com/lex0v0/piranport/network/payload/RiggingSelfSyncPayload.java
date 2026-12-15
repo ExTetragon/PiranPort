@@ -10,6 +10,7 @@ import com.lex0v0.piranport.domain.combat.FireMode;
 import com.lex0v0.piranport.domain.combat.LockStatus;
 import com.lex0v0.piranport.domain.combat.ShellType;
 import com.lex0v0.piranport.domain.combat.TorpedoType;
+import com.lex0v0.piranport.domain.equipment.AutoQuickRepairMode;
 import com.lex0v0.piranport.domain.rigging.RiggingFitEvaluator;
 import com.lex0v0.piranport.domain.ship.ShipSize;
 import com.lex0v0.piranport.domain.ship.ShipStats;
@@ -147,6 +148,7 @@ public record RiggingSelfSyncPayload(PlayerRiggingSummary.SelfSummary summary) i
             boolean landNavigationEnabled = (tacticFlags & 0x01) != 0;
             boolean highAngleEvasionActive = (tacticFlags & 0x02) != 0;
             boolean unsinkableActive = (tacticFlags & 0x04) != 0;
+            AutoQuickRepairMode autoQuickRepairMode = AutoQuickRepairMode.fromOrdinal((tacticFlags >>> 3) & 0x03);
             var combat = new PlayerRiggingSummary.CombatSnapshot(
                     selectedSlot, selectedShell, selectedTorpedo, fireMode, sentryEnabled, fcSecondaryPaused, slotBlockedMask, slotNoAmmoMask,
                     selectedAmmoCount, readySalvoCount, totalChannelCount, reloadTicks, reloadDurations,
@@ -164,7 +166,7 @@ public record RiggingSelfSyncPayload(PlayerRiggingSummary.SelfSummary summary) i
                     quickRepairCooldownEndTick, quickRepairCooldownTicks, secReloads, secDurations,
                     diveTicksRemaining, maxDiveTicks, stealthBrokenEndTick, mawsThreat,
                     learnedTactics, equippedTactics, activeTraining,
-                    landNavigationEnabled, highAngleEvasionActive, unsinkableActive));
+                    landNavigationEnabled, highAngleEvasionActive, unsinkableActive, autoQuickRepairMode));
         }
 
         @Override
@@ -270,7 +272,8 @@ public record RiggingSelfSyncPayload(PlayerRiggingSummary.SelfSummary summary) i
             s.activeTraining().ifPresent(tr -> RiggingTacticsData.ActiveTraining.STREAM_CODEC.encode(buf, tr));
             byte tacticFlags = (byte) ((s.landNavigationEnabled() ? 0x01 : 0)
                     | (s.highAngleEvasionActive() ? 0x02 : 0)
-                    | (s.unsinkableActive() ? 0x04 : 0));
+                    | (s.unsinkableActive() ? 0x04 : 0)
+                    | ((s.autoQuickRepairMode().ordinal() & 0x03) << 3));
             buf.writeByte(tacticFlags);
         }
     };

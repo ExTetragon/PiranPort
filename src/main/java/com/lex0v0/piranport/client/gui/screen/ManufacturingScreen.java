@@ -566,7 +566,8 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
                     drawCustomTab(g, kind, x, y);
                 } else {
                     int color = 0xff8295a4;
-                    if (kind == 1) { g.fill(x + 10, y + 10, x + 16, y + 20, color); g.fill(x + 8, y + 10, x + 18, y + 13, color); g.fill(x + 10, y + 8, x + 16, y + 10, color); g.fill(x + 12, y + 6, x + 14, y + 8, color); }
+                    boolean enhanceTab = kind < layout.tabs().size() && "tab_enhance".equals(layout.tabs().get(kind));
+                    if (enhanceTab) { g.fill(x + 10, y + 10, x + 16, y + 20, color); g.fill(x + 8, y + 10, x + 18, y + 13, color); g.fill(x + 10, y + 8, x + 16, y + 10, color); g.fill(x + 12, y + 6, x + 14, y + 8, color); }
                     else { g.fill(x + 8, y + 7, x + 12, y + 18, color); g.fill(x + 12, y + 14, x + 18, y + 18, color); g.fill(x + 15, y + 8, x + 19, y + 12, color); g.fill(x + 12, y + 10, x + 17, y + 15, color); }
                     g.fill(x + 18, y + 14, x + 25, y + 22, 0xff142737); g.fill(x + 20, y + 12, x + 24, y + 17, 0xff142737);
                     g.fill(x + 20, y + 16, x + 24, y + 20, 0xffa0aeba); g.fill(x + 21, y + 14, x + 23, y + 16, 0xffa0aeba);

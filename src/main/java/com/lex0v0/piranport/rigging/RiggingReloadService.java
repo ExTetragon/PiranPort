@@ -120,6 +120,11 @@ final class RiggingReloadService {
                 mult *= Math.clamp(CoreTacticRuntime.tacticEffect(
                         CoreTacticMath.UNSINKABLE_LEGEND, "reload_mult", CoreTacticMath.UNSINKABLE_RELOAD_MULT), 0.25, 1.5);
             }
+            var rationReload = player.getEffect(com.lex0v0.piranport.registry.ModMobEffects.RATION_RELOAD);
+            if (rationReload != null) {
+                mult *= com.lex0v0.piranport.content.effect.NavalRationMobEffect
+                        .reloadMultiplier(rationReload.getAmplifier());
+            }
         }
         return Math.max(1, (int) Math.round(spec.reloadTicks() * Math.max(0.25, mult)));
     }
@@ -154,6 +159,11 @@ final class RiggingReloadService {
                 mult *= Math.clamp(CoreTacticRuntime.tacticEffect(
                         CoreTacticMath.AA_BARRAGE, "secondary_reload_mult", CoreTacticMath.AA_BARRAGE_SECONDARY_RELOAD_MULT),
                         0.25, 1.5);
+            }
+            var rationReload = player.getEffect(com.lex0v0.piranport.registry.ModMobEffects.RATION_RELOAD);
+            if (rationReload != null) {
+                mult *= com.lex0v0.piranport.content.effect.NavalRationMobEffect
+                        .reloadMultiplier(rationReload.getAmplifier());
             }
         }
         return Math.max(1, (int) Math.round(spec.reloadTicks() * Math.max(0.25, mult)));

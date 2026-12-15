@@ -110,6 +110,9 @@ public final class HarborFacilityOpener {
         int activeExpeditions = 0;
         long totalExpDone = 0L;
         long totalFuelRefined = 0L;
+        boolean chunkLoadingEnabled = false;
+        boolean serverChunkLoadingAllowed = Config.isAdmiraltyChunkLoadingEnabled();
+        boolean harborLoaded = !remoteMode;
 
         ServerLevel overworld = sl.getServer().overworld();
         if (resolvedAdm != null && (remoteMode || sl.dimension() == Level.OVERWORLD)) {
@@ -125,6 +128,10 @@ public final class HarborFacilityOpener {
                 customName = rec.customName();
                 mask = rec.facilitiesMask();
                 secretaryShipId = rec.secretaryShipId();
+                chunkLoadingEnabled = rec.chunkLoadingEnabled();
+                if (remoteMode) {
+                    harborLoaded = HarborChunkLoadManager.isHarborChunkLoaded(overworld, resolvedAdm);
+                }
 
                 HarborLogisticsSavedData log = HarborLogisticsSavedData.get(sl);
                 boundContainers = log.nodes(harborId).size();
@@ -221,7 +228,11 @@ public final class HarborFacilityOpener {
                 totalExpDone,
                 totalFuelRefined,
                 remoteMode,
-                PlayerRiggingRules.snapshotCargoItemCounts(player));
+                PlayerRiggingRules.snapshotCargoItemCounts(player),
+                chunkLoadingEnabled,
+                harborLoaded,
+                serverChunkLoadingAllowed,
+                PlayerRiggingRules.countEquippedRefitTargets(player));
     }
 
     public static UUID resolveOpenNpcUuid(@Nullable AbstractPortNpcAnchorBlockEntity anchor) {

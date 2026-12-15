@@ -73,7 +73,8 @@ public record NpcTradeOffer(
         EQUIPMENT,
         RIGGING_CORE,
         SHIP_BLUEPRINT,
-        EQUIPMENT_BLUEPRINT;
+        EQUIPMENT_BLUEPRINT,
+        SALVAGE_CRATE;
 
         public static RewardType parse(String raw) {
             if (raw == null || raw.isBlank()) return ITEM;

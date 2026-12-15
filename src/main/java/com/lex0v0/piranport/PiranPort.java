@@ -82,6 +82,8 @@ public class PiranPort {
         modEventBus.register(RiggingMenuNetworking.class);
         modEventBus.register(SeaChartNetworking.class);
         modEventBus.addListener(PlayerRiggingNetworking::register);
+        modEventBus.addListener(com.lex0v0.piranport.content.harbor.HarborChunkLoadManager::registerTicketControllers);
+        modEventBus.addListener(com.lex0v0.piranport.content.harbor.HarborChunkLoadManager::onConfigReload);
 
         ModLog.register(modEventBus, modContainer);
     }

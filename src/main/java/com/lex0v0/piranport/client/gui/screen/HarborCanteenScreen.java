@@ -53,9 +53,49 @@ public final class HarborCanteenScreen extends AbstractHarborScreen<AbstractHarb
 
     private static final int QUICK_SLOTS = 10;
     private static final int VISIBLE_DISH_ROWS = 6;
-    private static final int DISH_ROW_H = 23;
+    private static final int DISH_ROW_H = 21;
     private static final int ING_COLS = 9;
     private static final int ING_VISIBLE_ROWS = 4;
+
+    private enum DishEffectFilter {
+        ALL("gui.piranport.harbor_canteen.effect_all"),
+        FIREPOWER_RELOAD("gui.piranport.harbor_canteen.effect_firepower"),
+        DEFENSE_SUSTAIN("gui.piranport.harbor_canteen.effect_defense"),
+        HAZARD_CONTROL("gui.piranport.harbor_canteen.effect_hazard"),
+        SUBMARINE_WATER("gui.piranport.harbor_canteen.effect_submarine"),
+        MOBILITY_ECONOMY("gui.piranport.harbor_canteen.effect_mobility");
+
+        final String key;
+        DishEffectFilter(String key) { this.key = key; }
+
+        boolean matches(Item item) {
+            if (this == ALL) return true;
+            if (item == null || item == Items.AIR) return false;
+            var bonus = item.builtInRegistryHolder().getData(com.lex0v0.piranport.registry.ModDataMaps.FOOD_EFFECTS);
+            if (bonus == null || bonus.isEmpty()) return false;
+            return switch (this) {
+                case ALL -> true;
+                case FIREPOWER_RELOAD -> hasAnyEffect(bonus, "piranport:ration_firepower", "piranport:ration_reload", "minecraft:haste");
+                case DEFENSE_SUSTAIN -> bonus.transformedBonusHeal() > 0.0F
+                        || hasAnyEffect(bonus, "minecraft:resistance", "minecraft:absorption", "minecraft:regeneration");
+                case HAZARD_CONTROL -> hasAnyEffect(bonus, "minecraft:fire_resistance", "piranport:ration_damage_control");
+                case SUBMARINE_WATER -> bonus.diveRestoreTicks() > 0
+                        || hasAnyEffect(bonus, "minecraft:water_breathing", "minecraft:dolphins_grace", "minecraft:conduit_power");
+                case MOBILITY_ECONOMY -> hasAnyEffect(bonus, "minecraft:speed", "minecraft:jump_boost", "minecraft:slow_falling",
+                        "piranport:ration_economy", "minecraft:night_vision", "minecraft:luck");
+            };
+        }
+
+        private static boolean hasAnyEffect(com.lex0v0.piranport.domain.food.FoodBonusData bonus, String... ids) {
+            for (var entry : bonus.effects()) {
+                String idStr = entry.effectId().toString();
+                for (String target : ids) {
+                    if (target.equals(idStr)) return true;
+                }
+            }
+            return false;
+        }
+    }
 
     private static final int COLOR_DIM = 0xFF8AA7BC;
     private static final int SUB_DIVIDER = 0x525890B2;
@@ -79,6 +119,7 @@ public final class HarborCanteenScreen extends AbstractHarborScreen<AbstractHarb
     private int lastTabCount = 0;
     private boolean showAllIngredients = false;
     private int tierFilter = 0;
+    private DishEffectFilter effectFilter = DishEffectFilter.ALL;
     private int ingredientFilter = 0;
     private int dishScroll = 0;
     private int ingredientRowScroll = 0;
@@ -215,7 +256,7 @@ public final class HarborCanteenScreen extends AbstractHarborScreen<AbstractHarb
         PlayerNpcLedgerData.Snapshot snap = NpcNetworking.clientSnapshot();
         HarborHubSnapshot hub = snap.harbor();
         int liveCooldownSec = menu.remoteMode() ? 0 : NpcNetworking.liveClientCooldownSeconds();
-        boolean canteenLoaded = hub.activeCanteenLoaded();
+        boolean canteenLoaded = hub.activeCanteenLoaded() && !isRemoteReadOnly(snap);
         boolean actionsAllowed = liveCooldownSec == 0 && canteenLoaded;
         int supplyPoints = hub.activeCanteenSupplyPoints();
         int freeSlots = countEmptyMainInventorySlots();
@@ -422,8 +463,32 @@ public final class HarborCanteenScreen extends AbstractHarborScreen<AbstractHarb
 
         Component depTitle = Component.translatable("gui.piranport.harbor_canteen.deposit_title");
         g.drawString(font, depTitle, px + 6, py + 4, NavalGuiTheme.TEXT_MAIN, false);
-        g.drawString(font, Component.translatable("gui.piranport.harbor_canteen.hint_shift_stack"),
-                px + 10 + font.width(depTitle), py + 4, COLOR_DIM, false);
+        int trophyHave = countPlayerItem(com.lex0v0.piranport.registry.ModItems.NAVAL_TROPHY.get());
+        boolean canBuyPts = actionsAllowed && (isClientCreative() || trophyHave >= 1);
+        int buyX = px + 10 + font.width(depTitle);
+        String buyLbl = Component.translatable("gui.piranport.harbor_canteen.btn_trophy_points").getString();
+        int buyW = Math.max(52, font.width(buyLbl) + 14);
+        boolean buyHov = canBuyPts && ui.hovered(buyX, py + 1, buyW, 13);
+        g.fillGradient(buyX, py + 1, buyX + buyW, py + 14,
+                !canBuyPts ? ManufacturingGuiStyle.DISABLED_TOP : (buyHov ? 0xFF473E23 : 0xFF312A19),
+                !canBuyPts ? ManufacturingGuiStyle.DISABLED_BOTTOM : (buyHov ? 0xFF2E2716 : 0xFF201B11));
+        ManufacturingGuiStyle.outline(g, buyX, py + 1, buyW, 13,
+                !canBuyPts ? 0xFF2B4B60 : (buyHov ? COLOR_GOLD_WARM : 0xFF8C7438));
+        renderScaledItem(g, new ItemStack(com.lex0v0.piranport.registry.ModItems.NAVAL_TROPHY.get()),
+                buyX + 2.0F, py + 2.5F, 0.5625F, false);
+        NavalGuiTheme.drawScaledString(g, font, buyLbl, buyX + 12.5F, py + 4.3F, NavalGuiTheme.FONT_SMALL,
+                canBuyPts ? COLOR_GOLD_WARM : COLOR_DIM, false);
+        ui.onClick(buyX, py + 1, buyW, 13, canBuyPts, true, () -> {
+            int batch = Screen.hasShiftDown()
+                    ? com.lex0v0.piranport.content.entity.npc.NpcTransactionService.CANTEEN_TROPHY_MAX_BATCH
+                    : 1;
+            sendAction(ActionType.CANTEEN_BUY_POINTS_TROPHY, PortNpcActionPayload.NONE_ID, batch);
+        });
+        ui.tooltip(buyX, py + 1, buyW, 13, () -> List.of(
+                Component.translatable("gui.piranport.harbor_canteen.tip_trophy_points_title").withStyle(ChatFormatting.GOLD),
+                Component.translatable("gui.piranport.harbor_canteen.tip_trophy_points_desc").withStyle(ChatFormatting.AQUA),
+                Component.translatable("gui.piranport.admiralty.trophy_have", trophyHave)
+                        .withStyle(trophyHave >= 1 ? ChatFormatting.GREEN : ChatFormatting.RED)));
 
         String allLbl = Component.translatable("gui.piranport.harbor_canteen.btn_all_ingredients", all.size()).getString();
         int linkW = font.width(allLbl) + 6;
@@ -449,10 +514,10 @@ public final class HarborCanteenScreen extends AbstractHarborScreen<AbstractHarb
         };
         int[] filterWidths = { 30, 27, 27, 27 };
         int fx = px + 6;
-        int fy = py + 53;
+        int fy = py + 52;
         for (int i = 0; i < filterLabels.length; i++) {
             int fIdx = i;
-            drawSegTab(g, fx, fy, filterWidths[i], 14, filterLabels[i], tierFilter == i, () -> {
+            drawSegTab(g, fx, fy, filterWidths[i], 13, filterLabels[i], tierFilter == i, () -> {
                 tierFilter = fIdx;
                 dishScroll = 0;
             });
@@ -462,20 +527,36 @@ public final class HarborCanteenScreen extends AbstractHarborScreen<AbstractHarb
         int metaCol = freeSlots == 0 ? COLOR_RED : (freeSlots <= 3 ? COLOR_AMBER : COLOR_DIM);
         int maxMetaW = Math.max(24, px + PANEL_W - 6 - fx - 4);
         String metaClamped = shorten(metaRight, maxMetaW);
-        g.drawString(font, metaClamped, px + PANEL_W - 6 - font.width(metaClamped), fy + 3, metaCol, false);
+        g.drawString(font, metaClamped, px + PANEL_W - 6 - font.width(metaClamped), fy + 2, metaCol, false);
+
+        // 0.6.5 6 枚功能效果自动筛选芯片（零硬编码，直读 ModDataMaps.FOOD_EFFECTS）
+        DishEffectFilter[] efValues = DishEffectFilter.values();
+        int[] efWidths = { 28, 46, 46, 46, 47, 47 };
+        int efx = px + 6;
+        int efy = py + 67;
+        for (int i = 0; i < efValues.length; i++) {
+            DishEffectFilter ef = efValues[i];
+            ui.segTab(efx, efy, efWidths[i], 12, Component.translatable(ef.key).getString(),
+                    effectFilter == ef, NavalGuiTheme.FONT_SMALL, () -> {
+                        effectFilter = ef;
+                        dishScroll = 0;
+                    });
+            efx += efWidths[i] + 2;
+        }
 
         int listX = px + 6;
-        int listY = py + 71;
+        int listY = py + 82;
         int listW = 270;
-        int listH = 146;
+        int listH = 136;
         ManufacturingGuiStyle.frame(g, listX, listY, listW, listH);
 
         List<CanteenCuisineDefinition.Dish> dishes = new ArrayList<>();
         if (cuisine != null) {
             for (CanteenCuisineDefinition.Dish d : cuisine.dishes()) {
-                if (tierFilter == 0 || d.tier() == tierFilter) {
-                    dishes.add(d);
-                }
+                if (tierFilter != 0 && d.tier() != tierFilter) continue;
+                Item item = BuiltInRegistries.ITEM.getOptional(d.itemId()).orElse(Items.AIR);
+                if (!effectFilter.matches(item)) continue;
+                dishes.add(d);
             }
         }
         int maxScroll = Math.max(0, dishes.size() - VISIBLE_DISH_ROWS);
@@ -510,12 +591,12 @@ public final class HarborCanteenScreen extends AbstractHarborScreen<AbstractHarb
                 g.fill(rowX, ry + 3, rowX + 2, ry + DISH_ROW_H - 3, tCol);
 
                 if (!icon.isEmpty()) {
-                    g.renderFakeItem(icon, rowX + 6, ry + 3);
+                    g.renderFakeItem(icon, rowX + 6, ry + 2);
                     if (!unlocked) {
-                        fillElevated(g, rowX + 6, ry + 3, rowX + 22, ry + 19, 0x880C1E2E, 200.0F);
+                        fillElevated(g, rowX + 6, ry + 2, rowX + 22, ry + 18, 0x880C1E2E, 200.0F);
                     }
                     if (dish.count() > 1) {
-                        drawCornerCount(g, rowX + 22, ry + 13, Integer.toString(dish.count()),
+                        drawCornerCount(g, rowX + 22, ry + 11, Integer.toString(dish.count()),
                                 unlocked ? NavalGuiTheme.TEXT_MAIN : NavalGuiTheme.TEXT_MUTED);
                     }
                     ui.customTooltip(rowX, ry, 209, DISH_ROW_H, (tg, tf, sx, sy) -> {
@@ -527,18 +608,18 @@ public final class HarborCanteenScreen extends AbstractHarborScreen<AbstractHarb
                 }
 
                 String nameStr = icon.isEmpty() ? dish.itemId().getPath() : icon.getHoverName().getString();
-                g.drawString(font, shorten(nameStr, 118), rowX + 27, ry + 7,
+                g.drawString(font, shorten(nameStr, 118), rowX + 27, ry + 6,
                         unlocked ? NavalGuiTheme.TEXT_MAIN : COLOR_DIM, false);
-                g.drawString(font, "Lv." + dish.tier(), rowX + 148, ry + 7, tCol, false);
+                g.drawString(font, "Lv." + dish.tier(), rowX + 148, ry + 6, tCol, false);
 
                 String costTxt = Component.translatable("gui.piranport.harbor_canteen.dish_cost", dish.costPoints()).getString();
                 int costCol = unlocked ? (affordable ? COLOR_GOLD_WARM : COLOR_RED) : COLOR_DIM;
-                g.drawString(font, costTxt, rowX + 207 - font.width(costTxt), ry + 7, costCol, false);
+                g.drawString(font, costTxt, rowX + 207 - font.width(costTxt), ry + 6, costCol, false);
 
                 Component btnLabel = unlocked
                         ? Component.translatable("gui.piranport.harbor_canteen.btn_order")
                         : Component.translatable("gui.piranport.harbor_canteen.btn_locked", dish.tier());
-                ui.button(rowX + 212, ry + 3, 42, 17, btnLabel, canOrder, canOrder, canteenLoaded, () -> {
+                ui.button(rowX + 212, ry + 2, 42, 17, btnLabel, canOrder, canOrder, canteenLoaded, () -> {
                     int maxAfford = supplyPoints / Math.max(1, dish.costPoints());
                     int batches = Screen.hasShiftDown() ? Math.max(1, Math.min(CanteenMath.MAX_ORDER_BATCH, maxAfford)) : 1;
                     sendAction(ActionType.CANTEEN_ORDER_DISH, dish.id(), batches);

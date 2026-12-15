@@ -35,7 +35,7 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 // 玩家舰装分级同步注册与推送：节流窗口内记待发并到期冲刷，外观广播逐追踪者校验接收通道。
 @EventBusSubscriber(modid = PiranPort.MODID)
 public final class PlayerRiggingNetworking {
-    public static final String PROTOCOL_VERSION = "15";
+    public static final String PROTOCOL_VERSION = "16";
     public static final long SELF_SUMMARY_THROTTLE_TICKS = 5L;
     private static final Map<UUID, Long> LAST_THROTTLED_SYNC = new ConcurrentHashMap<>();
     private static final Set<UUID> PENDING_SELF_SYNC = ConcurrentHashMap.newKeySet();
@@ -179,6 +179,8 @@ public final class PlayerRiggingNetworking {
                     com.lex0v0.piranport.rigging.PlayerRiggingAircraftController.recallAircraft(serverPlayer, true, -1);
             case RiggingCombatActionPayload.ACTION_TOGGLE_WEAPONS_FREE ->
                     PlayerRiggingCombatController.toggleWeaponsFreeMode(serverPlayer);
+            case RiggingCombatActionPayload.ACTION_CYCLE_AUTO_QUICK_REPAIR ->
+                    PlayerRiggingCombatController.cycleAutoQuickRepairMode(serverPlayer);
             default -> {}
         }
         return true;
