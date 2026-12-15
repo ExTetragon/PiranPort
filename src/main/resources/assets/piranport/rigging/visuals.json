@@ -47,7 +47,296 @@
         }
       }
     },
-    "types": {},
+    "types": {
+      "BATTLESHIP": {
+        "geo": "piranport:geo/rigging/rigging_capital.geo.json",
+        "animation": "piranport:animations/rigging/rigging_common.animation.json",
+        "texture": "piranport:textures/rigging/capital_default.png",
+        "factionTextures": {
+          "u": "piranport:textures/rigging/capital_u.png",
+          "e": "piranport:textures/rigging/capital_e.png",
+          "g": "piranport:textures/rigging/capital_g.png",
+          "j": "piranport:textures/rigging/capital_j.png",
+          "i": "piranport:textures/rigging/capital_i.png",
+          "f": "piranport:textures/rigging/capital_f.png",
+          "c": "piranport:textures/rigging/capital_c.png",
+          "s": "piranport:textures/rigging/capital_s.png"
+        },
+        "scale": 1.0,
+        "yawOffset": 0.0,
+        "offset": [0.0, 0.36, 0.24],
+        "slots": {
+          "0": { "mode": "TURRET", "scale": 0.58 },
+          "1": { "mode": "TURRET", "scale": 0.58 },
+          "2": { "mode": "TURRET", "scale": 0.52 },
+          "3": { "mode": "TURRET", "scale": 0.52 },
+          "4": { "mode": "TURRET", "scale": 0.52 },
+          "5": { "mode": "TURRET", "scale": 0.52 }
+        },
+        "firstPerson": {
+          "enabled": true,
+          "offset": [0.0, 0.45, -0.12],
+          "scale": 0.84,
+          "hiddenBones": ["hull_base", "stack", "radar_mast", "superstructure", "pod_aft_left", "pod_aft_right"],
+          "hiddenSlots": [4, 5]
+        }
+      },
+      "BATTLECRUISER": {
+        "geo": "piranport:geo/rigging/rigging_capital.geo.json",
+        "animation": "piranport:animations/rigging/rigging_common.animation.json",
+        "texture": "piranport:textures/rigging/capital_default.png",
+        "factionTextures": {
+          "u": "piranport:textures/rigging/capital_u.png",
+          "e": "piranport:textures/rigging/capital_e.png",
+          "g": "piranport:textures/rigging/capital_g.png",
+          "j": "piranport:textures/rigging/capital_j.png",
+          "i": "piranport:textures/rigging/capital_i.png",
+          "f": "piranport:textures/rigging/capital_f.png",
+          "c": "piranport:textures/rigging/capital_c.png",
+          "s": "piranport:textures/rigging/capital_s.png"
+        },
+        "scale": 0.96,
+        "yawOffset": 0.0,
+        "offset": [0.0, 0.36, 0.24],
+        "slots": {
+          "0": { "mode": "TURRET", "scale": 0.58 },
+          "1": { "mode": "TURRET", "scale": 0.58 },
+          "2": { "mode": "TURRET", "scale": 0.52 },
+          "3": { "mode": "TURRET", "scale": 0.52 },
+          "4": { "mode": "TURRET", "scale": 0.52 },
+          "5": { "mode": "TURRET", "scale": 0.52 }
+        },
+        "firstPerson": {
+          "enabled": true,
+          "offset": [0.0, 0.45, -0.12],
+          "scale": 0.82,
+          "hiddenBones": ["hull_base", "stack", "radar_mast", "superstructure", "pod_aft_left", "pod_aft_right"],
+          "hiddenSlots": [4, 5]
+        }
+      },
+      "HEAVY_CRUISER": {
+        "geo": "piranport:geo/rigging/rigging_cruiser.geo.json",
+        "animation": "piranport:animations/rigging/rigging_common.animation.json",
+        "texture": "piranport:textures/rigging/cruiser_default.png",
+        "factionTextures": {
+          "u": "piranport:textures/rigging/cruiser_u.png",
+          "e": "piranport:textures/rigging/cruiser_e.png",
+          "g": "piranport:textures/rigging/cruiser_g.png",
+          "j": "piranport:textures/rigging/cruiser_j.png",
+          "i": "piranport:textures/rigging/cruiser_i.png",
+          "f": "piranport:textures/rigging/cruiser_f.png",
+          "c": "piranport:textures/rigging/cruiser_c.png",
+          "s": "piranport:textures/rigging/cruiser_s.png"
+        },
+        "scale": 1.0,
+        "yawOffset": 0.0,
+        "offset": [0.0, 0.36, 0.24],
+        "slots": {
+          "0": { "mode": "TURRET", "scale": 0.50 },
+          "1": { "mode": "TURRET", "scale": 0.50 },
+          "2": { "mode": "TURRET", "scale": 0.46 },
+          "3": { "mode": "TURRET", "scale": 0.46 },
+          "4": { "mode": "TURRET", "scale": 0.46 }
+        },
+        "firstPerson": {
+          "enabled": true,
+          "offset": [0.0, 0.44, -0.10],
+          "scale": 0.82,
+          "hiddenBones": ["hull_base", "stack", "radar_mast", "pod_aft_left"],
+          "hiddenSlots": [4]
+        }
+      },
+      "LIGHT_CRUISER": {
+        "geo": "piranport:geo/rigging/rigging_cruiser.geo.json",
+        "animation": "piranport:animations/rigging/rigging_common.animation.json",
+        "texture": "piranport:textures/rigging/cruiser_default.png",
+        "factionTextures": {
+          "u": "piranport:textures/rigging/cruiser_u.png",
+          "e": "piranport:textures/rigging/cruiser_e.png",
+          "g": "piranport:textures/rigging/cruiser_g.png",
+          "j": "piranport:textures/rigging/cruiser_j.png",
+          "i": "piranport:textures/rigging/cruiser_i.png",
+          "f": "piranport:textures/rigging/cruiser_f.png",
+          "c": "piranport:textures/rigging/cruiser_c.png",
+          "s": "piranport:textures/rigging/cruiser_s.png"
+        },
+        "scale": 0.96,
+        "yawOffset": 0.0,
+        "offset": [0.0, 0.36, 0.24],
+        "slots": {
+          "0": { "mode": "TURRET", "scale": 0.50 },
+          "1": { "mode": "TURRET", "scale": 0.50 },
+          "2": { "mode": "TURRET", "scale": 0.46 },
+          "3": { "mode": "TURRET", "scale": 0.46 },
+          "4": { "mode": "TURRET", "scale": 0.46 }
+        },
+        "firstPerson": {
+          "enabled": true,
+          "offset": [0.0, 0.44, -0.10],
+          "scale": 0.80,
+          "hiddenBones": ["hull_base", "stack", "radar_mast", "pod_aft_left"],
+          "hiddenSlots": [4]
+        }
+      },
+      "DESTROYER": {
+        "geo": "piranport:geo/rigging/rigging_destroyer.geo.json",
+        "animation": "piranport:animations/rigging/rigging_common.animation.json",
+        "texture": "piranport:textures/rigging/destroyer_default.png",
+        "factionTextures": {
+          "u": "piranport:textures/rigging/destroyer_u.png",
+          "e": "piranport:textures/rigging/destroyer_e.png",
+          "g": "piranport:textures/rigging/destroyer_g.png",
+          "j": "piranport:textures/rigging/destroyer_j.png",
+          "i": "piranport:textures/rigging/destroyer_i.png",
+          "f": "piranport:textures/rigging/destroyer_f.png",
+          "c": "piranport:textures/rigging/destroyer_c.png",
+          "s": "piranport:textures/rigging/destroyer_s.png"
+        },
+        "scale": 1.0,
+        "yawOffset": 0.0,
+        "offset": [0.0, 0.36, 0.24],
+        "slots": {
+          "0": { "mode": "TURRET", "scale": 0.44 },
+          "1": { "mode": "TURRET", "scale": 0.44 },
+          "2": { "mode": "TURRET", "scale": 0.42 },
+          "3": { "mode": "TURRET", "scale": 0.42 }
+        },
+        "firstPerson": {
+          "enabled": true,
+          "offset": [0.0, 0.42, -0.08],
+          "scale": 0.80,
+          "hiddenBones": ["hull_base", "stack", "radar_mast"],
+          "hiddenSlots": []
+        }
+      },
+      "MONITOR": {
+        "geo": "piranport:geo/rigging/rigging_destroyer.geo.json",
+        "animation": "piranport:animations/rigging/rigging_common.animation.json",
+        "texture": "piranport:textures/rigging/destroyer_default.png",
+        "factionTextures": {
+          "u": "piranport:textures/rigging/destroyer_u.png",
+          "e": "piranport:textures/rigging/destroyer_e.png",
+          "g": "piranport:textures/rigging/destroyer_g.png",
+          "j": "piranport:textures/rigging/destroyer_j.png",
+          "i": "piranport:textures/rigging/destroyer_i.png",
+          "f": "piranport:textures/rigging/destroyer_f.png",
+          "c": "piranport:textures/rigging/destroyer_c.png",
+          "s": "piranport:textures/rigging/destroyer_s.png"
+        },
+        "scale": 1.04,
+        "yawOffset": 0.0,
+        "offset": [0.0, 0.36, 0.24],
+        "slots": {
+          "0": { "mode": "TURRET", "scale": 0.44 },
+          "1": { "mode": "TURRET", "scale": 0.44 },
+          "2": { "mode": "TURRET", "scale": 0.42 },
+          "3": { "mode": "TURRET", "scale": 0.42 }
+        },
+        "firstPerson": {
+          "enabled": true,
+          "offset": [0.0, 0.42, -0.08],
+          "scale": 0.82,
+          "hiddenBones": ["hull_base", "stack", "radar_mast"],
+          "hiddenSlots": []
+        }
+      },
+      "AIRCRAFT_CARRIER": {
+        "geo": "piranport:geo/rigging/rigging_carrier.geo.json",
+        "animation": "piranport:animations/rigging/rigging_common.animation.json",
+        "texture": "piranport:textures/rigging/carrier_default.png",
+        "factionTextures": {
+          "u": "piranport:textures/rigging/carrier_u.png",
+          "e": "piranport:textures/rigging/carrier_e.png",
+          "g": "piranport:textures/rigging/carrier_g.png",
+          "j": "piranport:textures/rigging/carrier_j.png",
+          "i": "piranport:textures/rigging/carrier_i.png",
+          "f": "piranport:textures/rigging/carrier_f.png",
+          "c": "piranport:textures/rigging/carrier_c.png",
+          "s": "piranport:textures/rigging/carrier_s.png"
+        },
+        "scale": 1.0,
+        "yawOffset": 0.0,
+        "offset": [0.0, 0.36, 0.24],
+        "slots": {
+          "0": { "mode": "DECK_PARK", "scale": 0.36, "yawOffset": 0.0, "fallbackTurretScale": 0.50 },
+          "1": { "mode": "DECK_PARK", "scale": 0.35, "yawOffset": 0.0, "fallbackTurretScale": 0.50 },
+          "2": { "mode": "DECK_PARK", "scale": 0.36, "yawOffset": 0.0, "fallbackTurretScale": 0.50 },
+          "3": { "mode": "DECK_PARK", "scale": 0.35, "yawOffset": 0.0, "fallbackTurretScale": 0.50 },
+          "4": { "mode": "DECK_PARK", "scale": 0.36, "yawOffset": 0.0, "fallbackTurretScale": 0.48 },
+          "5": { "mode": "DECK_PARK", "scale": 0.34, "yawOffset": 14.0, "fallbackTurretScale": 0.48 }
+        },
+        "firstPerson": {
+          "enabled": true,
+          "offset": [0.0, 0.44, -0.10],
+          "scale": 0.82,
+          "hiddenBones": ["hull_base", "stack", "radar_mast", "superstructure", "pod_aft_right"],
+          "hiddenSlots": [2, 3, 4, 5]
+        }
+      },
+      "LIGHT_AIRCRAFT_CARRIER": {
+        "geo": "piranport:geo/rigging/rigging_light_carrier.geo.json",
+        "animation": "piranport:animations/rigging/rigging_common.animation.json",
+        "texture": "piranport:textures/rigging/light_carrier_default.png",
+        "factionTextures": {
+          "u": "piranport:textures/rigging/light_carrier_u.png",
+          "e": "piranport:textures/rigging/light_carrier_e.png",
+          "g": "piranport:textures/rigging/light_carrier_g.png",
+          "j": "piranport:textures/rigging/light_carrier_j.png",
+          "i": "piranport:textures/rigging/light_carrier_i.png",
+          "f": "piranport:textures/rigging/light_carrier_f.png",
+          "c": "piranport:textures/rigging/light_carrier_c.png",
+          "s": "piranport:textures/rigging/light_carrier_s.png"
+        },
+        "scale": 1.0,
+        "yawOffset": 0.0,
+        "offset": [0.0, 0.36, 0.24],
+        "slots": {
+          "0": { "mode": "DECK_PARK", "scale": 0.33, "yawOffset": 0.0, "fallbackTurretScale": 0.46 },
+          "1": { "mode": "DECK_PARK", "scale": 0.32, "yawOffset": 0.0, "fallbackTurretScale": 0.46 },
+          "2": { "mode": "DECK_PARK", "scale": 0.33, "yawOffset": 0.0, "fallbackTurretScale": 0.46 },
+          "3": { "mode": "DECK_PARK", "scale": 0.32, "yawOffset": 0.0, "fallbackTurretScale": 0.46 },
+          "4": { "mode": "DECK_PARK", "scale": 0.31, "yawOffset": -14.0, "fallbackTurretScale": 0.44 }
+        },
+        "firstPerson": {
+          "enabled": true,
+          "offset": [0.0, 0.43, -0.10],
+          "scale": 0.80,
+          "hiddenBones": ["hull_base", "stack", "radar_mast", "pod_aft_left"],
+          "hiddenSlots": [2, 3, 4]
+        }
+      },
+      "SUBMARINE": {
+        "geo": "piranport:geo/rigging/rigging_submarine.geo.json",
+        "animation": "piranport:animations/rigging/rigging_common.animation.json",
+        "texture": "piranport:textures/rigging/submarine_default.png",
+        "factionTextures": {
+          "u": "piranport:textures/rigging/submarine_u.png",
+          "e": "piranport:textures/rigging/submarine_e.png",
+          "g": "piranport:textures/rigging/submarine_g.png",
+          "j": "piranport:textures/rigging/submarine_j.png",
+          "i": "piranport:textures/rigging/submarine_i.png",
+          "f": "piranport:textures/rigging/submarine_f.png",
+          "c": "piranport:textures/rigging/submarine_c.png",
+          "s": "piranport:textures/rigging/submarine_s.png"
+        },
+        "scale": 1.0,
+        "yawOffset": 0.0,
+        "offset": [0.0, 0.36, 0.24],
+        "slots": {
+          "0": { "mode": "TUBE_FLUSH", "scale": 0.92, "yawOffset": 0.0, "fallbackTurretScale": 0.42 },
+          "1": { "mode": "TUBE_FLUSH", "scale": 0.90, "yawOffset": 0.0, "fallbackTurretScale": 0.42 },
+          "2": { "mode": "TUBE_FLUSH", "scale": 0.92, "yawOffset": 0.0, "fallbackTurretScale": 0.42 },
+          "3": { "mode": "TUBE_FLUSH", "scale": 0.84, "yawOffset": 0.0, "fallbackTurretScale": 0.40 }
+        },
+        "firstPerson": {
+          "enabled": true,
+          "offset": [0.0, 0.42, -0.08],
+          "scale": 0.78,
+          "hiddenBones": ["hull_base", "stack", "radar_mast", "superstructure"],
+          "hiddenSlots": []
+        }
+      }
+    },
     "ships": {}
   },
   "weapons": {
@@ -62,8 +351,21 @@
       "TORPEDO_BOMBER": "piranport:rigging/weapon/aircraft_rack_default",
       "RECONNAISSANCE_AIRCRAFT": "piranport:rigging/weapon/aircraft_rack_default"
     },
+    "mainGunBarrels": {
+      "1": "piranport:rigging/weapon/main_gun_single",
+      "2": "piranport:rigging/weapon/main_gun_twin",
+      "3": "piranport:rigging/weapon/main_gun_triple",
+      "4": "piranport:rigging/weapon/main_gun_quad"
+    },
     "models": {
-      "piranport:italian_triple_381mm": "piranport:rigging/weapon/italian_triple_381mm"
+      "piranport:italian_triple_381mm": "piranport:rigging/weapon/italian_triple_381mm",
+      "piranport:experimental_coilgun": "piranport:rigging/weapon/experimental_coilgun",
+      "piranport:us_triple_mk6_16in": "piranport:rigging/weapon/us_triple_mk6_16in",
+      "piranport:mk10_launcher": "piranport:rigging/weapon/mk10_launcher",
+      "piranport:mk13_launcher": "piranport:rigging/weapon/mk10_launcher",
+      "piranport:japanese_sextuple_610mm": "piranport:rigging/weapon/japanese_sextuple_610mm",
+      "piranport:type93_mod3_oxygen": "piranport:rigging/weapon/japanese_sextuple_610mm",
+      "piranport:hedgehog_projector": "piranport:rigging/weapon/hedgehog_projector"
     }
   },
   "characters": {
@@ -73,7 +375,8 @@
         "animation": "piranport:animations/npc/lexington_cv2.animation.json",
         "texture": "piranport:textures/entity/npc/ships/lexington_cv2.png",
         "scale": 0.96,
-        "riggingAnchorBone": "BackpackLocator"
+        "riggingAnchorBone": "BackpackLocator",
+        "riggingOffset": [0.0, 0.21, 0.04]
       },
       "piranport:changchun": {
         "geo": "piranport:geo/npc/changchun.geo.json",
@@ -81,6 +384,7 @@
         "texture": "piranport:textures/entity/npc/ships/changchun.png",
         "scale": 0.96,
         "riggingAnchorBone": "BackpackLocator",
+        "riggingOffset": [0.0, 0.21, 0.04],
         "variants": {
           "navy": "piranport:textures/entity/npc/ships/changchun_navy.png"
         }
@@ -90,7 +394,142 @@
         "animation": "piranport:animations/npc/vittorio_veneto.animation.json",
         "texture": "piranport:textures/entity/npc/ships/vittorio_veneto.png",
         "scale": 0.96,
-        "riggingAnchorBone": "BackpackLocator"
+        "riggingAnchorBone": "BackpackLocator",
+        "riggingOffset": [0.0, 0.08, 0.06]
+      }
+    }
+  },
+  "abyssalHulls": {
+    "classes": {
+      "BATTLESHIP": {
+        "geo": "piranport:geo/rigging/abyssal/abyssal_rigging_capital.geo.json",
+        "animation": "piranport:animations/rigging/abyssal_rigging_common.animation.json",
+        "texture": "piranport:textures/rigging/abyssal/capital_tier1.png",
+        "tierTextures": {
+          "TIER_1": "piranport:textures/rigging/abyssal/capital_tier1.png",
+          "TIER_2": "piranport:textures/rigging/abyssal/capital_tier2.png",
+          "TIER_3": "piranport:textures/rigging/abyssal/capital_tier3.png",
+          "TIER_4": "piranport:textures/rigging/abyssal/capital_tier4.png",
+          "ELITE": "piranport:textures/rigging/abyssal/capital_elite.png"
+        }
+      },
+      "BATTLECRUISER": {
+        "geo": "piranport:geo/rigging/abyssal/abyssal_rigging_capital.geo.json",
+        "animation": "piranport:animations/rigging/abyssal_rigging_common.animation.json",
+        "texture": "piranport:textures/rigging/abyssal/capital_tier1.png",
+        "scale": 0.96,
+        "tierTextures": {
+          "TIER_1": "piranport:textures/rigging/abyssal/capital_tier1.png",
+          "TIER_2": "piranport:textures/rigging/abyssal/capital_tier2.png",
+          "TIER_3": "piranport:textures/rigging/abyssal/capital_tier3.png",
+          "TIER_4": "piranport:textures/rigging/abyssal/capital_tier4.png",
+          "ELITE": "piranport:textures/rigging/abyssal/capital_elite.png"
+        }
+      },
+      "HEAVY_CRUISER": {
+        "geo": "piranport:geo/rigging/abyssal/abyssal_rigging_cruiser.geo.json",
+        "animation": "piranport:animations/rigging/abyssal_rigging_common.animation.json",
+        "texture": "piranport:textures/rigging/abyssal/cruiser_tier1.png",
+        "tierTextures": {
+          "TIER_1": "piranport:textures/rigging/abyssal/cruiser_tier1.png",
+          "TIER_2": "piranport:textures/rigging/abyssal/cruiser_tier2.png",
+          "TIER_3": "piranport:textures/rigging/abyssal/cruiser_tier3.png",
+          "TIER_4": "piranport:textures/rigging/abyssal/cruiser_tier4.png",
+          "ELITE": "piranport:textures/rigging/abyssal/cruiser_elite.png"
+        }
+      },
+      "LIGHT_CRUISER": {
+        "geo": "piranport:geo/rigging/abyssal/abyssal_rigging_cruiser.geo.json",
+        "animation": "piranport:animations/rigging/abyssal_rigging_common.animation.json",
+        "texture": "piranport:textures/rigging/abyssal/cruiser_tier1.png",
+        "scale": 0.94,
+        "tierTextures": {
+          "TIER_1": "piranport:textures/rigging/abyssal/cruiser_tier1.png",
+          "TIER_2": "piranport:textures/rigging/abyssal/cruiser_tier2.png",
+          "TIER_3": "piranport:textures/rigging/abyssal/cruiser_tier3.png",
+          "TIER_4": "piranport:textures/rigging/abyssal/cruiser_tier4.png",
+          "ELITE": "piranport:textures/rigging/abyssal/cruiser_elite.png"
+        }
+      },
+      "DESTROYER": {
+        "geo": "piranport:geo/rigging/abyssal/abyssal_rigging_destroyer.geo.json",
+        "animation": "piranport:animations/rigging/abyssal_rigging_common.animation.json",
+        "texture": "piranport:textures/rigging/abyssal/destroyer_tier1.png",
+        "tierTextures": {
+          "TIER_1": "piranport:textures/rigging/abyssal/destroyer_tier1.png",
+          "TIER_2": "piranport:textures/rigging/abyssal/destroyer_tier2.png",
+          "TIER_3": "piranport:textures/rigging/abyssal/destroyer_tier3.png",
+          "TIER_4": "piranport:textures/rigging/abyssal/destroyer_tier4.png",
+          "ELITE": "piranport:textures/rigging/abyssal/destroyer_elite.png"
+        }
+      },
+      "CARRIER": {
+        "geo": "piranport:geo/rigging/abyssal/abyssal_rigging_carrier.geo.json",
+        "animation": "piranport:animations/rigging/abyssal_rigging_common.animation.json",
+        "texture": "piranport:textures/rigging/abyssal/carrier_tier1.png",
+        "tierTextures": {
+          "TIER_1": "piranport:textures/rigging/abyssal/carrier_tier1.png",
+          "TIER_2": "piranport:textures/rigging/abyssal/carrier_tier2.png",
+          "TIER_3": "piranport:textures/rigging/abyssal/carrier_tier3.png",
+          "TIER_4": "piranport:textures/rigging/abyssal/carrier_tier4.png",
+          "ELITE": "piranport:textures/rigging/abyssal/carrier_elite.png"
+        },
+        "deckParkBones": ["deck_0", "deck_1", "deck_2", "deck_3", "deck_4"]
+      },
+      "LIGHT_CARRIER": {
+        "geo": "piranport:geo/rigging/abyssal/abyssal_rigging_light_carrier.geo.json",
+        "animation": "piranport:animations/rigging/abyssal_rigging_common.animation.json",
+        "texture": "piranport:textures/rigging/abyssal/light_carrier_tier1.png",
+        "tierTextures": {
+          "TIER_1": "piranport:textures/rigging/abyssal/light_carrier_tier1.png",
+          "TIER_2": "piranport:textures/rigging/abyssal/light_carrier_tier2.png",
+          "TIER_3": "piranport:textures/rigging/abyssal/light_carrier_tier3.png",
+          "TIER_4": "piranport:textures/rigging/abyssal/light_carrier_tier4.png",
+          "ELITE": "piranport:textures/rigging/abyssal/light_carrier_elite.png"
+        },
+        "deckParkBones": ["deck_0", "deck_1", "deck_2", "deck_3", "deck_4"]
+      },
+      "SUBMARINE": {
+        "geo": "piranport:geo/rigging/abyssal/abyssal_rigging_submarine.geo.json",
+        "animation": "piranport:animations/rigging/abyssal_rigging_common.animation.json",
+        "texture": "piranport:textures/rigging/abyssal/submarine_tier1.png",
+        "tierTextures": {
+          "TIER_1": "piranport:textures/rigging/abyssal/submarine_tier1.png",
+          "TIER_2": "piranport:textures/rigging/abyssal/submarine_tier2.png",
+          "TIER_3": "piranport:textures/rigging/abyssal/submarine_tier3.png",
+          "TIER_4": "piranport:textures/rigging/abyssal/submarine_tier4.png",
+          "ELITE": "piranport:textures/rigging/abyssal/submarine_elite.png"
+        }
+      },
+      "SUPPLY_SHIP": {
+        "geo": "piranport:geo/rigging/abyssal/abyssal_rigging_supply.geo.json",
+        "animation": "piranport:animations/rigging/abyssal_rigging_common.animation.json",
+        "texture": "piranport:textures/rigging/abyssal/supply_tier1.png",
+        "tierTextures": {
+          "TIER_1": "piranport:textures/rigging/abyssal/supply_tier1.png",
+          "TIER_2": "piranport:textures/rigging/abyssal/supply_tier2.png",
+          "TIER_3": "piranport:textures/rigging/abyssal/supply_tier3.png",
+          "TIER_4": "piranport:textures/rigging/abyssal/supply_tier4.png",
+          "ELITE": "piranport:textures/rigging/abyssal/supply_elite.png"
+        }
+      }
+    },
+    "specs": {
+      "piranport:boss_pachina": {
+        "geo": "piranport:geo/rigging/abyssal/abyssal_rigging_capital.geo.json",
+        "animation": "piranport:animations/rigging/abyssal_rigging_common.animation.json",
+        "texture": "piranport:textures/rigging/abyssal/capital_boss_pachina.png"
+      },
+      "piranport:boss_shinano": {
+        "geo": "piranport:geo/rigging/abyssal/abyssal_rigging_carrier.geo.json",
+        "animation": "piranport:animations/rigging/abyssal_rigging_common.animation.json",
+        "texture": "piranport:textures/rigging/abyssal/carrier_boss_shinano.png",
+        "deckParkBones": ["deck_0", "deck_1", "deck_2", "deck_3", "deck_4"]
+      },
+      "piranport:boss_erika": {
+        "geo": "piranport:geo/rigging/abyssal/abyssal_rigging_submarine.geo.json",
+        "animation": "piranport:animations/rigging/abyssal_rigging_common.animation.json",
+        "texture": "piranport:textures/rigging/abyssal/submarine_boss_erika.png"
       }
     }
   }

@@ -4,6 +4,10 @@ import com.lex0v0.piranport.domain.abyssal.AbyssalAirWingProfile;
 import com.lex0v0.piranport.domain.abyssal.AbyssalFriendlyFireDecision;
 import com.lex0v0.piranport.domain.abyssal.AbyssalFriendlyFireMode;
 import com.lex0v0.piranport.domain.abyssal.AbyssalFriendlyFireSpec;
+import com.lex0v0.piranport.domain.combat.DeckLandingPose;
+import com.lex0v0.piranport.domain.ship.ShipDefinition;
+import com.lex0v0.piranport.domain.ship.ShipDefinitions;
+import com.lex0v0.piranport.rigging.MuzzleResolver;
 import com.lex0v0.piranport.rigging.PlayerRiggingAircraftController;
 import com.lex0v0.piranport.rigging.PlayerRiggingData;
 import com.lex0v0.piranport.rigging.PlayerRiggingRules;
@@ -130,7 +134,7 @@ final class AircraftPlayerSortieBehavior {
         }
 
         if (state == AircraftFlightState.RTB) {
-            tickPlayerRtb(plane, sl, owner, spec);
+            tickPlayerRtb(plane, sl, owner, data, spec);
         } else {
             switch (spec.role()) {
                 case FIGHTER -> tickPlayerFighter(plane, sl, owner, spec);
@@ -145,20 +149,24 @@ final class AircraftPlayerSortieBehavior {
         }
     }
 
-    static void tickPlayerRtb(NavalAircraftEntity plane, ServerLevel sl, ServerPlayer owner, AircraftCombatSpec spec) {
-        Vec3 carrierDeck = owner.position().add(0.0, 1.4, 0.0);
-        if (plane.position().distanceTo(carrierDeck) <= AircraftBallisticsMath.RTB_LANDING_RADIUS) {
+    static void tickPlayerRtb(NavalAircraftEntity plane, ServerLevel sl, ServerPlayer owner,
+                              PlayerRiggingData data, AircraftCombatSpec spec) {
+        ResourceLocation shipId = data.activeCoreShipId();
+        ShipDefinition ship = shipId != null ? ShipDefinitions.byId(shipId) : null;
+        DeckLandingPose landing = MuzzleResolver.resolveAircraftLanding(owner, ship, plane.sourceSlot, 1.0F);
+        Vec3 prevPos = plane.position();
+        double carrierSpeed = plane.smoothedOwnerVel.length();
+        if (landing.hasReachedTouchdown(prevPos, prevPos, carrierSpeed)) {
             plane.terminateOnce(NavalAircraftEntity.TerminationCause.RTB_LANDED);
             return;
         }
-        double[] lead = AircraftBallisticsMath.predictCarrierInterceptPoint(
-                plane.getX(), plane.getY(), plane.getZ(),
-                carrierDeck.x, carrierDeck.y, carrierDeck.z,
-                plane.smoothedOwnerVel.x, plane.smoothedOwnerVel.y, plane.smoothedOwnerVel.z,
-                spec.boostSpeedBlocksPerTick(), 30.0);
-        Vec3 dest = new Vec3(lead[0], lead[1], lead[2]);
-        plane.steerAndMove(sl, owner.position(), dest, spec.boostSpeedBlocksPerTick(), spec.maxOperatingRadius() + 24.0, true);
-        if (plane.position().distanceTo(owner.position().add(0.0, 1.4, 0.0)) <= AircraftBallisticsMath.RTB_LANDING_RADIUS) {
+        boolean onFinal = landing.isOnFinalApproach(prevPos);
+        float rtbSpeed = (onFinal && carrierSpeed <= DeckLandingPose.HIGH_SPEED_CARRIER_THRESHOLD)
+                ? spec.cruiseSpeedBlocksPerTick()
+                : spec.boostSpeedBlocksPerTick();
+        Vec3 dest = landing.resolveSteerTarget(prevPos, plane.smoothedOwnerVel, rtbSpeed, 30.0);
+        plane.steerAndMove(sl, owner.position(), dest, rtbSpeed, spec.maxOperatingRadius() + 24.0, true);
+        if (landing.hasReachedTouchdown(prevPos, plane.position(), carrierSpeed)) {
             plane.terminateOnce(NavalAircraftEntity.TerminationCause.RTB_LANDED);
         }
     }

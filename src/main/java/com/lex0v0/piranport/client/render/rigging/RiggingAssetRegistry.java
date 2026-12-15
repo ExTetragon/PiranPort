@@ -5,12 +5,19 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.lex0v0.piranport.data.CodecDataLoader;
 import com.lex0v0.piranport.PiranPort;
+import com.lex0v0.piranport.client.render.abyssal.AbyssalShipEntityRenderer;
+import com.lex0v0.piranport.domain.abyssal.AbyssalHullClass;
+import com.lex0v0.piranport.domain.abyssal.AbyssalMountPoints;
+import com.lex0v0.piranport.domain.abyssal.AbyssalTier;
 import com.lex0v0.piranport.domain.combat.AircraftRole;
+import com.lex0v0.piranport.domain.combat.WeaponCombatCatalog;
 import com.lex0v0.piranport.domain.equipment.EquipmentCategory;
 import com.lex0v0.piranport.domain.equipment.EquipmentDefinition;
 import com.lex0v0.piranport.domain.equipment.EquipmentDefinitions;
 import com.lex0v0.piranport.domain.rigging.RiggingMountLayout;
+import com.lex0v0.piranport.domain.ship.ShipDefinition;
 import com.lex0v0.piranport.domain.ship.ShipDefinitions;
+import com.lex0v0.piranport.domain.ship.ShipNationality;
 import com.lex0v0.piranport.domain.ship.ShipSize;
 import com.lex0v0.piranport.domain.ship.ShipType;
 import com.lex0v0.piranport.util.ModLog;
@@ -42,6 +49,8 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
     public static final ResourceLocation DEFAULT_GEO = ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "geo/rigging/prototype_rigging.geo.json");
     public static final ResourceLocation DEFAULT_ANIM = ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "animations/rigging/prototype_rigging.animation.json");
     public static final ResourceLocation DEFAULT_TEX = ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "textures/rigging/prototype_rigging.png");
+    public static final ResourceLocation DEFAULT_ABYSSAL_RIGGING_ANIM = ResourceLocation.fromNamespaceAndPath(
+            PiranPort.MODID, "animations/rigging/abyssal_rigging_common.animation.json");
     public static final float DEFAULT_BACK_OFFSET_X = 0.0F;
     public static final float DEFAULT_BACK_OFFSET_Y = 0.36F;
     public static final float DEFAULT_BACK_OFFSET_Z = 0.24F;
@@ -57,7 +66,16 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
     private static final Map<Map<Integer, String>, Map<String, Integer>> REVERSE_BONE_CACHE = new ConcurrentHashMap<>();
 
     private static final ResourceLocation WEAPON_MAIN_GUN = weaponId("main_gun_default");
+    private static final ResourceLocation WEAPON_MAIN_GUN_SINGLE = weaponId("main_gun_single");
+    private static final ResourceLocation WEAPON_MAIN_GUN_TWIN = weaponId("main_gun_twin");
+    private static final ResourceLocation WEAPON_MAIN_GUN_TRIPLE = weaponId("main_gun_triple");
+    private static final ResourceLocation WEAPON_MAIN_GUN_QUAD = weaponId("main_gun_quad");
     private static final ResourceLocation WEAPON_ITALIAN_381 = weaponId("italian_triple_381mm");
+    private static final ResourceLocation WEAPON_COILGUN = weaponId("experimental_coilgun");
+    private static final ResourceLocation WEAPON_US_MK6 = weaponId("us_triple_mk6_16in");
+    private static final ResourceLocation WEAPON_MK10_SAM = weaponId("mk10_launcher");
+    private static final ResourceLocation WEAPON_IJN_610 = weaponId("japanese_sextuple_610mm");
+    private static final ResourceLocation WEAPON_HEDGEHOG = weaponId("hedgehog_projector");
     private static final ResourceLocation WEAPON_TORPEDO = weaponId("torpedo_launcher_default");
     private static final ResourceLocation WEAPON_DEPTH_CHARGE = weaponId("depth_charge_projector_default");
     private static final ResourceLocation WEAPON_MISSILE = weaponId("missile_launcher_default");
@@ -65,8 +83,14 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
     private static final ResourceLocation WEAPON_AIRCRAFT = weaponId("aircraft_rack_default");
 
     private static final List<ResourceLocation> BUILTIN_WEAPON_MODELS = List.of(
-            WEAPON_ITALIAN_381, WEAPON_MAIN_GUN, WEAPON_TORPEDO,
-            WEAPON_DEPTH_CHARGE, WEAPON_MISSILE, WEAPON_SECONDARY, WEAPON_AIRCRAFT);
+            WEAPON_MAIN_GUN_SINGLE, WEAPON_MAIN_GUN_TWIN, WEAPON_MAIN_GUN_TRIPLE, WEAPON_MAIN_GUN_QUAD,
+            WEAPON_MAIN_GUN, WEAPON_TORPEDO, WEAPON_DEPTH_CHARGE, WEAPON_MISSILE, WEAPON_SECONDARY, WEAPON_AIRCRAFT,
+            WEAPON_ITALIAN_381, WEAPON_COILGUN, WEAPON_US_MK6, WEAPON_MK10_SAM, WEAPON_IJN_610, WEAPON_HEDGEHOG);
+    private static final Map<Integer, ResourceLocation> BUILTIN_MAIN_GUN_BARRELS = Map.of(
+            1, WEAPON_MAIN_GUN_SINGLE,
+            2, WEAPON_MAIN_GUN_TWIN,
+            3, WEAPON_MAIN_GUN_TRIPLE,
+            4, WEAPON_MAIN_GUN_QUAD);
     private static final Map<EquipmentCategory, ResourceLocation> BUILTIN_WEAPON_CATEGORIES = Map.of(
             EquipmentCategory.MAIN_GUN, WEAPON_MAIN_GUN,
             EquipmentCategory.TORPEDO_LAUNCHER, WEAPON_TORPEDO,
@@ -142,6 +166,60 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
         return null;
     }
 
+    // 解析友军背架生效贴图（优先级：ships > type+nationality > types > sizes；缺阵营图静默回退默认图）。
+    public ResourceLocation resolveHullTexture(HullVisualDef visual,
+                                               @Nullable ResourceLocation shipId,
+                                               Predicate<ResourceLocation> textureAvailable) {
+        if (visual == null) return DEFAULT_TEX;
+        ShipNationality nationality = null;
+        if (shipId != null) {
+            ShipDefinition def = ShipDefinitions.byId(shipId);
+            if (def != null) nationality = def.nationality();
+        }
+        return visual.resolveTexture(nationality, textureAvailable);
+    }
+
+    // 解析深海 L2 通用背架（优先级：specs[specId] > classes[hullClass]；支持 Boss 按原型舰种复用对应背架）。
+    public @Nullable AbyssalHullVisualDef resolveAvailableAbyssalHull(@Nullable ResourceLocation specId,
+                                                                      @Nullable AbyssalHullClass hullClass,
+                                                                      Predicate<ResourceLocation> geoAvailable) {
+        return resolveAvailableAbyssalHull(this.catalog, specId, hullClass, geoAvailable);
+    }
+
+    public @Nullable AbyssalHullVisualDef resolveAvailableAbyssalHull(VisualCatalog catalog,
+                                                                      @Nullable ResourceLocation specId,
+                                                                      @Nullable AbyssalHullClass hullClass,
+                                                                      Predicate<ResourceLocation> geoAvailable) {
+        if (catalog == null) return null;
+        List<AbyssalHullVisualDef> candidates = new ArrayList<>(3);
+        if (specId != null) {
+            AbyssalHullVisualDef bySpec = catalog.abyssalSpecs().get(specId);
+            if (bySpec != null) candidates.add(bySpec);
+        }
+        if (hullClass != null) {
+            AbyssalHullVisualDef byClass = catalog.abyssalClasses().get(hullClass);
+            if (byClass != null) candidates.add(byClass);
+            AbyssalHullClass sil = AbyssalMountPoints.effectiveSilhouette(hullClass, specId != null ? specId.getPath() : null);
+            if (sil != hullClass) {
+                AbyssalHullVisualDef bySil = catalog.abyssalClasses().get(sil);
+                if (bySil != null) candidates.add(bySil);
+            }
+        }
+        for (AbyssalHullVisualDef def : candidates) {
+            if (geoAvailable.test(def.geoModel())) {
+                return def;
+            }
+            warnMissingAssetOnce(def.geoModel(), "abyssal hull geo model");
+        }
+        return null;
+    }
+
+    public ResourceLocation resolveAbyssalHullTexture(AbyssalHullVisualDef def,
+                                                      @Nullable AbyssalTier tier,
+                                                      Predicate<ResourceLocation> textureAvailable) {
+        return def.resolveTexture(tier, textureAvailable);
+    }
+
     boolean hasCharacterVisuals() {
         return !this.catalog.characters().isEmpty();
     }
@@ -183,11 +261,16 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
         return resolveAvailableWeaponModel(equipmentModelId, mrl -> true);
     }
 
-    // 按「具体型号 -> 装备类别」逐级校验烘焙模型可用性，型号覆写缺失时自动回退至类别默认模型。
+    // 按「具体型号 -> 主炮联装数（mainGunBarrels） -> 装备类别 -> 内置兜底」逐级校验烘焙模型可用性。
     public @Nullable ModelResourceLocation resolveAvailableWeaponModel(@Nullable ResourceLocation equipmentModelId,
                                                                        Predicate<ModelResourceLocation> modelAvailable) {
-        if (equipmentModelId == null) return null;
-        VisualCatalog current = this.catalog;
+        return resolveAvailableWeaponModel(this.catalog, equipmentModelId, modelAvailable);
+    }
+
+    public @Nullable ModelResourceLocation resolveAvailableWeaponModel(VisualCatalog current,
+                                                                       @Nullable ResourceLocation equipmentModelId,
+                                                                       Predicate<ModelResourceLocation> modelAvailable) {
+        if (equipmentModelId == null || current == null) return null;
         ResourceLocation direct = current.weaponModels().get(equipmentModelId);
         if (direct != null) {
             ModelResourceLocation directMrl = ModelResourceLocation.standalone(direct);
@@ -199,6 +282,17 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
         EquipmentDefinition def = EquipmentDefinitions.find(equipmentModelId).orElse(null);
         if (def == null) {
             return null;
+        }
+        if (def.category() == EquipmentCategory.MAIN_GUN && !current.mainGunBarrels().isEmpty()) {
+            var specOpt = WeaponCombatCatalog.find(equipmentModelId);
+            if (specOpt.isPresent()) {
+                ResourceLocation byBarrel = current.mainGunBarrels().get(specOpt.get().barrels());
+                if (byBarrel != null) {
+                    ModelResourceLocation barrelMrl = ModelResourceLocation.standalone(byBarrel);
+                    if (modelAvailable.test(barrelMrl)) return barrelMrl;
+                    warnMissingAssetOnce(byBarrel, "weapon model");
+                }
+            }
         }
         ResourceLocation byCat = current.weaponCategories().get(def.category());
         if (byCat != null) {
@@ -254,6 +348,7 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
         Map<ResourceLocation, ResourceLocation> weaponModels = new HashMap<>(defaults.weaponModels());
         Map<EquipmentCategory, ResourceLocation> weaponCategories = new EnumMap<>(EquipmentCategory.class);
         weaponCategories.putAll(defaults.weaponCategories());
+        Map<Integer, ResourceLocation> mainGunBarrels = new HashMap<>(defaults.mainGunBarrels());
         Map<ResourceLocation, CharacterVisualDef> characters = new HashMap<>(defaults.characters());
         Map<ResourceLocation, AircraftVisualDef> aircraftModels = new HashMap<>(defaults.aircraftModels());
         Map<AircraftRole, AircraftVisualDef> aircraftRoles = new EnumMap<>(AircraftRole.class);
@@ -261,25 +356,33 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
         Map<ResourceLocation, AircraftVisualDef> hostileAircraftModels = new HashMap<>(defaults.hostileAircraftModels());
         Map<AircraftRole, AircraftVisualDef> hostileAircraftRoles = new EnumMap<>(AircraftRole.class);
         hostileAircraftRoles.putAll(defaults.hostileAircraftRoles());
+        Map<AbyssalHullClass, AbyssalHullVisualDef> abyssalClasses = new EnumMap<>(AbyssalHullClass.class);
+        abyssalClasses.putAll(defaults.abyssalClasses());
+        Map<ResourceLocation, AbyssalHullVisualDef> abyssalSpecs = new HashMap<>(defaults.abyssalSpecs());
 
         List<JsonObject> hullLayers = new ArrayList<>();
+        List<JsonObject> abyssalHullLayers = new ArrayList<>();
         for (JsonObject root : roots) {
             if (root == null) continue;
             JsonObject hulls = GsonHelper.getAsJsonObject(root, "hulls", null);
             if (hulls != null) hullLayers.add(hulls);
-            parseWeapons(root, weaponModels, weaponCategories);
+            JsonObject abHulls = GsonHelper.getAsJsonObject(root, "abyssalHulls", null);
+            if (abHulls != null) abyssalHullLayers.add(abHulls);
+            parseWeapons(root, weaponModels, weaponCategories, mainGunBarrels);
             parseCharacters(root, characters);
             parseAircraft(root, aircraftModels, aircraftRoles, hostileAircraftModels, hostileAircraftRoles);
         }
         for (JsonObject hulls : hullLayers) mergeHullSection(hulls, "sizes", shipSizes,
-                id -> parseEnum(ShipSize.class, id), HullVisualDef::defaultForSize);
+                id -> parseEnum(ShipSize.class, id), HullVisualDef::defaultForSize, false);
         for (JsonObject hulls : hullLayers) mergeHullSection(hulls, "types", shipTypes,
-                id -> parseEnum(ShipType.class, id), type -> shipSizes.get(type.size()));
+                id -> parseEnum(ShipType.class, id), type -> shipSizes.get(type.size()), false);
         for (JsonObject hulls : hullLayers) mergeHullSection(hulls, "ships", ships,
                 ResourceLocation::tryParse, id -> {
                     var ship = ShipDefinitions.byId(id);
                     return ship == null ? null : shipTypes.getOrDefault(ship.type(), shipSizes.get(ship.type().size()));
-                });
+                }, true);
+        for (JsonObject abHulls : abyssalHullLayers) parseAbyssalClasses(abHulls, abyssalClasses);
+        for (JsonObject abHulls : abyssalHullLayers) parseAbyssalSpecs(abHulls, abyssalClasses, abyssalSpecs);
         return new VisualCatalog(
                 Map.copyOf(ships),
                 Collections.unmodifiableMap(shipTypes),
@@ -290,7 +393,10 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
                 Map.copyOf(aircraftModels),
                 Collections.unmodifiableMap(aircraftRoles),
                 Map.copyOf(hostileAircraftModels),
-                Collections.unmodifiableMap(hostileAircraftRoles));
+                Collections.unmodifiableMap(hostileAircraftRoles),
+                Map.copyOf(mainGunBarrels),
+                Collections.unmodifiableMap(abyssalClasses),
+                Map.copyOf(abyssalSpecs));
     }
 
     @Override
@@ -299,11 +405,13 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
         this.warnedMissingAssets.clear();
         ShipgirlSkinResolver.clearCache();
         ShipgirlBodyRenderer.clearCache();
+        AbyssalShipEntityRenderer.clearCache();
     }
 
     private static <K> void mergeHullSection(JsonObject hulls, String section, Map<K, HullVisualDef> target,
                                             java.util.function.Function<String, K> keyParser,
-                                            java.util.function.Function<K, HullVisualDef> inherited) {
+                                            java.util.function.Function<K, HullVisualDef> inherited,
+                                            boolean isShipScope) {
         JsonElement entries = hulls.get(section);
         if (entries == null || !entries.isJsonObject()) return;
         for (var entry : entries.getAsJsonObject().entrySet()) {
@@ -313,20 +421,34 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
             if (base == null) base = inherited.apply(key);
             if (base == null) continue;
             try {
-                target.put(key, parseHullDef(entry.getValue().getAsJsonObject(), base));
+                target.put(key, parseHullDef(entry.getValue().getAsJsonObject(), base, isShipScope));
             } catch (RuntimeException ex) {
                 ModLog.warn(ModLog.Event.RIGGING_RENDER, "Failed to parse {} hull {}: {}", section, entry.getKey(), ex.getMessage());
             }
         }
     }
 
-    private static HullVisualDef parseHullDef(JsonObject obj, HullVisualDef base) {
+    private static HullVisualDef parseHullDef(JsonObject obj, HullVisualDef base, boolean isShipScope) {
         ResourceLocation geo = parseLoc(obj, "geo", base.geoModel());
         ResourceLocation anim = parseLoc(obj, "animation", base.animation());
+        boolean hasExplicitTex = obj.has("texture") && parsePrimitiveLoc(obj.get("texture")) != null;
         ResourceLocation tex = parseLoc(obj, "texture", base.texture());
+        Map<String, ResourceLocation> factionTextures = (isShipScope && hasExplicitTex) ? Map.of() : base.factionTextures();
+        if (obj.has("factionTextures") && obj.get("factionTextures").isJsonObject()) {
+            Map<String, ResourceLocation> merged = new HashMap<>(factionTextures);
+            for (var fe : obj.getAsJsonObject("factionTextures").entrySet()) {
+                String k = fe.getKey() == null ? "" : fe.getKey().trim().toLowerCase(Locale.ROOT);
+                ResourceLocation fTex = parsePrimitiveLoc(fe.getValue());
+                if (!k.isEmpty() && fTex != null) {
+                    merged.put(k, fTex);
+                }
+            }
+            factionTextures = Map.copyOf(merged);
+        }
         float scale = GsonHelper.getAsFloat(obj, "scale", base.scale());
         float yawOffset = GsonHelper.getAsFloat(obj, "yawOffset", base.yawOffset());
         float[] offset = parseVec3(obj, "offset", base.offsetX(), base.offsetY(), base.offsetZ());
+        float[] anchorOffset = parseVec3(obj, "anchorOffset", base.anchorOffsetX(), base.anchorOffsetY(), base.anchorOffsetZ());
         Map<Integer, String> boneMap = base.boneMap();
         if (obj.has("bones") && obj.get("bones").isJsonObject()) {
             Map<Integer, String> custom = new HashMap<>(base.boneMap());
@@ -341,11 +463,111 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
             }
             boneMap = Map.copyOf(custom);
         }
+        Map<Integer, SlotMountDef> slots = base.slots();
+        if (obj.has("slots") && obj.get("slots").isJsonObject()) {
+            Map<Integer, SlotMountDef> mergedSlots = new HashMap<>(base.slots());
+            for (var se : obj.getAsJsonObject("slots").entrySet()) {
+                try {
+                    int idx = Integer.parseInt(se.getKey());
+                    if (idx >= 0 && idx < 6 && se.getValue().isJsonObject()) {
+                        SlotMountDef prev = mergedSlots.getOrDefault(idx, SlotMountDef.DEFAULT);
+                        mergedSlots.put(idx, parseSlotMountDef(se.getValue().getAsJsonObject(), prev));
+                    }
+                } catch (NumberFormatException ignored) {
+                }
+            }
+            slots = Map.copyOf(mergedSlots);
+        }
         FirstPersonVisualDef firstPerson = obj.has("firstPerson") && obj.get("firstPerson").isJsonObject()
                 ? parseFirstPersonDef(obj.getAsJsonObject("firstPerson"), base.firstPerson())
                 : base.firstPerson();
-        return new HullVisualDef(geo, anim, tex, Math.clamp(scale, 0.25F, 2.5F), yawOffset,
-                offset[0], offset[1], offset[2], boneMap, firstPerson);
+        return new HullVisualDef(geo, anim, tex, factionTextures, Math.clamp(scale, 0.25F, 2.5F), yawOffset,
+                offset[0], offset[1], offset[2], anchorOffset[0], anchorOffset[1], anchorOffset[2],
+                boneMap, slots, firstPerson);
+    }
+
+    private static SlotMountDef parseSlotMountDef(JsonObject obj, SlotMountDef base) {
+        SlotMountMode mode = obj.has("mode") ? parseEnum(SlotMountMode.class, GsonHelper.getAsString(obj, "mode")) : null;
+        SlotMountMode resolvedMode = mode != null ? mode : base.mode();
+        float scale = GsonHelper.getAsFloat(obj, "scale", base.scale());
+        float yawOffset = GsonHelper.getAsFloat(obj, "yawOffset", base.yawOffset());
+        float fallbackTurretScale = GsonHelper.getAsFloat(obj, "fallbackTurretScale", base.fallbackTurretScale());
+        return new SlotMountDef(resolvedMode, scale, yawOffset, fallbackTurretScale);
+    }
+
+    private static void parseAbyssalClasses(JsonObject abHulls, Map<AbyssalHullClass, AbyssalHullVisualDef> target) {
+        JsonObject classesObj = GsonHelper.getAsJsonObject(abHulls, "classes", null);
+        if (classesObj == null) return;
+        for (var entry : classesObj.entrySet()) {
+            AbyssalHullClass hullClass = parseEnum(AbyssalHullClass.class, entry.getKey());
+            if (hullClass == null || !entry.getValue().isJsonObject()) continue;
+            AbyssalHullVisualDef parsed = parseAbyssalHullDef(entry.getValue().getAsJsonObject(), target.get(hullClass), false);
+            if (parsed != null) target.put(hullClass, parsed);
+        }
+    }
+
+    private static void parseAbyssalSpecs(JsonObject abHulls,
+                                          Map<AbyssalHullClass, AbyssalHullVisualDef> classes,
+                                          Map<ResourceLocation, AbyssalHullVisualDef> target) {
+        JsonObject specsObj = GsonHelper.getAsJsonObject(abHulls, "specs", null);
+        if (specsObj == null) return;
+        for (var entry : specsObj.entrySet()) {
+            ResourceLocation specId = ResourceLocation.tryParse(entry.getKey());
+            if (specId == null || !entry.getValue().isJsonObject()) continue;
+            AbyssalHullVisualDef base = target.get(specId);
+            if (base == null) {
+                AbyssalHullClass sil = AbyssalMountPoints.effectiveSilhouette(AbyssalHullClass.DECISIVE_BOSS, specId.getPath());
+                base = classes.get(sil);
+            }
+            AbyssalHullVisualDef parsed = parseAbyssalHullDef(entry.getValue().getAsJsonObject(), base, true);
+            if (parsed != null) target.put(specId, parsed);
+        }
+    }
+
+    private static @Nullable AbyssalHullVisualDef parseAbyssalHullDef(JsonObject obj,
+                                                                      @Nullable AbyssalHullVisualDef base,
+                                                                      boolean isSpecScope) {
+        ResourceLocation geo = base != null ? parseLoc(obj, "geo", base.geoModel()) : parsePrimitiveLoc(obj.get("geo"));
+        ResourceLocation tex = base != null ? parseLoc(obj, "texture", base.texture()) : parsePrimitiveLoc(obj.get("texture"));
+        if (geo == null || tex == null) return null;
+        ResourceLocation anim = base != null
+                ? parseLoc(obj, "animation", base.animation())
+                : parseLoc(obj, "animation", DEFAULT_ABYSSAL_RIGGING_ANIM);
+        boolean hasExplicitTex = obj.has("texture") && parsePrimitiveLoc(obj.get("texture")) != null;
+        Map<AbyssalTier, ResourceLocation> tierTextures = (base == null || (isSpecScope && hasExplicitTex))
+                ? Map.of() : base.tierTextures();
+        if (obj.has("tierTextures") && obj.get("tierTextures").isJsonObject()) {
+            Map<AbyssalTier, ResourceLocation> merged = new EnumMap<>(AbyssalTier.class);
+            merged.putAll(tierTextures);
+            for (var te : obj.getAsJsonObject("tierTextures").entrySet()) {
+                AbyssalTier t = parseEnum(AbyssalTier.class, te.getKey());
+                ResourceLocation tTex = parsePrimitiveLoc(te.getValue());
+                if (t != null && tTex != null) merged.put(t, tTex);
+            }
+            tierTextures = Collections.unmodifiableMap(merged);
+        }
+        float scale = Math.clamp(GsonHelper.getAsFloat(obj, "scale", base != null ? base.scale() : 1.0F), 0.25F, 2.5F);
+        float[] offset = parseVec3(obj, "offset",
+                base != null ? base.offsetX() : 0.0F,
+                base != null ? base.offsetY() : 0.0F,
+                base != null ? base.offsetZ() : 0.0F);
+        float[] anchorOffset = parseVec3(obj, "anchorOffset",
+                base != null ? base.anchorOffsetX() : 0.0F,
+                base != null ? base.anchorOffsetY() : 0.0F,
+                base != null ? base.anchorOffsetZ() : 0.0F);
+        List<String> deckBones = base != null ? base.deckParkBones() : List.of();
+        if (obj.has("deckParkBones") && obj.get("deckParkBones").isJsonArray()) {
+            List<String> parsed = new ArrayList<>();
+            for (JsonElement el : obj.getAsJsonArray("deckParkBones")) {
+                if (el.isJsonPrimitive()) {
+                    String b = el.getAsString().trim();
+                    if (!b.isEmpty()) parsed.add(b);
+                }
+            }
+            deckBones = List.copyOf(parsed);
+        }
+        return new AbyssalHullVisualDef(geo, anim, tex, tierTextures, scale,
+                offset[0], offset[1], offset[2], anchorOffset[0], anchorOffset[1], anchorOffset[2], deckBones);
     }
 
     private static FirstPersonVisualDef parseFirstPersonDef(JsonObject obj, FirstPersonVisualDef base) {
@@ -379,7 +601,8 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
 
     private static void parseWeapons(JsonObject root,
                                      Map<ResourceLocation, ResourceLocation> weaponModels,
-                                     Map<EquipmentCategory, ResourceLocation> weaponCategories) {
+                                     Map<EquipmentCategory, ResourceLocation> weaponCategories,
+                                     Map<Integer, ResourceLocation> mainGunBarrels) {
         JsonObject weapons = GsonHelper.getAsJsonObject(root, "weapons", null);
         if (weapons == null) return;
         JsonObject catObj = GsonHelper.getAsJsonObject(weapons, "categories", null);
@@ -389,6 +612,19 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
                 ResourceLocation model = parsePrimitiveLoc(entry.getValue());
                 if (cat != null && model != null) {
                     weaponCategories.put(cat, model);
+                }
+            }
+        }
+        JsonObject barrelsObj = GsonHelper.getAsJsonObject(weapons, "mainGunBarrels", null);
+        if (barrelsObj != null) {
+            for (var entry : barrelsObj.entrySet()) {
+                try {
+                    int barrels = Integer.parseInt(entry.getKey().trim());
+                    ResourceLocation model = parsePrimitiveLoc(entry.getValue());
+                    if (barrels >= 1 && barrels <= 6 && model != null) {
+                        mainGunBarrels.put(barrels, model);
+                    }
+                } catch (NumberFormatException ignored) {
                 }
             }
         }
@@ -430,7 +666,9 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
                     }
                 }
             }
-            characters.put(shipId, new CharacterVisualDef(geo, anim, tex, scale, anchor, variants));
+            float[] rigOff = parseVec3(obj, "riggingOffset", 0.0F, 0.0F, 0.0F);
+            characters.put(shipId, new CharacterVisualDef(geo, anim, tex, scale, anchor, variants,
+                    rigOff[0], rigOff[1], rigOff[2]));
         }
     }
 
@@ -581,13 +819,37 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
         }
     }
 
+    public enum SlotMountMode {
+        TURRET,
+        DECK_PARK,
+        TUBE_FLUSH
+    }
+
+    public record SlotMountDef(
+            SlotMountMode mode,
+            float scale,
+            float yawOffset,
+            float fallbackTurretScale) {
+        public static final SlotMountDef DEFAULT = new SlotMountDef(SlotMountMode.TURRET, 1.0F, 0.0F, 1.0F);
+
+        public SlotMountDef {
+            mode = mode == null ? SlotMountMode.TURRET : mode;
+            scale = Float.isFinite(scale) ? Math.clamp(scale, 0.15F, 2.5F) : 1.0F;
+            yawOffset = Float.isFinite(yawOffset) ? yawOffset : 0.0F;
+            fallbackTurretScale = Float.isFinite(fallbackTurretScale) ? Math.clamp(fallbackTurretScale, 0.15F, 2.5F) : 1.0F;
+        }
+    }
+
     public record CharacterVisualDef(
             ResourceLocation geoModel,
             @Nullable ResourceLocation animation,
             ResourceLocation texture,
             float scale,
             String riggingAnchorBone,
-            Map<String, ResourceLocation> variants) {
+            Map<String, ResourceLocation> variants,
+            float riggingOffsetX,
+            float riggingOffsetY,
+            float riggingOffsetZ) {
         public CharacterVisualDef {
             variants = variants == null || variants.isEmpty() ? Map.of() : Map.copyOf(variants);
         }
@@ -597,7 +859,16 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
                                   ResourceLocation texture,
                                   float scale,
                                   String riggingAnchorBone) {
-            this(geoModel, animation, texture, scale, riggingAnchorBone, Map.of());
+            this(geoModel, animation, texture, scale, riggingAnchorBone, Map.of(), 0.0F, 0.0F, 0.0F);
+        }
+
+        public CharacterVisualDef(ResourceLocation geoModel,
+                                  @Nullable ResourceLocation animation,
+                                  ResourceLocation texture,
+                                  float scale,
+                                  String riggingAnchorBone,
+                                  Map<String, ResourceLocation> variants) {
+            this(geoModel, animation, texture, scale, riggingAnchorBone, variants, 0.0F, 0.0F, 0.0F);
         }
     }
 
@@ -605,13 +876,52 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
             ResourceLocation geoModel,
             ResourceLocation animation,
             ResourceLocation texture,
+            Map<String, ResourceLocation> factionTextures,
             float scale,
             float yawOffset,
             float offsetX,
             float offsetY,
             float offsetZ,
+            float anchorOffsetX,
+            float anchorOffsetY,
+            float anchorOffsetZ,
             Map<Integer, String> boneMap,
+            Map<Integer, SlotMountDef> slots,
             FirstPersonVisualDef firstPerson) {
+
+        public HullVisualDef {
+            factionTextures = factionTextures == null || factionTextures.isEmpty() ? Map.of() : Map.copyOf(factionTextures);
+            slots = slots == null || slots.isEmpty() ? Map.of() : Map.copyOf(slots);
+        }
+
+        public HullVisualDef(ResourceLocation geoModel,
+                             ResourceLocation animation,
+                             ResourceLocation texture,
+                             float scale,
+                             float yawOffset,
+                             float offsetX,
+                             float offsetY,
+                             float offsetZ,
+                             Map<Integer, String> boneMap,
+                             FirstPersonVisualDef firstPerson) {
+            this(geoModel, animation, texture, Map.of(), scale, yawOffset,
+                    offsetX, offsetY, offsetZ, 0.0F, 0.0F, 0.0F, boneMap, Map.of(), firstPerson);
+        }
+
+        public SlotMountDef slotDef(int slotIndex) {
+            return slots.getOrDefault(slotIndex, SlotMountDef.DEFAULT);
+        }
+
+        public ResourceLocation resolveTexture(@Nullable ShipNationality nationality,
+                                               Predicate<ResourceLocation> textureAvailable) {
+            if (nationality != null && !factionTextures.isEmpty()) {
+                ResourceLocation factionTex = factionTextures.get(nationality.path());
+                if (factionTex != null && textureAvailable.test(factionTex)) {
+                    return factionTex;
+                }
+            }
+            return texture;
+        }
 
         public Map<String, Integer> reverseBoneMap() {
             if (boneMap == DEFAULT_BONE_MAP) {
@@ -627,10 +937,41 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
         }
 
         public static HullVisualDef defaultForSize(ShipSize size) {
-            return new HullVisualDef(DEFAULT_GEO, DEFAULT_ANIM, DEFAULT_TEX,
+            return new HullVisualDef(DEFAULT_GEO, DEFAULT_ANIM, DEFAULT_TEX, Map.of(),
                     RiggingMountLayout.defaultScale(size), 0.0F,
                     DEFAULT_BACK_OFFSET_X, DEFAULT_BACK_OFFSET_Y, DEFAULT_BACK_OFFSET_Z,
-                    DEFAULT_BONE_MAP, FirstPersonVisualDef.defaultForSize(size));
+                    0.0F, 0.0F, 0.0F,
+                    DEFAULT_BONE_MAP, Map.of(), FirstPersonVisualDef.defaultForSize(size));
+        }
+    }
+
+    public record AbyssalHullVisualDef(
+            ResourceLocation geoModel,
+            ResourceLocation animation,
+            ResourceLocation texture,
+            Map<AbyssalTier, ResourceLocation> tierTextures,
+            float scale,
+            float offsetX,
+            float offsetY,
+            float offsetZ,
+            float anchorOffsetX,
+            float anchorOffsetY,
+            float anchorOffsetZ,
+            List<String> deckParkBones) {
+
+        public AbyssalHullVisualDef {
+            tierTextures = tierTextures == null || tierTextures.isEmpty() ? Map.of() : Map.copyOf(tierTextures);
+            deckParkBones = deckParkBones == null || deckParkBones.isEmpty() ? List.of() : List.copyOf(deckParkBones);
+        }
+
+        public ResourceLocation resolveTexture(@Nullable AbyssalTier tier, Predicate<ResourceLocation> textureAvailable) {
+            if (tier != null && !tierTextures.isEmpty()) {
+                ResourceLocation byTier = tierTextures.get(tier);
+                if (byTier != null && textureAvailable.test(byTier)) {
+                    return byTier;
+                }
+            }
+            return texture;
         }
     }
 
@@ -692,7 +1033,26 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
             Map<ResourceLocation, AircraftVisualDef> aircraftModels,
             Map<AircraftRole, AircraftVisualDef> aircraftRoles,
             Map<ResourceLocation, AircraftVisualDef> hostileAircraftModels,
-            Map<AircraftRole, AircraftVisualDef> hostileAircraftRoles) {
+            Map<AircraftRole, AircraftVisualDef> hostileAircraftRoles,
+            Map<Integer, ResourceLocation> mainGunBarrels,
+            Map<AbyssalHullClass, AbyssalHullVisualDef> abyssalClasses,
+            Map<ResourceLocation, AbyssalHullVisualDef> abyssalSpecs) {
+
+        public VisualCatalog(
+                Map<ResourceLocation, HullVisualDef> ships,
+                Map<ShipType, HullVisualDef> shipTypes,
+                Map<ShipSize, HullVisualDef> shipSizes,
+                Map<ResourceLocation, ResourceLocation> weaponModels,
+                Map<EquipmentCategory, ResourceLocation> weaponCategories,
+                Map<ResourceLocation, CharacterVisualDef> characters,
+                Map<ResourceLocation, AircraftVisualDef> aircraftModels,
+                Map<AircraftRole, AircraftVisualDef> aircraftRoles,
+                Map<ResourceLocation, AircraftVisualDef> hostileAircraftModels,
+                Map<AircraftRole, AircraftVisualDef> hostileAircraftRoles) {
+            this(ships, shipTypes, shipSizes, weaponModels, weaponCategories, characters,
+                    aircraftModels, aircraftRoles, hostileAircraftModels, hostileAircraftRoles,
+                    Map.of(), Map.of(), Map.of());
+        }
 
         public static VisualCatalog builtinDefaults() {
             Map<ShipSize, HullVisualDef> sizes = new EnumMap<>(ShipSize.class);
@@ -707,16 +1067,25 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
             }
 
             Map<ResourceLocation, ResourceLocation> models = Map.of(
-                    ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "italian_triple_381mm"), WEAPON_ITALIAN_381);
+                    ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "italian_triple_381mm"), WEAPON_ITALIAN_381,
+                    ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "experimental_coilgun"), WEAPON_COILGUN,
+                    ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "us_triple_mk6_16in"), WEAPON_US_MK6,
+                    ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "mk10_launcher"), WEAPON_MK10_SAM,
+                    ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "mk13_launcher"), WEAPON_MK10_SAM,
+                    ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "japanese_sextuple_610mm"), WEAPON_IJN_610,
+                    ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "type93_mod3_oxygen"), WEAPON_IJN_610,
+                    ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "hedgehog_projector"), WEAPON_HEDGEHOG);
             return new VisualCatalog(Map.of(), Map.of(), Collections.unmodifiableMap(sizes),
                     models, BUILTIN_WEAPON_CATEGORIES, Map.of(),
                     Map.of(), Collections.unmodifiableMap(friendlyRoles),
-                    Map.of(), Collections.unmodifiableMap(enemyRoles));
+                    Map.of(), Collections.unmodifiableMap(enemyRoles),
+                    BUILTIN_MAIN_GUN_BARRELS, Map.of(), Map.of());
         }
 
         public Set<ResourceLocation> allWeaponModelIds() {
             Set<ResourceLocation> all = new LinkedHashSet<>(BUILTIN_WEAPON_MODELS);
             all.addAll(weaponModels.values());
+            all.addAll(mainGunBarrels.values());
             all.addAll(weaponCategories.values());
             return all;
         }

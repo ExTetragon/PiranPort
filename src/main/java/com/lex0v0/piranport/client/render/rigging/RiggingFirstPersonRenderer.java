@@ -135,11 +135,12 @@ public final class RiggingFirstPersonRenderer {
                     player, state, animState, visual, options,
                     fp.offsetX(), fp.offsetY(), fp.offsetZ(), fp.scale());
             if (rendered) {
+                var activeHullTex = RiggingGeoRenderer.resolveLiveHullTexture(visual, state.shipId());
                 if (alpha < 0.99F) {
-                    bufferSource.endBatch(RenderType.entityTranslucent(visual.texture()));
+                    bufferSource.endBatch(RenderType.entityTranslucent(activeHullTex));
                     bufferSource.endBatch(RenderType.entityTranslucent(InventoryMenu.BLOCK_ATLAS));
                 } else {
-                    bufferSource.endBatch(RenderType.entityCutoutNoCull(visual.texture()));
+                    bufferSource.endBatch(RenderType.entityCutoutNoCull(activeHullTex));
                     bufferSource.endBatch(RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS));
                 }
                 bufferSource.endBatch(RenderType.entityTranslucent(
@@ -150,14 +151,14 @@ public final class RiggingFirstPersonRenderer {
         }
     }
 
-    // GeckoLib 烘焙后左舷是 -X；施加世界镜像与两个 Y 旋转后得到探针方向。
+    // GeckoLib 烘焙后左舷是 -X；双重 scale(-1,-1,1) 抵消后保持右手系，按 bodyYaw - visualYaw 得出真实左舷与舰首探针方向。
     static Vec3 leftProbeDirection(float bodyYaw, float visualYaw) {
-        float yaw = (bodyYaw + visualYaw) * Mth.DEG_TO_RAD;
-        return new Vec3(-Mth.cos(yaw), 0, -Mth.sin(yaw));
+        float yaw = (bodyYaw - visualYaw) * Mth.DEG_TO_RAD;
+        return new Vec3(Mth.cos(yaw), 0, Mth.sin(yaw));
     }
 
     static Vec3 forwardProbeDirection(float bodyYaw, float visualYaw) {
-        float yaw = (bodyYaw + visualYaw) * Mth.DEG_TO_RAD;
+        float yaw = (bodyYaw - visualYaw) * Mth.DEG_TO_RAD;
         return new Vec3(-Mth.sin(yaw), 0, Mth.cos(yaw));
     }
 

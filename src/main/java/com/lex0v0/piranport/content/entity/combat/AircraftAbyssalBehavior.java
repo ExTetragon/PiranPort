@@ -1,6 +1,9 @@
 package com.lex0v0.piranport.content.entity.combat;
 
 import com.lex0v0.piranport.domain.abyssal.AbyssalAirWingProfile;
+import com.lex0v0.piranport.domain.abyssal.AbyssalMountPoints;
+import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpec;
+import com.lex0v0.piranport.domain.combat.DeckLandingPose;
 import com.lex0v0.piranport.domain.abyssal.AbyssalFriendlyFireDecision;
 import com.lex0v0.piranport.domain.abyssal.AbyssalFriendlyFireMode;
 import com.lex0v0.piranport.domain.abyssal.AbyssalFriendlyFireSpec;
@@ -70,17 +73,41 @@ final class AircraftAbyssalBehavior {
             plane.terminateOnce(NavalAircraftEntity.TerminationCause.OWNER_INVALID);
             return;
         }
+        plane.updateOwnerVelocity(carrier.position());
         plane.abyssalPatrolRemainingTicks--;
         if (plane.abyssalPatrolRemainingTicks <= 0) {
             plane.commandRtb();
         }
         if (plane.isReturningToBase()) {
-            Vec3 home = carrier.position().add(0.0, 2.2, 0.0);
-            if (plane.position().distanceTo(home) <= 4.5) {
+            DeckLandingPose landing;
+            if (carrier instanceof com.lex0v0.piranport.content.entity.abyssal.AbstractAbyssalShipEntity carrierShip) {
+                AbyssalShipSpec spec = carrierShip.activeSpec();
+                int deckSlot = plane.sourceSlot >= 0 ? plane.sourceSlot : 0;
+                landing = AbyssalMountPoints.resolveAircraftLanding(
+                        carrier.position(), carrier.yBodyRot,
+                        spec.visual().renderScale(), spec.hullClass(), spec.id(), deckSlot);
+            } else {
+                landing = DeckLandingPose.fromDeckPoint(
+                        carrier.position().add(0.0, 2.2, 0.0), carrier.yBodyRot,
+                        DeckLandingPose.DEFAULT_TOUCHDOWN_BACK_OFFSET,
+                        DeckLandingPose.DEFAULT_APPROACH_DISTANCE,
+                        DeckLandingPose.DEFAULT_ABYSSAL_GLIDE_PITCH_DEG);
+            }
+            Vec3 prevPos = plane.position();
+            double carrierSpeed = plane.smoothedOwnerVel.length();
+            if (landing.hasReachedTouchdown(prevPos, prevPos, carrierSpeed)) {
                 plane.terminateOnce(NavalAircraftEntity.TerminationCause.RTB_LANDED);
                 return;
             }
-            plane.steerAndMove(sl, carrier.position(), home, 1.45F, 128.0, true);
+            boolean onFinal = landing.isOnFinalApproach(prevPos);
+            float rtbSpeed = (onFinal && carrierSpeed <= DeckLandingPose.HIGH_SPEED_CARRIER_THRESHOLD)
+                    ? Math.max(1.15F, plane.abyssalSpeed)
+                    : 1.45F;
+            Vec3 dest = landing.resolveSteerTarget(prevPos, plane.smoothedOwnerVel, rtbSpeed, 24.0);
+            plane.steerAndMove(sl, carrier.position(), dest, rtbSpeed, 128.0, true);
+            if (landing.hasReachedTouchdown(prevPos, plane.position(), carrierSpeed)) {
+                plane.terminateOnce(NavalAircraftEntity.TerminationCause.RTB_LANDED);
+            }
             return;
         }
 

@@ -41,6 +41,22 @@ public final class RiggingAnimationManager {
         }
     }
 
+    // 舰载机离舰放飞时触发对应甲板槽位的弹射滑跑相位过渡（零额外网络包）。
+    public static void triggerDeckTakeoff(int entityId, int weaponSlot) {
+        RiggingAnimationState anim = STATES.get(entityId);
+        if (anim != null) {
+            anim.triggerDeckTakeoff(weaponSlot);
+        }
+    }
+
+    // 舰载机返航接地时触发对应甲板槽位的阻拦着舰相位过渡（零额外网络包）。
+    public static void triggerDeckLanding(int entityId, int weaponSlot) {
+        RiggingAnimationState anim = STATES.get(entityId);
+        if (anim != null) {
+            anim.triggerDeckLanding(weaponSlot);
+        }
+    }
+
     public static void remove(int entityId) {
         STATES.remove(entityId);
     }

@@ -2,9 +2,12 @@ package com.lex0v0.piranport.content.entity.abyssal;
 
 import com.lex0v0.piranport.content.entity.combat.NavalAircraftEntity;
 import com.lex0v0.piranport.domain.abyssal.AbyssalAirWingProfile;
+import com.lex0v0.piranport.domain.abyssal.AbyssalMountPoints;
+import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpec;
 import com.lex0v0.piranport.domain.abyssal.AbyssalSquadState;
 import com.lex0v0.piranport.domain.abyssal.AbyssalWeaponLoadout;
 import com.lex0v0.piranport.domain.combat.AircraftRole;
+import com.lex0v0.piranport.domain.combat.DeckTakeoffPose;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -14,8 +17,10 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 // 深海航母系与区域 Boss 帕奇娜共享舰载机联队放飞、存活追踪、冷却缩放与回收控制器（确保 NavalAircraftEntity 宿主校验一致）。
@@ -144,11 +149,21 @@ public final class AbyssalAirWingController {
                                      double cooldownMultiplier) {
         if (target == null || activeMissionAircraftUuids.size() >= maxWaves) return false;
         List<AircraftRole> cycle = airWing.sortieCycle();
+        int waveSideIndex = sortieCycleIndex;
         AircraftRole role = cycle.get(Math.floorMod(sortieCycleIndex, cycle.size()));
         sortieCycleIndex = (sortieCycleIndex + 1) % cycle.size();
         AbyssalAirWingProfile profile = airWing.profileFor(role);
 
-        NavalAircraftEntity plane = NavalAircraftEntity.createAbyssalMissionAircraft(sl, owner, profile, target);
+        AbyssalShipSpec spec = owner.activeSpec();
+        Vec3 toTarget = target.position().subtract(owner.position()).multiply(1.0, 0.0, 1.0);
+        float initYaw = toTarget.lengthSqr() > 1.0E-4
+                ? (float) (Mth.atan2(-toTarget.x, toTarget.z) * Mth.RAD_TO_DEG)
+                : owner.yBodyRot;
+        DeckTakeoffPose takeoff = AbyssalMountPoints.resolveAircraftTakeoff(
+                owner.position(), owner.yBodyRot, initYaw,
+                spec.visual().renderScale(), spec.hullClass(), spec.id(), waveSideIndex);
+        NavalAircraftEntity plane = NavalAircraftEntity.createAbyssalMissionAircraft(
+                sl, owner, profile, target, takeoff, waveSideIndex);
         if (sl.addFreshEntity(plane)) {
             activeMissionAircraftUuids.add(plane.getUUID());
             if (role.isAttackWave()) {
@@ -162,8 +177,9 @@ public final class AbyssalAirWingController {
                 int baseCd = activeMissionAircraftUuids.size() < maxWaves ? stagger : airWing.launchCooldownTicks();
                 waveCooldownTicks = scaleCooldown(baseCd, cooldownMultiplier);
             }
-            sl.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, owner.getX(), owner.getY() + 2.25, owner.getZ(),
-                    9, 0.52, 0.2, 0.52, 0.02);
+            Vec3 smokePos = takeoff.deckStartPos();
+            sl.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, smokePos.x, smokePos.y, smokePos.z,
+                    9, 0.42, 0.16, 0.42, 0.02);
             sl.playSound(null, owner.getX(), owner.getY(), owner.getZ(),
                     com.lex0v0.piranport.registry.ModSounds.AIRCRAFT_LAUNCH.get(),
                     SoundSource.HOSTILE, 1.0F, 0.96F);

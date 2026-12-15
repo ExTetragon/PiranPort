@@ -38,8 +38,10 @@ public final class NavalAircraftRenderer extends EntityRenderer<NavalAircraftEnt
         RiggingAssetRegistry.AircraftVisualDef visual =
                 RiggingAssetRegistry.INSTANCE.resolveAircraft(entity.equipmentId(), role, hostile);
 
-        VertexConsumer vc = buffer.getBuffer(RenderType.entitySolid(RenderPrimitives.WHITE_TEX));
-        drawSinglePlane(poseStack, vc, packedLight, visual);
+        ResourceLocation tex = AircraftMeshSupport.resolveLiveTexture(role, hostile);
+        boolean textured = !RenderPrimitives.WHITE_TEX.equals(tex);
+        VertexConsumer vc = buffer.getBuffer(RenderType.entityCutoutNoCull(tex));
+        AircraftMeshSupport.drawSinglePlane(poseStack.last(), vc, visual, role, hostile, 1.0F, packedLight, textured, true);
 
         float ox = Math.abs(visual.wingmanOffsetX());
         float oy = visual.wingmanOffsetY();
@@ -49,14 +51,14 @@ public final class NavalAircraftRenderer extends EntityRenderer<NavalAircraftEnt
             poseStack.pushPose();
             poseStack.translate(-ox, oy, oz);
             poseStack.scale(ws, ws, ws);
-            drawSinglePlane(poseStack, vc, packedLight, visual);
+            AircraftMeshSupport.drawSinglePlane(poseStack.last(), vc, visual, role, hostile, 1.0F, packedLight, textured, true);
             poseStack.popPose();
         }
         if (wingmen >= 3) {
             poseStack.pushPose();
             poseStack.translate(ox, oy, oz);
             poseStack.scale(ws, ws, ws);
-            drawSinglePlane(poseStack, vc, packedLight, visual);
+            AircraftMeshSupport.drawSinglePlane(poseStack.last(), vc, visual, role, hostile, 1.0F, packedLight, textured, true);
             poseStack.popPose();
         }
 
@@ -64,28 +66,8 @@ public final class NavalAircraftRenderer extends EntityRenderer<NavalAircraftEnt
         super.render(entity, entityYaw, partialTick, poseStack, buffer, packedLight);
     }
 
-    private static void drawSinglePlane(PoseStack poseStack, VertexConsumer vc, int light,
-                                        RiggingAssetRegistry.AircraftVisualDef visual) {
-        PoseStack.Pose pose = poseStack.last();
-        float span = visual.wingSpan();
-        float length = visual.bodyLength();
-        int bodyColor = visual.bodyColor();
-        int wingColor = visual.wingColor();
-        int accentColor = visual.accentColor();
-        // 机身
-        RenderPrimitives.drawBox(pose, vc, -0.11F, -0.09F, -length, 0.11F, 0.10F, length, bodyColor, light);
-        // 机翼
-        RenderPrimitives.drawBox(pose, vc, -span, -0.03F, -0.18F, span, 0.04F, 0.24F, wingColor, light);
-        // 水平尾翼
-        RenderPrimitives.drawBox(pose, vc, -0.34F, 0.00F, -length, 0.34F, 0.05F, -length + 0.18F, wingColor, light);
-        // 垂直尾翼
-        RenderPrimitives.drawBox(pose, vc, -0.03F, 0.05F, -length, 0.03F, 0.28F, -length + 0.20F, accentColor, light);
-        // 座舱/机首点缀
-        RenderPrimitives.drawBox(pose, vc, -0.08F, 0.09F, 0.05F, 0.08F, 0.17F, 0.34F, accentColor, light);
-    }
-
     @Override
     public ResourceLocation getTextureLocation(NavalAircraftEntity entity) {
-        return RenderPrimitives.WHITE_TEX;
+        return AircraftMeshSupport.resolveLiveTexture(entity.role(), entity.isHostile());
     }
 }

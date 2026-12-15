@@ -2,6 +2,7 @@ package com.lex0v0.piranport.client.render.rigging;
 
 import com.lex0v0.piranport.client.ClientConfig;
 import com.lex0v0.piranport.client.ClientRiggingCache;
+import com.lex0v0.piranport.client.render.geo.AnchorPoseCapture;
 import com.lex0v0.piranport.client.render.geo.GeoCacheGuard;
 import com.lex0v0.piranport.client.render.geo.SimpleGeoAnimatable;
 import com.lex0v0.piranport.client.render.geo.SimpleGeoModel;
@@ -46,11 +47,7 @@ public final class ShipgirlBodyRenderer {
 
     private static final Map<AbstractClientPlayer, ShipgirlAnimatable> ANIMATABLES = new WeakHashMap<>();
     private static final GeoCacheGuard CACHE_GUARD = new GeoCacheGuard();
-
-    private static @Nullable String activeAnchorBone;
-    private static @Nullable String fallbackAnchorBone;
-    private static @Nullable Matrix4f capturedAnchorPose;
-    private static @Nullable Matrix3f capturedAnchorNormal;
+    private static final AnchorPoseCapture ANCHOR_CAPTURE = new AnchorPoseCapture();
     private static int nativeRenderedEntityId = Integer.MIN_VALUE;
 
     private static final GeoObjectRenderer<ShipgirlAnimatable> GEO_RENDERER =
@@ -74,21 +71,7 @@ public final class ShipgirlBodyRenderer {
                                               int packedLight, int packedOverlay, int colour) {
                     super.renderRecursively(poseStack, animatable, bone, renderType, bufferSource, buffer,
                             isReRender, partialTick, packedLight, packedOverlay, colour);
-                    if (!isReRender && capturedAnchorPose == null) {
-                        String name = bone.getName();
-                        if (name.equals(activeAnchorBone)
-                                || (activeAnchorBone != null && !activeAnchorBone.equals(fallbackAnchorBone) && name.equals(fallbackAnchorBone))) {
-                            // 将骨骼变换（含局部轴与 pivot）采样出来，供本体绘毕后在同一模型空间挂载背部舰装。
-                            poseStack.pushPose();
-                            try {
-                                software.bernie.geckolib.util.RenderUtil.translateMatrixToBone(poseStack, bone);
-                                capturedAnchorPose = new Matrix4f(poseStack.last().pose());
-                                capturedAnchorNormal = new Matrix3f(poseStack.last().normal());
-                            } finally {
-                                poseStack.popPose();
-                            }
-                        }
-                    }
+                    ANCHOR_CAPTURE.captureIfMatched(poseStack, bone, isReRender);
                 }
             };
 
@@ -180,10 +163,7 @@ public final class ShipgirlBodyRenderer {
                 poseStack.scale(charDef.scale(), charDef.scale(), charDef.scale());
             }
 
-            activeAnchorBone = charDef.riggingAnchorBone();
-            fallbackAnchorBone = LEGACY_ANCHOR_BONE;
-            capturedAnchorPose = null;
-            capturedAnchorNormal = null;
+            ANCHOR_CAPTURE.begin(charDef.riggingAnchorBone(), LEGACY_ANCHOR_BONE);
 
             RenderType renderType = alpha < 0.99F
                     ? RenderType.entityTranslucent(charDef.texture())
@@ -191,12 +171,9 @@ public final class ShipgirlBodyRenderer {
             GEO_RENDERER.render(poseStack, animatable, bufferSource, renderType,
                     bufferSource.getBuffer(renderType), packedLight, partialTick);
 
-            renderAttachedRigging(poseStack, bufferSource, packedLight, partialTick, player, state, alpha);
+            renderAttachedRigging(poseStack, bufferSource, packedLight, partialTick, player, state, charDef, alpha);
         } finally {
-            activeAnchorBone = null;
-            fallbackAnchorBone = null;
-            capturedAnchorPose = null;
-            capturedAnchorNormal = null;
+            ANCHOR_CAPTURE.reset();
             nativeRenderedEntityId = Integer.MIN_VALUE;
             poseStack.popPose();
         }
@@ -208,6 +185,7 @@ public final class ShipgirlBodyRenderer {
                                               float partialTick,
                                               AbstractClientPlayer player,
                                               RiggingRenderState state,
+                                              RiggingAssetRegistry.CharacterVisualDef charDef,
                                               float alpha) {
         Minecraft mc = Minecraft.getInstance();
         boolean isSelf = mc.player == player;
@@ -229,22 +207,28 @@ public final class ShipgirlBodyRenderer {
 
         poseStack.pushPose();
         try {
-            if (capturedAnchorPose != null && capturedAnchorNormal != null) {
-                poseStack.last().pose().set(capturedAnchorPose);
-                poseStack.last().normal().set(capturedAnchorNormal);
-                // BackpackLocator 处于 +Y 向上坐标系；先反转为 PlayerModel +Y 向下，交由 RiggingBodyRenderer 统一翻转回来。
-                poseStack.scale(1.0F, -1.0F, 1.0F);
+            if (ANCHOR_CAPTURE.hasCaptured()) {
+                poseStack.last().pose().set(ANCHOR_CAPTURE.pose());
+                poseStack.last().normal().set(ANCHOR_CAPTURE.normal());
+                // BackpackLocator 处于 GeckoLib 坐标系；先以 det=+1 转入 PlayerModel 空间，交由 RiggingBodyRenderer 统一旋回。
+                poseStack.scale(-1.0F, -1.0F, 1.0F);
                 RiggingBodyRenderer.INSTANCE.renderAnchored(
                         poseStack, bufferSource, packedLight, partialTick,
                         player, state, animState, hullVisual, options,
-                        hullVisual.offsetX(), 0.0F, 0.06F, hullVisual.scale());
+                        hullVisual.offsetX() + hullVisual.anchorOffsetX() + charDef.riggingOffsetX(),
+                        hullVisual.anchorOffsetY() + charDef.riggingOffsetY(),
+                        0.06F + hullVisual.anchorOffsetZ() + charDef.riggingOffsetZ(),
+                        hullVisual.scale());
             } else {
                 poseStack.translate(0.0F, FALLBACK_TORSO_HEIGHT, 0.0F);
-                poseStack.scale(1.0F, -1.0F, 1.0F);
+                poseStack.scale(-1.0F, -1.0F, 1.0F);
                 RiggingBodyRenderer.INSTANCE.renderAnchored(
                         poseStack, bufferSource, packedLight, partialTick,
                         player, state, animState, hullVisual, options,
-                        hullVisual.offsetX(), hullVisual.offsetY(), hullVisual.offsetZ(), hullVisual.scale());
+                        hullVisual.offsetX() + charDef.riggingOffsetX(),
+                        hullVisual.offsetY() + charDef.riggingOffsetY(),
+                        hullVisual.offsetZ() + charDef.riggingOffsetZ(),
+                        hullVisual.scale());
             }
         } finally {
             poseStack.popPose();

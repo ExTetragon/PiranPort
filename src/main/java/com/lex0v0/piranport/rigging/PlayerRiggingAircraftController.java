@@ -138,8 +138,10 @@ public final class PlayerRiggingAircraftController {
         boolean unfit = fitReport.isWeaponUnfit(slot);
         float dispMult = fitReport.weaponDispersionMultiplier(slot);
         ServerLevel level = player.serverLevel();
+        var takeoffPose = MuzzleResolver.resolveAircraftTakeoff(
+                player, RiggingCoreRules.definition(core).orElse(null), slot, 1.0F);
         NavalAircraftEntity plane = NavalAircraftEntity.createPlayerAircraft(
-                level, player, slot, spec, mode, loadedAmmo, planeFuel, unfit, dispMult, lockedTarget, reconStation);
+                level, player, slot, spec, mode, loadedAmmo, planeFuel, unfit, dispMult, lockedTarget, reconStation, takeoffPose);
         if (!level.addFreshEntity(plane)) {
             // 实体生成失败时退回已预扣弹药。
             if (!creative && loadedAmmo > 0 && spec.ammoType() != null) {
@@ -154,6 +156,7 @@ public final class PlayerRiggingAircraftController {
         data.putActiveSortie(record, plane.getUUID(), plane.flightState());
         player.setData(ModAttachments.PLAYER_RIGGING, data);
         PlayerRiggingNetworking.syncSelfImmediate(player);
+        PlayerRiggingNetworking.syncAppearanceToTracking(player);
         level.playSound(null, player.getX(), player.getY(), player.getZ(),
                 com.lex0v0.piranport.registry.ModSounds.AIRCRAFT_LAUNCH.get(), SoundSource.PLAYERS, 0.85F, 1.0F);
         ModLog.debug(ModLog.Event.RIGGING_COMBAT, "player", player.getUUID(),
@@ -394,6 +397,7 @@ public final class PlayerRiggingAircraftController {
         data.invalidateSnapshot();
         player.setData(ModAttachments.PLAYER_RIGGING, data);
         PlayerRiggingNetworking.syncSelfImmediate(player);
+        PlayerRiggingNetworking.syncAppearanceToTracking(player);
     }
 
     private static void syncPlaneStackFuel(ItemStack planeStack, int targetFuelMb) {

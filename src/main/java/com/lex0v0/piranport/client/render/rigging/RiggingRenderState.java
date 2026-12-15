@@ -23,14 +23,34 @@ public record RiggingRenderState(
         List<Optional<ResourceLocation>> weaponModels,
         boolean fireControlActive,
         CruiseGear cruiseGear,
-        boolean guiPreview) {
+        boolean guiPreview,
+        boolean hasRadar,
+        byte airborneAircraftSlotMask) {
 
     public static final RiggingRenderState HIDDEN = new RiggingRenderState(
-            false, null, null, null, List.of(), false, CruiseGear.IDLE, false);
+            false, null, null, null, List.of(), false, CruiseGear.IDLE, false, false, (byte) 0);
+
+    public RiggingRenderState(
+            boolean visible,
+            @Nullable ResourceLocation shipId,
+            @Nullable ShipType shipType,
+            @Nullable ShipSize shipSize,
+            List<Optional<ResourceLocation>> weaponModels,
+            boolean fireControlActive,
+            CruiseGear cruiseGear,
+            boolean guiPreview) {
+        this(visible, shipId, shipType, shipSize, weaponModels, fireControlActive, cruiseGear, guiPreview, false, (byte) 0);
+    }
 
     public RiggingRenderState {
         weaponModels = weaponModels == null ? List.of() : List.copyOf(weaponModels);
         cruiseGear = cruiseGear == null ? CruiseGear.IDLE : cruiseGear;
+        airborneAircraftSlotMask = (byte) (airborneAircraftSlotMask & 0x3F);
+    }
+
+    public boolean isAircraftSlotAirborne(int slot) {
+        return slot >= 0 && slot < PlayerRiggingSummary.MAX_VISIBLE_WEAPONS
+                && ((airborneAircraftSlotMask & (1 << slot)) != 0);
     }
 
     public static RiggingRenderState fromAppearance(@Nullable PlayerRiggingSummary.AppearanceSnapshot snapshot) {
@@ -43,7 +63,8 @@ public record RiggingRenderState(
             return HIDDEN;
         }
         return new RiggingRenderState(true, def.id(), def.type(), def.size(),
-                snapshot.weaponModels(), snapshot.fireControlActive(), snapshot.cruiseGear(), false);
+                snapshot.weaponModels(), snapshot.fireControlActive(), snapshot.cruiseGear(), false,
+                snapshot.hasRadar(), snapshot.airborneAircraftSlotMask());
     }
 
     // 舰装界面预览：只要核心有效（含未变身态），即按当前槽位镜像实时组装舰装预览。
@@ -58,7 +79,8 @@ public record RiggingRenderState(
             return HIDDEN;
         }
         return new RiggingRenderState(true, def.id(), def.type(), def.size(),
-                slotModels, summary.fireControlActive(), CruiseGear.IDLE, true);
+                slotModels, summary.fireControlActive(), CruiseGear.IDLE, true,
+                summary.equipmentOccupied() > 0, (byte) 0);
     }
 
     // 船坞候选舰预览：按舰种填充代表性展示挂件，帮助玩家直观辨识不同船型与舰种轮廓。
@@ -110,7 +132,7 @@ public record RiggingRenderState(
             }
         }
         return new RiggingRenderState(true, ship.id(), ship.type(), ship.size(),
-                previewWeapons, false, CruiseGear.IDLE, true);
+                previewWeapons, false, CruiseGear.IDLE, true, true, (byte) 0);
     }
 
     private static ResourceLocation id(String path) {

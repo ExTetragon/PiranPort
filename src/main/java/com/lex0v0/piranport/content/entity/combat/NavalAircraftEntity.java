@@ -7,6 +7,7 @@ import com.lex0v0.piranport.domain.abyssal.AbyssalFriendlyFireSpec;
 import com.lex0v0.piranport.rigging.PlayerRiggingAircraftController;
 import com.lex0v0.piranport.rigging.PlayerRiggingData;
 import com.lex0v0.piranport.rigging.PlayerRiggingRules;
+import com.lex0v0.piranport.domain.combat.DeckTakeoffPose;
 import com.lex0v0.piranport.domain.combat.AircraftBallisticsMath;
 import com.lex0v0.piranport.domain.combat.AircraftCombatCatalog;
 import com.lex0v0.piranport.domain.combat.AircraftCombatSpec;
@@ -87,6 +88,10 @@ public final class NavalAircraftEntity extends Entity implements AbyssalProjecti
             SynchedEntityData.defineId(NavalAircraftEntity.class, EntityDataSerializers.FLOAT);
     static final EntityDataAccessor<String> DATA_EQUIPMENT_ID =
             SynchedEntityData.defineId(NavalAircraftEntity.class, EntityDataSerializers.STRING);
+    static final EntityDataAccessor<Integer> DATA_OWNER_ENTITY_ID =
+            SynchedEntityData.defineId(NavalAircraftEntity.class, EntityDataSerializers.INT);
+    static final EntityDataAccessor<Byte> DATA_DECK_SLOT =
+            SynchedEntityData.defineId(NavalAircraftEntity.class, EntityDataSerializers.BYTE);
 
     @Nullable UUID ownerUuid;
     int sourceSlot = -1;
@@ -177,6 +182,16 @@ public final class NavalAircraftEntity extends Entity implements AbyssalProjecti
             AircraftTacticalMode tacticalMode, int loadedAmmo, int initialFuelMb,
             boolean unfitPenalty, float dispersionMultiplier,
             @Nullable Entity initialTarget, @Nullable Vec3 stationPos) {
+        return createPlayerAircraft(level, owner, slot, spec, tacticalMode, loadedAmmo, initialFuelMb,
+                unfitPenalty, dispersionMultiplier, initialTarget, stationPos, null);
+    }
+
+    public static NavalAircraftEntity createPlayerAircraft(
+            ServerLevel level, ServerPlayer owner, int slot, AircraftCombatSpec spec,
+            AircraftTacticalMode tacticalMode, int loadedAmmo, int initialFuelMb,
+            boolean unfitPenalty, float dispersionMultiplier,
+            @Nullable Entity initialTarget, @Nullable Vec3 stationPos,
+            @Nullable DeckTakeoffPose takeoffPose) {
         NavalAircraftEntity plane = new NavalAircraftEntity(ModEntityTypes.NAVAL_AIRCRAFT.get(), level);
         plane.ownerUuid = owner.getUUID();
         plane.sourceSlot = slot;
@@ -193,17 +208,24 @@ public final class NavalAircraftEntity extends Entity implements AbyssalProjecti
         plane.lastOwnerPos = owner.position();
         plane.orbitAngleRad = (slot * 1.15F) % Mth.TWO_PI;
 
-        Vec3 launchForward = new Vec3(owner.getLookAngle().x, 0.0, owner.getLookAngle().z);
-        if (launchForward.lengthSqr() < 1.0E-4) {
-            launchForward = new Vec3(0.0, 0.0, 1.0);
+        if (takeoffPose != null) {
+            Vec3 liftoff = takeoffPose.liftoffPos();
+            plane.setPos(liftoff.x, liftoff.y, liftoff.z);
+            plane.initializeLaunchHeading(takeoffPose.takeoffYawDeg(), takeoffPose.climbPitchDeg(),
+                    spec.cruiseSpeedBlocksPerTick());
         } else {
-            launchForward = launchForward.normalize();
+            Vec3 launchForward = new Vec3(owner.getLookAngle().x, 0.0, owner.getLookAngle().z);
+            if (launchForward.lengthSqr() < 1.0E-4) {
+                launchForward = new Vec3(0.0, 0.0, 1.0);
+            } else {
+                launchForward = launchForward.normalize();
+            }
+            Vec3 spawnPos = owner.position().add(launchForward.scale(1.8)).add(0.0, 2.2, 0.0);
+            plane.setPos(spawnPos.x, spawnPos.y, spawnPos.z);
+            float initYaw = (float) (Mth.atan2(-launchForward.x, launchForward.z) * Mth.RAD_TO_DEG);
+            plane.initializeLaunchHeading(initYaw, DeckTakeoffPose.DEFAULT_FRIENDLY_CLIMB_PITCH_DEG,
+                    spec.cruiseSpeedBlocksPerTick());
         }
-        Vec3 spawnPos = owner.position().add(launchForward.scale(1.8)).add(0.0, 2.2, 0.0);
-        plane.setPos(spawnPos.x, spawnPos.y, spawnPos.z);
-        float initYaw = (float) (Mth.atan2(-launchForward.x, launchForward.z) * Mth.RAD_TO_DEG);
-        float initPitch = -14.0F;
-        plane.initializeLaunchHeading(initYaw, initPitch, spec.cruiseSpeedBlocksPerTick());
 
         plane.entityData.set(DATA_ROLE, (byte) spec.role().ordinal());
         plane.entityData.set(DATA_HOSTILE, false);
@@ -215,6 +237,8 @@ public final class NavalAircraftEntity extends Entity implements AbyssalProjecti
         plane.entityData.set(DATA_CONTROL_MODE, (byte) AircraftControlMode.AUTONOMOUS.ordinal());
         plane.entityData.set(DATA_BANK_ROLL, 0.0F);
         plane.entityData.set(DATA_EQUIPMENT_ID, plane.equipmentId.toString());
+        plane.entityData.set(DATA_OWNER_ENTITY_ID, owner.getId());
+        plane.entityData.set(DATA_DECK_SLOT, (byte) Math.clamp(slot, -1, 127));
 
         if (initialTarget != null && initialTarget.isAlive()) {
             plane.targetUuid = initialTarget.getUUID();
@@ -236,11 +260,25 @@ public final class NavalAircraftEntity extends Entity implements AbyssalProjecti
     public static NavalAircraftEntity createAbyssalMissionAircraft(
             ServerLevel level, com.lex0v0.piranport.content.entity.abyssal.AbstractNavalSurfaceEntity carrier,
             AbyssalAirWingProfile profile, @Nullable Entity target) {
+        return createAbyssalMissionAircraft(level, carrier, profile, target, null);
+    }
+
+    public static NavalAircraftEntity createAbyssalMissionAircraft(
+            ServerLevel level, com.lex0v0.piranport.content.entity.abyssal.AbstractNavalSurfaceEntity carrier,
+            AbyssalAirWingProfile profile, @Nullable Entity target,
+            @Nullable DeckTakeoffPose takeoffPose) {
+        return createAbyssalMissionAircraft(level, carrier, profile, target, takeoffPose, -1);
+    }
+
+    public static NavalAircraftEntity createAbyssalMissionAircraft(
+            ServerLevel level, com.lex0v0.piranport.content.entity.abyssal.AbstractNavalSurfaceEntity carrier,
+            AbyssalAirWingProfile profile, @Nullable Entity target,
+            @Nullable DeckTakeoffPose takeoffPose, int deckSlotIndex) {
         AbyssalAirWingProfile resolved = profile == null ? AbyssalAirWingProfile.defaultFor(AircraftRole.BOMBER) : profile;
         AircraftRole role = resolved.role();
         NavalAircraftEntity plane = new NavalAircraftEntity(ModEntityTypes.NAVAL_AIRCRAFT.get(), level);
         plane.ownerUuid = carrier.getUUID();
-        plane.sourceSlot = -1;
+        plane.sourceSlot = deckSlotIndex;
         plane.equipmentId = resolved.visualEquipmentId() != null
                 ? resolved.visualEquipmentId()
                 : defaultEquipmentIdForRole(role);
@@ -264,15 +302,21 @@ public final class NavalAircraftEntity extends Entity implements AbyssalProjecti
             plane.targetUuid = target.getUUID();
             plane.lastKnownTargetPos = target.getBoundingBox().getCenter();
         }
-        Vec3 forward = target != null
-                ? target.position().subtract(carrier.position()).multiply(1.0, 0.0, 1.0)
-                : carrier.getLookAngle().multiply(1.0, 0.0, 1.0);
-        if (forward.lengthSqr() < 1.0E-4) forward = new Vec3(0.0, 0.0, 1.0);
-        else forward = forward.normalize();
-        Vec3 spawn = carrier.position().add(forward.scale(1.8)).add(0.0, 2.8, 0.0);
-        plane.setPos(spawn.x, spawn.y, spawn.z);
-        float initYaw = (float) (Mth.atan2(-forward.x, forward.z) * Mth.RAD_TO_DEG);
-        plane.initializeLaunchHeading(initYaw, -12.0F, plane.abyssalSpeed);
+        if (takeoffPose != null) {
+            Vec3 liftoff = takeoffPose.liftoffPos();
+            plane.setPos(liftoff.x, liftoff.y, liftoff.z);
+            plane.initializeLaunchHeading(takeoffPose.takeoffYawDeg(), takeoffPose.climbPitchDeg(), plane.abyssalSpeed);
+        } else {
+            Vec3 forward = target != null
+                    ? target.position().subtract(carrier.position()).multiply(1.0, 0.0, 1.0)
+                    : carrier.getLookAngle().multiply(1.0, 0.0, 1.0);
+            if (forward.lengthSqr() < 1.0E-4) forward = new Vec3(0.0, 0.0, 1.0);
+            else forward = forward.normalize();
+            Vec3 spawn = carrier.position().add(forward.scale(1.8)).add(0.0, 2.8, 0.0);
+            plane.setPos(spawn.x, spawn.y, spawn.z);
+            float initYaw = (float) (Mth.atan2(-forward.x, forward.z) * Mth.RAD_TO_DEG);
+            plane.initializeLaunchHeading(initYaw, DeckTakeoffPose.DEFAULT_ABYSSAL_CLIMB_PITCH_DEG, plane.abyssalSpeed);
+        }
         plane.entityData.set(DATA_ROLE, (byte) role.ordinal());
         plane.entityData.set(DATA_HOSTILE, true);
         plane.entityData.set(DATA_TACTICAL_MODE, (byte) AircraftTacticalMode.CAP.ordinal());
@@ -283,6 +327,8 @@ public final class NavalAircraftEntity extends Entity implements AbyssalProjecti
         plane.entityData.set(DATA_CONTROL_MODE, (byte) AircraftControlMode.AUTONOMOUS.ordinal());
         plane.entityData.set(DATA_BANK_ROLL, 0.0F);
         plane.entityData.set(DATA_EQUIPMENT_ID, plane.equipmentId.toString());
+        plane.entityData.set(DATA_OWNER_ENTITY_ID, carrier.getId());
+        plane.entityData.set(DATA_DECK_SLOT, (byte) Math.clamp(deckSlotIndex, -1, 127));
         plane.setFlightState(role == AircraftRole.FIGHTER || role == AircraftRole.RECONNAISSANCE
                 ? AircraftFlightState.PATROL : AircraftFlightState.APPROACH);
         return plane;
@@ -337,6 +383,8 @@ public final class NavalAircraftEntity extends Entity implements AbyssalProjecti
         builder.define(DATA_CONTROL_MODE, (byte) AircraftControlMode.AUTONOMOUS.ordinal());
         builder.define(DATA_BANK_ROLL, 0.0F);
         builder.define(DATA_EQUIPMENT_ID, AircraftCombatCatalog.PHANTOM_FG1.equipmentId().toString());
+        builder.define(DATA_OWNER_ENTITY_ID, -1);
+        builder.define(DATA_DECK_SLOT, (byte) -1);
     }
 
     @Override
@@ -450,6 +498,8 @@ public final class NavalAircraftEntity extends Entity implements AbyssalProjecti
 
     public @Nullable UUID ownerUuid() { return ownerUuid; }
     public int sourceSlot() { return sourceSlot; }
+    public int ownerEntityId() { return entityData.get(DATA_OWNER_ENTITY_ID); }
+    public int deckSlotIndex() { return entityData.get(DATA_DECK_SLOT); }
     public ResourceLocation equipmentId() {
         if (level().isClientSide()) {
             ResourceLocation synced = ResourceLocation.tryParse(entityData.get(DATA_EQUIPMENT_ID));
@@ -574,6 +624,9 @@ public final class NavalAircraftEntity extends Entity implements AbyssalProjecti
         if (terminated) return false;
         terminated = true;
         if (level() instanceof ServerLevel sl) {
+            if (cause == TerminationCause.RTB_LANDED) {
+                sl.sendParticles(ParticleTypes.CLOUD, getX(), getY(), getZ(), 4, 0.22, 0.08, 0.22, 0.02);
+            }
             if (isHostile()) {
                 if (ownerUuid != null && sl.getEntity(ownerUuid) instanceof com.lex0v0.piranport.content.entity.abyssal.AbyssalCarrierHost carrier) {
                     carrier.onMissionAircraftEnded(getUUID(), cause);

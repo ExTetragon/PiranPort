@@ -6,6 +6,7 @@ import com.lex0v0.piranport.content.entity.combat.NavalAircraftEntity;
 import com.lex0v0.piranport.content.entity.combat.NavalShellEntity;
 import com.lex0v0.piranport.content.entity.combat.NavalTorpedoEntity;
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpec;
+import com.lex0v0.piranport.domain.abyssal.AbyssalWeaponAnchorKind;
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpecCatalog;
 import com.lex0v0.piranport.domain.abyssal.AbyssalWeaponLoadout;
 import com.lex0v0.piranport.domain.combat.BallisticFcsSolver;
@@ -383,7 +384,7 @@ public final class AbyssalDecisiveBossEntity extends AbstractAbyssalShipEntity i
         airWingController.pruneEnded(sl, airInterval, maxWaves, airCdMult);
 
         // 阶段自卫与常驻防空/反导（信浓 P3 整备前 6s 关闭 SAM 并降速 AA）
-        Vec3 aaOrigin = position().add(0.0, 2.0, 0.0);
+        Vec3 aaOrigin = resolveMountPoint(AbyssalWeaponAnchorKind.SECONDARY_AA, 0);
         boolean shinanoRearmWeakened = false;
         boolean shinanoSamDisabled = false;
         if (var == DecisiveBossVariant.SHINANO && currentPhase == DecisiveBossPhase.PHASE_3) {
@@ -450,7 +451,8 @@ public final class AbyssalDecisiveBossEntity extends AbstractAbyssalShipEntity i
         // 鱼雷管（艾莉卡发射后触发深潜 6.5m 撤离躲深弹）
         boolean underwaterLaunch = var == DecisiveBossVariant.ERIKA && isErikaSubmergedMode() && isInWater();
         boolean firedTorp = weaponRuntime.tickTorpedoTube(sl, this, combatTarget, Vec3.ZERO,
-                spec.weapons().torpedoTube(), underwaterLaunch, position().add(0.0, 0.45, 0.0));
+                spec.weapons().torpedoTube(), underwaterLaunch,
+                resolveMountPoint(AbyssalWeaponAnchorKind.TORPEDO, tickCount & 1));
         if (firedTorp && var == DecisiveBossVariant.ERIKA) {
             erikaEvadeDeepTicks = ERIKA_EVADE_DEEP_TICKS;
         }
@@ -699,10 +701,7 @@ public final class AbyssalDecisiveBossEntity extends AbstractAbyssalShipEntity i
     }
 
     private Vec3 computeBatteryMuzzle(boolean rightSide) {
-        float rad = (float) Math.toRadians(getYRot());
-        double rx = -Math.cos(rad) * (rightSide ? 0.95 : -0.95);
-        double rz = -Math.sin(rad) * (rightSide ? 0.95 : -0.95);
-        return position().add(rx, 1.95, rz);
+        return resolveGunMuzzlePoint(rightSide);
     }
 
     private void validateOrRescanTarget(ServerLevel sl, AbyssalShipSpec spec, DecisiveBossVariant var) {

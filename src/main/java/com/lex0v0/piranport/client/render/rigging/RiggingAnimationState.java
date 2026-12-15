@@ -4,6 +4,7 @@ import com.lex0v0.piranport.rigging.CruiseGear;
 import com.lex0v0.piranport.rigging.PlayerRiggingSummary;
 import com.lex0v0.piranport.domain.rigging.RiggingMountLayout;
 import com.lex0v0.piranport.domain.rigging.RiggingMountSlot;
+import java.util.Arrays;
 import java.util.Objects;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
@@ -14,6 +15,7 @@ public final class RiggingAnimationState {
     public static final int SLOT_COUNT = PlayerRiggingSummary.MAX_VISIBLE_WEAPONS;
     public static final int MAX_RECOIL_TICKS = 8;
     public static final int MAX_MUZZLE_FLASH_TICKS = 3;
+    public static final int MAX_DECK_TRANSITION_TICKS = 8;
     public static final float MAX_RECOIL_OFFSET_BLOCKS = 0.18F;
     private static final float AIM_STEP_DEG = 22.0F;
     private static final float RETURN_STEP_DEG = 14.0F;
@@ -27,8 +29,17 @@ public final class RiggingAnimationState {
     private final int[] recoilTicks = new int[SLOT_COUNT];
     private final int[] muzzleFlashTicks = new int[SLOT_COUNT];
     private final ResourceLocation[] lastWeaponModels = new ResourceLocation[SLOT_COUNT];
+    private final boolean[] lastAirborne = new boolean[SLOT_COUNT];
+    private final DeckTakeoffAnimator.DeckFlightPhase[] deckPhase = new DeckTakeoffAnimator.DeckFlightPhase[SLOT_COUNT];
+    private final int[] prevDeckPhaseTicks = new int[SLOT_COUNT];
+    private final int[] deckPhaseTicks = new int[SLOT_COUNT];
+    private boolean deckStateInitialized;
     private float prevTiltDeg;
     private float tiltDeg;
+
+    public RiggingAnimationState() {
+        Arrays.fill(deckPhase, DeckTakeoffAnimator.DeckFlightPhase.PARKED);
+    }
 
     public void tick(RiggingRenderState state, float targetRelativeYawDeg, float targetPitchDeg) {
         if (state == null || !state.visible()) {
@@ -46,16 +57,24 @@ public final class RiggingAnimationState {
         var slots = RiggingMountLayout.slotsFor(state.shipId(), state.shipType(), state.shipSize());
         for (int i = 0; i < SLOT_COUNT; i++) {
             ResourceLocation currentModel = i < state.weaponModels().size() ? state.weaponModels().get(i).orElse(null) : null;
+            boolean nowAirborne = !state.guiPreview() && state.isAircraftSlotAirborne(i);
             if (!Objects.equals(lastWeaponModels[i], currentModel)) {
                 // 武器槽热换装或清空时立刻清零迟到后坐与炮焰，防止新换上的装备误播动画。
                 lastWeaponModels[i] = currentModel;
                 prevRecoilTicks[i] = 0;
                 recoilTicks[i] = 0;
                 muzzleFlashTicks[i] = 0;
+                lastAirborne[i] = nowAirborne;
+                deckPhase[i] = nowAirborne
+                        ? DeckTakeoffAnimator.DeckFlightPhase.AIRBORNE
+                        : DeckTakeoffAnimator.DeckFlightPhase.PARKED;
+                prevDeckPhaseTicks[i] = 0;
+                deckPhaseTicks[i] = 0;
             } else {
                 prevRecoilTicks[i] = recoilTicks[i];
                 if (recoilTicks[i] > 0) recoilTicks[i]--;
                 if (muzzleFlashTicks[i] > 0) muzzleFlashTicks[i]--;
+                tickDeckFlightSlot(i, nowAirborne, state.guiPreview());
             }
 
             RiggingMountSlot mount = findSlot(slots, i);
@@ -74,6 +93,86 @@ public final class RiggingAnimationState {
             prevPitchDeg[i] = pitchDeg[i];
             pitchDeg[i] = stepToward(pitchDeg[i], goalPitch, step);
         }
+        deckStateInitialized = true;
+    }
+
+    private void tickDeckFlightSlot(int slot, boolean nowAirborne, boolean guiPreview) {
+        if (guiPreview || !deckStateInitialized) {
+            lastAirborne[slot] = nowAirborne;
+            deckPhase[slot] = nowAirborne
+                    ? DeckTakeoffAnimator.DeckFlightPhase.AIRBORNE
+                    : DeckTakeoffAnimator.DeckFlightPhase.PARKED;
+            prevDeckPhaseTicks[slot] = 0;
+            deckPhaseTicks[slot] = 0;
+            return;
+        }
+        boolean wasAirborne = lastAirborne[slot];
+        lastAirborne[slot] = nowAirborne;
+        if (!wasAirborne && nowAirborne) {
+            if (deckPhase[slot] != DeckTakeoffAnimator.DeckFlightPhase.LAUNCHING) {
+                deckPhase[slot] = DeckTakeoffAnimator.DeckFlightPhase.LAUNCHING;
+                prevDeckPhaseTicks[slot] = MAX_DECK_TRANSITION_TICKS;
+                deckPhaseTicks[slot] = MAX_DECK_TRANSITION_TICKS;
+            } else {
+                advanceDeckTransition(slot, nowAirborne);
+            }
+        } else if (wasAirborne && !nowAirborne) {
+            if (deckPhase[slot] != DeckTakeoffAnimator.DeckFlightPhase.LANDING) {
+                deckPhase[slot] = DeckTakeoffAnimator.DeckFlightPhase.LANDING;
+                prevDeckPhaseTicks[slot] = MAX_DECK_TRANSITION_TICKS;
+                deckPhaseTicks[slot] = MAX_DECK_TRANSITION_TICKS;
+            } else {
+                advanceDeckTransition(slot, nowAirborne);
+            }
+        } else {
+            advanceDeckTransition(slot, nowAirborne);
+        }
+    }
+
+    private void advanceDeckTransition(int slot, boolean nowAirborne) {
+        prevDeckPhaseTicks[slot] = deckPhaseTicks[slot];
+        if (deckPhaseTicks[slot] > 0) {
+            deckPhaseTicks[slot]--;
+            if (deckPhaseTicks[slot] == 0) {
+                deckPhase[slot] = nowAirborne
+                        ? DeckTakeoffAnimator.DeckFlightPhase.AIRBORNE
+                        : DeckTakeoffAnimator.DeckFlightPhase.PARKED;
+            }
+        } else {
+            deckPhase[slot] = nowAirborne
+                    ? DeckTakeoffAnimator.DeckFlightPhase.AIRBORNE
+                    : DeckTakeoffAnimator.DeckFlightPhase.PARKED;
+        }
+    }
+
+    public void triggerDeckTakeoff(int weaponSlot) {
+        if (weaponSlot < 0 || weaponSlot >= SLOT_COUNT) return;
+        deckPhase[weaponSlot] = DeckTakeoffAnimator.DeckFlightPhase.LAUNCHING;
+        prevDeckPhaseTicks[weaponSlot] = MAX_DECK_TRANSITION_TICKS;
+        deckPhaseTicks[weaponSlot] = MAX_DECK_TRANSITION_TICKS;
+    }
+
+    public void triggerDeckLanding(int weaponSlot) {
+        if (weaponSlot < 0 || weaponSlot >= SLOT_COUNT) return;
+        deckPhase[weaponSlot] = DeckTakeoffAnimator.DeckFlightPhase.LANDING;
+        prevDeckPhaseTicks[weaponSlot] = MAX_DECK_TRANSITION_TICKS;
+        deckPhaseTicks[weaponSlot] = MAX_DECK_TRANSITION_TICKS;
+    }
+
+    public DeckTakeoffAnimator.DeckFlightPhase deckPhase(int slot) {
+        if (slot < 0 || slot >= SLOT_COUNT) return DeckTakeoffAnimator.DeckFlightPhase.PARKED;
+        return deckPhase[slot];
+    }
+
+    public float deckPhaseProgress(int slot, float partialTick) {
+        if (slot < 0 || slot >= SLOT_COUNT) return 1.0F;
+        var phase = deckPhase[slot];
+        if (phase != DeckTakeoffAnimator.DeckFlightPhase.LAUNCHING
+                && phase != DeckTakeoffAnimator.DeckFlightPhase.LANDING) {
+            return 1.0F;
+        }
+        float remaining = Mth.lerp(Mth.clamp(partialTick, 0.0F, 1.0F), prevDeckPhaseTicks[slot], deckPhaseTicks[slot]);
+        return Mth.clamp(1.0F - remaining / MAX_DECK_TRANSITION_TICKS, 0.0F, 1.0F);
     }
 
     public void triggerRecoil(int weaponSlot) {
@@ -124,7 +223,12 @@ public final class RiggingAnimationState {
             recoilTicks[i] = 0;
             muzzleFlashTicks[i] = 0;
             lastWeaponModels[i] = null;
+            lastAirborne[i] = false;
+            deckPhase[i] = DeckTakeoffAnimator.DeckFlightPhase.PARKED;
+            prevDeckPhaseTicks[i] = 0;
+            deckPhaseTicks[i] = 0;
         }
+        deckStateInitialized = false;
         prevTiltDeg = 0.0F;
         tiltDeg = 0.0F;
     }

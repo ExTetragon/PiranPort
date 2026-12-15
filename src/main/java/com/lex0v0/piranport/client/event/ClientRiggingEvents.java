@@ -12,7 +12,10 @@ import com.lex0v0.piranport.client.gui.hud.RiggingHudOverlay;
 import com.lex0v0.piranport.client.gui.hud.TacticalWheelOverlay;
 import com.lex0v0.piranport.client.render.abyssal.AbyssalShipEntityRenderer;
 import com.lex0v0.piranport.client.render.rigging.RiggingAnimationManager;
+import com.lex0v0.piranport.client.render.rigging.RiggingGeoRenderer;
 import com.lex0v0.piranport.client.render.rigging.ShipgirlBodyRenderer;
+import com.lex0v0.piranport.content.entity.combat.NavalAircraftEntity;
+import com.lex0v0.piranport.domain.combat.AircraftFlightState;
 import com.lex0v0.piranport.domain.combat.WeaponCombatCatalog;
 import com.lex0v0.piranport.domain.combat.WeaponCombatSpec;
 import com.lex0v0.piranport.domain.equipment.EquipmentSurvivalMath;
@@ -40,6 +43,7 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.RenderPlayerEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import net.neoforged.neoforge.event.entity.living.LivingBreatheEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
@@ -499,9 +503,44 @@ public final class ClientRiggingEvents {
     }
 
     @SubscribeEvent
+    public static void onEntityJoinLevel(EntityJoinLevelEvent event) {
+        if (event.getLevel().isClientSide()
+                && event.getEntity() instanceof NavalAircraftEntity plane
+                && plane.battleHp() > 0.0F
+                && !plane.isReturningToBase()) {
+            int carrierId = plane.ownerEntityId();
+            var carrier = carrierId >= 0 ? event.getLevel().getEntity(carrierId) : null;
+            if (carrier != null && plane.position().distanceToSqr(carrier.position()) <= 64.0) {
+                int deckSlot = Math.max(0, plane.deckSlotIndex());
+                if (plane.isHostile()) {
+                    AbyssalShipEntityRenderer.notifyDeckTakeoff(carrier, deckSlot);
+                } else {
+                    RiggingAnimationManager.triggerDeckTakeoff(carrierId, deckSlot);
+                }
+            }
+        }
+    }
+
+    @SubscribeEvent
     public static void onEntityLeaveLevel(EntityLeaveLevelEvent event) {
         if (event.getLevel().isClientSide()) {
-            int id = event.getEntity().getId();
+            var entity = event.getEntity();
+            if (entity instanceof NavalAircraftEntity plane
+                    && plane.flightState() == AircraftFlightState.RTB
+                    && plane.battleHp() > 0.0F) {
+                int carrierId = plane.ownerEntityId();
+                var carrier = carrierId >= 0 ? event.getLevel().getEntity(carrierId) : null;
+                if (carrier != null && plane.position().distanceToSqr(carrier.position()) <= 64.0) {
+                    int deckSlot = Math.max(0, plane.deckSlotIndex());
+                    if (plane.isHostile()) {
+                        AbyssalShipEntityRenderer.notifyDeckLanding(carrier, deckSlot, plane.getYRot());
+                    } else {
+                        RiggingAnimationManager.triggerDeckLanding(carrierId, deckSlot);
+                        RiggingGeoRenderer.takeoffAnimator().onLandingTouchdown(carrier, deckSlot, plane.getYRot());
+                    }
+                }
+            }
+            int id = entity.getId();
             ClientRiggingCache.removeAppearance(id);
             RiggingAnimationManager.remove(id);
             AbyssalShipEntityRenderer.removeCached(id);

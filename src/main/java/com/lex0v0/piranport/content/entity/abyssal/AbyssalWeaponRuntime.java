@@ -12,6 +12,7 @@ import com.lex0v0.piranport.domain.abyssal.AbyssalFormationGeometry;
 import com.lex0v0.piranport.domain.abyssal.AbyssalFormationRole;
 import com.lex0v0.piranport.domain.abyssal.AbyssalHullClass;
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpec;
+import com.lex0v0.piranport.domain.abyssal.AbyssalWeaponAnchorKind;
 import com.lex0v0.piranport.domain.abyssal.AbyssalSquadState;
 import com.lex0v0.piranport.domain.abyssal.AbyssalWeaponLoadout;
 import com.lex0v0.piranport.domain.campaign.CampaignOminousAffix;
@@ -591,7 +592,7 @@ public final class AbyssalWeaponRuntime {
         double horizDist = Math.hypot(target.getX() - owner.getX(), target.getZ() - owner.getZ());
         if (horizDist > asw.depthChargeRange()) return false;
 
-        Vec3 muzzle = owner.position().add(0.0, 1.35, 0.0);
+        Vec3 muzzle = owner.resolveMountPoint(AbyssalWeaponAnchorKind.DEPTH_CHARGE, owner.tickCount & 1);
         Vec3 targetCenter = target.getBoundingBox().getCenter();
         float launchSpeed = 1.15F;
         double approxAirTicks = Math.clamp(horizDist / launchSpeed, 2.0, 26.0);
@@ -641,7 +642,8 @@ public final class AbyssalWeaponRuntime {
             antiShipMissileTelegraphRemaining--;
             owner.setChargingSalvo(true);
             if (antiShipMissileTelegraphRemaining % 4 == 0) {
-                sl.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, owner.getX(), owner.getY() + 2.2, owner.getZ(),
+                Vec3 teleOrigin = owner.resolveMountPoint(AbyssalWeaponAnchorKind.MISSILE, 0);
+                sl.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, teleOrigin.x, teleOrigin.y, teleOrigin.z,
                         4, 0.35, 0.15, 0.35, 0.03);
             }
             if (antiShipMissileTelegraphRemaining == 0) {
@@ -656,7 +658,7 @@ public final class AbyssalWeaponRuntime {
         if (antiShipMissileCooldownTicks > 0 || activeAntiShipMissileUuids.size() >= asm.maxActive()) return false;
         double dist = owner.distanceTo(target);
         if (dist < asm.minRange() || dist > asm.maxRange()) return false;
-        Vec3 origin = owner.position().add(0.0, 2.0, 0.0);
+        Vec3 origin = owner.resolveMountPoint(AbyssalWeaponAnchorKind.MISSILE, 0);
         if (!NavalCombatDamage.hasClearBlockLine(sl, owner, origin, origin.add(0.0, 4.0, 0.0))) return false;
 
         if (asm.telegraphTicks() <= 0) {
@@ -673,7 +675,7 @@ public final class AbyssalWeaponRuntime {
     private boolean fireAntiShipMissiles(
             ServerLevel sl, AbstractAbyssalShipEntity owner, LivingEntity target,
             AbyssalWeaponLoadout.AntiShipMissileSpec asm, int salvoCountOverride) {
-        Vec3 origin = owner.position().add(0.0, 2.1, 0.0);
+        Vec3 origin = owner.resolveMountPoint(AbyssalWeaponAnchorKind.MISSILE, 0);
         Vec3 horiz = new Vec3(target.getX() - origin.x, 0.0, target.getZ() - origin.z);
         Vec3 baseHoriz = horiz.lengthSqr() > 1.0E-4 ? horiz.normalize() : new Vec3(0.0, 0.0, 1.0);
         Vec3 launchDir = new Vec3(baseHoriz.x * 0.45, 0.89, baseHoriz.z * 0.45).normalize();

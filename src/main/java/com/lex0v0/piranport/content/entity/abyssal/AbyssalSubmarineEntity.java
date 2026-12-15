@@ -3,6 +3,7 @@ package com.lex0v0.piranport.content.entity.abyssal;
 import com.lex0v0.piranport.content.entity.combat.DepthChargeEntity;
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipDoctrine;
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpec;
+import com.lex0v0.piranport.domain.abyssal.AbyssalWeaponAnchorKind;
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpecCatalog;
 import com.lex0v0.piranport.domain.abyssal.AbyssalSquadState;
 import com.lex0v0.piranport.domain.combat.UnderwaterStealthPolicy;
@@ -199,7 +200,8 @@ public final class AbyssalSubmarineEntity extends AbstractAbyssalShipEntity {
             driveSubmergedEngage(sl, spec, dx, dz, horizDist, squad);
         }
         boolean fired = weaponRuntime.tickTorpedoTube(
-                sl, this, target, targetVelocity, spec.weapons().torpedoTube(), true, position().add(0.0, 0.9, 0.0));
+                sl, this, target, targetVelocity, spec.weapons().torpedoTube(), true,
+                resolveMountPoint(AbyssalWeaponAnchorKind.TORPEDO, tickCount & 1));
         if (fired) {
             triggerFireReveal();
             triggerPostFireEvadeDive();

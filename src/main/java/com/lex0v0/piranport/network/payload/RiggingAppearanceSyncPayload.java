@@ -36,8 +36,11 @@ public record RiggingAppearanceSyncPayload(int entityId, PlayerRiggingSummary.Ap
             if (gearOrd < 0 || gearOrd >= gears.length) {
                 throw new IllegalArgumentException("Invalid cruise gear ordinal: " + gearOrd);
             }
+            boolean hasRadar = buf.readBoolean();
+            byte airborneMask = buf.readByte();
             return new RiggingAppearanceSyncPayload(entityId,
-                    new PlayerRiggingSummary.AppearanceSnapshot(transformed, shipId, weapons, fireControlActive, gears[gearOrd]));
+                    new PlayerRiggingSummary.AppearanceSnapshot(
+                            transformed, shipId, weapons, fireControlActive, gears[gearOrd], hasRadar, airborneMask));
         }
 
         @Override
@@ -54,6 +57,8 @@ public record RiggingAppearanceSyncPayload(int entityId, PlayerRiggingSummary.Ap
             }
             buf.writeBoolean(a.fireControlActive());
             buf.writeByte(a.cruiseGear().ordinal());
+            buf.writeBoolean(a.hasRadar());
+            buf.writeByte(a.airborneAircraftSlotMask());
         }
     };
 

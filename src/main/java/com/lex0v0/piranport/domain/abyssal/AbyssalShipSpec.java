@@ -264,7 +264,7 @@ public record AbyssalShipSpec(
                     "abyssal.piranport.boss_shinano", 260, AbyssalKillRewardTier.BOSS,
                     null, java.util.List.of("boss", "decisive", "escort_carrier")),
             new AbyssalShipVisual(
-                    net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("piranport", "geo/abyssal/abyssal_carrier.geo.json"),
+                    net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("piranport", "geo/abyssal/abyssal_humanoid_body.geo.json"),
                     net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("piranport", "textures/abyssal/boss_shinano.png"),
                     null, 1.32F, -1.0F, 0xFF2EC4B6));
 
@@ -279,7 +279,7 @@ public record AbyssalShipSpec(
                     "abyssal.piranport.boss_erika", 260, AbyssalKillRewardTier.BOSS,
                     null, java.util.List.of("boss", "decisive", "submarine_admiral")),
             new AbyssalShipVisual(
-                    net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("piranport", "geo/abyssal/abyssal_submarine.geo.json"),
+                    net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("piranport", "geo/abyssal/abyssal_humanoid_body.geo.json"),
                     net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("piranport", "textures/abyssal/boss_erika.png"),
                     null, 1.24F, -1.0F, 0xFF7B2CBF));
 }

@@ -12,6 +12,7 @@ import com.lex0v0.piranport.domain.combat.TorpedoType;
 import com.lex0v0.piranport.domain.combat.WeaponCombatCatalog;
 import com.lex0v0.piranport.domain.combat.WeaponCombatSpec;
 import com.lex0v0.piranport.domain.equipment.AutoQuickRepairMode;
+import com.lex0v0.piranport.domain.equipment.EquipmentCategory;
 import com.lex0v0.piranport.domain.equipment.EquipmentDefinition;
 import com.lex0v0.piranport.domain.rigging.RiggingFitEvaluator;
 import com.lex0v0.piranport.domain.ship.ShipSize;
@@ -558,9 +559,11 @@ public final class PlayerRiggingSummary {
             Optional<ResourceLocation> shipId,
             List<Optional<ResourceLocation>> weaponModels,
             boolean fireControlActive,
-            CruiseGear cruiseGear) {
+            CruiseGear cruiseGear,
+            boolean hasRadar,
+            byte airborneAircraftSlotMask) {
         public static final AppearanceSnapshot EMPTY = new AppearanceSnapshot(
-                false, Optional.empty(), List.of(), false, CruiseGear.IDLE);
+                false, Optional.empty(), List.of(), false, CruiseGear.IDLE, false, (byte) 0);
 
         public AppearanceSnapshot {
             if (weaponModels.size() > MAX_VISIBLE_WEAPONS)
@@ -568,11 +571,17 @@ public final class PlayerRiggingSummary {
             weaponModels = List.copyOf(weaponModels);
             fireControlActive = transformed && fireControlActive;
             cruiseGear = transformed && cruiseGear != null ? cruiseGear : CruiseGear.IDLE;
+            hasRadar = transformed && hasRadar;
+            airborneAircraftSlotMask = transformed ? (byte) (airborneAircraftSlotMask & 0x3F) : (byte) 0;
+        }
+
+        public boolean isAircraftSlotAirborne(int slot) {
+            return slot >= 0 && slot < MAX_VISIBLE_WEAPONS && ((airborneAircraftSlotMask & (1 << slot)) != 0);
         }
 
         public boolean isEmpty() {
             return !transformed && shipId.isEmpty() && weaponModels.isEmpty() && !fireControlActive
-                    && cruiseGear == CruiseGear.IDLE;
+                    && cruiseGear == CruiseGear.IDLE && !hasRadar && airborneAircraftSlotMask == 0;
         }
 
         public static AppearanceSnapshot from(PlayerRiggingData data) {
@@ -584,12 +593,31 @@ public final class PlayerRiggingSummary {
             int weaponSlots = weapons.getSlots();
             int visible = Math.min(MAX_VISIBLE_WEAPONS, ship.get().size().weapons());
             List<Optional<ResourceLocation>> models = new ArrayList<>(visible);
+            int airborneMask = 0;
             for (int slot = 0; slot < visible; slot++) {
                 ItemStack stack = slot < weaponSlots ? weapons.getStackInSlot(slot) : ItemStack.EMPTY;
                 models.add(EquipmentRules.definition(stack).map(EquipmentDefinition::id));
+                if (data.aircraftFlightState(slot) != AircraftFlightState.IDLE) {
+                    airborneMask |= (1 << slot);
+                }
             }
+            boolean radarInstalled = hasOperationalRadar(core, ship.get().size());
             return new AppearanceSnapshot(data.transformed(), Optional.of(ship.get().id()), models,
-                    data.fireControlActive(), data.cruiseGear());
+                    data.fireControlActive(), data.cruiseGear(), radarInstalled, (byte) airborneMask);
+        }
+
+        private static boolean hasOperationalRadar(ItemStack core, ShipSize size) {
+            var equipInv = RiggingCoreRules.inventory(core, RiggingRegion.EQUIPMENT);
+            int cap = Math.min(equipInv.getSlots(), RiggingRegion.EQUIPMENT.capacity(size));
+            for (int slot = 0; slot < cap; slot++) {
+                ItemStack stack = equipInv.getStackInSlot(slot);
+                if (stack.isEmpty() || !equipInv.isItemValid(slot, stack) || !EquipmentRules.operational(stack)) continue;
+                var def = EquipmentRules.definition(stack);
+                if (def.isPresent() && def.get().category() == EquipmentCategory.RADAR) {
+                    return true;
+                }
+            }
+            return false;
         }
     }
 }

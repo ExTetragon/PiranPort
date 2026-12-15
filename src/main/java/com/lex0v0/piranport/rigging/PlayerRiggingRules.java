@@ -759,7 +759,7 @@ public final class PlayerRiggingRules {
     public static void notifyAfterRegionChange(ServerPlayer player, RiggingRegion region) {
         if (!isEligiblePlayer(player) || player.level().isClientSide) return;
         PlayerRiggingNetworking.syncSelfImmediate(player);
-        if (region == RiggingRegion.WEAPONS) {
+        if (region == RiggingRegion.WEAPONS || region == RiggingRegion.EQUIPMENT) {
             PlayerRiggingNetworking.syncAppearanceToTracking(player);
         }
     }

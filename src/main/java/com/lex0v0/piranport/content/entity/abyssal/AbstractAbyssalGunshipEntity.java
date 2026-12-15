@@ -1,6 +1,7 @@
 package com.lex0v0.piranport.content.entity.abyssal;
 
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpec;
+import com.lex0v0.piranport.domain.abyssal.AbyssalWeaponAnchorKind;
 import com.lex0v0.piranport.domain.abyssal.AbyssalSquadState;
 import com.lex0v0.piranport.rigging.RiggingTransformRules;
 import net.minecraft.world.entity.Entity;
@@ -103,7 +104,7 @@ public abstract class AbstractAbyssalGunshipEntity extends AbstractAbyssalShipEn
         AbyssalShipSpec spec = activeSpec();
         AbyssalFleetSquad squad = activeSquad(sl);
         // 防空副炮与防空导弹独立警戒空域，无需等待水面主目标进入视线。
-        Vec3 aaOrigin = position().add(0.0, 1.55, 0.0);
+        Vec3 aaOrigin = resolveMountPoint(AbyssalWeaponAnchorKind.SECONDARY_AA, 0);
         weaponRuntime.tickAntiAirMissile(sl, this, spec.weapons().missilePod(), aaOrigin);
         weaponRuntime.tickAntiAirSecondary(sl, this, spec.weapons().secondaryAa(), aaOrigin);
 
@@ -145,8 +146,10 @@ public abstract class AbstractAbyssalGunshipEntity extends AbstractAbyssalShipEn
             reportDirectContactToSquad(sl, target);
             trackAndManeuver(target, spec, squad);
             weaponRuntime.tickMainBattery(sl, this, target, targetVelocity, spec, this::computeMuzzlePosition, profile.fireLogAction(), 0.0F, squad);
-            weaponRuntime.tickCloseDefenseSecondary(sl, this, target, spec.weapons().secondaryAa(), position().add(0.0, 1.32, 0.0));
-            weaponRuntime.tickTorpedoTube(sl, this, target, targetVelocity, spec.weapons().torpedoTube(), false, position().add(0.0, 0.25, 0.0));
+            weaponRuntime.tickCloseDefenseSecondary(sl, this, target, spec.weapons().secondaryAa(),
+                    resolveMountPoint(AbyssalWeaponAnchorKind.SECONDARY_AA, tickCount & 1));
+            weaponRuntime.tickTorpedoTube(sl, this, target, targetVelocity, spec.weapons().torpedoTube(), false,
+                    resolveMountPoint(AbyssalWeaponAnchorKind.TORPEDO, tickCount & 1));
             weaponRuntime.tickDepthCharge(sl, this, target, targetVelocity, spec.weapons().aswSuite());
             weaponRuntime.tickAntiShipMissile(sl, this, target, spec.weapons().missilePod());
             onCombatTick(target, spec);
@@ -325,15 +328,7 @@ public abstract class AbstractAbyssalGunshipEntity extends AbstractAbyssalShipEn
     }
 
     public Vec3 computeMuzzlePosition(boolean rightSide) {
-        float bodyRad = yBodyRot * Mth.DEG_TO_RAD;
-        float sideSign = rightSide ? 1.0F : -1.0F;
-        double sideX = -Mth.cos(bodyRad) * profile.muzzleSideOffset() * sideSign;
-        double sideZ = -Mth.sin(bodyRad) * profile.muzzleSideOffset() * sideSign;
-        float turretRad = turretYawDeg() * Mth.DEG_TO_RAD;
-        return new Vec3(
-                getX() + sideX - Mth.sin(turretRad) * profile.muzzleForwardOffset(),
-                getY() + profile.muzzleYOffset(),
-                getZ() + sideZ + Mth.cos(turretRad) * profile.muzzleForwardOffset());
+        return resolveGunMuzzlePoint(rightSide);
     }
 
     private void resetCombatCycle() {

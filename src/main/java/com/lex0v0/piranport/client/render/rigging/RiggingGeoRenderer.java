@@ -1,5 +1,6 @@
 package com.lex0v0.piranport.client.render.rigging;
 
+import com.lex0v0.piranport.client.ClientRiggingCache;
 import com.lex0v0.piranport.client.render.geo.SimpleGeoModel;
 import com.lex0v0.piranport.domain.equipment.EquipmentCategory;
 import com.lex0v0.piranport.domain.equipment.EquipmentDefinitions;
@@ -7,12 +8,17 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
@@ -23,11 +29,27 @@ import software.bernie.geckolib.util.RenderUtil;
 
 // 舰装主体 GeckoLib 渲染器 + 策略化武器挂接：支持零污染局部隐骨留子骨，先提交骨架顶点再统一绘制武器杜绝缓冲切换冲突。
 public final class RiggingGeoRenderer extends SimpleGeoModel.OriginRenderer<RiggingGeoAnimatable> {
+    private static final String RADAR_MAST_BONE = "radar_mast";
+    private static final String EMPTY_CAP_PREFIX = "empty_cap_";
+
+    private static volatile DeckTakeoffAnimator takeoffAnimator = DeckTakeoffAnimator.DEFAULT_RUNWAY;
+
     private final List<RiggingWeaponRenderer> weaponRenderers;
     private @Nullable RenderPassParams activePass;
 
     public RiggingGeoRenderer() {
-        this(List.of(RiggingWeaponRenderer.BakedModelWeaponRenderer.INSTANCE));
+        this(List.of(
+                RiggingWeaponRenderer.AircraftDeckWeaponRenderer.INSTANCE,
+                RiggingWeaponRenderer.SubmarineTubeWeaponRenderer.INSTANCE,
+                RiggingWeaponRenderer.BakedModelWeaponRenderer.INSTANCE));
+    }
+
+    public static void setTakeoffAnimator(@Nullable DeckTakeoffAnimator animator) {
+        takeoffAnimator = animator != null ? animator : DeckTakeoffAnimator.DEFAULT_RUNWAY;
+    }
+
+    public static DeckTakeoffAnimator takeoffAnimator() {
+        return takeoffAnimator;
     }
 
     public RiggingGeoRenderer(List<RiggingWeaponRenderer> weaponRenderers) {
@@ -43,24 +65,41 @@ public final class RiggingGeoRenderer extends SimpleGeoModel.OriginRenderer<Rigg
         this.weaponRenderers = List.copyOf(weaponRenderers);
     }
 
+    public static Set<String> computeDynamicHiddenBones(RiggingRenderState state, Set<String> baseHiddenBones) {
+        Set<String> out = new HashSet<>(baseHiddenBones);
+        if (!state.hasRadar()) {
+            out.add(RADAR_MAST_BONE);
+        }
+        for (int i = 0; i < state.weaponModels().size(); i++) {
+            if (state.weaponModels().get(i).isPresent()) {
+                out.add(EMPTY_CAP_PREFIX + i);
+            }
+        }
+        return Set.copyOf(out);
+    }
+
     public void renderRigging(PoseStack poseStack,
                               RiggingGeoAnimatable animatable,
                               MultiBufferSource bufferSource,
                               int packedLight,
                               int packedOverlay,
                               float partialTick,
+                              Object ownerKey,
                               RiggingRenderState state,
                               RiggingAnimationState animState,
                               RiggingAssetRegistry.HullVisualDef visual,
                               RenderPassOptions options) {
         RenderPassParams previous = this.activePass;
+        Set<String> effectiveHiddenBones = computeDynamicHiddenBones(state, options.hiddenBoneCubes());
+        ResourceLocation effectiveTexture = resolveLiveHullTexture(visual, state.shipId());
         RenderPassParams pass = new RenderPassParams(
-                state, animState, visual.reverseBoneMap(), options, packedLight, packedOverlay, partialTick, new ArrayList<>(6));
+                ownerKey, state, animState, visual, visual.reverseBoneMap(), options, effectiveHiddenBones,
+                packedLight, packedOverlay, partialTick, new ArrayList<>(6));
         this.activePass = pass;
         try {
             RenderType renderType = options.alpha() < 0.99F
-                    ? RenderType.entityTranslucent(visual.texture())
-                    : RenderType.entityCutoutNoCull(visual.texture());
+                    ? RenderType.entityTranslucent(effectiveTexture)
+                    : RenderType.entityCutoutNoCull(effectiveTexture);
             VertexConsumer buffer = bufferSource.getBuffer(renderType);
             // 直接走 GeoObjectRenderer#render，跳过外发光/轮廓缓冲避免 GUI 与 Iris 泄漏。
             render(poseStack, animatable, bufferSource, renderType, buffer, packedLight, partialTick);
@@ -68,6 +107,13 @@ public final class RiggingGeoRenderer extends SimpleGeoModel.OriginRenderer<Rigg
         } finally {
             this.activePass = previous;
         }
+    }
+
+    static ResourceLocation resolveLiveHullTexture(RiggingAssetRegistry.HullVisualDef visual,
+                                                   @Nullable ResourceLocation shipId) {
+        Minecraft mc = Minecraft.getInstance();
+        return RiggingAssetRegistry.INSTANCE.resolveHullTexture(visual, shipId,
+                loc -> mc != null && mc.getResourceManager() != null && mc.getResourceManager().getResource(loc).isPresent());
     }
 
     @Override
@@ -88,7 +134,7 @@ public final class RiggingGeoRenderer extends SimpleGeoModel.OriginRenderer<Rigg
                                   int colour) {
         // 零污染局部隐骨：仅跳过命中骨骼自身方块，完整保留全部子骨骼与武器挂点递归，严禁修改共享 GeoBone.setHidden。
         RenderPassParams pass = this.activePass;
-        if (pass != null && pass.options.hiddenBoneCubes().contains(bone.getName())) {
+        if (pass != null && pass.effectiveHiddenBoneCubes.contains(bone.getName())) {
             return;
         }
         super.renderCubesOfBone(poseStack, bone, buffer, packedLight, packedOverlay, colour);
@@ -108,6 +154,13 @@ public final class RiggingGeoRenderer extends SimpleGeoModel.OriginRenderer<Rigg
                                   int colour) {
         RenderPassParams pass = this.activePass;
         if (pass != null && pass.options.hiddenSubtrees().contains(bone.getName())) return;
+        if (pass != null && RADAR_MAST_BONE.equals(bone.getName())) {
+            if (!pass.state.hasRadar()) return;
+            if (!pass.state.guiPreview()) {
+                float radarAngle = (Util.getMillis() % 4800L) / 4800.0F * Mth.TWO_PI;
+                bone.setRotY(radarAngle);
+            }
+        }
         if (!isReRender && pass != null) {
             Integer slotIndex = pass.boneToSlot.get(bone.getName());
             if (slotIndex != null
@@ -137,34 +190,57 @@ public final class RiggingGeoRenderer extends SimpleGeoModel.OriginRenderer<Rigg
         if (pass.pendingWeapons.isEmpty()) return;
         RenderPassOptions opts = pass.options;
 
+        Minecraft mc = Minecraft.getInstance();
+        boolean isLocalSelf = mc != null && mc.player != null && pass.ownerKey == mc.player;
+        boolean guidedTorpedo = isLocalSelf && ClientRiggingCache.self().combat().selectedTorpedo().isGuided();
+
         for (PendingWeapon pending : pass.pendingWeapons) {
             PoseStack weaponPose = new PoseStack();
             weaponPose.last().pose().set(pending.pose);
             weaponPose.last().normal().set(pending.normal);
+            RiggingAssetRegistry.SlotMountDef slotDef = pass.visual.slotDef(pending.slotIndex);
+            boolean isAircraft = isAircraftEquipment(pending.equipmentModelId);
+            boolean deckParkAircraft = slotDef.mode() == RiggingAssetRegistry.SlotMountMode.DECK_PARK && isAircraft;
+            boolean flushTube = slotDef.mode() == RiggingAssetRegistry.SlotMountMode.TUBE_FLUSH
+                    && isTorpedoEquipment(pending.equipmentModelId);
 
             if (!pass.state.guiPreview()) {
-                boolean isAircraftRack = isAircraftEquipment(pending.equipmentModelId);
-                if (isAircraftRack && opts.deckLeveling() != null) {
+                if (isAircraft && opts.deckLeveling() != null) {
                     RiggingDeckPose.apply(weaponPose.last().pose(), weaponPose.last().normal(), opts.deckLeveling());
                 }
-                float yaw = pass.animState.lerpYawDeg(pending.slotIndex, pass.partialTick);
-                // 航空甲板/舰载机挂架在任意姿态与射控模式下始终保持水平，不随准星俯仰倾斜。
-                float pitch = isAircraftRack ? 0.0F : pass.animState.lerpPitchDeg(pending.slotIndex, pass.partialTick);
-                float recoil = pass.animState.recoilOffsetBlocks(pending.slotIndex, pass.partialTick);
-                if (Math.abs(yaw) > 0.01F) {
-                    weaponPose.mulPose(Axis.YP.rotationDegrees(yaw));
-                }
-                if (Math.abs(pitch) > 0.01F) {
-                    weaponPose.mulPose(Axis.XP.rotationDegrees(-pitch));
-                }
-                if (recoil > 0.0005F) {
-                    weaponPose.translate(0.0F, 0.0F, recoil);
+                if (!deckParkAircraft && !flushTube) {
+                    float yaw = pass.animState.lerpYawDeg(pending.slotIndex, pass.partialTick);
+                    // 航空甲板/舰载机挂架在任意姿态与射控模式下始终保持水平，不随准星俯仰倾斜。
+                    float pitch = isAircraft ? 0.0F : pass.animState.lerpPitchDeg(pending.slotIndex, pass.partialTick);
+                    float recoil = pass.animState.recoilOffsetBlocks(pending.slotIndex, pass.partialTick);
+                    if (Math.abs(yaw) > 0.01F) {
+                        weaponPose.mulPose(Axis.YP.rotationDegrees(-yaw));
+                    }
+                    if (Math.abs(pitch) > 0.01F) {
+                        weaponPose.mulPose(Axis.XP.rotationDegrees(-pitch));
+                    }
+                    if (recoil > 0.0005F) {
+                        weaponPose.translate(0.0F, 0.0F, recoil);
+                    }
                 }
             }
 
+            boolean airborne = !pass.state.guiPreview() && pass.state.isAircraftSlotAirborne(pending.slotIndex);
+            DeckTakeoffAnimator.DeckFlightPhase deckPhase = pass.state.guiPreview()
+                    ? DeckTakeoffAnimator.DeckFlightPhase.PARKED
+                    : pass.animState.deckPhase(pending.slotIndex);
+            float deckProgress = pass.state.guiPreview()
+                    ? 1.0F
+                    : pass.animState.deckPhaseProgress(pending.slotIndex, pass.partialTick);
+            if (airborne && deckPhase == DeckTakeoffAnimator.DeckFlightPhase.PARKED) {
+                deckPhase = DeckTakeoffAnimator.DeckFlightPhase.AIRBORNE;
+            }
+            var ctx = new RiggingWeaponRenderer.WeaponRenderContext(
+                    pass.ownerKey, pending.slotIndex, slotDef, airborne, guidedTorpedo, takeoffAnimator,
+                    deckPhase, deckProgress);
             for (RiggingWeaponRenderer strategy : this.weaponRenderers) {
                 if (strategy.renderWeapon(pending.equipmentModelId, weaponPose, bufferSource,
-                        opts.alpha(), pass.packedLight, pass.packedOverlay, pass.partialTick)) {
+                        opts.alpha(), pass.packedLight, pass.packedOverlay, pass.partialTick, ctx)) {
                     break;
                 }
             }
@@ -209,13 +285,22 @@ public final class RiggingGeoRenderer extends SimpleGeoModel.OriginRenderer<Rigg
                 .orElse(false);
     }
 
+    private static boolean isTorpedoEquipment(ResourceLocation equipmentModelId) {
+        return EquipmentDefinitions.find(equipmentModelId)
+                .map(def -> def.category() == EquipmentCategory.TORPEDO_LAUNCHER)
+                .orElse(false);
+    }
+
     private record PendingWeapon(int slotIndex, ResourceLocation equipmentModelId, Matrix4f pose, Matrix3f normal) {}
 
     private record RenderPassParams(
+            Object ownerKey,
             RiggingRenderState state,
             RiggingAnimationState animState,
+            RiggingAssetRegistry.HullVisualDef visual,
             Map<String, Integer> boneToSlot,
             RenderPassOptions options,
+            Set<String> effectiveHiddenBoneCubes,
             int packedLight,
             int packedOverlay,
             float partialTick,

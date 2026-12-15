@@ -16,7 +16,7 @@
     ]
   },
   "visual": {
-    "geo_model": "piranport:geo/abyssal/abyssal_carrier.geo.json",
+    "geo_model": "piranport:geo/abyssal/abyssal_humanoid_body.geo.json",
     "render_scale": 1.32,
     "charging_tint": "#2EC4B6",
     "texture": "piranport:textures/abyssal/boss_shinano.png"

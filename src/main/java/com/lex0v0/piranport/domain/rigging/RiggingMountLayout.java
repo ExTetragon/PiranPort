@@ -41,6 +41,55 @@ public final class RiggingMountLayout {
             new RiggingMountSlot(3, "weapon_3", -0.93, 1.13, -0.43, -10.0F, 0.0F, -115.0F, 115.0F, -30.0F, 40.0F, 0.44)
     );
 
+    // 0.6.6 六套舰种通用悬浮背架逻辑挂点（与 rigging_capital/cruiser/destroyer/carrier/light_carrier/submarine 实装枢轴精确对齐，误差 <= 0.01 格）。
+    public static final List<RiggingMountSlot> CAPITAL_DEFAULT = List.of(
+            new RiggingMountSlot(0, "weapon_0", 0.825, 1.025, 0.137, 0.0F, 0.0F, -110.0F, 110.0F, -35.0F, 45.0F, 0.66),
+            new RiggingMountSlot(1, "weapon_1", -0.850, 1.113, 0.012, 0.0F, 0.0F, -110.0F, 110.0F, -35.0F, 45.0F, 0.66),
+            new RiggingMountSlot(2, "weapon_2", 1.263, 1.012, -0.312, -10.0F, 0.0F, -115.0F, 115.0F, -35.0F, 45.0F, 0.60),
+            new RiggingMountSlot(3, "weapon_3", -1.300, 1.075, -0.413, 10.0F, 0.0F, -115.0F, 115.0F, -35.0F, 45.0F, 0.60),
+            new RiggingMountSlot(4, "weapon_4", 0.787, 1.350, -0.688, -12.0F, 0.0F, -115.0F, 115.0F, -30.0F, 40.0F, 0.56),
+            new RiggingMountSlot(5, "weapon_5", -1.363, 0.600, -0.800, 12.0F, 0.0F, -115.0F, 115.0F, -30.0F, 40.0F, 0.56)
+    );
+
+    public static final List<RiggingMountSlot> CRUISER_DEFAULT = List.of(
+            new RiggingMountSlot(0, "weapon_0", 0.750, 0.988, 0.062, 0.0F, 0.0F, -110.0F, 110.0F, -35.0F, 45.0F, 0.58),
+            new RiggingMountSlot(1, "weapon_1", -0.750, 1.113, -0.087, 0.0F, 0.0F, -110.0F, 110.0F, -35.0F, 45.0F, 0.58),
+            new RiggingMountSlot(2, "weapon_2", 1.087, 0.950, -0.338, -10.0F, 0.0F, -115.0F, 115.0F, -30.0F, 40.0F, 0.52),
+            new RiggingMountSlot(3, "weapon_3", -1.212, 0.688, -0.113, 10.0F, 0.0F, -115.0F, 115.0F, -30.0F, 40.0F, 0.52),
+            new RiggingMountSlot(4, "weapon_4", 0.662, 1.294, -0.600, -14.0F, 0.0F, -115.0F, 115.0F, -30.0F, 40.0F, 0.50)
+    );
+
+    public static final List<RiggingMountSlot> DESTROYER_DEFAULT = List.of(
+            new RiggingMountSlot(0, "weapon_0", 0.612, 0.988, -0.312, 0.0F, 0.0F, -110.0F, 110.0F, -35.0F, 45.0F, 0.48),
+            new RiggingMountSlot(1, "weapon_1", -0.613, 1.025, -0.188, 0.0F, 0.0F, -110.0F, 110.0F, -35.0F, 45.0F, 0.48),
+            new RiggingMountSlot(2, "weapon_2", 0.688, 0.863, 0.025, -10.0F, 0.0F, -115.0F, 115.0F, -30.0F, 40.0F, 0.44),
+            new RiggingMountSlot(3, "weapon_3", -0.975, 0.662, -0.038, 10.0F, 0.0F, -115.0F, 115.0F, -30.0F, 40.0F, 0.44)
+    );
+
+    public static final List<RiggingMountSlot> CARRIER_DEFAULT = List.of(
+            new RiggingMountSlot(0, "weapon_0", 0.863, 1.018, 0.400, 0.0F, 0.0F, -110.0F, 110.0F, -30.0F, 40.0F, 0.52),
+            new RiggingMountSlot(1, "weapon_1", -0.819, 1.093, 0.069, 0.0F, 0.0F, -110.0F, 110.0F, -30.0F, 40.0F, 0.50),
+            new RiggingMountSlot(2, "weapon_2", 0.863, 1.018, -0.112, 0.0F, 0.0F, -115.0F, 115.0F, -30.0F, 40.0F, 0.50),
+            new RiggingMountSlot(3, "weapon_3", -0.819, 1.093, -0.381, 0.0F, 0.0F, -115.0F, 115.0F, -30.0F, 40.0F, 0.48),
+            new RiggingMountSlot(4, "weapon_4", 0.863, 1.018, -0.600, 0.0F, 0.0F, -115.0F, 115.0F, -30.0F, 40.0F, 0.48),
+            new RiggingMountSlot(5, "weapon_5", -0.925, 0.760, -0.837, 12.0F, 0.0F, -115.0F, 115.0F, -30.0F, 40.0F, 0.46)
+    );
+
+    public static final List<RiggingMountSlot> LIGHT_CARRIER_DEFAULT = List.of(
+            new RiggingMountSlot(0, "weapon_0", 0.738, 1.018, 0.162, 0.0F, 0.0F, -110.0F, 110.0F, -30.0F, 40.0F, 0.46),
+            new RiggingMountSlot(1, "weapon_1", -0.713, 0.930, -0.025, 0.0F, 0.0F, -110.0F, 110.0F, -30.0F, 40.0F, 0.46),
+            new RiggingMountSlot(2, "weapon_2", 0.738, 1.018, -0.350, 0.0F, 0.0F, -115.0F, 115.0F, -30.0F, 40.0F, 0.44),
+            new RiggingMountSlot(3, "weapon_3", -0.713, 0.930, -0.412, 0.0F, 0.0F, -115.0F, 115.0F, -30.0F, 40.0F, 0.44),
+            new RiggingMountSlot(4, "weapon_4", 0.812, 0.708, -0.938, -10.0F, 0.0F, -115.0F, 115.0F, -30.0F, 40.0F, 0.42)
+    );
+
+    public static final List<RiggingMountSlot> SUBMARINE_DEFAULT = List.of(
+            new RiggingMountSlot(0, "weapon_0", 0.562, 0.812, 0.594, 0.0F, 0.0F, -90.0F, 90.0F, -35.0F, 35.0F, 0.48),
+            new RiggingMountSlot(1, "weapon_1", -0.550, 0.950, 0.181, 0.0F, 0.0F, -90.0F, 90.0F, -35.0F, 35.0F, 0.44),
+            new RiggingMountSlot(2, "weapon_2", 0.562, 0.694, 0.594, 0.0F, 0.0F, -90.0F, 90.0F, -35.0F, 35.0F, 0.48),
+            new RiggingMountSlot(3, "weapon_3", -0.713, 0.537, 0.319, 8.0F, 0.0F, -95.0F, 95.0F, -30.0F, 35.0F, 0.42)
+    );
+
     public record DataSnapshot(
             Map<ShipSize, List<RiggingMountSlot>> sizeLayouts,
             Map<ShipType, List<RiggingMountSlot>> typeLayouts,
@@ -67,6 +116,7 @@ public final class RiggingMountLayout {
     }
 
     private static final Map<ShipSize, List<RiggingMountSlot>> SIZE_DEFAULTS = new EnumMap<>(ShipSize.class);
+    private static final Map<ShipType, List<RiggingMountSlot>> TYPE_DEFAULTS = new EnumMap<>(ShipType.class);
     private static final Map<ShipType, List<RiggingMountSlot>> TYPE_OVERRIDES = new ConcurrentHashMap<>();
     private static final Map<ResourceLocation, List<RiggingMountSlot>> SHIP_OVERRIDES = new ConcurrentHashMap<>();
     private static volatile DataSnapshot dataSnapshot = DataSnapshot.EMPTY;
@@ -75,6 +125,16 @@ public final class RiggingMountLayout {
         SIZE_DEFAULTS.put(ShipSize.LARGE, LARGE_DEFAULT);
         SIZE_DEFAULTS.put(ShipSize.MEDIUM, MEDIUM_DEFAULT);
         SIZE_DEFAULTS.put(ShipSize.SMALL, SMALL_DEFAULT);
+
+        TYPE_DEFAULTS.put(ShipType.BATTLESHIP, CAPITAL_DEFAULT);
+        TYPE_DEFAULTS.put(ShipType.BATTLECRUISER, CAPITAL_DEFAULT);
+        TYPE_DEFAULTS.put(ShipType.HEAVY_CRUISER, CRUISER_DEFAULT);
+        TYPE_DEFAULTS.put(ShipType.LIGHT_CRUISER, CRUISER_DEFAULT);
+        TYPE_DEFAULTS.put(ShipType.DESTROYER, DESTROYER_DEFAULT);
+        TYPE_DEFAULTS.put(ShipType.MONITOR, DESTROYER_DEFAULT);
+        TYPE_DEFAULTS.put(ShipType.AIRCRAFT_CARRIER, CARRIER_DEFAULT);
+        TYPE_DEFAULTS.put(ShipType.LIGHT_AIRCRAFT_CARRIER, LIGHT_CARRIER_DEFAULT);
+        TYPE_DEFAULTS.put(ShipType.SUBMARINE, SUBMARINE_DEFAULT);
     }
 
     private RiggingMountLayout() {}
@@ -134,6 +194,12 @@ public final class RiggingMountLayout {
         if (shipSize != null) {
             List<RiggingMountSlot> dataSize = data.sizeLayouts().get(shipSize);
             if (dataSize != null) return dataSize;
+        }
+        if (shipType != null) {
+            List<RiggingMountSlot> builtInType = TYPE_DEFAULTS.get(shipType);
+            if (builtInType != null) return builtInType;
+        }
+        if (shipSize != null) {
             return SIZE_DEFAULTS.getOrDefault(shipSize, SMALL_DEFAULT);
         }
         return List.of();

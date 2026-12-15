@@ -2,6 +2,7 @@ package com.lex0v0.piranport.content.entity.abyssal;
 
 import com.lex0v0.piranport.content.entity.combat.NavalAircraftEntity;
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpec;
+import com.lex0v0.piranport.domain.abyssal.AbyssalWeaponAnchorKind;
 import com.lex0v0.piranport.domain.abyssal.AbyssalSquadState;
 import com.lex0v0.piranport.domain.abyssal.AbyssalWeaponLoadout;
 import com.lex0v0.piranport.rigging.RiggingTransformRules;
@@ -145,7 +146,7 @@ public abstract class AbstractAbyssalCarrierEntity extends AbstractAbyssalShipEn
         airWingController.pruneEnded(sl, launchIntervalTicks(spec), maxConcurrentWaves(), wingCdMult);
 
         // 航母防空副炮/防空导弹独立警戒空域。
-        Vec3 aaOrigin = position().add(0.0, 1.85, 0.0);
+        Vec3 aaOrigin = resolveMountPoint(AbyssalWeaponAnchorKind.SECONDARY_AA, 0);
         weaponRuntime.tickAntiAirMissile(sl, this, spec.weapons().missilePod(), aaOrigin);
         weaponRuntime.tickAntiAirSecondary(sl, this, spec.weapons().secondaryAa(), aaOrigin);
 

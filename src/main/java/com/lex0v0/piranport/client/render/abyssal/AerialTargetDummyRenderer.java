@@ -1,19 +1,17 @@
 package com.lex0v0.piranport.client.render.abyssal;
 
-import com.lex0v0.piranport.client.render.RenderPrimitives;
+import com.lex0v0.piranport.client.render.combat.AircraftMeshSupport;
 import com.lex0v0.piranport.content.entity.abyssal.AerialTargetDummyEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 
-// 空中演习靶机渲染器：高辨识橙银双翼靶机几何轮廓 + 64 格内悬浮/盘旋模式标识。
+// 空中演习靶机渲染器：复用 AircraftMeshSupport 轻量化 UV 3D 橙银靶机（零 WHITE_TEX）+ 64 格内悬浮/盘旋模式标识。
 public final class AerialTargetDummyRenderer extends EntityRenderer<AerialTargetDummyEntity> {
     public AerialTargetDummyRenderer(EntityRendererProvider.Context context) {
         super(context);
@@ -28,18 +26,7 @@ public final class AerialTargetDummyRenderer extends EntityRenderer<AerialTarget
         try {
             poseStack.translate(0.0F, 0.36F, 0.0F);
             poseStack.mulPose(Axis.YP.rotationDegrees(180.0F - bodyYaw));
-            VertexConsumer vc = bufferSource.getBuffer(RenderType.entityCutoutNoCull(RenderPrimitives.WHITE_TEX));
-            PoseStack.Pose pose = poseStack.last();
-            // 机身与橙色高可视演习涂装机鼻
-            RenderPrimitives.drawBox(pose, vc, -0.14F, -0.10F, -0.65F, 0.14F, 0.12F, 0.40F, 0xFFDCE4EC, packedLight);
-            RenderPrimitives.drawBox(pose, vc, -0.11F, -0.08F, 0.40F, 0.11F, 0.10F, 0.72F, 0xFFFF8C2E, packedLight);
-            // 后掠主翼
-            RenderPrimitives.drawBox(pose, vc, -0.95F, -0.03F, -0.22F, 0.95F, 0.04F, 0.18F, 0xFF3E7CB1, packedLight);
-            RenderPrimitives.drawBox(pose, vc, -0.92F, -0.02F, -0.18F, -0.58F, 0.05F, 0.16F, 0xFFFF8C2E, packedLight);
-            RenderPrimitives.drawBox(pose, vc, 0.58F, -0.02F, -0.18F, 0.92F, 0.05F, 0.16F, 0xFFFF8C2E, packedLight);
-            // 水平尾翼与垂尾
-            RenderPrimitives.drawBox(pose, vc, -0.42F, -0.02F, -0.66F, 0.42F, 0.03F, -0.44F, 0xFF6286A3, packedLight);
-            RenderPrimitives.drawBox(pose, vc, -0.03F, 0.04F, -0.64F, 0.03F, 0.30F, -0.44F, 0xFFFF8C2E, packedLight);
+            AircraftMeshSupport.renderTargetDrone(poseStack, bufferSource, packedLight);
         } finally {
             poseStack.popPose();
         }
@@ -55,6 +42,6 @@ public final class AerialTargetDummyRenderer extends EntityRenderer<AerialTarget
 
     @Override
     public ResourceLocation getTextureLocation(AerialTargetDummyEntity entity) {
-        return RenderPrimitives.WHITE_TEX;
+        return AircraftMeshSupport.resolveLiveTargetDummyTexture();
     }
 }

@@ -1,5 +1,7 @@
 package com.lex0v0.piranport.rigging;
 
+import com.lex0v0.piranport.domain.combat.DeckLandingPose;
+import com.lex0v0.piranport.domain.combat.DeckTakeoffPose;
 import com.lex0v0.piranport.domain.combat.MissileBallisticsMath;
 import com.lex0v0.piranport.domain.rigging.RiggingMountLayout;
 import com.lex0v0.piranport.domain.rigging.RiggingMountSlot;
@@ -13,6 +15,8 @@ import org.jetbrains.annotations.Nullable;
 public final class MuzzleResolver {
     private static final double CROUCH_Y_OFFSET = -0.25;
     private static final double MISSILE_MOUNT_VERTICAL_LIFT = 0.25;
+    private static final double AIRCRAFT_DECK_LIFT = 0.14;
+    private static final double AIRCRAFT_DECK_ROLL_DISTANCE = 1.25;
 
     public record MuzzlePose(Vec3 worldPos, Vec3 aimDirection, boolean withinTraverseLimits) {}
     public record MissileLaunchPose(Vec3 launchOrigin, Vec3 launchDirection) {}
@@ -101,5 +105,68 @@ public final class MuzzleResolver {
         Vec3 mountPos = playerPos.add(worldDx, worldDy, worldDz);
         Vec3 launchDir = MissileBallisticsMath.missileLaunchDirection(launchYawDeg, MissileBallisticsMath.LAUNCH_PITCH_UP_DEG);
         return new MissileLaunchPose(mountPos, launchDir);
+    }
+
+    // 航母甲板起飞衔接：以槽位局部挂点为起滑点、沿舰体跑道航向滑跑至离舰点，对接客户端 DeckTakeoffAnimator 留口。
+    public static DeckTakeoffPose resolveAircraftTakeoff(Player player, @Nullable ShipDefinition ship,
+                                                         int weaponSlot, float partialTick) {
+        float clampedTick = Mth.clamp(partialTick, 0.0F, 1.0F);
+        Vec3 basePos = player.getPosition(clampedTick);
+        float bodyYawDeg = Mth.rotLerp(clampedTick, player.yBodyRotO, player.yBodyRot);
+        var slotOpt = RiggingMountLayout.slotFor(ship, weaponSlot);
+        if (slotOpt.isEmpty()) {
+            Vec3 view = player.getViewVector(clampedTick);
+            Vec3 horiz = new Vec3(view.x, 0.0, view.z);
+            float yaw = horiz.lengthSqr() > 1.0E-4
+                    ? (float) Math.toDegrees(Math.atan2(-horiz.x, horiz.z))
+                    : bodyYawDeg;
+            return DeckTakeoffPose.fromDeckPoint(
+                    basePos.add(0.0, 2.2, 0.0), yaw, 1.8, DeckTakeoffPose.DEFAULT_FRIENDLY_CLIMB_PITCH_DEG);
+        }
+        return resolveAircraftTakeoffFromValues(basePos, bodyYawDeg, player.isCrouching(), slotOpt.get());
+    }
+
+    public static DeckTakeoffPose resolveAircraftTakeoffFromValues(Vec3 playerPos, float bodyYawDeg,
+                                                                   boolean crouching, RiggingMountSlot slot) {
+        Vec3 deckStart = computeDeckParkPos(playerPos, bodyYawDeg, crouching, slot);
+        return DeckTakeoffPose.fromDeckPoint(
+                deckStart, bodyYawDeg, AIRCRAFT_DECK_ROLL_DISTANCE, DeckTakeoffPose.DEFAULT_FRIENDLY_CLIMB_PITCH_DEG);
+    }
+
+    // 航母甲板着舰衔接：沿舰体跑道航向由舰尾下滑道切入至阻拦索接地点，与停机槽位及客户端 DeckTakeoffAnimator 对齐。
+    public static DeckLandingPose resolveAircraftLanding(Player player, @Nullable ShipDefinition ship,
+                                                         int weaponSlot, float partialTick) {
+        float clampedTick = Mth.clamp(partialTick, 0.0F, 1.0F);
+        Vec3 basePos = player.getPosition(clampedTick);
+        float bodyYawDeg = Mth.rotLerp(clampedTick, player.yBodyRotO, player.yBodyRot);
+        var slotOpt = RiggingMountLayout.slotFor(ship, weaponSlot);
+        if (slotOpt.isEmpty()) {
+            return DeckLandingPose.fromDeckPoint(
+                    basePos.add(0.0, 1.5, 0.0), bodyYawDeg,
+                    DeckLandingPose.DEFAULT_TOUCHDOWN_BACK_OFFSET,
+                    DeckLandingPose.DEFAULT_APPROACH_DISTANCE,
+                    DeckLandingPose.DEFAULT_FRIENDLY_GLIDE_PITCH_DEG);
+        }
+        return resolveAircraftLandingFromValues(basePos, bodyYawDeg, player.isCrouching(), slotOpt.get());
+    }
+
+    public static DeckLandingPose resolveAircraftLandingFromValues(Vec3 playerPos, float bodyYawDeg,
+                                                                   boolean crouching, RiggingMountSlot slot) {
+        Vec3 parkPos = computeDeckParkPos(playerPos, bodyYawDeg, crouching, slot);
+        return DeckLandingPose.fromDeckPoint(
+                parkPos, bodyYawDeg,
+                DeckLandingPose.DEFAULT_TOUCHDOWN_BACK_OFFSET,
+                DeckLandingPose.DEFAULT_APPROACH_DISTANCE,
+                DeckLandingPose.DEFAULT_FRIENDLY_GLIDE_PITCH_DEG);
+    }
+
+    private static Vec3 computeDeckParkPos(Vec3 playerPos, float bodyYawDeg, boolean crouching, RiggingMountSlot slot) {
+        double bodyRad = bodyYawDeg * Mth.DEG_TO_RAD;
+        double sin = Math.sin(bodyRad);
+        double cos = Math.cos(bodyRad);
+        double worldDx = slot.offsetX() * cos - slot.offsetZ() * sin;
+        double worldDz = slot.offsetX() * sin + slot.offsetZ() * cos;
+        double worldDy = slot.offsetY() + AIRCRAFT_DECK_LIFT + (crouching ? CROUCH_Y_OFFSET : 0.0);
+        return playerPos.add(worldDx, worldDy, worldDz);
     }
 }

@@ -15,7 +15,9 @@ import com.lex0v0.piranport.domain.abyssal.AbyssalFormationType;
 import com.lex0v0.piranport.domain.abyssal.AbyssalFriendlyFireMode;
 import com.lex0v0.piranport.domain.abyssal.AbyssalFriendlyFireSpec;
 import com.lex0v0.piranport.domain.abyssal.AbyssalHullClass;
+import com.lex0v0.piranport.domain.abyssal.AbyssalMountPoints;
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipClientVisualSpec;
+import com.lex0v0.piranport.domain.abyssal.AbyssalWeaponAnchorKind;
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpec;
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpecCatalog;
 import com.lex0v0.piranport.domain.abyssal.AbyssalSquadState;
@@ -183,6 +185,32 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
             return defOpt.get();
         }
         return fallbackSpec.toClientVisual();
+    }
+
+    public Vec3 resolveMountPoint(AbyssalWeaponAnchorKind kind, int sideIndex) {
+        var clientVis = level().isClientSide ? activeClientVisual() : null;
+        if (clientVis != null) {
+            return AbyssalMountPoints.resolveWorldPos(
+                    position(), yBodyRot, clientVis.visual().renderScale(),
+                    clientVis.hullClass(), clientVis.id(), kind, sideIndex);
+        }
+        AbyssalShipSpec spec = activeSpec();
+        return AbyssalMountPoints.resolveWorldPos(
+                position(), yBodyRot, spec.visual().renderScale(),
+                spec.hullClass(), spec.id(), kind, sideIndex);
+    }
+
+    public Vec3 resolveGunMuzzlePoint(boolean rightSide) {
+        var clientVis = level().isClientSide ? activeClientVisual() : null;
+        if (clientVis != null) {
+            return AbyssalMountPoints.resolveGunMuzzle(
+                    position(), yBodyRot, turretYawDeg(), clientVis.visual().renderScale(),
+                    clientVis.hullClass(), clientVis.id(), rightSide);
+        }
+        AbyssalShipSpec spec = activeSpec();
+        return AbyssalMountPoints.resolveGunMuzzle(
+                position(), yBodyRot, turretYawDeg(), spec.visual().renderScale(),
+                spec.hullClass(), spec.id(), rightSide);
     }
 
     public boolean isFlagship() {

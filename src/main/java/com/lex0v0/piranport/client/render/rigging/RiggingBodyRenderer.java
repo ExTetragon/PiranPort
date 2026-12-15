@@ -69,8 +69,8 @@ public final class RiggingBodyRenderer {
             if (tiltDeg != 0.0F) {
                 poseStack.mulPose(Axis.XP.rotationDegrees(tiltDeg));
             }
-            // 从 PlayerModel (+Y 向下, -Z 朝前) 翻转到 GeckoLib (+Y 向上, -Z 朝前)。
-            poseStack.scale(1.0F, -1.0F, 1.0F);
+            // 从 PlayerModel (+X 左, +Y 下, -Z 前) 以 det=+1 旋回 GeckoLib (-X 左, +Y 上, -Z 前)，避免左右镜像与法线翻转。
+            poseStack.scale(-1.0F, -1.0F, 1.0F);
             if (Math.abs(visual.yawOffset()) > 0.01F) {
                 poseStack.mulPose(Axis.YP.rotationDegrees(visual.yawOffset()));
             }
@@ -78,7 +78,7 @@ public final class RiggingBodyRenderer {
             poseStack.scale(scale, scale, scale);
 
             activeRenderer.renderRigging(poseStack, animatable, bufferSource, packedLight, OverlayTexture.NO_OVERLAY,
-                    partialTick, state, animState, visual, options);
+                    partialTick, animKey, state, animState, visual, options);
             return true;
         } finally {
             poseStack.popPose();
