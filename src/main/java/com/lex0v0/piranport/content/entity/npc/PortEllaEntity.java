@@ -7,14 +7,14 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
 
-// 港务官「艾拉」派生实体（由港区商店唯一托管，默认指向包内唯一一份萌系体素 v2.2 三端兼容模型，并继续支持数据包档案热覆写）。
+// 港务官「艾拉」派生实体（由港区商店唯一托管，默认指向包内独立的 M 档港务官模型，并继续支持数据包档案热覆写）。
 public final class PortEllaEntity extends AbstractPortNpcEntity {
     public static final ResourceLocation ELLA_GEO =
             ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "geo/npc/port_ella.geo.json");
     public static final ResourceLocation ELLA_TEX =
             ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "textures/entity/npc/port_ella.png");
     public static final ResourceLocation ELLA_ANIM =
-            ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "animations/npc/shipgirl_cute_base.animation.json");
+            ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "animations/npc/port_ella.animation.json");
 
     public PortEllaEntity(EntityType<? extends PortEllaEntity> type, Level level) {
         super(type, level);

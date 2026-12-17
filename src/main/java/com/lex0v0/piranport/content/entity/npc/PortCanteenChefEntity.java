@@ -47,7 +47,7 @@ public final class PortCanteenChefEntity extends AbstractPortNpcEntity {
     public ResourceLocation skinTextureLocation() {
         return NpcCatalog.canteenCuisine(cuisineId())
                 .map(CanteenCuisineDefinition::skinTexture)
-                .orElse(ResourceLocation.fromNamespaceAndPath("piranport", "textures/entity/npc/ships/yat_sen.png"));
+                .orElse(DEFAULT_SKIN);
     }
 
     public @Nullable ResourceLocation chefShipId() {

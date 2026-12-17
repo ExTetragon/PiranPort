@@ -491,16 +491,24 @@ public class AbstractHarborFacilityMenu extends AbstractContainerMenu implements
             return AdmiraltyTerminalItem.hasBindingTo(player, admiraltyPos, crossDim);
         }
 
-        // 本地模式：近距离直接面对目标锚点，或站在主世界提督府旁经中枢一站式跳转均可保持会话有效（ServerLevel 走 getChunkNow 绝不强载）。
-        if (player.distanceToSqr(Vec3.atCenterOf(anchorPos)) <= 64.0D
-                && getLoadedBlockEntity(player.level(), anchorPos) instanceof AbstractPortNpcAnchorBlockEntity be
+        // 本地模式：近距离直接面对目标锚点或该设施游荡中的活体托管 NPC，或站在主世界提督府旁经中枢一站式跳转均可保持会话有效（ServerLevel 走 getChunkNow 绝不强载）。
+        if (getLoadedBlockEntity(player.level(), anchorPos) instanceof AbstractPortNpcAnchorBlockEntity be
                 && be.facilityType() == facilityType) {
-            if (facilityType == HarborFacilityType.ADMIRALTY
-                    && player.level() instanceof ServerLevel sl
-                    && sl.dimension() == Level.OVERWORLD) {
-                return HarborRegistrySavedData.findRecord(sl, anchorPos).isPresent();
+            boolean nearAnchor = player.distanceToSqr(Vec3.atCenterOf(anchorPos)) <= 64.0D;
+            boolean nearManagedNpc = false;
+            if (!nearAnchor && player.level() instanceof ServerLevel) {
+                var npc = be.getManagedNpc();
+                nearManagedNpc = npc != null && npc.level() == player.level()
+                        && player.distanceToSqr(npc) <= 64.0D;
             }
-            return true;
+            if (nearAnchor || nearManagedNpc) {
+                if (facilityType == HarborFacilityType.ADMIRALTY
+                        && player.level() instanceof ServerLevel sl
+                        && sl.dimension() == Level.OVERWORLD) {
+                    return HarborRegistrySavedData.findRecord(sl, anchorPos).isPresent();
+                }
+                return true;
+            }
         }
         if (admiraltyPos != null
                 && player.distanceToSqr(Vec3.atCenterOf(admiraltyPos)) <= 64.0D

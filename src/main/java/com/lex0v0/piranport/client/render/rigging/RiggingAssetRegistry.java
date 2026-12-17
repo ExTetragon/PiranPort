@@ -844,9 +844,9 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
 
         public static FirstPersonVisualDef defaultForSize(ShipSize size) {
             return switch (size) {
-                case LARGE -> new FirstPersonVisualDef(true, 0.0F, 0.45F, -0.12F, 0.85F, DEFAULT_FP_HIDDEN_BONES, Set.of(4, 5));
-                case MEDIUM -> new FirstPersonVisualDef(true, 0.0F, 0.44F, -0.10F, 0.78F, DEFAULT_FP_HIDDEN_BONES, Set.of(4));
-                case SMALL -> new FirstPersonVisualDef(true, 0.0F, 0.42F, -0.08F, 0.68F, DEFAULT_FP_HIDDEN_BONES, Set.of());
+                case LARGE -> new FirstPersonVisualDef(true, 0.0F, 0.25F, -0.12F, 0.85F, DEFAULT_FP_HIDDEN_BONES, Set.of(4, 5));
+                case MEDIUM -> new FirstPersonVisualDef(true, 0.0F, 0.24F, -0.10F, 0.78F, DEFAULT_FP_HIDDEN_BONES, Set.of(4));
+                case SMALL -> new FirstPersonVisualDef(true, 0.0F, 0.22F, -0.08F, 0.68F, DEFAULT_FP_HIDDEN_BONES, Set.of());
             };
         }
     }

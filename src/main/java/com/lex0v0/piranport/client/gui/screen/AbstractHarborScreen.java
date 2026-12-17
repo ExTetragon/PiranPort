@@ -21,7 +21,6 @@ import java.util.function.Supplier;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -337,25 +336,9 @@ public abstract class AbstractHarborScreen<M extends AbstractHarborFacilityMenu>
         return tip;
     }
 
-    // 兼容 ScaledContainerScreen 等比缩放的 3D 实体预览渲染（统一 yOffset=0.05F）。
     protected final void renderEntityPortrait(
-            GuiGraphics g, int x1, int y1, int x2, int y2, int entitySizeBase, LivingEntity entity) {
-        float scale = screenScale();
-        int sx1 = Math.round(x1 * scale);
-        int sy1 = Math.round(y1 * scale);
-        int sx2 = Math.round(x2 * scale);
-        int sy2 = Math.round(y2 * scale);
-        int entitySize = Math.max(10, Math.round(entitySizeBase * scale));
-        g.pose().pushPose();
-        try {
-            if (scale < 1.0F) {
-                g.pose().scale(1.0F / scale, 1.0F / scale, 1.0F);
-            }
-            InventoryScreen.renderEntityInInventoryFollowsMouse(
-                    g, sx1, sy1, sx2, sy2, entitySize, 0.05F, rawMouseX(), rawMouseY(), entity);
-        } finally {
-            g.pose().popPose();
-        }
+            GuiGraphics g, int x1, int y1, int x2, int y2, int pixelsPerBlock, LivingEntity entity) {
+        EntityPortrait.render(g, x1, y1, x2, y2, pixelsPerBlock, entity, screenScale(), rawMouseX(), rawMouseY(), false);
     }
 
     protected static void renderScaledItem(GuiGraphics g, ItemStack stack, float x, float y, float scale, boolean slotBackdrop) {

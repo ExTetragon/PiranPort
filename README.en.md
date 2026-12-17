@@ -6,18 +6,17 @@
 
 **PiranPort** — a comprehensive **Warship Girls R**-themed mod for **Minecraft 1.21.1 (NeoForge)**: play as a shipgirl, gather resources, cook official dishes, build riggings and naval armaments, automate home-port expeditions and wireless refining, and battle Abyssal fleets across the Overworld, Sea Campaigns, and the Abyssal Will dimension. Content is organized into Combat, Logistics, and Exploration.
 
-> **In development · Version `0.6.8`**　The 24 built-in shipgirls, national rigging variants for nine ship types and their armaments now share a voxel design. Harbor and industrial facilities have dedicated models alongside harbor interfaces, the Combat HUD and the Radar Sea Chart.
+> **In development · Version `0.6.9`**　The 24 built-in shipgirls, national rigging variants for nine ship types and their armaments share a unified voxel design, while harbor NPCs now feature dedicated 3D models and villager-style wandering AI alongside harbor interfaces, the Combat HUD and the Radar Sea Chart.
 
-### 0.6.8 Shipgirls, rigging and armaments
+### 0.6.9 Harbor NPC models and wandering AI
 
-- **Shipgirls** use three height groups and shared guidelines for faces and body proportions. All 24 retain their individual features, hair colors and headwear.
-- **Rigging** uses seven base hulls for nine ship types, with 56 variants across eight nations. Port and starboard sections fold and deploy as the shipgirl moves between idle, movement and combat in first and third person.
-- **Armaments** have dedicated GeckoLib geometry for 72 equipment types. All 16 friendly aircraft share their deck and flight models. The Advanced Depth Charge Projector now follows the equipment of the same name in Warship Girls R (No. 112), with three inclined tubes on a blue-gray cradle and wide base.
-- **Ammunition** uses nine projectile models and separate friendly and Abyssal textures. Aerial bombs and air-dropped torpedoes render at 64% scale until impact or water entry. Ship- and submarine-launched torpedoes retain their full size. Item icons, ammunition costs and combat stats are unchanged.
+- **Harbor NPC models**　Harbor Shop Ella, Engineering Bureau Yubari, Academy Victory, and Japanese Canteen chef Akagi Kai now use dedicated GeckoLib models with walk/run and blinking animations, alongside unified entity and GUI portrait scaling.
+- **Villager-style wandering AI**　Secretaries, Ella, Yubari, Victory, and Canteen chefs stroll within a 12-block radius (25×25) when unlinked and roam across the Admiralty's dynamic territory radius when linked to a harbor, with wooden-door opening/closing, coastal water avoidance, interaction pause and facing, peer eye contact, soft out-of-bounds return, `0.6×1.95` single-door hitboxes, and kept-alive menus when talking to roaming NPCs.
+- **Rendering fixes**　Added thin facial-layer depth across all 24 shipgirls to eliminate pitch lighting seams, raised first-person rigging hover height, and removed full-rigging cull when looking steeply down.
 
 ---
 
-## Implemented Systems (as of `0.6.8`)
+## Implemented Systems (as of `0.6.9`)
 
 ### Combat
 - **Riggings, Transformation & Surface Movement**: Includes 24 built-in shipgirl rigging cores (21 craftable in the Shipyard plus 3 merit-exclusive legendary ships), shipgirl transformation, proficiency growth, and per-core cargo storage; paired with a customizable Combat HUD, Tactical Wheel, sea-surface jumping, direct 1-block step-up from water, surface fire persistence, and fire extinguishing via Quick Repair.
@@ -47,7 +46,7 @@
 | `0.3` | Abyssal Waters biome, Overworld sea ruins and Abyssal Bases, Radar Sea Chart, expanded Abyssal ship classes and fleet formations, plus the Admiralty, Harbor Shop, Engineering Bureau, Harbor Canteen, Harbor Academy, and Admiralty Terminal. | Completed |
 | `0.4` | Abyssal Will dimension, portals and homing buoys, Sea Campaigns, Decisive Fortresses and boss Pachina, Abyssal building blocks and initial character models, plus Admiralty upgrades, Public Canteen, wireless logistics, crude/port refineries, and expeditions. | Completed |
 | `0.5` | Expanded to 24 shipgirls, 72 weapons and equipment items, and effects for all 48 dishes; added bosses Shinano and Erika, multi-mode Sea Campaigns, upgraded carrier aircraft, custom battle sound effects, JEI support, and the *Harbor Guide*. | Completed |
-| `0.6` | Added 3D models for all 24 shipgirls, universal friendly and Abyssal 3D riggings and weapons, carrier takeoff and landing animations, plus final equipment icons, core portraits, and harbor/industrial block models; upgraded harbor GUIs, the Combat HUD, and the drag-and-drop HUD layout editor; added sea-surface jumping and step-up, surface fire persistence, auto Quick Repair, owner-online Admiralty chunk loading, and boundary preview. | Current (`0.6.8`) |
+| `0.6` | Added 3D models for all 24 shipgirls and harbor NPCs, villager-style harbor NPC wandering AI, universal friendly and Abyssal 3D riggings and weapons, carrier takeoff and landing animations, plus final equipment icons, core portraits, and harbor/industrial block models; upgraded harbor GUIs, the Combat HUD, and the drag-and-drop HUD layout editor; added sea-surface jumping and step-up, surface fire persistence, auto Quick Repair, owner-online Admiralty chunk loading, and boundary preview. | Current (`0.6.9`) |
 | `1.1` | Remaining Abyssal Will sea biomes, lore ruins and clues, the final world boss, and Sanctuary PiranPort. | Planned |
 | `1.2` | Overworld wild ports, Touhou Little Maid (TLM) compatibility, more themed Decisive Fortresses and legendary gear, and a story archive book. | Planned |
 
@@ -61,7 +60,7 @@
 | Mod ID | `piranport` |
 | Package / Maven Group | `com.lex0v0.piranport` |
 | Organization | lex0v0 |
-| Current artifact | `piranport-0.6.8.jar` |
+| Current artifact | `piranport-0.6.9.jar` |
 | Dependencies | Minecraft `1.21.1` / NeoForge `>=21.1.148` (dev baseline `21.1.259`) / GeckoLib 4 `[4.9.0,5.0)` (external standalone dependency, not jar-in-jar) |
 
 ---

@@ -15,7 +15,6 @@ import com.lex0v0.piranport.network.NpcNetworking;
 import com.lex0v0.piranport.registry.ModItems;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Inventory;
@@ -81,20 +80,8 @@ public final class StarterShipPackScreen extends ScaledContainerScreen<StarterSh
                     && (NpcCatalog.hasCuteShipModel(opt.shipId()) || ShipgirlSkinResolver.resolveShipSkin(opt.shipId()) != null)
                     ? ClientNpcPreviewCache.shipPreview(opt.shipId()) : null;
             if (previewEntity != null) {
-                float sc = screenScale();
-                int sx1 = Math.round((px + 1) * sc);
-                int sy1 = Math.round((py + 1) * sc);
-                int sx2 = Math.round((px + pw - 1) * sc);
-                int sy2 = Math.round((py + ph - 1) * sc);
-                int size = Math.max(10, Math.round(20 * sc));
-                g.pose().pushPose();
-                try {
-                    if (sc < 1.0F) g.pose().scale(1.0F / sc, 1.0F / sc, 1.0F);
-                    InventoryScreen.renderEntityInInventoryFollowsMouse(
-                            g, sx1, sy1, sx2, sy2, size, 0.05F, rawMouseX(), rawMouseY(), previewEntity);
-                } finally {
-                    g.pose().popPose();
-                }
+                EntityPortrait.render(g, px + 1, py + 1, px + pw - 1, py + ph - 1, 20,
+                        previewEntity, screenScale(), rawMouseX(), rawMouseY(), false);
             } else {
                 ItemStack icon = ShipDefinitions.byId(opt.shipId()) != null
                         ? RiggingCoreRules.create(opt.shipId()) : new ItemStack(ModItems.RIGGING_CORE.get());

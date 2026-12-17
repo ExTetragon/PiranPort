@@ -1,9 +1,9 @@
 {
   "display_name_key": "entity.piranport.port_victory",
   "anchor_block": "piranport:harbor_academy",
-  "model": "piranport:geo/npc/port_humanoid_slim.geo.json",
-  "texture": "piranport:textures/entity/npc/port_victory.png",
-  "animation": "piranport:animations/abyssal/naval_humanoid.animation.json",
+  "model": "piranport:geo/npc/port_victory.geo.json",
+  "texture": "piranport:textures/entity/npc/port/port_victory.png",
+  "animation": "piranport:animations/npc/port_victory.animation.json",
   "greeting_stages": [
     {
       "id": "stage_has_core",

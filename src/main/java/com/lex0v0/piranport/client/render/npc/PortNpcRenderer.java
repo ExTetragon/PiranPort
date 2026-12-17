@@ -31,7 +31,7 @@ import software.bernie.geckolib.cache.object.GeoBone;
 import software.bernie.geckolib.loading.object.BakedAnimations;
 import software.bernie.geckolib.renderer.GeoObjectRenderer;
 
-// 港区独立 NPC 渲染器：共用 port_humanoid_slim.geo.json，动态支持秘书舰/主厨换肤、缺失贴图回退与 WeakHashMap 零泄露缓存。
+// 港区 NPC 按实体选择配套的几何、贴图和动作，资源重载时一起失效。
 public final class PortNpcRenderer extends EntityRenderer<AbstractPortNpcEntity> {
     public static final ResourceLocation DEFAULT_GEO =
             ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "geo/npc/port_humanoid_slim.geo.json");
@@ -65,20 +65,19 @@ public final class PortNpcRenderer extends EntityRenderer<AbstractPortNpcEntity>
         ANIMATABLES.clear();
     }
 
-    private static ResourceLocation resolveExistingTexture(ResourceLocation candidate) {
-        if (candidate == null) return DEFAULT_TEX;
-        Minecraft mc = Minecraft.getInstance();
-        if (mc != null && mc.getResourceManager().getResource(candidate).isPresent()) {
-            return candidate;
-        }
-        return DEFAULT_TEX;
+    private static boolean hasModelSet(ResourceLocation geo, ResourceLocation texture, ResourceLocation animation) {
+        if (geo == null || texture == null || animation == null) return false;
+        BakedAnimations clips = GeckoLibCache.getBakedAnimations().get(animation);
+        return clips != null && clips.getAnimation("idle") != null
+                && GeckoLibCache.getBakedModels().containsKey(geo)
+                && Minecraft.getInstance().getResourceManager().getResource(texture).isPresent();
     }
 
     @Override
     public void render(AbstractPortNpcEntity entity, float entityYaw, float partialTick, PoseStack poseStack,
                        MultiBufferSource bufferSource, int packedLight) {
         ResourceLocation geo = entity.geoModelLocation();
-        ResourceLocation tex = resolveExistingTexture(entity.skinTextureLocation());
+        ResourceLocation tex = entity.skinTextureLocation();
         ResourceLocation anim = entity.animationLocation();
 
         float bodyYaw = Mth.rotLerp(partialTick, entity.yBodyRotO, entity.yBodyRot);
@@ -90,17 +89,17 @@ public final class PortNpcRenderer extends EntityRenderer<AbstractPortNpcEntity>
         poseStack.pushPose();
         try {
             poseStack.mulPose(Axis.YP.rotationDegrees(180.0F - bodyYaw));
-            float renderScale = resolveRenderScale(entity);
-            if (Math.abs(renderScale - 1.0F) > 1.0E-3F) {
+            boolean available = hasModelSet(geo, tex, anim);
+            float renderScale = available ? resolveRenderScale(entity, geo) : 1.0F;
+            if (renderScale != 1.0F) {
                 poseStack.scale(renderScale, renderScale, renderScale);
             }
             var models = GeckoLibCache.getBakedModels();
             CACHE_GUARD.refresh(models, GeckoLibCache.getBakedAnimations(), ANIMATABLES::clear);
-            boolean geoPresent = models.containsKey(geo);
-            ResourceLocation effectiveGeo = geoPresent ? geo : DEFAULT_GEO;
-            ResourceLocation effectiveTex = geoPresent ? tex : DEFAULT_TEX;
-            ResourceLocation effectiveAnim = geoPresent ? anim : DEFAULT_ANIM;
-            if (models.containsKey(effectiveGeo)) {
+            ResourceLocation effectiveGeo = available ? geo : DEFAULT_GEO;
+            ResourceLocation effectiveTex = available ? tex : DEFAULT_TEX;
+            ResourceLocation effectiveAnim = available ? anim : DEFAULT_ANIM;
+            if (available || hasModelSet(DEFAULT_GEO, DEFAULT_TEX, DEFAULT_ANIM)) {
                 NpcAnimatable animatable = ANIMATABLES.get(entity);
                 if (animatable == null
                         || !animatable.geoModel.equals(effectiveGeo)
@@ -109,6 +108,7 @@ public final class PortNpcRenderer extends EntityRenderer<AbstractPortNpcEntity>
                     ANIMATABLES.put(entity, animatable);
                 }
                 animatable.texture = effectiveTex;
+                animatable.updateGait(entity, partialTick);
                 animatable.relHeadYawRad = relHeadYawRad;
                 animatable.headPitchRad = headPitchRad;
                 RenderType renderType = RenderType.entityCutoutNoCull(effectiveTex);
@@ -128,10 +128,12 @@ public final class PortNpcRenderer extends EntityRenderer<AbstractPortNpcEntity>
 
     @Override
     public ResourceLocation getTextureLocation(AbstractPortNpcEntity entity) {
-        return resolveExistingTexture(entity.skinTextureLocation());
+        ResourceLocation texture = entity.skinTextureLocation();
+        return hasModelSet(entity.geoModelLocation(), texture, entity.animationLocation()) ? texture : DEFAULT_TEX;
     }
 
-    private static float resolveRenderScale(AbstractPortNpcEntity entity) {
+    // 与舰娘本体共用一次建模单位换算。独立 NPC、Slim 回退和被资源包替换的不同几何保持原尺寸。
+    private static float resolveRenderScale(AbstractPortNpcEntity entity, ResourceLocation geo) {
         ResourceLocation shipId = null;
         if (entity instanceof PortSecretaryEntity sec) {
             shipId = sec.shipId();
@@ -140,7 +142,8 @@ public final class PortNpcRenderer extends EntityRenderer<AbstractPortNpcEntity>
         }
         if (shipId != null) {
             var charDef = RiggingAssetRegistry.INSTANCE.resolveCharacter(shipId);
-            if (charDef != null && Float.isFinite(charDef.scale()) && charDef.scale() > 0.0F) {
+            if (charDef != null && geo.equals(charDef.geoModel())
+                    && Float.isFinite(charDef.scale()) && charDef.scale() > 0.0F) {
                 return charDef.scale();
             }
         }
@@ -148,6 +151,8 @@ public final class PortNpcRenderer extends EntityRenderer<AbstractPortNpcEntity>
     }
 
     private static final class NpcAnimatable extends SimpleGeoAnimatable {
+        private static final RawAnimation WALK_LOOP = RawAnimation.begin().thenLoop("walk");
+        private static final RawAnimation RUN_LOOP = RawAnimation.begin().thenLoop("run");
         private static final RawAnimation BLINK_LOOP = RawAnimation.begin().thenLoop("pre_parallel1");
 
         final ResourceLocation geoModel;
@@ -155,12 +160,33 @@ public final class PortNpcRenderer extends EntityRenderer<AbstractPortNpcEntity>
         ResourceLocation texture;
         float relHeadYawRad;
         float headPitchRad;
+        boolean walking;
+        boolean running;
 
         NpcAnimatable(ResourceLocation geoModel, ResourceLocation texture, ResourceLocation animation) {
-            super("npc_idle", 4);
+            super("npc_locomotion", 4);
             this.geoModel = geoModel;
             this.texture = texture;
             this.animation = animation;
+        }
+
+        void updateGait(AbstractPortNpcEntity entity, float partialTick) {
+            // 原地转头、浮动和界面预览保持呼吸。走跑分设进入与退出阈值，避免速度抖动。
+            float stride = entity.walkAnimation.speed(partialTick);
+            double dx = entity.getX() - entity.xo;
+            double dz = entity.getZ() - entity.zo;
+            double stepSquared = dx * dx + dz * dz;
+            boolean displaced = stepSquared > 0.0004D && stepSquared < 1.0D;
+            walking = stride > (walking ? 0.04F : 0.08F) || displaced;
+            double fastStep = running ? 0.22D : 0.27D;
+            running = walking && (entity.isSprinting() || (displaced && stepSquared > fastStep * fastStep));
+        }
+
+        @Override
+        protected PlayState selectAnimation(BakedAnimations anims, AnimationState<? extends SimpleGeoAnimatable> state) {
+            if (running && anims.getAnimation("run") != null) return state.setAndContinue(RUN_LOOP);
+            if (walking && anims.getAnimation("walk") != null) return state.setAndContinue(WALK_LOOP);
+            return super.selectAnimation(anims, state);
         }
 
         @Override

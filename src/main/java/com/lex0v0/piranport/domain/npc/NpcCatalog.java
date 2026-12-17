@@ -121,6 +121,11 @@ public final class NpcCatalog {
             ResourceLocation.fromNamespaceAndPath("piranport", "lion");
     public static final ResourceLocation LION_ANIM =
             ResourceLocation.fromNamespaceAndPath("piranport", "animations/npc/lion.animation.json");
+    // 日式主厨有独立人物模型，不占用舰娘核心或可出击舰船名额。
+    private static final ResourceLocation AKAGI_ID =
+            ResourceLocation.fromNamespaceAndPath("piranport", "akagi");
+    private static final ResourceLocation AKAGI_ANIM =
+            ResourceLocation.fromNamespaceAndPath("piranport", "animations/npc/akagi.animation.json");
     private static final Set<ResourceLocation> CUTE_SHIP_MODELS = Set.of(
             LEXINGTON_ID,
             CHANGCHUN_ID,
@@ -145,7 +150,8 @@ public final class NpcCatalog {
             SHIMAKAZE_ID,
             GEARING_ID,
             MISSOURI_ID,
-            LION_ID);
+            LION_ID,
+            AKAGI_ID);
     private static final Map<ResourceLocation, ResourceLocation> CUTE_SHIP_ANIMS = Map.ofEntries(
             Map.entry(LEXINGTON_ID, LEXINGTON_ANIM),
             Map.entry(CHANGCHUN_ID, CHANGCHUN_ANIM),
@@ -170,7 +176,8 @@ public final class NpcCatalog {
             Map.entry(SHIMAKAZE_ID, SHIMAKAZE_ANIM),
             Map.entry(GEARING_ID, GEARING_ANIM),
             Map.entry(MISSOURI_ID, MISSOURI_ANIM),
-            Map.entry(LION_ID, LION_ANIM));
+            Map.entry(LION_ID, LION_ANIM),
+            Map.entry(AKAGI_ID, AKAGI_ANIM));
 
     public static boolean hasCuteShipModel(ResourceLocation shipId) {
         return shipId != null && CUTE_SHIP_MODELS.contains(shipId);

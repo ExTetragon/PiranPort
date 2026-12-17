@@ -10,7 +10,7 @@
         "offset": [0.0, 0.36, 0.24],
         "firstPerson": {
           "enabled": true,
-          "offset": [0.0, 0.45, -0.12],
+          "offset": [0.0, 0.25, -0.12],
           "scale": 0.85,
           "hiddenBones": ["hull_base", "stack", "radar_mast"],
           "hiddenSlots": [4, 5]
@@ -25,7 +25,7 @@
         "offset": [0.0, 0.36, 0.24],
         "firstPerson": {
           "enabled": true,
-          "offset": [0.0, 0.44, -0.10],
+          "offset": [0.0, 0.24, -0.10],
           "scale": 0.78,
           "hiddenBones": ["hull_base", "stack", "radar_mast"],
           "hiddenSlots": [4]
@@ -40,7 +40,7 @@
         "offset": [0.0, 0.36, 0.24],
         "firstPerson": {
           "enabled": true,
-          "offset": [0.0, 0.42, -0.08],
+          "offset": [0.0, 0.22, -0.08],
           "scale": 0.68,
           "hiddenBones": ["hull_base", "stack", "radar_mast"],
           "hiddenSlots": []
@@ -85,7 +85,7 @@
         },
         "firstPerson": {
           "enabled": true,
-          "offset": [0.0, 0.53, -0.12],
+          "offset": [0.0, 0.33, -0.12],
           "scale": 0.84,
           "hiddenBones": ["hull_base", "stack", "radar_mast", "superstructure", "pod_aft_left", "pod_aft_right"],
           "hiddenSlots": [4, 5]
@@ -128,7 +128,7 @@
         },
         "firstPerson": {
           "enabled": true,
-          "offset": [0.0, 0.52, -0.12],
+          "offset": [0.0, 0.32, -0.12],
           "scale": 0.82,
           "hiddenBones": ["hull_base", "stack", "radar_mast", "superstructure", "pod_aft_left", "pod_aft_right"],
           "hiddenSlots": [4, 5]
@@ -170,7 +170,7 @@
         },
         "firstPerson": {
           "enabled": true,
-          "offset": [0.0, 0.44, -0.10],
+          "offset": [0.0, 0.24, -0.10],
           "scale": 0.82,
           "hiddenBones": ["hull_base", "stack", "radar_mast", "pod_aft_left"],
           "hiddenSlots": [4]
@@ -212,7 +212,7 @@
         },
         "firstPerson": {
           "enabled": true,
-          "offset": [0.0, 0.44, -0.10],
+          "offset": [0.0, 0.24, -0.10],
           "scale": 0.80,
           "hiddenBones": ["hull_base", "stack", "radar_mast", "pod_aft_left"],
           "hiddenSlots": [4]
@@ -253,7 +253,7 @@
         },
         "firstPerson": {
           "enabled": true,
-          "offset": [0.0, 0.34, -0.08],
+          "offset": [0.0, 0.14, -0.08],
           "scale": 0.80,
           "hiddenBones": ["hull_base", "stack", "radar_mast"],
           "hiddenSlots": []
@@ -294,7 +294,7 @@
         },
         "firstPerson": {
           "enabled": true,
-          "offset": [0.0, 0.42, -0.08],
+          "offset": [0.0, 0.22, -0.08],
           "scale": 0.82,
           "hiddenBones": ["hull_base", "stack", "radar_mast"],
           "hiddenSlots": []
@@ -337,7 +337,7 @@
         },
         "firstPerson": {
           "enabled": true,
-          "offset": [0.0, 0.44, -0.10],
+          "offset": [0.0, 0.24, -0.10],
           "scale": 0.82,
           "hiddenBones": ["hull_base", "stack", "radar_mast", "superstructure", "pod_aft_right"],
           "hiddenSlots": [2, 3, 4, 5]
@@ -379,7 +379,7 @@
         },
         "firstPerson": {
           "enabled": true,
-          "offset": [0.0, 0.43, -0.10],
+          "offset": [0.0, 0.23, -0.10],
           "scale": 0.80,
           "hiddenBones": ["hull_base", "stack", "radar_mast", "pod_aft_left"],
           "hiddenSlots": [2, 3, 4]
@@ -420,7 +420,7 @@
         },
         "firstPerson": {
           "enabled": true,
-          "offset": [0.0, 0.28, -0.08],
+          "offset": [0.0, 0.08, -0.08],
           "scale": 0.78,
           "hiddenBones": ["hull_base", "stack", "radar_mast", "superstructure"],
           "hiddenSlots": []

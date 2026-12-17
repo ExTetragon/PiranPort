@@ -27,10 +27,8 @@ import software.bernie.geckolib.cache.GeckoLibCache;
 @EventBusSubscriber(modid = PiranPort.MODID, value = Dist.CLIENT)
 public final class RiggingFirstPersonRenderer {
     private static final float INVISIBLE_TEAMMATE_ALPHA = 0.15F;
-    private static final float MAX_PITCH_DEG = 62.0F;
     private static final double WING_SIDE_REACH = 1.48;
     private static final double WING_FORWARD_TIP = 0.55;
-    private static final double WALL_PROBE_DOWN = 0.35;
 
     private static long lastWallProbeTick = Long.MIN_VALUE;
     private static int lastWallProbePlayerId = -1;
@@ -61,7 +59,6 @@ public final class RiggingFirstPersonRenderer {
 
         float partialTick = event.getPartialTick().getGameTimeDeltaPartialTick(false);
         if (player.getSwimAmount(partialTick) > 0.05F) return;
-        if (Mth.lerp(partialTick, player.xRotO, player.getXRot()) > MAX_PITCH_DEG) return;
 
         float alpha = 1.0F;
         if (player.isInvisible()) {
@@ -98,7 +95,7 @@ public final class RiggingFirstPersonRenderer {
             Vec3 leftDir = leftProbeDirection(bodyYaw, visual.yawOffset());
             Vec3 bodyForward = forwardProbeDirection(bodyYaw, 0.0F);
             Vec3 wingForward = forwardProbeDirection(bodyYaw, visual.yawOffset());
-            // 按翼臂外展与前伸武器真实包络探测墙体，按客户端 tick 缓存避免高刷屏每帧 8 次 clip。
+            // 两舷独立探墙，每个客户端 tick 缓存一次。
             cachedLeftBlocked = isWingBlockedByWall(player, camPos, leftDir, bodyForward, wingForward, fp, entityScale);
             cachedRightBlocked = isWingBlockedByWall(player, camPos, leftDir.scale(-1.0), bodyForward, wingForward, fp, entityScale);
             lastWallProbeTick = gameTick;
@@ -122,7 +119,7 @@ public final class RiggingFirstPersonRenderer {
         MultiBufferSource.BufferSource bufferSource = mc.renderBuffers().bufferSource();
         poseStack.pushPose();
         try {
-            // 使用原版实体插值、潜行偏移和比例；结构件只随躯干偏航，不随视线俯仰。
+            // 舰装跟随躯干偏航。低头时由相机视锥自然裁剪，保留仍在画面内的舱段。
             Vec3 origin = playerPos.add(renderOffset).subtract(camPos);
             poseStack.translate(origin.x, origin.y, origin.z);
             poseStack.scale(entityScale, entityScale, entityScale);

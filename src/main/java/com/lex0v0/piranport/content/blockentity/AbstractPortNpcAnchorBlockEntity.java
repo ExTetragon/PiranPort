@@ -7,6 +7,7 @@ import com.lex0v0.piranport.content.harbor.HarborFacilityOpener;
 import com.lex0v0.piranport.content.harbor.HarborLogisticsEngine;
 import com.lex0v0.piranport.content.harbor.HarborRegistrySavedData;
 import com.lex0v0.piranport.domain.npc.HarborFacilityType;
+import com.lex0v0.piranport.domain.npc.NpcWanderMath;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -30,7 +31,7 @@ import org.jetbrains.annotations.Nullable;
 
 // 通用港区独立 NPC 锚点方块实体基类：统一不落盘驻员托管、参数化状态提示（杜绝串名）、防重叠站位与零强载开窗。
 public abstract class AbstractPortNpcAnchorBlockEntity extends BlockEntity {
-    private static final double MAX_LEASH_DISTANCE_SQR = 36.0D;
+    private static final double INTERACT_LOOK_DISTANCE_SQR = 100.0D;
     private static final String TAG_NPC_VISIBLE = "NpcVisible";
 
     protected @Nullable UUID managedNpcUuid;
@@ -168,7 +169,8 @@ public abstract class AbstractPortNpcAnchorBlockEntity extends BlockEntity {
         if (alive != null) {
             BlockPos spot = findSafeSpawnPos(sl);
             if (spot != null) {
-                moveEntityToSpot(alive, spot);
+                alive.updateWanderBounds(resolveWanderBounds(sl));
+                moveEntityToSpot(alive, spot, true);
                 return true;
             }
             if (caller != null) {
@@ -193,6 +195,27 @@ public abstract class AbstractPortNpcAnchorBlockEntity extends BlockEntity {
         return spawned;
     }
 
+    // 纯内存零强载解析当前游荡范围：已连接港区走提督府 activeRadius，否则走以锚点为中心半径 12 格（25×25）。
+    public NpcWanderMath.WanderBounds resolveWanderBounds(ServerLevel sl) {
+        if (sl != null && sl.dimension() == Level.OVERWORLD) {
+            BlockPos harborAdm = facilityType() == HarborFacilityType.ADMIRALTY
+                    ? worldPosition
+                    : HarborRegistrySavedData.findCoveringAdmiralty(sl, worldPosition);
+            if (harborAdm != null) {
+                var recOpt = HarborRegistrySavedData.findRecord(sl, harborAdm);
+                if (recOpt.isPresent()) {
+                    var rec = recOpt.get();
+                    return NpcWanderMath.WanderBounds.linked(
+                            rec.admiraltyPos().getX(),
+                            rec.admiraltyPos().getY(),
+                            rec.admiraltyPos().getZ(),
+                            rec.activeRadius());
+                }
+            }
+        }
+        return NpcWanderMath.WanderBounds.unlinked(worldPosition.getX(), worldPosition.getY(), worldPosition.getZ());
+    }
+
     public void reconcileManagedNpc(ServerLevel sl) {
         if (!shouldSpawnNpc()) {
             if (managedNpcUuid != null) {
@@ -202,11 +225,13 @@ public abstract class AbstractPortNpcAnchorBlockEntity extends BlockEntity {
         }
         AbstractPortNpcEntity alive = getManagedNpc();
         if (alive != null) {
-            Vec3 anchorCenter = Vec3.atCenterOf(worldPosition);
-            if (alive.position().distanceToSqr(anchorCenter) > MAX_LEASH_DISTANCE_SQR) {
+            NpcWanderMath.WanderBounds bounds = resolveWanderBounds(sl);
+            alive.updateWanderBounds(bounds);
+            if (NpcWanderMath.shouldHardRecall(
+                    bounds, alive.getX(), alive.getY(), alive.getZ(), alive.outOfBoundsTicks())) {
                 BlockPos spot = findSafeSpawnPos(sl);
                 if (spot != null) {
-                    moveEntityToSpot(alive, spot);
+                    moveEntityToSpot(alive, spot, true);
                 }
             }
             return;
@@ -228,8 +253,9 @@ public abstract class AbstractPortNpcAnchorBlockEntity extends BlockEntity {
         AbstractPortNpcEntity npc = createManagedNpc(sl);
         if (npc == null) return false;
         npc.bindAnchor(worldPosition);
+        npc.updateWanderBounds(resolveWanderBounds(sl));
         npc.setProfileId(profileId());
-        moveEntityToSpot(npc, spot);
+        moveEntityToSpot(npc, spot, false);
         if (!sl.addFreshEntity(npc)) {
             return false;
         }
@@ -237,7 +263,7 @@ public abstract class AbstractPortNpcAnchorBlockEntity extends BlockEntity {
         return true;
     }
 
-    private void moveEntityToSpot(AbstractPortNpcEntity npc, BlockPos spot) {
+    private void moveEntityToSpot(AbstractPortNpcEntity npc, BlockPos spot, boolean pauseStroll) {
         Direction facing = getBlockState().hasProperty(AbstractPortNpcAnchorBlock.FACING)
                 ? getBlockState().getValue(AbstractPortNpcAnchorBlock.FACING)
                 : Direction.NORTH;
@@ -246,6 +272,7 @@ public abstract class AbstractPortNpcAnchorBlockEntity extends BlockEntity {
         npc.setYHeadRot(yaw);
         npc.setYBodyRot(yaw);
         npc.setDeltaMovement(Vec3.ZERO);
+        npc.onRecalledToAnchor(pauseStroll);
     }
 
     public @Nullable BlockPos findSafeSpawnPos(ServerLevel sl) {
@@ -308,6 +335,10 @@ public abstract class AbstractPortNpcAnchorBlockEntity extends BlockEntity {
         beforeLocalOpen(sl);
         if (shouldSpawnNpc() && getManagedNpc() == null && remainingCooldownTicks(sl) <= 0L) {
             spawnManagedNpc(sl);
+        }
+        AbstractPortNpcEntity npc = getManagedNpc();
+        if (npc != null && npc.distanceToSqr(player) <= INTERACT_LOOK_DISTANCE_SQR) {
+            npc.markInteracting(player);
         }
         // 仅从提督府本身或提督府/终端一站式跳转进入的菜单挂载 admiraltyPos；直接右键远端附属设施不挂载，避免点击「返回提督府」因超距把两窗一起关掉。
         BlockPos admiraltyPos = facilityType() == HarborFacilityType.ADMIRALTY ? worldPosition : null;

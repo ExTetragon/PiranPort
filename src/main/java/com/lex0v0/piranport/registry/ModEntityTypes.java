@@ -198,31 +198,31 @@ public final class ModEntityTypes {
                     .updateInterval(1)
                     .build("piranport:naval_aircraft"));
 
-    // 4.1.1 港务官「艾拉」派生不落盘实体（1.0×1.95 Slim 人形骨架）
+    // 4.1.1 港务官「艾拉」派生不落盘实体（0.6×1.95 村民标准碰撞箱，支持穿过单格门与走廊）
     public static final DeferredHolder<EntityType<?>, EntityType<com.lex0v0.piranport.content.entity.npc.PortEllaEntity>> PORT_ELLA = ENTITIES.register(
             "port_ella",
             () -> EntityType.Builder.of(com.lex0v0.piranport.content.entity.npc.PortEllaEntity::new, MobCategory.MISC)
-                    .sized(1.0F, 1.95F)
+                    .sized(0.6F, 1.95F)
                     .eyeHeight(1.62F)
                     .clientTrackingRange(10)
                     .updateInterval(2)
                     .build("piranport:port_ella"));
 
-    // 4.1.2 工程局首席技师「夕张」派生不落盘实体（1.0×1.95 Slim 人形骨架）
+    // 4.1.2 工程局首席技师「夕张」派生不落盘实体（0.6×1.95 村民标准碰撞箱）
     public static final DeferredHolder<EntityType<?>, EntityType<com.lex0v0.piranport.content.entity.npc.PortYubariEntity>> PORT_YUBARI = ENTITIES.register(
             "port_yubari",
             () -> EntityType.Builder.of(com.lex0v0.piranport.content.entity.npc.PortYubariEntity::new, MobCategory.MISC)
-                    .sized(1.0F, 1.95F)
+                    .sized(0.6F, 1.95F)
                     .eyeHeight(1.62F)
                     .clientTrackingRange(10)
                     .updateInterval(2)
                     .build("piranport:port_yubari"));
 
-    // 4.1.3 提督府秘书舰身份投影与港区餐厅五菜系舰娘主厨派生不落盘实体
+    // 4.1.3 提督府秘书舰身份投影与港区餐厅五菜系舰娘主厨派生不落盘实体（0.6×1.95 村民标准碰撞箱）
     public static final DeferredHolder<EntityType<?>, EntityType<com.lex0v0.piranport.content.entity.npc.PortSecretaryEntity>> PORT_SECRETARY = ENTITIES.register(
             "port_secretary",
             () -> EntityType.Builder.of(com.lex0v0.piranport.content.entity.npc.PortSecretaryEntity::new, MobCategory.MISC)
-                    .sized(1.0F, 1.95F)
+                    .sized(0.6F, 1.95F)
                     .eyeHeight(1.62F)
                     .clientTrackingRange(10)
                     .updateInterval(2)
@@ -231,17 +231,17 @@ public final class ModEntityTypes {
     public static final DeferredHolder<EntityType<?>, EntityType<com.lex0v0.piranport.content.entity.npc.PortCanteenChefEntity>> PORT_CANTEEN_CHEF = ENTITIES.register(
             "port_canteen_chef",
             () -> EntityType.Builder.of(com.lex0v0.piranport.content.entity.npc.PortCanteenChefEntity::new, MobCategory.MISC)
-                    .sized(1.0F, 1.95F)
+                    .sized(0.6F, 1.95F)
                     .eyeHeight(1.62F)
                     .clientTrackingRange(10)
                     .updateInterval(2)
                     .build("piranport:port_canteen_chef"));
 
-    // 4.1.4 港区学院教官「胜利号」派生不落盘实体（1.0×1.95 共享 Slim 人形骨架）
+    // 4.1.4 港区学院教官「胜利号」派生不落盘实体（0.6×1.95 村民标准碰撞箱）
     public static final DeferredHolder<EntityType<?>, EntityType<com.lex0v0.piranport.content.entity.npc.PortVictoryEntity>> PORT_VICTORY = ENTITIES.register(
             "port_victory",
             () -> EntityType.Builder.of(com.lex0v0.piranport.content.entity.npc.PortVictoryEntity::new, MobCategory.MISC)
-                    .sized(1.0F, 1.95F)
+                    .sized(0.6F, 1.95F)
                     .eyeHeight(1.62F)
                     .clientTrackingRange(10)
                     .updateInterval(2)

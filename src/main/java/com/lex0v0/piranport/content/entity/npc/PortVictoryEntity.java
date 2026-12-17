@@ -5,7 +5,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
 
-// 港区学院教官「胜利号」派生不落盘实体（1.0×1.95 共享 Slim 骨架，提供单核战术研修与实弹演习速训入口）。
+// 港区学院教官「胜利号」派生不落盘实体（由学院档案选择 L 档专属模型，提供单核战术研修与实弹演习速训入口）。
 public final class PortVictoryEntity extends AbstractPortNpcEntity {
     public PortVictoryEntity(EntityType<? extends PortVictoryEntity> type, Level level) {
         super(type, level);
