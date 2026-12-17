@@ -24,12 +24,22 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 // 世界交互只打开菜单；采集与其他移除分别保存或散落缓存。
 public final class AmmunitionFactoryBlock extends FacingMachineBlock {
-    // 规整粗轮廓碰撞与选框（4 盒、~90 体素格）：保留输送底台、压装机悬臂与料斗轮廓及开放空腔，避免 45 细碎装饰盒引发瞄准掉帧。
+    // 双道台面前低后高。四个箱体单独占位，斜牌前唇、牌面和上沿分段贴合。
     private static final VoxelShape NORTH = Shapes.or(
-            box(0, 0, 0, 16, 7.5, 16),
-            box(3, 7.5, 10.5, 8.5, 12.5, 15),
-            box(3, 12.5, 4.5, 8.5, 15.25, 15),
-            box(10, 7.5, 9.5, 15, 12.5, 14.5)).optimize();
+            box(0.1, 0, 0.5, 3.5, 0.75, 15.5),
+            box(12.5, 0, 0.5, 15.9, 0.75, 15.5),
+            box(0.1, 0.75, 0.5, 15.9, 6, 15.5),
+            box(0.55, 6, 1.5, 7.5, 6.85, 6),
+            box(8.5, 6, 1.5, 15.45, 6.85, 6),
+            box(0.55, 6, 6, 7.5, 9.45, 11.5),
+            box(8.5, 6, 6, 15.45, 9.45, 11.5),
+            box(2.25, 6.85, 1.5, 6.25, 9.45, 5.2),
+            box(9.75, 6.85, 1.5, 13.75, 9.45, 5.2),
+            box(2.25, 9.45, 6.85, 6.25, 11.6, 10.35),
+            box(9.75, 9.45, 6.85, 13.75, 11.6, 10.35),
+            box(0.55, 6, 11.5, 15.45, 14.3, 15.25),
+            box(0.55, 11.6, 10.35, 15.45, 14.3, 11.5),
+            box(0.55, 12.85, 9.4, 15.45, 15.6442668, 11.5)).optimize();
 
     public AmmunitionFactoryBlock(Properties properties){super(properties,NORTH);}
     @Override protected MapCodec<? extends BaseEntityBlock> codec(){return simpleCodec(AmmunitionFactoryBlock::new);}

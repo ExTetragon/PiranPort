@@ -6,6 +6,7 @@ import com.lex0v0.piranport.registry.ModBlockEntities;
 import com.lex0v0.piranport.registry.ModDataComponents;
 import com.mojang.serialization.MapCodec;
 import java.util.List;
+import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -45,10 +46,30 @@ public final class ExpeditionDeskBlock extends BaseEntityBlock {
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final EnumProperty<DoubleBlockHalf> HALF = VerticalDoubleBlockSupport.HALF;
 
-    private static final VoxelShape LOWER_SHAPE = Shapes.or(
-            box(1, 0, 1, 15, 4, 15),
-            box(2, 4, 2, 14, 16, 14)).optimize();
-    private static final VoxelShape UPPER_SHAPE = box(2, 0, 2, 14, 14, 14);
+    // 下格为图柜、桌沿和卷轴支座。上格用固定的舵轮旋转范围，选框不随动画抖动。
+    private static final Map<Direction, VoxelShape> LOWER_SHAPES =
+            AbstractPortNpcAnchorBlock.Shapes4Way.buildHorizontalCache(Shapes.or(
+                    box(0.75, 0, 1.375, 4, 1, 14.625),
+                    box(12, 0, 1.375, 15.25, 1, 14.625),
+                    box(0.5, 1, 0.75, 15.5, 2.625, 15.25),
+                    box(1, 2.625, 1, 15, 11.5, 14.5),
+                    box(0.25, 11.5, 0.375, 15.75, 13.25, 15.625),
+                    box(2.375, 13.25, 1.25, 13.625, 14, 8.5),
+                    box(0.875, 13.25, 9.375, 2.625, 16, 12),
+                    box(13.375, 13.25, 9.375, 15.125, 16, 12),
+                    box(6.25, 13.25, 8.5, 9.75, 16, 11.625),
+                    box(4, 13.25, 12.125, 12, 14.875, 14.75)));
+    private static final Map<Direction, VoxelShape> UPPER_SHAPES =
+            AbstractPortNpcAnchorBlock.Shapes4Way.buildHorizontalCache(Shapes.or(
+                    box(0.5, 0, 9.25, 15.5, 15.75, 12.25),
+                    box(1, 0, 12.25, 15, 1.375, 14.25),
+                    box(1.125, 1.375, 12.25, 5, 6.5, 13.75),
+                    box(11, 1.375, 12.25, 14.875, 6.5, 13.75),
+                    box(6.875, 0, 7.5, 9.125, 7.75, 9.25),
+                    box(6.5, 5.5, 2.625, 9.5, 8.5, 9.25),
+                    box(3, 2, 3.125, 13, 12, 4.875),
+                    box(1.375, 4.75, 3.25, 14.625, 9.25, 4.75),
+                    box(5.75, 0.375, 3.25, 10.25, 13.625, 4.75)));
 
     public ExpeditionDeskBlock(Properties properties) {
         super(properties);
@@ -71,7 +92,8 @@ public final class ExpeditionDeskBlock extends BaseEntityBlock {
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return state.getValue(HALF) == DoubleBlockHalf.UPPER ? UPPER_SHAPE : LOWER_SHAPE;
+        return (state.getValue(HALF) == DoubleBlockHalf.UPPER ? UPPER_SHAPES : LOWER_SHAPES)
+                .get(state.getValue(FACING));
     }
 
     @Override

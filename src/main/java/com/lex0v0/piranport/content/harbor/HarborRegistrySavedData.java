@@ -140,14 +140,11 @@ public final class HarborRegistrySavedData extends SavedData {
         }
     }
 
-    public record PlacementRegisterResult(HarborRecord record, boolean regeneratedDuplicateId) {}
-
     public record ChunkLoadToggleResult(HarborRecord record, List<HarborRecord> autoDisabled) {}
 
     private final Map<BlockPos, HarborRecord> records = new LinkedHashMap<>();
     private final Map<UUID, BlockPos> byHarborId = new HashMap<>();
     private final Map<UUID, Set<BlockPos>> byOwnerUuid = new HashMap<>();
-    private final Set<UUID> deregisteredHarborIds = new LinkedHashSet<>();
 
     public HarborRegistrySavedData() {}
 
@@ -159,8 +156,8 @@ public final class HarborRegistrySavedData extends SavedData {
         return level.getServer().overworld().getDataStorage().computeIfAbsent(factory(), DATA_NAME);
     }
 
-    public boolean isDeregistered(@Nullable UUID harborId) {
-        return harborId != null && deregisteredHarborIds.contains(harborId);
+    public boolean hasHarbor(@Nullable UUID harborId) {
+        return harborId != null && byHarborId.containsKey(harborId);
     }
 
     public static Optional<HarborRecord> findRecord(ServerLevel level, BlockPos admiraltyPos) {
@@ -368,9 +365,9 @@ public final class HarborRegistrySavedData extends SavedData {
                 for (BlockEntity be : chunk.getBlockEntities().values()) {
                     if (be instanceof HarborBoundMachine machine) {
                         UUID currentId = machine.boundHarborId();
-                        boolean wasDeregistered = isDeregistered(currentId);
+                        boolean stale = currentId != null && !hasHarbor(currentId);
                         if (currentId == null
-                                || wasDeregistered
+                                || stale
                                 || (replaceTempHarborId != null && replaceTempHarborId.equals(currentId))) {
                             BlockPos bp = be.getBlockPos();
                             if (NpcLedgerMath.isWithinHarborBounds(
@@ -379,7 +376,7 @@ public final class HarborRegistrySavedData extends SavedData {
                                 UUID resolved = HarborInfrastructureMath.resolveHarborForUnowned(
                                         bp.getX(), bp.getY(), bp.getZ(), candidates);
                                 if (resolved != null) {
-                                    if (wasDeregistered && be instanceof ExpeditionDeskBlockEntity desk) {
+                                    if (stale && be instanceof ExpeditionDeskBlockEntity desk) {
                                         desk.handleHarborDeregistered(true);
                                     }
                                     machine.setBoundHarborId(resolved);
@@ -407,8 +404,8 @@ public final class HarborRegistrySavedData extends SavedData {
         return created;
     }
 
-    // 真实玩家放置提督府统一登记入口（3 行同 ID 碰撞保护：若世界内已有另一座活港占着该 UUID，则重生成新 UUID）。
-    public PlacementRegisterResult registerFromPlayerPlacement(
+    // 真实玩家放置提督府统一登记入口：每次落块分配全新 harborId，保留打包件中的基建等级、半径、秘书舰与港史统计。
+    public HarborRecord registerFromPlayerPlacement(
             ServerLevel overworld,
             BlockPos admiraltyPos,
             UUID ownerUuid,
@@ -418,32 +415,28 @@ public final class HarborRegistrySavedData extends SavedData {
         HarborRecord prevUnowned = records.get(key);
         UUID replaceTempId = (prevUnowned != null && prevUnowned.ownerUuid() == null)
                 ? prevUnowned.harborId() : null;
-        boolean regenerated = false;
-        UUID id;
+        UUID id = UUID.randomUUID();
         int level = 0;
         int radius = HarborInfrastructureMath.DEFAULT_RADIUS;
         ResourceLocation secretary = null;
+        long expDone = 0L;
+        long fuelMb = 0L;
         if (storage != null) {
             level = HarborInfrastructureMath.clampLevel(storage.harborLevel());
             radius = HarborInfrastructureMath.clampActiveRadius(level, storage.activeRadius());
             secretary = storage.secretaryShipId().orElse(null);
-            BlockPos occupant = byHarborId.get(storage.harborId());
-            if ((occupant != null && !occupant.equals(key)) || isDeregistered(storage.harborId())) {
-                id = UUID.randomUUID();
-                regenerated = true;
-            } else {
-                id = storage.harborId();
-            }
-        } else {
-            id = UUID.randomUUID();
+            expDone = storage.totalExpeditionsCompleted();
+            fuelMb = storage.totalFuelRefinedMb();
         }
         int mask = scanLoadedFacilitiesMask(overworld, key, radius, key, HarborFacilityType.ADMIRALTY, null);
         List<CanteenSlotSnapshot> canteens = fillCanteensInOrder(overworld, key, radius, List.of(), null);
         HarborRecord rec = new HarborRecord(key, id, ownerUuid, level, radius, mask, secretary, customName, canteens);
         putRecord(rec);
-        adoptUnownedMachinesInLoadedChunks(overworld, key, radius,
-                replaceTempId != null && !replaceTempId.equals(id) ? replaceTempId : null);
-        return new PlacementRegisterResult(rec, regenerated);
+        if (overworld != null && (expDone > 0L || fuelMb > 0L)) {
+            HarborLogisticsSavedData.get(overworld).seedHistory(id, expDone, fuelMb);
+        }
+        adoptUnownedMachinesInLoadedChunks(overworld, key, radius, replaceTempId);
+        return rec;
     }
 
     // 仅刷新当前已在册的提督府，严禁为已注销的无主状态旧港自动补登记复活！
@@ -537,34 +530,36 @@ public final class HarborRegistrySavedData extends SavedData {
         return Optional.of(new ChunkLoadToggleResult(updated, List.copyOf(autoDisabled)));
     }
 
-    // 生存拆除（搬家）：直接切断并清空所有外部容器绑定与餐厅前 5 绑定快照，保留 activeExpeditions 与港史统计。
-    public @Nullable HarborRecord dismantleHarbor(ServerLevel overworld, BlockPos admiraltyPos) {
+    // 方块被挖下/摧毁时直接注销原港区：释放常载区块、回写港史供掉落打包、清理物流与在途配额并解绑已加载后勤机器（绝不强载未加载区块）。
+    public @Nullable HarborRecord deregisterHarborAt(ServerLevel overworld, BlockPos admiraltyPos) {
         HarborRecord removed = removeRecordInternal(admiraltyPos);
         if (removed != null && overworld != null) {
             HarborChunkLoadManager.onHarborRemoved(overworld, removed.admiraltyPos());
-            HarborLogisticsSavedData.get(overworld).clearBindingsOnDismantle(removed.harborId());
+            HarborLogisticsSavedData log = HarborLogisticsSavedData.get(overworld);
+            LevelChunk admChunk = overworld.getChunkSource().getChunkNow(
+                    removed.admiraltyPos().getX() >> 4, removed.admiraltyPos().getZ() >> 4);
+            if (admChunk != null
+                    && admChunk.getBlockEntity(removed.admiraltyPos())
+                            instanceof com.lex0v0.piranport.content.blockentity.AdmiraltyBlockEntity admBe) {
+                admBe.applyHistoryStats(
+                        log.totalExpeditionsCompleted(removed.harborId()),
+                        log.totalFuelRefinedMb(removed.harborId()));
+            }
+            Map<UUID, HarborLogisticsSavedData.ActiveExpeditionSlot> activeSlots = log.activeExpeditions(removed.harborId());
+            log.removeHarbor(removed.harborId());
+            releaseLoadedMachinesOnDeregister(overworld, removed, activeSlots);
         }
         return removed;
     }
 
-    // 永久注销：记录注销 ID 并除名，立即中止召回已加载远征并解除已加载后勤机器绑定，清数据破坏掉落提督府（不强载未加载区块）；机器、核心与待领产物均保留。
+    // 永久注销（GUI/指令）：除名、中止召回在途远征并解除后勤机器绑定，清数据破坏掉落干净提督府；机器、核心与待领产物均保留。
     public @Nullable HarborRecord deregisterHarbor(ServerLevel overworld, @Nullable UUID harborId) {
         if (harborId == null) return null;
         BlockPos pos = byHarborId.get(harborId);
         if (pos == null) return null;
-        HarborRecord removed = removeRecordInternal(pos);
-        if (removed != null) {
-            if (deregisteredHarborIds.add(harborId)) {
-                setDirty();
-            }
-            if (overworld != null) {
-                HarborChunkLoadManager.onHarborRemoved(overworld, removed.admiraltyPos());
-                HarborLogisticsSavedData log = HarborLogisticsSavedData.get(overworld);
-                Map<UUID, HarborLogisticsSavedData.ActiveExpeditionSlot> activeSlots = log.activeExpeditions(harborId);
-                log.removeHarbor(harborId);
-                releaseLoadedMachinesOnDeregister(overworld, removed, activeSlots);
-                AdmiraltyBlock.breakAndDropClean(overworld, pos);
-            }
+        HarborRecord removed = deregisterHarborAt(overworld, pos);
+        if (removed != null && overworld != null) {
+            AdmiraltyBlock.breakAndDropClean(overworld, pos);
         }
         return removed;
     }
@@ -684,7 +679,7 @@ public final class HarborRegistrySavedData extends SavedData {
                     kept.add(s);
                 }
             }
-            canteens = List.copyOf(kept);
+            canteens = fillCanteensInOrder(overworld, existing.admiraltyPos(), clamped, kept, null);
         }
         if (!canteens.isEmpty()) {
             mask |= HarborFacilityType.CANTEEN.bitMask();
@@ -860,14 +855,9 @@ public final class HarborRegistrySavedData extends SavedData {
             .defaultValue("canteens", List.of())
             .defaultValue("chunkLoadingEnabled", false).build();
 
-    private record DeregisteredHarborDto(UUID harborId) {}
-    private static final Codec<DeregisteredHarborDto> DEREGISTERED_CODEC = RecordCodec.of(DeregisteredHarborDto.class);
-
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         SavedDataCodecs.writeList(tag, "Harbors", RECORD_CODEC, records.values());
-        SavedDataCodecs.writeList(tag, "DeregisteredHarbors", DEREGISTERED_CODEC,
-                deregisteredHarborIds.stream().map(DeregisteredHarborDto::new).toList());
         return tag;
     }
 
@@ -880,11 +870,6 @@ public final class HarborRegistrySavedData extends SavedData {
             data.byHarborId.put(rec.harborId(), rec.admiraltyPos());
             if (rec.ownerUuid() != null) {
                 data.byOwnerUuid.computeIfAbsent(rec.ownerUuid(), ignored -> new LinkedHashSet<>()).add(rec.admiraltyPos());
-            }
-        }
-        for (DeregisteredHarborDto dto : SavedDataCodecs.readList(tag, "DeregisteredHarbors", DEREGISTERED_CODEC)) {
-            if (dto.harborId() != null) {
-                data.deregisteredHarborIds.add(dto.harborId());
             }
         }
         return data;

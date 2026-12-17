@@ -1,285 +1,69 @@
 {
   "parent": "minecraft:block/block",
-  "texture_size": [
-    64,
-    64
-  ],
   "textures": {
+    "fittings": "piranport:block/harbor_fittings",
     "atlas": "piranport:block/port_refinery_atlas",
-    "particle": "piranport:block/steel_block"
+    "particle": "piranport:block/port_refinery_particle",
+    "panels": "piranport:block/harbor_panels"
   },
   "elements": [
-    {
-      "from": [
-        0,
-        0,
-        0
-      ],
-      "to": [
-        16,
-        6,
-        16
-      ],
-      "faces": {
-        "north": {
-          "uv": [
-            0.0,
-            2.5,
-            4.0,
-            4.0
-          ],
-          "texture": "#atlas"
-        },
-        "south": {
-          "uv": [
-            12.0,
-            6.5,
-            16.0,
-            8.0
-          ],
-          "texture": "#atlas"
-        },
-        "east": {
-          "uv": [
-            0.0,
-            2.5,
-            4.0,
-            4.0
-          ],
-          "texture": "#atlas"
-        },
-        "west": {
-          "uv": [
-            0.0,
-            2.5,
-            4.0,
-            4.0
-          ],
-          "texture": "#atlas"
-        },
-        "up": {
-          "uv": [
-            4.0,
-            0.0,
-            8.0,
-            4.0
-          ],
-          "texture": "#atlas"
-        },
-        "down": {
-          "uv": [
-            0.0,
-            0.0,
-            4.0,
-            4.0
-          ],
-          "texture": "#atlas"
-        }
-      }
-    },
-    {
-      "from": [
-        1,
-        6,
-        1
-      ],
-      "to": [
-        8,
-        13,
-        15
-      ],
-      "faces": {
-        "north": {
-          "uv": [
-            12.0,
-            2.25,
-            13.75,
-            4.0
-          ],
-          "texture": "#atlas"
-        },
-        "south": {
-          "uv": [
-            12.0,
-            2.25,
-            13.75,
-            4.0
-          ],
-          "texture": "#atlas"
-        },
-        "east": {
-          "uv": [
-            12.25,
-            2.25,
-            15.75,
-            4.0
-          ],
-          "texture": "#atlas"
-        },
-        "west": {
-          "uv": [
-            12.25,
-            2.25,
-            15.75,
-            4.0
-          ],
-          "texture": "#atlas"
-        },
-        "up": {
-          "uv": [
-            0.25,
-            4.25,
-            2.0,
-            7.75
-          ],
-          "texture": "#atlas"
-        },
-        "down": {
-          "uv": [
-            12.0,
-            0.0,
-            13.75,
-            3.5
-          ],
-          "texture": "#atlas"
-        }
-      }
-    },
-    {
-      "from": [
-        8,
-        6,
-        1
-      ],
-      "to": [
-        15,
-        15,
-        15
-      ],
-      "faces": {
-        "north": {
-          "uv": [
-            9.0,
-            5.0,
-            10.75,
-            7.25
-          ],
-          "texture": "#atlas"
-        },
-        "south": {
-          "uv": [
-            13.0,
-            5.0,
-            14.75,
-            7.25
-          ],
-          "texture": "#atlas"
-        },
-        "east": {
-          "uv": [
-            8.25,
-            1.75,
-            11.75,
-            4.0
-          ],
-          "texture": "#atlas"
-        },
-        "west": {
-          "uv": [
-            8.25,
-            1.75,
-            11.75,
-            4.0
-          ],
-          "texture": "#atlas"
-        },
-        "up": {
-          "uv": [
-            8.25,
-            0.25,
-            10.0,
-            3.75
-          ],
-          "texture": "#atlas"
-        },
-        "down": {
-          "uv": [
-            8.0,
-            0.0,
-            9.75,
-            3.5
-          ],
-          "texture": "#atlas"
-        }
-      }
-    },
-    {
-      "from": [
-        10,
-        15,
-        6
-      ],
-      "to": [
-        13,
-        16,
-        9
-      ],
-      "faces": {
-        "north": {
-          "uv": [
-            0.0,
-            0.0,
-            0.75,
-            0.25
-          ],
-          "texture": "#atlas"
-        },
-        "south": {
-          "uv": [
-            0.0,
-            0.0,
-            0.75,
-            0.25
-          ],
-          "texture": "#atlas"
-        },
-        "east": {
-          "uv": [
-            0.0,
-            0.0,
-            0.75,
-            0.25
-          ],
-          "texture": "#atlas"
-        },
-        "west": {
-          "uv": [
-            0.0,
-            0.0,
-            0.75,
-            0.25
-          ],
-          "texture": "#atlas"
-        },
-        "up": {
-          "uv": [
-            1.25,
-            5.25,
-            2.0,
-            6.0
-          ],
-          "texture": "#atlas"
-        },
-        "down": {
-          "uv": [
-            0.0,
-            0.0,
-            0.75,
-            0.75
-          ],
-          "texture": "#atlas"
-        }
-      }
-    }
+    {"name":"shoe_00","from":[13.4,0.0,0.75],"to":[15.65,1.15,3.0],"faces":{"north":{"uv":[13.0,14.25,13.5625,14.5375],"texture":"#fittings"},"south":{"uv":[13.0,14.25,13.5625,14.5375],"texture":"#fittings"},"east":{"uv":[13.0,14.25,13.5625,14.5375],"texture":"#fittings"},"west":{"uv":[13.0,14.25,13.5625,14.5375],"texture":"#fittings"},"down":{"uv":[13.0,14.25,13.5625,14.8125],"texture":"#fittings"}}},
+    {"name":"shoe_01","from":[13.4,0.0,13.0],"to":[15.65,1.15,15.25],"faces":{"north":{"uv":[13.0,14.25,13.5625,14.5375],"texture":"#fittings"},"south":{"uv":[13.0,14.25,13.5625,14.5375],"texture":"#fittings"},"east":{"uv":[13.0,14.25,13.5625,14.5375],"texture":"#fittings"},"west":{"uv":[13.0,14.25,13.5625,14.5375],"texture":"#fittings"},"down":{"uv":[13.0,14.25,13.5625,14.8125],"texture":"#fittings"}}},
+    {"name":"shoe_10","from":[0.35,0.0,0.75],"to":[2.6,1.15,3.0],"faces":{"north":{"uv":[13.0,14.25,13.5625,14.5375],"texture":"#fittings"},"south":{"uv":[13.0,14.25,13.5625,14.5375],"texture":"#fittings"},"east":{"uv":[13.0,14.25,13.5625,14.5375],"texture":"#fittings"},"west":{"uv":[13.0,14.25,13.5625,14.5375],"texture":"#fittings"},"down":{"uv":[13.0,14.25,13.5625,14.8125],"texture":"#fittings"}}},
+    {"name":"shoe_11","from":[0.35,0.0,13.0],"to":[2.6,1.15,15.25],"faces":{"north":{"uv":[13.0,14.25,13.5625,14.5375],"texture":"#fittings"},"south":{"uv":[13.0,14.25,13.5625,14.5375],"texture":"#fittings"},"east":{"uv":[13.0,14.25,13.5625,14.5375],"texture":"#fittings"},"west":{"uv":[13.0,14.25,13.5625,14.5375],"texture":"#fittings"},"down":{"uv":[13.0,14.25,13.5625,14.8125],"texture":"#fittings"}}},
+    {"name":"lower_rail","from":[0.35,1.15,0.75],"to":[15.65,1.9,15.25],"faces":{"north":{"uv":[7.0875,4.625,10.9125,4.8125],"texture":"#fittings"},"south":{"uv":[7.0875,4.625,10.9125,4.8125],"texture":"#fittings"},"east":{"uv":[7.1875,4.625,10.8125,4.8125],"texture":"#fittings"},"west":{"uv":[7.1875,4.625,10.8125,4.8125],"texture":"#fittings"},"up":{"uv":[7.0875,1.1875,10.9125,4.8125],"texture":"#fittings"},"down":{"uv":[7.0875,1.1875,10.9125,4.8125],"texture":"#fittings"}}},
+    {"name":"side_0","from":[14.6,1.9,2.5],"to":[15.6,8.25,15.0],"faces":{"south":{"uv":[8.875,2.20625,9.125,3.79375],"texture":"#fittings"},"east":{"uv":[4.0625,13.33125,7.1875,14.91875],"texture":"#panels"},"west":{"uv":[0.5625,12.33125,3.6875,13.91875],"texture":"#atlas"}}},
+    {"name":"post_0","from":[14.6,1.9,1.0],"to":[15.6,8.25,2.5],"faces":{"north":{"uv":[11.625,9.08125,11.875,10.66875],"texture":"#atlas"},"east":{"uv":[11.5625,9.08125,11.9375,10.66875],"texture":"#atlas"},"west":{"uv":[11.5625,9.08125,11.9375,10.66875],"texture":"#atlas"}}},
+    {"name":"side_1","from":[0.4,1.9,2.5],"to":[1.4,8.25,15.0],"faces":{"south":{"uv":[8.875,2.20625,9.125,3.79375],"texture":"#fittings"},"east":{"uv":[0.5625,12.33125,3.6875,13.91875],"texture":"#atlas"},"west":{"uv":[0.5625,5.58125,3.6875,7.16875],"texture":"#panels"}}},
+    {"name":"post_1","from":[0.4,1.9,1.0],"to":[1.4,8.25,2.5],"faces":{"north":{"uv":[11.625,9.08125,11.875,10.66875],"texture":"#atlas"},"east":{"uv":[11.5625,9.08125,11.9375,10.66875],"texture":"#atlas"},"west":{"uv":[11.5625,9.08125,11.9375,10.66875],"texture":"#atlas"}}},
+    {"name":"body","from":[1.4,1.9,7.8],"to":[14.6,8.25,15.0],"faces":{"north":{"uv":[0.6,9.58125,3.9,11.16875],"texture":"#atlas"},"south":{"uv":[3.975,10.58125,7.275,12.16875],"texture":"#panels"}}},
+    {"name":"worktop","from":[0.0,8.25,1.0],"to":[16.0,9.25,15.5],"faces":{"north":{"uv":[4.5,0.625,8.5,0.875],"texture":"#atlas"},"south":{"uv":[4.5,0.625,8.5,0.875],"texture":"#atlas"},"east":{"uv":[4.6875,0.625,8.3125,0.875],"texture":"#atlas"},"west":{"uv":[4.6875,0.625,8.3125,0.875],"texture":"#atlas"},"up":{"uv":[7.0,1.1875,11.0,4.8125],"texture":"#fittings"},"down":{"uv":[7.0,1.1875,11.0,4.8125],"texture":"#fittings"}}},
+    {"name":"identifier","from":[2.15,8.0,0.75],"to":[6.65,9.5,1.0],"faces":{"north":{"uv":[9.25,6.5,11.5,7.25],"texture":"#fittings"},"south":{"uv":[13.4375,13.8125,14.5625,14.1875],"texture":"#fittings"},"east":{"uv":[13.96875,13.8125,14.03125,14.1875],"texture":"#fittings"},"west":{"uv":[13.96875,13.8125,14.03125,14.1875],"texture":"#fittings"},"up":{"uv":[13.4375,13.96875,14.5625,14.03125],"texture":"#fittings"},"down":{"uv":[13.4375,13.96875,14.5625,14.03125],"texture":"#fittings"}}},
+    {"name":"bin_0","from":[8.35,1.9,1.0],"to":[14.3,2.4,7.75],"faces":{"north":{"uv":[5.50625,2.8125,6.99375,2.9375],"texture":"#atlas"},"south":{"uv":[5.50625,2.8125,6.99375,2.9375],"texture":"#atlas"},"east":{"uv":[5.40625,2.8125,7.09375,2.9375],"texture":"#atlas"},"west":{"uv":[5.40625,2.8125,7.09375,2.9375],"texture":"#atlas"},"up":{"uv":[2.25625,8.15625,3.74375,9.84375],"texture":"#fittings"}}},
+    {"name":"bin_front_0","from":[8.35,2.4,1.0],"to":[14.3,4.1,1.6],"faces":{"north":{"uv":[10.2625,0.575,13.2375,1.425],"texture":"#atlas"},"south":{"uv":[8.25625,9.5375,9.74375,9.9625],"texture":"#fittings"},"east":{"uv":[8.925,9.5375,9.075,9.9625],"texture":"#fittings"},"west":{"uv":[8.925,9.5375,9.075,9.9625],"texture":"#fittings"},"up":{"uv":[8.25625,9.675,9.74375,9.825],"texture":"#fittings"}}},
+    {"name":"pull_0","from":[10.0,2.95,0.35],"to":[12.65,3.55,1.0],"faces":{"north":{"uv":[1.3375,14.85,2.6625,15.15],"texture":"#fittings"},"east":{"uv":[13.91875,2.925,14.08125,3.075],"texture":"#fittings"},"west":{"uv":[13.91875,2.925,14.08125,3.075],"texture":"#fittings"},"up":{"uv":[13.66875,2.91875,14.33125,3.08125],"texture":"#fittings"},"down":{"uv":[13.66875,2.91875,14.33125,3.08125],"texture":"#fittings"}}},
+    {"name":"rim_0_0","from":[13.75,2.4,1.6],"to":[14.3,4.1,7.75],"faces":{"south":{"uv":[8.93125,2.75,9.06875,3.175],"texture":"#fittings"},"east":{"uv":[8.23125,2.75,9.76875,3.175],"texture":"#fittings"},"west":{"uv":[8.23125,2.75,9.76875,3.175],"texture":"#fittings"},"up":{"uv":[8.93125,1.0,9.06875,2.5375],"texture":"#fittings"}}},
+    {"name":"rim_0_1","from":[8.35,2.4,1.6],"to":[8.9,4.1,7.75],"faces":{"south":{"uv":[8.93125,2.75,9.06875,3.175],"texture":"#fittings"},"east":{"uv":[8.23125,2.75,9.76875,3.175],"texture":"#fittings"},"west":{"uv":[8.23125,2.75,9.76875,3.175],"texture":"#fittings"},"up":{"uv":[8.93125,1.0,9.06875,2.5375],"texture":"#fittings"}}},
+    {"name":"bin_1","from":[1.7,1.9,1.0],"to":[7.65,2.4,7.75],"faces":{"north":{"uv":[5.50625,2.8125,6.99375,2.9375],"texture":"#atlas"},"south":{"uv":[5.50625,2.8125,6.99375,2.9375],"texture":"#atlas"},"east":{"uv":[5.40625,2.8125,7.09375,2.9375],"texture":"#atlas"},"west":{"uv":[5.40625,2.8125,7.09375,2.9375],"texture":"#atlas"},"up":{"uv":[2.25625,8.15625,3.74375,9.84375],"texture":"#fittings"}}},
+    {"name":"bin_front_1","from":[1.7,2.4,1.0],"to":[7.65,4.1,1.6],"faces":{"north":{"uv":[10.2625,0.575,13.2375,1.425],"texture":"#atlas"},"south":{"uv":[8.25625,9.5375,9.74375,9.9625],"texture":"#fittings"},"east":{"uv":[8.925,9.5375,9.075,9.9625],"texture":"#fittings"},"west":{"uv":[8.925,9.5375,9.075,9.9625],"texture":"#fittings"},"up":{"uv":[8.25625,9.675,9.74375,9.825],"texture":"#fittings"}}},
+    {"name":"pull_1","from":[3.35,2.95,0.35],"to":[6.0,3.55,1.0],"faces":{"north":{"uv":[1.3375,14.85,2.6625,15.15],"texture":"#fittings"},"east":{"uv":[13.91875,2.925,14.08125,3.075],"texture":"#fittings"},"west":{"uv":[13.91875,2.925,14.08125,3.075],"texture":"#fittings"},"up":{"uv":[13.66875,2.91875,14.33125,3.08125],"texture":"#fittings"},"down":{"uv":[13.66875,2.91875,14.33125,3.08125],"texture":"#fittings"}}},
+    {"name":"rim_1_0","from":[7.1,2.4,1.6],"to":[7.65,4.1,7.75],"faces":{"south":{"uv":[8.93125,2.75,9.06875,3.175],"texture":"#fittings"},"east":{"uv":[8.23125,2.75,9.76875,3.175],"texture":"#fittings"},"west":{"uv":[8.23125,2.75,9.76875,3.175],"texture":"#fittings"},"up":{"uv":[8.93125,1.0,9.06875,2.5375],"texture":"#fittings"}}},
+    {"name":"rim_1_1","from":[1.7,2.4,1.6],"to":[2.25,4.1,7.75],"faces":{"south":{"uv":[8.93125,2.75,9.06875,3.175],"texture":"#fittings"},"east":{"uv":[8.23125,2.75,9.76875,3.175],"texture":"#fittings"},"west":{"uv":[8.23125,2.75,9.76875,3.175],"texture":"#fittings"},"up":{"uv":[8.93125,1.0,9.06875,2.5375],"texture":"#fittings"}}},
+    {"name":"ingot_0_0","from":[9.425,2.4,1.97],"to":[13.225,3.36,6.5],"faces":{"north":{"uv":[8.05,10.26,9.95,10.74],"texture":"#atlas"},"south":{"uv":[8.05,10.26,9.95,10.74],"texture":"#atlas"},"east":{"uv":[7.2425,4.51,9.5075,4.99],"texture":"#atlas"},"west":{"uv":[7.2425,4.51,9.5075,4.99],"texture":"#atlas"},"up":{"uv":[4.8,12.4925,6.7,14.7575],"texture":"#atlas"}}},
+    {"name":"ingot_0_1","from":[9.425,3.36,2.85],"to":[13.225,4.75,6.14],"faces":{"north":{"uv":[8.05,10.1525,9.95,10.8475],"texture":"#atlas"},"south":{"uv":[8.05,10.1525,9.95,10.8475],"texture":"#atlas"},"east":{"uv":[7.5525,4.4025,9.1975,5.0975],"texture":"#atlas"},"west":{"uv":[7.5525,4.4025,9.1975,5.0975],"texture":"#atlas"},"up":{"uv":[4.8,12.8025,6.7,14.4475],"texture":"#atlas"}}},
+    {"name":"spout_0","from":[10.055,5.11,0.82],"to":[12.595,5.75,4.54],"faces":{"north":{"uv":[13.24,9.84,14.51,10.16],"texture":"#atlas"},"south":{"uv":[7.5,1.75,8.135,1.91],"texture":"#fittings"},"east":{"uv":[7.5,1.75,8.43,1.91],"texture":"#fittings"},"west":{"uv":[7.5,1.75,8.43,1.91],"texture":"#fittings"},"up":{"uv":[7.5,1.75,8.135,2.68],"texture":"#fittings"},"down":{"uv":[7.5,1.75,8.135,2.68],"texture":"#fittings"}}},
+    {"name":"branch_0","from":[9.665,5.47,1.02],"to":[11.145,8.05,4.35],"rotation":{"origin":[10.405,6.2,3.8],"axis":"z","angle":45},"faces":{"north":{"uv":[11.505,6.605,12.245,7.895],"texture":"#atlas"},"south":{"uv":[8.815,2.6775,9.185,3.3225],"texture":"#fittings"},"east":{"uv":[8.58375,2.6775,9.41625,3.3225],"texture":"#fittings"},"west":{"uv":[8.58375,2.6775,9.41625,3.3225],"texture":"#fittings"},"up":{"uv":[8.815,2.58375,9.185,3.41625],"texture":"#fittings"},"down":{"uv":[8.815,2.58375,9.185,3.41625],"texture":"#fittings"}}},
+    {"name":"ingot_1_0","from":[2.775,2.4,1.97],"to":[6.575,3.36,6.5],"faces":{"north":{"uv":[13.3,5.26,15.2,5.74],"texture":"#atlas"},"south":{"uv":[13.3,5.26,15.2,5.74],"texture":"#atlas"},"east":{"uv":[7.2425,6.51,9.5075,6.99],"texture":"#atlas"},"west":{"uv":[7.2425,6.51,9.5075,6.99],"texture":"#atlas"},"up":{"uv":[4.05,5.2425,5.95,7.5075],"texture":"#atlas"}}},
+    {"name":"ingot_1_1","from":[2.775,3.36,2.85],"to":[6.575,4.75,6.14],"faces":{"north":{"uv":[13.3,5.1525,15.2,5.8475],"texture":"#atlas"},"south":{"uv":[13.3,5.1525,15.2,5.8475],"texture":"#atlas"},"east":{"uv":[7.5525,6.4025,9.1975,7.0975],"texture":"#atlas"},"west":{"uv":[7.5525,6.4025,9.1975,7.0975],"texture":"#atlas"},"up":{"uv":[4.05,5.5525,5.95,7.1975],"texture":"#atlas"}}},
+    {"name":"spout_1","from":[3.405,5.11,0.82],"to":[5.945,5.75,4.54],"faces":{"north":{"uv":[13.24,9.84,14.51,10.16],"texture":"#atlas"},"south":{"uv":[7.5,1.75,8.135,1.91],"texture":"#fittings"},"east":{"uv":[7.5,1.75,8.43,1.91],"texture":"#fittings"},"west":{"uv":[7.5,1.75,8.43,1.91],"texture":"#fittings"},"up":{"uv":[7.5,1.75,8.135,2.68],"texture":"#fittings"},"down":{"uv":[7.5,1.75,8.135,2.68],"texture":"#fittings"}}},
+    {"name":"branch_1","from":[4.855,5.47,1.02],"to":[6.335,8.05,4.35],"rotation":{"origin":[5.595,6.2,3.8],"axis":"z","angle":-45},"faces":{"north":{"uv":[11.505,6.605,12.245,7.895],"texture":"#atlas"},"south":{"uv":[8.815,2.6775,9.185,3.3225],"texture":"#fittings"},"east":{"uv":[8.58375,2.6775,9.41625,3.3225],"texture":"#fittings"},"west":{"uv":[8.58375,2.6775,9.41625,3.3225],"texture":"#fittings"},"up":{"uv":[8.815,2.58375,9.185,3.41625],"texture":"#fittings"},"down":{"uv":[8.815,2.58375,9.185,3.41625],"texture":"#fittings"}}},
+    {"name":"splitter","from":[6.66,6.96,0.77],"to":[9.34,8.25,4.78],"faces":{"north":{"uv":[8.665,2.83875,9.335,3.16125],"texture":"#fittings"},"south":{"uv":[8.665,2.83875,9.335,3.16125],"texture":"#fittings"},"east":{"uv":[8.49875,2.83875,9.50125,3.16125],"texture":"#fittings"},"west":{"uv":[8.49875,2.83875,9.50125,3.16125],"texture":"#fittings"},"up":{"uv":[10.54,11.99875,11.21,13.00125],"texture":"#atlas"},"down":{"uv":[10.54,11.99875,11.21,13.00125],"texture":"#atlas"}}},
+    {"name":"junction","from":[6.92,7.13,0.43],"to":[9.08,8.92,0.77],"faces":{"north":{"uv":[14.335,0.5525,15.415,1.4475],"texture":"#atlas"},"south":{"uv":[8.73,2.77625,9.27,3.22375],"texture":"#fittings"},"east":{"uv":[8.9575,2.77625,9.0425,3.22375],"texture":"#fittings"},"west":{"uv":[8.9575,2.77625,9.0425,3.22375],"texture":"#fittings"},"up":{"uv":[8.73,2.9575,9.27,3.0425],"texture":"#fittings"},"down":{"uv":[8.73,2.9575,9.27,3.0425],"texture":"#fittings"}}},
+    {"name":"throat","from":[7.57,9.25,3.35],"to":[14.05,10.52,13.35],"faces":{"north":{"uv":[8.44,8.46625,10.06,8.78375],"texture":"#atlas"},"south":{"uv":[8.44,8.46625,10.06,8.78375],"texture":"#atlas"},"east":{"uv":[8.0,8.46625,10.5,8.78375],"texture":"#atlas"},"west":{"uv":[8.0,8.46625,10.5,8.78375],"texture":"#atlas"}}},
+    {"name":"step","from":[6.88,10.52,2.5],"to":[14.85,11.67,14.15],"faces":{"north":{"uv":[5.25375,2.725,7.24625,3.0125],"texture":"#atlas"},"south":{"uv":[5.25375,5.60625,7.24625,5.89375],"texture":"#panels"},"east":{"uv":[4.79375,5.60625,7.70625,5.89375],"texture":"#panels"},"west":{"uv":[4.79375,5.60625,7.70625,5.89375],"texture":"#panels"},"down":{"uv":[2.00375,7.54375,3.99625,10.45625],"texture":"#fittings"}}},
+    {"name":"basin","from":[6.23,11.67,1.35],"to":[15.5,12.06,15.13],"faces":{"north":{"uv":[1.84125,8.95125,4.15875,9.04875],"texture":"#fittings"},"south":{"uv":[1.84125,8.95125,4.15875,9.04875],"texture":"#fittings"},"east":{"uv":[1.2775,8.95125,4.7225,9.04875],"texture":"#fittings"},"west":{"uv":[1.2775,8.95125,4.7225,9.04875],"texture":"#fittings"},"up":{"uv":[0.59125,5.0275,2.90875,8.4725],"texture":"#atlas"},"down":{"uv":[1.84125,7.2775,4.15875,10.7225],"texture":"#fittings"}}},
+    {"name":"hopper_0_end_0","from":[6.23,12.06,1.35],"to":[15.5,13.55,2.08],"faces":{"north":{"uv":[0.84125,1.5625,3.15875,1.935],"texture":"#atlas"},"south":{"uv":[0.84125,1.5625,3.15875,1.935],"texture":"#atlas"},"east":{"uv":[1.90875,1.5625,2.09125,1.935],"texture":"#atlas"},"west":{"uv":[1.90875,1.5625,2.09125,1.935],"texture":"#atlas"}}},
+    {"name":"hopper_0_end_1","from":[6.23,12.06,14.4],"to":[15.5,13.55,15.13],"faces":{"north":{"uv":[0.84125,1.5625,3.15875,1.935],"texture":"#atlas"},"south":{"uv":[1.3075,3.7525,5.9425,4.4975],"texture":"#panels"},"east":{"uv":[1.90875,1.5625,2.09125,1.935],"texture":"#atlas"},"west":{"uv":[1.90875,1.5625,2.09125,1.935],"texture":"#atlas"}}},
+    {"name":"hopper_0_side_0","from":[14.77,12.06,2.08],"to":[15.5,13.55,14.4],"faces":{"east":{"uv":[0.545,3.7525,6.705,4.4975],"texture":"#panels"},"west":{"uv":[0.46,1.5625,3.54,1.935],"texture":"#atlas"}}},
+    {"name":"hopper_0_side_1","from":[6.23,12.06,2.08],"to":[6.96,13.55,14.4],"faces":{"east":{"uv":[0.46,1.5625,3.54,1.935],"texture":"#atlas"},"west":{"uv":[0.545,3.7525,6.705,4.4975],"texture":"#panels"}}},
+    {"name":"hopper_1_end_0","from":[5.88,13.55,1.0],"to":[15.85,14.4,2.08],"faces":{"north":{"uv":[9.50375,2.62,11.99625,2.8325],"texture":"#atlas"},"south":{"uv":[9.50375,2.62,11.99625,2.8325],"texture":"#atlas"},"east":{"uv":[10.615,2.62,10.885,2.8325],"texture":"#atlas"},"west":{"uv":[10.615,2.62,10.885,2.8325],"texture":"#atlas"},"up":{"uv":[7.75375,2.865,10.24625,3.135],"texture":"#fittings"},"down":{"uv":[7.75375,2.865,10.24625,3.135],"texture":"#fittings"}}},
+    {"name":"hopper_1_end_1","from":[5.88,13.55,14.4],"to":[15.85,14.4,15.48],"faces":{"north":{"uv":[9.50375,2.62,11.99625,2.8325],"texture":"#atlas"},"south":{"uv":[9.50375,2.62,11.99625,2.8325],"texture":"#atlas"},"east":{"uv":[10.615,2.62,10.885,2.8325],"texture":"#atlas"},"west":{"uv":[10.615,2.62,10.885,2.8325],"texture":"#atlas"},"up":{"uv":[7.75375,2.865,10.24625,3.135],"texture":"#fittings"},"down":{"uv":[7.75375,2.865,10.24625,3.135],"texture":"#fittings"}}},
+    {"name":"hopper_1_side_0","from":[14.77,13.55,2.08],"to":[15.85,14.4,14.4],"faces":{"east":{"uv":[9.21,2.62,12.29,2.8325],"texture":"#atlas"},"west":{"uv":[9.21,2.62,12.29,2.8325],"texture":"#atlas"},"up":{"uv":[8.865,1.46,9.135,4.54],"texture":"#fittings"},"down":{"uv":[8.865,1.46,9.135,4.54],"texture":"#fittings"}}},
+    {"name":"hopper_1_side_1","from":[5.88,13.55,2.08],"to":[6.96,14.4,14.4],"faces":{"east":{"uv":[9.21,2.62,12.29,2.8325],"texture":"#atlas"},"west":{"uv":[9.21,2.62,12.29,2.8325],"texture":"#atlas"},"up":{"uv":[8.865,1.46,9.135,4.54],"texture":"#fittings"},"down":{"uv":[8.865,1.46,9.135,4.54],"texture":"#fittings"}}},
+    {"name":"input_0","from":[11.2,12.06,4.0],"to":[14.16,14.09,9.5],"faces":{"north":{"uv":[8.26,9.9925,9.74,11.0075],"texture":"#atlas"},"south":{"uv":[8.26,9.9925,9.74,11.0075],"texture":"#atlas"},"east":{"uv":[7.0,4.2425,9.75,5.2575],"texture":"#atlas"},"west":{"uv":[7.0,4.2425,9.75,5.2575],"texture":"#atlas"},"up":{"uv":[5.01,12.25,6.49,15.0],"texture":"#atlas"}}},
+    {"name":"input_1","from":[7.61,12.06,5.4],"to":[10.57,14.09,10.9],"faces":{"north":{"uv":[13.51,4.9925,14.99,6.0075],"texture":"#atlas"},"south":{"uv":[13.51,4.9925,14.99,6.0075],"texture":"#atlas"},"east":{"uv":[7.0,6.2425,9.75,7.2575],"texture":"#atlas"},"west":{"uv":[7.0,6.2425,9.75,7.2575],"texture":"#atlas"},"up":{"uv":[4.26,5.0,5.74,7.75],"texture":"#atlas"}}},
+    {"name":"gauge_base","from":[0.45,9.25,3.4],"to":[5.52,10.18,14.45],"faces":{"north":{"uv":[8.36625,2.88375,9.63375,3.11625],"texture":"#fittings"},"south":{"uv":[8.36625,2.88375,9.63375,3.11625],"texture":"#fittings"},"east":{"uv":[7.61875,2.88375,10.38125,3.11625],"texture":"#fittings"},"west":{"uv":[7.61875,2.88375,10.38125,3.11625],"texture":"#fittings"},"up":{"uv":[8.36625,8.36875,9.63375,11.13125],"texture":"#fittings"}}},
+    {"name":"gauge_riser","from":[0.54,10.18,7.58],"to":[5.43,11.99,12.04],"faces":{"north":{"uv":[8.38875,2.77375,9.61125,3.22625],"texture":"#fittings"},"south":{"uv":[0.5275,12.0475,2.9725,12.9525],"texture":"#panels"},"east":{"uv":[5.26,7.0475,7.49,7.9525],"texture":"#panels"},"west":{"uv":[5.26,7.0475,7.49,7.9525],"texture":"#panels"},"up":{"uv":[8.38875,9.1925,9.61125,10.3075],"texture":"#fittings"}}},
+    {"name":"instrument","from":[0.17,10.88,1.7],"to":[5.62,11.6,10.3],"rotation":{"origin":[3.0,11.6,6.0],"axis":"x","angle":-22.5},"faces":{"north":{"uv":[8.31875,9.66,9.68125,9.84],"texture":"#fittings"},"south":{"uv":[8.31875,9.66,9.68125,9.84],"texture":"#fittings"},"east":{"uv":[7.925,9.66,10.075,9.84],"texture":"#fittings"},"west":{"uv":[7.925,9.66,10.075,9.84],"texture":"#fittings"},"up":{"uv":[9.18125,14.2,7.81875,12.05],"texture":"#atlas"},"down":{"uv":[8.31875,8.675,9.68125,10.825],"texture":"#fittings"}}},
+    {"name":"meter_0","from":[1.4,11.6,3.45],"to":[4.44,11.94,4.22],"rotation":{"origin":[3.0,11.6,6.0],"axis":"x","angle":-22.5},"faces":{"north":{"uv":[1.75,9.0,2.51,9.085],"texture":"#fittings"},"east":{"uv":[1.75,9.0,1.9425,9.085],"texture":"#fittings"},"west":{"uv":[1.75,9.0,1.9425,9.085],"texture":"#fittings"},"up":{"uv":[6.76,10.9225,5.24,10.5375],"texture":"#atlas"}}},
+    {"name":"meter_1","from":[0.97,11.6,4.22],"to":[4.87,11.94,6.87],"rotation":{"origin":[3.0,11.6,6.0],"axis":"x","angle":-22.5},"faces":{"north":{"uv":[1.75,9.0,2.725,9.085],"texture":"#fittings"},"south":{"uv":[1.75,9.0,2.725,9.085],"texture":"#fittings"},"east":{"uv":[1.75,9.0,2.4125,9.085],"texture":"#fittings"},"west":{"uv":[1.75,9.0,2.4125,9.085],"texture":"#fittings"},"up":{"uv":[6.975,10.5375,5.025,9.2125],"texture":"#atlas"}}},
+    {"name":"meter_2","from":[1.4,11.6,6.87],"to":[4.44,11.94,7.64],"rotation":{"origin":[3.0,11.6,6.0],"axis":"x","angle":-22.5},"faces":{"south":{"uv":[1.75,9.0,2.51,9.085],"texture":"#fittings"},"east":{"uv":[1.75,9.0,1.9425,9.085],"texture":"#fittings"},"west":{"uv":[1.75,9.0,1.9425,9.085],"texture":"#fittings"},"up":{"uv":[6.76,9.2125,5.24,8.8275],"texture":"#atlas"}}},
+    {"name":"dial","from":[1.42,11.94,4.045],"to":[4.42,12.07,7.045],"rotation":{"origin":[3.0,11.6,6.0],"axis":"x","angle":-22.5},"faces":{"north":{"uv":[8.625,9.73375,9.375,9.76625],"texture":"#fittings"},"south":{"uv":[8.625,9.73375,9.375,9.76625],"texture":"#fittings"},"east":{"uv":[8.625,9.73375,9.375,9.76625],"texture":"#fittings"},"west":{"uv":[8.625,9.73375,9.375,9.76625],"texture":"#fittings"},"up":{"uv":[12.25,5.5,10.75,4.0],"texture":"#atlas"}}},
+    {"name":"status","from":[0.59,11.6,2.06],"to":[1.58,11.8,3.05],"rotation":{"origin":[3.0,11.6,6.0],"axis":"x","angle":-22.5},"faces":{"north":{"uv":[2.87625,8.975,3.12375,9.025],"texture":"#fittings"},"south":{"uv":[2.87625,8.975,3.12375,9.025],"texture":"#fittings"},"east":{"uv":[2.87625,8.975,3.12375,9.025],"texture":"#fittings"},"west":{"uv":[2.87625,8.975,3.12375,9.025],"texture":"#fittings"},"up":{"uv":[14.7525,7.0025,15.2475,7.4975],"texture":"#atlas"}},"neoforge_data":{"block_light":15,"ambient_occlusion":false},"shade":false},
+    {"name":"lamp_stem","from":[2.38,10.18,12.22],"to":[3.52,13.81,13.46],"faces":{"north":{"uv":[13.215,6.9675,13.785,8.7825],"texture":"#atlas"},"south":{"uv":[13.215,6.9675,13.785,8.7825],"texture":"#atlas"},"east":{"uv":[13.19,6.9675,13.81,8.7825],"texture":"#atlas"},"west":{"uv":[13.19,6.9675,13.81,8.7825],"texture":"#atlas"}}},
+    {"name":"lamp","from":[2.02,13.81,11.96],"to":[3.88,15.12,13.78],"faces":{"north":{"uv":[12.285,14.0475,13.215,14.7025],"texture":"#atlas"},"south":{"uv":[12.285,14.0475,13.215,14.7025],"texture":"#atlas"},"east":{"uv":[12.295,14.0475,13.205,14.7025],"texture":"#atlas"},"west":{"uv":[12.295,14.0475,13.205,14.7025],"texture":"#atlas"},"down":{"uv":[12.285,13.92,13.215,14.83],"texture":"#atlas"}},"neoforge_data":{"block_light":15,"ambient_occlusion":false},"shade":false},
+    {"name":"hood","from":[1.9,15.12,11.83],"to":[4.0,15.54,13.91],"faces":{"north":{"uv":[14.225,11.395,15.275,11.605],"texture":"#atlas"},"south":{"uv":[14.225,11.395,15.275,11.605],"texture":"#atlas"},"east":{"uv":[14.23,11.395,15.27,11.605],"texture":"#atlas"},"west":{"uv":[14.23,11.395,15.27,11.605],"texture":"#atlas"},"up":{"uv":[13.0,13.25,13.525,13.77],"texture":"#fittings"},"down":{"uv":[13.0,13.25,13.525,13.77],"texture":"#fittings"}}},
+    {"name":"vent_0","from":[0.19,4.1,5.0],"to":[0.4,4.93,12.95],"faces":{"north":{"uv":[1.47375,15.14625,1.52625,15.35375],"texture":"#atlas"},"south":{"uv":[1.47375,15.14625,1.52625,15.35375],"texture":"#atlas"},"west":{"uv":[13.25,15.0,15.2375,15.2075],"texture":"#panels"},"up":{"uv":[13.97375,13.00625,14.02625,14.99375],"texture":"#fittings"},"down":{"uv":[13.97375,13.00625,14.02625,14.99375],"texture":"#fittings"}}},
+    {"name":"vent_1","from":[0.19,6.18,5.0],"to":[0.4,7.01,12.95],"faces":{"north":{"uv":[1.47375,15.14625,1.52625,15.35375],"texture":"#atlas"},"south":{"uv":[1.47375,15.14625,1.52625,15.35375],"texture":"#atlas"},"west":{"uv":[13.25,15.0,15.2375,15.2075],"texture":"#panels"},"up":{"uv":[13.97375,13.00625,14.02625,14.99375],"texture":"#fittings"},"down":{"uv":[13.97375,13.00625,14.02625,14.99375],"texture":"#fittings"}}}
   ]
 }

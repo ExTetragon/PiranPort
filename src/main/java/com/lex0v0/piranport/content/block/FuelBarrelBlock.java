@@ -27,6 +27,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
@@ -39,6 +40,8 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.FluidUtil;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction;
@@ -48,6 +51,18 @@ import org.jetbrains.annotations.Nullable;
 public class FuelBarrelBlock extends BaseEntityBlock {
     public static final EnumProperty<Direction.Axis> AXIS = BlockStateProperties.AXIS;
     public static final EnumProperty<Part> PART = EnumProperty.create("part", Part.class);
+    private static final VoxelShape UPRIGHT = OctagonalShape.barrel(Direction.Axis.Y);
+    private static final VoxelShape ALONG_X = OctagonalShape.barrel(Direction.Axis.X);
+    private static final VoxelShape ALONG_Z = OctagonalShape.barrel(Direction.Axis.Z);
+
+    @Override
+    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return switch (state.getValue(AXIS)) {
+            case X -> ALONG_X;
+            case Y -> UPRIGHT;
+            case Z -> ALONG_Z;
+        };
+    }
 
     // 连接外观按轴向空间顺序划分，与先放置的主桶身份无关。
     public enum Part implements StringRepresentable {

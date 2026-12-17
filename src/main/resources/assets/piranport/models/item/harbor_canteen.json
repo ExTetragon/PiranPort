@@ -1,1 +1,22 @@
-{ "parent": "piranport:block/harbor_canteen" }
+{
+  "parent": "piranport:block/harbor_canteen",
+  "display": {
+    "gui": {
+      "rotation": [
+        19,
+        206,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.72,
+        0.72,
+        0.72
+      ]
+    }
+  }
+}

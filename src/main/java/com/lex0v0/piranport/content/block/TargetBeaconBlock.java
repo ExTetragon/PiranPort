@@ -23,13 +23,18 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
 // 演习靶场信标方块：仅允许放置于水面（下方失水时自动掉落回收），右键打开海军蓝配置界面，挖掘即 100% 回收并同步销毁托管演习靶体。
 public final class TargetBeaconBlock extends BaseEntityBlock {
     public static final MapCodec<TargetBeaconBlock> CODEC = simpleCodec(TargetBeaconBlock::new);
-    private static final VoxelShape SHAPE = Block.box(2.0, 0.0, 2.0, 14.0, 14.0, 14.0);
+    private static final VoxelShape SHAPE = Shapes.or(
+            OctagonalShape.upright(0.5, 5.375),
+            box(3.75, 5.375, 3.75, 12.25, 12, 12.25),
+            box(1.875, 5.375, 5.75, 14.125, 6.625, 10.25),
+            box(5.75, 5.375, 1.875, 10.25, 6.625, 14.125)).optimize();
 
     public TargetBeaconBlock(Properties properties) {
         super(properties);

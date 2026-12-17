@@ -1,1 +1,22 @@
-{ "parent": "piranport:block/harbor_academy" }
+{
+  "parent": "piranport:block/harbor_academy",
+  "display": {
+    "gui": {
+      "rotation": [
+        21,
+        202,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.72,
+        0.72,
+        0.72
+      ]
+    }
+  }
+}

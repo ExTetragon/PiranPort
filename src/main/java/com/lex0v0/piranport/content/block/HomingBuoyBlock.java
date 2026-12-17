@@ -52,8 +52,10 @@ public final class HomingBuoyBlock extends Block {
     public static final ResourceLocation BIND_ADVANCEMENT_ID =
             ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "exploration/bind_homing_buoy");
 
-    private static final VoxelShape SHAPE = Block.box(1.0, 0.0, 1.0, 15.0, 14.0, 15.0);
-    private static final double DECK_TOP_Y = 14.0 / 16.0;
+    // 八角甲板与归航落点共用高度，四向引导灯不凸出落脚面。
+    private static final double DECK_HEIGHT = 14.0;
+    private static final double DECK_TOP_Y = DECK_HEIGHT / 16.0;
+    private static final VoxelShape SHAPE = OctagonalShape.upright(0.75, DECK_HEIGHT);
 
     private static final List<Vec3i> HORIZONTAL_OFFSETS = List.of(
             new Vec3i(0, 0, -1),

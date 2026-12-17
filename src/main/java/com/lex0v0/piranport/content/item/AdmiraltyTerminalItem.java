@@ -30,7 +30,7 @@ import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 
-// 提督终端：以持久 harborId 为主键绑定主世界在册提督府（严禁复活已注销的无主状态旧港）；迁港后自动续连并刷新缓存坐标与名称。
+// 提督终端：以在册 harborId 绑定主世界提督府（拆毁/注销即断开防串连，改名自动刷新缓存名称）。
 public final class AdmiraltyTerminalItem extends Item {
     public AdmiraltyTerminalItem(Properties properties) {
         super(properties);
@@ -185,7 +185,7 @@ public final class AdmiraltyTerminalItem extends Item {
                         .withStyle(ChatFormatting.RED), true);
                 return InteractionResultHolder.fail(stack);
             }
-            // 按 harborId 解析当前在册坐标（零区块强载，搬迁自动续连且旧址新港绝不串连）。
+            // 按 harborId 解析当前在册提督府（零区块强载，原提督府拆毁/注销后立即失效绝不串连新港）。
             var recOpt = HarborRegistrySavedData.findByHarborId(sl, link.harborId());
             if (recOpt.isEmpty()) {
                 sp.displayClientMessage(Component.translatable("message.piranport.admiralty_terminal.offline"), true);

@@ -23,8 +23,15 @@ import org.jetbrains.annotations.Nullable;
 // 原油精炼釜方块：1×1 工业蒸馏塔，lit 态发光 9 并冒少量烟雾，支持油桶/铁桶直接交互与比较器读数。
 public final class OilRefineryBlock extends AbstractPackableHarborBlock<OilRefineryBlockEntity> {
     private static final VoxelShape NORTH = Shapes.or(
-            box(0, 0, 0, 16, 4, 16),
-            box(1, 4, 1, 15, 16, 15)).optimize();
+            box(0, 0, 0, 16, 5, 16),
+            box(8, 5, 5.5, 15, 14, 12.5),
+            box(1, 5, 4, 7.5, 11.5, 10.5),
+            box(4.5, 5, 1, 11.5, 8.25, 4.25),
+            box(4.75, 8.25, 2, 8.5, 11.25, 4),
+            box(1, 5, 11, 3.5, 10, 14.75),
+            box(5.5, 5, 12.25, 10.5, 10.75, 14.75),
+            box(3, 11.5, 7.25, 5.25, 14.25, 9.25),
+            box(3, 14, 7.25, 12.5, 16, 9.25)).optimize();
 
     public OilRefineryBlock(Properties properties) {
         super(properties, NORTH, OilRefineryBlockEntity.class);

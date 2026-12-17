@@ -115,17 +115,21 @@ public final class HarborLogisticsSavedData extends SavedData {
         return removed;
     }
 
-    public void clearBindingsOnDismantle(UUID harborId) {
-        HarborLogisticsEntry entry = harbors.get(harborId);
-        if (entry != null && !entry.nodes.isEmpty()) {
-            entry.nodes.clear();
-            entry.nodesById.clear();
-            setDirty();
-        }
-    }
-
     public void removeHarbor(UUID harborId) {
         if (harbors.remove(harborId) != null) setDirty();
+    }
+
+    public void seedHistory(UUID harborId, long totalExpeditionsCompleted, long totalFuelRefinedMb) {
+        if (harborId == null) return;
+        long exp = Math.max(0L, totalExpeditionsCompleted);
+        long fuel = Math.max(0L, totalFuelRefinedMb);
+        if (exp == 0L && fuel == 0L) return;
+        HarborLogisticsEntry entry = harbors.computeIfAbsent(harborId, id -> new HarborLogisticsEntry());
+        if (entry.totalExpeditionsCompleted != exp || entry.totalFuelRefinedMb != fuel) {
+            entry.totalExpeditionsCompleted = exp;
+            entry.totalFuelRefinedMb = fuel;
+            setDirty();
+        }
     }
 
     public void registerActiveExpedition(UUID harborId, UUID taskId, ActiveExpeditionSlot slot) {

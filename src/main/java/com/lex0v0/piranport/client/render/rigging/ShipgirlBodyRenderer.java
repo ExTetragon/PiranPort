@@ -207,11 +207,12 @@ public final class ShipgirlBodyRenderer {
 
         poseStack.pushPose();
         try {
+            float invCharScale = charDef.scale() > 1.0E-3F ? (1.0F / charDef.scale()) : 1.0F;
             if (ANCHOR_CAPTURE.hasCaptured()) {
                 poseStack.last().pose().set(ANCHOR_CAPTURE.pose());
                 poseStack.last().normal().set(ANCHOR_CAPTURE.normal());
-                // BackpackLocator 处于 GeckoLib 坐标系；先以 det=+1 转入 PlayerModel 空间，交由 RiggingBodyRenderer 统一旋回。
-                poseStack.scale(-1.0F, -1.0F, 1.0F);
+                // BackpackLocator 处于 GeckoLib 坐标系；先以 det=+1 转入 PlayerModel 空间，并抵消角色自身 scale 避免背架被连带缩放。
+                poseStack.scale(-invCharScale, -invCharScale, invCharScale);
                 RiggingBodyRenderer.INSTANCE.renderAnchored(
                         poseStack, bufferSource, packedLight, partialTick,
                         player, state, animState, hullVisual, options,
@@ -220,6 +221,7 @@ public final class ShipgirlBodyRenderer {
                         0.06F + hullVisual.anchorOffsetZ() + charDef.riggingOffsetZ(),
                         hullVisual.scale());
             } else {
+                poseStack.scale(invCharScale, invCharScale, invCharScale);
                 poseStack.translate(0.0F, FALLBACK_TORSO_HEIGHT, 0.0F);
                 poseStack.scale(-1.0F, -1.0F, 1.0F);
                 RiggingBodyRenderer.INSTANCE.renderAnchored(

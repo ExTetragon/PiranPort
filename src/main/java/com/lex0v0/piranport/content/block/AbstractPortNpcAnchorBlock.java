@@ -168,7 +168,7 @@ public abstract class AbstractPortNpcAnchorBlock extends BaseEntityBlock {
             }
             if (!level.isClientSide && level instanceof ServerLevel sl && sl.dimension() == Level.OVERWORLD) {
                 if (facilityType() == HarborFacilityType.ADMIRALTY) {
-                    HarborRegistrySavedData.get(sl).dismantleHarbor(sl, pos);
+                    HarborRegistrySavedData.get(sl).deregisterHarborAt(sl, pos);
                 } else {
                     HarborRegistrySavedData.get(sl).onFacilityChanged(sl, pos, facilityType(), false);
                 }

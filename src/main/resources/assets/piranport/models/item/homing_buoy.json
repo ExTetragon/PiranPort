@@ -1,3 +1,22 @@
 {
-  "parent": "piranport:block/homing_buoy_0"
+  "parent": "piranport:block/homing_buoy_0",
+  "display": {
+    "gui": {
+      "rotation": [
+        29,
+        208,
+        0
+      ],
+      "translation": [
+        0,
+        0.3,
+        0
+      ],
+      "scale": [
+        0.72,
+        0.72,
+        0.72
+      ]
+    }
+  }
 }

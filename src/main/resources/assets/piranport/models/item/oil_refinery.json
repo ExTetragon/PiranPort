@@ -1,3 +1,22 @@
 {
-  "parent": "piranport:block/oil_refinery"
+  "parent": "piranport:block/oil_refinery",
+  "display": {
+    "gui": {
+      "rotation": [
+        20,
+        204,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.73,
+        0.73,
+        0.73
+      ]
+    }
+  }
 }

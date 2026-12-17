@@ -17,7 +17,7 @@ import net.minecraft.world.phys.AABB;
 /**
  * 提督府（LOWER 主锚）BlockEntityRenderer（纯客户端）：
  * 静态基座与上格地球仪本体保持 RenderShape.MODEL 原版区块烘焙与完整 AO，
- * 由唯一主锚 BE 在 pos.above() 处叠加绘制旋转的双层黄铜经纬环，并显式扩展 1×2 视锥裁剪盒。
+ * 由唯一主锚 BE 在 pos.above() 处叠加绘制旋转的银色子午环与黄铜刻度环，并显式扩展 1×2 视锥裁剪盒。
  */
 public final class AdmiraltyBlockEntityRenderer implements BlockEntityRenderer<AdmiraltyBlockEntity> {
     public AdmiraltyBlockEntityRenderer(BlockEntityRendererProvider.Context context) {
@@ -44,7 +44,7 @@ public final class AdmiraltyBlockEntityRenderer implements BlockEntityRenderer<A
             return;
         }
 
-        float timeTicks = (float) (level.getGameTime() % 72000L) + partialTick;
+        float timeTicks = (float) (level.getGameTime() % AdmiraltyArmillaryRenderer.WORLD_PERIOD_TICKS) + partialTick;
         BlockPos pos = be.getBlockPos();
         float phaseOffset = ((pos.getX() * 29 + pos.getZ() * 17) & 63) * 0.1F;
         int upperLight = LevelRenderer.getLightColor(level, upperPos);

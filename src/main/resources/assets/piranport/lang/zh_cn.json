@@ -1579,7 +1579,6 @@
   "message.piranport.admiralty.limit_reached_multi": "已达提督府上限（%s/%s），请使用提督终端或管理员指令指定注销旧港",
   "message.piranport.admiralty.creative_limit_bypass": "已超过单玩家提督府上限（%s/%s），创造模式已豁免",
   "message.piranport.admiralty.inert": "此提督府已废弃",
-  "message.piranport.admiralty.duplicate_id_regenerated": "检测到同编号提督府已在册，已自动分配新港区编号",
   "message.piranport.admiralty.upgraded": "港区已扩建至Lv.%s %s（最大半径±%sm，容器上限%s，远征上限%s队）",
   "message.piranport.admiralty.upgrade_maxed": "该提督府已达最高基建等级Lv.3",
   "message.piranport.admiralty.upgrade_insufficient": "扩建建材不足",

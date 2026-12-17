@@ -1,9 +1,48 @@
 {
   "parent": "piranport:block/fuel_barrel",
+  "display": {
+    "gui": {
+      "rotation": [
+        20,
+        211,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.73,
+        0.73,
+        0.73
+      ]
+    }
+  },
   "overrides": [
-    { "predicate": { "piranport:fill_level": 0.25 }, "model": "piranport:item/fuel_barrel_fill_1" },
-    { "predicate": { "piranport:fill_level": 0.50 }, "model": "piranport:item/fuel_barrel_fill_2" },
-    { "predicate": { "piranport:fill_level": 0.75 }, "model": "piranport:item/fuel_barrel_fill_3" },
-    { "predicate": { "piranport:fill_level": 1.00 }, "model": "piranport:item/fuel_barrel_fill_4" }
+    {
+      "predicate": {
+        "piranport:fill_level": 0.25
+      },
+      "model": "piranport:item/fuel_barrel_fill_1"
+    },
+    {
+      "predicate": {
+        "piranport:fill_level": 0.5
+      },
+      "model": "piranport:item/fuel_barrel_fill_2"
+    },
+    {
+      "predicate": {
+        "piranport:fill_level": 0.75
+      },
+      "model": "piranport:item/fuel_barrel_fill_3"
+    },
+    {
+      "predicate": {
+        "piranport:fill_level": 1.0
+      },
+      "model": "piranport:item/fuel_barrel_fill_4"
+    }
   ]
 }

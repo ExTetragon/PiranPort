@@ -396,6 +396,180 @@
         "scale": 0.96,
         "riggingAnchorBone": "BackpackLocator",
         "riggingOffset": [0.0, 0.08, 0.06]
+      },
+      "piranport:glowworm": {
+        "geo": "piranport:geo/npc/glowworm.geo.json",
+        "animation": "piranport:animations/npc/glowworm.animation.json",
+        "texture": "piranport:textures/entity/npc/ships/glowworm.png",
+        "scale": 0.96,
+        "riggingAnchorBone": "BackpackLocator",
+        "riggingOffset": [0.0, 0.17, 0.12]
+      },
+      "piranport:prinz_eugen": {
+        "geo": "piranport:geo/npc/prinz_eugen.geo.json",
+        "animation": "piranport:animations/npc/prinz_eugen.animation.json",
+        "texture": "piranport:textures/entity/npc/ships/prinz_eugen.png",
+        "scale": 0.96,
+        "riggingAnchorBone": "BackpackLocator",
+        "riggingOffset": [0.0, 0.19, 0.08]
+      },
+      "piranport:quincy": {
+        "geo": "piranport:geo/npc/quincy.geo.json",
+        "animation": "piranport:animations/npc/quincy.animation.json",
+        "texture": "piranport:textures/entity/npc/ships/quincy.png",
+        "scale": 0.70,
+        "riggingAnchorBone": "BackpackLocator",
+        "riggingOffset": [0.0, 0.10, 0.08]
+      },
+      "piranport:saratoga": {
+        "geo": "piranport:geo/npc/saratoga.geo.json",
+        "animation": "piranport:animations/npc/saratoga.animation.json",
+        "texture": "piranport:textures/entity/npc/ships/saratoga.png",
+        "scale": 0.96,
+        "riggingAnchorBone": "BackpackLocator",
+        "riggingOffset": [0.0, 0.15, -0.02]
+      },
+      "piranport:bismarck": {
+        "geo": "piranport:geo/npc/bismarck.geo.json",
+        "animation": "piranport:animations/npc/bismarck.animation.json",
+        "texture": "piranport:textures/entity/npc/ships/bismarck.png",
+        "scale": 0.71,
+        "riggingAnchorBone": "BackpackLocator",
+        "riggingOffset": [0.0, 0.12, 0.04]
+      },
+      "piranport:richelieu": {
+        "geo": "piranport:geo/npc/richelieu.geo.json",
+        "animation": "piranport:animations/npc/richelieu.animation.json",
+        "texture": "piranport:textures/entity/npc/ships/richelieu.png",
+        "scale": 0.68,
+        "riggingAnchorBone": "BackpackLocator",
+        "riggingOffset": [0.0, 0.20, 0.02]
+      },
+      "piranport:hood": {
+        "geo": "piranport:geo/npc/hood.geo.json",
+        "animation": "piranport:animations/npc/hood.animation.json",
+        "texture": "piranport:textures/entity/npc/ships/hood.png",
+        "scale": 0.70,
+        "riggingAnchorBone": "BackpackLocator",
+        "riggingOffset": [0.0, 0.25, -0.05]
+      },
+      "piranport:unicorn": {
+        "geo": "piranport:geo/npc/unicorn.geo.json",
+        "animation": "piranport:animations/npc/unicorn.animation.json",
+        "texture": "piranport:textures/entity/npc/ships/unicorn.png",
+        "scale": 0.70,
+        "riggingAnchorBone": "BackpackLocator",
+        "riggingOffset": [0.0, 0.21, 0.0],
+        "variants": {
+          "harp": "piranport:textures/entity/npc/ships/unicorn_harp.png"
+        }
+      },
+      "piranport:renown": {
+        "geo": "piranport:geo/npc/renown.geo.json",
+        "animation": "piranport:animations/npc/renown.animation.json",
+        "texture": "piranport:textures/entity/npc/ships/renown.png",
+        "scale": 0.715,
+        "riggingAnchorBone": "BackpackLocator",
+        "riggingOffset": [0.0, 0.11, 0.08]
+      },
+      "piranport:helena": {
+        "geo": "piranport:geo/npc/helena.geo.json",
+        "animation": "piranport:animations/npc/helena.animation.json",
+        "texture": "piranport:textures/entity/npc/ships/helena.png",
+        "scale": 0.94,
+        "riggingAnchorBone": "BackpackLocator",
+        "riggingOffset": [0.0, 0.23, 0.04]
+      },
+      "piranport:yat_sen": {
+        "geo": "piranport:geo/npc/yat_sen.geo.json",
+        "animation": "piranport:animations/npc/yat_sen.animation.json",
+        "texture": "piranport:textures/entity/npc/ships/yat_sen.png",
+        "scale": 0.70,
+        "riggingAnchorBone": "BackpackLocator",
+        "riggingOffset": [0.0, 0.13, 0.08]
+      },
+      "piranport:kirov": {
+        "geo": "piranport:geo/npc/kirov.geo.json",
+        "animation": "piranport:animations/npc/kirov.animation.json",
+        "texture": "piranport:textures/entity/npc/ships/kirov.png",
+        "scale": 0.69,
+        "riggingAnchorBone": "BackpackLocator",
+        "riggingOffset": [0.0, 0.16, 0.05]
+      },
+      "piranport:albacore": {
+        "geo": "piranport:geo/npc/albacore.geo.json",
+        "animation": "piranport:animations/npc/albacore.animation.json",
+        "texture": "piranport:textures/entity/npc/ships/albacore.png",
+        "scale": 0.70,
+        "riggingAnchorBone": "BackpackLocator",
+        "riggingOffset": [0.0, 0.01, -0.05]
+      },
+      "piranport:taihou": {
+        "geo": "piranport:geo/npc/taihou.geo.json",
+        "animation": "piranport:animations/npc/taihou.animation.json",
+        "texture": "piranport:textures/entity/npc/ships/taihou.png",
+        "scale": 0.70,
+        "riggingAnchorBone": "BackpackLocator",
+        "riggingOffset": [0.0, 0.08, 0.11],
+        "variants": {
+          "no_cage": "piranport:textures/entity/npc/ships/taihou_no_cage.png"
+        }
+      },
+      "piranport:u47": {
+        "geo": "piranport:geo/npc/u47.geo.json",
+        "animation": "piranport:animations/npc/u47.animation.json",
+        "texture": "piranport:textures/entity/npc/ships/u47.png",
+        "scale": 0.66,
+        "riggingAnchorBone": "BackpackLocator",
+        "riggingOffset": [0.0, 0.06, 0.06]
+      },
+      "piranport:z16": {
+        "geo": "piranport:geo/npc/z16.geo.json",
+        "animation": "piranport:animations/npc/z16.animation.json",
+        "texture": "piranport:textures/entity/npc/ships/z16.png",
+        "scale": 1.0,
+        "riggingAnchorBone": "BackpackLocator",
+        "riggingOffset": [0.0, 0.30, 0.07]
+      },
+      "piranport:fubuki": {
+        "geo": "piranport:geo/npc/fubuki.geo.json",
+        "animation": "piranport:animations/npc/fubuki.animation.json",
+        "texture": "piranport:textures/entity/npc/ships/fubuki.png",
+        "scale": 0.70,
+        "riggingAnchorBone": "BackpackLocator",
+        "riggingOffset": [0.0, 0.08, 0.0]
+      },
+      "piranport:shimakaze": {
+        "geo": "piranport:geo/npc/shimakaze.geo.json",
+        "animation": "piranport:animations/npc/shimakaze.animation.json",
+        "texture": "piranport:textures/entity/npc/ships/shimakaze.png",
+        "scale": 0.70,
+        "riggingAnchorBone": "BackpackLocator",
+        "riggingOffset": [0.0, 0.15, -0.02]
+      },
+      "piranport:gearing": {
+        "geo": "piranport:geo/npc/gearing.geo.json",
+        "animation": "piranport:animations/npc/gearing.animation.json",
+        "texture": "piranport:textures/entity/npc/ships/gearing.png",
+        "scale": 0.88,
+        "riggingAnchorBone": "BackpackLocator",
+        "riggingOffset": [0.0, 0.14, 0.05]
+      },
+      "piranport:missouri": {
+        "geo": "piranport:geo/npc/missouri.geo.json",
+        "animation": "piranport:animations/npc/missouri.animation.json",
+        "texture": "piranport:textures/entity/npc/ships/missouri.png",
+        "scale": 0.68,
+        "riggingAnchorBone": "BackpackLocator",
+        "riggingOffset": [0.0, 0.13, 0.05]
+      },
+      "piranport:lion": {
+        "geo": "piranport:geo/npc/lion.geo.json",
+        "animation": "piranport:animations/npc/lion.animation.json",
+        "texture": "piranport:textures/entity/npc/ships/lion.png",
+        "scale": 0.70,
+        "riggingAnchorBone": "BackpackLocator",
+        "riggingOffset": [0.0, 0.23, 0.06]
       }
     }
   },

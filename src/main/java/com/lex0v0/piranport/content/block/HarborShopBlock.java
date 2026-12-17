@@ -17,13 +17,24 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
-// 港区商店方块：商铺掌柜「艾拉」唯一驻守锚点（1:1 商店 S1 海港条纹雨篷精品柜台：前倾 -22.5° 蓝白金穗遮阳篷 + cutout 透明玻璃珍品展柜 + 复古黄铜收银机）。
+// 艾拉的柜台。玻璃展柜、收银机、三件台上礼盒和后置短篷共用一个驻守锚点。
 public final class HarborShopBlock extends AbstractPortNpcAnchorBlock {
     public static final MapCodec<HarborShopBlock> CODEC = simpleCodec(HarborShopBlock::new);
     private static final Map<Direction, VoxelShape> SHAPES = Shapes4Way.buildHorizontalCache(Shapes.or(
-            Shapes4Way.boxPx(1, 0, 2, 15, 8, 15),   // 洁白漆海军蓝柜台主箱与红柚木台面
-            Shapes4Way.boxPx(1, 8, 1, 15, 11, 15),  // 透明玻璃珍品展柜、黄铜收银机与后立柱
-            Shapes4Way.boxPx(0, 11, 6, 16, 16, 15)  // 前倾 -22.5° 蓝白条纹海港遮阳篷
+            Shapes4Way.boxPx(0.5, 0, 0.75, 15.5, 6.75, 15.25),
+            Shapes4Way.boxPx(0, 6.75, 0.4, 16, 8.25, 15.75),
+            Shapes4Way.boxPx(9.65, 8.25, 1.25, 15, 10, 5.9),
+            Shapes4Way.boxPx(10.1, 10, 3.7, 14.5, 11.45, 5.4),
+            Shapes4Way.boxPx(1.65, 8.25, 1.55, 6.65, 10.55, 5.9),
+            Shapes4Way.boxPx(1.5, 8.25, 8.7, 14.5, 9.55, 15),
+            Shapes4Way.boxPx(2.6, 9.55, 9.05, 7.5, 11.9, 13.45),
+            Shapes4Way.boxPx(8.5, 9.55, 9.05, 13.5, 12.25, 13.45),
+            Shapes4Way.boxPx(0.35, 8.25, 13.1, 1.5, 15.95, 14.3),
+            Shapes4Way.boxPx(14.5, 8.25, 13.1, 15.65, 15.95, 14.3),
+            Shapes4Way.boxPx(0, 12.69, 8.95, 16, 13.76, 9.6),
+            Shapes4Way.boxPx(0, 13.24, 9.6, 16, 14.18, 11),
+            Shapes4Way.boxPx(0, 13.86, 11, 16, 14.94, 12.75),
+            Shapes4Way.boxPx(0, 14.6, 12.75, 16, 15.95, 14.79)
     ));
 
     public HarborShopBlock(Properties properties) {

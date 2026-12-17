@@ -1,3 +1,10 @@
 {
-  "parent": "piranport:block/port_refinery"
+  "parent": "piranport:block/port_refinery",
+  "display": {
+    "gui": {
+      "rotation": [23, 155, 0],
+      "translation": [0, 0, 0],
+      "scale": [0.665, 0.665, 0.665]
+    }
+  }
 }

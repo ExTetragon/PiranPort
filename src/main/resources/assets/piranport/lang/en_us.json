@@ -1579,7 +1579,6 @@
   "message.piranport.admiralty.limit_reached_multi": "Admiralty limit reached (%s/%s). Use an Admiralty Terminal or admin command to release one.",
   "message.piranport.admiralty.creative_limit_bypass": "Admiralty cap exceeded (%s/%s); bypassed in Creative mode",
   "message.piranport.admiralty.inert": "This Admiralty has been abandoned",
-  "message.piranport.admiralty.duplicate_id_regenerated": "Duplicate active harbor ID detected; assigned a new harbor ID.",
   "message.piranport.admiralty.upgraded": "Harbor upgraded to Lv.%s %s (Max radius ±%sm, %s containers, %s teams).",
   "message.piranport.admiralty.upgrade_maxed": "This Admiralty is already at maximum level Lv.3.",
   "message.piranport.admiralty.upgrade_insufficient": "Insufficient building materials for upgrade.",

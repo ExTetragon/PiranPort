@@ -110,7 +110,7 @@ public final class ModCreativeTabs {
         }
     }
 
-    /** 完整方块（16×16×16 满格立方体），按「矿物与燃油存储 → 深海传送门与石材 → 深海混凝土与军工钢材 → 深海照明」分组。 */
+    /** 完整方块（16×16×16 满格立方体），按「矿物存储 → 深海传送门与石材 → 深海混凝土与军工钢材 → 深海照明」分组。 */
     private static List<ItemLike> mainFullBlocks() {
         return List.of(
                 // 矿物资源存储块
@@ -119,8 +119,6 @@ public final class ModCreativeTabs {
                 ModItems.ALUMINUM_BLOCK_ITEM,
                 ModItems.STEEL_BLOCK_ITEM,
                 ModItems.SALTPETER_BLOCK_ITEM,
-                // 燃油存储方块
-                ModItems.FUEL_BARREL_ITEM,
                 // 深海传送门框架与石材
                 ModItems.ABYSSAL_PORTAL_FRAME_ITEM,
                 ModItems.CRACKED_ABYSSAL_PORTAL_FRAME_ITEM,
@@ -177,6 +175,7 @@ public final class ModCreativeTabs {
                 ModItems.AMMUNITION_FACTORY,
                 ModItems.EXPEDITION_DESK_ITEM,
                 ModItems.OIL_REFINERY_ITEM,
+                ModItems.FUEL_BARREL_ITEM,
                 ModItems.PORT_REFINERY_ITEM,
                 // 海域浮标与战役信标
                 ModItems.NAVAL_TARGET_BUOY,

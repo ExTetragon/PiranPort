@@ -315,7 +315,7 @@ public final class AmmunitionFactoryBlockEntity extends BlockEntity implements c
         super.onLoad();
         if(level instanceof net.minecraft.server.level.ServerLevel sl&&sl.dimension()==Level.OVERWORLD){
             var reg=com.lex0v0.piranport.content.harbor.HarborRegistrySavedData.get(sl);
-            if(boundHarborId==null||reg.isDeregistered(boundHarborId)){
+            if(boundHarborId==null||!reg.hasHarbor(boundHarborId)){
                 UUID adopted=reg.resolveHarborForUnowned(worldPosition);
                 if(!java.util.Objects.equals(boundHarborId,adopted)){boundHarborId=adopted;setChanged();}
             }

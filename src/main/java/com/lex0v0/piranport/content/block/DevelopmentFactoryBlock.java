@@ -10,14 +10,21 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 // 开发工厂方块只提供模型轮廓，交互与拆除沿用制造设施基类。
 public final class DevelopmentFactoryBlock extends ManufacturingBlock {
-    // 规整粗轮廓碰撞与选框（6 盒、~196 体素格）：保留装配底台、龙门架、背板与中央工位开放轮廓，避免 36 细碎装饰盒导致瞄准掉帧。
+    // 双柱与灯梁之间留空，齿轮按轮心和十字轴向的齿顶近似，避免逐齿合并斜面。
     private static final VoxelShape NORTH = Shapes.or(
-            box(0, 0, 0, 16, 7, 16),
-            box(1, 7, 10, 3, 13.5, 12.5),
-            box(13, 7, 10, 15, 13.5, 12.5),
-            box(1, 13.5, 10, 15, 15.5, 12.5),
-            box(3, 7, 14, 13, 13.5, 15.5),
-            box(5, 7, 3, 11, 10, 11.5)).optimize();
+            box(0.1, 0, 0.5, 3.5, 0.75, 15.5),
+            box(12.5, 0, 0.5, 15.9, 0.75, 15.5),
+            box(0.1, 0.75, 0.5, 15.9, 7.2, 15.5),
+            box(0.5, 7.2, 10, 3.5, 14, 14.25),
+            box(12.5, 7.2, 10, 15.5, 14, 14.25),
+            box(3.5, 8.5, 12.5, 12.5, 13, 14.25),
+            box(0.5, 14, 9, 15.5, 15.94, 14.25),
+            box(5, 13, 6, 11, 15.94, 9),
+            box(1.75, 7.2, 3.4, 3.5, 10, 8.5),
+            box(12.5, 7.2, 3.4, 14.25, 10, 8.5),
+            box(5, 7.2, 4.125, 11, 8.5, 9),
+            box(6.5, 8.5, 4.125, 9.5, 13, 8.5),
+            box(5, 10, 4.125, 11, 12, 5)).optimize();
 
     public DevelopmentFactoryBlock(Properties properties) { super(properties, NORTH); }
     @Override protected MapCodec<? extends BaseEntityBlock> codec() { return simpleCodec(DevelopmentFactoryBlock::new); }

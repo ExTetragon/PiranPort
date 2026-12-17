@@ -1,3 +1,22 @@
 {
-  "parent": "piranport:block/naval_target_buoy"
+  "parent": "piranport:block/naval_target_buoy",
+  "display": {
+    "gui": {
+      "rotation": [
+        24,
+        208,
+        0
+      ],
+      "translation": [
+        0,
+        0.3,
+        0
+      ],
+      "scale": [
+        0.81,
+        0.81,
+        0.81
+      ]
+    }
+  }
 }

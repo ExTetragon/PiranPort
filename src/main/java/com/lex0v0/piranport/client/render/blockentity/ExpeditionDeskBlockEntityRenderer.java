@@ -29,7 +29,7 @@ import net.neoforged.neoforge.client.model.data.ModelData;
 
 /**
  * 远征调度台（LOWER 主锚）BlockEntityRenderer（纯客户端）：
- * 静态基座与上格罗经柜走原版区块烘焙，舵盘独立模型 {@code block/expedition_desk_wheel}
+ * 静态图柜与上格海图架走原版区块烘焙，木舵独立模型 {@code block/expedition_desk_wheel}
  * 在 {@code pos.above()} 处绕转轴 (8, 7, 4) 旋转，存在 RUNNING 编队时平滑自动转动。
  */
 public final class ExpeditionDeskBlockEntityRenderer implements BlockEntityRenderer<ExpeditionDeskBlockEntity> {

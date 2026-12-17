@@ -408,7 +408,7 @@ public final class ExpeditionDeskBlockEntity extends BlockEntity implements Harb
         super.onLoad();
         if (level instanceof ServerLevel sl && sl.dimension() == Level.OVERWORLD) {
             HarborRegistrySavedData reg = HarborRegistrySavedData.get(sl);
-            if (boundHarborId != null && reg.isDeregistered(boundHarborId)) {
+            if (boundHarborId != null && !reg.hasHarbor(boundHarborId)) {
                 handleHarborDeregistered(false);
             }
             if (boundHarborId == null) {
@@ -776,7 +776,7 @@ public final class ExpeditionDeskBlockEntity extends BlockEntity implements Harb
         long now = overworld.getGameTime();
         if (be.boundHarborId != null) {
             HarborRegistrySavedData reg = HarborRegistrySavedData.get(overworld);
-            if (reg.isDeregistered(be.boundHarborId)) {
+            if (!reg.hasHarbor(be.boundHarborId)) {
                 be.handleHarborDeregistered(true);
                 if (sl.dimension() == Level.OVERWORLD) {
                     UUID adopted = reg.resolveHarborForUnowned(pos);

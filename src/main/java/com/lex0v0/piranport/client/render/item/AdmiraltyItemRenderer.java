@@ -15,7 +15,7 @@ import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 /**
  * 提督府物品自定义渲染器（BEWLR，纯客户端）：
  * 在物品栏、快捷栏、手持、掉落物与展示框中以 1:1 标准方块尺寸绘制提督府上半部分（深海蓝战略地球仪）
- * 并实时叠加流畅反旋的双层黄铜经纬环动画。
+ * 并实时叠加流畅反旋的银色子午环与黄铜刻度环动画。
  */
 public final class AdmiraltyItemRenderer extends BlockEntityWithoutLevelRenderer {
     public AdmiraltyItemRenderer() {

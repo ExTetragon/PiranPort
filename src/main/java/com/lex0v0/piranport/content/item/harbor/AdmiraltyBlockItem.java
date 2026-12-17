@@ -88,6 +88,11 @@ public final class AdmiraltyBlockItem extends BlockItem {
                     storage.harborLevel(),
                     Component.translatable("gui.piranport.admiralty.tier." + storage.harborLevel()),
                     storage.activeRadius()).withStyle(ChatFormatting.AQUA));
+            if (storage.totalExpeditionsCompleted() > 0L || storage.totalFuelRefinedMb() > 0L) {
+                tooltip.add(Component.translatable("gui.piranport.admiralty.infra_history",
+                        storage.totalExpeditionsCompleted(),
+                        storage.totalFuelRefinedMb()).withStyle(ChatFormatting.GRAY));
+            }
         }
     }
 }

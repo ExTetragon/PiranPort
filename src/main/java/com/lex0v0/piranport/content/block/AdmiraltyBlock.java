@@ -41,7 +41,7 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
-// 提督府方块（C 类 1×2 竖向两格试点 · 方案 C 舰队经纬地球仪战略台）：LOWER 为罗盘玫瑰战略仪台主锚（唯一 BE、秘书舰投影与 ±12 格注册，兼作 1:1 物品栏主体）；UPPER 为黄铜经纬双环与深海蓝战略地球仪，交互与绑定均归一化至 LOWER。
+// 下格为海图柜与罗盘主锚，上格为地球仪和双环。交互归一至下格，物品栏取上格。
 public final class AdmiraltyBlock extends AbstractPortNpcAnchorBlock {
     public static final MapCodec<AdmiraltyBlock> CODEC = simpleCodec(AdmiraltyBlock::new);
     public static final EnumProperty<DoubleBlockHalf> HALF = BlockStateProperties.DOUBLE_BLOCK_HALF;
@@ -49,13 +49,16 @@ public final class AdmiraltyBlock extends AbstractPortNpcAnchorBlock {
     /** 零注册表依赖的 1×2 提督府主从契约与四向形状规则，供零 Bootstrap JUnit 5 直接单测。 */
     public static final class MultiBlockRules {
         private static final Map<Direction, VoxelShape> LOWER_SHAPES = Shapes4Way.buildHorizontalCache(Shapes.or(
-                Shapes4Way.boxPx(1, 0, 1, 15, 4, 15),    // 阶梯式罗盘玫瑰基座
-                Shapes4Way.boxPx(4, 4, 4, 12, 13, 12),   // 舰队锚徽与海图柱身
-                Shapes4Way.boxPx(2, 13, 2, 14, 16, 14)   // 黄铜四爪战略托台
+                Shapes4Way.boxPx(0.5, 0, 0.5, 15.5, 2, 15.5),
+                Shapes4Way.boxPx(1, 2, 1, 15, 13.75, 14.5),
+                Shapes4Way.boxPx(0, 13.75, 0, 16, 15.25, 16),
+                Shapes4Way.boxPx(1.5, 15.25, 1.5, 14.5, 16, 14.5)
         ));
         private static final Map<Direction, VoxelShape> UPPER_SHAPES = Shapes4Way.buildHorizontalCache(Shapes.or(
-                Shapes4Way.boxPx(7, 0, 7, 9, 16, 9),     // 极轴与北极星顶针
-                Shapes4Way.boxPx(1, 1, 1, 15, 15, 15)    // 黄铜经纬双环与深海蓝战略地球仪
+                Shapes4Way.boxPx(6.35, 0, 6.35, 9.65, 0.75, 9.65),
+                Shapes4Way.boxPx(7, 0.75, 7, 9, 15.9, 9),
+                Shapes4Way.boxPx(2.5, 2.5, 2.5, 13.5, 13.5, 13.5),
+                Shapes4Way.boxPx(1, 7, 1, 15, 9, 15)
         ));
 
         private MultiBlockRules() {}
@@ -170,13 +173,13 @@ public final class AdmiraltyBlock extends AbstractPortNpcAnchorBlock {
             AdmiraltyStorageData storage = stack.get(ModDataComponents.ADMIRALTY_STORAGE.get());
             Component nameComp = stack.get(DataComponents.CUSTOM_NAME);
             String customName = nameComp == null ? "" : HarborInfrastructureMath.sanitizeHarborName(nameComp.getString());
-            var res = HarborRegistrySavedData.get(sl).registerFromPlayerPlacement(
+            var rec = HarborRegistrySavedData.get(sl).registerFromPlayerPlacement(
                     sl, pos, sp.getUUID(), storage, customName);
             if (sl.getBlockEntity(pos) instanceof AdmiraltyBlockEntity admBe) {
-                admBe.applyStateFromRecord(res.record());
-            }
-            if (res.regeneratedDuplicateId()) {
-                sp.displayClientMessage(Component.translatable("message.piranport.admiralty.duplicate_id_regenerated"), true);
+                admBe.applyStateFromRecord(rec);
+                if (storage != null) {
+                    admBe.applyHistoryStats(storage.totalExpeditionsCompleted(), storage.totalFuelRefinedMb());
+                }
             }
         }
     }

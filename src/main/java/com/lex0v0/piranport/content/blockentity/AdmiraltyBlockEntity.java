@@ -3,6 +3,7 @@ package com.lex0v0.piranport.content.blockentity;
 import com.lex0v0.piranport.content.block.AdmiraltyBlock;
 import com.lex0v0.piranport.content.entity.npc.AbstractPortNpcEntity;
 import com.lex0v0.piranport.content.entity.npc.PortSecretaryEntity;
+import com.lex0v0.piranport.content.harbor.HarborLogisticsSavedData;
 import com.lex0v0.piranport.content.harbor.HarborRegistrySavedData;
 import com.lex0v0.piranport.content.item.harbor.AdmiraltyStorageData;
 import com.lex0v0.piranport.domain.npc.HarborFacilityType;
@@ -29,13 +30,15 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
-// 提督府方块实体：镜像持久化 harborId/基建等级/有效半径/秘书舰投影/港区名供拆除打包；严禁自动复活已注销的无主状态旧港。
+// 提督府方块实体：镜像持久化基建等级/有效半径/秘书舰投影/港区名与港史统计供挖下打包；严禁自动复活已注销旧港。
 public final class AdmiraltyBlockEntity extends AbstractPortNpcAnchorBlockEntity {
     private @Nullable UUID harborId;
     private int harborLevel = HarborInfrastructureMath.MIN_LEVEL;
     private int activeRadius = HarborInfrastructureMath.DEFAULT_RADIUS;
     private @Nullable ResourceLocation secretaryShipId;
     private String customName = "";
+    private long totalExpeditionsCompleted;
+    private long totalFuelRefinedMb;
 
     public AdmiraltyBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.ADMIRALTY.get(), pos, state);
@@ -61,6 +64,8 @@ public final class AdmiraltyBlockEntity extends AbstractPortNpcAnchorBlockEntity
     public int activeRadius() { return activeRadius; }
     public @Nullable ResourceLocation secretaryShipId() { return secretaryShipId; }
     public String customName() { return customName; }
+    public long totalExpeditionsCompleted() { return totalExpeditionsCompleted; }
+    public long totalFuelRefinedMb() { return totalFuelRefinedMb; }
 
     public void applyStateFromRecord(HarborRegistrySavedData.HarborRecord rec) {
         if (rec == null) return;
@@ -72,6 +77,22 @@ public final class AdmiraltyBlockEntity extends AbstractPortNpcAnchorBlockEntity
         setChanged();
     }
 
+    public void applyHistoryStats(long expeditionsCompleted, long fuelRefinedMb) {
+        long safeExp = Math.max(0L, expeditionsCompleted);
+        long safeFuel = Math.max(0L, fuelRefinedMb);
+        if (this.totalExpeditionsCompleted != safeExp || this.totalFuelRefinedMb != safeFuel) {
+            this.totalExpeditionsCompleted = safeExp;
+            this.totalFuelRefinedMb = safeFuel;
+            setChanged();
+        }
+    }
+
+    private void syncHistoryFromLogistics(ServerLevel sl, @Nullable UUID id) {
+        if (sl == null || id == null || sl.dimension() != Level.OVERWORLD) return;
+        HarborLogisticsSavedData log = HarborLogisticsSavedData.get(sl);
+        applyHistoryStats(log.totalExpeditionsCompleted(id), log.totalFuelRefinedMb(id));
+    }
+
     public void clearHarborState() {
         boolean dirty = managedNpcUuid != null
                 || !isNpcVisible()
@@ -79,7 +100,9 @@ public final class AdmiraltyBlockEntity extends AbstractPortNpcAnchorBlockEntity
                 || harborLevel != HarborInfrastructureMath.MIN_LEVEL
                 || activeRadius != HarborInfrastructureMath.DEFAULT_RADIUS
                 || secretaryShipId != null
-                || !customName.isEmpty();
+                || !customName.isEmpty()
+                || totalExpeditionsCompleted != 0L
+                || totalFuelRefinedMb != 0L;
         despawnManagedNpc();
         resetNpcVisible();
         this.harborId = null;
@@ -87,6 +110,8 @@ public final class AdmiraltyBlockEntity extends AbstractPortNpcAnchorBlockEntity
         this.activeRadius = HarborInfrastructureMath.DEFAULT_RADIUS;
         this.secretaryShipId = null;
         this.customName = "";
+        this.totalExpeditionsCompleted = 0L;
+        this.totalFuelRefinedMb = 0L;
         if (dirty) {
             setChanged();
         }
@@ -201,8 +226,10 @@ public final class AdmiraltyBlockEntity extends AbstractPortNpcAnchorBlockEntity
     public void onLoad() {
         super.onLoad();
         if (level instanceof ServerLevel sl && sl.dimension() == Level.OVERWORLD) {
-            HarborRegistrySavedData.findRecord(sl, worldPosition)
-                    .ifPresentOrElse(this::applyStateFromRecord, this::clearHarborState);
+            HarborRegistrySavedData.findRecord(sl, worldPosition).ifPresentOrElse(rec -> {
+                applyStateFromRecord(rec);
+                syncHistoryFromLogistics(sl, rec.harborId());
+            }, this::clearHarborState);
         }
     }
 
@@ -211,16 +238,30 @@ public final class AdmiraltyBlockEntity extends AbstractPortNpcAnchorBlockEntity
         if (sl.dimension() == Level.OVERWORLD) {
             HarborRegistrySavedData.get(sl)
                     .refreshExistingLoaded(sl, worldPosition, null, false, null, false)
-                    .ifPresent(this::applyStateFromRecord);
+                    .ifPresent(rec -> {
+                        applyStateFromRecord(rec);
+                        syncHistoryFromLogistics(sl, rec.harborId());
+                    });
         }
     }
 
     @Override
     protected void collectImplicitComponents(DataComponentMap.Builder components) {
         super.collectImplicitComponents(components);
-        if (harborId != null) {
+        long expDone = this.totalExpeditionsCompleted;
+        long fuelMb = this.totalFuelRefinedMb;
+        if (level instanceof ServerLevel sl && sl.dimension() == Level.OVERWORLD && harborId != null) {
+            HarborLogisticsSavedData log = HarborLogisticsSavedData.get(sl);
+            expDone = Math.max(expDone, log.totalExpeditionsCompleted(harborId));
+            fuelMb = Math.max(fuelMb, log.totalFuelRefinedMb(harborId));
+        }
+        if (harborLevel > HarborInfrastructureMath.MIN_LEVEL
+                || activeRadius != HarborInfrastructureMath.DEFAULT_RADIUS
+                || secretaryShipId != null
+                || expDone > 0L
+                || fuelMb > 0L) {
             components.set(ModDataComponents.ADMIRALTY_STORAGE.get(), new AdmiraltyStorageData(
-                    harborId, harborLevel, activeRadius, Optional.ofNullable(secretaryShipId)));
+                    harborLevel, activeRadius, Optional.ofNullable(secretaryShipId), expDone, fuelMb));
         }
         // 打包态名称仅以 DataComponents.CUSTOM_NAME 为唯一真源（空串不写，铁砧清空即可恢复默认）。
         if (!customName.isEmpty()) {
@@ -233,10 +274,11 @@ public final class AdmiraltyBlockEntity extends AbstractPortNpcAnchorBlockEntity
         super.applyImplicitComponents(componentInput);
         AdmiraltyStorageData storage = componentInput.get(ModDataComponents.ADMIRALTY_STORAGE.get());
         if (storage != null) {
-            this.harborId = storage.harborId();
             this.harborLevel = HarborInfrastructureMath.clampLevel(storage.harborLevel());
             this.activeRadius = HarborInfrastructureMath.clampActiveRadius(this.harborLevel, storage.activeRadius());
             this.secretaryShipId = storage.secretaryShipId().orElse(null);
+            this.totalExpeditionsCompleted = storage.totalExpeditionsCompleted();
+            this.totalFuelRefinedMb = storage.totalFuelRefinedMb();
         }
         Component nameComp = componentInput.get(DataComponents.CUSTOM_NAME);
         this.customName = nameComp == null ? "" : HarborInfrastructureMath.sanitizeHarborName(nameComp.getString());
@@ -256,6 +298,12 @@ public final class AdmiraltyBlockEntity extends AbstractPortNpcAnchorBlockEntity
         if (!customName.isEmpty()) {
             tag.putString("CustomName", customName);
         }
+        if (totalExpeditionsCompleted > 0L) {
+            tag.putLong("TotalExpeditionsCompleted", totalExpeditionsCompleted);
+        }
+        if (totalFuelRefinedMb > 0L) {
+            tag.putLong("TotalFuelRefinedMb", totalFuelRefinedMb);
+        }
     }
 
     @Override
@@ -269,5 +317,7 @@ public final class AdmiraltyBlockEntity extends AbstractPortNpcAnchorBlockEntity
         secretaryShipId = tag.contains("SecretaryShipId", Tag.TAG_STRING)
                 ? ResourceLocation.tryParse(tag.getString("SecretaryShipId")) : null;
         customName = HarborInfrastructureMath.sanitizeHarborName(tag.getString("CustomName"));
+        totalExpeditionsCompleted = Math.max(0L, tag.getLong("TotalExpeditionsCompleted"));
+        totalFuelRefinedMb = Math.max(0L, tag.getLong("TotalFuelRefinedMb"));
     }
 }

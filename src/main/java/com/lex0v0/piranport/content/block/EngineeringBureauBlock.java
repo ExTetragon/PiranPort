@@ -17,13 +17,37 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
-// 工程局工作台：首席技师「夕张」的唯一入驻与传召锚点方块（1:1 精密舾装整备台 + 后置工业蓝穿孔工具背板）。
+// 工程局制图台：首席技师「夕张」的入驻与传召锚点。
 public final class EngineeringBureauBlock extends AbstractPortNpcAnchorBlock {
     public static final MapCodec<EngineeringBureauBlock> CODEC = simpleCodec(EngineeringBureauBlock::new);
+    // 支腿、图纸卷和抽屉分别占位，侧视时可穿过斜腿之间的空隙。
     private static final Map<Direction, VoxelShape> SHAPES = Shapes4Way.buildHorizontalCache(Shapes.or(
-            Shapes4Way.boxPx(1, 0, 2, 15, 12, 15),   // 双腿工业整备台主体
-            Shapes4Way.boxPx(1, 12, 12, 15, 16, 15)  // 后置工业蓝穿孔工具背板
+            trestle(1), trestle(13.5),
+            Shapes4Way.boxPx(2.5, 2, 3, 13.5, 2.85, 13),
+            Shapes4Way.boxPx(5.1, 2.85, 2.15, 7.4, 5.05, 12.5),
+            Shapes4Way.boxPx(8.6, 2.85, 2.15, 10.9, 5.05, 12.5),
+            Shapes4Way.boxPx(2.5, 5.6, 10, 13.5, 6.7, 11.2),
+            Shapes4Way.boxPx(2.5, 5.85, 2.25, 13.5, 7.85, 8.5),
+            Shapes4Way.boxPx(0, 7.85, 2, 16, 9.5, 5),
+            Shapes4Way.boxPx(0, 9, 5, 16, 10.75, 8),
+            Shapes4Way.boxPx(0, 10, 8, 16, 12, 11),
+            Shapes4Way.boxPx(0, 11.25, 11, 16, 13.5, 14.25),
+            Shapes4Way.boxPx(1, 13.5, 11.1, 15, 15.15, 13.55)
     ));
+
+    private static VoxelShape trestle(double x) {
+        return Shapes.or(
+                legPair(x, 0, 1.4, 2.6, 4.8),
+                legPair(x, 1.4, 3.6, 3.35, 5.5),
+                legPair(x, 3.6, 6, 4.3, 6.45),
+                legPair(x, 6, 8.85, 5.4, 7.55),
+                Shapes4Way.boxPx(x - 0.25, 8.85, 5.75, x + 1.75, 10, 10.25));
+    }
+
+    private static VoxelShape legPair(double x, double bottom, double top, double front, double back) {
+        return Shapes.or(Shapes4Way.boxPx(x, bottom, front, x + 1.5, top, back),
+                Shapes4Way.boxPx(x, bottom, 16 - back, x + 1.5, top, 16 - front));
+    }
 
     public EngineeringBureauBlock(Properties properties) {
         super(properties);

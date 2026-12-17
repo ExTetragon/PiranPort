@@ -1,3 +1,22 @@
 {
-  "parent": "piranport:block/development_factory"
+  "parent": "piranport:block/development_factory",
+  "display": {
+    "gui": {
+      "rotation": [
+        18,
+        204,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.73,
+        0.73,
+        0.73
+      ]
+    }
+  }
 }

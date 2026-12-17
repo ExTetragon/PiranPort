@@ -293,7 +293,7 @@ public final class PortRefineryBlockEntity extends BlockEntity implements Harbor
         super.onLoad();
         if (level instanceof ServerLevel sl && sl.dimension() == Level.OVERWORLD) {
             HarborRegistrySavedData reg = HarborRegistrySavedData.get(sl);
-            if (boundHarborId == null || reg.isDeregistered(boundHarborId)) {
+            if (boundHarborId == null || !reg.hasHarbor(boundHarborId)) {
                 UUID adopted = reg.resolveHarborForUnowned(worldPosition);
                 if (!java.util.Objects.equals(boundHarborId, adopted)) {
                     boundHarborId = adopted;
