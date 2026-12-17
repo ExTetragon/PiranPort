@@ -1,0 +1,90 @@
+{
+  "scope": "type",
+  "target": "aircraft_carrier",
+  "slots": [
+    {
+      "slot": 0,
+      "bone": "weapon_0",
+      "x": 0.949375,
+      "y": 1.07125,
+      "z": 0.6975,
+      "yaw_offset": 0.0,
+      "pitch_offset": 0.0,
+      "min_yaw": -110.0,
+      "max_yaw": 110.0,
+      "min_pitch": -30.0,
+      "max_pitch": 40.0,
+      "muzzle_forward": 0.52
+    },
+    {
+      "slot": 1,
+      "bone": "weapon_1",
+      "x": -0.94875,
+      "y": 1.1275,
+      "z": 0.66375,
+      "yaw_offset": 0.0,
+      "pitch_offset": 0.0,
+      "min_yaw": -110.0,
+      "max_yaw": 110.0,
+      "min_pitch": -30.0,
+      "max_pitch": 40.0,
+      "muzzle_forward": 0.5
+    },
+    {
+      "slot": 2,
+      "bone": "weapon_2",
+      "x": 1.28125,
+      "y": 0.90375,
+      "z": 0.0775,
+      "yaw_offset": 0.0,
+      "pitch_offset": 0.0,
+      "min_yaw": -115.0,
+      "max_yaw": 115.0,
+      "min_pitch": -30.0,
+      "max_pitch": 40.0,
+      "muzzle_forward": 0.5
+    },
+    {
+      "slot": 3,
+      "bone": "weapon_3",
+      "x": -1.3825,
+      "y": 0.785,
+      "z": 0.119375,
+      "yaw_offset": 0.0,
+      "pitch_offset": 0.0,
+      "min_yaw": -115.0,
+      "max_yaw": 115.0,
+      "min_pitch": -30.0,
+      "max_pitch": 40.0,
+      "muzzle_forward": 0.48
+    },
+    {
+      "slot": 4,
+      "bone": "weapon_4",
+      "x": 1.116875,
+      "y": 1.275625,
+      "z": -0.818125,
+      "yaw_offset": 0.0,
+      "pitch_offset": 0.0,
+      "min_yaw": -115.0,
+      "max_yaw": 115.0,
+      "min_pitch": -30.0,
+      "max_pitch": 40.0,
+      "muzzle_forward": 0.48
+    },
+    {
+      "slot": 5,
+      "bone": "weapon_5",
+      "x": -1.075,
+      "y": 1.319375,
+      "z": -0.754375,
+      "yaw_offset": 12.0,
+      "pitch_offset": 0.0,
+      "min_yaw": -115.0,
+      "max_yaw": 115.0,
+      "min_pitch": -30.0,
+      "max_pitch": 40.0,
+      "muzzle_forward": 0.46
+    }
+  ]
+}

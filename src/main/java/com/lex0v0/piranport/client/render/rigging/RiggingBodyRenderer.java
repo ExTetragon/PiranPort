@@ -54,6 +54,8 @@ public final class RiggingBodyRenderer {
         }
 
         RiggingGeoAnimatable animatable = resolveAnimatable(animKey, state, visual);
+        boolean sectional = RiggingDeployment.COMMON.equals(visual.animation());
+        if (sectional) animatable.selectGait(state.shipId(), state.guiPreview() ? "idle" : animState.deployment().gait());
         RiggingGeoRenderer activeRenderer = state.guiPreview() ? previewRenderer : worldRenderer;
         float tiltDeg = (!state.guiPreview() && options.applyCruiseTilt()) ? animState.lerpTiltDeg(partialTick) : 0.0F;
         if (Math.abs(tiltDeg) <= 0.01F) tiltDeg = 0.0F;
@@ -61,7 +63,7 @@ public final class RiggingBodyRenderer {
         poseStack.pushPose();
         try {
             float breathY = 0.0F;
-            if (options.applyBreathBob()) {
+            if (!sectional && options.applyBreathBob()) {
                 float phase = (Util.getMillis() % 3200L) / 3200.0F * Mth.TWO_PI;
                 breathY = -Mth.sin(phase) * BREATH_AMPLITUDE;
             }

@@ -34,6 +34,9 @@ public final class RiggingAnimationState {
     private final int[] prevDeckPhaseTicks = new int[SLOT_COUNT];
     private final int[] deckPhaseTicks = new int[SLOT_COUNT];
     private boolean deckStateInitialized;
+    private final RiggingDeployment deployment = new RiggingDeployment();
+
+    RiggingDeployment deployment() { return deployment; }
     private float prevTiltDeg;
     private float tiltDeg;
 
@@ -42,10 +45,17 @@ public final class RiggingAnimationState {
     }
 
     public void tick(RiggingRenderState state, float targetRelativeYawDeg, float targetPitchDeg) {
+        CruiseGear gear = state == null ? CruiseGear.IDLE : state.cruiseGear();
+        tick(state, targetRelativeYawDeg, targetPitchDeg, gear != CruiseGear.IDLE, gear == CruiseGear.SPRINT);
+    }
+
+    void tick(RiggingRenderState state, float targetRelativeYawDeg, float targetPitchDeg,
+              boolean moving, boolean running) {
         if (state == null || !state.visible()) {
             reset();
             return;
         }
+        deployment.tick(state, moving, running);
         float desiredTilt = switch (state.cruiseGear()) {
             case CRUISE -> 4.0F;
             case SPRINT -> 9.0F;
@@ -229,6 +239,7 @@ public final class RiggingAnimationState {
             deckPhaseTicks[i] = 0;
         }
         deckStateInitialized = false;
+        deployment.reset();
         prevTiltDeg = 0.0F;
         tiltDeg = 0.0F;
     }

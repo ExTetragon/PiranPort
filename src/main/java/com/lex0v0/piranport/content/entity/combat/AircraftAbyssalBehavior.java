@@ -223,6 +223,7 @@ final class AircraftAbyssalBehavior {
                         sl, carrier, dropPos, baseDir.yRot((float) Math.toRadians(spreadDeg)),
                         Math.max(4.0F, plane.abyssalDamage), 0.78F, false, false, null,
                         95, 1.0, ffSpec, plane.allowTerrainDestruction && AircraftSortieStateMath.isPrimaryTerrainBomb(plane.rippleDroppedSoFar));
+                torp.markAirDrop();
                 sl.addFreshEntity(torp);
                 if (plane.rippleDroppedSoFar == 0) {
                     sl.playSound(null, plane.getX(), plane.getY(), plane.getZ(),

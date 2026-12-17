@@ -17,6 +17,7 @@ import com.lex0v0.piranport.client.render.combat.DepthChargeRenderer;
 import com.lex0v0.piranport.client.render.combat.NavalMissileRenderer;
 import com.lex0v0.piranport.client.render.combat.NavalShellRenderer;
 import com.lex0v0.piranport.client.render.combat.NavalTorpedoRenderer;
+import com.lex0v0.piranport.client.render.combat.OrdnanceMesh;
 import com.lex0v0.piranport.client.render.rigging.ConditionalPlayerLayer;
 import com.lex0v0.piranport.client.render.rigging.PlayerRiggingRenderLayer;
 import com.lex0v0.piranport.client.render.rigging.RiggingAnimationManager;
@@ -180,6 +181,7 @@ public final class ModClientEvents {
     @SubscribeEvent
     public static void registerClientReloadListeners(RegisterClientReloadListenersEvent event) {
         event.registerReloadListener(RiggingAssetRegistry.INSTANCE);
+        event.registerReloadListener(OrdnanceMesh.RELOAD);
     }
 
     @SubscribeEvent

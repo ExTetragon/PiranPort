@@ -14,7 +14,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
-// 0.5.2-E 舰炮轻量贴图 3D 弹体渲染器：尖头弹帽 + 铜导带钢壳 + 高亮曳光尾迹（按 AP/HE/AA 与敌我色标区分）。
+// 舰炮弹按弹种选取几何，亮度、口径倍率与曳光颜色沿用实体设置。
 public final class NavalShellRenderer extends EntityRenderer<NavalShellEntity> {
     public static final ResourceLocation TEXTURE = ProjectileModelSupport.combatTex("naval_shell.png");
 
@@ -29,8 +29,8 @@ public final class NavalShellRenderer extends EntityRenderer<NavalShellEntity> {
         float yaw = vel.lengthSqr() > 1.0E-6 ? (float) (Mth.atan2(vel.x, vel.z) * Mth.RAD_TO_DEG) : entityYaw;
         float pitch = vel.lengthSqr() > 1.0E-6 ? (float) (Mth.atan2(vel.y, vel.horizontalDistance()) * Mth.RAD_TO_DEG) : 0.0F;
         float scale = entity.visualScale();
-        int accentArgb = entity.isHostile() ? hostileColorFor(entity.shellType()) : colorFor(entity.shellType());
-        int bodyTint = entity.isHostile() ? 0xFFD9C2C8 : 0xFFFFFFFF;
+        ShellType type = entity.shellType();
+        int accentArgb = entity.isHostile() ? hostileColorFor(type) : colorFor(type);
         int trailArgb = (0xD8 << 24) | (accentArgb & 0x00FFFFFF);
 
         poseStack.pushPose();
@@ -40,23 +40,12 @@ public final class NavalShellRenderer extends EntityRenderer<NavalShellEntity> {
             poseStack.scale(scale, scale, scale);
             PoseStack.Pose pose = poseStack.last();
 
-            VertexConsumer solid = bufferSource.getBuffer(RenderType.entityCutoutNoCull(TEXTURE));
-            // 钢质弹身与黄铜导带
-            ProjectileModelSupport.drawZFrustum(pose, solid,
-                    0.068F, 0.068F, -0.18F,
-                    0.072F, 0.072F, 0.14F,
-                    0.0F, 0.0F, 0.5F, 0.5F,
-                    0.5F, 0.5F, 1.0F, 1.0F,
-                    bodyTint, LightTexture.FULL_BRIGHT);
-            // 尖头染色弹帽（区分 AP/HE/AA 与敌我）
-            ProjectileModelSupport.drawZFrustum(pose, solid,
-                    0.070F, 0.070F, 0.14F,
-                    0.022F, 0.022F, 0.34F,
-                    0.5F, 0.0F, 1.0F, 0.5F,
-                    0.5F, 0.0F, 1.0F, 0.5F,
-                    accentArgb, LightTexture.FULL_BRIGHT);
+            if (!OrdnanceMesh.shell(type).draw(entity.isHostile(), poseStack, bufferSource, LightTexture.FULL_BRIGHT, 0)) {
+                int bodyTint = entity.isHostile() ? 0xFFD9C2C8 : 0xFFFFFFFF;
+                drawFallback(poseStack, bufferSource, bodyTint, accentArgb);
+            }
 
-            // 高亮曳光尾迹十字片（低顶点数，18 发齐射无帧率压力）
+            // 高亮曳光尾迹十字片
             VertexConsumer glow = bufferSource.getBuffer(RenderType.entityTranslucent(TEXTURE));
             ProjectileModelSupport.drawCrossedTrailZ(pose, glow,
                     0.088F, -0.64F, -0.10F,
@@ -84,8 +73,28 @@ public final class NavalShellRenderer extends EntityRenderer<NavalShellEntity> {
         };
     }
 
+    private static void drawFallback(PoseStack poseStack, MultiBufferSource bufferSource,
+                                     int bodyTint, int accentArgb) {
+        PoseStack.Pose pose = poseStack.last();
+        VertexConsumer solid = bufferSource.getBuffer(RenderType.entityCutoutNoCull(TEXTURE));
+        // 钢质弹身与黄铜导带
+        ProjectileModelSupport.drawZFrustum(pose, solid,
+                0.068F, 0.068F, -0.18F,
+                0.072F, 0.072F, 0.14F,
+                0.0F, 0.0F, 0.5F, 0.5F,
+                0.5F, 0.5F, 1.0F, 1.0F,
+                bodyTint, LightTexture.FULL_BRIGHT);
+        // 尖头染色弹帽（区分 AP/HE/AA 与敌我）
+        ProjectileModelSupport.drawZFrustum(pose, solid,
+                0.070F, 0.070F, 0.14F,
+                0.022F, 0.022F, 0.34F,
+                0.5F, 0.0F, 1.0F, 0.5F,
+                0.5F, 0.0F, 1.0F, 0.5F,
+                accentArgb, LightTexture.FULL_BRIGHT);
+    }
+
     @Override
     public ResourceLocation getTextureLocation(NavalShellEntity entity) {
-        return TEXTURE;
+        return OrdnanceMesh.shell(entity.shellType()).texture(entity.isHostile(), TEXTURE);
     }
 }

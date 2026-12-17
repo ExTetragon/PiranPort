@@ -154,12 +154,39 @@ public final class RiggingGeoRenderer extends SimpleGeoModel.OriginRenderer<Rigg
                                   int colour) {
         RenderPassParams pass = this.activePass;
         if (pass != null && pass.options.hiddenSubtrees().contains(bone.getName())) return;
-        if (pass != null && RADAR_MAST_BONE.equals(bone.getName())) {
-            if (!pass.state.hasRadar()) return;
-            if (!pass.state.guiPreview()) {
-                float radarAngle = (Util.getMillis() % 4800L) / 4800.0F * Mth.TWO_PI;
-                bone.setRotY(radarAngle);
+        boolean radar = pass != null && RADAR_MAST_BONE.equals(bone.getName());
+        if (radar && !pass.state.hasRadar()) return;
+
+        boolean sectional = pass != null && RiggingDeployment.COMMON.equals(pass.visual.animation());
+        boolean first = sectional && pass.options.firstPersonPass();
+        // In player space, leave global breathing and frame roll to the camera. These two nodes have no cubes.
+        if (first && ("rigging_root".equals(bone.getName()) || "float_frame".equals(bone.getName()))
+                && bone.getCubes().isEmpty()) {
+            for (GeoBone child : bone.getChildBones()) {
+                renderRecursively(poseStack, animatable, child, renderType, bufferSource, buffer, isReRender,
+                        partialTick, packedLight, packedOverlay, colour);
             }
+            return;
+        }
+
+        RiggingDeployment.Section section = sectional && !pass.state.guiPreview()
+                ? RiggingDeployment.Section.of(bone.getName()) : null;
+        if (section != null || radar) {
+            poseStack.pushPose();
+            try {
+                if (section != null) {
+                    pass.animState.deployment().translate(poseStack, bone, section, pass.partialTick, first);
+                } else if (!pass.state.guiPreview()) {
+                    RenderUtil.translateToPivotPoint(poseStack, bone);
+                    poseStack.mulPose(Axis.YP.rotation((Util.getMillis() % 4800L) / 4800.0F * Mth.TWO_PI));
+                    RenderUtil.translateAwayFromPivotPoint(poseStack, bone);
+                }
+                super.renderRecursively(poseStack, animatable, bone, renderType, bufferSource, buffer, isReRender,
+                        partialTick, packedLight, packedOverlay, colour);
+            } finally {
+                poseStack.popPose();
+            }
+            return;
         }
         if (!isReRender && pass != null) {
             Integer slotIndex = pass.boneToSlot.get(bone.getName());

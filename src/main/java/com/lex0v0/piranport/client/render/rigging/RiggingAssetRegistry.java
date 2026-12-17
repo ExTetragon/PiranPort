@@ -86,6 +86,15 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
             WEAPON_MAIN_GUN_SINGLE, WEAPON_MAIN_GUN_TWIN, WEAPON_MAIN_GUN_TRIPLE, WEAPON_MAIN_GUN_QUAD,
             WEAPON_MAIN_GUN, WEAPON_TORPEDO, WEAPON_DEPTH_CHARGE, WEAPON_MISSILE, WEAPON_SECONDARY, WEAPON_AIRCRAFT,
             WEAPON_ITALIAN_381, WEAPON_COILGUN, WEAPON_US_MK6, WEAPON_MK10_SAM, WEAPON_IJN_610, WEAPON_HEDGEHOG);
+    private static final Map<ResourceLocation, ResourceLocation> BUILTIN_WEAPON_OVERRIDES = Map.of(
+            ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "italian_triple_381mm"), WEAPON_ITALIAN_381,
+            ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "experimental_coilgun"), WEAPON_COILGUN,
+            ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "us_triple_mk6_16in"), WEAPON_US_MK6,
+            ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "mk10_launcher"), WEAPON_MK10_SAM,
+            ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "mk13_launcher"), WEAPON_MK10_SAM,
+            ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "japanese_sextuple_610mm"), WEAPON_IJN_610,
+            ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "type93_mod3_oxygen"), WEAPON_IJN_610,
+            ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "hedgehog_projector"), WEAPON_HEDGEHOG);
     private static final Map<Integer, ResourceLocation> BUILTIN_MAIN_GUN_BARRELS = Map.of(
             1, WEAPON_MAIN_GUN_SINGLE,
             2, WEAPON_MAIN_GUN_TWIN,
@@ -137,46 +146,54 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
         return resolveAvailableHull(shipId, shipType, shipSize, loc -> true);
     }
 
-    // 按「舰名 -> 舰种 -> 船型 -> 内置通用」逐级校验几何模型实际可用性，单条资源包覆写错误不会导致整套舰装消失。
+    // 先按舰名、舰种、船型选择配置，每级的国籍几何不可用时仍可使用该级通用几何。
     public @Nullable HullVisualDef resolveAvailableHull(@Nullable ResourceLocation shipId,
                                                         @Nullable ShipType shipType,
                                                         @Nullable ShipSize shipSize,
                                                         Predicate<ResourceLocation> geoAvailable) {
-        VisualCatalog current = this.catalog;
-        ShipSize size = shipSize != null ? shipSize : (shipType != null ? shipType.size() : ShipSize.LARGE);
-        List<HullVisualDef> candidates = new ArrayList<>(4);
+        return resolveAvailableHull(catalog, shipId, shipType, shipSize, geoAvailable);
+    }
+
+    @Nullable HullVisualDef resolveAvailableHull(VisualCatalog current, @Nullable ResourceLocation shipId,
+                                                 @Nullable ShipType shipType, @Nullable ShipSize shipSize,
+                                                 Predicate<ResourceLocation> geoAvailable) {
+        ShipNationality nationality = nationalityOf(shipId);
         if (shipId != null) {
-            HullVisualDef byShip = current.ships().get(shipId);
-            if (byShip != null) candidates.add(byShip);
+            HullVisualDef byShip = availableHull(current.ships().get(shipId), nationality, geoAvailable);
+            if (byShip != null) return byShip;
         }
         if (shipType != null) {
-            HullVisualDef byType = current.shipTypes().get(shipType);
-            if (byType != null) candidates.add(byType);
+            HullVisualDef byType = availableHull(current.shipTypes().get(shipType), nationality, geoAvailable);
+            if (byType != null) return byType;
         }
-        HullVisualDef bySize = current.shipSizes().get(size);
-        if (bySize != null) candidates.add(bySize);
-        candidates.add(HullVisualDef.defaultForSize(size));
+        ShipSize size = shipSize != null ? shipSize : (shipType != null ? shipType.size() : ShipSize.LARGE);
+        HullVisualDef bySize = availableHull(current.shipSizes().get(size), nationality, geoAvailable);
+        return bySize != null ? bySize : availableHull(HullVisualDef.defaultForSize(size), nationality, geoAvailable);
+    }
 
-        for (HullVisualDef def : candidates) {
-            if (geoAvailable.test(def.geoModel())) {
-                return def;
-            }
-            warnMissingAssetOnce(def.geoModel(), "geo model");
+    private @Nullable HullVisualDef availableHull(@Nullable HullVisualDef def, @Nullable ShipNationality nationality,
+                                                  Predicate<ResourceLocation> geoAvailable) {
+        if (def == null) return null;
+        ResourceLocation variant = nationality == null ? null : def.factionGeometries().get(nationality.path());
+        if (variant != null) {
+            if (geoAvailable.test(variant)) return def.withGeometry(variant);
+            warnMissingAssetOnce(variant, "faction geo model");
         }
+        if (geoAvailable.test(def.geoModel())) return def;
+        warnMissingAssetOnce(def.geoModel(), "geo model");
         return null;
     }
 
-    // 解析友军背架生效贴图（优先级：ships > type+nationality > types > sizes；缺阵营图静默回退默认图）。
+    private static @Nullable ShipNationality nationalityOf(@Nullable ResourceLocation shipId) {
+        ShipDefinition ship = shipId == null ? null : ShipDefinitions.byId(shipId);
+        return ship == null ? null : ship.nationality();
+    }
+
+    // 贴图和几何各自回退，缺少其中一项不影响另一项。
     public ResourceLocation resolveHullTexture(HullVisualDef visual,
                                                @Nullable ResourceLocation shipId,
                                                Predicate<ResourceLocation> textureAvailable) {
-        if (visual == null) return DEFAULT_TEX;
-        ShipNationality nationality = null;
-        if (shipId != null) {
-            ShipDefinition def = ShipDefinitions.byId(shipId);
-            if (def != null) nationality = def.nationality();
-        }
-        return visual.resolveTexture(nationality, textureAvailable);
+        return visual == null ? DEFAULT_TEX : visual.resolveTexture(nationalityOf(shipId), textureAvailable);
     }
 
     // 解析深海 L2 通用背架（优先级：specs[specId] > classes[hullClass]；支持 Boss 按原型舰种复用对应背架）。
@@ -257,6 +274,11 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
         return AircraftVisualDef.defaultFor(safeRole, hostile);
     }
 
+    // Deck and tube renderers need the equipment-specific entry before their own slot fallback.
+    @Nullable ResourceLocation equipmentModel(ResourceLocation equipmentId) {
+        return catalog.weaponModels().get(equipmentId);
+    }
+
     public @Nullable ModelResourceLocation resolveWeaponModel(@Nullable ResourceLocation equipmentModelId) {
         return resolveAvailableWeaponModel(equipmentModelId, mrl -> true);
     }
@@ -278,6 +300,11 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
                 return directMrl;
             }
             warnMissingAssetOnce(direct, "weapon model");
+            ResourceLocation special = BUILTIN_WEAPON_OVERRIDES.get(equipmentModelId);
+            if (special != null && !special.equals(direct)) {
+                ModelResourceLocation fallback = ModelResourceLocation.standalone(special);
+                if (modelAvailable.test(fallback)) return fallback;
+            }
         }
         EquipmentDefinition def = EquipmentDefinitions.find(equipmentModelId).orElse(null);
         if (def == null) {
@@ -428,23 +455,27 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
         }
     }
 
-    private static HullVisualDef parseHullDef(JsonObject obj, HullVisualDef base, boolean isShipScope) {
-        ResourceLocation geo = parseLoc(obj, "geo", base.geoModel());
-        ResourceLocation anim = parseLoc(obj, "animation", base.animation());
-        boolean hasExplicitTex = obj.has("texture") && parsePrimitiveLoc(obj.get("texture")) != null;
-        ResourceLocation tex = parseLoc(obj, "texture", base.texture());
-        Map<String, ResourceLocation> factionTextures = (isShipScope && hasExplicitTex) ? Map.of() : base.factionTextures();
-        if (obj.has("factionTextures") && obj.get("factionTextures").isJsonObject()) {
-            Map<String, ResourceLocation> merged = new HashMap<>(factionTextures);
-            for (var fe : obj.getAsJsonObject("factionTextures").entrySet()) {
-                String k = fe.getKey() == null ? "" : fe.getKey().trim().toLowerCase(Locale.ROOT);
-                ResourceLocation fTex = parsePrimitiveLoc(fe.getValue());
-                if (!k.isEmpty() && fTex != null) {
-                    merged.put(k, fTex);
-                }
-            }
-            factionTextures = Map.copyOf(merged);
+    private static Map<String, ResourceLocation> mergeFactionAssets(JsonElement assets,
+                                                                      Map<String, ResourceLocation> base) {
+        if (assets == null || !assets.isJsonObject()) return base;
+        Map<String, ResourceLocation> merged = new HashMap<>(base);
+        for (var entry : assets.getAsJsonObject().entrySet()) {
+            String key = entry.getKey().trim().toLowerCase(Locale.ROOT);
+            ResourceLocation asset = parsePrimitiveLoc(entry.getValue());
+            if (!key.isEmpty() && asset != null) merged.put(key, asset);
         }
+        return merged;
+    }
+
+    private static HullVisualDef parseHullDef(JsonObject obj, HullVisualDef base, boolean isShipScope) {
+        ResourceLocation geo = parsePrimitiveLoc(obj.get("geo"));
+        ResourceLocation anim = parseLoc(obj, "animation", base.animation());
+        ResourceLocation tex = parsePrimitiveLoc(obj.get("texture"));
+        // 显式替换舰体时不再套用下层模型的国籍变体。只改偏移或涂装则继承几何。
+        var geometries = mergeFactionAssets(obj.get("factionGeometries"),
+                geo == null ? base.factionGeometries() : Map.of());
+        var textures = mergeFactionAssets(obj.get("factionTextures"),
+                isShipScope && tex != null ? Map.of() : base.factionTextures());
         float scale = GsonHelper.getAsFloat(obj, "scale", base.scale());
         float yawOffset = GsonHelper.getAsFloat(obj, "yawOffset", base.yawOffset());
         float[] offset = parseVec3(obj, "offset", base.offsetX(), base.offsetY(), base.offsetZ());
@@ -481,7 +512,8 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
         FirstPersonVisualDef firstPerson = obj.has("firstPerson") && obj.get("firstPerson").isJsonObject()
                 ? parseFirstPersonDef(obj.getAsJsonObject("firstPerson"), base.firstPerson())
                 : base.firstPerson();
-        return new HullVisualDef(geo, anim, tex, factionTextures, Math.clamp(scale, 0.25F, 2.5F), yawOffset,
+        return new HullVisualDef(geo != null ? geo : base.geoModel(), anim, tex != null ? tex : base.texture(),
+                geometries, textures, Math.clamp(scale, 0.25F, 2.5F), yawOffset,
                 offset[0], offset[1], offset[2], anchorOffset[0], anchorOffset[1], anchorOffset[2],
                 boneMap, slots, firstPerson);
     }
@@ -876,6 +908,7 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
             ResourceLocation geoModel,
             ResourceLocation animation,
             ResourceLocation texture,
+            Map<String, ResourceLocation> factionGeometries,
             Map<String, ResourceLocation> factionTextures,
             float scale,
             float yawOffset,
@@ -890,6 +923,7 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
             FirstPersonVisualDef firstPerson) {
 
         public HullVisualDef {
+            factionGeometries = Map.copyOf(factionGeometries);
             factionTextures = factionTextures == null || factionTextures.isEmpty() ? Map.of() : Map.copyOf(factionTextures);
             slots = slots == null || slots.isEmpty() ? Map.of() : Map.copyOf(slots);
         }
@@ -904,8 +938,13 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
                              float offsetZ,
                              Map<Integer, String> boneMap,
                              FirstPersonVisualDef firstPerson) {
-            this(geoModel, animation, texture, Map.of(), scale, yawOffset,
+            this(geoModel, animation, texture, Map.of(), Map.of(), scale, yawOffset,
                     offsetX, offsetY, offsetZ, 0.0F, 0.0F, 0.0F, boneMap, Map.of(), firstPerson);
+        }
+
+        private HullVisualDef withGeometry(ResourceLocation geo) {
+            return new HullVisualDef(geo, animation, texture, factionGeometries, factionTextures, scale, yawOffset,
+                    offsetX, offsetY, offsetZ, anchorOffsetX, anchorOffsetY, anchorOffsetZ, boneMap, slots, firstPerson);
         }
 
         public SlotMountDef slotDef(int slotIndex) {
@@ -937,7 +976,7 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
         }
 
         public static HullVisualDef defaultForSize(ShipSize size) {
-            return new HullVisualDef(DEFAULT_GEO, DEFAULT_ANIM, DEFAULT_TEX, Map.of(),
+            return new HullVisualDef(DEFAULT_GEO, DEFAULT_ANIM, DEFAULT_TEX, Map.of(), Map.of(),
                     RiggingMountLayout.defaultScale(size), 0.0F,
                     DEFAULT_BACK_OFFSET_X, DEFAULT_BACK_OFFSET_Y, DEFAULT_BACK_OFFSET_Z,
                     0.0F, 0.0F, 0.0F,
@@ -1066,17 +1105,8 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
                 enemyRoles.put(role, AircraftVisualDef.defaultFor(role, true));
             }
 
-            Map<ResourceLocation, ResourceLocation> models = Map.of(
-                    ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "italian_triple_381mm"), WEAPON_ITALIAN_381,
-                    ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "experimental_coilgun"), WEAPON_COILGUN,
-                    ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "us_triple_mk6_16in"), WEAPON_US_MK6,
-                    ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "mk10_launcher"), WEAPON_MK10_SAM,
-                    ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "mk13_launcher"), WEAPON_MK10_SAM,
-                    ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "japanese_sextuple_610mm"), WEAPON_IJN_610,
-                    ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "type93_mod3_oxygen"), WEAPON_IJN_610,
-                    ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "hedgehog_projector"), WEAPON_HEDGEHOG);
             return new VisualCatalog(Map.of(), Map.of(), Collections.unmodifiableMap(sizes),
-                    models, BUILTIN_WEAPON_CATEGORIES, Map.of(),
+                    BUILTIN_WEAPON_OVERRIDES, BUILTIN_WEAPON_CATEGORIES, Map.of(),
                     Map.of(), Collections.unmodifiableMap(friendlyRoles),
                     Map.of(), Collections.unmodifiableMap(enemyRoles),
                     BUILTIN_MAIN_GUN_BARRELS, Map.of(), Map.of());

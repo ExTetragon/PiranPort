@@ -1,0 +1,62 @@
+{
+  "scope": "type",
+  "target": "destroyer",
+  "slots": [
+    {
+      "slot": 0,
+      "bone": "weapon_0",
+      "x": 0.80125,
+      "y": 0.961875,
+      "z": 0.578125,
+      "yaw_offset": 0.0,
+      "pitch_offset": 0.0,
+      "min_yaw": -110.0,
+      "max_yaw": 110.0,
+      "min_pitch": -35.0,
+      "max_pitch": 45.0,
+      "muzzle_forward": 0.48
+    },
+    {
+      "slot": 1,
+      "bone": "weapon_1",
+      "x": -0.800625,
+      "y": 1.0675,
+      "z": 0.544375,
+      "yaw_offset": 0.0,
+      "pitch_offset": 0.0,
+      "min_yaw": -110.0,
+      "max_yaw": 110.0,
+      "min_pitch": -35.0,
+      "max_pitch": 45.0,
+      "muzzle_forward": 0.48
+    },
+    {
+      "slot": 2,
+      "bone": "weapon_2",
+      "x": 1.133125,
+      "y": 0.90375,
+      "z": 0.0775,
+      "yaw_offset": -10.0,
+      "pitch_offset": 0.0,
+      "min_yaw": -115.0,
+      "max_yaw": 115.0,
+      "min_pitch": -30.0,
+      "max_pitch": 40.0,
+      "muzzle_forward": 0.44
+    },
+    {
+      "slot": 3,
+      "bone": "weapon_3",
+      "x": -1.234375,
+      "y": 0.79625,
+      "z": 0.119375,
+      "yaw_offset": 10.0,
+      "pitch_offset": 0.0,
+      "min_yaw": -115.0,
+      "max_yaw": 115.0,
+      "min_pitch": -30.0,
+      "max_pitch": 40.0,
+      "muzzle_forward": 0.44
+    }
+  ]
+}

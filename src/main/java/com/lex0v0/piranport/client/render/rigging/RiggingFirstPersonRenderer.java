@@ -135,6 +135,8 @@ public final class RiggingFirstPersonRenderer {
                     player, state, animState, visual, options,
                     fp.offsetX(), fp.offsetY(), fp.offsetZ(), fp.scale());
             if (rendered) {
+                // Standalone GeckoLib weapon textures use the shared non-fixed buffer.
+                bufferSource.endLastBatch();
                 var activeHullTex = RiggingGeoRenderer.resolveLiveHullTexture(visual, state.shipId());
                 if (alpha < 0.99F) {
                     bufferSource.endBatch(RenderType.entityTranslucent(activeHullTex));

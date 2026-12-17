@@ -31,6 +31,6 @@ public record RenderPassOptions(
 
     public static RenderPassOptions firstPerson(float alpha, Set<String> hiddenBoneCubes, Set<Integer> hiddenWeaponSlots,
                                                Set<String> hiddenSubtrees) {
-        return new RenderPassOptions(alpha, null, 0.0F, hiddenBoneCubes, hiddenWeaponSlots, hiddenSubtrees, true, false, true);
+        return new RenderPassOptions(alpha, null, 0.0F, hiddenBoneCubes, hiddenWeaponSlots, hiddenSubtrees, false, false, true);
     }
 }

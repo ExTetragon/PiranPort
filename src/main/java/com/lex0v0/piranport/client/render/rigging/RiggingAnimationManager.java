@@ -1,6 +1,7 @@
 package com.lex0v0.piranport.client.render.rigging;
 
 import com.lex0v0.piranport.client.ClientRiggingCache;
+import com.lex0v0.piranport.rigging.CruiseGear;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -25,7 +26,9 @@ public final class RiggingAnimationManager {
             RiggingAnimationState anim = STATES.computeIfAbsent(player.getId(), ignored -> new RiggingAnimationState());
             float relYaw = Mth.wrapDegrees(player.getYHeadRot() - player.yBodyRot);
             float pitch = player.getXRot();
-            anim.tick(state, relYaw, pitch);
+            boolean moving = player.walkAnimation.speed() > 0.08F || state.cruiseGear() != CruiseGear.IDLE;
+            boolean running = player.isSprinting() || state.cruiseGear() == CruiseGear.SPRINT;
+            anim.tick(state, relYaw, pitch, moving, running);
         }
     }
 

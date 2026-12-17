@@ -6,7 +6,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 
-// 0.5.2-E 轻量化带贴图 3D 投射物几何绘制助手（零 WHITE_TEX、零 GeckoLib 开销，适配高并发齐射帧率）。
+// 曳光、尾焰、通用几何和战斗资源缺失时的绘制助手。
 public final class ProjectileModelSupport {
     public static final ResourceLocation MUZZLE_FLASH_TEX =
             ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "textures/entity/combat/muzzle_flash.png");

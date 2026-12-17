@@ -45,6 +45,9 @@ public final class NavalTorpedoEntity extends AbstractNavalProjectile {
     private static final EntityDataAccessor<Boolean> DATA_IN_WATER_CRUISE =
             SynchedEntityData.defineId(NavalTorpedoEntity.class, EntityDataSerializers.BOOLEAN);
 
+    private static final EntityDataAccessor<Boolean> DATA_AIR_DROP =
+            SynchedEntityData.defineId(NavalTorpedoEntity.class, EntityDataSerializers.BOOLEAN);
+
     private TorpedoType torpedoType = TorpedoType.STRAIGHT;
     private float baseDamage = 28.0F;
     private float armorIgnore = TorpedoBallisticsMath.TORPEDO_ARMOR_IGNORE;
@@ -84,6 +87,13 @@ public final class NavalTorpedoEntity extends AbstractNavalProjectile {
     public double floodingDurationMultiplier() { return floodingDurationMultiplier; }
     public boolean isGuidedVisual() { return entityData.get(DATA_GUIDED); }
     public boolean isInWaterCruiseVisual() { return entityData.get(DATA_IN_WATER_CRUISE); }
+    public boolean isAirDropVisual() { return entityData.get(DATA_AIR_DROP); }
+
+    // 舰射雷也会短暂腾空，只有从机腹释放到首次入水这一段用空投外形。
+    void markAirDrop() {
+        if (!enteredWater) entityData.set(DATA_AIR_DROP, true);
+    }
+
     public boolean hasEnteredWater() { return enteredWater; }
     public double traveledDistance() { return traveledDistance; }
     public double remainingTurnBudgetDeg() { return remainingTurnBudgetDeg; }
@@ -161,6 +171,7 @@ public final class NavalTorpedoEntity extends AbstractNavalProjectile {
         }
         t.authorizedDummyUuid = explicitLockTarget;
         t.initLaunchMotion(level, dropPos, dropDir, AIR_DROP_FALLBACK_DIR, 0.95F);
+        t.markAirDrop();
         return t;
     }
 
@@ -202,6 +213,7 @@ public final class NavalTorpedoEntity extends AbstractNavalProjectile {
         super.defineSynchedData(builder);
         builder.define(DATA_GUIDED, false);
         builder.define(DATA_IN_WATER_CRUISE, false);
+        builder.define(DATA_AIR_DROP, false);
     }
 
     @Override
@@ -299,6 +311,7 @@ public final class NavalTorpedoEntity extends AbstractNavalProjectile {
 
     private void enterWaterAt(ServerLevel sl, Vec3 entryPoint, Vec3 incomingVel, boolean playSplash) {
         enteredWater = true;
+        entityData.set(DATA_AIR_DROP, false);
         entityData.set(DATA_IN_WATER_CRUISE, true);
         setPos(entryPoint.x, entryPoint.y, entryPoint.z);
         Vec3 dir = incomingVel.lengthSqr() > 1.0E-7 ? incomingVel.normalize() : FALLBACK_DIR;

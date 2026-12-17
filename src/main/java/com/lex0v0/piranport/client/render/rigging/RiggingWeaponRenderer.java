@@ -25,7 +25,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.neoforged.neoforge.client.model.data.ModelData;
 
-// 单件武器渲染策略接口：按槽位语义分流（DECK_PARK 航母停机 -> TUBE_FLUSH 潜艇半埋雷口 -> BakedModel 炮塔/发射架）。
+// 各挂载方式优先使用独立 GeckoLib 几何，缺件时继续使用原有资源包和烘焙模型。
 public interface RiggingWeaponRenderer {
     record WeaponRenderContext(
             Object ownerKey,
@@ -77,7 +77,7 @@ public interface RiggingWeaponRenderer {
         return renderWeapon(equipmentModelId, weaponPose, bufferSource, alpha, packedLight, packedOverlay, partialTick);
     }
 
-    // 策略 1：航母 DECK_PARK 甲板停机渲染（复用共享 AircraftMeshSupport 0.35x 3D 舰载机；全出击隐去；超配火炮自动交回炮塔策略）。
+    // 甲板按型号选机，沿用机位角度和起降位移。缺件时使用通用停机模型。
     final class AircraftDeckWeaponRenderer implements RiggingWeaponRenderer {
         public static final AircraftDeckWeaponRenderer INSTANCE = new AircraftDeckWeaponRenderer();
         private static final float DEFAULT_DECK_PLANE_SCALE = 0.35F;
@@ -117,6 +117,14 @@ public interface RiggingWeaponRenderer {
                 float deckScale = ctx.slotDef().scale() >= 0.99F ? DEFAULT_DECK_PLANE_SCALE : ctx.slotDef().scale();
                 boolean spinningProp = ctx.deckPhase() == DeckTakeoffAnimator.DeckFlightPhase.LAUNCHING
                         || ctx.deckPhase() == DeckTakeoffAnimator.DeckFlightPhase.LANDING;
+                var aircraft = MountedWeaponMesh.aircraft(equipmentModelId, visual);
+                if (aircraft != null) {
+                    aircraft.onDeck(weaponPose, bufferSource, deckScale, alpha, packedLight, packedOverlay,
+                            spinningProp ? MountedWeaponMesh.propellerAngle(partialTick) : 0);
+                    return true;
+                }
+                if (MountedWeaponMesh.INSTANCE.draw(MountedWeaponMesh.DECK, weaponPose, bufferSource,
+                        deckScale, alpha, packedLight, packedOverlay, -1)) return true;
                 // AircraftMeshSupport 机首朝 +Z，甲板跑道前向为 -Z，水平转向 180° 并微抬贴合甲板面。
                 weaponPose.translate(0.0F, 0.06F, 0.0F);
                 weaponPose.mulPose(Axis.YP.rotationDegrees(180.0F));
@@ -182,7 +190,6 @@ public interface RiggingWeaponRenderer {
             RenderType rt = alpha < 0.99F
                     ? RenderType.entityTranslucent(tex)
                     : RenderType.entityCutoutNoCull(tex);
-            VertexConsumer vc = bufferSource.getBuffer(rt);
             int ringArgb = applyAlpha(warheadRingColor(ctx.guidedTorpedoSelected()), alpha);
             int steelArgb = applyAlpha(textured ? 0xFFFFFFFF : TUBE_STEEL_ARGB, alpha);
 
@@ -192,6 +199,12 @@ public interface RiggingWeaponRenderer {
                     weaponPose.mulPose(Axis.YP.rotationDegrees(ctx.slotDef().yawOffset()));
                 }
                 float s = ctx.slotDef().scale();
+                ResourceLocation model = RiggingAssetRegistry.INSTANCE.equipmentModel(equipmentModelId);
+                if (model != null && MountedWeaponMesh.INSTANCE.draw(model.withSuffix("_flush"),
+                        weaponPose, bufferSource, s, alpha, packedLight, packedOverlay, ringArgb)) return true;
+                if (MountedWeaponMesh.INSTANCE.draw(MountedWeaponMesh.TUBE, weaponPose, bufferSource, s, alpha,
+                        packedLight, packedOverlay, ringArgb)) return true;
+                VertexConsumer vc = bufferSource.getBuffer(rt);
                 if (Math.abs(s - 1.0F) > 1.0E-3F) {
                     weaponPose.scale(s, s, s);
                 }
@@ -217,7 +230,7 @@ public interface RiggingWeaponRenderer {
         }
     }
 
-    // 默认实现：将独立烘焙的原生 3D 方块/物品 JSON 模型输出至 BLOCK_ATLAS。
+    // 优先绘制挂载的 GeckoLib 几何，保留原生 3D 模型供资源包回退。
     final class BakedModelWeaponRenderer implements RiggingWeaponRenderer {
         public static final BakedModelWeaponRenderer INSTANCE = new BakedModelWeaponRenderer();
         private static final Direction[] DIRECTIONS_WITH_NULL = {
@@ -251,15 +264,9 @@ public interface RiggingWeaponRenderer {
             ModelManager modelManager = Minecraft.getInstance().getModelManager();
             BakedModel missing = modelManager.getMissingModel();
             ModelResourceLocation mrl = RiggingAssetRegistry.INSTANCE.resolveAvailableWeaponModel(
-                    equipmentModelId, candidate -> modelManager.getModel(candidate) != missing);
+                    equipmentModelId, candidate -> MountedWeaponMesh.available(candidate.id())
+                            || modelManager.getModel(candidate) != missing);
             if (mrl == null) return false;
-            BakedModel baked = modelManager.getModel(mrl);
-
-            RenderType weaponType = alpha < 0.99F
-                    ? RenderType.entityTranslucent(InventoryMenu.BLOCK_ATLAS)
-                    : RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS);
-            VertexConsumer consumer = bufferSource.getBuffer(weaponType);
-            // 原生 3D 武器 JSON 约定底座枢轴位于 (8, 0, 8)、炮管朝 -Z。
             weaponPose.pushPose();
             try {
                 if (Math.abs(ctx.slotDef().yawOffset()) > 0.01F) {
@@ -268,6 +275,15 @@ public interface RiggingWeaponRenderer {
                 float effScale = ctx.slotDef().mode() == RiggingAssetRegistry.SlotMountMode.TURRET
                         ? ctx.slotDef().scale()
                         : ctx.slotDef().fallbackTurretScale();
+                if (MountedWeaponMesh.INSTANCE.draw(mrl.id(), weaponPose, bufferSource, effScale, alpha,
+                        packedLight, packedOverlay, -1)) return true;
+                BakedModel baked = modelManager.getModel(mrl);
+                if (baked == missing) return false;
+                RenderType weaponType = alpha < 0.99F
+                        ? RenderType.entityTranslucent(InventoryMenu.BLOCK_ATLAS)
+                        : RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS);
+                // 原生 3D 武器 JSON 约定底座枢轴位于 (8, 0, 8)、炮管朝 -Z。
+                VertexConsumer consumer = bufferSource.getBuffer(weaponType);
                 if (Math.abs(effScale - 1.0F) > 1.0E-3F) {
                     weaponPose.scale(effScale, effScale, effScale);
                 }

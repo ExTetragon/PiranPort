@@ -50,6 +50,16 @@
     "types": {
       "BATTLESHIP": {
         "geo": "piranport:geo/rigging/rigging_capital.geo.json",
+        "factionGeometries": {
+          "u": "piranport:geo/rigging/rigging_capital_u.geo.json",
+          "e": "piranport:geo/rigging/rigging_capital_e.geo.json",
+          "g": "piranport:geo/rigging/rigging_capital_g.geo.json",
+          "j": "piranport:geo/rigging/rigging_capital_j.geo.json",
+          "i": "piranport:geo/rigging/rigging_capital_i.geo.json",
+          "f": "piranport:geo/rigging/rigging_capital_f.geo.json",
+          "c": "piranport:geo/rigging/rigging_capital_c.geo.json",
+          "s": "piranport:geo/rigging/rigging_capital_s.geo.json"
+        },
         "animation": "piranport:animations/rigging/rigging_common.animation.json",
         "texture": "piranport:textures/rigging/capital_default.png",
         "factionTextures": {
@@ -75,7 +85,7 @@
         },
         "firstPerson": {
           "enabled": true,
-          "offset": [0.0, 0.45, -0.12],
+          "offset": [0.0, 0.53, -0.12],
           "scale": 0.84,
           "hiddenBones": ["hull_base", "stack", "radar_mast", "superstructure", "pod_aft_left", "pod_aft_right"],
           "hiddenSlots": [4, 5]
@@ -83,6 +93,16 @@
       },
       "BATTLECRUISER": {
         "geo": "piranport:geo/rigging/rigging_capital.geo.json",
+        "factionGeometries": {
+          "u": "piranport:geo/rigging/rigging_capital_u.geo.json",
+          "e": "piranport:geo/rigging/rigging_capital_e.geo.json",
+          "g": "piranport:geo/rigging/rigging_capital_g.geo.json",
+          "j": "piranport:geo/rigging/rigging_capital_j.geo.json",
+          "i": "piranport:geo/rigging/rigging_capital_i.geo.json",
+          "f": "piranport:geo/rigging/rigging_capital_f.geo.json",
+          "c": "piranport:geo/rigging/rigging_capital_c.geo.json",
+          "s": "piranport:geo/rigging/rigging_capital_s.geo.json"
+        },
         "animation": "piranport:animations/rigging/rigging_common.animation.json",
         "texture": "piranport:textures/rigging/capital_default.png",
         "factionTextures": {
@@ -108,7 +128,7 @@
         },
         "firstPerson": {
           "enabled": true,
-          "offset": [0.0, 0.45, -0.12],
+          "offset": [0.0, 0.52, -0.12],
           "scale": 0.82,
           "hiddenBones": ["hull_base", "stack", "radar_mast", "superstructure", "pod_aft_left", "pod_aft_right"],
           "hiddenSlots": [4, 5]
@@ -116,6 +136,16 @@
       },
       "HEAVY_CRUISER": {
         "geo": "piranport:geo/rigging/rigging_cruiser.geo.json",
+        "factionGeometries": {
+          "u": "piranport:geo/rigging/rigging_cruiser_u.geo.json",
+          "e": "piranport:geo/rigging/rigging_cruiser_e.geo.json",
+          "g": "piranport:geo/rigging/rigging_cruiser_g.geo.json",
+          "j": "piranport:geo/rigging/rigging_cruiser_j.geo.json",
+          "i": "piranport:geo/rigging/rigging_cruiser_i.geo.json",
+          "f": "piranport:geo/rigging/rigging_cruiser_f.geo.json",
+          "c": "piranport:geo/rigging/rigging_cruiser_c.geo.json",
+          "s": "piranport:geo/rigging/rigging_cruiser_s.geo.json"
+        },
         "animation": "piranport:animations/rigging/rigging_common.animation.json",
         "texture": "piranport:textures/rigging/cruiser_default.png",
         "factionTextures": {
@@ -148,6 +178,16 @@
       },
       "LIGHT_CRUISER": {
         "geo": "piranport:geo/rigging/rigging_cruiser.geo.json",
+        "factionGeometries": {
+          "u": "piranport:geo/rigging/rigging_cruiser_u.geo.json",
+          "e": "piranport:geo/rigging/rigging_cruiser_e.geo.json",
+          "g": "piranport:geo/rigging/rigging_cruiser_g.geo.json",
+          "j": "piranport:geo/rigging/rigging_cruiser_j.geo.json",
+          "i": "piranport:geo/rigging/rigging_cruiser_i.geo.json",
+          "f": "piranport:geo/rigging/rigging_cruiser_f.geo.json",
+          "c": "piranport:geo/rigging/rigging_cruiser_c.geo.json",
+          "s": "piranport:geo/rigging/rigging_cruiser_s.geo.json"
+        },
         "animation": "piranport:animations/rigging/rigging_common.animation.json",
         "texture": "piranport:textures/rigging/cruiser_default.png",
         "factionTextures": {
@@ -180,6 +220,16 @@
       },
       "DESTROYER": {
         "geo": "piranport:geo/rigging/rigging_destroyer.geo.json",
+        "factionGeometries": {
+          "u": "piranport:geo/rigging/rigging_destroyer_u.geo.json",
+          "e": "piranport:geo/rigging/rigging_destroyer_e.geo.json",
+          "g": "piranport:geo/rigging/rigging_destroyer_g.geo.json",
+          "j": "piranport:geo/rigging/rigging_destroyer_j.geo.json",
+          "i": "piranport:geo/rigging/rigging_destroyer_i.geo.json",
+          "f": "piranport:geo/rigging/rigging_destroyer_f.geo.json",
+          "c": "piranport:geo/rigging/rigging_destroyer_c.geo.json",
+          "s": "piranport:geo/rigging/rigging_destroyer_s.geo.json"
+        },
         "animation": "piranport:animations/rigging/rigging_common.animation.json",
         "texture": "piranport:textures/rigging/destroyer_default.png",
         "factionTextures": {
@@ -203,25 +253,35 @@
         },
         "firstPerson": {
           "enabled": true,
-          "offset": [0.0, 0.42, -0.08],
+          "offset": [0.0, 0.34, -0.08],
           "scale": 0.80,
           "hiddenBones": ["hull_base", "stack", "radar_mast"],
           "hiddenSlots": []
         }
       },
       "MONITOR": {
-        "geo": "piranport:geo/rigging/rigging_destroyer.geo.json",
+        "geo": "piranport:geo/rigging/rigging_monitor.geo.json",
+        "factionGeometries": {
+          "u": "piranport:geo/rigging/rigging_monitor_u.geo.json",
+          "e": "piranport:geo/rigging/rigging_monitor_e.geo.json",
+          "g": "piranport:geo/rigging/rigging_monitor_g.geo.json",
+          "j": "piranport:geo/rigging/rigging_monitor_j.geo.json",
+          "i": "piranport:geo/rigging/rigging_monitor_i.geo.json",
+          "f": "piranport:geo/rigging/rigging_monitor_f.geo.json",
+          "c": "piranport:geo/rigging/rigging_monitor_c.geo.json",
+          "s": "piranport:geo/rigging/rigging_monitor_s.geo.json"
+        },
         "animation": "piranport:animations/rigging/rigging_common.animation.json",
-        "texture": "piranport:textures/rigging/destroyer_default.png",
+        "texture": "piranport:textures/rigging/capital_default.png",
         "factionTextures": {
-          "u": "piranport:textures/rigging/destroyer_u.png",
-          "e": "piranport:textures/rigging/destroyer_e.png",
-          "g": "piranport:textures/rigging/destroyer_g.png",
-          "j": "piranport:textures/rigging/destroyer_j.png",
-          "i": "piranport:textures/rigging/destroyer_i.png",
-          "f": "piranport:textures/rigging/destroyer_f.png",
-          "c": "piranport:textures/rigging/destroyer_c.png",
-          "s": "piranport:textures/rigging/destroyer_s.png"
+          "u": "piranport:textures/rigging/capital_u.png",
+          "e": "piranport:textures/rigging/capital_e.png",
+          "g": "piranport:textures/rigging/capital_g.png",
+          "j": "piranport:textures/rigging/capital_j.png",
+          "i": "piranport:textures/rigging/capital_i.png",
+          "f": "piranport:textures/rigging/capital_f.png",
+          "c": "piranport:textures/rigging/capital_c.png",
+          "s": "piranport:textures/rigging/capital_s.png"
         },
         "scale": 1.04,
         "yawOffset": 0.0,
@@ -242,6 +302,16 @@
       },
       "AIRCRAFT_CARRIER": {
         "geo": "piranport:geo/rigging/rigging_carrier.geo.json",
+        "factionGeometries": {
+          "u": "piranport:geo/rigging/rigging_carrier_u.geo.json",
+          "e": "piranport:geo/rigging/rigging_carrier_e.geo.json",
+          "g": "piranport:geo/rigging/rigging_carrier_g.geo.json",
+          "j": "piranport:geo/rigging/rigging_carrier_j.geo.json",
+          "i": "piranport:geo/rigging/rigging_carrier_i.geo.json",
+          "f": "piranport:geo/rigging/rigging_carrier_f.geo.json",
+          "c": "piranport:geo/rigging/rigging_carrier_c.geo.json",
+          "s": "piranport:geo/rigging/rigging_carrier_s.geo.json"
+        },
         "animation": "piranport:animations/rigging/rigging_common.animation.json",
         "texture": "piranport:textures/rigging/carrier_default.png",
         "factionTextures": {
@@ -275,6 +345,16 @@
       },
       "LIGHT_AIRCRAFT_CARRIER": {
         "geo": "piranport:geo/rigging/rigging_light_carrier.geo.json",
+        "factionGeometries": {
+          "u": "piranport:geo/rigging/rigging_light_carrier_u.geo.json",
+          "e": "piranport:geo/rigging/rigging_light_carrier_e.geo.json",
+          "g": "piranport:geo/rigging/rigging_light_carrier_g.geo.json",
+          "j": "piranport:geo/rigging/rigging_light_carrier_j.geo.json",
+          "i": "piranport:geo/rigging/rigging_light_carrier_i.geo.json",
+          "f": "piranport:geo/rigging/rigging_light_carrier_f.geo.json",
+          "c": "piranport:geo/rigging/rigging_light_carrier_c.geo.json",
+          "s": "piranport:geo/rigging/rigging_light_carrier_s.geo.json"
+        },
         "animation": "piranport:animations/rigging/rigging_common.animation.json",
         "texture": "piranport:textures/rigging/light_carrier_default.png",
         "factionTextures": {
@@ -307,6 +387,16 @@
       },
       "SUBMARINE": {
         "geo": "piranport:geo/rigging/rigging_submarine.geo.json",
+        "factionGeometries": {
+          "u": "piranport:geo/rigging/rigging_submarine_u.geo.json",
+          "e": "piranport:geo/rigging/rigging_submarine_e.geo.json",
+          "g": "piranport:geo/rigging/rigging_submarine_g.geo.json",
+          "j": "piranport:geo/rigging/rigging_submarine_j.geo.json",
+          "i": "piranport:geo/rigging/rigging_submarine_i.geo.json",
+          "f": "piranport:geo/rigging/rigging_submarine_f.geo.json",
+          "c": "piranport:geo/rigging/rigging_submarine_c.geo.json",
+          "s": "piranport:geo/rigging/rigging_submarine_s.geo.json"
+        },
         "animation": "piranport:animations/rigging/rigging_common.animation.json",
         "texture": "piranport:textures/rigging/submarine_default.png",
         "factionTextures": {
@@ -330,7 +420,7 @@
         },
         "firstPerson": {
           "enabled": true,
-          "offset": [0.0, 0.42, -0.08],
+          "offset": [0.0, 0.28, -0.08],
           "scale": 0.78,
           "hiddenBones": ["hull_base", "stack", "radar_mast", "superstructure"],
           "hiddenSlots": []
@@ -358,14 +448,78 @@
       "4": "piranport:rigging/weapon/main_gun_quad"
     },
     "models": {
-      "piranport:italian_triple_381mm": "piranport:rigging/weapon/italian_triple_381mm",
-      "piranport:experimental_coilgun": "piranport:rigging/weapon/experimental_coilgun",
-      "piranport:us_triple_mk6_16in": "piranport:rigging/weapon/us_triple_mk6_16in",
-      "piranport:mk10_launcher": "piranport:rigging/weapon/mk10_launcher",
-      "piranport:mk13_launcher": "piranport:rigging/weapon/mk10_launcher",
-      "piranport:japanese_sextuple_610mm": "piranport:rigging/weapon/japanese_sextuple_610mm",
-      "piranport:type93_mod3_oxygen": "piranport:rigging/weapon/japanese_sextuple_610mm",
-      "piranport:hedgehog_projector": "piranport:rigging/weapon/hedgehog_projector"
+      "piranport:experimental_coilgun": "piranport:rigging/weapon/equipment/experimental_coilgun",
+      "piranport:british_twin_47in": "piranport:rigging/weapon/equipment/british_twin_47in",
+      "piranport:japanese_twin_127mm_a": "piranport:rigging/weapon/equipment/japanese_twin_127mm_a",
+      "piranport:german_twin_128mm": "piranport:rigging/weapon/equipment/german_twin_128mm",
+      "piranport:us_twin_5in_mk38": "piranport:rigging/weapon/equipment/us_twin_5in_mk38",
+      "piranport:single_152mm_mk12": "piranport:rigging/weapon/equipment/single_152mm_mk12",
+      "piranport:british_twin_mkn5_6in": "piranport:rigging/weapon/equipment/british_twin_mkn5_6in",
+      "piranport:us_triple_6in_mk16": "piranport:rigging/weapon/equipment/us_triple_6in_mk16",
+      "piranport:soviet_triple_180mm": "piranport:rigging/weapon/equipment/soviet_triple_180mm",
+      "piranport:british_twin_8in": "piranport:rigging/weapon/equipment/british_twin_8in",
+      "piranport:german_twin_203mm_skc34": "piranport:rigging/weapon/equipment/german_twin_203mm_skc34",
+      "piranport:us_triple_mk16_8in": "piranport:rigging/weapon/equipment/us_triple_mk16_8in",
+      "piranport:german_triple_283mm": "piranport:rigging/weapon/equipment/german_triple_283mm",
+      "piranport:japanese_twin_356mm": "piranport:rigging/weapon/equipment/japanese_twin_356mm",
+      "piranport:british_twin_15in_mki": "piranport:rigging/weapon/equipment/british_twin_15in_mki",
+      "piranport:german_twin_380mm_skc34": "piranport:rigging/weapon/equipment/german_twin_380mm_skc34",
+      "piranport:us_triple_mk6_16in": "piranport:rigging/weapon/equipment/us_triple_mk6_16in",
+      "piranport:british_triple_16in_mkiii": "piranport:rigging/weapon/equipment/british_triple_16in_mkiii",
+      "piranport:italian_triple_381mm": "piranport:rigging/weapon/equipment/italian_triple_381mm",
+      "piranport:bofors_40mm_quad": "piranport:rigging/weapon/equipment/bofors_40mm_quad",
+      "piranport:us_twin_3in_secondary": "piranport:rigging/weapon/equipment/us_twin_3in_secondary",
+      "piranport:german_twin_150mm_sec": "piranport:rigging/weapon/equipment/german_twin_150mm_sec",
+      "piranport:french_twin_127mm_m1948": "piranport:rigging/weapon/equipment/french_twin_127mm_m1948",
+      "piranport:bofors_40mm_sextuple": "piranport:rigging/weapon/equipment/bofors_40mm_sextuple",
+      "piranport:triple_533mm_torp": "piranport:rigging/weapon/equipment/triple_533mm_torp",
+      "piranport:german_quad_533mm_mag": "piranport:rigging/weapon/equipment/german_quad_533mm_mag",
+      "piranport:us_quint_533mm_mk17": "piranport:rigging/weapon/equipment/us_quint_533mm_mk17",
+      "piranport:japanese_sextuple_610mm": "piranport:rigging/weapon/equipment/japanese_sextuple_610mm",
+      "piranport:type93_mod3_oxygen": "piranport:rigging/weapon/equipment/type93_mod3_oxygen",
+      "piranport:early_533mm_sub_torp": "piranport:rigging/weapon/equipment/early_533mm_sub_torp",
+      "piranport:us_mk14_sub_torp": "piranport:rigging/weapon/equipment/us_mk14_sub_torp",
+      "piranport:g7e_t10_submarine": "piranport:rigging/weapon/equipment/g7e_t10_submarine",
+      "piranport:standard_dc_projector": "piranport:rigging/weapon/equipment/standard_dc_projector",
+      "piranport:improved_dc_projector": "piranport:rigging/weapon/equipment/improved_dc_projector",
+      "piranport:hedgehog_projector": "piranport:rigging/weapon/equipment/hedgehog_projector",
+      "piranport:sy1_launcher": "piranport:rigging/weapon/equipment/sy1_launcher",
+      "piranport:kt15m_brk_launcher": "piranport:rigging/weapon/equipment/kt15m_brk_launcher",
+      "piranport:tomahawk_box_launcher": "piranport:rigging/weapon/equipment/tomahawk_box_launcher",
+      "piranport:type033g_sub_launcher": "piranport:rigging/weapon/equipment/type033g_sub_launcher",
+      "piranport:mk10_launcher": "piranport:rigging/weapon/equipment/mk10_launcher",
+      "piranport:mk13_launcher": "piranport:rigging/weapon/equipment/mk13_launcher",
+      "piranport:f4f_wildcat": "piranport:rigging/weapon/equipment/f4f_wildcat",
+      "piranport:a6m5_zero": "piranport:rigging/weapon/equipment/a6m5_zero",
+      "piranport:f6f_hellcat": "piranport:rigging/weapon/equipment/f6f_hellcat",
+      "piranport:phantom_fg1": "piranport:rigging/weapon/equipment/phantom_fg1",
+      "piranport:sbd_dauntless": "piranport:rigging/weapon/equipment/sbd_dauntless",
+      "piranport:d4y_suisei": "piranport:rigging/weapon/equipment/d4y_suisei",
+      "piranport:gannet_as1": "piranport:rigging/weapon/equipment/gannet_as1",
+      "piranport:us_a4_skyhawk": "piranport:rigging/weapon/equipment/us_a4_skyhawk",
+      "piranport:b25_doolittle": "piranport:rigging/weapon/equipment/b25_doolittle",
+      "piranport:swordfish": "piranport:rigging/weapon/equipment/swordfish",
+      "piranport:b6n_tenzan": "piranport:rigging/weapon/equipment/b6n_tenzan",
+      "piranport:b7a_ryusei": "piranport:rigging/weapon/equipment/b7a_ryusei",
+      "piranport:tu91": "piranport:rigging/weapon/equipment/tu91",
+      "piranport:e13a_jake": "piranport:rigging/weapon/equipment/e13a_jake",
+      "piranport:soc_seagull": "piranport:rigging/weapon/equipment/soc_seagull",
+      "piranport:c6n_saiun": "piranport:rigging/weapon/equipment/c6n_saiun",
+      "piranport:additional_armor_small": "piranport:rigging/weapon/equipment/additional_armor_small",
+      "piranport:underwater_protection_system": "piranport:rigging/weapon/equipment/underwater_protection_system",
+      "piranport:additional_armor_medium": "piranport:rigging/weapon/equipment/additional_armor_medium",
+      "piranport:additional_armor_large": "piranport:rigging/weapon/equipment/additional_armor_large",
+      "piranport:pugliese_tds": "piranport:rigging/weapon/equipment/pugliese_tds",
+      "piranport:standard_propulsion": "piranport:rigging/weapon/equipment/standard_propulsion",
+      "piranport:improved_propulsion": "piranport:rigging/weapon/equipment/improved_propulsion",
+      "piranport:advanced_propulsion": "piranport:rigging/weapon/equipment/advanced_propulsion",
+      "piranport:standard_surface_radar": "piranport:rigging/weapon/equipment/standard_surface_radar",
+      "piranport:improved_surface_radar": "piranport:rigging/weapon/equipment/improved_surface_radar",
+      "piranport:improved_air_radar": "piranport:rigging/weapon/equipment/improved_air_radar",
+      "piranport:advanced_radar": "piranport:rigging/weapon/equipment/advanced_radar",
+      "piranport:standard_sonar": "piranport:rigging/weapon/equipment/standard_sonar",
+      "piranport:improved_sonar": "piranport:rigging/weapon/equipment/improved_sonar",
+      "piranport:advanced_sonar": "piranport:rigging/weapon/equipment/advanced_sonar"
     }
   },
   "characters": {
@@ -374,7 +528,7 @@
         "geo": "piranport:geo/npc/lexington_cv2.geo.json",
         "animation": "piranport:animations/npc/lexington_cv2.animation.json",
         "texture": "piranport:textures/entity/npc/ships/lexington_cv2.png",
-        "scale": 0.96,
+        "scale": 1.01450254,
         "riggingAnchorBone": "BackpackLocator",
         "riggingOffset": [0.0, 0.21, 0.04]
       },
@@ -382,7 +536,7 @@
         "geo": "piranport:geo/npc/changchun.geo.json",
         "animation": "piranport:animations/npc/changchun.animation.json",
         "texture": "piranport:textures/entity/npc/ships/changchun.png",
-        "scale": 0.96,
+        "scale": 0.89038787,
         "riggingAnchorBone": "BackpackLocator",
         "riggingOffset": [0.0, 0.21, 0.04],
         "variants": {
@@ -393,7 +547,7 @@
         "geo": "piranport:geo/npc/vittorio_veneto.geo.json",
         "animation": "piranport:animations/npc/vittorio_veneto.animation.json",
         "texture": "piranport:textures/entity/npc/ships/vittorio_veneto.png",
-        "scale": 0.96,
+        "scale": 0.91914891,
         "riggingAnchorBone": "BackpackLocator",
         "riggingOffset": [0.0, 0.08, 0.06]
       },
@@ -401,7 +555,7 @@
         "geo": "piranport:geo/npc/glowworm.geo.json",
         "animation": "piranport:animations/npc/glowworm.animation.json",
         "texture": "piranport:textures/entity/npc/ships/glowworm.png",
-        "scale": 0.96,
+        "scale": 0.8238806,
         "riggingAnchorBone": "BackpackLocator",
         "riggingOffset": [0.0, 0.17, 0.12]
       },
@@ -409,7 +563,7 @@
         "geo": "piranport:geo/npc/prinz_eugen.geo.json",
         "animation": "piranport:animations/npc/prinz_eugen.animation.json",
         "texture": "piranport:textures/entity/npc/ships/prinz_eugen.png",
-        "scale": 0.96,
+        "scale": 0.895,
         "riggingAnchorBone": "BackpackLocator",
         "riggingOffset": [0.0, 0.19, 0.08]
       },
@@ -417,7 +571,7 @@
         "geo": "piranport:geo/npc/quincy.geo.json",
         "animation": "piranport:animations/npc/quincy.animation.json",
         "texture": "piranport:textures/entity/npc/ships/quincy.png",
-        "scale": 0.70,
+        "scale": 0.68927795,
         "riggingAnchorBone": "BackpackLocator",
         "riggingOffset": [0.0, 0.10, 0.08]
       },
@@ -425,7 +579,7 @@
         "geo": "piranport:geo/npc/saratoga.geo.json",
         "animation": "piranport:animations/npc/saratoga.animation.json",
         "texture": "piranport:textures/entity/npc/ships/saratoga.png",
-        "scale": 0.96,
+        "scale": 1.05648378,
         "riggingAnchorBone": "BackpackLocator",
         "riggingOffset": [0.0, 0.15, -0.02]
       },
@@ -433,7 +587,7 @@
         "geo": "piranport:geo/npc/bismarck.geo.json",
         "animation": "piranport:animations/npc/bismarck.animation.json",
         "texture": "piranport:textures/entity/npc/ships/bismarck.png",
-        "scale": 0.71,
+        "scale": 0.73716146,
         "riggingAnchorBone": "BackpackLocator",
         "riggingOffset": [0.0, 0.12, 0.04]
       },
@@ -441,7 +595,7 @@
         "geo": "piranport:geo/npc/richelieu.geo.json",
         "animation": "piranport:animations/npc/richelieu.animation.json",
         "texture": "piranport:textures/entity/npc/ships/richelieu.png",
-        "scale": 0.68,
+        "scale": 0.68459955,
         "riggingAnchorBone": "BackpackLocator",
         "riggingOffset": [0.0, 0.20, 0.02]
       },
@@ -449,7 +603,7 @@
         "geo": "piranport:geo/npc/hood.geo.json",
         "animation": "piranport:animations/npc/hood.animation.json",
         "texture": "piranport:textures/entity/npc/ships/hood.png",
-        "scale": 0.70,
+        "scale": 0.66716545,
         "riggingAnchorBone": "BackpackLocator",
         "riggingOffset": [0.0, 0.25, -0.05]
       },
@@ -457,7 +611,7 @@
         "geo": "piranport:geo/npc/unicorn.geo.json",
         "animation": "piranport:animations/npc/unicorn.animation.json",
         "texture": "piranport:textures/entity/npc/ships/unicorn.png",
-        "scale": 0.70,
+        "scale": 0.66895922,
         "riggingAnchorBone": "BackpackLocator",
         "riggingOffset": [0.0, 0.21, 0.0],
         "variants": {
@@ -468,7 +622,7 @@
         "geo": "piranport:geo/npc/renown.geo.json",
         "animation": "piranport:animations/npc/renown.animation.json",
         "texture": "piranport:textures/entity/npc/ships/renown.png",
-        "scale": 0.715,
+        "scale": 0.74279299,
         "riggingAnchorBone": "BackpackLocator",
         "riggingOffset": [0.0, 0.11, 0.08]
       },
@@ -476,7 +630,7 @@
         "geo": "piranport:geo/npc/helena.geo.json",
         "animation": "piranport:animations/npc/helena.animation.json",
         "texture": "piranport:textures/entity/npc/ships/helena.png",
-        "scale": 0.94,
+        "scale": 0.90197818,
         "riggingAnchorBone": "BackpackLocator",
         "riggingOffset": [0.0, 0.23, 0.04]
       },
@@ -484,7 +638,7 @@
         "geo": "piranport:geo/npc/yat_sen.geo.json",
         "animation": "piranport:animations/npc/yat_sen.animation.json",
         "texture": "piranport:textures/entity/npc/ships/yat_sen.png",
-        "scale": 0.70,
+        "scale": 0.70721069,
         "riggingAnchorBone": "BackpackLocator",
         "riggingOffset": [0.0, 0.13, 0.08]
       },
@@ -492,7 +646,7 @@
         "geo": "piranport:geo/npc/kirov.geo.json",
         "animation": "piranport:animations/npc/kirov.animation.json",
         "texture": "piranport:textures/entity/npc/ships/kirov.png",
-        "scale": 0.69,
+        "scale": 0.69641337,
         "riggingAnchorBone": "BackpackLocator",
         "riggingOffset": [0.0, 0.16, 0.05]
       },
@@ -500,7 +654,7 @@
         "geo": "piranport:geo/npc/albacore.geo.json",
         "animation": "piranport:animations/npc/albacore.animation.json",
         "texture": "piranport:textures/entity/npc/ships/albacore.png",
-        "scale": 0.70,
+        "scale": 0.62606584,
         "riggingAnchorBone": "BackpackLocator",
         "riggingOffset": [0.0, 0.01, -0.05]
       },
@@ -508,7 +662,7 @@
         "geo": "piranport:geo/npc/taihou.geo.json",
         "animation": "piranport:animations/npc/taihou.animation.json",
         "texture": "piranport:textures/entity/npc/ships/taihou.png",
-        "scale": 0.70,
+        "scale": 0.70272954,
         "riggingAnchorBone": "BackpackLocator",
         "riggingOffset": [0.0, 0.08, 0.11],
         "variants": {
@@ -519,7 +673,7 @@
         "geo": "piranport:geo/npc/u47.geo.json",
         "animation": "piranport:animations/npc/u47.animation.json",
         "texture": "piranport:textures/entity/npc/ships/u47.png",
-        "scale": 0.66,
+        "scale": 0.57889448,
         "riggingAnchorBone": "BackpackLocator",
         "riggingOffset": [0.0, 0.06, 0.06]
       },
@@ -527,7 +681,7 @@
         "geo": "piranport:geo/npc/z16.geo.json",
         "animation": "piranport:animations/npc/z16.animation.json",
         "texture": "piranport:textures/entity/npc/ships/z16.png",
-        "scale": 1.0,
+        "scale": 0.84689073,
         "riggingAnchorBone": "BackpackLocator",
         "riggingOffset": [0.0, 0.30, 0.07]
       },
@@ -535,7 +689,7 @@
         "geo": "piranport:geo/npc/fubuki.geo.json",
         "animation": "piranport:animations/npc/fubuki.animation.json",
         "texture": "piranport:textures/entity/npc/ships/fubuki.png",
-        "scale": 0.70,
+        "scale": 0.6438948,
         "riggingAnchorBone": "BackpackLocator",
         "riggingOffset": [0.0, 0.08, 0.0]
       },
@@ -543,7 +697,7 @@
         "geo": "piranport:geo/npc/shimakaze.geo.json",
         "animation": "piranport:animations/npc/shimakaze.animation.json",
         "texture": "piranport:textures/entity/npc/ships/shimakaze.png",
-        "scale": 0.70,
+        "scale": 0.62369368,
         "riggingAnchorBone": "BackpackLocator",
         "riggingOffset": [0.0, 0.15, -0.02]
       },
@@ -551,7 +705,7 @@
         "geo": "piranport:geo/npc/gearing.geo.json",
         "animation": "piranport:animations/npc/gearing.animation.json",
         "texture": "piranport:textures/entity/npc/ships/gearing.png",
-        "scale": 0.88,
+        "scale": 0.79284699,
         "riggingAnchorBone": "BackpackLocator",
         "riggingOffset": [0.0, 0.14, 0.05]
       },
@@ -559,7 +713,7 @@
         "geo": "piranport:geo/npc/missouri.geo.json",
         "animation": "piranport:animations/npc/missouri.animation.json",
         "texture": "piranport:textures/entity/npc/ships/missouri.png",
-        "scale": 0.68,
+        "scale": 0.7285625,
         "riggingAnchorBone": "BackpackLocator",
         "riggingOffset": [0.0, 0.13, 0.05]
       },
@@ -567,7 +721,7 @@
         "geo": "piranport:geo/npc/lion.geo.json",
         "animation": "piranport:animations/npc/lion.animation.json",
         "texture": "piranport:textures/entity/npc/ships/lion.png",
-        "scale": 0.70,
+        "scale": 0.70193524,
         "riggingAnchorBone": "BackpackLocator",
         "riggingOffset": [0.0, 0.23, 0.06]
       }
