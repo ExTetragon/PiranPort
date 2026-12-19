@@ -2,6 +2,7 @@ package com.lex0v0.piranport.client.gui.hud;
 
 import com.lex0v0.piranport.client.ClientConfig;
 import com.lex0v0.piranport.client.ClientRiggingCache;
+import com.lex0v0.piranport.client.RiggingDisplayMode;
 import com.lex0v0.piranport.client.event.ModClientEvents;
 import com.lex0v0.piranport.content.item.equipment.EquipmentRules;
 import com.lex0v0.piranport.domain.combat.AircraftFlightState;
@@ -68,7 +69,14 @@ public final class TacticalWheelOverlay {
         TOGGLE_ON, TOGGLE_OFF, NEUTRAL, DANGER
     }
 
-    private record WheelOption(Component label, boolean currentActive, @Nullable CustomPacketPayload payload, PillTone tone) {}
+    private record WheelOption(Component label, boolean currentActive,
+                               @Nullable CustomPacketPayload payload,
+                               @Nullable Runnable clientAction,
+                               PillTone tone) {
+        WheelOption(Component label, boolean currentActive, @Nullable CustomPacketPayload payload, PillTone tone) {
+            this(label, currentActive, payload, null, tone);
+        }
+    }
 
     private record RingSlice(WheelOption option, double a0Rad, double a1Rad,
                              ItemStack itemIcon, GlyphKind glyph, int activeTint) {}
@@ -159,10 +167,15 @@ public final class TacticalWheelOverlay {
         int sliceIdx = capIdx >= 0 || inCapsuleCorridor(pillRects, layout.capsuleStartY()) ? -1 : hitTestSlice(layout);
         WheelOption chosen = capIdx >= 0 ? layout.capsules().get(capIdx)
                 : (sliceIdx >= 0 ? layout.slices().get(sliceIdx).option() : null);
-        if (chosen == null || chosen.payload() == null) {
+        if (chosen == null || (chosen.payload() == null && chosen.clientAction() == null)) {
             return;
         }
-        PacketDistributor.sendToServer(chosen.payload());
+        if (chosen.payload() != null) {
+            PacketDistributor.sendToServer(chosen.payload());
+        }
+        if (chosen.clientAction() != null) {
+            chosen.clientAction().run();
+        }
         if (mc.player != null) {
             mc.player.playSound(ModSounds.TACTICAL_WHEEL_SWITCH.get(), 0.55F, 1.05F);
         }
@@ -563,6 +576,26 @@ public final class TacticalWheelOverlay {
                     Component.translatable(on ? "gui.piranport.tactical_wheel.land_nav_on" : "gui.piranport.tactical_wheel.land_nav_off"),
                     on, ToggleLandNavigationPayload.INSTANCE, on ? PillTone.TOGGLE_ON : PillTone.TOGGLE_OFF));
         }
+        boolean firstPerson = mc.options.getCameraType().isFirstPerson();
+        var displayConfig = firstPerson ? ClientConfig.RENDER_FIRST_PERSON_RIGGING : ClientConfig.RENDER_SELF_RIGGING;
+        RiggingDisplayMode displayMode = displayConfig.get();
+        PillTone displayTone = switch (displayMode) {
+            case ALWAYS -> PillTone.TOGGLE_ON;
+            case COMBAT_ONLY -> PillTone.NEUTRAL;
+            case OFF -> PillTone.TOGGLE_OFF;
+        };
+        capsules.add(new WheelOption(
+                Component.translatable(firstPerson
+                        ? "gui.piranport.tactical_wheel.rigging_display_fp"
+                        : "gui.piranport.tactical_wheel.rigging_display_tp",
+                        displayMode.getTranslatedName()),
+                displayMode != RiggingDisplayMode.OFF,
+                null,
+                () -> {
+                    displayConfig.set(displayConfig.get().next());
+                    ClientConfig.SPEC.save();
+                },
+                displayTone));
 
         int capsuleStartY = dualSemantic ? (int) (RING_OUTER_RADIUS + 12) : (int) (RING_INNER_RADIUS + 16);
         return new WheelLayout(sel, visibleSlots, title, summary, resolveIcon(appearance, sel),

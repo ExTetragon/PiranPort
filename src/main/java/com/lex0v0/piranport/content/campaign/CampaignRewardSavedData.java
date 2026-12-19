@@ -1,5 +1,6 @@
 package com.lex0v0.piranport.content.campaign;
 
+import com.lex0v0.piranport.content.item.FuelBarrelItem;
 import com.lex0v0.piranport.content.item.equipment.EquipmentRules;
 import com.lex0v0.piranport.domain.NavalTier;
 import com.lex0v0.piranport.domain.codec.RecordCodec;
@@ -25,6 +26,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.saveddata.SavedData;
 import org.jetbrains.annotations.Nullable;
 
@@ -201,12 +203,13 @@ public final class CampaignRewardSavedData extends SavedData {
         return rematch ? 3 : (unweakened ? 5 : 3);
     }
 
+    private static int nextRange(RandomSource rng, int minInclusive, int maxInclusive) {
+        return minInclusive + rng.nextInt(Math.max(1, maxInclusive - minInclusive + 1));
+    }
+
     public static List<ItemStack> buildDecisiveVictoryExtras(boolean rematch, boolean unweakened, RandomSource rng) {
         List<ItemStack> extras = new ArrayList<>();
-        int fuelBuckets = unweakened ? 4 : 3;
-        for (int i = 0; i < fuelBuckets; i++) {
-            extras.add(new ItemStack(ModItems.FUEL_OIL_BUCKET.get(), 1));
-        }
+        extras.add(FuelBarrelItem.createAbyssalRewardFuelBarrel(rng));
         Item[] ammoPool = {
                 ModItems.ARMOR_PIERCING_SHELL.get(),
                 ModItems.GUIDED_TORPEDO.get(),
@@ -216,17 +219,32 @@ public final class CampaignRewardSavedData extends SavedData {
         extras.add(new ItemStack(ModItems.QUICK_REPAIR.get(), unweakened ? 4 : 3));
         extras.add(new ItemStack(ModItems.DAMAGE_CONTROL.get(), unweakened ? 2 : 1));
         RewardChestSupport.addChunked(extras, ModItems.OUTFITTING_BLUEPRINT.get(), computeDecisiveBlueprints(rematch, unweakened));
+        // 原版战利品补给：与高强度决战投入匹配，含随机 0–2 下界合金锭。
+        RewardChestSupport.addChunked(extras, Items.IRON_BLOCK, nextRange(rng, 8, 12));
+        RewardChestSupport.addChunked(extras, Items.GOLD_BLOCK, nextRange(rng, 3, 5));
+        RewardChestSupport.addChunked(extras, Items.DIAMOND, unweakened ? nextRange(rng, 12, 18) : nextRange(rng, 8, 14));
+        RewardChestSupport.addChunked(extras, Items.EMERALD, nextRange(rng, 16, 24));
+        RewardChestSupport.addChunked(extras, Items.ANCIENT_DEBRIS, unweakened ? nextRange(rng, 4, 6) : nextRange(rng, 2, 4));
+        int netheriteIngots = nextRange(rng, 0, 2);
+        if (netheriteIngots > 0) {
+            RewardChestSupport.addChunked(extras, Items.NETHERITE_INGOT, netheriteIngots);
+        }
+        RewardChestSupport.addChunked(extras, Items.EXPERIENCE_BOTTLE, nextRange(rng, 32, 48));
         return extras;
     }
 
-    // 按维度与难度生成海域战役奖励箱中的固定舾装图纸、续航补给与凶兆附加掉落（严禁产出 6★ 核心、T4 实验装备或功勋）。
+    // 按维度与难度生成海域战役奖励箱中的固定舾装图纸、续航补给、原版战利品与凶兆附加掉落（严禁产出 6★ 核心、T4 实验装备或功勋）。
     public static List<ItemStack> buildVictoryExtras(boolean abyssalDimension, boolean ominous, int blueprints, RandomSource rng) {
         List<ItemStack> extras = new ArrayList<>();
         RewardChestSupport.addChunked(extras, ModItems.OUTFITTING_BLUEPRINT.get(), blueprints);
 
-        int fuelBuckets = abyssalDimension ? (ominous ? 3 : 2) : (ominous ? 2 : 1);
-        for (int i = 0; i < fuelBuckets; i++) {
-            extras.add(new ItemStack(ModItems.FUEL_OIL_BUCKET.get(), 1));
+        if (abyssalDimension) {
+            extras.add(FuelBarrelItem.createAbyssalRewardFuelBarrel(rng));
+        } else {
+            int fuelBuckets = ominous ? 2 : 1;
+            for (int i = 0; i < fuelBuckets; i++) {
+                extras.add(new ItemStack(ModItems.FUEL_OIL_BUCKET.get(), 1));
+            }
         }
 
         Item[] overworldAmmo = {
@@ -252,6 +270,8 @@ public final class CampaignRewardSavedData extends SavedData {
                 : (ominous ? 2 + rng.nextInt(2) : 1 + rng.nextInt(2));
         extras.add(new ItemStack(ModItems.QUICK_REPAIR.get(), quickRepairs));
 
+        addCampaignVanillaSupply(extras, abyssalDimension, ominous, rng);
+
         if (ominous) {
             int damageControls = abyssalDimension ? 1 + rng.nextInt(2) : 1;
             extras.add(new ItemStack(ModItems.DAMAGE_CONTROL.get(), damageControls));
@@ -269,6 +289,49 @@ public final class CampaignRewardSavedData extends SavedData {
             }
         }
         return extras;
+    }
+
+    private static void addCampaignVanillaSupply(List<ItemStack> extras, boolean abyssalDimension, boolean ominous, RandomSource rng) {
+        if (!abyssalDimension) {
+            Item[] overworldSpecialty = {Items.REDSTONE, Items.LAPIS_LAZULI, Items.GOLD_INGOT};
+            Item picked = overworldSpecialty[rng.nextInt(overworldSpecialty.length)];
+            if (ominous) {
+                RewardChestSupport.addChunked(extras, Items.IRON_INGOT, nextRange(rng, 36, 54));
+                RewardChestSupport.addChunked(extras, Items.COPPER_INGOT, nextRange(rng, 36, 54));
+                RewardChestSupport.addChunked(extras, Items.COAL, nextRange(rng, 36, 54));
+                RewardChestSupport.addChunked(extras, Items.EMERALD, nextRange(rng, 6, 12));
+                RewardChestSupport.addChunked(extras, picked, nextRange(rng, 24, 36));
+                RewardChestSupport.addChunked(extras, Items.EXPERIENCE_BOTTLE, nextRange(rng, 12, 18));
+                RewardChestSupport.addChunked(extras, Items.DIAMOND, nextRange(rng, 2, 4));
+                RewardChestSupport.addChunked(extras, Items.OBSIDIAN, nextRange(rng, 6, 10));
+            } else {
+                RewardChestSupport.addChunked(extras, Items.IRON_INGOT, nextRange(rng, 24, 36));
+                RewardChestSupport.addChunked(extras, Items.COPPER_INGOT, nextRange(rng, 24, 36));
+                RewardChestSupport.addChunked(extras, Items.COAL, nextRange(rng, 24, 36));
+                RewardChestSupport.addChunked(extras, Items.EMERALD, nextRange(rng, 4, 8));
+                RewardChestSupport.addChunked(extras, picked, nextRange(rng, 16, 24));
+                RewardChestSupport.addChunked(extras, Items.EXPERIENCE_BOTTLE, nextRange(rng, 8, 12));
+            }
+            return;
+        }
+        Item abyssalMineral = rng.nextBoolean() ? Items.REDSTONE : Items.QUARTZ;
+        if (ominous) {
+            RewardChestSupport.addChunked(extras, Items.IRON_BLOCK, nextRange(rng, 6, 9));
+            RewardChestSupport.addChunked(extras, Items.GOLD_INGOT, nextRange(rng, 27, 42));
+            RewardChestSupport.addChunked(extras, abyssalMineral, nextRange(rng, 48, 72));
+            RewardChestSupport.addChunked(extras, Items.DIAMOND, nextRange(rng, 5, 8));
+            RewardChestSupport.addChunked(extras, Items.EMERALD, nextRange(rng, 12, 21));
+            RewardChestSupport.addChunked(extras, Items.EXPERIENCE_BOTTLE, nextRange(rng, 24, 36));
+            RewardChestSupport.addChunked(extras, Items.ANCIENT_DEBRIS, nextRange(rng, 1, 2));
+            RewardChestSupport.addChunked(extras, rng.nextBoolean() ? Items.BLAZE_ROD : Items.ENDER_PEARL, nextRange(rng, 6, 10));
+        } else {
+            RewardChestSupport.addChunked(extras, Items.IRON_BLOCK, nextRange(rng, 4, 6));
+            RewardChestSupport.addChunked(extras, Items.GOLD_INGOT, nextRange(rng, 18, 28));
+            RewardChestSupport.addChunked(extras, abyssalMineral, nextRange(rng, 32, 48));
+            RewardChestSupport.addChunked(extras, Items.DIAMOND, nextRange(rng, 3, 5));
+            RewardChestSupport.addChunked(extras, Items.EMERALD, nextRange(rng, 8, 14));
+            RewardChestSupport.addChunked(extras, Items.EXPERIENCE_BOTTLE, nextRange(rng, 16, 24));
+        }
     }
 
     private record CooldownEntry(BlockPos pos, long until) {}

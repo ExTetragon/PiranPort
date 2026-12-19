@@ -21,18 +21,23 @@
   "guaranteed_items": [
     {
       "item": "minecraft:raw_iron",
-      "min": 4,
-      "max": 6
+      "min": 12,
+      "max": 18
     },
     {
       "item": "minecraft:raw_copper",
-      "min": 4,
-      "max": 6
+      "min": 12,
+      "max": 18
     },
     {
       "item": "piranport:saltpeter",
       "min": 4,
       "max": 6
+    },
+    {
+      "item": "minecraft:coal",
+      "min": 8,
+      "max": 12
     }
   ],
   "bonus_drops": []

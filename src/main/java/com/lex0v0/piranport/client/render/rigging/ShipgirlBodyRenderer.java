@@ -56,12 +56,8 @@ public final class ShipgirlBodyRenderer {
                 public void setCustomAnimations(ShipgirlAnimatable animatable, long instanceId,
                                                 AnimationState<ShipgirlAnimatable> state) {
                     super.setCustomAnimations(animatable, instanceId, state);
-                    GeoBone head = getAnimationProcessor().getBone("Head");
-                    if (head == null) head = getAnimationProcessor().getBone("head");
-                    if (head != null) {
-                        head.setRotY(animatable.relHeadYawRad);
-                        head.setRotX(animatable.headPitchRad);
-                    }
+                    SimpleGeoModel.applyHeadPoseAfterAnimation(
+                            getAnimationProcessor(), animatable.relHeadYawRad, animatable.headPitchRad);
                 }
             }) {
                 @Override
@@ -108,9 +104,6 @@ public final class ShipgirlBodyRenderer {
                 return;
             }
             Minecraft mc = Minecraft.getInstance();
-            boolean isSelf = mc.player == player;
-            if (isSelf && !ClientConfig.RENDER_SELF_RIGGING.get()) return;
-            if (!isSelf && !ClientConfig.RENDER_OTHER_PLAYERS_RIGGING.get()) return;
             state = RiggingRenderState.fromAppearance(ClientRiggingCache.appearance(player.getId()));
             if (!state.visible()) return;
             if (player.isInvisible()) {
@@ -190,7 +183,7 @@ public final class ShipgirlBodyRenderer {
         Minecraft mc = Minecraft.getInstance();
         boolean isSelf = mc.player == player;
         if (!state.guiPreview()) {
-            if (isSelf && !ClientConfig.RENDER_SELF_RIGGING.get()) return;
+            if (isSelf && !ClientConfig.RENDER_SELF_RIGGING.get().shouldRender(state.fireControlActive())) return;
             if (!isSelf && !ClientConfig.RENDER_OTHER_PLAYERS_RIGGING.get()) return;
         }
         var models = GeckoLibCache.getBakedModels();

@@ -28,8 +28,13 @@
   "guaranteed_items": [
     {
       "item": "minecraft:raw_copper",
-      "min": 2,
-      "max": 3
+      "min": 8,
+      "max": 12
+    },
+    {
+      "item": "minecraft:charcoal",
+      "min": 12,
+      "max": 18
     }
   ],
   "bonus_drops": []

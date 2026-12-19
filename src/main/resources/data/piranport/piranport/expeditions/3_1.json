@@ -33,13 +33,23 @@
     },
     {
       "item": "minecraft:raw_copper",
-      "min": 12,
-      "max": 16
+      "min": 32,
+      "max": 48
     },
     {
       "item": "piranport:saltpeter",
       "min": 12,
       "max": 16
+    },
+    {
+      "item": "minecraft:raw_gold",
+      "min": 10,
+      "max": 16
+    },
+    {
+      "item": "minecraft:quartz",
+      "min": 12,
+      "max": 18
     }
   ],
   "bonus_drops": [

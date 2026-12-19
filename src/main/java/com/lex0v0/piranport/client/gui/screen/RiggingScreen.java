@@ -622,7 +622,8 @@ public final class RiggingScreen extends ScaledContainerScreen<RiggingMenu> {
             lines.add(tr("invalid." + summary.identityStatus().name().toLowerCase(Locale.ROOT)).copy().withStyle(ChatFormatting.RED));
         } else if (!slot.isUnlockedByCore()) {
             ShipSize required = RiggingMenu.requiredShipSize(slot.region, slot.localSlot);
-            lines.add(tr("slot_requires_size", Component.translatable(required.translationKey())).copy().withStyle(ChatFormatting.GRAY));
+            String key = required == ShipSize.LARGE ? "slot_requires_size_only" : "slot_requires_size";
+            lines.add(tr(key, Component.translatable(required.translationKey())).copy().withStyle(ChatFormatting.GRAY));
         } else if (slot.isPolicyLocked()) {
             lines.add(tr("slot_policy_locked").copy().withStyle(ChatFormatting.GOLD));
         }

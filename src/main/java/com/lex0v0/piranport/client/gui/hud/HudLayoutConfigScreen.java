@@ -2,19 +2,20 @@ package com.lex0v0.piranport.client.gui.hud;
 
 import com.lex0v0.piranport.client.ClientConfig;
 import com.lex0v0.piranport.client.gui.screen.UiFrame;
-import com.lex0v0.piranport.client.gui.theme.NavalGuiTheme;
-import com.lex0v0.piranport.client.gui.theme.NavalWindowStyle;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
-import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.config.ModConfig;
 import net.neoforged.neoforge.client.gui.ConfigurationScreen;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
@@ -87,9 +88,13 @@ public final class HudLayoutConfigScreen extends Screen {
         toolbarItems.add(new ToolbarItem("gui.piranport.hud_layout.btn.save", null, true, this::saveAndClose));
     }
 
-    // NeoForge Mods 菜单配置入口包装页：同时直达原生参数配置与可视化 HUD 布局编辑，不依赖 ConfigurationScreen 内部类。
-    public static Screen createConfigHub(ModContainer container, Screen parent) {
-        return new ConfigHubScreen(container, parent);
+    // NeoForge 原生配置分区工厂：将可视化 HUD 布局编辑按钮直接整理进客户端配置中，不再单独套一层中转界面。
+    public static Screen createConfigSection(ConfigurationScreen cfgScreen, ModConfig.Type type,
+                                             ModConfig modConfig, Component title) {
+        if (type == ModConfig.Type.CLIENT) {
+            return new ClientConfigSectionScreen(cfgScreen, type, modConfig, title);
+        }
+        return new ConfigurationScreen.ConfigurationSectionScreen(cfgScreen, type, modConfig, title);
     }
 
     private void loadFromConfig() {
@@ -130,6 +135,9 @@ public final class HudLayoutConfigScreen extends Screen {
             cfg.scale().set(roundScale(d.scale));
         }
         ClientConfig.SPEC.save();
+        if (parent instanceof ClientConfigSectionScreen clientCfg) {
+            clientCfg.invalidateSectionCache();
+        }
         onClose();
     }
 
@@ -467,62 +475,27 @@ public final class HudLayoutConfigScreen extends Screen {
         return Math.round(clamped * 20.0D) / 20.0D;
     }
 
-    private static final class ConfigHubScreen extends Screen {
-        private static final int WIN_W = 224;
-        private static final int WIN_H = 122;
-        private final ModContainer container;
-        private final Screen parent;
-        private final UiFrame ui = new UiFrame().withClickSound();
+    private static final class ClientConfigSectionScreen extends ConfigurationScreen.ConfigurationSectionScreen {
+        private ClientConfigSectionScreen(ConfigurationScreen parent, ModConfig.Type type,
+                                          ModConfig modConfig, Component title) {
+            super(parent, type, modConfig, title);
+        }
 
-        private ConfigHubScreen(ModContainer container, Screen parent) {
-            super(Component.translatable("piranport.configuration.title"));
-            this.container = container;
-            this.parent = parent;
+        private void invalidateSectionCache() {
+            this.sectionCache.clear();
         }
 
         @Override
-        public void onClose() {
-            if (minecraft != null) {
-                minecraft.setScreen(parent);
-            }
-        }
-
-        @Override
-        public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-            if (minecraft != null && minecraft.level == null) {
-                g.fillGradient(0, 0, width, height, 0xFF142438, 0xFF0A1420);
-            } else {
-                renderTransparentBackground(g);
-            }
-            int x = (width - WIN_W) / 2;
-            int y = (height - WIN_H) / 2;
-            NavalGuiTheme.drawWindow(g, NavalWindowStyle.HARBOR_NAVY, x, y, WIN_W, WIN_H);
-            NavalGuiTheme.drawTitleBand(g, font, NavalWindowStyle.HARBOR_NAVY, x, y, WIN_W, title);
-            ui.begin(g, font, NavalWindowStyle.HARBOR_NAVY, mouseX, mouseY);
-            ui.button(x + 18, y + 32, WIN_W - 36, 20,
-                    Component.translatable("gui.piranport.config_hub.mod_settings"), true, false,
-                    () -> {
-                        if (minecraft != null) {
-                            minecraft.setScreen(new ConfigurationScreen(container, this));
-                        }
-                    });
-            ui.button(x + 18, y + 58, WIN_W - 36, 20,
-                    Component.translatable("gui.piranport.config_hub.hud_layout"), true, true,
-                    () -> {
-                        if (minecraft != null) {
-                            minecraft.setScreen(new HudLayoutConfigScreen(this));
-                        }
-                    });
-            ui.button(x + 62, y + 88, WIN_W - 124, 18,
-                    Component.translatable("gui.back"), true, false, this::onClose);
-        }
-
-        @Override
-        public boolean mouseClicked(double mouseX, double mouseY, int button) {
-            if (ui.click(mouseX, mouseY, button)) {
-                return true;
-            }
-            return super.mouseClicked(mouseX, mouseY, button);
+        protected Collection<? extends Element> createSyntheticValues() {
+            Component label = Component.translatable("piranport.configuration.hudLayoutEditor");
+            Component tooltip = Component.translatable("piranport.configuration.hudLayoutEditor.tooltip");
+            Component buttonText = Component.translatable("gui.piranport.config_hub.hud_layout");
+            Button button = Button.builder(buttonText, b -> {
+                if (minecraft != null) {
+                    minecraft.setScreen(new HudLayoutConfigScreen(this));
+                }
+            }).tooltip(Tooltip.create(tooltip)).width(150).build();
+            return List.of(new Element(label, tooltip, button, false));
         }
     }
 }

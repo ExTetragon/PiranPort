@@ -442,10 +442,14 @@ public final class DecisiveBattleTracker {
                 sl, participants, EngineeringTechMath.EFFECT_COMBAT_MERIT_BONUS);
         int baseMerit = DecisiveRewardMath.rollSubNodeMerit(rng.nextDouble());
         int meritCount = EngineeringTechMath.applyExpectedBonus(baseMerit, meritBonus, rng.nextDouble());
-        List<ItemStack> rewards = new ArrayList<>(4);
+        List<ItemStack> rewards = new ArrayList<>(8);
         RewardChestSupport.addChunked(rewards, ModItems.MERIT_MEDAL.get(), meritCount);
-        rewards.add(new ItemStack(ModItems.FUEL_OIL_BUCKET.get(), 1));
+        rewards.add(com.lex0v0.piranport.content.item.FuelBarrelItem.createAbyssalRewardFuelBarrel(rng));
         rewards.add(new ItemStack(ModItems.ARMOR_PIERCING_SHELL.get(), 8 + rng.nextInt(5)));
+        RewardChestSupport.addChunked(rewards, net.minecraft.world.item.Items.IRON_BLOCK, 2 + rng.nextInt(2));
+        RewardChestSupport.addChunked(rewards, net.minecraft.world.item.Items.GOLD_INGOT, 8 + rng.nextInt(7));
+        RewardChestSupport.addChunked(rewards, net.minecraft.world.item.Items.DIAMOND, 1 + rng.nextInt(2));
+        RewardChestSupport.addChunked(rewards, net.minecraft.world.item.Items.EMERALD, 4 + rng.nextInt(3));
         if (DecisiveRewardMath.rollSubNodeArchive(rng.nextDouble())) {
             rewards.add(new ItemStack(ModItems.ABYSSAL_COMBAT_ARCHIVE.get(), 1));
         }

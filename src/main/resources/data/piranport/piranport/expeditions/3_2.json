@@ -28,8 +28,8 @@
   "guaranteed_items": [
     {
       "item": "minecraft:raw_iron",
-      "min": 10,
-      "max": 14
+      "min": 28,
+      "max": 40
     },
     {
       "item": "piranport:bauxite",
@@ -38,8 +38,8 @@
     },
     {
       "item": "piranport:salvage_crate",
-      "min": 2,
-      "max": 2
+      "min": 3,
+      "max": 3
     }
   ],
   "bonus_drops": [
@@ -50,9 +50,9 @@
     {
       "pool": "item",
       "item": "minecraft:emerald",
-      "min": 1,
-      "max": 2,
-      "chance": 0.25
+      "min": 4,
+      "max": 8,
+      "chance": 0.6
     },
     {
       "pool": "item",
@@ -60,6 +60,13 @@
       "min": 1,
       "max": 1,
       "chance": 0.15
+    },
+    {
+      "pool": "item",
+      "item": "minecraft:diamond",
+      "min": 1,
+      "max": 2,
+      "chance": 0.25
     }
   ]
 }

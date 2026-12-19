@@ -16,9 +16,9 @@ public final class ClientConfig {
 
     private static final ModConfigSpec.Builder BUILDER = new ModConfigSpec.Builder();
 
-    public static final ModConfigSpec.BooleanValue RENDER_SELF_RIGGING;
+    public static final ModConfigSpec.EnumValue<RiggingDisplayMode> RENDER_SELF_RIGGING;
     public static final ModConfigSpec.BooleanValue RENDER_OTHER_PLAYERS_RIGGING;
-    public static final ModConfigSpec.BooleanValue RENDER_FIRST_PERSON_RIGGING;
+    public static final ModConfigSpec.EnumValue<RiggingDisplayMode> RENDER_FIRST_PERSON_RIGGING;
     public static final ModConfigSpec.BooleanValue HIDE_CAPE_WHILE_TRANSFORMED;
     public static final ModConfigSpec.BooleanValue AUTO_ROTATE_SHIPYARD_PREVIEW;
     public static final ModConfigSpec.BooleanValue ENABLE_SHIPGIRL_BODY_MODEL;
@@ -55,20 +55,20 @@ public final class ClientConfig {
                 .translation("piranport.configuration.display")
                 .push("display");
         RENDER_SELF_RIGGING = BUILDER
-                .comment("是否在世界中渲染本人的背挂舰装模型（不影响 GUI 预览与战斗逻辑）",
-                        "Render your own rigging model in world view (does not affect GUI previews or combat).")
+                .comment("第三人称世界中本人背挂舰装模型的显示模式（OFF=关闭，COMBAT_ONLY=仅作战态，ALWAYS=始终；不影响舰娘本体与 GUI 预览）",
+                        "Third-person display mode for your own back-mounted rigging (OFF, COMBAT_ONLY, ALWAYS; does not affect shipgirl body or GUI previews).")
                 .translation("piranport.configuration.renderSelfRigging")
-                .define("renderSelfRigging", true);
+                .defineEnum("renderSelfRigging", RiggingDisplayMode.ALWAYS);
         RENDER_OTHER_PLAYERS_RIGGING = BUILDER
                 .comment("是否渲染视野内其他玩家的背挂舰装模型",
                         "Render other players' back-mounted rigging models in view.")
                 .translation("piranport.configuration.renderOtherPlayersRigging")
                 .define("renderOtherPlayersRigging", true);
         RENDER_FIRST_PERSON_RIGGING = BUILDER
-                .comment("第一人称视角是否渲染舰装侧翼与武器局部（受本人渲染总开关约束，可随时关闭）",
-                        "Render side rigging arms and weapons in first-person view (requires renderSelfRigging).")
+                .comment("第一人称视角舰装侧翼与武器局部的显示模式（OFF=关闭，COMBAT_ONLY=仅作战态，ALWAYS=始终；与第三人称独立生效）",
+                        "First-person display mode for side rigging arms and weapons (OFF, COMBAT_ONLY, ALWAYS; independent of third-person setting).")
                 .translation("piranport.configuration.renderFirstPersonRigging")
-                .define("renderFirstPersonRigging", true);
+                .defineEnum("renderFirstPersonRigging", RiggingDisplayMode.ALWAYS);
         HIDE_CAPE_WHILE_TRANSFORMED = BUILDER
                 .comment("玩家处于舰娘变身状态时是否隐藏原版披风，避免与背挂舰装穿模",
                         "Hide vanilla capes while transformed to prevent clipping with back-mounted rigging.")
@@ -115,13 +115,13 @@ public final class ClientConfig {
                 .translation("piranport.configuration.hudAutoAvoidBossBar")
                 .define("autoAvoidBossBar", true);
         HUD_SHOW_CROSSHAIR_ARCS = BUILDER
-                .comment("射控态是否在准星左右两侧绘制极细装填进度与锁定收敛微弧",
-                        "Show slim reload and lock-convergence micro-arcs flanking the crosshair in fire-control mode.")
+                .comment("作战态是否在准星左右两侧绘制极细装填进度与锁定收敛微弧",
+                        "Show slim reload and lock-convergence micro-arcs flanking the crosshair in combat mode.")
                 .translation("piranport.configuration.hudShowCrosshairArcs")
                 .define("showCrosshairArcs", true);
         HUD_SHOW_ZOOM_RANGEFINDER_SCALE = BUILDER
-                .comment("射控右键瞄准放大时是否显示轻量水平光学分划刻尺",
-                        "Show the translucent horizontal optical mil-scale while zooming in fire-control mode.")
+                .comment("作战态右键瞄准放大时是否显示轻量水平光学分划刻尺",
+                        "Show the translucent horizontal optical mil-scale while zooming in combat mode.")
                 .translation("piranport.configuration.hudShowZoomRangefinderScale")
                 .define("showZoomRangefinderScale", true);
         HUD_USE_BARE_ICONS = BUILDER
@@ -182,8 +182,8 @@ public final class ClientConfig {
                 .translation("piranport.configuration.showSonarUnderwaterContacts")
                 .define("showSonarUnderwaterContacts", true);
         SONAR_CONTACTS_REQUIRE_FIRE_CONTROL = BUILDER
-                .comment("是否限制声呐水下框标仅在射控态显示（默认关闭，即变身态即可显示水下框标）",
-                        "Restrict sonar underwater contact brackets to fire-control mode only (default false: shown while transformed).")
+                .comment("是否限制声呐水下框标仅在作战态显示（默认关闭，即变身态即可显示水下框标）",
+                        "Restrict sonar underwater contact brackets to combat mode only (default false: shown while transformed).")
                 .translation("piranport.configuration.sonarContactsRequireFireControl")
                 .define("sonarContactsRequireFireControl", false);
         SHOW_RADAR_SURFACE_CONTACTS = BUILDER
@@ -192,8 +192,8 @@ public final class ClientConfig {
                 .translation("piranport.configuration.showRadarSurfaceContacts")
                 .define("showRadarSurfaceContacts", true);
         RADAR_CONTACTS_REQUIRE_FIRE_CONTROL = BUILDER
-                .comment("是否限制雷达水上框标仅在射控态显示（默认开启，避免日常航行满屏框标）",
-                        "Restrict radar surface contact brackets to fire-control mode only (default true).")
+                .comment("是否限制雷达水上框标仅在作战态显示（默认开启，避免日常航行满屏框标）",
+                        "Restrict radar surface contact brackets to combat mode only (default true).")
                 .translation("piranport.configuration.radarContactsRequireFireControl")
                 .define("radarContactsRequireFireControl", true);
         ENABLE_SONAR_UNDERWATER_FOG_RELAX = BUILDER

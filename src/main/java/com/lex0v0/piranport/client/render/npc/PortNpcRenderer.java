@@ -27,7 +27,6 @@ import software.bernie.geckolib.animation.AnimationState;
 import software.bernie.geckolib.animation.PlayState;
 import software.bernie.geckolib.animation.RawAnimation;
 import software.bernie.geckolib.cache.GeckoLibCache;
-import software.bernie.geckolib.cache.object.GeoBone;
 import software.bernie.geckolib.loading.object.BakedAnimations;
 import software.bernie.geckolib.renderer.GeoObjectRenderer;
 
@@ -47,12 +46,8 @@ public final class PortNpcRenderer extends EntityRenderer<AbstractPortNpcEntity>
         @Override
         public void setCustomAnimations(NpcAnimatable animatable, long instanceId, AnimationState<NpcAnimatable> state) {
             super.setCustomAnimations(animatable, instanceId, state);
-            GeoBone head = getAnimationProcessor().getBone("head");
-            if (head == null) head = getAnimationProcessor().getBone("Head");
-            if (head != null) {
-                head.setRotY(animatable.relHeadYawRad);
-                head.setRotX(animatable.headPitchRad);
-            }
+            SimpleGeoModel.applyHeadPoseAfterAnimation(
+                    getAnimationProcessor(), animatable.relHeadYawRad, animatable.headPitchRad);
         }
     });
 

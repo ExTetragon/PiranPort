@@ -25,7 +25,7 @@ public final class MountedWeaponMesh extends SimpleGeoModel.OriginRenderer<Riggi
     static final ResourceLocation TUBE = id("rigging/weapon/flush_cover");
     private static final ResourceLocation EQUIPMENT_ATLAS = id("textures/rigging/weapon/c01.png");
     private static final ResourceLocation PARTS = id("textures/rigging/weapon_parts.png");
-    private static final ResourceLocation DECK_MATERIAL = id("textures/rigging/carrier_u.png");
+    private static final ResourceLocation DECK_MATERIAL = id("textures/rigging/hull_u.png");
     private static final Map<ResourceLocation, ResourceLocation> MATERIALS = Map.of(
             DECK, DECK_MATERIAL, TUBE, DECK_MATERIAL,
             id("rigging/weapon/main_gun_triple"), id("textures/rigging/weapon/main_gun_triple.png"),

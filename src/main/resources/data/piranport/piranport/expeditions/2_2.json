@@ -33,8 +33,13 @@
     },
     {
       "item": "minecraft:redstone",
-      "min": 6,
-      "max": 10
+      "min": 20,
+      "max": 32
+    },
+    {
+      "item": "minecraft:raw_copper",
+      "min": 16,
+      "max": 24
     }
   ],
   "bonus_drops": [

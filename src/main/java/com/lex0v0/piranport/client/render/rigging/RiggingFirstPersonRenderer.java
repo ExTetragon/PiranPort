@@ -3,6 +3,7 @@ package com.lex0v0.piranport.client.render.rigging;
 import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.client.ClientConfig;
 import com.lex0v0.piranport.client.ClientRiggingCache;
+import com.lex0v0.piranport.client.RiggingDisplayMode;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import java.util.Set;
@@ -46,7 +47,8 @@ public final class RiggingFirstPersonRenderer {
     public static void onRenderLevelStage(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES) return;
         if (Compatibility.FIRST_PERSON_MODEL_LOADED) return;
-        if (!ClientConfig.RENDER_SELF_RIGGING.get() || !ClientConfig.RENDER_FIRST_PERSON_RIGGING.get()) return;
+        RiggingDisplayMode fpDisplayMode = ClientConfig.RENDER_FIRST_PERSON_RIGGING.get();
+        if (fpDisplayMode == RiggingDisplayMode.OFF) return;
 
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
@@ -69,7 +71,7 @@ public final class RiggingFirstPersonRenderer {
         }
 
         RiggingRenderState state = RiggingRenderState.fromAppearance(ClientRiggingCache.appearance(player.getId()));
-        if (!state.visible()) return;
+        if (!state.visible() || !fpDisplayMode.shouldRender(state.fireControlActive())) return;
 
         RiggingAssetRegistry.HullVisualDef visual = RiggingAssetRegistry.INSTANCE.resolveAvailableHull(
                 state.shipId(), state.shipType(), state.shipSize(),

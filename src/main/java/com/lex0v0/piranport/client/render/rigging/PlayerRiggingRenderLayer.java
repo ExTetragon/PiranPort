@@ -45,10 +45,10 @@ public final class PlayerRiggingRenderLayer extends RenderLayer<AbstractClientPl
             }
             Minecraft mc = Minecraft.getInstance();
             boolean isSelf = mc.player == player;
-            if (isSelf && !ClientConfig.RENDER_SELF_RIGGING.get()) return;
             if (!isSelf && !ClientConfig.RENDER_OTHER_PLAYERS_RIGGING.get()) return;
             state = RiggingRenderState.fromAppearance(ClientRiggingCache.appearance(player.getId()));
             if (!state.visible()) return;
+            if (isSelf && !ClientConfig.RENDER_SELF_RIGGING.get().shouldRender(state.fireControlActive())) return;
             if (player.isInvisible()) {
                 if (mc.player != null && player.isInvisibleTo(mc.player)) {
                     return;

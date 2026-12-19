@@ -23,13 +23,13 @@
   "guaranteed_items": [
     {
       "item": "minecraft:raw_iron",
-      "min": 16,
-      "max": 22
+      "min": 36,
+      "max": 48
     },
     {
       "item": "minecraft:coal",
-      "min": 4,
-      "max": 6
+      "min": 16,
+      "max": 24
     }
   ],
   "bonus_drops": [

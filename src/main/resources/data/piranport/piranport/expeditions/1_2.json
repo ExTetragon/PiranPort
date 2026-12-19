@@ -28,13 +28,18 @@
     },
     {
       "item": "minecraft:coal",
-      "min": 6,
-      "max": 10
+      "min": 18,
+      "max": 26
     },
     {
       "item": "minecraft:raw_copper",
-      "min": 4,
-      "max": 6
+      "min": 12,
+      "max": 18
+    },
+    {
+      "item": "minecraft:gunpowder",
+      "min": 6,
+      "max": 10
     }
   ],
   "bonus_drops": [

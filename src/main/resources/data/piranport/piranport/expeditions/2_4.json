@@ -29,8 +29,13 @@
   "guaranteed_items": [
     {
       "item": "minecraft:raw_iron",
-      "min": 4,
-      "max": 6
+      "min": 16,
+      "max": 24
+    },
+    {
+      "item": "minecraft:raw_gold",
+      "min": 6,
+      "max": 10
     }
   ],
   "bonus_drops": [

@@ -411,7 +411,7 @@
       "cost_trophy": 4,
       "reward_type": "SALVAGE_CRATE",
       "reward_target": "piranport:ocean",
-      "reward_count": 1,
+      "reward_count": 2,
       "limit_type": "NONE",
       "limit_count": 0,
       "sort_order": 55
@@ -424,7 +424,7 @@
       "cost_trophy": 6,
       "reward_type": "SALVAGE_CRATE",
       "reward_target": "piranport:mixed",
-      "reward_count": 1,
+      "reward_count": 2,
       "limit_type": "NONE",
       "limit_count": 0,
       "sort_order": 56

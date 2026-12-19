@@ -40,23 +40,30 @@ public final class SalvageCrateItem extends Item {
     }
 
     public static List<ItemStack> rollLoot(SalvageCrateKind kind, RandomGenerator rng) {
-        List<ItemStack> out = new ArrayList<>(4);
+        List<ItemStack> out = new ArrayList<>(6);
         switch (kind == null ? SalvageCrateKind.OCEAN : kind) {
             case OCEAN -> {
-                out.add(new ItemStack(Items.PRISMARINE_SHARD, rng.nextInt(4, 7)));
-                out.add(new ItemStack(Items.INK_SAC, rng.nextInt(2, 5)));
-                if (rng.nextDouble() < 0.10) out.add(new ItemStack(Items.SPONGE, 1));
-                if (rng.nextDouble() < 0.10) out.add(new ItemStack(Items.NAUTILUS_SHELL, 1));
+                out.add(new ItemStack(Items.PRISMARINE_SHARD, rng.nextInt(12, 21)));
+                out.add(new ItemStack(Items.PRISMARINE_CRYSTALS, rng.nextInt(8, 17)));
+                out.add(new ItemStack(Items.INK_SAC, rng.nextInt(8, 15)));
+                out.add(new ItemStack(Items.DRIED_KELP_BLOCK, rng.nextInt(4, 9)));
+                if (rng.nextDouble() < 0.25) out.add(new ItemStack(Items.SPONGE, 1));
+                if (rng.nextDouble() < 0.30) out.add(new ItemStack(Items.NAUTILUS_SHELL, 1));
             }
             case MIXED -> {
-                out.add(new ItemStack(Items.REDSTONE, rng.nextInt(6, 9)));
-                out.add(new ItemStack(Items.LAPIS_LAZULI, rng.nextInt(4, 7)));
-                out.add(new ItemStack(Items.GLOWSTONE_DUST, rng.nextInt(4, 7)));
+                out.add(new ItemStack(Items.REDSTONE, rng.nextInt(20, 33)));
+                out.add(new ItemStack(Items.LAPIS_LAZULI, rng.nextInt(16, 25)));
+                out.add(new ItemStack(Items.GLOWSTONE_DUST, rng.nextInt(16, 25)));
+                if (rng.nextDouble() < 0.60) out.add(new ItemStack(Items.IRON_INGOT, rng.nextInt(8, 17)));
+                if (rng.nextDouble() < 0.50) out.add(new ItemStack(Items.SLIME_BALL, rng.nextInt(4, 9)));
             }
             case RIFT -> {
-                out.add(new ItemStack(Items.CRYING_OBSIDIAN, rng.nextInt(2, 5)));
-                out.add(new ItemStack(Items.MAGMA_CREAM, rng.nextInt(2, 5)));
-                out.add(new ItemStack(Items.BLAZE_POWDER, rng.nextInt(2, 5)));
+                out.add(new ItemStack(Items.CRYING_OBSIDIAN, rng.nextInt(8, 15)));
+                out.add(new ItemStack(Items.MAGMA_CREAM, rng.nextInt(8, 15)));
+                out.add(new ItemStack(Items.BLAZE_POWDER, rng.nextInt(8, 15)));
+                out.add(new ItemStack(Items.QUARTZ, rng.nextInt(16, 25)));
+                if (rng.nextDouble() < 0.50) out.add(new ItemStack(Items.ENDER_PEARL, rng.nextInt(2, 5)));
+                if (rng.nextDouble() < 0.35) out.add(new ItemStack(Items.GHAST_TEAR, rng.nextInt(1, 3)));
             }
         }
         return out;

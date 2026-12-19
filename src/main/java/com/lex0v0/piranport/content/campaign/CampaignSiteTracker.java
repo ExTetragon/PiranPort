@@ -879,8 +879,9 @@ public final class CampaignSiteTracker {
         rewards.addAll(CampaignRewardSavedData.buildVictoryExtras(
                 run.abyssalDimension, run.ominous, blueprints, rng));
         if (fullConvoySink) {
-            int bonusBuckets = run.abyssalDimension ? 2 : 1;
-            for (int i = 0; i < bonusBuckets; i++) {
+            if (run.abyssalDimension) {
+                rewards.add(com.lex0v0.piranport.content.item.FuelBarrelItem.createAbyssalRewardFuelBarrel(rng));
+            } else {
                 rewards.add(new ItemStack(ModItems.FUEL_OIL_BUCKET.get(), 1));
             }
         }
@@ -989,7 +990,9 @@ public final class CampaignSiteTracker {
         List<ItemStack> rewards = new ArrayList<>();
         RewardChestSupport.addChunked(rewards, ModItems.REQUISITION_TICKET.get(), bonusTickets);
         rewards.add(new ItemStack(ModItems.OUTFITTING_BLUEPRINT.get(), 1));
-        rewards.add(new ItemStack(ModItems.FUEL_OIL_BUCKET.get(), 1));
+        rewards.add(run.abyssalDimension
+                ? com.lex0v0.piranport.content.item.FuelBarrelItem.createAbyssalRewardFuelBarrel(rng)
+                : new ItemStack(ModItems.FUEL_OIL_BUCKET.get(), 1));
         if (rng.nextDouble() < archiveChance) {
             rewards.add(new ItemStack(ModItems.ABYSSAL_COMBAT_ARCHIVE.get(), 1));
         }

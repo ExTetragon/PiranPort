@@ -92,11 +92,11 @@ public final class YsmCompatClientHook {
         }
         Minecraft mc = Minecraft.getInstance();
         boolean isSelf = mc.player == player;
-        if (isSelf && !ClientConfig.RENDER_SELF_RIGGING.get()) return;
         if (!isSelf && !ClientConfig.RENDER_OTHER_PLAYERS_RIGGING.get()) return;
 
         RiggingRenderState state = RiggingRenderState.fromAppearance(ClientRiggingCache.appearance(player.getId()));
         if (!state.visible()) return;
+        if (isSelf && !ClientConfig.RENDER_SELF_RIGGING.get().shouldRender(state.fireControlActive())) return;
         if (player.isInvisible() && mc.player != null && player.isInvisibleTo(mc.player)) {
             return;
         }

@@ -24,13 +24,13 @@
   "guaranteed_items": [
     {
       "item": "minecraft:raw_iron",
-      "min": 10,
-      "max": 14
+      "min": 28,
+      "max": 40
     },
     {
       "item": "minecraft:raw_copper",
-      "min": 10,
-      "max": 14
+      "min": 28,
+      "max": 40
     },
     {
       "item": "piranport:bauxite",
@@ -40,8 +40,8 @@
   ],
   "foreign_raw_ore": {
     "slots": 2,
-    "min": 6,
-    "max": 10,
+    "min": 16,
+    "max": 24,
     "materials": [
       "tin",
       "zinc",
@@ -56,35 +56,35 @@
     "half_fallback": [
       {
         "item": "minecraft:raw_gold",
-        "min": 2,
-        "max": 3
+        "min": 6,
+        "max": 9
       },
       {
         "item": "minecraft:redstone",
-        "min": 6,
-        "max": 8
+        "min": 16,
+        "max": 24
       },
       {
         "item": "minecraft:lapis_lazuli",
-        "min": 4,
-        "max": 6
+        "min": 10,
+        "max": 16
       }
     ],
     "full_fallback": [
       {
         "item": "minecraft:raw_gold",
-        "min": 4,
-        "max": 6
+        "min": 12,
+        "max": 18
       },
       {
         "item": "minecraft:redstone",
-        "min": 12,
-        "max": 16
+        "min": 32,
+        "max": 48
       },
       {
         "item": "minecraft:lapis_lazuli",
-        "min": 8,
-        "max": 12
+        "min": 20,
+        "max": 32
       }
     ]
   },
@@ -96,9 +96,9 @@
     {
       "pool": "item",
       "item": "minecraft:emerald",
-      "min": 1,
-      "max": 2,
-      "chance": 0.2
+      "min": 4,
+      "max": 8,
+      "chance": 0.5
     }
   ]
 }

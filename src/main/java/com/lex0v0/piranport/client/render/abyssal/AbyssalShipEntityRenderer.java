@@ -123,11 +123,7 @@ public final class AbyssalShipEntityRenderer extends EntityRenderer<AbstractNava
         public void setCustomAnimations(ShipAnimatable a, long instanceId, AnimationState<ShipAnimatable> state) {
             super.setCustomAnimations(a, instanceId, state);
             var processor = getAnimationProcessor();
-            GeoBone head = processor.getBone("head");
-            if (head != null) {
-                head.setRotY(a.relHeadYawRad);
-                head.setRotX(a.headPitchRad);
-            }
+            SimpleGeoModel.applyHeadPoseAfterAnimation(processor, a.relHeadYawRad, a.headPitchRad);
             rotateBoneY(processor.getBone("turret"), a.relTurretYawRad);
             rotateBoneY(processor.getBone("turret_left"), a.relTurretYawRad);
             rotateBoneY(processor.getBone("turret_right"), a.relTurretYawRad);
