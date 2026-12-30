@@ -7,13 +7,11 @@ import java.util.Collections;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
 
-// 双端通用舰装逻辑挂点布局：支持「显式注册覆写 -> 数据包（单舰/舰种/船型） -> 内置默认」三级回退，零客户端依赖。
+// 双端通用舰装逻辑挂点布局：按单舰、舰种、尺寸数据依次查询，再回退到内置舰种与尺寸，零客户端依赖。
 public final class RiggingMountLayout {
     // 躯干局部坐标系（单位：格）：+X 玩家左侧，+Y 向上（相对玩家脚底），+Z 玩家正前方（背挂为负 Z）。
     // 与外展版通用原型舰装 prototype_rigging.geo.json（缩放 1.00 / 0.88 / 0.76）的 weapon_0..5 骨骼枢轴严格对齐。
@@ -141,8 +139,6 @@ public final class RiggingMountLayout {
 
     private static final Map<ShipSize, List<RiggingMountSlot>> SIZE_DEFAULTS = new EnumMap<>(ShipSize.class);
     private static final Map<ShipType, List<RiggingMountSlot>> TYPE_DEFAULTS = new EnumMap<>(ShipType.class);
-    private static final Map<ShipType, List<RiggingMountSlot>> TYPE_OVERRIDES = new ConcurrentHashMap<>();
-    private static final Map<ResourceLocation, List<RiggingMountSlot>> SHIP_OVERRIDES = new ConcurrentHashMap<>();
     private static volatile DataSnapshot dataSnapshot = DataSnapshot.EMPTY;
 
     static {
@@ -175,43 +171,13 @@ public final class RiggingMountLayout {
         return dataSnapshot;
     }
 
-    // 预留逐舰独立挂点覆写注册口，后续每艘船定制挂点时无需改动渲染或战斗逻辑。
-    public static void registerShipOverride(ResourceLocation shipId, List<RiggingMountSlot> slots) {
-        Objects.requireNonNull(shipId, "shipId");
-        Objects.requireNonNull(slots, "slots");
-        SHIP_OVERRIDES.put(shipId, List.copyOf(slots));
-    }
-
-    public static void clearShipOverride(ResourceLocation shipId) {
-        if (shipId != null) SHIP_OVERRIDES.remove(shipId);
-    }
-
-    public static void registerTypeOverride(ShipType shipType, List<RiggingMountSlot> slots) {
-        Objects.requireNonNull(shipType, "shipType");
-        Objects.requireNonNull(slots, "slots");
-        TYPE_OVERRIDES.put(shipType, List.copyOf(slots));
-    }
-
-    public static void clearTypeOverride(ShipType shipType) {
-        if (shipType != null) TYPE_OVERRIDES.remove(shipType);
-    }
-
-    public static List<RiggingMountSlot> slotsFor(@Nullable ShipDefinition ship) {
-        if (ship == null) return List.of();
-        return slotsFor(ship.id(), ship.type(), ship.size());
-    }
-
     public static List<RiggingMountSlot> slotsFor(@Nullable ResourceLocation shipId, @Nullable ShipType shipType, @Nullable ShipSize shipSize) {
         DataSnapshot data = dataSnapshot;
         if (shipId != null) {
-            List<RiggingMountSlot> byShip = SHIP_OVERRIDES.get(shipId);
-            if (byShip != null) return byShip;
             List<RiggingMountSlot> dataShip = data.shipLayouts().get(shipId);
             if (dataShip != null) return dataShip;
         }
         if (shipType != null) {
-            List<RiggingMountSlot> byType = TYPE_OVERRIDES.get(shipType);
-            if (byType != null) return byType;
             List<RiggingMountSlot> dataType = data.typeLayouts().get(shipType);
             if (dataType != null) return dataType;
         }

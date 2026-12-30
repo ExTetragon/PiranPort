@@ -346,10 +346,4 @@ public final class LoadedSeaMarkerIndex {
         TAG_REVISION.incrementAndGet();
         AbyssalSpawnGuard.invalidateTagCache();
     }
-
-    public static void clearAllForTest() {
-        DIMENSIONS.clear();
-        TAG_REVISION.incrementAndGet();
-        AbyssalSpawnGuard.invalidateTagCache();
-    }
 }

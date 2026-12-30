@@ -58,8 +58,6 @@ public final class AbyssalPortalRuinPiece extends AbstractAbyssalTemplatePiece {
         this.minIntactFrames = tag.contains(TAG_MIN_INTACT) ? tag.getInt(TAG_MIN_INTACT) : 3;
     }
 
-    public boolean isSubmerged() { return submerged; }
-
     @Override
     protected void addAdditionalSaveData(StructurePieceSerializationContext context, CompoundTag tag) {
         super.addAdditionalSaveData(context, tag);

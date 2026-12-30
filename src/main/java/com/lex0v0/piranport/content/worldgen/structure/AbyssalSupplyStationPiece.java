@@ -53,8 +53,6 @@ public final class AbyssalSupplyStationPiece extends AbstractAbyssalTemplatePiec
         this.squadId = readOrCreateUuid(tag, TAG_SQUAD_ID);
     }
 
-    public boolean isFuelDepot() { return fuelDepot; }
-
     @Override
     protected void addAdditionalSaveData(StructurePieceSerializationContext context, CompoundTag tag) {
         super.addAdditionalSaveData(context, tag);

@@ -245,10 +245,6 @@ public final class AbyssalMarineWeatheringProcessor extends StructureProcessor {
         return (h & 0xFFFFL) / 65535.0F;
     }
 
-    public BlockState weatherBlock(BlockState state, int relY, float patch, RandomSource random) {
-        return weatherBlock(state, relY, patch, random, false);
-    }
-
     public BlockState weatherBlock(BlockState state, int relY, float patch, RandomSource random, boolean dryProtected) {
         return weatherBlockWithRoll(state, relY, patch, random.nextFloat(), dryProtected);
     }

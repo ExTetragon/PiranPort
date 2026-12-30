@@ -4,7 +4,6 @@ import com.lex0v0.piranport.client.ClientConfig;
 import com.lex0v0.piranport.client.ClientRiggingCache;
 import com.lex0v0.piranport.client.RiggingDisplayMode;
 import com.lex0v0.piranport.client.event.ModClientEvents;
-import com.lex0v0.piranport.content.item.equipment.EquipmentRules;
 import com.lex0v0.piranport.domain.combat.AircraftFlightState;
 import com.lex0v0.piranport.domain.combat.AircraftTacticalMode;
 import com.lex0v0.piranport.domain.combat.FireMode;
@@ -20,9 +19,7 @@ import com.lex0v0.piranport.registry.ModSounds;
 import com.lex0v0.piranport.rigging.PlayerRiggingSummary;
 import com.mojang.blaze3d.platform.InputConstants;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -30,7 +27,6 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -50,8 +46,6 @@ public final class TacticalWheelOverlay {
     private static final int PILL_GAP_X = 6;
     private static final int PILL_GAP_Y = 5;
     private static final int PILL_MAX_PER_ROW = 3;
-
-    private static final Map<ResourceLocation, ItemStack> ICON_CACHE = new HashMap<>();
 
     private static boolean active;
     private static long openNanos;
@@ -447,7 +441,7 @@ public final class TacticalWheelOverlay {
                 : PlayerRiggingSummary.AppearanceSnapshot.EMPTY;
         int sel = combat.selectedSlot();
         int visibleSlots = self.shipSize().map(s -> s.weapons()).orElse(PlayerRiggingSummary.MAX_VISIBLE_WEAPONS);
-        WeaponCombatSpec spec = resolveSpec(appearance, sel);
+        WeaponCombatSpec spec = HudWeaponLookup.spec(appearance, sel);
         List<RingSlice> slices = new ArrayList<>();
         List<RimArc> rimArcs = new ArrayList<>();
         boolean dualSemantic = false;
@@ -598,7 +592,7 @@ public final class TacticalWheelOverlay {
                 displayTone));
 
         int capsuleStartY = dualSemantic ? (int) (RING_OUTER_RADIUS + 12) : (int) (RING_INNER_RADIUS + 16);
-        return new WheelLayout(sel, visibleSlots, title, summary, resolveIcon(appearance, sel),
+        return new WheelLayout(sel, visibleSlots, title, summary, HudWeaponLookup.icon(appearance, sel),
                 dualSemantic, slices, rimArcs, capsuleStartY, capsules);
     }
 
@@ -724,17 +718,6 @@ public final class TacticalWheelOverlay {
             }
         }
         return -1;
-    }
-
-    private static ItemStack resolveIcon(PlayerRiggingSummary.AppearanceSnapshot appearance, int slot) {
-        if (slot < 0 || slot >= appearance.weaponModels().size()) return ItemStack.EMPTY;
-        var idOpt = appearance.weaponModels().get(slot);
-        return idOpt.map(id -> ICON_CACHE.computeIfAbsent(id, EquipmentRules::create)).orElse(ItemStack.EMPTY);
-    }
-
-    private static @Nullable WeaponCombatSpec resolveSpec(PlayerRiggingSummary.AppearanceSnapshot appearance, int slot) {
-        if (slot < 0 || slot >= appearance.weaponModels().size()) return null;
-        return appearance.weaponModels().get(slot).flatMap(WeaponCombatCatalog::find).orElse(null);
     }
 
     private static boolean hasWeaponOfCategory(PlayerRiggingSummary.AppearanceSnapshot appearance,

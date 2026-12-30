@@ -14,8 +14,8 @@ public final class DecisiveRewardMath {
     public static final double UNWEAKENED_MERIT_MULTIPLIER = 1.5;
     public static final double LEGENDARY_CORE_CHANCE_WEAKENED = 0.12;
     public static final double LEGENDARY_CORE_CHANCE_UNWEAKENED = 0.20;
-    public static final double COILGUN_CHANCE_WEAKENED = 0.15;
-    public static final double COILGUN_CHANCE_UNWEAKENED = 0.25;
+    public static final double BONUS_WEAPON_CHANCE_WEAKENED = 0.15;
+    public static final double BONUS_WEAPON_CHANCE_UNWEAKENED = 0.25;
     public static final ResourceLocation MISSOURI_ID = ResourceLocation.fromNamespaceAndPath("piranport", "missouri");
     public static final ResourceLocation TAIHOU_ID = ResourceLocation.fromNamespaceAndPath("piranport", "taihou");
     public static final ResourceLocation LION_ID = ResourceLocation.fromNamespaceAndPath("piranport", "lion");
@@ -51,20 +51,11 @@ public final class DecisiveRewardMath {
         return unweakenedClear ? LEGENDARY_CORE_CHANCE_UNWEAKENED : LEGENDARY_CORE_CHANCE_WEAKENED;
     }
 
-    public static double bonusCoilgunChance(boolean unweakenedClear) {
-        return unweakenedClear ? COILGUN_CHANCE_UNWEAKENED : COILGUN_CHANCE_WEAKENED;
-    }
-
     public static double bonusWeaponChance(boolean unweakenedClear) {
-        return bonusCoilgunChance(unweakenedClear);
-    }
-
-    public static ResourceLocation pickLegendaryShip(double unitRoll) {
-        return unitRoll < 0.5 ? MISSOURI_ID : TAIHOU_ID;
+        return unweakenedClear ? BONUS_WEAPON_CHANCE_UNWEAKENED : BONUS_WEAPON_CHANCE_WEAKENED;
     }
 
     public static ResourceLocation pickLegendaryShip(DecisiveBossVariant variant) {
-        if (variant == null) return MISSOURI_ID;
         return switch (variant) {
             case PACHINA -> MISSOURI_ID;
             case SHINANO -> TAIHOU_ID;
@@ -73,7 +64,6 @@ public final class DecisiveRewardMath {
     }
 
     public static ResourceLocation pickBossWeaponReward(DecisiveBossVariant variant, double unitRoll) {
-        if (variant == null) return EXPERIMENTAL_COILGUN_ID;
         return switch (variant) {
             case PACHINA -> unitRoll < 0.5 ? EXPERIMENTAL_COILGUN_ID : BRITISH_TRIPLE_16IN_MKIII_ID;
             case SHINANO -> unitRoll < 0.65 ? B25_DOOLITTLE_ID : EXPERIMENTAL_COILGUN_ID;

@@ -29,10 +29,6 @@ public record AbyssalShipIdentity(
         tags = tags == null || tags.isEmpty() ? List.of() : List.copyOf(tags);
     }
 
-    public boolean hasTag(String tag) {
-        return tag != null && tags.contains(tag);
-    }
-
     public static AbyssalShipIdentity defaultFor(AbyssalHullClass hullClass, String modelCode, int xpReward) {
         return new AbyssalShipIdentity(
                 hullClass,

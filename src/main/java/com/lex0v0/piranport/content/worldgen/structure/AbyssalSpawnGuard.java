@@ -227,16 +227,20 @@ public final class AbyssalSpawnGuard {
 
     // 零强载判断坐标是否位于战斗遗迹结构包围盒内（供结构 spawn_overrides 重刷常规战斗舰与刷怪塔判定）。
     public static boolean isInsideCombatStructure(ServerLevelAccessor level, BlockPos pos) {
-        if (level == null || pos == null) return false;
-        if (!(level.getLevel() instanceof ServerLevel serverLevel)) return false;
+        return combatStart(level, pos) != null;
+    }
+
+    static @Nullable LoadedSeaMarkerIndex.StartEntry combatStart(ServerLevelAccessor level, BlockPos pos) {
+        if (level == null || pos == null) return null;
+        if (!(level.getLevel() instanceof ServerLevel serverLevel)) return null;
         LoadedSeaMarkerIndex.DimState state = LoadedSeaMarkerIndex.stateIfPresent(serverLevel);
-        if (state == null) return false;
+        if (state == null) return null;
         LoadedSeaMarkerIndex.StartEntry[] allStarts = state.allStarts();
-        if (allStarts.length == 0) return false;
+        if (allStarts.length == 0) return null;
 
         Registry<Structure> structureRegistry = serverLevel.registryAccess().registryOrThrow(Registries.STRUCTURE);
         IdentityHashMap<Structure, Byte> tagFlags = resolveTagFlags(structureRegistry);
-        if (tagFlags.isEmpty()) return false;
+        if (tagFlags.isEmpty()) return null;
         ServerChunkCache chunkSource = serverLevel.getChunkSource();
         int centerCx = pos.getX() >> 4;
         int centerCz = pos.getZ() >> 4;
@@ -247,7 +251,7 @@ public final class AbyssalSpawnGuard {
                         || Math.abs(e.chunkZ() - centerCz) > CHUNK_SCAN_RADIUS) {
                     continue;
                 }
-                if (isCombatHit(chunkSource, tagFlags, e, px, py, pz)) return true;
+                if (isCombatHit(chunkSource, tagFlags, e, px, py, pz)) return e;
             }
         } else {
             for (int dx = -CHUNK_SCAN_RADIUS; dx <= CHUNK_SCAN_RADIUS; dx++) {
@@ -256,12 +260,12 @@ public final class AbyssalSpawnGuard {
                     LoadedSeaMarkerIndex.StartEntry[] bucket = state.startsInChunk(ChunkPos.asLong(cx, centerCz + dz));
                     if (bucket == null) continue;
                     for (LoadedSeaMarkerIndex.StartEntry e : bucket) {
-                        if (isCombatHit(chunkSource, tagFlags, e, px, py, pz)) return true;
+                        if (isCombatHit(chunkSource, tagFlags, e, px, py, pz)) return e;
                     }
                 }
             }
         }
-        return false;
+        return null;
     }
 
     private static boolean isCombatHit(

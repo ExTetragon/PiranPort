@@ -1,8 +1,6 @@
 package com.lex0v0.piranport.content.entity.abyssal;
 
 import com.lex0v0.piranport.PiranPort;
-import com.lex0v0.piranport.domain.abyssal.AbyssalFormationType;
-import com.lex0v0.piranport.domain.abyssal.AbyssalFriendlyFireSpec;
 import com.lex0v0.piranport.domain.abyssal.AbyssalSquadState;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -61,16 +59,6 @@ public final class AbyssalSquadManager {
         return Collections.unmodifiableCollection(squads.values());
     }
 
-    public AbyssalFleetSquad getOrCreate(
-            UUID squadId,
-            AbyssalFormationType formation,
-            boolean allowHandover,
-            AbyssalFriendlyFireSpec friendlyFireOverride) {
-        brokenSquadIds.remove(squadId);
-        return squads.computeIfAbsent(squadId,
-                id -> new AbyssalFleetSquad(id, formation, allowHandover, friendlyFireOverride));
-    }
-
     // 成员入世或首次 aiStep 自愈注册：若原编队已破阵则立即清空该残兵编队归属，防重载复活。
     public @Nullable AbyssalFleetSquad registerOrRejoin(AbstractAbyssalShipEntity ship) {
         UUID sid = ship.squadId();
@@ -80,7 +68,7 @@ public final class AbyssalSquadManager {
             return null;
         }
         AbyssalFleetSquad squad = squads.computeIfAbsent(sid,
-                id -> new AbyssalFleetSquad(id, ship.squadFormation(), ship.squadAllowHandover(), ship.squadFriendlyFireOverride()));
+                id -> new AbyssalFleetSquad(id, ship.squadFormation(), ship.squadAllowHandover()));
         if (squad.state() == AbyssalSquadState.BROKEN) {
             markBroken(sid);
             ship.clearSquadMembership();

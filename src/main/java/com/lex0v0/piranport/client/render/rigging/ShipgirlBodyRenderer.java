@@ -9,6 +9,7 @@ import com.lex0v0.piranport.client.render.geo.SimpleGeoModel;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import java.util.EnumMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.WeakHashMap;
@@ -19,7 +20,9 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.Pose;
+import net.neoforged.neoforge.client.event.RenderArmEvent;
 import net.neoforged.neoforge.client.event.RenderPlayerEvent;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix3f;
@@ -36,7 +39,7 @@ import software.bernie.geckolib.cache.object.GeoBone;
 import software.bernie.geckolib.loading.object.BakedAnimations;
 import software.bernie.geckolib.renderer.GeoObjectRenderer;
 
-// 舰娘 3D 本体原生 GeckoLib 替换渲染器：按 visuals.json characters.ships 路由（当前首发 Lex_CV2），
+// 舰娘 3D 本体与第一人称手臂按 visuals.json characters.ships 共用模型和图集，
 // 并严格礼让 YSM 等已取消原版渲染的兼容模组，锚定 BackpackLocator（回退 rigging_anchor）续绘背部舰装。
 public final class ShipgirlBodyRenderer {
     private static final float INVISIBLE_TEAMMATE_ALPHA = 0.15F;
@@ -46,6 +49,7 @@ public final class ShipgirlBodyRenderer {
     private static volatile Predicate<AbstractClientPlayer> externalBodyActiveCheck = player -> false;
 
     private static final Map<AbstractClientPlayer, ShipgirlAnimatable> ANIMATABLES = new WeakHashMap<>();
+    private static final Map<HumanoidArm, ShipgirlArm> ARMS = new EnumMap<>(HumanoidArm.class);
     private static final GeoCacheGuard CACHE_GUARD = new GeoCacheGuard();
     private static final AnchorPoseCapture ANCHOR_CAPTURE = new AnchorPoseCapture();
     private static int nativeRenderedEntityId = Integer.MIN_VALUE;
@@ -87,6 +91,30 @@ public final class ShipgirlBodyRenderer {
 
     public static void clearCache() {
         ANIMATABLES.clear();
+        ARMS.clear();
+    }
+
+    // 只替换原版已经决定绘制的手臂，保留空手挥动、地图双手与物品的原版变换。
+    public static void onRenderArm(RenderArmEvent event) {
+        var player = event.getPlayer();
+        ResourceLocation shipId = ShipgirlSkinResolver.activeShipIdForPlayer(player);
+        if (shipId == null || isExternalBodyActive(player)) return;
+        var visual = RiggingAssetRegistry.INSTANCE.resolveCharacter(shipId);
+        if (visual == null) return;
+        var model = GeckoLibCache.getBakedModels().get(visual.geoModel());
+        if (model == null) return;
+
+        HumanoidArm side = event.getArm();
+        ShipgirlArm arm = ARMS.get(side);
+        if (arm == null || arm.model() != model || !arm.texture().equals(visual.texture())) {
+            if (Minecraft.getInstance().getResourceManager().getResource(visual.texture()).isEmpty()) return;
+            arm = ShipgirlArm.bind(model, visual.texture(), side);
+            if (arm == null) return;
+            ARMS.put(side, arm);
+        }
+        var buffer = event.getMultiBufferSource().getBuffer(RenderType.entityCutoutNoCull(arm.texture()));
+        arm.render(GEO_RENDERER, event.getPoseStack(), buffer, event.getPackedLight());
+        event.setCanceled(true);
     }
 
     public static void onRenderPlayerPre(RenderPlayerEvent.Pre event) {

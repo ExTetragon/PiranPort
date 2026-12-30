@@ -189,10 +189,6 @@ public class AbstractHarborFacilityMenu extends AbstractContainerMenu implements
         }
     }
 
-    public void markCargoCountsSynced(Map<ResourceLocation, Integer> cargoCounts) {
-        this.lastSyncedCargoCounts = cargoCounts == null ? Map.of() : cargoCounts;
-    }
-
     public void markHubStateSynced(com.lex0v0.piranport.rigging.npc.HarborHubSnapshot hub) {
         if (hub == null) return;
         this.lastSyncedCargoCounts = hub.cargoItemCounts();

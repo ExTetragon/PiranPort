@@ -132,7 +132,8 @@ public final class EquipmentDataLoader extends SimpleJsonResourceReloadListener 
     protected void apply(Map<ResourceLocation, JsonElement> objects, ResourceManager resourceManager, ProfilerFiller profiler) {
         Bundle bundle = parseAll(objects);
         if (bundle.definitions().isEmpty()) {
-            ModLog.warn(ModLog.Event.DATA_CATALOG, "No valid equipment definitions loaded from {}, keeping builtin defaults", DIRECTORY);
+            ModLog.warn(ModLog.Event.DATA_CATALOG,
+                    "catalog", DIRECTORY, "reason", "No valid equipment, keeping builtin defaults");
             EquipmentDefinitions.resetToBuiltins();
             WeaponCombatCatalog.resetToBuiltins();
             AircraftCombatCatalog.resetToBuiltins();
@@ -167,7 +168,7 @@ public final class EquipmentDataLoader extends SimpleJsonResourceReloadListener 
         try {
             RootDto d = CodecDataLoader.decode(ROOT_CODEC, obj);
             if (d.maxDamage <= 0) {
-                ModLog.warn(ModLog.Event.DATA_CATALOG, "Skipping equipment {}: max_damage must be positive", id);
+                ModLog.warn(ModLog.Event.DATA_CATALOG, "equipment", id, "reason", "max_damage must be positive");
                 return null;
             }
             Set<String> aliases = new LinkedHashSet<>();
@@ -199,7 +200,7 @@ public final class EquipmentDataLoader extends SimpleJsonResourceReloadListener 
             WeaponCombatSpec weapon = d.combat == null ? null : toWeapon(id, d.category, d.missileSpec, aircraft, d.combat);
             return new ParsedEquipment(d.order, def, weapon, aircraft);
         } catch (RuntimeException ex) {
-            ModLog.warn(ModLog.Event.DATA_CATALOG, "Failed to parse equipment {}: {}", id, ex.getMessage());
+            ModLog.warn(ModLog.Event.DATA_CATALOG, "equipment", id, "reason", ex.getMessage());
             return null;
         }
     }
@@ -210,7 +211,7 @@ public final class EquipmentDataLoader extends SimpleJsonResourceReloadListener 
         if (a.perPlaneHp != null) {
             if (a.maxBattleHp != null) {
                 ModLog.warn(ModLog.Event.DATA_CATALOG,
-                        "Equipment {} defines both per_plane_hp and max_battle_hp; using per_plane_hp * visual_wingmen", id);
+                        "equipment", id, "reason", "Both HP fields supplied, using per_plane_hp * visual_wingmen");
             }
             perPlaneHp = a.perPlaneHp;
         } else if (a.maxBattleHp != null) {

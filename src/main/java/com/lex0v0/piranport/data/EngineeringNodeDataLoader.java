@@ -45,13 +45,14 @@ public final class EngineeringNodeDataLoader extends SimpleJsonResourceReloadLis
         }
         Map<ResourceLocation, EngineeringNodeDefinition> parsed = parseAll(objects);
         if (parsed.isEmpty()) {
-            ModLog.warn(ModLog.Event.DATA_CATALOG, "All engineering node files in {} were invalid; keeping previous catalog", DIRECTORY);
+            ModLog.warn(ModLog.Event.DATA_CATALOG,
+                    "catalog", DIRECTORY, "reason", "All nodes invalid, keeping previous catalog");
             return;
         }
         List<String> dagErrors = EngineeringTechMath.validateDag(parsed.values());
         if (!dagErrors.isEmpty()) {
-            ModLog.warn(ModLog.Event.DATA_CATALOG, "Engineering node catalog has DAG warnings ({}): {}",
-                    dagErrors.size(), String.join("; ", dagErrors));
+            ModLog.warn(ModLog.Event.DATA_CATALOG,
+                    "catalog", DIRECTORY, "dagWarnings", dagErrors.size(), "details", String.join("; ", dagErrors));
         }
         NpcCatalog.replaceEngineeringNodes(parsed);
         ModLog.debug(ModLog.Event.DATA_CATALOG, "catalog", "engineering_nodes", "count", parsed.size());

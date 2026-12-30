@@ -4,6 +4,7 @@ import com.lex0v0.piranport.Config;
 import com.lex0v0.piranport.content.entity.abyssal.AerialTargetDummyEntity;
 import com.lex0v0.piranport.domain.abyssal.AbyssalFriendlyFireSpec;
 import com.lex0v0.piranport.domain.combat.MissileBallisticsMath;
+import com.lex0v0.piranport.domain.combat.NavalTerrainMath.Weapon;
 import com.lex0v0.piranport.domain.combat.WeaponCombatSpec;
 import com.lex0v0.piranport.domain.equipment.MissileRole;
 import com.lex0v0.piranport.network.PlayerRiggingNetworking;
@@ -18,7 +19,6 @@ import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -28,12 +28,13 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.event.EventHooks;
 import org.jetbrains.annotations.Nullable;
 
 // 0.2.11 通用舰载导弹实体：支撑上游-1（爬升/巡航/俯冲）与 MK-10（高速提前量拦截），采用单向原子 terminateOnce 防双爆。
 public final class NavalMissileEntity extends AbstractNavalProjectile {
     public enum TerminationCause {
-        HIT_TARGET, INTERCEPTED, PROXIMITY_DETONATE, TERRAIN_BLOCKED, TIMEOUT, UNLOADED
+        HIT_TARGET, INTERCEPTED, PROXIMITY_DETONATE, TERRAIN_BLOCKED, TIMEOUT, UNLOADED, CANCELLED
     }
 
     private static final byte ROLE_ANTI_SHIP = 0;
@@ -171,10 +172,8 @@ public final class NavalMissileEntity extends AbstractNavalProjectile {
     public MissileRole role() { return entityData.get(DATA_ROLE) == ROLE_ANTI_AIR ? MissileRole.ANTI_AIR : MissileRole.ANTI_SHIP; }
     public boolean isAntiShip() { return role() == MissileRole.ANTI_SHIP; }
     public boolean isAntiAir() { return role() == MissileRole.ANTI_AIR; }
-    public boolean isAutoInterceptor() { return autoInterceptor; }
     public @Nullable UUID ownerUuid() { return ownerUuidCached; }
     public @Nullable UUID targetUuid() { return lockedTargetUuid; }
-    public boolean authorizesDummy(UUID dummyUuid) { return authorizedDummyUuid != null && authorizedDummyUuid.equals(dummyUuid); }
     public int remainingTicks() { return Math.max(0, maxFlightTicks - flightTicks); }
     public boolean isTerminated() { return detonated || isRemoved(); }
 
@@ -241,12 +240,14 @@ public final class NavalMissileEntity extends AbstractNavalProjectile {
         setDeltaMovement(vel);
 
         HitResult impact = NavalCombatDamage.traceImpactSegment(this, start, vel, this::canAntiShipDamage);
+        if (impact.getType() != HitResult.Type.MISS && EventHooks.onProjectileImpact(this, impact)) {
+            terminateOnce(TerminationCause.CANCELLED);
+            return;
+        }
         if (impact.getType() == HitResult.Type.BLOCK) {
             if (terminateOnce(TerminationCause.TERRAIN_BLOCKED)) {
                 spawnImpactEffects(sl, impact.getLocation(), false);
-                if (allowTerrainDestruction) {
-                    NavalCombatDamage.triggerOptionalMissileTerrainExplosion(sl, this, resolveOwner(sl), impact.getLocation(), 1.8F, true);
-                }
+                NavalCombatDamage.triggerBlockExplosion(this, resolveOwner(sl), impact, Weapon.ANTI_SHIP_MISSILE, baseDamage);
             }
             return;
         }
@@ -350,9 +351,8 @@ public final class NavalMissileEntity extends AbstractNavalProjectile {
         Entity owner = resolveOwner(sl);
         NavalCombatDamage.hurtWithMissileDirect(sl, this, owner, target, baseDamage, armorIgnore, isHostile());
         spawnImpactEffects(sl, impactPos, true);
-        if (allowTerrainDestruction) {
-            NavalCombatDamage.triggerOptionalMissileTerrainExplosion(sl, this, owner, impactPos, 1.8F, true);
-        }
+        NavalCombatDamage.triggerBlockExplosion(this, owner, new EntityHitResult(target, impactPos),
+                Weapon.ANTI_SHIP_MISSILE, baseDamage);
     }
 
     private void tickAntiAir(ServerLevel sl) {

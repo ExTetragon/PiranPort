@@ -37,8 +37,6 @@ public final class UiHitRecorder {
         this.mouseY = mouseY;
     }
 
-    public int mouseX() { return mouseX; }
-    public int mouseY() { return mouseY; }
     public int clickCount() { return clicks.size(); }
     public int scrollCount() { return scrolls.size(); }
     public int tooltipCount() { return tooltips.size(); }

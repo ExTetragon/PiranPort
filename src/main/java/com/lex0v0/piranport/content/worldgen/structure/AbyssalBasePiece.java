@@ -129,7 +129,10 @@ public final class AbyssalBasePiece extends AbstractAbyssalTemplatePiece {
             try {
                 int idx = Integer.parseInt(name.substring("turret_mount_".length()));
                 if (idx >= 0 && idx < plannedTurretCount(level.getDifficulty())) {
-                    spawnTurretAt(level, pos, random);
+                    var turret = spawnTurretAt(level, pos, random);
+                    if (turret != null && totalBox != null) {
+                        AbyssalPatrolData.guard(level.getLevel(), totalBox.getCenter(), turret.getUUID());
+                    }
                 }
             } catch (NumberFormatException ignored) {
             }
@@ -242,6 +245,7 @@ public final class AbyssalBasePiece extends AbstractAbyssalTemplatePiece {
                     level, tpl, member, localIdx, localIdx == (isOuter ? outerFlagIdx : innerFlagIdx),
                     isOuter ? outerSquadId : innerSquadId, null, spawnPos, anchor, MobSpawnType.STRUCTURE, spotRng, true);
             if (ship != null) {
+                if (outSpawned == null) AbyssalPatrolData.guard(level.getLevel(), anchor, ship.getUUID());
                 updatedMask |= bit;
                 occupied.add(spot);
                 if (outSpawned != null) outSpawned.add(ship);

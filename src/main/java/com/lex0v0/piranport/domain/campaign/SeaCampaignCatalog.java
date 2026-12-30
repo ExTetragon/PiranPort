@@ -41,8 +41,6 @@ public final class SeaCampaignCatalog {
 
     public static void replaceAll(Map<ResourceLocation, SeaCampaignDefinition> definitions) { CATALOG.replaceAllMap(definitions); }
     public static void resetToBuiltins() { CATALOG.resetToBuiltins(); }
-    public static long revision() { return CATALOG.revision(); }
-
     private static Map<ResourceLocation, SeaCampaignDefinition> createBuiltins() {
         List<SeaCampaignDefinition> definitions = List.of(
                 campaign("overworld_destroyer_raid", OVERWORLD, 0x4CC9FF, NIGHT_TORPEDO,

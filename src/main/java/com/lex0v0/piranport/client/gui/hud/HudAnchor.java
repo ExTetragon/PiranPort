@@ -25,10 +25,6 @@ public enum HudAnchor {
         this.keySuffix = keySuffix;
     }
 
-    public float ax() {
-        return ax;
-    }
-
     public float ay() {
         return ay;
     }

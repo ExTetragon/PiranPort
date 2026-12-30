@@ -4,7 +4,6 @@ import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.client.ClientRiggingCache;
 import com.lex0v0.piranport.content.entity.abyssal.AerialTargetDummyEntity;
 import com.lex0v0.piranport.content.entity.abyssal.NavalTargetDummyEntity;
-import com.lex0v0.piranport.content.entity.combat.NavalAircraftEntity;
 import com.lex0v0.piranport.content.entity.combat.NavalFactionPolicy;
 import com.lex0v0.piranport.content.item.rigging.RiggingCoreRules;
 import com.lex0v0.piranport.content.item.rigging.RiggingRegion;
@@ -21,18 +20,15 @@ import com.lex0v0.piranport.domain.ship.ShipType;
 import com.lex0v0.piranport.network.PlayerRiggingNetworking;
 import com.lex0v0.piranport.registry.ModAttachments;
 import com.lex0v0.piranport.registry.ModMobEffects;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
@@ -174,10 +170,6 @@ public final class CoreTacticRuntime {
         }
         ARMOR_BREAK_EXPIRY.remove(target.getUUID(), expiry);
         return 1.0F;
-    }
-
-    public static boolean hasArmorBreakVulnerability(@Nullable LivingEntity target, long now) {
-        return armorBreakVulnerabilityMultiplier(target, now) > 1.01F;
     }
 
     // 4. 大角度规避：受真实敌方伤害或被挂进水触发（15s CD），给 3s +28% 爆发移速、清/免进水，下一次快修多回 30% 缺失生命。
@@ -407,11 +399,6 @@ public final class CoreTacticRuntime {
             player.setData(ModAttachments.PLAYER_RIGGING, data);
             PlayerRiggingNetworking.syncSelfImmediate(player);
         }
-    }
-
-    public static boolean consumeAmmoReadinessFreeShot(
-            @Nullable ServerPlayer player, PlayerRiggingData data, WeaponCombatSpec spec, RandomSource random) {
-        return consumeAmmoReadinessFreeShot(player, data, spec, random != null ? random.nextDouble() : 1.0);
     }
 
     public static boolean consumeAmmoReadinessFreeShot(

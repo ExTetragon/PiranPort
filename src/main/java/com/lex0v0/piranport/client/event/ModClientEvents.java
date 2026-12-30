@@ -292,7 +292,8 @@ public final class ModClientEvents {
                     com.lex0v0.piranport.client.gui.screen.HarborGuideScreen::appendKeyHint);
             TargetBeaconConfig.setClientGlowingSupplier(() -> ClientConfig.SHOW_TARGET_BEACON_VISUALS.get());
             RiggingZoomController.ensureRegistered();
-            if (net.neoforged.fml.ModList.get().isLoaded("yes_steve_model")) {
+            if (net.neoforged.fml.ModList.get().isLoaded("yes_steve_model")
+                    && net.neoforged.fml.ModList.get().isLoaded("ysm_mapping_api")) {
                 com.lex0v0.piranport.compat.ysm.client.YsmCompatClientHook.register();
             }
             ItemProperties.register(ModItems.FUEL_BARREL_ITEM.get(),

@@ -8,7 +8,7 @@ import com.lex0v0.piranport.client.event.RiggingZoomController;
 import com.lex0v0.piranport.client.gui.theme.NavalGuiTheme;
 import com.lex0v0.piranport.client.render.item.DynamicIdentityItemModel;
 import com.lex0v0.piranport.content.entity.abyssal.AbstractAbyssalShipEntity;
-import com.lex0v0.piranport.content.item.equipment.EquipmentRules;
+import com.lex0v0.piranport.content.entity.combat.NavalFactionPolicy;
 import com.lex0v0.piranport.content.item.rigging.RiggingCoreRules;
 import com.lex0v0.piranport.domain.abyssal.AbyssalTier;
 import com.lex0v0.piranport.domain.ammunition.AmmunitionType;
@@ -42,7 +42,6 @@ import com.lex0v0.piranport.rigging.PlayerRiggingSummary;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.systems.RenderSystem;
 import java.util.EnumMap;
-import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
@@ -57,7 +56,6 @@ import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.HumanoidArm;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
@@ -70,16 +68,16 @@ import org.lwjgl.glfw.GLFW;
 // 战斗 HUD 叠层（方案 A：烟熏石墨 × 象牙白 × 信号琥珀；L1 视域分离布局）：
 // 5 个独立模块通过九宫格相对锚点 + 偏移 + 缩放渲染并复用给 HudLayoutConfigScreen，准星与世界投影标尺严格绑定视域。
 public final class RiggingHudOverlay {
-    static final int HULL_W = 168;
-    static final int HULL_H = 26;
-    static final int HULL_DIVE_H = 35;
-    static final int SLOT_SIZE = 28;
-    static final int SLOT_GAP = 3;
-    static final int RACK_PAD_X = 6;
-    static final int RACK_HEADER_H = 20;
+    static final int HULL_W = 140;
+    static final int HULL_H = 22;
+    static final int HULL_DIVE_H = 29;
+    static final int SLOT_SIZE = 22;
+    static final int SLOT_GAP = 2;
+    static final int RACK_PAD_X = 4;
+    static final int RACK_HEADER_H = 16;
     static final int RACK_LIFT = 2;
-    static final int RACK_BOTTOM_PAD = 6;
-    static final int RACK_H = RACK_HEADER_H + 3 + RACK_LIFT + SLOT_SIZE + RACK_BOTTOM_PAD;
+    static final int RACK_BOTTOM_PAD = 3;
+    static final int RACK_H = RACK_HEADER_H + 2 + RACK_LIFT + SLOT_SIZE + RACK_BOTTOM_PAD;
     static final int LOCK_W = 186;
     static final int LOCK_H = 21;
     static final int ALERT_DEFAULT_W = 122;
@@ -97,7 +95,6 @@ public final class RiggingHudOverlay {
     private static final ResourceLocation HOTBAR_SPRITE = ResourceLocation.withDefaultNamespace("hud/hotbar");
     private static final ResourceLocation HOTBAR_OFFHAND_LEFT_SPRITE = ResourceLocation.withDefaultNamespace("hud/hotbar_offhand_left");
     private static final ResourceLocation HOTBAR_OFFHAND_RIGHT_SPRITE = ResourceLocation.withDefaultNamespace("hud/hotbar_offhand_right");
-    private static final Map<ResourceLocation, ItemStack> WEAPON_ICON_CACHE = new HashMap<>();
     private static final Map<AmmunitionType, ItemStack> AMMO_ICON_CACHE = new EnumMap<>(AmmunitionType.class);
 
     private static int activeBossBarBottomY;
@@ -259,7 +256,7 @@ public final class RiggingHudOverlay {
 
         var appearance = ClientRiggingCache.appearance(mc.player.getId());
         var combat = self.combat();
-        WeaponCombatSpec selectedSpec = resolveSlotSpec(appearance, combat.selectedSlot());
+        WeaponCombatSpec selectedSpec = HudWeaponLookup.spec(appearance, combat.selectedSlot());
 
         boolean lockRendered = false;
         int lockLeft = 0;
@@ -500,47 +497,47 @@ public final class RiggingHudOverlay {
 
         int suffixW = Math.round(font.width(fuelSuffix) * CombatHudStyle.FONT_SMALL);
         int primaryW = Math.round(font.width(fuelPrimary) * CombatHudStyle.FONT_SMALL);
-        int fuelRight = HULL_W - 6;
+        int fuelRight = HULL_W - 4;
         int fuelLeft = fuelRight - suffixW - primaryW;
         int fuelCol = lowFuel ? CombatHudStyle.DANGER : CombatHudStyle.TEXT_MAIN;
-        CombatHudStyle.drawScaledString(g, font, fuelPrimary, fuelLeft, 6.0F, CombatHudStyle.FONT_SMALL, fuelCol, false);
-        CombatHudStyle.drawScaledString(g, font, fuelSuffix, fuelRight - suffixW, 6.0F,
+        CombatHudStyle.drawScaledString(g, font, fuelPrimary, fuelLeft, 5.0F, CombatHudStyle.FONT_SMALL, fuelCol, false);
+        CombatHudStyle.drawScaledString(g, font, fuelSuffix, fuelRight - suffixW, 5.0F,
                 CombatHudStyle.FONT_SMALL, lowFuel ? CombatHudStyle.DANGER_TEXT : CombatHudStyle.TEXT_DIM, false);
 
         int tagTextW = Math.round(font.width(tagStr) * CombatHudStyle.FONT_SMALL);
-        int tagBoxW = tagTextW + 6;
-        int maxNameW = Math.max(24, fuelLeft - 14 - tagBoxW);
+        int tagBoxW = tagTextW + 5;
+        int maxNameW = Math.max(24, fuelLeft - 11 - tagBoxW);
         String clippedName = NavalGuiTheme.shorten(font, shipName, maxNameW);
-        g.drawString(font, clippedName, 7, 4, nameColor, false);
+        g.drawString(font, clippedName, 5, 3, nameColor, false);
 
-        int curX = 7 + font.width(clippedName) + 4;
+        int curX = 5 + font.width(clippedName) + 3;
         if (curX + tagBoxW <= fuelLeft - 3) {
-            g.fill(curX, 4, curX + tagBoxW, 13, CombatHudStyle.withAlpha(tagColor, 34));
-            CombatHudStyle.outline(g, curX, 4, tagBoxW, 9, CombatHudStyle.withAlpha(tagColor, 128));
-            CombatHudStyle.drawScaledString(g, font, tagStr, curX + 3.0F, 6.0F, CombatHudStyle.FONT_SMALL, tagColor, false);
-            curX += tagBoxW + 4;
+            g.fill(curX, 3, curX + tagBoxW, 12, CombatHudStyle.withAlpha(tagColor, 34));
+            CombatHudStyle.outline(g, curX, 3, tagBoxW, 9, CombatHudStyle.withAlpha(tagColor, 128));
+            CombatHudStyle.drawScaledString(g, font, tagStr, curX + 2.5F, 5.0F, CombatHudStyle.FONT_SMALL, tagColor, false);
+            curX += tagBoxW + 3;
         }
         if (secStr != null) {
-            int secW = Math.round(font.width(secStr) * CombatHudStyle.FONT_MICRO) + 6;
+            int secW = Math.round(font.width(secStr) * CombatHudStyle.FONT_MICRO) + 5;
             if (curX + secW <= fuelLeft - 3) {
-                g.fill(curX, 7, curX + 3, 10, secDotColor);
-                CombatHudStyle.drawScaledString(g, font, secStr, curX + 5.0F, 6.2F,
+                g.fill(curX, 6, curX + 3, 9, secDotColor);
+                CombatHudStyle.drawScaledString(g, font, secStr, curX + 4.5F, 5.2F,
                         CombatHudStyle.FONT_MICRO, CombatHudStyle.TEXT_DIM, false);
-                curX += secW + 3;
+                curX += secW + 2;
             }
         }
         if (enterFcKey != null) {
             int kw = Math.round(font.width(enterFcKey) * CombatHudStyle.FONT_MICRO) + 6;
             if (curX + kw <= fuelLeft - 3) {
-                CombatHudStyle.drawKeycap(g, font, curX, 4, enterFcKey);
+                CombatHudStyle.drawKeycap(g, font, curX, 3, enterFcKey);
             }
         }
 
         // 无硬框细长燃油条 + 亮白端帽 + 四分刻度线。
-        int bx = 7;
-        int by = 18;
-        int bw = HULL_W - 13;
-        int bh = 4;
+        int bx = 5;
+        int by = 15;
+        int bw = HULL_W - 9;
+        int bh = 3;
         g.fill(bx, by, bx + bw, by + bh, CombatHudStyle.TRACK_BG);
         float ratio = fuelCapacity > 0 ? Mth.clamp((float) fuelAmount / fuelCapacity, 0.0F, 1.0F) : 0.0F;
         int fw = Math.round(bw * ratio);
@@ -558,15 +555,15 @@ public final class RiggingHudOverlay {
 
         if (showDiveBar) {
             int dlw = Math.round(font.width(diveLabel) * CombatHudStyle.FONT_SMALL);
-            int dbw = Math.max(36, bw - dlw - 5);
-            int dby = 27;
+            int dbw = Math.max(36, bw - dlw - 4);
+            int dby = 22;
             int dcol = diveWarn ? (diveRatio < 0.20F ? CombatHudStyle.DANGER : CombatHudStyle.WARN) : CombatHudStyle.WATER_SEM;
             g.fill(bx, dby, bx + dbw, dby + 3, CombatHudStyle.TRACK_BG);
             int dfw = Math.round(dbw * Mth.clamp(diveRatio, 0.0F, 1.0F));
             if (dfw > 0) {
                 g.fill(bx, dby, bx + dfw, dby + 3, dcol);
             }
-            CombatHudStyle.drawScaledString(g, font, diveLabel, HULL_W - 6 - dlw, dby - 1.0F,
+            CombatHudStyle.drawScaledString(g, font, diveLabel, HULL_W - 4 - dlw, dby - 1.0F,
                     CombatHudStyle.FONT_SMALL, dcol, false);
         }
     }
@@ -645,7 +642,7 @@ public final class RiggingHudOverlay {
         drawWeaponRackHeader(g, font, rackW, shortKeyName(ModClientEvents.TACTICAL_WHEEL_KEY),
                 modeStr, readyStr, readyColor, ammoStack, ammoLabel, ammoTint, countStr, countColor, bareIcons);
 
-        int slotBaseY = RACK_HEADER_H + 3 + RACK_LIFT;
+        int slotBaseY = RACK_HEADER_H + 2 + RACK_LIFT;
         boolean salvoHighlight = selectedSpec != null && !aamChannel
                 && (asmChannel ? combat.missileFireMode() == FireMode.SALVO : combat.fireMode() == FireMode.SALVO);
         int salvoMinX = Integer.MAX_VALUE;
@@ -655,8 +652,8 @@ public final class RiggingHudOverlay {
 
         for (int i = 0; i < visibleSlots; i++) {
             int sx = RACK_PAD_X + i * (SLOT_SIZE + SLOT_GAP);
-            WeaponCombatSpec spec = resolveSlotSpec(appearance, i);
-            ItemStack icon = resolveWeaponIcon(appearance, i);
+            WeaponCombatSpec spec = HudWeaponLookup.spec(appearance, i);
+            ItemStack icon = HudWeaponLookup.icon(appearance, i);
             boolean selected = i == combat.selectedSlot();
             boolean inSalvo = salvoHighlight && spec != null && spec.combatChannel() == selectedSpec.combatChannel();
             boolean blocked = spec != null && combat.isSlotBlocked(i);
@@ -712,10 +709,10 @@ public final class RiggingHudOverlay {
 
         // 齐射编组底边连带：一眼串联同通道参与槽，并在主焦点槽下方点亮焦标。
         if (salvoHighlight && salvoCount >= 2 && salvoMaxX > salvoMinX) {
-            int ly = slotBaseY + SLOT_SIZE + 2;
+            int ly = slotBaseY + SLOT_SIZE + 1;
             g.fill(salvoMinX, ly, salvoMaxX, ly + 1, CombatHudStyle.ACCENT_SOFT);
             if (focusX >= 0) {
-                g.fill(focusX + 7, ly, focusX + SLOT_SIZE - 7, ly + 2, CombatHudStyle.ACCENT);
+                g.fill(focusX + 5, ly, focusX + SLOT_SIZE - 5, ly + 2, CombatHudStyle.ACCENT);
             }
         }
     }
@@ -730,7 +727,7 @@ public final class RiggingHudOverlay {
         ItemStack shell = ammoIcon(AmmunitionType.HIGH_EXPLOSIVE_SHELL);
         ItemStack torp = ammoIcon(AmmunitionType.STRAIGHT_RUNNING_TORPEDO);
         ItemStack aam = ammoIcon(AmmunitionType.ANTI_AIRCRAFT_MISSILE);
-        int baseY = RACK_HEADER_H + 3 + RACK_LIFT;
+        int baseY = RACK_HEADER_H + 2 + RACK_LIFT;
         drawWeaponSlotCard(g, font, RACK_PAD_X, baseY - RACK_LIFT, 1, shell, true, false, true, false, false, false, 1.0F, CombatHudStyle.ACCENT, null, false, null, bareIcons);
         drawWeaponSlotCard(g, font, RACK_PAD_X + (SLOT_SIZE + SLOT_GAP), baseY, 2, shell, false, true, true, false, false, false, 1.0F, CombatHudStyle.ACCENT_SOFT, null, false, null, bareIcons);
         drawWeaponSlotCard(g, font, RACK_PAD_X + 2 * (SLOT_SIZE + SLOT_GAP), baseY, 3, shell, false, false, true, false, false, true, 0.58F, CombatHudStyle.ACCENT, "2.4s", false, null, bareIcons);
@@ -738,9 +735,9 @@ public final class RiggingHudOverlay {
         drawWeaponSlotCard(g, font, RACK_PAD_X + 4 * (SLOT_SIZE + SLOT_GAP), baseY, 5, aam, false, false, false, false, false, false, 1.0F, CombatHudStyle.SLOT_READY_IDLE, null, true, null, bareIcons);
         String airTag = firstCodePoint(Component.translatable(AircraftFlightState.ATTACK.translationKey()).getString());
         drawWeaponSlotCard(g, font, RACK_PAD_X + 5 * (SLOT_SIZE + SLOT_GAP), baseY, 6, ItemStack.EMPTY, false, false, false, false, false, false, 0.68F, CombatHudStyle.READY, null, false, airTag, bareIcons);
-        int ly = baseY + SLOT_SIZE + 2;
+        int ly = baseY + SLOT_SIZE + 1;
         g.fill(RACK_PAD_X, ly, RACK_PAD_X + 2 * SLOT_SIZE + SLOT_GAP, ly + 1, CombatHudStyle.ACCENT_SOFT);
-        g.fill(RACK_PAD_X + 7, ly, RACK_PAD_X + SLOT_SIZE - 7, ly + 2, CombatHudStyle.ACCENT);
+        g.fill(RACK_PAD_X + 5, ly, RACK_PAD_X + SLOT_SIZE - 5, ly + 2, CombatHudStyle.ACCENT);
     }
 
     private static void drawWeaponRackHeader(GuiGraphics g, Font font, int rackW, String wheelKey,
@@ -755,41 +752,41 @@ public final class RiggingHudOverlay {
 
         int rightX = rackW - RACK_PAD_X;
         if (!countStr.isEmpty()) {
-            float countScale = 1.25F;
+            float countScale = 1.0F;
             int cw = Math.round(font.width(countStr) * countScale);
             rightX -= cw;
-            CombatHudStyle.drawScaledString(g, font, countStr, rightX, 5.0F, countScale, countColor, true);
-            rightX -= 4;
+            CombatHudStyle.drawScaledString(g, font, countStr, rightX, 4.0F, countScale, countColor, true);
+            rightX -= 3;
         }
-        int kw = CombatHudStyle.drawKeycap(g, font, RACK_PAD_X, 5, wheelKey.toUpperCase(Locale.ROOT));
+        int kw = CombatHudStyle.drawKeycap(g, font, RACK_PAD_X, 3, wheelKey.toUpperCase(Locale.ROOT));
         int curX = RACK_PAD_X + kw + 3;
         int modeTextW = Math.round(font.width(modeStr) * CombatHudStyle.FONT_SMALL);
-        int modeBoxW = modeTextW + 6;
-        g.fill(curX, 4, curX + modeBoxW, 15, CombatHudStyle.ACCENT_FILL);
-        CombatHudStyle.outline(g, curX, 4, modeBoxW, 11, CombatHudStyle.ACCENT_SOFT);
-        CombatHudStyle.drawScaledString(g, font, modeStr, curX + 3.0F, 7.0F, CombatHudStyle.FONT_SMALL, CombatHudStyle.ACCENT, false);
-        curX += modeBoxW + 4;
+        int modeBoxW = modeTextW + 5;
+        g.fill(curX, 3, curX + modeBoxW, 13, CombatHudStyle.ACCENT_FILL);
+        CombatHudStyle.outline(g, curX, 3, modeBoxW, 10, CombatHudStyle.ACCENT_SOFT);
+        CombatHudStyle.drawScaledString(g, font, modeStr, curX + 2.5F, 5.5F, CombatHudStyle.FONT_SMALL, CombatHudStyle.ACCENT, false);
+        curX += modeBoxW + 3;
         int leftLimit;
         int readyW = Math.round(font.width(readyStr) * CombatHudStyle.FONT_SMALL);
-        if (curX + readyW < rightX - 18) {
-            CombatHudStyle.drawScaledString(g, font, readyStr, curX, 7.0F, CombatHudStyle.FONT_SMALL, readyColor, false);
-            leftLimit = curX + readyW + 4;
+        if (curX + readyW < rightX - 14) {
+            CombatHudStyle.drawScaledString(g, font, readyStr, curX, 5.5F, CombatHudStyle.FONT_SMALL, readyColor, false);
+            leftLimit = curX + readyW + 3;
         } else {
             leftLimit = curX;
         }
 
         int availAmmoW = rightX - leftLimit;
-        if (availAmmoW >= 14) {
-            int iconSpace = ammoStack.isEmpty() ? 0 : 12;
+        if (availAmmoW >= 12) {
+            int iconSpace = ammoStack.isEmpty() ? 0 : 11;
             int maxLabelW = Math.max(0, Math.round((availAmmoW - iconSpace) / CombatHudStyle.FONT_SMALL));
             String clippedLabel = maxLabelW >= 8 ? NavalGuiTheme.shorten(font, ammoLabel, maxLabelW) : "";
             int lw = Math.round(font.width(clippedLabel) * CombatHudStyle.FONT_SMALL);
             if (!clippedLabel.isEmpty()) {
                 rightX -= lw;
-                CombatHudStyle.drawScaledString(g, font, clippedLabel, rightX, 7.5F, CombatHudStyle.FONT_SMALL, ammoTint, false);
+                CombatHudStyle.drawScaledString(g, font, clippedLabel, rightX, 5.5F, CombatHudStyle.FONT_SMALL, ammoTint, false);
             }
-            if (!ammoStack.isEmpty() && rightX - 11 >= leftLimit) {
-                CombatHudStyle.renderHudItem(g, ammoStack, rightX - 11.5F, 4.5F, 0.625F, bareIcons);
+            if (!ammoStack.isEmpty() && rightX - 10 >= leftLimit) {
+                CombatHudStyle.renderHudItem(g, ammoStack, rightX - 10.5F, 3.0F, 0.625F, bareIcons);
             }
         }
     }
@@ -808,7 +805,7 @@ public final class RiggingHudOverlay {
         int barH = 3;
         int barY = sy + SLOT_SIZE - barH;
         if (!icon.isEmpty()) {
-            CombatHudStyle.renderHudItem(g, icon, sx + (SLOT_SIZE - 16) * 0.5F, sy + 4.0F, 1.0F, bareIcons);
+            CombatHudStyle.renderHudItem(g, icon, sx + (SLOT_SIZE - 16) * 0.5F, sy + 2.0F, 1.0F, bareIcons);
         }
         if (noAmmo) {
             g.fill(sx + 1, sy + 1, sx + SLOT_SIZE - 1, barY, CombatHudStyle.NO_AMMO_SHADE);
@@ -841,14 +838,14 @@ public final class RiggingHudOverlay {
         // 槽号微标、MK-10 警戒绿点、在空飞机单字状态与装填剩余秒数置于 Z 前层防止被 3D 物品模型遮挡。
         g.pose().pushPose();
         g.pose().translate(0.0F, 0.0F, 200.0F);
-        CombatHudStyle.drawScaledString(g, font, String.valueOf(index), sx + 2.5F, sy + 2.5F,
+        CombatHudStyle.drawScaledString(g, font, String.valueOf(index), sx + 2.0F, sy + 2.0F,
                 CombatHudStyle.FONT_MICRO, selected ? CombatHudStyle.ACCENT : CombatHudStyle.TEXT_DIM, true);
         if (guardDot) {
-            g.fill(sx + SLOT_SIZE - 5, sy + 3, sx + SLOT_SIZE - 2, sy + 6, CombatHudStyle.READY);
+            g.fill(sx + SLOT_SIZE - 5, sy + 2, sx + SLOT_SIZE - 2, sy + 5, CombatHudStyle.READY);
         }
         if (cornerTag != null && !cornerTag.isEmpty()) {
             float tw = font.width(cornerTag) * CombatHudStyle.FONT_MICRO;
-            CombatHudStyle.drawScaledString(g, font, cornerTag, sx + SLOT_SIZE - 2.0F - tw, sy + 2.5F,
+            CombatHudStyle.drawScaledString(g, font, cornerTag, sx + SLOT_SIZE - 2.0F - tw, sy + 2.0F,
                     CombatHudStyle.FONT_MICRO, barColor, true);
         }
         if (cdLabel != null) {
@@ -1512,7 +1509,7 @@ public final class RiggingHudOverlay {
 
         AABB sweep = new AABB(eye, searchEnd).inflate(1.0);
         for (Entity candidate : mc.level.getEntities(mc.player, sweep,
-                e -> e instanceof LivingEntity living && living.isAlive() && !living.isSpectator() && !living.isInvisibleTo(mc.player))) {
+                e -> NavalFactionPolicy.isMainGunTargetType(e) && e.isAlive() && !e.isSpectator() && !e.isInvisibleTo(mc.player))) {
             var hitOpt = candidate.getBoundingBox().inflate(candidate.getPickRadius()).clip(eye, searchEnd);
             if (hitOpt.isPresent()) {
                 double d2 = eye.distanceToSqr(hitOpt.get());
@@ -1559,17 +1556,6 @@ public final class RiggingHudOverlay {
         }
         String raw = mapping.getTranslatedKeyMessage().getString().trim();
         return raw.isEmpty() ? "?" : raw;
-    }
-
-    private static @Nullable WeaponCombatSpec resolveSlotSpec(PlayerRiggingSummary.AppearanceSnapshot appearance, int slot) {
-        if (slot < 0 || slot >= appearance.weaponModels().size()) return null;
-        return appearance.weaponModels().get(slot).flatMap(WeaponCombatCatalog::find).orElse(null);
-    }
-
-    private static ItemStack resolveWeaponIcon(PlayerRiggingSummary.AppearanceSnapshot appearance, int slot) {
-        if (slot < 0 || slot >= appearance.weaponModels().size()) return ItemStack.EMPTY;
-        Optional<ResourceLocation> id = appearance.weaponModels().get(slot);
-        return id.map(model -> WEAPON_ICON_CACHE.computeIfAbsent(model, EquipmentRules::create)).orElse(ItemStack.EMPTY);
     }
 
     private static @Nullable WeaponCombatSpec firstMainGun(PlayerRiggingSummary.AppearanceSnapshot appearance) {

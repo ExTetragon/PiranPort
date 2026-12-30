@@ -3,7 +3,6 @@ package com.lex0v0.piranport.content.entity.abyssal;
 import com.lex0v0.piranport.domain.abyssal.AbyssalFormationGeometry;
 import com.lex0v0.piranport.domain.abyssal.AbyssalFormationRole;
 import com.lex0v0.piranport.domain.abyssal.AbyssalFormationType;
-import com.lex0v0.piranport.domain.abyssal.AbyssalFriendlyFireSpec;
 import com.lex0v0.piranport.domain.abyssal.AbyssalSquadState;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -26,13 +25,12 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
-// 单支深海活跃编队运行态：维护五阵型槽位缓存、护卫卡位、共享态势板、波次错峰与 ACTIVE->SHAKEN->BROKEN 破阵状态机。
+// 单支深海活跃编队运行态：维护五阵型槽位缓存、护卫卡位、共享态势板与 ACTIVE->SHAKEN->BROKEN 破阵状态机。
 public final class AbyssalFleetSquad {
     public static final int REFRESH_INTERVAL_TICKS = 8;
     public static final int SHAKEN_DURATION_TICKS = 50;
     public static final int CONTACT_TTL_TICKS = 100;
     public static final int SPOTTER_LOST_CLAMP_TICKS = 20;
-    public static final int PRESSURE_WINDOW_TICKS = 35;
     private static final int MAX_SHARED_CONTACTS = 8;
 
     public record SharedContact(
@@ -46,12 +44,8 @@ public final class AbyssalFleetSquad {
     private final UUID squadId;
     private AbyssalFormationType formation;
     private boolean allowFlagshipHandover;
-    private boolean handoverUsed;
-    private AbyssalFriendlyFireSpec friendlyFireOverride;
     private AbyssalSquadState state = AbyssalSquadState.ACTIVE;
     private long shakenUntilTick;
-    private long pressureWindowUntilTick;
-    private long lastPressureWaveTick = Long.MIN_VALUE;
     private long lastRefreshTick = Long.MIN_VALUE;
 
     private @Nullable UUID activeFlagshipUuid;
@@ -69,12 +63,10 @@ public final class AbyssalFleetSquad {
     public AbyssalFleetSquad(
             UUID squadId,
             AbyssalFormationType formation,
-            boolean allowFlagshipHandover,
-            AbyssalFriendlyFireSpec friendlyFireOverride) {
+            boolean allowFlagshipHandover) {
         this.squadId = squadId;
         this.formation = formation == null ? AbyssalFormationType.DOUBLE_LINE : formation;
         this.allowFlagshipHandover = allowFlagshipHandover;
-        this.friendlyFireOverride = friendlyFireOverride == null ? AbyssalFriendlyFireSpec.INHERIT : friendlyFireOverride;
     }
 
     public UUID squadId() {
@@ -96,14 +88,6 @@ public final class AbyssalFleetSquad {
         return allowFlagshipHandover;
     }
 
-    public boolean handoverUsed() {
-        return handoverUsed;
-    }
-
-    public AbyssalFriendlyFireSpec friendlyFireOverride() {
-        return friendlyFireOverride;
-    }
-
     public AbyssalSquadState state() {
         return state;
     }
@@ -116,37 +100,15 @@ public final class AbyssalFleetSquad {
         return memberUuids.size();
     }
 
-    public Set<UUID> memberUuidsView() {
-        return Set.copyOf(memberUuids);
-    }
-
     public Vec3 anchorPos() {
         return anchorPos;
-    }
-
-    public double forwardX() {
-        return forwardX;
-    }
-
-    public double forwardZ() {
-        return forwardZ;
-    }
-
-    public long pressureWindowUntilTick() {
-        return pressureWindowUntilTick;
-    }
-
-    public long lastPressureWaveTick() {
-        return lastPressureWaveTick;
     }
 
     public int activeContactCount() {
         return contacts.size();
     }
 
-    public double sharedContactRangeMultiplier() {
-        return handoverUsed ? 1.12 : 1.25;
-    }
+    public static final double SHARED_CONTACT_RANGE = 1.25;
 
     public boolean isInterceptingEscort(UUID entityUuid) {
         return state == AbyssalSquadState.ACTIVE && interceptingEscorts.contains(entityUuid);
@@ -161,36 +123,15 @@ public final class AbyssalFleetSquad {
         if (state == AbyssalSquadState.BROKEN) return;
         UUID uuid = ship.getUUID();
         boolean added = memberUuids.add(uuid);
-        if (!handoverUsed && ship.squadAllowHandover()) {
-            this.allowFlagshipHandover = true;
-        }
-        if (ship.squadFriendlyFireOverride().mode().isConcrete() && !this.friendlyFireOverride.mode().isConcrete()) {
-            this.friendlyFireOverride = ship.squadFriendlyFireOverride();
-        }
-        // 单旗舰唯一化：若指定 FLAGSHIP 晚于代理护卫加载，自动接管并卸除旧代理旗舰标记；其余成员禁止并存双星标。
-        if (activeFlagshipUuid == null) {
-            if (ship.isFlagship() || ship.formationRole() == AbyssalFormationRole.FLAGSHIP) {
-                activeFlagshipUuid = uuid;
-                if (!ship.isFlagship()) ship.setFlagship(true);
-            }
-        } else if (!uuid.equals(activeFlagshipUuid)) {
-            if (ship.formationRole() == AbyssalFormationRole.FLAGSHIP && ship.level() instanceof ServerLevel sl) {
-                Entity currentEnt = sl.getEntity(activeFlagshipUuid);
-                boolean currentIsDesignated = currentEnt instanceof AbstractAbyssalShipEntity cur
-                        && cur.formationRole() == AbyssalFormationRole.FLAGSHIP;
-                if (!currentIsDesignated) {
-                    if (currentEnt instanceof AbstractAbyssalShipEntity oldProxy) {
-                        oldProxy.setFlagship(false);
-                    }
-                    activeFlagshipUuid = uuid;
-                    if (!ship.isFlagship()) ship.setFlagship(true);
-                } else if (ship.isFlagship()) {
-                    ship.setFlagship(false);
-                }
-            } else if (ship.isFlagship()) {
-                ship.setFlagship(false);
+        // A late member may retain its original NBT. A spent succession cannot be restored.
+        if (allowFlagshipHandover && !ship.squadAllowHandover()) {
+            allowFlagshipHandover = false;
+            if (ship.level() instanceof ServerLevel sl) {
+                for (var member : collectLoadedAliveMembers(sl)) member.setSquadAllowHandover(false);
             }
         }
+        if (!allowFlagshipHandover) ship.setSquadAllowHandover(false);
+        if (ship.isFlagship()) designateFlagship(ship);
         if (added) {
             lastRefreshTick = Long.MIN_VALUE;
             cachedSurfaceMembersTick = Long.MIN_VALUE;
@@ -198,9 +139,16 @@ public final class AbyssalFleetSquad {
         }
     }
 
+    void designateFlagship(AbstractAbyssalShipEntity ship) {
+        if (state != AbyssalSquadState.ACTIVE || !memberUuids.contains(ship.getUUID())) return;
+        if (activeFlagshipUuid == null) activeFlagshipUuid = ship.getUUID();
+        ship.setFlagship(activeFlagshipUuid.equals(ship.getUUID()));
+    }
+
     // 区块卸载等非战斗离场：仅从活跃集合摘除，不清空实体 NBT 也不触发斩首破阵。
     public void detachMemberOnUnload(UUID uuid) {
         memberUuids.remove(uuid);
+        lastRefreshTick = Long.MIN_VALUE;
         computedSlots.remove(uuid);
         interceptingEscorts.remove(uuid);
         cachedSurfaceMembersTick = Long.MIN_VALUE;
@@ -211,6 +159,7 @@ public final class AbyssalFleetSquad {
     public void onMemberKilled(ServerLevel sl, AbstractAbyssalShipEntity deadShip) {
         UUID uuid = deadShip.getUUID();
         memberUuids.remove(uuid);
+        lastRefreshTick = Long.MIN_VALUE;
         computedSlots.remove(uuid);
         interceptingEscorts.remove(uuid);
         cachedSurfaceMembersTick = Long.MIN_VALUE;
@@ -219,7 +168,7 @@ public final class AbyssalFleetSquad {
         clampContactsByLostSpotter(uuid, now);
 
         boolean wasFlagship = uuid.equals(activeFlagshipUuid)
-                || (activeFlagshipUuid == null && (deadShip.isFlagship() || deadShip.formationRole() == AbyssalFormationRole.FLAGSHIP));
+                || (activeFlagshipUuid == null && deadShip.isFlagship());
         if (wasFlagship && state == AbyssalSquadState.ACTIVE) {
             triggerFlagshipSunk(sl, deadShip.position());
         }
@@ -233,7 +182,6 @@ public final class AbyssalFleetSquad {
         contacts.clear();
         computedSlots.clear();
         interceptingEscorts.clear();
-        pressureWindowUntilTick = 0L;
 
         // 世界内视听传达（Show, Don't Tell）：低沉破阵声效 + 金光/烟雾消散粒子，绝不弹聊天/ActionBar 字幕。
         sl.playSound(null, sunkPos.x, sunkPos.y, sunkPos.z,
@@ -272,10 +220,9 @@ public final class AbyssalFleetSquad {
 
     private void resolvePostShaken(ServerLevel sl, long gameTime) {
         List<AbstractAbyssalShipEntity> survivors = collectLoadedAliveMembers(sl);
-        if (allowFlagshipHandover && !handoverUsed && !survivors.isEmpty()) {
+        if (allowFlagshipHandover && !survivors.isEmpty()) {
             AbstractAbyssalShipEntity successor = pickHandoverSuccessor(survivors);
             if (successor != null) {
-                handoverUsed = true;
                 allowFlagshipHandover = false;
                 activeFlagshipUuid = successor.getUUID();
                 for (AbstractAbyssalShipEntity s : survivors) {
@@ -345,8 +292,10 @@ public final class AbyssalFleetSquad {
             return;
         }
 
-        // 确保存在有效旗舰（如补给站简单难度缺轻巡旗舰时，自动由首艘非补给护卫代理领航）。
-        AbstractAbyssalShipEntity flagship = resolveActiveFlagship(sl, loaded);
+        // Only a designated commander or a real successor can grant the flagship marker.
+        Entity command = activeFlagshipUuid == null ? null : sl.getEntity(activeFlagshipUuid);
+        AbstractAbyssalShipEntity flagship = command instanceof AbstractAbyssalShipEntity ship
+                && ship.isAlive() && memberUuids.contains(ship.getUUID()) ? ship : null;
         if (flagship != null) {
             anchorPos = flagship.position();
         } else {
@@ -363,41 +312,6 @@ public final class AbyssalFleetSquad {
         updateReferenceHeading(flagship);
         recomputeFormationSlots(loaded);
         applyScreenInterception(sl, loaded);
-    }
-
-    private @Nullable AbstractAbyssalShipEntity resolveActiveFlagship(
-            ServerLevel sl, List<AbstractAbyssalShipEntity> loaded) {
-        if (activeFlagshipUuid != null) {
-            Entity ent = sl.getEntity(activeFlagshipUuid);
-            if (ent instanceof AbstractAbyssalShipEntity ship && ship.isAlive() && !ship.isRemoved()) {
-                return ship;
-            }
-            // 若在册旗舰仍在 memberUuids 中则说明其位于未加载区块，暂以质心替代不误判阵亡。
-            if (memberUuids.contains(activeFlagshipUuid)) {
-                return null;
-            }
-            activeFlagshipUuid = null;
-        }
-        AbstractAbyssalShipEntity elected = null;
-        for (AbstractAbyssalShipEntity ship : loaded) {
-            if (ship.isFlagship() || ship.formationRole() == AbyssalFormationRole.FLAGSHIP) {
-                elected = ship;
-                break;
-            }
-        }
-        if (elected == null) {
-            elected = pickHandoverSuccessor(loaded);
-        }
-        if (elected != null) {
-            activeFlagshipUuid = elected.getUUID();
-            for (AbstractAbyssalShipEntity ship : loaded) {
-                boolean shouldBeFlag = ship == elected;
-                if (ship.isFlagship() != shouldBeFlag) {
-                    ship.setFlagship(shouldBeFlag);
-                }
-            }
-        }
-        return elected;
     }
 
     private void updateReferenceHeading(@Nullable AbstractAbyssalShipEntity flagship) {
@@ -531,12 +445,6 @@ public final class AbyssalFleetSquad {
             }
         }
         contacts.put(targetId, new SharedContact(targetId, target.position(), submerged, spotterUuid, gameTime + CONTACT_TTL_TICKS));
-    }
-
-    public void reportPressureWave(long gameTime) {
-        if (state != AbyssalSquadState.ACTIVE) return;
-        lastPressureWaveTick = gameTime;
-        pressureWindowUntilTick = Math.max(pressureWindowUntilTick, gameTime + PRESSURE_WINDOW_TICKS);
     }
 
     public void clampContactsByLostSpotter(UUID spotterUuid, long gameTime) {
@@ -675,9 +583,5 @@ public final class AbyssalFleetSquad {
 
     public boolean hasNoTrackedMembers() {
         return memberUuids.isEmpty();
-    }
-
-    public boolean isEmptyLoaded(ServerLevel sl) {
-        return collectLoadedAliveMembers(sl).isEmpty() && memberUuids.isEmpty();
     }
 }

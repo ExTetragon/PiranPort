@@ -8,7 +8,6 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
@@ -48,19 +47,9 @@ public final class SavedDataCodecs {
     }
 
     public static <T> void writeList(CompoundTag tag, String key, Codec<T> codec, Collection<T> items) {
-        writeList(tag, key, codec, items, NbtOps.INSTANCE);
-    }
-
-    public static <T> void writeList(CompoundTag tag, String key, Codec<T> codec, Collection<T> items,
-                                     HolderLookup.Provider registries) {
-        writeList(tag, key, codec, items, registries.createSerializationContext(NbtOps.INSTANCE));
-    }
-
-    private static <T> void writeList(CompoundTag tag, String key, Codec<T> codec, Collection<T> items,
-                                      DynamicOps<Tag> ops) {
         ListTag list = new ListTag();
         for (T item : items) {
-            DataResult<Tag> encoded = codec.encodeStart(ops, item);
+            DataResult<Tag> encoded = codec.encodeStart(NbtOps.INSTANCE, item);
             encoded.result().ifPresent(list::add);
             encoded.error().ifPresent(err -> ModLog.warn(
                     ModLog.Event.DATA_CATALOG, "savedData", key, "encodeErr", err.message()));
@@ -69,19 +58,10 @@ public final class SavedDataCodecs {
     }
 
     public static <T> List<T> readList(CompoundTag tag, String key, Codec<T> codec) {
-        return readList(tag, key, codec, NbtOps.INSTANCE);
-    }
-
-    public static <T> List<T> readList(CompoundTag tag, String key, Codec<T> codec,
-                                       HolderLookup.Provider registries) {
-        return readList(tag, key, codec, registries.createSerializationContext(NbtOps.INSTANCE));
-    }
-
-    private static <T> List<T> readList(CompoundTag tag, String key, Codec<T> codec, DynamicOps<Tag> ops) {
         ListTag list = tag.getList(key, Tag.TAG_COMPOUND);
         List<T> result = new ArrayList<>(list.size());
         for (int i = 0; i < list.size(); i++) {
-            DataResult<T> parsed = codec.parse(ops, list.getCompound(i));
+            DataResult<T> parsed = codec.parse(NbtOps.INSTANCE, list.getCompound(i));
             parsed.result().ifPresent(result::add);
             int idx = i;
             parsed.error().ifPresent(err -> ModLog.warn(

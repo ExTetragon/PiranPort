@@ -291,16 +291,7 @@ public final class PortRefineryBlockEntity extends BlockEntity implements Harbor
     @Override
     public void onLoad() {
         super.onLoad();
-        if (level instanceof ServerLevel sl && sl.dimension() == Level.OVERWORLD) {
-            HarborRegistrySavedData reg = HarborRegistrySavedData.get(sl);
-            if (boundHarborId == null || !reg.hasHarbor(boundHarborId)) {
-                UUID adopted = reg.resolveHarborForUnowned(worldPosition);
-                if (!java.util.Objects.equals(boundHarborId, adopted)) {
-                    boundHarborId = adopted;
-                    setChanged();
-                }
-            }
-        }
+        HarborRegistrySavedData.adoptOnLoad(this);
     }
 
     public void dropAllContents(Level lvl, BlockPos dropPos) {
@@ -543,15 +534,6 @@ public final class PortRefineryBlockEntity extends BlockEntity implements Harbor
             target.add(new ItemStack(item, take));
             left -= take;
         }
-    }
-
-    private boolean isCoveredByExplicitSingleInputRecipe(ItemStack stack) {
-        for (PortRefineryRecipeDefinition r : PortRefineryCatalog.all()) {
-            if (r.inputs().size() == 1 && matchesIngredient(stack, r.inputs().getFirst())) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private static @Nullable PortRefineryRecipeDefinition resolveDynamicForeignRawOre(ItemStack stack) {

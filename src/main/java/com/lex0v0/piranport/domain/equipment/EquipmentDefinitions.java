@@ -187,7 +187,6 @@ public final class EquipmentDefinitions {
     public static final List<EquipmentDefinition> ALL = CATALOG.dynamicList();
 
     public static List<EquipmentDefinition> all() { return CATALOG.all(); }
-    public static List<EquipmentDefinition> builtins() { return CATALOG.builtins(); }
     public static long revision() { return CATALOG.revision(); }
     public static Optional<EquipmentDefinition> find(@Nullable ResourceLocation id) { return CATALOG.find(id); }
     public static void replaceAll(@Nullable Collection<EquipmentDefinition> entries) { CATALOG.replaceAll(entries); }

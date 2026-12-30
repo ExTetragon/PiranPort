@@ -103,10 +103,6 @@ public final class AdmiraltyTerminalItem extends Item {
         return false;
     }
 
-    public static boolean hasBindingTo(Player player, BlockPos admiraltyPos) {
-        return hasBindingTo(player, admiraltyPos, false);
-    }
-
     @Override
     public InteractionResult useOn(UseOnContext context) {
         Player player = context.getPlayer();

@@ -14,8 +14,4 @@ public enum CampaignObjectiveMode {
         }
         return valueOf(value.trim().toUpperCase(Locale.ROOT));
     }
-
-    public String titleKey() {
-        return "campaign.piranport.mode." + name().toLowerCase(Locale.ROOT);
-    }
 }

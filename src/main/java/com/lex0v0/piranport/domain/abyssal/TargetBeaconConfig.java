@@ -10,19 +10,9 @@ public final class TargetBeaconConfig {
     public static final double AERIAL_ALTITUDE = 16.0;
 
     public enum Domain {
-        SURFACE("surface"),
-        SUBMERGED("submerged"),
-        AERIAL("aerial");
-
-        private final String keySuffix;
-
-        Domain(String keySuffix) {
-            this.keySuffix = keySuffix;
-        }
-
-        public String translationKey() {
-            return "gui.piranport.target_beacon.domain." + keySuffix;
-        }
+        SURFACE,
+        SUBMERGED,
+        AERIAL;
 
         public static Domain fromOrdinal(int ordinal) {
             Domain[] values = values();
@@ -31,22 +21,16 @@ public final class TargetBeaconConfig {
     }
 
     public enum ArmorTier {
-        NONE("none", 0.0, 0.0),
-        LIGHT("light", 10.0, 2.0),
-        HEAVY("heavy", 20.0, 4.0);
+        NONE(0.0, 0.0),
+        LIGHT(10.0, 2.0),
+        HEAVY(20.0, 4.0);
 
-        private final String keySuffix;
         private final double armor;
         private final double toughness;
 
-        ArmorTier(String keySuffix, double armor, double toughness) {
-            this.keySuffix = keySuffix;
+        ArmorTier(double armor, double toughness) {
             this.armor = armor;
             this.toughness = toughness;
-        }
-
-        public String translationKey() {
-            return "gui.piranport.target_beacon.armor." + keySuffix;
         }
 
         public double armor() { return armor; }

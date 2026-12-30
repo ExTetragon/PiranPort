@@ -9,7 +9,6 @@ import com.lex0v0.piranport.network.codec.RecordStreamCodec;
 import com.lex0v0.piranport.network.payload.AmmunitionFactorySyncPayload;
 import com.lex0v0.piranport.registry.ModMenus;
 import java.util.Locale;
-import java.util.Objects;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -96,11 +95,6 @@ public final class AmmunitionFactoryMenu extends AbstractContainerMenu implement
         browse.quantity = r == null ? 0 : AmmunitionMaterials.normalize(browse.quantity, r.count(), factory.maximum(r));
     }
 
-    private int computeViewHash(ServerPlayer server) {
-        return Objects.hash(cargoBridge.cargoViewActive(), cargoBridge.rowOffset(),
-                cargoBridge.cargoCapacity(), PlayerRiggingRules.coreGeneration(server));
-    }
-
     public void handleAction(int action, CompoundTag data) {
         if (viewer.level().isClientSide || !stillValid(viewer)) return;
         if (action == ACTION_SET_CARGO_VIEW) {
@@ -173,7 +167,7 @@ public final class AmmunitionFactoryMenu extends AbstractContainerMenu implement
         if (reconciled) {
             resetQuickCraft();
         }
-        int viewHash = computeViewHash(p);
+        int viewHash = cargoBridge.viewHash(p);
         boolean forceView = reconciled || viewHash != lastSyncedViewHash;
         if (forceView || sentRevision == Long.MIN_VALUE || (factory.revision() != sentRevision && viewer.tickCount % 5 == 0)) {
             CompoundTag stateTag = factory.saveWithoutMetadata(viewer.registryAccess());

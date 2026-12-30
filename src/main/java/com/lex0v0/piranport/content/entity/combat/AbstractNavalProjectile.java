@@ -47,8 +47,6 @@ public abstract class AbstractNavalProjectile extends Projectile implements Abys
     @Override public float friendlyFireDamageMultiplier() { return friendlyFireDamageMultiplier; }
     public boolean isHostile() { return entityData.get(DATA_HOSTILE); }
     public void setHostile(boolean hostile) { entityData.set(DATA_HOSTILE, hostile); }
-    public void setWeaponsFree(boolean weaponsFree) { this.weaponsFree = weaponsFree; }
-    public boolean isWeaponsFree() { return weaponsFree; }
     public void setAllowTerrainDestruction(boolean allow) { this.allowTerrainDestruction = allow; }
     public boolean allowsTerrainDestruction() { return allowTerrainDestruction; }
 
@@ -80,7 +78,7 @@ public abstract class AbstractNavalProjectile extends Projectile implements Abys
         boolean hostile = isHostile();
         return super.canHitEntity(target)
                 && !NavalCombatDamage.isFriendlyOrImmune(this, target, getOwner(), hostile, true)
-                && !NavalFactionPolicy.isExemptFromProjectileOrProximity(target, getOwner(), hostile, weaponsFree);
+                && !NavalFactionPolicy.isExemptFromWeaponHit(target, getOwner(), hostile, weaponsFree);
     }
 
     protected static Vec3 normalizeOrDefault(Vec3 dir, Vec3 fallback) {
@@ -100,10 +98,6 @@ public abstract class AbstractNavalProjectile extends Projectile implements Abys
         sl.sendParticles(ParticleTypes.CRIT, impact.x, impact.y + 0.1, impact.z, 6, 0.15, 0.15, 0.15, 0.08);
         sl.playSound(null, impact.x, impact.y, impact.z, ModSounds.LAND_DUD_CLANK.get(),
                 hostile ? SoundSource.HOSTILE : SoundSource.PLAYERS, 0.65F, 1.0F);
-    }
-
-    protected static void emitWaterEntrySplash(ServerLevel sl, Vec3 pos, float volume, float pitch) {
-        emitWaterEntrySplash(sl, pos, false, volume, pitch);
     }
 
     protected static void emitWaterEntrySplash(ServerLevel sl, Vec3 pos, boolean hostile, float volume, float pitch) {

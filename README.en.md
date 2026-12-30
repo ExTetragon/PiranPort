@@ -6,18 +6,31 @@
 
 **PiranPort** — a comprehensive **Warship Girls R**-themed mod for **Minecraft 1.21.1 (NeoForge)**: play as a shipgirl, gather resources, cook official dishes, build riggings and naval armaments, automate home-port expeditions and wireless refining, and battle Abyssal fleets across the Overworld, Sea Campaigns, and the Abyssal Will dimension. Content is organized into Combat, Logistics, and Exploration.
 
-> **In development · Version `0.7.0` (RC)**　All 24 built-in shipgirls, five harbor NPCs, nine hull-type national riggings and armaments share a unified voxel design, paired with a customizable Combat HUD, per-perspective 3-state rigging display wheel toggles, wireless harbor logistics and Abyssal Will endgame campaigns.
+> **In development · Version `0.7.1` (RC2)**　All 24 built-in shipgirls, five harbor NPCs, and the riggings and armaments for nine hull types share a unified voxel design, paired with a customizable Combat HUD, three rigging visibility settings per perspective, wireless harbor logistics and Abyssal Will endgame campaigns.
+
+### 0.7.1 RC2 Abyssal attacks, ruin patrols and shell penetration
+
+- **Staggered attacks**　Abyssal ships aiming at the same target space out attacks based on expected impact times and damage across weapon types. Several ships can still attack in the same wave. Decisive Battle bosses keep their own timing.
+- **Clearing ruins**　By default, patrols can appear at Overworld Supply Stations, Outposts and Abyssal Bases five minutes after you clear the garrison and fixed turrets. On Hard, bases send one ship at a time, at least 60 seconds apart, with up to four active patrol ships.
+- **Terrain damage**　When enabled, AP shells lose power as they pass through blocks. Shell damage and block blast resistance determine how far they penetrate. HE shells and bombs scale with damage. Torpedoes and depth charges only break blocks on underwater contact.
+- **End Crystals**　Manually lock the main gun onto a visible crystal or aim directly at it. Secondary guns and carrier aircraft ignore crystals when picking targets.
+- **Building materials and loot**　The stonecutter recipe for Abyssal Hull Plates has been replaced. Combine four Abyssal Steel Decks and one Steel Ingot in any arrangement to craft four plates. Portal ruin chests can contain 0–3 obsidian.
+- **Visual and gameplay fixes**　Fixed first-person arm textures after transformation, frozen animations on dropped rigging cores and stale equipment icons after data reloads. Aligned reload and repair rules and corrected engineering discounts, expedition permissions and campaign cooldown cleanup.
+
+**Server upgrade**　In the `[abyssal]` section of `piranport-common.toml`, `structureRespawnMode` replaces `enableStructureAbyssalRespawn`. Choose `LIMITED` for capped patrols (default) or `VANILLA` for the previous natural respawns. If you previously turned respawns off, set `structureRespawnMode = "DISABLED"` to keep only the initial garrison.
+
+In `[combat]`, `shellTerrainDestruction` and `antiShipMissileTerrainDestruction` control terrain damage from conventional weapons and anti-ship missiles separately. Both default to off.
 
 ### 0.7.0 RC Character polish, UX upgrades, and vanilla resource balance
 
-- **Character face, sidelock, eye, and hair-pitch polish**　Rebuilt all 24 built-in shipgirls and Yubari with wide flat fronts, subtle 9° cheek bevels, and gentle chins to eliminate trapezoidal or blocky protrusions; refined sidelocks across 19 characters and closed-eye corner lines, repainted square-eye textures for Ella, Yubari, Missouri, Renown, and Hood; split low-hanging back hair and added runtime pitch-up counter-rotation and shoulder-turn clearance to eliminate hair clipping when looking up.
-- **Combat Mode rename & 3-state wheel rigging display**　Renamed "Fire Control" mode across player-facing text to **Combat Mode**; added a per-perspective 3-state rigging visibility toggle (`Off` / `Combat Only` / `Always`) to the first- and third-person Tactical Wheel, independently synced with the client config options, while fixing an issue where hiding your own rigging also hid the 3D shipgirl body.
-- **Config & tooltip cleanup**　Removed the redundant intermediate config hub by embedding the HUD Layout Editor directly inside the Client Config screen; clarified locked rigging slot and transformed fuel-drain tooltips, and updated the mod description.
-- **Vanilla resource boost & Abyssal pre-filled fuel barrels**　Significantly increased vanilla material yields across Abyssal ship drops, ruin chests, Sea Campaigns, Decisive Fortresses (adding `0–2` Netherite Ingots alongside Ancient Debris on the main boss chest), all 12 expeditions, salvage crates, and Ella's shop; replaced fuel bucket rewards in the Abyssal Will dimension with pre-filled Fuel Barrels holding `1/4–1/2` capacity rounded to whole buckets to save inventory slots.
+- **Character visuals & hair-pitch polish**　Refined faces, sidelocks, eye textures, and pitch-up back-hair clearance across all 24 shipgirls and harbor NPCs.
+- **Combat Mode & 3-state rigging toggles**　Renamed "Fire Control" to Combat Mode and added config-synced 3-state rigging visibility toggles to both first- and third-person Tactical Wheels.
+- **Config & tooltip cleanup**　Embedded the HUD Layout Editor directly in Client Config and clarified locked-slot, transformed fuel-drain, and mod description text.
+- **Vanilla resources & Abyssal fuel barrels**　Increased vanilla resource yields across combat, ruins, campaigns, decisive battles, and expeditions, and replaced Abyssal Will fuel buckets with pre-filled Fuel Barrels.
 
 ---
 
-## Implemented Systems (as of `0.7.0`)
+## Implemented Systems (as of `0.7.1`)
 
 ### Combat
 - **Riggings, Transformation & Surface Movement**: Includes 24 built-in shipgirl rigging cores (21 craftable in the Shipyard plus 3 merit-exclusive legendary ships), shipgirl transformation, proficiency growth, and per-core cargo storage; paired with a customizable Combat HUD, Tactical Wheel, sea-surface jumping, direct 1-block step-up from water, surface fire persistence, and fire extinguishing via Quick Repair.
@@ -47,8 +60,8 @@
 | `0.3` | Abyssal Waters biome, Overworld sea ruins and Abyssal Bases, Radar Sea Chart, expanded Abyssal ship classes and fleet formations, plus the Admiralty, Harbor Shop, Engineering Bureau, Harbor Canteen, Harbor Academy, and Admiralty Terminal. | Completed |
 | `0.4` | Abyssal Will dimension, portals and homing buoys, Sea Campaigns, Decisive Fortresses and boss Pachina, Abyssal building blocks and initial character models, plus Admiralty upgrades, Public Canteen, wireless logistics, crude/port refineries, and expeditions. | Completed |
 | `0.5` | Expanded to 24 shipgirls, 72 weapons and equipment items, and effects for all 48 dishes; added bosses Shinano and Erika, multi-mode Sea Campaigns, upgraded carrier aircraft, custom battle sound effects, JEI support, and the *Harbor Guide*. | Completed |
-| `0.6` | Added 3D models for all 24 shipgirls and harbor NPCs, villager-style harbor NPC wandering AI, universal friendly and Abyssal 3D riggings and weapons, carrier takeoff and landing animations, plus final equipment icons, core portraits, and harbor/industrial block models; upgraded harbor GUIs, the Combat HUD, and the drag-and-drop HUD layout editor; added sea-surface jumping and step-up, surface fire persistence, auto Quick Repair, owner-online Admiralty chunk loading, and boundary preview. | Completed |
-| `0.7` | Refined wide flat faces, sidelocks, square-eye textures, and pitch-up back-hair collision across shipgirls and harbor NPCs; renamed to Combat Mode and added per-perspective 3-state rigging display toggles to the Tactical Wheel; flattened the client config screen and clarified tooltips; boosted vanilla resource yields across combat, ruins, campaigns, decisive battles, and expeditions, and replaced Abyssal Will fuel bucket rewards with pre-filled Fuel Barrels. | Current (`0.7.0` RC) |
+| `0.6` | Added 3D models and wandering AI for all shipgirls and harbor NPCs, universal 3D riggings and weapons, final icons and facility models, upgraded harbor GUIs and Combat HUD, plus sea jumping, auto Quick Repair, and Admiralty chunk loading. | Completed |
+| `0.7` | Refined character models, added three rigging visibility settings per perspective and increased vanilla resource yields. Added staggered Abyssal attacks, limited patrols at cleared ruins, AP block penetration and manual main-gun locks on End Crystals. | Current (`0.7.1` RC2) |
 | `1.1` | Remaining Abyssal Will sea biomes, lore ruins and clues, the final world boss, and Sanctuary PiranPort. | Planned |
 | `1.2` | Overworld wild ports, Touhou Little Maid (TLM) compatibility, more themed Decisive Fortresses and legendary gear, and a story archive book. | Planned |
 
@@ -62,7 +75,7 @@
 | Mod ID | `piranport` |
 | Package / Maven Group | `com.lex0v0.piranport` |
 | Organization | lex0v0 |
-| Current artifact | `piranport-0.7.0.jar` |
+| Current artifact | `piranport-0.7.1.jar` |
 | Dependencies | Minecraft `1.21.1` / NeoForge `>=21.1.148` (dev baseline `21.1.259`) / GeckoLib 4 `[4.9.0,5.0)` (external standalone dependency, not jar-in-jar) |
 
 ---

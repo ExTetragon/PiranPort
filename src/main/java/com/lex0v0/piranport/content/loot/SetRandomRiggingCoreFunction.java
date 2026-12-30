@@ -11,7 +11,6 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.storage.loot.LootContext;
@@ -76,13 +75,5 @@ public final class SetRandomRiggingCoreFunction extends LootItemConditionalFunct
             return true;
         }
         return NavalTier.tryParse(tier).map(expected -> ship.tier() == expected).orElse(true);
-    }
-
-    public static LootItemConditionalFunction.Builder<?> forTier(String tier) {
-        return simpleBuilder(conditions -> new SetRandomRiggingCoreFunction(conditions, tier, List.of()));
-    }
-
-    public static LootItemConditionalFunction.Builder<?> forShips(List<ResourceLocation> ids) {
-        return simpleBuilder(conditions -> new SetRandomRiggingCoreFunction(conditions, "", ids));
     }
 }

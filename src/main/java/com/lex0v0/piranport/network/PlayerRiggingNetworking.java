@@ -1,8 +1,13 @@
 package com.lex0v0.piranport.network;
 
 import com.lex0v0.piranport.PiranPort;
+import com.lex0v0.piranport.domain.combat.AircraftTacticalMode;
+import com.lex0v0.piranport.domain.combat.FireMode;
+import com.lex0v0.piranport.domain.combat.ShellType;
+import com.lex0v0.piranport.domain.combat.TorpedoType;
 import com.lex0v0.piranport.rigging.CoreTacticRuntime;
 import com.lex0v0.piranport.rigging.PlayerRiggingCombatController;
+import com.lex0v0.piranport.rigging.PlayerRiggingData;
 import com.lex0v0.piranport.rigging.PlayerRiggingRules;
 import com.lex0v0.piranport.rigging.RiggingTransformRules;
 import com.lex0v0.piranport.rigging.SensorContactTracker;
@@ -113,62 +118,58 @@ public final class PlayerRiggingNetworking {
             return false;
         }
         if (act >= RiggingCombatActionPayload.ACTION_SELECT_SLOT_BASE
-                && act < RiggingCombatActionPayload.ACTION_SELECT_SLOT_BASE + 6) {
+                && act < RiggingCombatActionPayload.ACTION_SELECT_SLOT_BASE + PlayerRiggingData.WEAPON_WARMUP_SLOTS) {
             PlayerRiggingCombatController.selectSlot(serverPlayer, act - RiggingCombatActionPayload.ACTION_SELECT_SLOT_BASE);
             return true;
         }
         int expectedSlot = payload.expectedSlot();
-        if (act >= RiggingCombatActionPayload.ACTION_SET_SHELL_BASE
-                && act < RiggingCombatActionPayload.ACTION_SET_SHELL_BASE + 8) {
-            PlayerRiggingCombatController.setShellType(serverPlayer, expectedSlot,
-                    com.lex0v0.piranport.domain.combat.ShellType.fromOrdinal(act - RiggingCombatActionPayload.ACTION_SET_SHELL_BASE));
+        boolean wheel = act >= RiggingCombatActionPayload.ACTION_SET_SHELL_BASE
+                && act < RiggingCombatActionPayload.ACTION_SET_FIGHTER_MODE_BASE + 8;
+        boolean fire = CombatPacketRateLimiter.isFireAction(act);
+        boolean requiresSlot = wheel || fire
+                || act == RiggingCombatActionPayload.ACTION_CYCLE_SHELL
+                || act == RiggingCombatActionPayload.ACTION_TOGGLE_FIRE_MODE
+                || act == RiggingCombatActionPayload.ACTION_RECALL_AIRCRAFT;
+        if (requiresSlot && (expectedSlot < 0 || expectedSlot >= PlayerRiggingData.WEAPON_WARMUP_SLOTS)) {
+            syncInvalidSlotCoalesced(serverPlayer, serverTick);
             return true;
         }
-        if (act >= RiggingCombatActionPayload.ACTION_SET_TORPEDO_BASE
-                && act < RiggingCombatActionPayload.ACTION_SET_TORPEDO_BASE + 8) {
-            PlayerRiggingCombatController.setTorpedoType(serverPlayer, expectedSlot,
-                    com.lex0v0.piranport.domain.combat.TorpedoType.fromOrdinal(act - RiggingCombatActionPayload.ACTION_SET_TORPEDO_BASE));
+        if (wheel) {
+            // 每组预留 8 个编号，只接受已定义的选项。未知编号不能回落到默认战术。
+            int index = (act - RiggingCombatActionPayload.ACTION_SET_SHELL_BASE) % 8;
+            switch (act - index) {
+                case RiggingCombatActionPayload.ACTION_SET_SHELL_BASE -> {
+                    var options = ShellType.values();
+                    if (index < options.length) PlayerRiggingCombatController.setShellType(serverPlayer, expectedSlot, options[index]);
+                }
+                case RiggingCombatActionPayload.ACTION_SET_TORPEDO_BASE -> {
+                    var options = TorpedoType.values();
+                    if (index < options.length) PlayerRiggingCombatController.setTorpedoType(serverPlayer, expectedSlot, options[index]);
+                }
+                case RiggingCombatActionPayload.ACTION_SET_FIRE_MODE_BASE -> {
+                    var options = FireMode.values();
+                    if (index < options.length) PlayerRiggingCombatController.setFireMode(serverPlayer, expectedSlot, options[index]);
+                }
+                case RiggingCombatActionPayload.ACTION_SET_FIGHTER_MODE_BASE -> {
+                    var options = AircraftTacticalMode.values();
+                    if (index < options.length) PlayerRiggingCombatController.setFighterTacticalMode(serverPlayer, expectedSlot, options[index]);
+                }
+            }
             return true;
         }
-        if (act >= RiggingCombatActionPayload.ACTION_SET_FIRE_MODE_BASE
-                && act < RiggingCombatActionPayload.ACTION_SET_FIRE_MODE_BASE + 8) {
-            PlayerRiggingCombatController.setFireMode(serverPlayer, expectedSlot,
-                    com.lex0v0.piranport.domain.combat.FireMode.fromOrdinal(act - RiggingCombatActionPayload.ACTION_SET_FIRE_MODE_BASE));
-            return true;
-        }
-        if (act >= RiggingCombatActionPayload.ACTION_SET_FIGHTER_MODE_BASE
-                && act < RiggingCombatActionPayload.ACTION_SET_FIGHTER_MODE_BASE + 8) {
-            PlayerRiggingCombatController.setFighterTacticalMode(serverPlayer, expectedSlot,
-                    com.lex0v0.piranport.domain.combat.AircraftTacticalMode.fromOrdinal(act - RiggingCombatActionPayload.ACTION_SET_FIGHTER_MODE_BASE));
+        if (fire) {
+            boolean freeAim = act == RiggingCombatActionPayload.ACTION_FIRE_FREE
+                    || act == RiggingCombatActionPayload.ACTION_FIRE_FREE_HOLD;
+            PlayerRiggingCombatController.requestFire(serverPlayer, CombatPacketRateLimiter.isHoldFireAction(act), freeAim, expectedSlot);
             return true;
         }
         switch (act) {
-            case RiggingCombatActionPayload.ACTION_FIRE -> {
-                if (expectedSlot < 0) { syncInvalidSlotCoalesced(serverPlayer, serverTick); return true; }
-                PlayerRiggingCombatController.requestFire(serverPlayer, false, false, expectedSlot);
-            }
-            case RiggingCombatActionPayload.ACTION_FIRE_HOLD -> {
-                if (expectedSlot < 0) { syncInvalidSlotCoalesced(serverPlayer, serverTick); return true; }
-                PlayerRiggingCombatController.requestFire(serverPlayer, true, false, expectedSlot);
-            }
-            case RiggingCombatActionPayload.ACTION_FIRE_FREE -> {
-                if (expectedSlot < 0) { syncInvalidSlotCoalesced(serverPlayer, serverTick); return true; }
-                PlayerRiggingCombatController.requestFire(serverPlayer, false, true, expectedSlot);
-            }
-            case RiggingCombatActionPayload.ACTION_FIRE_FREE_HOLD -> {
-                if (expectedSlot < 0) { syncInvalidSlotCoalesced(serverPlayer, serverTick); return true; }
-                PlayerRiggingCombatController.requestFire(serverPlayer, true, true, expectedSlot);
-            }
             case RiggingCombatActionPayload.ACTION_STEP_SLOT_NEXT -> PlayerRiggingCombatController.stepSelectedSlot(serverPlayer, 1);
             case RiggingCombatActionPayload.ACTION_STEP_SLOT_PREV -> PlayerRiggingCombatController.stepSelectedSlot(serverPlayer, -1);
-            case RiggingCombatActionPayload.ACTION_CYCLE_SHELL -> {
-                if (expectedSlot < 0) { syncInvalidSlotCoalesced(serverPlayer, serverTick); return true; }
-                PlayerRiggingCombatController.cycleShellType(serverPlayer, expectedSlot);
-            }
-            case RiggingCombatActionPayload.ACTION_TOGGLE_FIRE_MODE -> {
-                if (expectedSlot < 0) { syncInvalidSlotCoalesced(serverPlayer, serverTick); return true; }
-                PlayerRiggingCombatController.toggleFireMode(serverPlayer, expectedSlot);
-            }
+            case RiggingCombatActionPayload.ACTION_CYCLE_SHELL ->
+                    PlayerRiggingCombatController.cycleShellType(serverPlayer, expectedSlot);
+            case RiggingCombatActionPayload.ACTION_TOGGLE_FIRE_MODE ->
+                    PlayerRiggingCombatController.toggleFireMode(serverPlayer, expectedSlot);
             case RiggingCombatActionPayload.ACTION_TOGGLE_LOCK -> PlayerRiggingCombatController.toggleLock(serverPlayer);
             case RiggingCombatActionPayload.ACTION_TOGGLE_SENTRY -> PlayerRiggingCombatController.toggleSentryAutoDefense(serverPlayer);
             case RiggingCombatActionPayload.ACTION_TOGGLE_FC_SECONDARY -> PlayerRiggingCombatController.toggleFireControlSecondary(serverPlayer);

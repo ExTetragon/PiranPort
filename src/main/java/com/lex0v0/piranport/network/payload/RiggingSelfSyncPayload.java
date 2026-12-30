@@ -131,16 +131,8 @@ public record RiggingSelfSyncPayload(PlayerRiggingSummary.SelfSummary summary) i
                     mawsThreat = new PlayerRiggingData.MawsThreatSnapshot(mId, mx, my, mz, mDist);
                 }
             }
-            int learnedCount = Math.clamp(buf.readVarInt(), 0, 256);
-            List<ResourceLocation> learnedTactics = new ArrayList<>(learnedCount);
-            for (int i = 0; i < learnedCount; i++) {
-                learnedTactics.add(buf.readResourceLocation());
-            }
-            int equippedCount = Math.clamp(buf.readVarInt(), 0, 64);
-            List<ResourceLocation> equippedTactics = new ArrayList<>(equippedCount);
-            for (int i = 0; i < equippedCount; i++) {
-                equippedTactics.add(buf.readResourceLocation());
-            }
+            var learnedTactics = RiggingTacticsData.LEARNED_IDS.decode(buf);
+            var equippedTactics = RiggingTacticsData.EQUIPPED_IDS.decode(buf);
             Optional<RiggingTacticsData.ActiveTraining> activeTraining = buf.readBoolean()
                     ? Optional.of(RiggingTacticsData.ActiveTraining.STREAM_CODEC.decode(buf))
                     : Optional.empty();
@@ -260,14 +252,8 @@ public record RiggingSelfSyncPayload(PlayerRiggingSummary.SelfSummary summary) i
                 buf.writeDouble(maws.z());
                 buf.writeVarInt(Math.max(0, maws.distanceMeters()));
             }
-            buf.writeVarInt(s.learnedTactics().size());
-            for (ResourceLocation id : s.learnedTactics()) {
-                buf.writeResourceLocation(id);
-            }
-            buf.writeVarInt(s.equippedTactics().size());
-            for (ResourceLocation id : s.equippedTactics()) {
-                buf.writeResourceLocation(id);
-            }
+            RiggingTacticsData.LEARNED_IDS.encode(buf, s.learnedTactics());
+            RiggingTacticsData.EQUIPPED_IDS.encode(buf, s.equippedTactics());
             buf.writeBoolean(s.activeTraining().isPresent());
             s.activeTraining().ifPresent(tr -> RiggingTacticsData.ActiveTraining.STREAM_CODEC.encode(buf, tr));
             byte tacticFlags = (byte) ((s.landNavigationEnabled() ? 0x01 : 0)

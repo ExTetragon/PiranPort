@@ -136,7 +136,7 @@ public final class PlayerRiggingAircraftController {
 
         var fitReport = data.effectiveSnapshot(now).fitReport();
         boolean unfit = fitReport.isWeaponUnfit(slot);
-        float dispMult = fitReport.weaponDispersionMultiplier(slot);
+        float dispMult = RiggingReloadService.unfitDispersion(core, fitReport, slot);
         ServerLevel level = player.serverLevel();
         var takeoffPose = MuzzleResolver.resolveAircraftTakeoff(
                 player, RiggingCoreRules.definition(core).orElse(null), slot, 1.0F);
@@ -218,9 +218,7 @@ public final class PlayerRiggingAircraftController {
                 recalledAny |= triggerSlotRtb(player, data, level, slot);
             }
         } else {
-            int slot = expectedSlot >= 0 && expectedSlot < PlayerRiggingData.WEAPON_WARMUP_SLOTS
-                    ? expectedSlot : data.selectedWeaponSlot();
-            recalledAny = triggerSlotRtb(player, data, level, slot);
+            recalledAny = triggerSlotRtb(player, data, level, expectedSlot);
         }
         if (recalledAny) {
             player.setData(ModAttachments.PLAYER_RIGGING, data);
@@ -348,22 +346,14 @@ public final class PlayerRiggingAircraftController {
                             weaponInv.setStackInSlot(slot, planeStack);
                         }
                     }
-                    // 返航整备冷却（100t；不适配软惩罚 135t，轻装上阵减半 118t；航空压制护航/中继 -30%）。
+                    // 按机型与适配先取整，再叠加工程、航空压制和口粮。
                     if (data.transformed()) {
                         var fit = data.effectiveSnapshot(now).fitReport();
                         var airSpecOpt = AircraftCombatCatalog.find(rec.equipmentId());
                         int baseTurnaround = airSpecOpt
                                 .map(AircraftCombatSpec::turnAroundCooldownTicks)
                                 .orElse(AircraftCombatSpec.DEFAULT_TURNAROUND_TICKS);
-                        boolean lightEquip = RiggingCoreRules.hasActiveTactic(
-                                core, com.lex0v0.piranport.domain.rigging.CoreTacticMath.LIGHT_EQUIPMENT);
-                        int cd = fit.isWeaponUnfit(slot)
-                                ? (int) Math.round(baseTurnaround * (lightEquip
-                                        ? Math.clamp(CoreTacticRuntime.tacticEffect(
-                                                com.lex0v0.piranport.domain.rigging.CoreTacticMath.LIGHT_EQUIPMENT,
-                                                "unfit_reload_mult", com.lex0v0.piranport.domain.rigging.CoreTacticMath.LIGHT_EQUIPMENT_UNFIT_RELOAD_MULT), 1.0, 2.5)
-                                        : com.lex0v0.piranport.domain.rigging.RiggingFitEvaluator.UNFIT_RELOAD_MULTIPLIER))
-                                : baseTurnaround;
+                        int cd = (int) Math.round(baseTurnaround * RiggingReloadService.unfitReload(core, fit, slot));
                         double readyBonus = com.lex0v0.piranport.rigging.npc.EngineeringAttributeApplier
                                 .bonusesFor(player).effectValue("aircraft_ready_cooldown");
                         double tacticMult = 1.0;

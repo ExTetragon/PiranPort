@@ -1,5 +1,7 @@
 package com.lex0v0.piranport.content.entity.abyssal;
 
+import com.lex0v0.piranport.domain.abyssal.AbyssalPatrolState.Mode;
+import com.lex0v0.piranport.content.worldgen.structure.AbyssalPatrolData;
 import com.lex0v0.piranport.Config;
 import com.lex0v0.piranport.content.entity.combat.NavalCombatDamage;
 import com.lex0v0.piranport.content.blockentity.CampaignCommandBuoyBlockEntity;
@@ -110,6 +112,8 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
     private float runtimeFriendlyFireMultiplier = AbyssalFriendlyFireSpec.INHERIT_MULTIPLIER;
     private final NavalWaterNavigationSupport.AvoidanceState navAvoidanceState = new NavalWaterNavigationSupport.AvoidanceState();
     private int taggedTargetScanCooldown;
+    final AbyssalFireControl fireControl = new AbyssalFireControl(this instanceof AbyssalDecisiveBossEntity);
+    private boolean pendingPatrol;
     private @Nullable UUID squadId;
     private transient @Nullable AbyssalFleetSquad registeredSquad;
     private AbyssalFormationRole formationRole = AbyssalFormationRole.MAIN_LINE;
@@ -136,10 +140,6 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
         super.defineSynchedData(builder);
         builder.define(DATA_SPEC_ID, "");
         builder.define(DATA_FLAGSHIP, false);
-    }
-
-    public ResourceLocation defaultSpecId() {
-        return defaultSpecId;
     }
 
     public AbyssalHullClass expectedHullClass() {
@@ -290,14 +290,9 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
             this.squadFriendlyFireMode = AbyssalFriendlyFireMode.INHERIT;
             this.squadFriendlyFireMultiplier = AbyssalFriendlyFireSpec.INHERIT_MULTIPLIER;
         }
-        if (this.formationRole == AbyssalFormationRole.FLAGSHIP) {
-            setFlagship(true);
-        }
+        setFlagship(this.formationRole == AbyssalFormationRole.FLAGSHIP);
         if (level() instanceof ServerLevel sl && isAlive() && !isRemoved() && sl.getEntity(getUUID()) == this) {
-            AbyssalFleetSquad squad = AbyssalSquadManager.get(sl).getOrCreate(
-                    squadId, this.squadFormation, allowHandover, squadFriendlyFireOverride());
-            squad.registerMember(this);
-            this.registeredSquad = squad;
+            ensureRegisteredSquad(sl);
         }
     }
 
@@ -449,10 +444,6 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
         return position().distanceToSqr(observerPos) > 36.0 * 36.0;
     }
 
-    public boolean isBigGunsChargeActive() {
-        return bigGunsChargeTicks > 0;
-    }
-
     public float consumeBigGunsDispersionMultiplier() {
         if (bigGunsFocusShotsRemaining > 0) {
             bigGunsFocusShotsRemaining--;
@@ -561,10 +552,6 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
         return homeAnchor;
     }
 
-    public @Nullable ResourceKey<Level> homeDimension() {
-        return homeDimension;
-    }
-
     protected boolean syncMoveSpeedFromSpec() {
         return true;
     }
@@ -586,8 +573,8 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
         if (desiredHealth > 1024.0 && getMaxHealth() <= 1024.01F
                 && WARNED_MAX_HEALTH_CLAMP.compareAndSet(false, true)) {
             ModLog.warn(ModLog.Event.ABYSSAL_COMBAT,
-                    "Abyssal maxHealth {} clamped to {} by vanilla MAX_HEALTH cap; install AttributeFix to raise above 1024",
-                    desiredHealth, getMaxHealth());
+                    "maxHealth", desiredHealth, "clampedTo", getMaxHealth(),
+                    "reason", "Vanilla MAX_HEALTH cap, install AttributeFix to raise above 1024");
         }
         setAttrBase(Attributes.ARMOR, spec.armor());
         setAttrBase(Attributes.ARMOR_TOUGHNESS, spec.armorToughness());
@@ -746,6 +733,7 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
     @Override
     public void die(DamageSource source) {
         if (!level().isClientSide && level() instanceof ServerLevel sl) {
+            fireControl.clear();
             registeredSquad = null;
             AbyssalSquadManager.get(sl).onMemberKilled(sl, this);
         }
@@ -757,10 +745,27 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
     }
 
     @Override
+    public void onAddedToLevel() {
+        super.onAddedToLevel();
+        if (pendingPatrol && level() instanceof ServerLevel sl) {
+            pendingPatrol = false;
+            if (!AbyssalPatrolData.permits(sl, blockPosition(), getType(), getUUID())) {
+                discard();
+                return;
+            }
+        }
+        if (squadId != null && level() instanceof ServerLevel sl) ensureRegisteredSquad(sl);
+    }
+
+    @Override
     public void onRemovedFromLevel() {
         if (!level().isClientSide && level() instanceof ServerLevel sl) {
+            fireControl.clear();
             registeredSquad = null;
             AbyssalSquadManager.get(sl).onMemberUnloaded(this);
+            if (getRemovalReason() != null && getRemovalReason().shouldDestroy()) {
+                AbyssalPatrolData.removed(sl, getUUID());
+            }
         }
         if (bossEvent != null) {
             bossEvent.removeAllPlayers();
@@ -787,10 +792,6 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
                 .add(Attributes.MOVEMENT_SPEED, spec.cruiseSpeed());
     }
 
-    public static boolean checkAbyssalSurfaceNaturalSpawn(ServerLevelAccessor level, MobSpawnType spawnType, BlockPos pos) {
-        return checkAbyssalSurfaceNaturalSpawn(null, level, spawnType, pos);
-    }
-
     public static boolean checkAbyssalSurfaceNaturalSpawn(
             @org.jetbrains.annotations.Nullable EntityType<?> entityType,
             ServerLevelAccessor level, MobSpawnType spawnType, BlockPos pos) {
@@ -802,13 +803,14 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
                     && CampaignSiteTracker.isInsideActiveCampaign(sl, pos, CampaignRewardMath.VISUAL_ARENA_RADIUS)) {
                 return false;
             }
-            // 战斗遗迹结构包围盒内走独立重刷开关（支持玩家自建刷怪塔），但严格排除补给舰防刷胖次。
             if (zone == AbyssalSpawnGuard.SpawnZone.COMBAT) {
-                if (!Config.ENABLE_STRUCTURE_ABYSSAL_RESPAWN.get()) return false;
-                if (entityType == com.lex0v0.piranport.registry.ModEntityTypes.ABYSSAL_SUPPLY_SHIP.get()) {
-                    return false;
-                }
-                return isStructureRespawnWater(level, pos);
+                if (entityType == com.lex0v0.piranport.registry.ModEntityTypes.ABYSSAL_SUPPLY_SHIP.get()
+                        || !isStructureRespawnWater(level, pos)) return false;
+                return switch (Config.STRUCTURE_RESPAWN_MODE.get()) {
+                    case DISABLED -> false;
+                    case VANILLA -> true;
+                    case LIMITED -> level instanceof ServerLevel sl && AbyssalPatrolData.permits(sl, pos, entityType, null);
+                };
             }
             if (!Config.ENABLE_ABYSSAL_NATURAL_SPAWN.get()) return false;
             if (level.getLevel() instanceof ServerLevel sl
@@ -1087,6 +1089,9 @@ public abstract class AbstractAbyssalShipEntity extends AbstractNavalSurfaceEnti
     public @Nullable SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty,
                                                   MobSpawnType spawnType, @Nullable SpawnGroupData spawnGroupData) {
         SpawnGroupData data = super.finalizeSpawn(level, difficulty, spawnType, spawnGroupData);
+        pendingPatrol = (spawnType == MobSpawnType.NATURAL || spawnType == MobSpawnType.CHUNK_GENERATION)
+                && level instanceof ServerLevel && Config.STRUCTURE_RESPAWN_MODE.get() == Mode.LIMITED
+                && AbyssalSpawnGuard.isInsideCombatStructure(level, blockPosition());
         syncAttributesFromSpec(true);
         return data;
     }

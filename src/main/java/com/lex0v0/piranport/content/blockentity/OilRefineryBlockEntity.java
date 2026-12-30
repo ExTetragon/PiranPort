@@ -11,7 +11,6 @@ import com.lex0v0.piranport.domain.expedition.OilRefineryMath;
 import com.lex0v0.piranport.registry.ModBlockEntities;
 import com.lex0v0.piranport.registry.ModDataComponents;
 import com.lex0v0.piranport.registry.ModFluids;
-import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -102,11 +101,6 @@ public final class OilRefineryBlockEntity extends BlockEntity implements HarborB
         setChanged();
     }
 
-    public boolean isHarborOnline() {
-        return level instanceof ServerLevel sl
-                && HarborLogisticsEngine.activeCoveringHarbor(sl, boundHarborId, worldPosition) != null;
-    }
-
     public void prepareHarvest(boolean dropWithStorage) {
         this.harvestDrop = dropWithStorage;
     }
@@ -118,16 +112,7 @@ public final class OilRefineryBlockEntity extends BlockEntity implements HarborB
     @Override
     public void onLoad() {
         super.onLoad();
-        if (level instanceof ServerLevel sl && sl.dimension() == Level.OVERWORLD) {
-            HarborRegistrySavedData reg = HarborRegistrySavedData.get(sl);
-            if (boundHarborId == null || !reg.hasHarbor(boundHarborId)) {
-                UUID adopted = reg.resolveHarborForUnowned(worldPosition);
-                if (!java.util.Objects.equals(boundHarborId, adopted)) {
-                    boundHarborId = adopted;
-                    setChanged();
-                }
-            }
-        }
+        HarborRegistrySavedData.adoptOnLoad(this);
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, OilRefineryBlockEntity be) {

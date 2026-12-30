@@ -150,20 +150,12 @@ public final class PlayerRiggingSummary {
             return slot >= 0 && slot < MAX_VISIBLE_WEAPONS && ((slotNoAmmoMask & (1 << slot)) != 0);
         }
 
-        public boolean lockLosValid() {
-            return lockedEntityId >= 0 && lockStatus == LockStatus.TRACKING;
-        }
-
         public long reloadEndTick(int slot) {
             return slot >= 0 && slot < weaponReloadEndTicks.size() ? weaponReloadEndTicks.get(slot) : 0L;
         }
 
         public int reloadDurationTicks(int slot) {
             return slot >= 0 && slot < weaponReloadDurations.size() ? weaponReloadDurations.get(slot) : 0;
-        }
-
-        public static CombatSnapshot from(PlayerRiggingData data, ItemStack core, long now) {
-            return from(data, core, now, false);
         }
 
         public static CombatSnapshot from(PlayerRiggingData data, ItemStack core, long now, boolean creative) {
@@ -400,10 +392,6 @@ public final class PlayerRiggingSummary {
             return slot >= 0 && slot < secondaryReloadDurations.size() ? secondaryReloadDurations.get(slot) : 0;
         }
 
-        public static SelfSummary from(PlayerRiggingData data) {
-            return from(data, null, 0L);
-        }
-
         public boolean sameStateIgnoringClock(SelfSummary other) {
             if (this == other) return true;
             if (other == null) return false;
@@ -445,10 +433,6 @@ public final class PlayerRiggingSummary {
                     && highAngleEvasionActive == other.highAngleEvasionActive
                     && unsinkableActive == other.unsinkableActive
                     && autoQuickRepairMode == other.autoQuickRepairMode;
-        }
-
-        public static SelfSummary from(PlayerRiggingData data, long now) {
-            return from(data, null, now);
         }
 
         public static SelfSummary from(PlayerRiggingData data, @Nullable Inventory playerInventory, long now) {

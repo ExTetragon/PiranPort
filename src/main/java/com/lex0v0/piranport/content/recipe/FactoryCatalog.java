@@ -69,10 +69,6 @@ public final class FactoryCatalog {
         }
     }
 
-    public static List<FactoryEntry> all() {
-        return current().list();
-    }
-
     public static @Nullable FactoryEntry byId(@Nullable ResourceLocation id) {
         return id == null ? null : current().byId().get(id);
     }

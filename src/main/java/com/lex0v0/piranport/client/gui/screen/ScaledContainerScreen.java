@@ -61,6 +61,16 @@ public abstract class ScaledContainerScreen<T extends AbstractContainerMenu> ext
         try { return super.mouseClicked(x, y, button); } finally { scaledCallDepth--; }
     }
 
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dx, double dy) {
+        return superMouseDraggedScaled(mouseX / screenScale, mouseY / screenScale, button, dx / screenScale, dy / screenScale);
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        return superMouseReleasedScaled(mouseX / screenScale, mouseY / screenScale, button);
+    }
+
     protected final boolean superMouseDraggedScaled(double x, double y, int button, double dx, double dy) {
         scaledCallDepth++;
         try { return super.mouseDragged(x, y, button, dx, dy); } finally { scaledCallDepth--; }

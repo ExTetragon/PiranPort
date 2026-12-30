@@ -6,7 +6,7 @@ public enum HudModuleId {
     WEAPON_RACK("weapon_rack", HudAnchor.BOTTOM_RIGHT, -10, -10, 1.0D),
     LOCK_BAR("lock_bar", HudAnchor.TOP_CENTER, 0, 14, 1.0D),
     ALERT_BANNER("alert_banner", HudAnchor.TOP_CENTER, 0, 44, 1.0D),
-    SENSOR_ALERT("sensor_alert", HudAnchor.BOTTOM_LEFT, 10, -48, 1.0D);
+    SENSOR_ALERT("sensor_alert", HudAnchor.BOTTOM_LEFT, 10, -42, 1.0D);
 
     public static final double MIN_SCALE = 0.60D;
     public static final double MAX_SCALE = 1.60D;

@@ -1,6 +1,7 @@
 package com.lex0v0.piranport.content.item.rigging;
 
 import com.lex0v0.piranport.domain.rigging.CoreTacticMath;
+import com.lex0v0.piranport.network.codec.RecordStreamCodec;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.ArrayList;
@@ -55,20 +56,29 @@ public record RiggingTacticsData(
             ActiveTraining.CODEC.optionalFieldOf("active_training").forGetter(RiggingTacticsData::activeTraining)
     ).apply(inst, RiggingTacticsData::new));
 
+    // 核心组件与玩家摘要共用同一线格式。声明数量必须与实际 ID 数量一致。
+    public static final StreamCodec<RegistryFriendlyByteBuf, List<ResourceLocation>> LEARNED_IDS = tacticIds(256);
+    public static final StreamCodec<RegistryFriendlyByteBuf, List<ResourceLocation>> EQUIPPED_IDS = tacticIds(64);
+
+    private static StreamCodec<RegistryFriendlyByteBuf, List<ResourceLocation>> tacticIds(int limit) {
+        return StreamCodec.of((buf, ids) -> {
+            if (ids.size() > limit) throw new IllegalArgumentException("Too many tactics: " + ids.size());
+            buf.writeVarInt(ids.size());
+            ids.forEach(buf::writeResourceLocation);
+        }, buf -> {
+            int count = RecordStreamCodec.readBoundedCount(buf, limit);
+            List<ResourceLocation> ids = new ArrayList<>(count);
+            for (int i = 0; i < count; i++) ids.add(buf.readResourceLocation());
+            return ids;
+        });
+    }
+
     public static final StreamCodec<RegistryFriendlyByteBuf, RiggingTacticsData> STREAM_CODEC = new StreamCodec<>() {
         @Override
         public RiggingTacticsData decode(RegistryFriendlyByteBuf buf) {
             int rem = buf.readVarInt();
-            int learnedCount = Math.clamp(buf.readVarInt(), 0, 256);
-            List<ResourceLocation> learned = new ArrayList<>(learnedCount);
-            for (int i = 0; i < learnedCount; i++) {
-                learned.add(buf.readResourceLocation());
-            }
-            int equippedCount = Math.clamp(buf.readVarInt(), 0, 64);
-            List<ResourceLocation> equipped = new ArrayList<>(equippedCount);
-            for (int i = 0; i < equippedCount; i++) {
-                equipped.add(buf.readResourceLocation());
-            }
+            var learned = LEARNED_IDS.decode(buf);
+            var equipped = EQUIPPED_IDS.decode(buf);
             Optional<ActiveTraining> training = buf.readBoolean()
                     ? Optional.of(ActiveTraining.STREAM_CODEC.decode(buf))
                     : Optional.empty();
@@ -78,14 +88,8 @@ public record RiggingTacticsData(
         @Override
         public void encode(RegistryFriendlyByteBuf buf, RiggingTacticsData value) {
             buf.writeVarInt(value.proficiencyRemainder());
-            buf.writeVarInt(value.learnedTactics().size());
-            for (ResourceLocation id : value.learnedTactics()) {
-                buf.writeResourceLocation(id);
-            }
-            buf.writeVarInt(value.equippedTactics().size());
-            for (ResourceLocation id : value.equippedTactics()) {
-                buf.writeResourceLocation(id);
-            }
+            LEARNED_IDS.encode(buf, value.learnedTactics());
+            EQUIPPED_IDS.encode(buf, value.equippedTactics());
             buf.writeBoolean(value.activeTraining().isPresent());
             value.activeTraining().ifPresent(t -> ActiveTraining.STREAM_CODEC.encode(buf, t));
         }

@@ -75,7 +75,7 @@ import org.jetbrains.annotations.Nullable;
 // 0.3.4 零区块加载混合式海图雷达扫描器：
 // 1) 独立低优先级守护线程池（不与原版区块生成争抢 Util.backgroundExecutor），两阶段渐进推送 + 128 格遗迹缓存；
 // 2) 近处已加载区块直读真实 LevelChunk 高度图与海平面流体（100% 还原现实海湾/淹没丛林/冰面/玩家建筑）；
-// 3) 远处未加载区块以 NoiseRouter.finalDensity()（含防山体洞穴顶盖校验）直接判定真实水陆与 14 格深海，并接入世界晶格 16x16 瓦片 LRU 缓存。
+// 3) 远处未加载区块以 NoiseRouter.finalDensity()（含防山体洞穴顶盖校验）直接判定真实水陆与各维度深海阈值，并接入世界晶格 16x16 瓦片 LRU 缓存。
 @EventBusSubscriber(modid = PiranPort.MODID)
 public final class SeaChartScanner {
     private static final int REFRESH_INTERVAL_TICKS = 100;
@@ -84,7 +84,6 @@ public final class SeaChartScanner {
     private static final int MAX_GLOBAL_IN_FLIGHT = 4;
     private static final int MIN_INLAND_WATER_CELLS = 12;
     private static final int MAX_FILTERED_ISLET_CELLS = 3;
-    private static final int DEEP_OCEAN_MIN_DEPTH = 14;
     private static final int TILE_SIZE = 16;
     private static final int TILE_CELLS = TILE_SIZE * TILE_SIZE;
     private static final int MAX_CACHED_TILES = 2048; // 每片 256 B，总上限 ~512 KB
@@ -1648,10 +1647,5 @@ public final class SeaChartScanner {
         long dx = (long) x0 - x1;
         long dz = (long) z0 - z1;
         return dx * dx + dz * dz;
-    }
-
-    // 仅供测试断言每玩家单槽合并状态，不暴露可变内部对象。
-    public static int activeGlobalInFlightForTest() {
-        return GLOBAL_IN_FLIGHT.get();
     }
 }

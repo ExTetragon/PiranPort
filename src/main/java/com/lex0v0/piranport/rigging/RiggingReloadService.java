@@ -106,6 +106,16 @@ final class RiggingReloadService {
                 .orElse(false);
     }
 
+    // 开火、切弹、补弹和在装维修共享一次完整装填的倍率，预热与切弹比例由调用方处理。
+    static int fullReloadTicks(@Nullable ServerPlayer player, ItemStack core, WeaponCombatSpec spec,
+                               RiggingFitEvaluator.FitReport fit, int slot) {
+        double mult = unfitReload(core, fit, slot);
+        if (spec.isMainGun()) {
+            mult *= CoreTacticRuntime.effectiveOverweight(player, fit.overweightLevel()).reloadMultiplier();
+        }
+        return computeEffectiveWeaponReloadTicks(player, spec, mult);
+    }
+
     static int computeEffectiveWeaponReloadTicks(@Nullable ServerPlayer player, WeaponCombatSpec spec, double fitMultiplier) {
         double mult = fitMultiplier;
         if (player != null && spec != null) {
@@ -169,15 +179,23 @@ final class RiggingReloadService {
         return Math.max(1, (int) Math.round(spec.reloadTicks() * Math.max(0.25, mult)));
     }
 
-    static double unfitMultiplier(ItemStack core, RiggingFitEvaluator.FitReport fitReport, int slot,
+    static double unfitReload(ItemStack core, RiggingFitEvaluator.FitReport fit, int slot) {
+        return unfitMultiplier(core, fit, slot, "unfit_reload_mult",
+                CoreTacticMath.LIGHT_EQUIPMENT_UNFIT_RELOAD_MULT, RiggingFitEvaluator.UNFIT_RELOAD_MULTIPLIER);
+    }
+
+    static float unfitDispersion(ItemStack core, RiggingFitEvaluator.FitReport fit, int slot) {
+        return (float) unfitMultiplier(core, fit, slot, "unfit_dispersion_mult",
+                CoreTacticMath.LIGHT_EQUIPMENT_UNFIT_DISPERSION_MULT, RiggingFitEvaluator.UNFIT_DISPERSION_MULTIPLIER);
+    }
+
+    private static double unfitMultiplier(ItemStack core, RiggingFitEvaluator.FitReport fitReport, int slot,
                                           String tacticKey, double tacticFallback, double defaultUnfit) {
         if (!fitReport.isWeaponUnfit(slot)) return 1.0;
         if (!RiggingCoreRules.hasActiveTactic(core, CoreTacticMath.LIGHT_EQUIPMENT)) return defaultUnfit;
         return Math.clamp(CoreTacticRuntime.tacticEffect(CoreTacticMath.LIGHT_EQUIPMENT, tacticKey, tacticFallback), 1.0, 2.5);
     }
 
-
-    static boolean cycleShellType(ServerPlayer player) { return cycleShellType(player, -1); }
 
     static boolean cycleShellType(ServerPlayer player, int expectedSlot) {
         if (!PlayerRiggingCombatController.canAdjustTacticalSettings(player, true)) return false;
@@ -209,8 +227,6 @@ final class RiggingReloadService {
         }
         return applyShellTypeSwitch(player, data, weaponInv, now, creative, next);
     }
-
-    static boolean toggleFireMode(ServerPlayer player) { return toggleFireMode(player, -1); }
 
     static boolean toggleFireMode(ServerPlayer player, int expectedSlot) {
         if (!PlayerRiggingCombatController.canAdjustTacticalSettings(player, true)) return false;
@@ -335,7 +351,7 @@ final class RiggingReloadService {
             if (spec == null || !((resetMainGuns && spec.isMainGun()) || (resetTorpedoes && spec.isTorpedo()))) continue;
             long warmupEnd = data.warmupEndTick(RiggingRegion.WEAPONS, i);
             var fitReport = warmupEnd > now ? previewFit : activeFit;
-            int computedReload = computeEffectiveWeaponReloadTicks(player, spec, fitReport.weaponReloadMultiplier(i, spec.isMainGun()));
+            int computedReload = fullReloadTicks(player, core, spec, fitReport, i);
             if (!creative && PlayerRiggingCombatController.countAmmo(core, requiredAmmoFor(spec, data)) < spec.ammoCostPerShot()) {
                 data.setWeaponReload(i, 0L, 0);
                 data.setWeaponAwaitingAmmoReload(i, true);
@@ -367,7 +383,7 @@ final class RiggingReloadService {
                 changed = true;
             } else if (PlayerRiggingCombatController.countAmmo(core, requiredAmmoFor(spec, data)) >= spec.ammoCostPerShot()) {
                 long warmupEnd = data.warmupEndTick(RiggingRegion.WEAPONS, i);
-                int effectiveReload = computeEffectiveWeaponReloadTicks(player, spec, fitReport.weaponReloadMultiplier(i, spec.isMainGun()));
+                int effectiveReload = fullReloadTicks(player, core, spec, fitReport, i);
                 data.setWeaponReload(i, Math.max(now, warmupEnd) + effectiveReload, effectiveReload);
                 data.setWeaponAwaitingAmmoReload(i, false);
                 changed = true;

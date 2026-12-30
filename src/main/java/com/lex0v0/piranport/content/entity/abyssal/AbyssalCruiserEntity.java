@@ -29,10 +29,6 @@ public final class AbyssalCruiserEntity extends AbstractAbyssalGunshipEntity {
         return checkAbyssalSurfaceNaturalSpawn(type, level, spawnType, pos);
     }
 
-    public static boolean isOpenDeepWater(ServerLevelAccessor level, BlockPos pos) {
-        return AbstractAbyssalShipEntity.isOpenDeepWater(level, pos);
-    }
-
     @Override
     protected void driveIdleHomeBehavior(AbyssalShipSpec spec) {
         if (homeAnchor == null) {

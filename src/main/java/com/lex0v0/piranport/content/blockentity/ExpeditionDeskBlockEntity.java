@@ -345,10 +345,6 @@ public final class ExpeditionDeskBlockEntity extends BlockEntity implements Harb
         updateComparator();
     }
 
-    public boolean hasRunningExpedition() {
-        return (level != null && level.isClientSide) ? clientHasRunningExpedition : anyTeamRunning();
-    }
-
     private boolean anyTeamRunning() {
         for (TeamSlot team : teams) {
             if (team.state == TeamState.RUNNING) return true;
@@ -429,6 +425,10 @@ public final class ExpeditionDeskBlockEntity extends BlockEntity implements Harb
             if (team.state == TeamState.RUNNING || team.state == TeamState.PAUSED) {
                 resetTeamToIdle(team);
                 changed = true;
+            } else {
+                // 空闲及待领队伍可带有上次发船的授权。注销只清授权，待领物资照旧。
+                changed |= team.autoRepeat || team.visitedAbyssalWillCached || team.engDurationMultCached != 1.0D;
+                resetAuthorizationCache(team);
             }
         }
         if (!routeTargets.isEmpty()) {
@@ -1013,7 +1013,7 @@ public final class ExpeditionDeskBlockEntity extends BlockEntity implements Harb
                 tt.putInt("FrozenRemaining", t.frozenRemainingTicks);
             }
             tt.putString("RouteId", t.routeId.toString());
-            // 打包搬迁时清空授权缓存并关闭 autoRepeat，落块后需手动发船一次重新授权（D3）。
+            // 打包搬迁时清空授权缓存并关闭 autoRepeat，终局航线续派须重新取得真实进度授权（D3）。
             tt.putBoolean("AutoRepeat", !freezeRunning && t.autoRepeat);
             tt.putBoolean("VisitedAbyssalWill", !freezeRunning && t.visitedAbyssalWillCached);
             tt.putDouble("EngDurationMult", freezeRunning ? 1.0D : t.engDurationMultCached);

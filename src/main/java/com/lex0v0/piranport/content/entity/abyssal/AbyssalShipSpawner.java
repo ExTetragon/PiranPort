@@ -127,16 +127,11 @@ public final class AbyssalShipSpawner {
             ship.setHomeAnchor(homeAnchor);
         }
         AbyssalFormationType formation = template.resolveFormation(formationOverride);
-        AbyssalFormationRole role = isFlagship ? AbyssalFormationRole.FLAGSHIP : member.role();
+        AbyssalFormationRole role = isFlagship ? AbyssalFormationRole.FLAGSHIP
+                : member.role() == AbyssalFormationRole.FLAGSHIP ? AbyssalFormationRole.MAIN_LINE : member.role();
         ship.assignSquad(squadId, formation, role, slotIndex, template.allowFlagshipHandover(), template.friendlyFireOverride());
-        if (isFlagship) {
-            ship.setFlagship(true);
-        }
         if (!level.addFreshEntity(ship)) {
             return null;
-        }
-        if (level instanceof ServerLevel sl && sl.getEntity(ship.getUUID()) == ship) {
-            AbyssalSquadManager.get(sl).registerOrRejoin(ship);
         }
         return ship;
     }
@@ -197,21 +192,16 @@ public final class AbyssalShipSpawner {
         if (level instanceof ServerLevel sl) {
             AbyssalFleetSquad squad = AbyssalSquadManager.get(sl).find(squadId);
             if (squad != null) {
+                // Only the completed template may pick a fallback. A partially loaded squad may not.
+                if (squad.activeFlagshipUuid() == null && !spawned.isEmpty()) {
+                    var leader = spawned.stream().filter(ship -> ship.formationRole() != AbyssalFormationRole.SUPPORT)
+                            .findFirst().orElse(spawned.getFirst());
+                    squad.designateFlagship(leader);
+                }
                 squad.refreshIfNeeded(sl, sl.getGameTime());
             }
         }
         return new FleetSpawnResult(squadId, formation, List.copyOf(spawned));
-    }
-
-    // 海域战役整波原子刷舰入口：复用 AbyssalSquadManager 实时编队与副旗舰交接，不传遗迹 homeAnchor，强制持久化，任一关键入场失败整体回滚。
-    public static List<AbstractAbyssalShipEntity> spawnCampaignWave(
-            ServerLevel level,
-            List<CampaignSiteTracker.PlannedShipSpawn> plan,
-            AbyssalFormationType formation,
-            boolean allowFlagshipHandover,
-            BlockPos buoyPos,
-            UUID runId) {
-        return spawnCampaignWave(level, plan, formation, allowFlagshipHandover, buoyPos, runId, null, 1.0);
     }
 
     public static List<AbstractAbyssalShipEntity> spawnCampaignWave(
@@ -261,11 +251,8 @@ public final class AbyssalShipSpawner {
                 }
             }
             ship.bindCampaignSite(buoyPos, runId, ominousAffix, isConvoyAo);
-            ship.assignSquad(squadId, formation, entry.role(), entry.slotIndex(),
-                    allowFlagshipHandover, AbyssalFriendlyFireSpec.INHERIT);
-            if (entry.flagship()) {
-                ship.setFlagship(true);
-            }
+            ship.assignSquad(squadId, formation, entry.flagship() ? AbyssalFormationRole.FLAGSHIP : entry.role(),
+                    entry.slotIndex(), allowFlagshipHandover, AbyssalFriendlyFireSpec.INHERIT);
             if (!level.addFreshEntity(ship)) {
                 if (entry.flagship()) {
                     rollbackSpawned(spawned);
@@ -277,7 +264,6 @@ public final class AbyssalShipSpawner {
             if (entry.flagship()) {
                 flagshipAdded = true;
             }
-            AbyssalSquadManager.get(level).registerOrRejoin(ship);
         }
 
         if (!CampaignRewardMath.meetsWavePlacementThreshold(plan.size(), spawned.size(), flagshipAdded)) {
@@ -295,7 +281,6 @@ public final class AbyssalShipSpawner {
             ServerLevel level,
             ResourceLocation specId,
             Vec3 pos,
-            AbyssalFormationType formation,
             BlockPos buoyPos,
             UUID runId,
             @Nullable CampaignOminousAffix ominousAffix) {
@@ -311,8 +296,6 @@ public final class AbyssalShipSpawner {
         ship.applySpec(specId, true);
         ship.setHomeAnchor(null);
         ship.bindCampaignSite(buoyPos, runId, ominousAffix, false);
-        ship.assignSquad(UUID.randomUUID(), formation, AbyssalFormationRole.VANGUARD, 0,
-                false, AbyssalFriendlyFireSpec.INHERIT);
         return level.addFreshEntity(ship) ? ship : null;
     }
 

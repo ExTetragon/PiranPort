@@ -13,7 +13,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.UUID;
 import java.util.function.Predicate;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -47,12 +46,8 @@ public final class PlayerRiggingRules {
 
     public static RiggingAccessPolicy policy() { return accessPolicy; }
 
-    public static void setPolicy(RiggingAccessPolicy policy) {
+    static void setPolicy(RiggingAccessPolicy policy) {
         accessPolicy = Objects.requireNonNull(policy);
-    }
-
-    public static void resetPolicy() {
-        accessPolicy = RiggingTransformPolicy.INSTANCE;
     }
 
     public static boolean isEligiblePlayer(Player player) {
@@ -373,7 +368,7 @@ public final class PlayerRiggingRules {
                     data.pendingSalvoShots().removeIf(shot -> shot.slotIndex() == item.slotIndex());
                 }
                 if (data.transformed()) {
-                    scheduleRepairedSlotTimers(data, item.region(), item.slotIndex(), item.stack(), now, warmup, previewFit);
+                    scheduleRepairedSlotTimers(player, data, item.region(), item.slotIndex(), item.stack(), now, warmup, previewFit);
                 }
             }
         }
@@ -434,16 +429,16 @@ public final class PlayerRiggingRules {
                 data.pendingSalvoShots().removeIf(shot -> shot.slotIndex() == item.slotIndex());
             }
             if (data.transformed()) {
-                scheduleRepairedSlotTimers(data, item.region(), item.slotIndex(), item.repaired(), now, warmup, previewFit);
+                scheduleRepairedSlotTimers(player, data, item.region(), item.slotIndex(), item.repaired(), now, warmup, previewFit);
             }
         }
         refreshEffectiveState(player);
         return true;
     }
 
-    private static void scheduleRepairedSlotTimers(PlayerRiggingData data, RiggingRegion region, int slot,
+    private static void scheduleRepairedSlotTimers(ServerPlayer player, PlayerRiggingData data, RiggingRegion region, int slot,
                                                    ItemStack stack, long now, long warmup,
-                                                   @Nullable com.lex0v0.piranport.domain.rigging.RiggingFitEvaluator.FitReport fitReport) {
+                                                   com.lex0v0.piranport.domain.rigging.RiggingFitEvaluator.FitReport fitReport) {
         if (warmup > 0L) {
             data.setWarmupEndTick(region, slot, now + warmup);
         }
@@ -452,11 +447,10 @@ public final class PlayerRiggingRules {
         if (specOpt.isEmpty()) return;
         var spec = specOpt.get();
         if (region == RiggingRegion.WEAPONS && (spec.isMainGun() || spec.isDepthCharge() || spec.isTorpedo())) {
-            double mult = fitReport != null ? fitReport.weaponReloadMultiplier(slot, spec.isMainGun()) : 1.0;
-            int effectiveReload = Math.max(1, (int) Math.round(spec.reloadTicks() * mult));
+            int effectiveReload = RiggingReloadService.fullReloadTicks(player, data.internalCore(), spec, fitReport, slot);
             data.setWeaponReload(slot, now + warmup + effectiveReload, effectiveReload);
         } else if (region == RiggingRegion.EQUIPMENT && spec.isSecondary()) {
-            int reload = Math.max(1, spec.reloadTicks());
+            int reload = RiggingReloadService.computeEffectiveSecondaryReloadTicks(player, spec);
             data.setSecondaryReload(slot, now + warmup + reload, reload);
         }
     }
@@ -1008,13 +1002,6 @@ public final class PlayerRiggingRules {
 
     public static long overworldGameTime(ServerPlayer player) {
         return player.server != null ? player.server.overworld().getGameTime() : player.level().getGameTime();
-    }
-
-    public static boolean isExplicitlyLocking(ServerPlayer player, UUID targetUuid) {
-        if (player == null || targetUuid == null || !hasData(player)) return false;
-        PlayerRiggingData data = player.getData(ModAttachments.PLAYER_RIGGING);
-        return data.fireControlActive() && data.lockState().hasLock()
-                && targetUuid.equals(data.lockState().targetUuid());
     }
 
     private static boolean hasValidCore(ServerPlayer player) {

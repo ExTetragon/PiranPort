@@ -5,30 +5,13 @@ import org.jetbrains.annotations.Nullable;
 
 // 深海友伤裁决模式：支持按配置/船只/武器/环境四级继承与覆写。
 public enum AbyssalFriendlyFireMode {
-    INHERIT((byte) 0),
-    NEVER((byte) 1),
-    SPLASH_ONLY((byte) 2),
-    FULL((byte) 3);
-
-    private final byte wireId;
-
-    AbyssalFriendlyFireMode(byte wireId) {
-        this.wireId = wireId;
-    }
-
-    public byte wireId() {
-        return wireId;
-    }
+    INHERIT,
+    NEVER,
+    SPLASH_ONLY,
+    FULL;
 
     public boolean isConcrete() {
         return this != INHERIT;
-    }
-
-    public static AbyssalFriendlyFireMode fromWireId(byte id) {
-        for (AbyssalFriendlyFireMode mode : values()) {
-            if (mode.wireId == id) return mode;
-        }
-        return INHERIT;
     }
 
     public static @Nullable AbyssalFriendlyFireMode tryParse(@Nullable String raw) {

@@ -5,6 +5,7 @@ import com.lex0v0.piranport.client.ClientRiggingCache;
 import com.lex0v0.piranport.domain.npc.NpcCatalog;
 import com.lex0v0.piranport.rigging.PlayerRiggingSummary;
 import com.mojang.blaze3d.systems.RenderSystem;
+import java.io.IOException;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -14,6 +15,8 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.util.PngInfo;
 import org.jetbrains.annotations.Nullable;
 
 // 客户端舰娘皮肤解析与玩家换肤总控：统一服务变身玩家（第三人称/第一人称手臂/联机他人）与舰装/船坞/初始舰/学院预览，支持 F3+T 资源包热替换。
@@ -49,20 +52,28 @@ public final class ShipgirlSkinResolver {
                 shipId.getNamespace(), "textures/item/rigging_core/" + shipId.getPath() + ".png");
     }
 
-    // 纯逻辑候选解析：优先采用 visuals.json 显式角色贴图覆写，其次映射默认 64×64 舰娘皮肤路径（已升级 512×512 萌系体素图集的舰娘不套用原版 Slim 玩家网格，避免花屏）。
+    // 内置 3D 角色复用了旧皮肤路径。visuals.json 显式引用同一路径时也只能供模型使用。
     public static @Nullable ResourceLocation resolveCandidateTexture(
             @Nullable ResourceLocation shipId,
             @Nullable ResourceLocation characterTextureOverride,
             Predicate<ResourceLocation> exists) {
         if (shipId == null || exists == null) return null;
-        if (characterTextureOverride != null && exists.test(characterTextureOverride)) {
+        ResourceLocation defaultLoc = defaultShipSkinLocation(shipId);
+        if (characterTextureOverride != null && !characterTextureOverride.equals(defaultLoc)
+                && exists.test(characterTextureOverride)) {
             return characterTextureOverride;
         }
-        if (NpcCatalog.hasCuteShipModel(shipId)) {
-            return null;
+        return !NpcCatalog.hasCuteShipModel(shipId) && exists.test(defaultLoc) ? defaultLoc : null;
+    }
+
+    // 资源包也可改用不同路径的模型图集。仅在缓存未命中时检查 PNG 头。
+    private static boolean isSlimSkin(ResourceManager resources, ResourceLocation texture) {
+        try (var input = resources.open(texture)) {
+            var png = PngInfo.fromStream(input);
+            return png.width() == 64 && png.height() == 64;
+        } catch (IOException ignored) {
+            return false;
         }
-        ResourceLocation defaultLoc = defaultShipSkinLocation(shipId);
-        return exists.test(defaultLoc) ? defaultLoc : null;
     }
 
     // 解析并缓存某舰娘 ID 对应的 64×64 Slim 皮肤资源路径；不存在时返回 null 以回退玩家自身皮肤。
@@ -81,7 +92,7 @@ public final class ShipgirlSkinResolver {
         ResourceLocation resolved = resolveCandidateTexture(
                 shipId,
                 charDef != null ? charDef.texture() : null,
-                loc -> resourceManager.getResource(loc).isPresent());
+                loc -> isSlimSkin(resourceManager, loc));
         RESOLVED_CACHE.put(shipId, Optional.ofNullable(resolved));
         return resolved;
     }

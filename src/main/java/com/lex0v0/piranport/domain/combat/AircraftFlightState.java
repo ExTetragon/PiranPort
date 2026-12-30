@@ -20,10 +20,6 @@ public enum AircraftFlightState {
         return translationKey;
     }
 
-    public boolean isAirborne() {
-        return this != IDLE;
-    }
-
     public static AircraftFlightState fromOrdinal(int ordinal) {
         AircraftFlightState[] values = values();
         return ordinal >= 0 && ordinal < values.length ? values[ordinal] : IDLE;

@@ -216,6 +216,7 @@ public abstract class AbstractAbyssalTemplatePiece extends TemplateStructurePiec
                     level, template, members.get(idx), idx, idx == flagshipIdx, squadId, null,
                     spawnPos, anchor, MobSpawnType.STRUCTURE, spotRng, true);
             if (ship != null) {
+                if (outSpawned == null) AbyssalPatrolData.guard(level.getLevel(), anchor, ship.getUUID());
                 updatedMask |= bit;
                 occupied.add(waterPos);
                 if (outSpawned != null) outSpawned.add(ship);

@@ -34,7 +34,7 @@ public final class ShipDefinitions {
             ship("changchun", ShipType.DESTROYER, ShipNationality.CHINA, List.of("长春", "Changchun"), 22, 4.5, 39.0, NavalTier.T4),
             ship("u47", ShipType.SUBMARINE, ShipNationality.GERMANY, List.of("U-47"), 13, 2.0, 18.0, NavalTier.T2),
             ship("albacore", ShipType.SUBMARINE, ShipNationality.UNITED_STATES, List.of("大青花鱼", "Albacore", "SS-218"), 17, 3.0, 20.5, NavalTier.T3),
-            ship("missouri", ShipType.BATTLESHIP, ShipNationality.UNITED_STATES, List.of("密苏里（BB-63）", "Missouri (BB-63)"), 54, 13.0, 33.0, NavalTier.T4),
+            ship("missouri", ShipType.BATTLESHIP, ShipNationality.UNITED_STATES, List.of("密苏里", "Missouri"), 54, 13.0, 33.0, NavalTier.T4),
             ship("lion", ShipType.BATTLESHIP, ShipNationality.UNITED_KINGDOM, List.of("狮", "Lion", "Lion BB"), 57, 14.0, 29.5, NavalTier.T4),
             ship("taihou", ShipType.AIRCRAFT_CARRIER, ShipNationality.JAPAN, List.of("大凤", "Taihou"), 46, 10.0, 33.3, NavalTier.T4));
 
@@ -57,7 +57,6 @@ public final class ShipDefinitions {
     }
 
     public static List<ShipDefinition> all() { return CATALOG.all(); }
-    public static List<ShipDefinition> builtins() { return CATALOG.builtins(); }
     public static @Nullable ShipDefinition byId(@Nullable ResourceLocation id) { return CATALOG.get(id); }
 
     // 原子替换活跃舰船目录；空集合保护回退内置快照，避免非法空包导致全服无舰。

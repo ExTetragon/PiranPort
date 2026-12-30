@@ -2,7 +2,6 @@ package com.lex0v0.piranport.content.worldgen.dimension;
 
 import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.domain.world.AbyssalDimensionConstants;
-import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
@@ -59,10 +58,5 @@ public final class AbyssalDimensions {
             return Level.OVERWORLD;
         }
         return null;
-    }
-
-    public static boolean isAbyssalDimensionBiome(@Nullable Holder<Biome> biome) {
-        if (biome == null) return false;
-        return biome.is(DARKTIDE_OCEAN) || biome.is(SHROUDED_FJORD) || biome.is(CRIMSON_TIDE_SEA);
     }
 }

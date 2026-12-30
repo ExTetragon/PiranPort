@@ -24,15 +24,6 @@ public final class AbyssalDoctrineSteering {
             LivingEntity target,
             AbyssalShipSpec spec,
             AbyssalWeaponRuntime runtime,
-            boolean strafeRight) {
-        return computeSurfaceDrive(ship, target, spec, runtime, strafeRight, null);
-    }
-
-    public static SteeringResult computeSurfaceDrive(
-            AbstractAbyssalShipEntity ship,
-            LivingEntity target,
-            AbyssalShipSpec spec,
-            AbyssalWeaponRuntime runtime,
             boolean strafeRight,
             @Nullable AbyssalFleetSquad squad) {
         double dx = target.getX() - ship.getX();

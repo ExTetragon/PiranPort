@@ -15,6 +15,7 @@ import net.minecraft.world.entity.ambient.AmbientCreature;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.animal.IronGolem;
 import net.minecraft.world.entity.animal.WaterAnimal;
+import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.monster.piglin.Piglin;
 import net.minecraft.world.entity.npc.AbstractVillager;
@@ -114,6 +115,7 @@ public final class NavalFactionPolicy {
         if (observer != null && (target == observer || observer.isAlliedTo(target))) return false;
         if (isFriendlyOrNonCombatantNpc(target) || isTamedFriendly(target, observer)) return false;
         if (target instanceof Player
+                || target instanceof EndCrystal
                 || target instanceof NavalTargetDummyEntity
                 || target instanceof AerialTargetDummyEntity
                 || target instanceof NavalTorpedoEntity) {
@@ -128,15 +130,19 @@ public final class NavalFactionPolicy {
         return target instanceof Mob mob && NavalCombatDamage.isMobTargeting(mob, observer);
     }
 
-    // 手动火控锁定（鼠标中键）：IFF_SAFE 跳过友方与非战斗保护 NPC，WEAPONS_FREE 允许锁定除自身与非 PvP 玩家外的任意生物。
+    // 末影水晶是主炮手动瞄准唯一支持的非生物实体。
+    public static boolean isMainGunTargetType(Entity target) {
+        return target instanceof LivingEntity || target instanceof EndCrystal;
+    }
+
+    // 手动火控锁定（鼠标中键）：IFF_SAFE 跳过友方与非战斗保护 NPC，玩家始终走 PvP 校验。
     public static boolean canManualLock(Entity target, ServerPlayer player, boolean weaponsFree) {
-        if (target == null || !target.isAlive() || target.isSpectator() || target == player) return false;
+        if (!isMainGunTargetType(target) || !target.isAlive() || target.isSpectator() || target == player) return false;
+        if (target instanceof EndCrystal && target.isInvulnerable()) return false;
         if (target instanceof Player targetPlayer) {
             return NavalCombatDamage.isEligiblePvpPlayer(player, targetPlayer);
         }
-        if (weaponsFree) {
-            return target instanceof LivingEntity;
-        }
+        if (weaponsFree) return true;
         if (isFriendlyOrNonCombatantNpc(target) || isTamedFriendly(target, player)) {
             return false;
         }
@@ -150,18 +156,8 @@ public final class NavalFactionPolicy {
         return isTamedFriendly(target, shooter);
     }
 
-    // 弹体直击与近炸候选免除：IFF_SAFE 下友方 NPC/村民无损穿透且不提前引爆；深海敌弹对当前合法反击目标与 #abyssal_hostile_targets 放通，仍保护未参战村民/港区 NPC。
-    public static boolean isExemptFromProjectileOrProximity(
-            Entity target, @Nullable Entity shooter, boolean hostile, boolean weaponsFree) {
-        if (target == null) return true;
-        if (hostile) {
-            return isProtectedFromHostileFire(target, shooter);
-        }
-        return isProtectedFriendlyFor(target, shooter, weaponsFree);
-    }
-
-    // AOE 溅射伤害免除：同步修复现存 HE 溅射默认误伤村民问题；WEAPONS_FREE 下正常吃溅射。
-    public static boolean isExemptFromSplashDamage(
+    // 直击、近炸与溅射共用阵营保护。深海反击和敌对标签仍可命中，具体友伤倍率由伤害结算决定。
+    public static boolean isExemptFromWeaponHit(
             Entity target, @Nullable Entity shooter, boolean hostile, boolean weaponsFree) {
         if (target == null) return true;
         if (hostile) {

@@ -13,14 +13,13 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
-import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureType;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePiecesBuilder;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
 
 // 0.3.3 / 0.3.4 深海基地（深渊海域专属大型海陆空潜一体化要塞）：
 // 四向居中锚定、紧凑 38x45 退台式重装堡垒 + 50% 第二平行跑道 + 水下干室护罩 + 显式连接边掩码与炮台数据标记。
-public final class AbyssalBaseStructure extends Structure {
+public final class AbyssalBaseStructure extends AbyssalCombatStructure {
     public static final MapCodec<AbyssalBaseStructure> CODEC = simpleCodec(AbyssalBaseStructure::new);
 
     public static final ResourceLocation CORE_CITADEL = id("abyssal_base/core_citadel");

@@ -134,9 +134,7 @@ public final class AircraftCombatCatalog {
     public static final List<AircraftCombatSpec> ALL = CATALOG.dynamicList();
 
     public static List<AircraftCombatSpec> all() { return CATALOG.all(); }
-    public static List<AircraftCombatSpec> builtins() { return CATALOG.builtins(); }
     public static Optional<AircraftCombatSpec> find(@Nullable ResourceLocation equipmentId) { return CATALOG.find(equipmentId); }
-    public static boolean isAircraft(@Nullable ResourceLocation equipmentId) { return CATALOG.containsKey(equipmentId); }
     public static void replaceAll(@Nullable Collection<AircraftCombatSpec> entries) { CATALOG.replaceAll(entries); }
     public static void resetToBuiltins() { CATALOG.resetToBuiltins(); }
 }

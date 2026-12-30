@@ -68,7 +68,6 @@ public final class AdmiraltyScreen extends AbstractHarborScreen<AbstractHarborFa
     private static final int PANEL_X = 138;
     private static final int PANEL_Y = 25;
     private static final int PANEL_W = 282;
-    private static final int PANEL_H = 222;
     private static final int VISIBLE_COMMISSIONS = 5;
     private static final int VISIBLE_PICKER_ROWS = 6;
     private static final int QUOTES_PER_PERIOD = 3;
@@ -138,8 +137,6 @@ public final class AdmiraltyScreen extends AbstractHarborScreen<AbstractHarborFa
     private final UiFrame.InPlaceConfirm actionConfirm = new UiFrame.InPlaceConfirm();
     private final UiFrame.ThinScrollbarDrag scrollRail = new UiFrame.ThinScrollbarDrag();
     private final UiFrame.ThinScrollbarDrag pickerRail = new UiFrame.ThinScrollbarDrag();
-    private int lastMouseX;
-    private int lastMouseY;
 
     public AdmiraltyScreen(AbstractHarborFacilityMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
@@ -294,7 +291,7 @@ public final class AdmiraltyScreen extends AbstractHarborScreen<AbstractHarborFa
         boolean hovered = ui.hovered(tx, ty, TAB_W, TAB_H);
         ManufacturingGuiStyle.drawTabShape(g, tx, ty, TAB_W, TAB_H, selected, hovered, true);
         int iconColor = selected ? 0xFFEAF3FA : (hovered ? 0xFFC8DCEB : 0xFF9FB7C9);
-        drawBitmap(g, tx + (TAB_W - 14) / 2 + 1, ty + (TAB_H - 14) / 2, TAB_ICONS[idx], iconColor, 0xAA0C2236);
+        NavalGuiTheme.drawBitmap(g, tx + (TAB_W - 14) / 2 + 1, ty + (TAB_H - 14) / 2, TAB_ICONS[idx], iconColor, 0xAA0C2236);
         if (dotColor != 0) {
             NavalGuiTheme.fillElevated(g, tx + 20, ty + 3, tx + 24, ty + 7, 0xFF132637, 210.0F);
             NavalGuiTheme.fillElevated(g, tx + 21, ty + 4, tx + 24, ty + 7, dotColor, 211.0F);
@@ -342,14 +339,14 @@ public final class AdmiraltyScreen extends AbstractHarborScreen<AbstractHarborFa
         if (previewEntity != null) {
             renderFullSecretaryPortrait(g, bx + 2, by + 2, bx + bw - 2, by + bh - 17, previewEntity);
         } else {
-            drawBitmap(g, bx + (bw - 14) / 2, by + 46, ICON_ANCHOR, 0x554E7C99, 0);
+            NavalGuiTheme.drawBitmap(g, bx + (bw - 14) / 2, by + 46, ICON_ANCHOR, 0x554E7C99, 0);
         }
 
         boolean night = isNightTime();
         Component secQuote = resolveSecretaryQuote(secShipId, night);
         if (secQuote != null) {
             g.fill(bx + bw - 11, by + 4, bx + bw - 4, by + 11, 0x990A1A28);
-            drawBitmap(g, bx + bw - 10, by + 5, night ? ICON_MOON : ICON_SUN, night ? COLOR_CYAN : COLOR_GOLD, 0);
+            NavalGuiTheme.drawBitmap(g, bx + bw - 10, by + 5, night ? ICON_MOON : ICON_SUN, night ? COLOR_CYAN : COLOR_GOLD, 0);
         }
 
         g.fill(bx + 1, by + bh - 15, bx + bw - 1, by + bh - 1, 0xCC0A1B2A);
@@ -730,7 +727,7 @@ public final class AdmiraltyScreen extends AbstractHarborScreen<AbstractHarborFa
             if (unlocked) {
                 g.fill(dx + 7, iy + 7, dx + 11, iy + 11, sel ? COLOR_GREEN : COLOR_CYAN);
             } else {
-                drawBitmap(g, dx + 6, iy + 5, ICON_LOCK, COLOR_DIM, 0);
+                NavalGuiTheme.drawBitmap(g, dx + 6, iy + 5, ICON_LOCK, COLOR_DIM, 0);
             }
             String title = Component.translatable(b.titleKey()).getString();
             g.drawString(font, shorten(title, dw - 19), dx + 15, iy + 6,
@@ -1201,23 +1198,6 @@ public final class AdmiraltyScreen extends AbstractHarborScreen<AbstractHarborFa
 
     private void drawCentered(GuiGraphics g, String text, int cx, int y, int color) {
         g.drawString(font, text, cx - font.width(text) / 2, y, color, false);
-    }
-
-    private static void drawBitmap(GuiGraphics g, int x, int y, String[] rows, int color, int shadow) {
-        if (shadow != 0) {
-            for (int r = 0; r < rows.length; r++) {
-                String line = rows[r];
-                for (int c = 0; c < line.length(); c++) {
-                    if (line.charAt(c) == '#') g.fill(x + c + 1, y + r + 1, x + c + 2, y + r + 2, shadow);
-                }
-            }
-        }
-        for (int r = 0; r < rows.length; r++) {
-            String line = rows[r];
-            for (int c = 0; c < line.length(); c++) {
-                if (line.charAt(c) == '#') g.fill(x + c, y + r, x + c + 1, y + r + 1, color);
-            }
-        }
     }
 
     private String shorten(String text, int maxW) {

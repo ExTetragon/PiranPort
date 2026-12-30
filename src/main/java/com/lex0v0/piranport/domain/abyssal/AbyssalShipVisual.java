@@ -24,10 +24,6 @@ public record AbyssalShipVisual(
         }
     }
 
-    public boolean hasShadowOverride() {
-        return shadowRadius >= 0.0F;
-    }
-
     public static int parseHexTint(@Nullable String raw, int fallback) {
         if (raw == null || raw.isBlank()) return fallback;
         String s = raw.trim();

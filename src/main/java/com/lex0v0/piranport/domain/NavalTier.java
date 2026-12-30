@@ -22,7 +22,6 @@ public enum NavalTier {
         this.colorRgb = colorRgb;
     }
 
-    public String id() { return id; }
     public int stars() { return stars; }
     public int colorRgb() { return colorRgb; }
     public String translationKey() { return "tier.piranport." + id; }
@@ -35,9 +34,5 @@ public enum NavalTier {
             if (tier.id.equalsIgnoreCase(key) || tier.name().equalsIgnoreCase(key)) return Optional.of(tier);
         }
         return Optional.empty();
-    }
-
-    public static NavalTier parse(@Nullable String raw) {
-        return tryParse(raw).orElse(T1);
     }
 }

@@ -1,6 +1,7 @@
 package com.lex0v0.piranport.content.entity.combat;
 
 import com.lex0v0.piranport.domain.abyssal.AbyssalFriendlyFireSpec;
+import com.lex0v0.piranport.domain.combat.NavalTerrainMath.Weapon;
 import com.lex0v0.piranport.registry.ModEntityTypes;
 import com.lex0v0.piranport.registry.ModSounds;
 import java.util.UUID;
@@ -86,16 +87,6 @@ public final class AerialBombEntity extends AbstractNavalProjectile {
     public static AerialBombEntity createHostile(Level level, @Nullable LivingEntity owner,
                                                  Vec3 releasePos, Vec3 initialVelocity,
                                                  float baseDamage, float splashRadius,
-                                                 @Nullable AbyssalFriendlyFireSpec ffSpec,
-                                                 boolean allowTerrainDestruction,
-                                                 @Nullable Vec3 predictedImpact, boolean impactOverWater) {
-        return createHostile(level, owner, releasePos, initialVelocity, baseDamage, splashRadius,
-                1.0F, ffSpec, allowTerrainDestruction, predictedImpact, impactOverWater);
-    }
-
-    public static AerialBombEntity createHostile(Level level, @Nullable LivingEntity owner,
-                                                 Vec3 releasePos, Vec3 initialVelocity,
-                                                 float baseDamage, float splashRadius,
                                                  float armorReferenceScale,
                                                  @Nullable AbyssalFriendlyFireSpec ffSpec,
                                                  boolean allowTerrainDestruction,
@@ -134,20 +125,8 @@ public final class AerialBombEntity extends AbstractNavalProjectile {
         return entityData.get(DATA_HAS_PREDICT);
     }
 
-    public float baseDamage() {
-        return baseDamage;
-    }
-
-    public float splashRadius() {
-        return splashRadius;
-    }
-
     public float armorReferenceScale() {
         return armorReferenceScale;
-    }
-
-    public float aswDamageMultiplier() {
-        return aswDamageMultiplier;
     }
 
     public boolean allowsTerrainDestruction() {
@@ -200,12 +179,12 @@ public final class AerialBombEntity extends AbstractNavalProjectile {
                 && (hit.getType() == HitResult.Type.MISS
                 || start.distanceToSqr(waterHit.getLocation()) <= start.distanceToSqr(hit.getLocation()));
         if (hitWaterFirst) {
-            detonate(sl, waterHit.getLocation(), true);
+            detonate(sl, waterHit, true);
             return;
         }
         if (hit.getType() != HitResult.Type.MISS && !EventHooks.onProjectileImpact(this, hit)) {
             Vec3 loc = hit.getLocation();
-            detonate(sl, loc, NavalCombatDamage.isWaterAt(sl, loc));
+            detonate(sl, hit, NavalCombatDamage.isWaterAt(sl, loc));
             return;
         }
         setPos(next.x, next.y, next.z);
@@ -236,14 +215,16 @@ public final class AerialBombEntity extends AbstractNavalProjectile {
         }
     }
 
-    private void detonate(ServerLevel sl, Vec3 impact, boolean onWater) {
+    private void detonate(ServerLevel sl, HitResult hit, boolean onWater) {
+        Vec3 impact = hit.getLocation();
         if (!claimDetonation()) return;
         boolean hostile = isHostile();
         Entity owner = getOwner();
         NavalCombatDamage.applyAircraftBombSplash(sl, this, owner, impact,
                 splashRadius, baseDamage, authorizedDummyUuid, hostile, aswDamageMultiplier);
-        if (allowTerrainDestruction) {
-            NavalCombatDamage.triggerOptionalTerrainExplosion(sl, this, owner, impact, splashRadius, onWater);
+        if (!onWater) {
+            // 航弹的整轮参考倍率即本轮实际排定投放数（含僚机损失、余弹不足）。
+            NavalCombatDamage.triggerBlockExplosion(this, owner, hit, Weapon.BOMB, baseDamage * armorReferenceScale);
         }
         SoundSource source = hostile ? SoundSource.HOSTILE : SoundSource.PLAYERS;
         if (onWater) {

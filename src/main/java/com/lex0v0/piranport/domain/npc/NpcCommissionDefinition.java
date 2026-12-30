@@ -37,12 +37,7 @@ public record NpcCommissionDefinition(
 
     public enum CycleType {
         DAILY,
-        WEEKLY;
-
-        public static CycleType parse(String raw) {
-            if (raw == null || raw.isBlank()) return DAILY;
-            return "WEEKLY".equalsIgnoreCase(raw.trim()) ? WEEKLY : DAILY;
-        }
+        WEEKLY
     }
 
     public enum ObjectiveType {
@@ -54,16 +49,7 @@ public record NpcCommissionDefinition(
         CRAFT_SHIPYARD_OR_FACTORY,
         DELIVER_ITEM,
         DELIVER_ITEM_TAG,
-        DELIVER_BLUEPRINT;
-
-        public static ObjectiveType parse(String raw) {
-            if (raw == null || raw.isBlank()) return KILL_ENTITY_TAG;
-            try {
-                return valueOf(raw.trim().toUpperCase(java.util.Locale.ROOT));
-            } catch (IllegalArgumentException ignored) {
-                return KILL_ENTITY_TAG;
-            }
-        }
+        DELIVER_BLUEPRINT
     }
 
     public NpcCommissionDefinition {

@@ -34,7 +34,6 @@ public final class TargetBeaconMenu extends AbstractBlockEntityMenu<TargetBeacon
     public boolean isCruising() { return data.get(1) != 0; }
     public TargetBeaconConfig.ArmorTier armorTier() { return TargetBeaconConfig.ArmorTier.fromOrdinal(data.get(2)); }
     public boolean isActive() { return data.get(3) != 0; }
-    public boolean hasTarget() { return data.get(4) != 0; }
     public int windowHits() { return data.get(5); }
     public float windowDamage() { return data.get(6) / 10.0F; }
     public float windowDps() { return data.get(7) / 10.0F; }

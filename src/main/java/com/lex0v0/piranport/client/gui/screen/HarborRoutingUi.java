@@ -94,15 +94,6 @@ public final class HarborRoutingUi {
     public static void renderCategoryRows(
             GuiGraphics g, UiFrame ui, Font font, int labelX, int startY, int rowStep, int labelMaxW,
             int btnX, int btnW, List<RouteCategory> categories, ToIntFunction<RouteCategory> targetGetter,
-            @Nullable List<NodeSummary> nodes, boolean online, boolean filterByKind,
-            BiConsumer<RouteCategory, Integer> onSelect) {
-        renderCategoryRows(g, ui, font, labelX, startY, rowStep, labelMaxW, btnX, btnW,
-                categories, targetGetter, nodes, null, online, filterByKind, onSelect);
-    }
-
-    public static void renderCategoryRows(
-            GuiGraphics g, UiFrame ui, Font font, int labelX, int startY, int rowStep, int labelMaxW,
-            int btnX, int btnW, List<RouteCategory> categories, ToIntFunction<RouteCategory> targetGetter,
             @Nullable List<NodeSummary> nodes, @Nullable BlockPos origin, boolean online, boolean filterByKind,
             BiConsumer<RouteCategory, Integer> onSelect) {
         for (int i = 0; i < categories.size(); i++) {

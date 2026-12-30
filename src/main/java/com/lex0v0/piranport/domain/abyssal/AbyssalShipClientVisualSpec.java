@@ -36,7 +36,6 @@ public record AbyssalShipClientVisualSpec(
     }
 
     public boolean hasMainGun() { return (weaponFeatureMask & BIT_MAIN_GUN) != 0; }
-    public boolean hasSecondaryAa() { return (weaponFeatureMask & BIT_SECONDARY_AA) != 0; }
     public boolean hasTorpedo() { return (weaponFeatureMask & BIT_TORPEDO) != 0; }
     public boolean hasAswSonar() { return (weaponFeatureMask & BIT_ASW_SONAR) != 0; }
     public boolean hasMissile() { return (weaponFeatureMask & BIT_MISSILE) != 0; }

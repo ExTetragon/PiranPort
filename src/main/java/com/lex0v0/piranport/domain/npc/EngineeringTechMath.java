@@ -3,7 +3,6 @@ package com.lex0v0.piranport.domain.npc;
 import static com.lex0v0.piranport.domain.equipment.EquipmentSurvivalMath.MAX_ENGINEERING_NODE_LEVEL;
 import static com.lex0v0.piranport.domain.npc.EngineeringBranch.*;
 
-import com.lex0v0.piranport.domain.equipment.EquipmentSurvivalMath;
 import com.lex0v0.piranport.domain.ship.ShipSize;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -192,60 +191,10 @@ public final class EngineeringTechMath {
         return reachable;
     }
 
-    public static int applyProductionSpeedup(int baseTicks, int schedulingLevel) {
-        return applyProductionSpeedupDelta(baseTicks, -0.10 * clampLevel(schedulingLevel));
-    }
-
     public static int applyProductionSpeedupDelta(int baseTicks, double productionTicksDelta) {
         if (baseTicks <= 0) return baseTicks;
         int scaledTicks = (int) Math.round(baseTicks * Math.clamp(1.0 + productionTicksDelta, 0.10, 10.0));
         return baseTicks >= 20 ? Math.max(20, scaledTicks) : Math.max(1, scaledTicks);
-    }
-
-    public static double combinedFuelMultiplier(int generalFuelLevel, int shipFuelLevel, double shipFuelStepPerLevel) {
-        return Math.max(0.60, (1.0 - 0.04 * clampLevel(generalFuelLevel))
-                * (1.0 - shipFuelStepPerLevel * clampLevel(shipFuelLevel)));
-    }
-
-    public static double effectiveAntiShockMitigation(double baseArmorPoints, float armorIgnore, int reinforcedBulkheadLevel) {
-        return effectiveAntiShockMitigationBonus(baseArmorPoints, armorIgnore, 0.03 * clampLevel(reinforcedBulkheadLevel));
-    }
-
-    public static double effectiveAntiShockMitigationBonus(double baseArmorPoints, float armorIgnore, double antiShockBonus) {
-        return effectiveAntiShockMitigationBonus(baseArmorPoints, armorIgnore, antiShockBonus, EquipmentSurvivalMath.NAVAL_MITIGATION_CAP);
-    }
-
-    public static double effectiveAntiShockMitigationBonus(double baseArmorPoints, float armorIgnore,
-                                                           double antiShockBonus, double mitigationCap) {
-        double pen = Math.clamp(armorIgnore, 0.0F, 1.0F);
-        double cap = Double.isFinite(mitigationCap) ? Math.clamp(mitigationCap, 0.0, 0.90) : EquipmentSurvivalMath.NAVAL_MITIGATION_CAP;
-        double rawArmor = 0.0;
-        if (baseArmorPoints > 0.0) {
-            double effectivePoints = baseArmorPoints * (1.0 - pen);
-            if (effectivePoints > 0.0) {
-                rawArmor = effectivePoints / (effectivePoints + EquipmentSurvivalMath.NAVAL_MITIGATION_HALF_POINT);
-            }
-        }
-        return Math.min(cap, rawArmor + Math.max(0.0, antiShockBonus) * (1.0 - pen));
-    }
-
-    public static float applyNavalMitigationWithBulkhead(float incomingDamage, double armorPoints,
-            float armorIgnore, int reinforcedBulkheadLevel) {
-        return applyNavalMitigationWithAntiShock(incomingDamage, armorPoints, armorIgnore,
-                0.03 * clampLevel(reinforcedBulkheadLevel));
-    }
-
-    public static float applyNavalMitigationWithAntiShock(float incomingDamage, double armorPoints,
-            float armorIgnore, double antiShockBonus) {
-        return applyNavalMitigationWithAntiShock(incomingDamage, armorPoints, armorIgnore,
-                antiShockBonus, EquipmentSurvivalMath.NAVAL_MITIGATION_CAP);
-    }
-
-    public static float applyNavalMitigationWithAntiShock(float incomingDamage, double armorPoints,
-            float armorIgnore, double antiShockBonus, double mitigationCap) {
-        if (incomingDamage <= 0.0F) return incomingDamage;
-        double mitigation = effectiveAntiShockMitigationBonus(armorPoints, armorIgnore, antiShockBonus, mitigationCap);
-        return Math.max(Math.min(incomingDamage, 1.0F), (float) (incomingDamage * (1.0 - mitigation)));
     }
 
     // 按在线参与者加算总增幅结算战斗货币产出（整数保底 + 小数部分概率 +1），消除浮点尾数噪点并饱和至 Integer.MAX_VALUE。
@@ -262,10 +211,6 @@ public final class EngineeringTechMath {
         double frac = (scaledBps % 10000L) / 10000.0;
         boolean extra = Double.isFinite(rollUnit) && rollUnit >= 0.0 && rollUnit < frac;
         return (int) Math.min(Integer.MAX_VALUE, guaranteed + (extra ? 1L : 0L));
-    }
-
-    private static int clampLevel(int level) {
-        return Math.clamp(level, 0, MAX_ENGINEERING_NODE_LEVEL);
     }
 
     // 效果为有符号增量，比例使用小数。未激活节点和效果按零读取。
@@ -288,11 +233,6 @@ public final class EngineeringTechMath {
         public double fuelMultiplier() {
             return Math.max(0.60, (1.0 + effectValue("general_fuel")) * (1.0 + effectValue("ship_fuel")));
         }
-    }
-
-    public static EngineeringBonuses evaluate(Map<ResourceLocation, Integer> levels,
-            @Nullable ShipSize activeTransformedShipSize) {
-        return evaluate(levels, activeTransformedShipSize, BUILTIN_NODES);
     }
 
     public static EngineeringBonuses evaluate(Map<ResourceLocation, Integer> levels,

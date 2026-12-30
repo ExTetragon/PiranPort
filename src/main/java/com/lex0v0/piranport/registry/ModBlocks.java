@@ -78,7 +78,7 @@ public final class ModBlocks {
                     .instrument(NoteBlockInstrument.IRON_XYLOPHONE)
                     .requiresCorrectToolForDrops()
                     .sound(SoundType.METAL)
-                    .strength(6.0F, 10.0F)));
+                    .strength(6.0F, 13.0F)));
 
     public static final DeferredBlock<FuelBarrelBlock> FUEL_BARREL = BLOCKS.register("fuel_barrel",
             () -> new FuelBarrelBlock(BlockBehaviour.Properties.of()
@@ -125,7 +125,7 @@ public final class ModBlocks {
                 .instrument(NoteBlockInstrument.BASEDRUM)
                 .requiresCorrectToolForDrops()
                 .sound(SoundType.DEEPSLATE_BRICKS)
-                .strength(2.5F, 6.0F);
+                .strength(2.5F, 9.0F);
     }
 
     public static final DeferredBlock<Block> ABYSSAL_STONE_BRICKS = BLOCKS.register("abyssal_stone_bricks",
@@ -156,7 +156,7 @@ public final class ModBlocks {
                 .instrument(NoteBlockInstrument.IRON_XYLOPHONE)
                 .requiresCorrectToolForDrops()
                 .sound(SoundType.NETHERITE_BLOCK)
-                .strength(3.5F, 8.0F);
+                .strength(3.5F, 13.0F);
     }
 
     public static final DeferredBlock<Block> ABYSSAL_STEEL_DECK = BLOCKS.register("abyssal_steel_deck",
@@ -194,7 +194,7 @@ public final class ModBlocks {
     public static final DeferredBlock<AbyssalStonePillarBlock> ABYSSAL_STONE_PILLAR = BLOCKS.register("abyssal_stone_pillar",
             () -> new AbyssalStonePillarBlock(abyssalStoneBrickProperties().noOcclusion()));
     public static final DeferredBlock<Block> CRACKED_ABYSSAL_STONE_BRICKS = BLOCKS.register("cracked_abyssal_stone_bricks",
-            () -> new Block(abyssalStoneBrickProperties()));
+            () -> new Block(abyssalStoneBrickProperties().explosionResistance(6.0F)));
     public static final DeferredBlock<Block> BARNACLED_ABYSSAL_STONE_BRICKS = BLOCKS.register("barnacled_abyssal_stone_bricks",
             () -> new Block(abyssalStoneBrickProperties()));
 
@@ -221,7 +221,7 @@ public final class ModBlocks {
                 .instrument(NoteBlockInstrument.BASEDRUM)
                 .requiresCorrectToolForDrops()
                 .sound(SoundType.DEEPSLATE)
-                .strength(3.0F, 9.0F);
+                .strength(3.0F, 11.0F);
     }
 
     public static final DeferredBlock<Block> ABYSSAL_CONCRETE = BLOCKS.register("abyssal_concrete",
@@ -244,7 +244,7 @@ public final class ModBlocks {
                     .isViewBlocking((state, level, pos) -> false)));
 
     public static final DeferredBlock<Block> ABYSSAL_HULL_PLATE = BLOCKS.register("abyssal_hull_plate",
-            () -> new Block(abyssalSteelDeckProperties()));
+            () -> new Block(abyssalSteelDeckProperties().explosionResistance(17.0F)));
 
     public static final DeferredBlock<RunwayMarkingDeckBlock> RUNWAY_THRESHOLD_DECK = BLOCKS.register("runway_threshold_deck",
             () -> new RunwayMarkingDeckBlock(abyssalSteelDeckProperties()));
@@ -259,7 +259,7 @@ public final class ModBlocks {
             () -> new Block(abyssalSteelDeckProperties()));
 
     public static final DeferredBlock<Block> RUSTED_ABYSSAL_STEEL_DECK = BLOCKS.register("rusted_abyssal_steel_deck",
-            () -> new Block(abyssalSteelDeckProperties()));
+            () -> new Block(abyssalSteelDeckProperties().explosionResistance(8.0F)));
 
     // 4.1.3 港区中枢提督府、港区商店与港区餐厅（0.3.7 正式替换海军锅/测绘台/港务联络台）
     public static final DeferredBlock<com.lex0v0.piranport.content.block.AdmiraltyBlock> ADMIRALTY = BLOCKS.register("admiralty",

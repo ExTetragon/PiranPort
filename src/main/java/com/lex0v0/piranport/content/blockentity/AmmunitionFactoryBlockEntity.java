@@ -3,6 +3,7 @@ package com.lex0v0.piranport.content.blockentity;
 import com.lex0v0.piranport.content.blockentity.manufacturing.AmmunitionBrowseState;
 import com.lex0v0.piranport.content.blockentity.manufacturing.AmmunitionJob;
 import com.lex0v0.piranport.content.blockentity.manufacturing.AmmunitionMaterials;
+import com.lex0v0.piranport.content.harbor.HarborRegistrySavedData;
 import com.lex0v0.piranport.domain.npc.EngineeringTechMath;
 import com.lex0v0.piranport.util.ModLog;
 import com.lex0v0.piranport.content.menu.AmmunitionFactoryMenu;
@@ -83,7 +84,6 @@ public final class AmmunitionFactoryBlockEntity extends BlockEntity implements c
             autoMode = next; autoTarget = nextTarget; lastAutoRetryRevision = Long.MIN_VALUE; changed();
         }
     }
-    public @Nullable ResourceLocation autoTarget(){return autoTarget;}
     public int wirelessTarget(){return wirelessTarget;}
     public void setWirelessTarget(int target){
         int next = target < WIRELESS_AUTO_DESK ? WIRELESS_LOCAL : target;
@@ -311,16 +311,13 @@ public final class AmmunitionFactoryBlockEntity extends BlockEntity implements c
         boundHarborId=t.hasUUID("BoundHarborId")?t.getUUID("BoundHarborId"):null;
         lastAutoRetryRevision=Long.MIN_VALUE;revision++;
     }
-    @Override public void onLoad(){
+    @Override
+    public void onLoad() {
         super.onLoad();
-        if(level instanceof net.minecraft.server.level.ServerLevel sl&&sl.dimension()==Level.OVERWORLD){
-            var reg=com.lex0v0.piranport.content.harbor.HarborRegistrySavedData.get(sl);
-            if(boundHarborId==null||!reg.hasHarbor(boundHarborId)){
-                UUID adopted=reg.resolveHarborForUnowned(worldPosition);
-                if(!java.util.Objects.equals(boundHarborId,adopted)){boundHarborId=adopted;setChanged();}
-            }
-        }
-        if(invalidJob)ModLog.invalidRestore(this,"Job");else if(job!=null)ModLog.machine(ModLog.Event.JOB_RESTORE,this,"job",job.id,"completed",job.completedRuns);invalidJob=false;
+        HarborRegistrySavedData.adoptOnLoad(this);
+        if (invalidJob) ModLog.invalidRestore(this, "Job");
+        else if (job != null) ModLog.machine(ModLog.Event.JOB_RESTORE, this, "job", job.id, "completed", job.completedRuns);
+        invalidJob = false;
     }
     @Override protected void collectImplicitComponents(DataComponentMap.Builder components){
         super.collectImplicitComponents(components);

@@ -7,6 +7,7 @@ import com.lex0v0.piranport.content.entity.combat.NavalFactionPolicy;
 import com.lex0v0.piranport.content.entity.combat.NavalMissileEntity;
 import com.lex0v0.piranport.domain.combat.AircraftBallisticsMath;
 import com.lex0v0.piranport.domain.combat.BallisticFcsSolver;
+import com.lex0v0.piranport.domain.combat.CombatWeaponChannel;
 import com.lex0v0.piranport.domain.combat.LockSensorProfile;
 import com.lex0v0.piranport.domain.combat.MissileBallisticsMath;
 import com.lex0v0.piranport.domain.combat.SensorContactVisibilityPolicy.ObservationSource;
@@ -23,6 +24,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
@@ -35,32 +37,29 @@ import org.jetbrains.annotations.Nullable;
 final class FcsLockResolver {
     private static final double SECONDARY_MAX_UNDERWATER_DEPTH = 4.0;
 
-    record LockCandidate(LivingEntity entity, ObservationSource source) {}
+    record LockCandidate(Entity entity, ObservationSource source) {}
     record SecondaryTargetHit(Entity target, Vec3 aimPoint) {}
-    record LockedLiving(LivingEntity target, Vec3 center, LockSensorProfile sensor) {}
+    record LockedTarget(Entity target, Vec3 center, LockSensorProfile sensor) {}
 
     private FcsLockResolver() {}
 
-    // 统一校验当前火控锁定的有效生物目标（主炮/深弹用 canTrackUnderwater，鱼雷用 canDetectSubmergedStealth）。
-    static @Nullable LockedLiving resolveLockedLiving(ServerPlayer player, PlayerRiggingData data,
-                                                      boolean allowFcsLock, boolean requireStealthSonar) {
-        if (!allowFcsLock || !data.lockState().hasLock() || !data.lockState().lineOfSightValid()) return null;
-        Entity locked = player.serverLevel().getEntity(data.lockState().targetUuid());
+    // 发射时按实际武器通道复核。切槽或错峰齐射时，深弹与鱼雷不能沿用主炮的水晶锁。
+    static @Nullable LockedTarget resolveLockedTarget(ServerPlayer player, PlayerRiggingData data,
+                                                      boolean allowFcsLock, CombatWeaponChannel channel) {
+        if (!allowFcsLock || !data.lockState().lineOfSightValid()) return null;
+        Entity locked = data.lockState().currentTarget(player);
+        if (locked == null || (channel != CombatWeaponChannel.MAIN_GUN && !(locked instanceof LivingEntity))) return null;
         LockSensorProfile sensor = PlayerRiggingCombatController.sensorProfile(player);
-        if (!(locked instanceof LivingEntity living) || !living.isAlive()
-                || NavalCombatDamage.isFriendlyOrImmune(living, player)) {
-            return null;
-        }
-        boolean underwater = living.isUnderWater();
-        boolean sonarOk = requireStealthSonar ? sensor.canDetectSubmergedStealth() : sensor.canTrackUnderwater();
+        boolean underwater = locked.isUnderWater();
+        boolean sonarOk = channel == CombatWeaponChannel.TORPEDO ? sensor.canDetectSubmergedStealth() : sensor.canTrackUnderwater();
         if (underwater && !sonarOk) return null;
-        Vec3 center = living.getBoundingBox().getCenter();
+        Vec3 center = locked.getBoundingBox().getCenter();
         double maxRange = sensor.effectiveRange(underwater);
         if (maxRange <= 0.0 || player.getEyePosition().distanceToSqr(center) > maxRange * maxRange
-                || !FireControlLockState.hasClearLineOfSight(player, player.getEyePosition(), center, living)) {
+                || !FireControlLockState.hasClearLineOfSight(player, player.getEyePosition(), center, locked)) {
             return null;
         }
-        return new LockedLiving(living, center, sensor);
+        return new LockedTarget(locked, center, sensor);
     }
 
     // 返回指定槽位在目标方向上的炮座解算姿态；若舰装未配置该槽位机械限位则返回 null。
@@ -216,19 +215,19 @@ final class FcsLockResolver {
         return false;
     }
 
-    static @Nullable LockCandidate findLockCandidateWithSource(ServerPlayer player, LockSensorProfile sensor) {
+    static @Nullable LockCandidate findLockCandidateWithSource(ServerPlayer player, LockSensorProfile sensor, boolean mainGun) {
         boolean weaponsFree = PlayerRiggingRules.isWeaponsFreeMode(player);
         boolean hasRecon = !SensorContactTracker.findActiveReconPlanes(player).isEmpty();
         double maxRange = Math.max(sensor.maxLockRange(), sensor.maxUnderwaterLockRange());
         if (hasRecon) maxRange = Math.max(maxRange, AircraftBallisticsMath.RECON_RELAY_MAX_RANGE);
         Vec3 eye = player.getEyePosition(), look = player.getLookAngle();
-        List<LivingEntity> entities = player.level().getEntitiesOfClass(LivingEntity.class,
-                player.getBoundingBox().inflate(maxRange), e -> NavalFactionPolicy.canManualLock(e, player, weaponsFree));
-        LivingEntity best = null;
+        List<Entity> entities = player.level().getEntities(player, player.getBoundingBox().inflate(maxRange),
+                e -> (mainGun || e instanceof LivingEntity) && NavalFactionPolicy.canManualLock(e, player, weaponsFree));
+        Entity best = null;
         ObservationSource bestSource = ObservationSource.SELF;
         double bestAngle = PlayerRiggingCombatController.LOCK_ACQUIRE_CONE_DEG;
         double bestDistSqr = Double.MAX_VALUE;
-        for (LivingEntity entity : entities) {
+        for (Entity entity : entities) {
             boolean underwater = entity.isUnderWater();
             Vec3 center = entity.getBoundingBox().getCenter();
             double distSqr = eye.distanceToSqr(center);
@@ -240,9 +239,9 @@ final class FcsLockResolver {
             if (FireControlLockState.isTargetWithinSelfSensorRange(entity, underwater, sensor, distSqr, false, 0, 0)
                     && FireControlLockState.hasClearLineOfSight(player, eye, center, entity)) {
                 candidateSource = ObservationSource.SELF;
-            } else if (!underwater && hasRecon
+            } else if (entity instanceof LivingEntity living && !underwater && hasRecon
                     && distSqr <= AircraftBallisticsMath.RECON_RELAY_MAX_RANGE * AircraftBallisticsMath.RECON_RELAY_MAX_RANGE
-                    && SensorContactTracker.isReconRelayTargetVisible(player, entity)) {
+                    && SensorContactTracker.isReconRelayTargetVisible(player, living)) {
                 candidateSource = ObservationSource.RECON_RELAY;
             }
             if (candidateSource != null
@@ -270,7 +269,10 @@ final class FcsLockResolver {
         Vec3 targetEnd = blockHit.getType() == HitResult.Type.MISS ? end : blockHit.getLocation();
         EntityHitResult entityHit = ProjectileUtil.getEntityHitResult(
                 player.level(), player, eye, targetEnd, new AABB(eye, targetEnd).inflate(1.0),
-                e -> e instanceof LivingEntity && !NavalCombatDamage.isFriendlyOrImmune(e, player));
+                e -> NavalFactionPolicy.isMainGunTargetType(e) && !NavalCombatDamage.isFriendlyOrImmune(e, player));
+        if (entityHit != null && entityHit.getEntity() instanceof EndCrystal crystal) {
+            return crystal.getBoundingBox().getCenter();
+        }
         return entityHit != null ? entityHit.getLocation() : targetEnd;
     }
 

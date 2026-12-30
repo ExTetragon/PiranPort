@@ -25,7 +25,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
-import net.minecraft.core.UUIDUtil;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
@@ -216,8 +215,6 @@ public final class PlayerRiggingData {
     private final Map<Integer, UUID> activeSortieEntityUuids = new HashMap<>();
     private final AircraftTacticalMode[] aircraftTacticalModes = new AircraftTacticalMode[WEAPON_WARMUP_SLOTS];
     private final AircraftFlightState[] aircraftFlightStates = new AircraftFlightState[WEAPON_WARMUP_SLOTS];
-    private final int[] aircraftLiveFuelMb = new int[WEAPON_WARMUP_SLOTS];
-    private final int[] aircraftLiveAmmo = new int[WEAPON_WARMUP_SLOTS];
     private final long[] weaponReloadEndTicks = new long[WEAPON_WARMUP_SLOTS];
     private final int[] weaponReloadDurationTicks = new int[WEAPON_WARMUP_SLOTS];
     private final boolean[] weaponAwaitingAmmoReload = new boolean[WEAPON_WARMUP_SLOTS];
@@ -267,8 +264,6 @@ public final class PlayerRiggingData {
                 if (rec != null && rec.slotIndex() >= 0 && rec.slotIndex() < WEAPON_WARMUP_SLOTS) {
                     this.activeSorties.put(rec.slotIndex(), rec);
                     this.aircraftTacticalModes[rec.slotIndex()] = rec.tacticalMode();
-                    this.aircraftLiveFuelMb[rec.slotIndex()] = Math.max(0, rec.remainingFuelMb());
-                    this.aircraftLiveAmmo[rec.slotIndex()] = Math.max(0, rec.remainingAmmoCount());
                 }
             }
         }
@@ -361,9 +356,6 @@ public final class PlayerRiggingData {
     }
     int weaponReloadDurationTicks(int slot) {
         return slot >= 0 && slot < WEAPON_WARMUP_SLOTS ? weaponReloadDurationTicks[slot] : 0;
-    }
-    public long[] copyWeaponReloadEndTicks() {
-        return Arrays.copyOf(weaponReloadEndTicks, weaponReloadEndTicks.length);
     }
     long secondaryReloadEndTick(int slot) {
         return slot >= 0 && slot < EQUIPMENT_WARMUP_SLOTS ? secondaryReloadEndTicks[slot] : 0L;
@@ -502,8 +494,6 @@ public final class PlayerRiggingData {
         }
         aircraftTacticalModes[slot] = record.tacticalMode();
         aircraftFlightStates[slot] = state == null ? AircraftFlightState.PATROL : state;
-        aircraftLiveFuelMb[slot] = Math.max(0, record.remainingFuelMb());
-        aircraftLiveAmmo[slot] = Math.max(0, record.remainingAmmoCount());
     }
     public void updateActiveSortieProgress(int slot, int remainingAmmo, float remainingHp, long lastDamagedTick,
                                            int remainingFuelMb, AircraftFlightState state,
@@ -525,15 +515,11 @@ public final class PlayerRiggingData {
         activeSorties.put(slot, updated);
         aircraftTacticalModes[slot] = nextMode;
         aircraftFlightStates[slot] = state == null ? AircraftFlightState.PATROL : state;
-        aircraftLiveFuelMb[slot] = updated.remainingFuelMb();
-        aircraftLiveAmmo[slot] = updated.remainingAmmoCount();
     }
     public @Nullable ActiveSortieRecord removeActiveSortie(int slot) {
         activeSortieEntityUuids.remove(slot);
         if (slot >= 0 && slot < WEAPON_WARMUP_SLOTS) {
             aircraftFlightStates[slot] = AircraftFlightState.IDLE;
-            aircraftLiveFuelMb[slot] = 0;
-            aircraftLiveAmmo[slot] = 0;
         }
         return activeSorties.remove(slot);
     }
@@ -556,10 +542,12 @@ public final class PlayerRiggingData {
         return s == null ? AircraftFlightState.IDLE : s;
     }
     public int aircraftLiveFuelMb(int slot) {
-        return slot >= 0 && slot < WEAPON_WARMUP_SLOTS ? aircraftLiveFuelMb[slot] : 0;
+        ActiveSortieRecord sortie = activeSorties.get(slot);
+        return sortie == null ? 0 : Math.max(0, sortie.remainingFuelMb());
     }
     public int aircraftLiveAmmo(int slot) {
-        return slot >= 0 && slot < WEAPON_WARMUP_SLOTS ? aircraftLiveAmmo[slot] : 0;
+        ActiveSortieRecord sortie = activeSorties.get(slot);
+        return sortie == null ? 0 : Math.max(0, sortie.remainingAmmoCount());
     }
     public List<AircraftTacticalMode> copyAircraftTacticalModes() {
         List<AircraftTacticalMode> list = new ArrayList<>(WEAPON_WARMUP_SLOTS);
@@ -578,14 +566,14 @@ public final class PlayerRiggingData {
     public List<Integer> copyAircraftLiveFuelMb() {
         List<Integer> list = new ArrayList<>(WEAPON_WARMUP_SLOTS);
         for (int i = 0; i < WEAPON_WARMUP_SLOTS; i++) {
-            list.add(aircraftLiveFuelMb[i]);
+            list.add(aircraftLiveFuelMb(i));
         }
         return List.copyOf(list);
     }
     public List<Integer> copyAircraftLiveAmmo() {
         List<Integer> list = new ArrayList<>(WEAPON_WARMUP_SLOTS);
         for (int i = 0; i < WEAPON_WARMUP_SLOTS; i++) {
-            list.add(aircraftLiveAmmo[i]);
+            list.add(aircraftLiveAmmo(i));
         }
         return List.copyOf(list);
     }

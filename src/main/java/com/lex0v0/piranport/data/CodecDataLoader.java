@@ -74,11 +74,6 @@ public final class CodecDataLoader extends SimpleJsonResourceReloadListener {
         return codec.parse(JsonOps.INSTANCE, element).getOrThrow(IllegalArgumentException::new);
     }
 
-    public static <T> @Nullable T decodeOptional(Codec<T> codec, JsonObject parent, String key) {
-        if (!parent.has(key) || parent.get(key).isJsonNull()) return null;
-        return decode(codec, parent.get(key));
-    }
-
     public static void forEachObject(
             String catalogName,
             Map<ResourceLocation, JsonElement> objects,

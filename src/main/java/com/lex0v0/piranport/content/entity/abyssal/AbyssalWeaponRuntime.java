@@ -1,5 +1,8 @@
 package com.lex0v0.piranport.content.entity.abyssal;
 
+import com.lex0v0.piranport.domain.combat.MissileBallisticsMath;
+import com.lex0v0.piranport.content.entity.abyssal.AbyssalFireControl.Slot;
+import com.lex0v0.piranport.content.entity.combat.ApSalvo;
 import com.lex0v0.piranport.content.entity.combat.DepthChargeEntity;
 import com.lex0v0.piranport.content.entity.combat.NavalAircraftEntity;
 import com.lex0v0.piranport.content.entity.combat.NavalCombatDamage;
@@ -7,13 +10,9 @@ import com.lex0v0.piranport.content.entity.combat.NavalMissileEntity;
 import com.lex0v0.piranport.content.entity.combat.NavalShellEntity;
 import com.lex0v0.piranport.content.entity.combat.NavalTorpedoEntity;
 import com.lex0v0.piranport.domain.abyssal.AbyssalAaMode;
-import com.lex0v0.piranport.domain.abyssal.AbyssalAmmoPolicy;
-import com.lex0v0.piranport.domain.abyssal.AbyssalFormationGeometry;
-import com.lex0v0.piranport.domain.abyssal.AbyssalFormationRole;
 import com.lex0v0.piranport.domain.abyssal.AbyssalHullClass;
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpec;
 import com.lex0v0.piranport.domain.abyssal.AbyssalWeaponAnchorKind;
-import com.lex0v0.piranport.domain.abyssal.AbyssalSquadState;
 import com.lex0v0.piranport.domain.abyssal.AbyssalWeaponLoadout;
 import com.lex0v0.piranport.domain.campaign.CampaignOminousAffix;
 import com.lex0v0.piranport.domain.combat.BallisticFcsSolver;
@@ -43,11 +42,11 @@ public final class AbyssalWeaponRuntime {
     private int mainCooldownTicks;
     private int mainTelegraphRemaining;
     private int mainVolleyShotsRemaining;
+    private boolean firstMainShot;
+    private @Nullable ApSalvo mainApSalvo;
     private int mainVolleyStaggerTimer;
     private ShellType pendingMainShellType = ShellType.HE;
     private float pendingMainExtraDispersionDeg;
-    private long lastStaggeredPressureWaveTick = Long.MIN_VALUE;
-    private boolean mainStaggerUsedThisCycle;
     private @Nullable Vec3 lockedAimPoint;
 
     private int secondarySurfaceCooldownTicks = 20;
@@ -121,16 +120,17 @@ public final class AbyssalWeaponRuntime {
                 || antiShipMissileTelegraphRemaining > 0;
     }
 
-    public boolean isPendingApSalvo() {
-        return mainTelegraphRemaining > 0 && pendingMainShellType == ShellType.AP;
-    }
-
     public void resetCombatCycles(AbstractAbyssalShipEntity owner) {
         mainTelegraphRemaining = 0;
         mainVolleyShotsRemaining = 0;
+        mainApSalvo = null;
         mainVolleyStaggerTimer = 0;
         pendingMainExtraDispersionDeg = 0.0F;
-        mainStaggerUsedThisCycle = false;
+        owner.fireControl.cancel(Slot.MAIN);
+        owner.fireControl.cancel(Slot.SECONDARY);
+        owner.fireControl.cancel(Slot.TUBE);
+        owner.fireControl.cancel(Slot.DEPTH);
+        owner.fireControl.cancel(Slot.MISSILE);
         lockedAimPoint = null;
         torpedoTelegraphRemaining = 0;
         lockedTorpedoDirection = null;
@@ -143,6 +143,7 @@ public final class AbyssalWeaponRuntime {
     // 旗舰阵亡进入 SHAKEN 失调期：打断未完成的协同主炮蓄力并略延后装填，保留基础近防与自保能力。
     public void onSquadShaken(AbstractAbyssalShipEntity owner) {
         if (mainTelegraphRemaining > 0) {
+            owner.fireControl.cancel(Slot.MAIN);
             mainTelegraphRemaining = 0;
             lockedAimPoint = null;
             mainCooldownTicks = Math.max(mainCooldownTicks, 20);
@@ -212,13 +213,13 @@ public final class AbyssalWeaponRuntime {
         }
     }
 
-    // 槽位 1：主炮（HE / AP / 自适应 HE-AP + 蓄力前兆 + 错峰齐射；兼容旧 7 参入口）。
+    // 槽位 1：主炮。中继射击由调用方传入额外散布。
     public void tickMainBattery(
             ServerLevel sl, AbstractAbyssalShipEntity owner, LivingEntity target,
             Vec3 targetVelocity, AbyssalShipSpec spec,
             Function<Boolean, Vec3> muzzleProvider,
             @Nullable String logAction) {
-        tickMainBattery(sl, owner, target, targetVelocity, spec, muzzleProvider, logAction, 0.0F, null);
+        tickMainBattery(sl, owner, target, targetVelocity, spec, muzzleProvider, logAction, 0.0F);
     }
 
     public void tickMainBattery(
@@ -226,10 +227,17 @@ public final class AbyssalWeaponRuntime {
             Vec3 targetVelocity, AbyssalShipSpec spec,
             Function<Boolean, Vec3> muzzleProvider,
             @Nullable String logAction,
-            float extraDispersionDeg,
-            @Nullable AbyssalFleetSquad squad) {
+            float extraDispersionDeg) {
         AbyssalWeaponLoadout.MainBatterySpec main = spec.weapons().mainBattery();
         if (main == null) return;
+        owner.fireControl.contact(sl, Slot.MAIN);
+        if ((mainTelegraphRemaining > 0 || mainVolleyShotsRemaining > 0)
+                && !owner.fireControl.advance(sl, Slot.MAIN, target)) {
+            mainTelegraphRemaining = mainVolleyShotsRemaining = mainVolleyStaggerTimer = 0;
+            mainApSalvo = null;
+            lockedAimPoint = null;
+            owner.setChargingSalvo(isAnyTelegraphActive());
+        }
 
         if (mainTelegraphRemaining > 0) {
             mainTelegraphRemaining--;
@@ -245,8 +253,7 @@ public final class AbyssalWeaponRuntime {
                 return;
             }
             owner.setChargingSalvo(isAnyTelegraphActive());
-            mainVolleyShotsRemaining = main.volleySize();
-            mainVolleyStaggerTimer = 0;
+            beginMainVolley(main);
         }
 
         if (mainVolleyShotsRemaining > 0) {
@@ -263,41 +270,25 @@ public final class AbyssalWeaponRuntime {
         if (mainCooldownTicks > 0) return;
         double dist = owner.distanceTo(target);
         double effectiveMaxRange = extraDispersionDeg > 0.0F
-                ? Math.max(main.maxRange(), spec.sightRange() * (squad != null ? squad.sharedContactRangeMultiplier() : 1.25))
+                ? Math.max(main.maxRange(), spec.sightRange() * AbyssalFleetSquad.SHARED_CONTACT_RANGE)
                 : main.maxRange();
         if (dist < main.minRange() || dist > effectiveMaxRange) return;
-
-        // 轻量波次错峰节拍：前锋放雷或航母投弹压制窗口内，后排主力每轮装填至多顺延一次（防连续波次饿死主炮）。
-        if (!mainStaggerUsedThisCycle && squad != null && squad.state() == AbyssalSquadState.ACTIVE
-                && (owner.formationRole() == AbyssalFormationRole.MAIN_LINE || owner.formationRole() == AbyssalFormationRole.FLAGSHIP)) {
-            long now = sl.getGameTime();
-            long waveTick = squad.lastPressureWaveTick();
-            if (squad.pressureWindowUntilTick() > now
-                    && waveTick != lastStaggeredPressureWaveTick
-                    && now - waveTick <= 18L) {
-                lastStaggeredPressureWaveTick = waveTick;
-                mainStaggerUsedThisCycle = true;
-                int syncDelay = AbyssalFormationGeometry.behaviorProfile(squad.formation()).mainSalvoSyncDelayTicks();
-                if (syncDelay > 0) {
-                    mainCooldownTicks = syncDelay;
-                    return;
-                }
-            }
-        }
-
-        mainStaggerUsedThisCycle = false;
 
         Vec3 muzzle = muzzleProvider.apply(true);
         Vec3 targetCenter = target.getBoundingBox().getCenter();
         double approxTicks = Math.clamp(muzzle.distanceTo(targetCenter) / Math.max(0.5, main.shellSpeed()), 2.0, 45.0);
-        lockedAimPoint = targetCenter.add(targetVelocity.scale(approxTicks * main.leadFactor()));
+        Vec3 aim = targetCenter.add(targetVelocity.scale(approxTicks * main.leadFactor()));
+        var arc = BallisticFcsSolver.solveLowArcStatic(muzzle, aim, main.shellSpeed(), main.shellGravity());
+        int flight = ticks(arc.solvable() ? arc.flightTicks() : approxTicks);
+        if (!owner.fireControl.ready(sl, Slot.MAIN, target, main.telegraphTicks() + flight,
+                main.volleySize(), Math.max(1, main.volleyStaggerTicks()), main.damage())) return;
+        lockedAimPoint = aim;
         pendingMainShellType = selectMainShellType(main, target);
         pendingMainExtraDispersionDeg = Math.max(0.0F, extraDispersionDeg);
         mainCooldownTicks = scaleAffixCooldown(owner, main.fireIntervalTicks(), 1.0F);
 
         if (main.telegraphTicks() <= 0) {
-            mainVolleyShotsRemaining = main.volleySize();
-            mainVolleyStaggerTimer = 0;
+            beginMainVolley(main);
             fireMainShell(sl, owner, spec, main, muzzleProvider.apply((mainVolleyShotsRemaining & 1) == 1), logAction);
             mainVolleyShotsRemaining--;
             mainVolleyStaggerTimer = main.volleyStaggerTicks();
@@ -318,9 +309,18 @@ public final class AbyssalWeaponRuntime {
         };
     }
 
+    private void beginMainVolley(AbyssalWeaponLoadout.MainBatterySpec main) {
+        mainVolleyShotsRemaining = main.volleySize();
+        mainVolleyStaggerTimer = 0;
+        firstMainShot = true;
+        mainApSalvo = pendingMainShellType == ShellType.AP ? new ApSalvo(main.damage()) : null;
+    }
+
     private void fireMainShell(
             ServerLevel sl, AbstractAbyssalShipEntity owner, AbyssalShipSpec spec,
             AbyssalWeaponLoadout.MainBatterySpec main, Vec3 muzzle, @Nullable String logAction) {
+        boolean primary = firstMainShot;
+        firstMainShot = false;
         if (lockedAimPoint == null) return;
         // 炮口净空防穿薄墙：若横向伸出的炮口越过薄栏杆/墙面或落入未就绪区块，回退至舰眼发射确保弹道严格受阻于掩体。
         Vec3 eye = owner.getEyePosition();
@@ -347,8 +347,13 @@ public final class AbyssalWeaponRuntime {
                 sl, owner, spawnOrigin, dispersed, type,
                 main.shellSpeed(), main.shellGravity(), main.damage(), main.splashRadius(),
                 apIgnore, 0.5F, main.visualScale(),
-                main.friendlyFire(), main.terrainDestruction().allowsConfigTerrainDestruction());
-        if (sl.addFreshEntity(shell)) {
+                main.friendlyFire(), main.terrainDestruction().allowsConfigTerrainDestruction()
+                        && (type == ShellType.AP || primary));
+        if (mainApSalvo != null) shell.joinApSalvo(mainApSalvo);
+        if (mainVolleyShotsRemaining == 1) mainApSalvo = null;
+        boolean launched = sl.addFreshEntity(shell);
+        owner.fireControl.resolve(Slot.MAIN, launched);
+        if (launched) {
             owner.markWeaponFired(sl.getGameTime());
             var pType = type == ShellType.AP ? ParticleTypes.SOUL_FIRE_FLAME : ParticleTypes.FLAME;
             sl.sendParticles(pType, spawnOrigin.x, spawnOrigin.y, spawnOrigin.z, 6, 0.18, 0.18, 0.18, 0.05);
@@ -376,12 +381,17 @@ public final class AbyssalWeaponRuntime {
         Vec3 targetCenter = target.getBoundingBox().getCenter();
         var solved = BallisticFcsSolver.solveLowArcLead(
                 muzzle, targetCenter, Vec3.ZERO, sec.surfaceShellSpeed(), 0.028F);
+        if (!owner.fireControl.ready(sl, Slot.SECONDARY, target,
+                ticks(solved.solvable() ? solved.flightTicks() : dist / sec.surfaceShellSpeed()), 1, 0, sec.surfaceDamage())) return false;
         Vec3 dir = solved.solvable() ? solved.launchDirection() : targetCenter.subtract(muzzle).normalize();
         NavalShellEntity shell = NavalShellEntity.createHostile(
                 sl, owner, muzzle, dir, ShellType.HE,
                 sec.surfaceShellSpeed(), 0.028F, sec.surfaceDamage(), sec.surfaceSplashRadius(),
                 0.0F, 0.5F, 0.72F, sec.friendlyFire(), sec.terrainDestruction().allowsConfigTerrainDestruction());
-        if (sl.addFreshEntity(shell)) {
+        shell.markSurfaceSecondary();
+        boolean launched = sl.addFreshEntity(shell);
+        owner.fireControl.resolve(Slot.SECONDARY, launched);
+        if (launched) {
             secondarySurfaceCooldownTicks = scaleAffixCooldown(owner, sec.surfaceCooldownTicks(), 1.0F);
             sl.sendParticles(ParticleTypes.FLAME, muzzle.x, muzzle.y, muzzle.z, 5, 0.14, 0.14, 0.14, 0.04);
             sl.playSound(null, muzzle.x, muzzle.y, muzzle.z,
@@ -398,6 +408,7 @@ public final class AbyssalWeaponRuntime {
         if (sec == null || !sec.hasAntiAir()) return null;
         Entity airTarget = resolveAirThreat(sl, owner, muzzle, sec.aaRange(), true, sec.interceptMissiles(), true);
         if (airTarget == null) return null;
+        owner.fireControl.contact(sl, Slot.AA);
         if (aaCooldownTicks > 0) return airTarget;
 
         Vec3 dst = airTarget.getBoundingBox().getCenter();
@@ -409,7 +420,11 @@ public final class AbyssalWeaponRuntime {
                     : NavalSalvoAndArmorMath.DEFAULT_POOLED_AA_DECAY;
             aaDamage = (float) (aaDamage * NavalSalvoAndArmorMath.pooledAaDamageFactor(rankIndex, aaDecay));
         }
+        int flight = sec.aaMode() == AbyssalAaMode.FLAK_BURST ? 0 : ticks(muzzle.distanceTo(dst) / 1.95);
+        if (!interceptReady(sl, owner, Slot.AA, airTarget, flight, sec.aaRange(), aaDamage)) return airTarget;
+        boolean launched = false;
         if (sec.aaMode() == AbyssalAaMode.FLAK_BURST) {
+            launched = true;
             for (int i = 1; i <= 6; i++) {
                 double t = i / 6.0;
                 sl.sendParticles(ParticleTypes.SMOKE,
@@ -440,15 +455,32 @@ public final class AbyssalWeaponRuntime {
                         0.0F, Math.max(2.0F, sec.aaProximityRadius()), 0.72F,
                         sec.friendlyFire(), false);
                 aaShell.setCanInterceptMissiles(sec.interceptMissiles());
-                if (sl.addFreshEntity(aaShell)) {
+                launched = sl.addFreshEntity(aaShell);
+                if (launched) {
                     sl.sendParticles(ParticleTypes.SMOKE, muzzle.x, muzzle.y, muzzle.z, 4, 0.12, 0.12, 0.12, 0.02);
                     sl.playSound(null, muzzle.x, muzzle.y, muzzle.z,
                             com.lex0v0.piranport.registry.ModSounds.AA_FIRE.get(), SoundSource.HOSTILE, 0.85F, 1.05F);
                 }
             }
         }
+        owner.fireControl.resolve(Slot.AA, launched);
         aaCooldownTicks = scaleAffixCooldown(owner, sec.aaCooldownTicks(), 1.0F);
         return airTarget;
+    }
+
+    static int ticks(double duration) {
+        return Math.max(1, (int) Math.ceil(duration));
+    }
+
+    // Direct interception destroys a missile rather than dealing a fictitious amount of damage.
+    private static boolean interceptReady(ServerLevel level, AbstractAbyssalShipEntity owner, Slot slot,
+                                          Entity target, int flight, double range, float damage) {
+        if (target instanceof NavalMissileEntity) {
+            owner.fireControl.cancel(slot);
+            return true;
+        }
+        int deadline = AbyssalFireControl.interceptDeadline(owner, target, range, flight);
+        return owner.fireControl.ready(level, slot, target, flight, 1, 0, damage, deadline);
     }
 
     // 确定性多舰重叠防空顺位：按对同一机群射程内所有敌舰副炮 AA DPS 降序排名（零全局 Map 泄漏、零区块强载）。
@@ -481,6 +513,12 @@ public final class AbyssalWeaponRuntime {
             Vec3 targetVelocity, @Nullable AbyssalWeaponLoadout.TorpedoTubeSpec tt,
             boolean launchedUnderwater, Vec3 muzzle) {
         if (tt == null) return false;
+        owner.fireControl.contact(sl, Slot.TUBE);
+        if (torpedoTelegraphRemaining > 0 && !owner.fireControl.advance(sl, Slot.TUBE, target)) {
+            torpedoTelegraphRemaining = 0;
+            lockedTorpedoDirection = null;
+            owner.setChargingSalvo(isAnyTelegraphActive());
+        }
         float torpedoAffixMult = owner.activeOminousAffix() == CampaignOminousAffix.NIGHT_TORPEDO ? 0.80F : 1.0F;
         if (torpedoTelegraphRemaining > 0) {
             torpedoTelegraphRemaining--;
@@ -510,6 +548,9 @@ public final class AbyssalWeaponRuntime {
         double dist = owner.distanceTo(target);
         if (dist < tt.minRange() || dist > tt.maxRange()) return false;
 
+        double entry = launchedUnderwater ? 0.0 : Math.max(0.0, muzzle.y - owner.getY()) / 0.35;
+        if (!owner.fireControl.ready(sl, Slot.TUBE, target, tt.telegraphTicks() + ticks(entry + dist / tt.waterSpeed()),
+                tt.salvoCount(), 0, tt.damage())) return false;
         if (tt.telegraphTicks() <= 0) {
             boolean fired = fireTorpedoSalvo(sl, owner, target, targetVelocity, tt, launchedUnderwater, muzzle, null);
             torpedoCooldownTicks = scaleAffixCooldown(owner, tt.cooldownTicks(), torpedoAffixMult);
@@ -543,7 +584,10 @@ public final class AbyssalWeaponRuntime {
         Vec3 baseDir = prelockedDir != null
                 ? prelockedDir
                 : computeTorpedoBaseDirection(target, targetVelocity, tt, launchedUnderwater, muzzle);
-        if (baseDir == null) return false;
+        if (baseDir == null) {
+            owner.fireControl.cancel(Slot.TUBE);
+            return false;
+        }
 
         double floodingMult = tt.floodingDurationMult()
                 * (owner.activeOminousAffix() == CampaignOminousAffix.NIGHT_TORPEDO ? 1.25 : 1.0);
@@ -558,16 +602,12 @@ public final class AbyssalWeaponRuntime {
                     tt.damage(), tt.waterSpeed(), launchedUnderwater, tt.guided(), target.getUUID(),
                     tt.maxWaterTicks(), floodingMult,
                     tt.friendlyFire(), tt.terrainDestruction().allowsConfigTerrainDestruction());
-            if (sl.addFreshEntity(torpedo)) {
-                anySpawned = true;
-            }
+            boolean launched = sl.addFreshEntity(torpedo);
+            owner.fireControl.resolve(Slot.TUBE, launched);
+            anySpawned |= launched;
         }
         if (anySpawned) {
             owner.markWeaponFired(sl.getGameTime());
-            AbyssalFleetSquad squad = owner.activeSquad(sl);
-            if (squad != null && squad.state() == AbyssalSquadState.ACTIVE) {
-                squad.reportPressureWave(sl.getGameTime());
-            }
             if (launchedUnderwater) {
                 sl.sendParticles(ParticleTypes.BUBBLE_POP, muzzle.x, muzzle.y, muzzle.z, 12, 0.4, 0.4, 0.4, 0.08);
                 sl.playSound(null, muzzle.x, muzzle.y, muzzle.z,
@@ -601,6 +641,11 @@ public final class AbyssalWeaponRuntime {
         // 瞄准目标正上方水表入水点解算抛物线，保证 18–20 格全射程内深弹落入目标正上方并垂直沉降至定深起爆。
         Vec3 waterEntryAim = new Vec3(predicted.x, Math.max(owner.getY() + 0.1, targetCenter.y), predicted.z);
         var solved = BallisticFcsSolver.solveLowArcStatic(muzzle, waterEntryAim, launchSpeed, 0.050F);
+        int flight = ticks(solved.solvable() ? solved.flightTicks() : approxAirTicks);
+        int sinking = ticks((waterEntryAim.y - targetFuseY) / DepthChargeEntity.UNDERWATER_SINK_SPEED);
+        float damage = target.isInWater() || NavalCombatDamage.isWaterAt(sl, targetCenter)
+                ? asw.underwaterDamage() : asw.landDamage();
+        if (!owner.fireControl.ready(sl, Slot.DEPTH, target, flight + sinking, 1, 0, damage)) return false;
         Vec3 launchDir;
         if (solved.solvable()) {
             launchDir = solved.launchDirection();
@@ -614,7 +659,9 @@ public final class AbyssalWeaponRuntime {
                 sl, owner, muzzle, launchDir, launchSpeed,
                 asw.landDamage(), asw.underwaterDamage(), asw.landRadius(), asw.underwaterRadius(),
                 targetFuseY, asw.friendlyFire(), asw.terrainDestruction().allowsConfigTerrainDestruction());
-        if (sl.addFreshEntity(dc)) {
+        boolean launched = sl.addFreshEntity(dc);
+        owner.fireControl.resolve(Slot.DEPTH, launched);
+        if (launched) {
             owner.markWeaponFired(sl.getGameTime());
             depthChargeCooldownTicks = scaleAffixCooldown(owner, asw.depthChargeCooldownTicks(), 1.0F);
             sl.sendParticles(ParticleTypes.SMOKE, muzzle.x, muzzle.y, muzzle.z, 6, 0.2, 0.2, 0.2, 0.03);
@@ -637,6 +684,11 @@ public final class AbyssalWeaponRuntime {
         if (pod == null || pod.antiShip() == null) return false;
         AbyssalWeaponLoadout.AntiShipMissileSpec asm = pod.antiShip();
 
+        owner.fireControl.contact(sl, Slot.MISSILE);
+        if (antiShipMissileTelegraphRemaining > 0 && !owner.fireControl.advance(sl, Slot.MISSILE, target)) {
+            antiShipMissileTelegraphRemaining = 0;
+            owner.setChargingSalvo(isAnyTelegraphActive());
+        }
         float ashmAffixMult = owner.activeOminousAffix() == CampaignOminousAffix.MISSILE_SCREEN ? 0.82F : 1.0F;
         if (antiShipMissileTelegraphRemaining > 0) {
             antiShipMissileTelegraphRemaining--;
@@ -661,6 +713,11 @@ public final class AbyssalWeaponRuntime {
         Vec3 origin = owner.resolveMountPoint(AbyssalWeaponAnchorKind.MISSILE, 0);
         if (!NavalCombatDamage.hasClearBlockLine(sl, owner, origin, origin.add(0.0, 4.0, 0.0))) return false;
 
+        double terminal = Math.min(dist, MissileBallisticsMath.SY1_TERMINAL_DIVE_RANGE);
+        int eta = asm.telegraphTicks() + MissileBallisticsMath.SY1_CLIMB_TICKS
+                + ticks((dist - terminal) / MissileBallisticsMath.SY1_CRUISE_SPEED + terminal / MissileBallisticsMath.SY1_DIVE_SPEED);
+        if (!owner.fireControl.ready(sl, Slot.MISSILE, target, eta, availableMissiles(asm, salvoCountOverride),
+                0, asm.damage())) return false;
         if (asm.telegraphTicks() <= 0) {
             boolean fired = fireAntiShipMissiles(sl, owner, target, asm, salvoCountOverride);
             antiShipMissileCooldownTicks = scaleAffixCooldown(owner, asm.cooldownTicks(), ashmAffixMult);
@@ -672,6 +729,11 @@ public final class AbyssalWeaponRuntime {
         return false;
     }
 
+    private int availableMissiles(AbyssalWeaponLoadout.AntiShipMissileSpec asm, int override) {
+        int requested = override > 0 ? Math.min(override, asm.salvoCount()) : asm.salvoCount();
+        return Math.min(requested, Math.max(0, asm.maxActive() - activeAntiShipMissileUuids.size()));
+    }
+
     private boolean fireAntiShipMissiles(
             ServerLevel sl, AbstractAbyssalShipEntity owner, LivingEntity target,
             AbyssalWeaponLoadout.AntiShipMissileSpec asm, int salvoCountOverride) {
@@ -680,8 +742,7 @@ public final class AbyssalWeaponRuntime {
         Vec3 baseHoriz = horiz.lengthSqr() > 1.0E-4 ? horiz.normalize() : new Vec3(0.0, 0.0, 1.0);
         Vec3 launchDir = new Vec3(baseHoriz.x * 0.45, 0.89, baseHoriz.z * 0.45).normalize();
         boolean spawnedAny = false;
-        int requestedSalvo = salvoCountOverride > 0 ? Math.min(salvoCountOverride, asm.salvoCount()) : asm.salvoCount();
-        int shots = Math.min(requestedSalvo, Math.max(1, asm.maxActive() - activeAntiShipMissileUuids.size()));
+        int shots = availableMissiles(asm, salvoCountOverride);
         for (int i = 0; i < shots; i++) {
             Vec3 offset = new Vec3(-baseHoriz.z * (i - (shots - 1) * 0.5) * 0.8, 0.0, baseHoriz.x * (i - (shots - 1) * 0.5) * 0.8);
             NavalMissileEntity m = NavalMissileEntity.createHostileAntiShip(
@@ -689,11 +750,14 @@ public final class AbyssalWeaponRuntime {
                     asm.damage(), asm.armorIgnore(), asm.friendlyFire(),
                     asm.terrainDestruction().allowsConfigTerrainDestruction(),
                     asm.submarineLaunch() && owner.isInWater());
-            if (sl.addFreshEntity(m)) {
+            boolean launched = sl.addFreshEntity(m);
+            owner.fireControl.resolve(Slot.MISSILE, launched);
+            if (launched) {
                 activeAntiShipMissileUuids.add(m.getUUID());
                 spawnedAny = true;
             }
         }
+        owner.fireControl.cancel(Slot.MISSILE);
         if (spawnedAny) {
             owner.markWeaponFired(sl.getGameTime());
             owner.notifyFlagshipAntiShipMissileFired();
@@ -711,7 +775,11 @@ public final class AbyssalWeaponRuntime {
         AbyssalWeaponLoadout.AntiAirMissileSpec sam = pod.antiAir();
         Entity threat = resolveAirThreat(sl, owner, origin, sam.range(), sam.interceptAircraft(), sam.interceptMissiles(), false);
         if (threat == null) return null;
+        owner.fireControl.contact(sl, Slot.SAM);
         if (antiAirMissileCooldownTicks > 0) return threat;
+        int flight = MissileBallisticsMath.MK10_ALIGN_TICKS
+                + ticks(origin.distanceTo(threat.position()) / MissileBallisticsMath.MK10_PURSUIT_SPEED);
+        if (!interceptReady(sl, owner, Slot.SAM, threat, flight, sam.range(), sam.damage())) return threat;
 
         Vec3 toThreat = threat.getBoundingBox().getCenter().subtract(origin);
         Vec3 horiz = new Vec3(toThreat.x, 0.0, toThreat.z);
@@ -720,7 +788,9 @@ public final class AbyssalWeaponRuntime {
                 : new Vec3(0.0, 1.0, 0.0);
         NavalMissileEntity m = NavalMissileEntity.createHostileAntiAir(
                 sl, owner, origin, launchDir, threat.getUUID(), sam.damage(), sam.friendlyFire());
-        if (sl.addFreshEntity(m)) {
+        boolean launched = sl.addFreshEntity(m);
+        owner.fireControl.resolve(Slot.SAM, launched);
+        if (launched) {
             antiAirMissileCooldownTicks = scaleAffixCooldown(owner, sam.cooldownTicks(), 1.0F);
             sl.sendParticles(ParticleTypes.CLOUD, origin.x, origin.y, origin.z, 10, 0.35, 0.2, 0.35, 0.04);
             sl.playSound(null, origin.x, origin.y, origin.z, com.lex0v0.piranport.registry.ModSounds.MISSILE_LAUNCH.get(), SoundSource.HOSTILE, 1.05F, 1.18F);

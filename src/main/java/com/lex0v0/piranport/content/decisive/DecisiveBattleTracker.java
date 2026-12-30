@@ -8,7 +8,6 @@ import com.lex0v0.piranport.content.entity.abyssal.AbstractAbyssalShipEntity;
 import com.lex0v0.piranport.content.entity.abyssal.AbyssalDecisiveBossEntity;
 import com.lex0v0.piranport.content.entity.abyssal.AbyssalFortressTurretEntity;
 import com.lex0v0.piranport.content.entity.abyssal.AbyssalShipSpawner;
-import com.lex0v0.piranport.content.entity.abyssal.AbyssalSquadManager;
 import com.lex0v0.piranport.domain.abyssal.AbyssalFormationRole;
 import com.lex0v0.piranport.domain.abyssal.AbyssalFormationType;
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpecCatalog;
@@ -123,7 +122,7 @@ public final class DecisiveBattleTracker {
             this.clusterKey = clusterKey;
             this.rematch = rematch;
             this.bossUuid = bossUuid;
-            this.variant = variant == null ? DecisiveBossVariant.PACHINA : variant;
+            this.variant = java.util.Objects.requireNonNull(variant);
             this.liveWeakenedMask = rematch ? (byte) 0 : initialWeakenedMask;
             this.unweakenedEligible = rematch || initialWeakenedMask == 0;
             this.lastActivityGameTime = Math.max(0L, lastActivityGameTime);
@@ -388,6 +387,7 @@ public final class DecisiveBattleTracker {
         int seaY = sl.getChunkSource().getGenerator().getSeaLevel();
         int spawnY = (seaY >= 0 && Math.abs(run.beaconPos.getY() - seaY) <= 12) ? seaY : run.beaconPos.getY();
         UUID waveSquadId = UUID.randomUUID();
+        boolean needsFlagship = true;
         for (int i = 0; i < count; i++) {
             double angle = (Math.PI * 2.0 * i) / Math.max(1, count) + sl.random.nextDouble() * 0.35;
             double radius = 18.0 + sl.random.nextDouble() * 6.0;
@@ -397,12 +397,12 @@ public final class DecisiveBattleTracker {
                     run.beaconPos.getZ() + 0.5 + Math.sin(angle) * radius);
             ResourceLocation spec = TIER4_ESCORT_SPECS[i % TIER4_ESCORT_SPECS.length];
             AbstractAbyssalShipEntity escort = AbyssalShipSpawner.spawnBySpec(
-                    sl, spec, pos, run.beaconPos, MobSpawnType.REINFORCEMENT, i == 0, true);
+                    sl, spec, pos, run.beaconPos, MobSpawnType.REINFORCEMENT, needsFlagship, true);
             if (escort != null) {
                 escort.assignSquad(waveSquadId, AbyssalFormationType.DIAMOND,
-                        i == 0 ? AbyssalFormationRole.FLAGSHIP : AbyssalFormationRole.SCREEN,
+                        needsFlagship ? AbyssalFormationRole.FLAGSHIP : AbyssalFormationRole.SCREEN,
                         i, true, null);
-                AbyssalSquadManager.get(sl).registerOrRejoin(escort);
+                needsFlagship = false;
                 escort.bindDecisiveRun(run.beaconPos, run.runId);
                 run.escortUuids.add(escort.getUUID());
             }

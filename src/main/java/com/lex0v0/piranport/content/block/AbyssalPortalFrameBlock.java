@@ -7,7 +7,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.InteractionHand;
@@ -59,10 +58,6 @@ public class AbyssalPortalFrameBlock extends Block {
         registerDefaultState(stateDefinition.any()
                 .setValue(SHAPE, FrameShape.ISOLATED)
                 .setValue(AXIS, Direction.Axis.X));
-    }
-
-    public boolean isCracked() {
-        return cracked;
     }
 
     @Override

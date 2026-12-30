@@ -13,13 +13,12 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
-import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureType;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePiecesBuilder;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
 
 // 0.3.2 / 0.3.4 海上前哨站结构：轻量化多片拼装（2 套跑道核心 × 塔台/机库/泊位双变体侧翼），四向居中锚点与显式连接边掩码。
-public final class AbyssalOutpostStructure extends Structure {
+public final class AbyssalOutpostStructure extends AbyssalCombatStructure {
     public static final MapCodec<AbyssalOutpostStructure> CODEC = simpleCodec(AbyssalOutpostStructure::new);
 
     public static final ResourceLocation CORE_PIER = id("abyssal_outpost/runway_pier");

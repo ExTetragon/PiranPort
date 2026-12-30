@@ -35,10 +35,6 @@ public final class AbyssalFriendlyFirePolicy {
         ENVIRONMENT_PROVIDERS.remove(provider);
     }
 
-    public static void clearEnvironmentProvidersForTest() {
-        ENVIRONMENT_PROVIDERS.clear();
-    }
-
     public static boolean isAbyssalTarget(@Nullable Entity target) {
         if (target == null) return false;
         if (target instanceof NavalAircraftEntity plane) {

@@ -1,6 +1,5 @@
 package com.lex0v0.piranport.domain.combat;
 
-import com.lex0v0.piranport.domain.rigging.RiggingFitEvaluator;
 import java.util.function.BiPredicate;
 
 // 舰载机纯领域数学模块：视觉僚机分段、血量载荷分档、返航/击落耐久清算、16.5 b/s 速度前馈与半翼展扫掠区块门禁。
@@ -30,32 +29,6 @@ public final class AircraftBallisticsMath {
 
     private AircraftBallisticsMath() {}
 
-    // 按剩余战斗血量比例分段渲染 1–3 架视觉僚机（统一委托 AircraftSortieStateMath 离散架次公式）。
-    public static int visualWingmenCount(AircraftRole role, float remainingHp, float maxHp) {
-        if (remainingHp <= 0.0F || maxHp <= 0.0F) return 0;
-        int maxWingmen = role == AircraftRole.RECONNAISSANCE ? 1 : 3;
-        return AircraftSortieStateMath.alivePlanes(remainingHp, maxHp / maxWingmen, maxWingmen);
-    }
-
-    // 按当前血量比例计算单波最大可投放载荷上限（已移除 >16 / >8 / >=11 绝对血量硬编码）。
-    public static int payloadCapForHealth(AircraftRole role, float remainingHp, float maxHp) {
-        if (role == null || remainingHp <= 0.0F || maxHp <= 0.0F) return 0;
-        int maxWingmen = role == AircraftRole.RECONNAISSANCE ? 1 : 3;
-        int alive = AircraftSortieStateMath.alivePlanes(remainingHp, maxHp / maxWingmen, maxWingmen);
-        int defaultDrop = switch (role) {
-            case BOMBER -> 3;
-            case TORPEDO_BOMBER -> 2;
-            case FIGHTER -> 2;
-            case RECONNAISSANCE -> 0;
-        };
-        return AircraftSortieStateMath.payloadCapForPass(role, defaultDrop, alive, maxWingmen);
-    }
-
-    public static int actualDropCount(AircraftRole role, int remainingAmmo, float remainingHp, float maxHp) {
-        if (remainingAmmo <= 0 || remainingHp <= 0.0F) return 0;
-        return Math.min(remainingAmmo, payloadCapForHealth(role, remainingHp, maxHp));
-    }
-
     // 正常 RTB 着舰或非战斗安全回收耐久扣减：无伤扣 1 点；有伤按 ceil((maxHp - remHp)/maxHp * 0.25 * maxDurability) 且封顶 30%。
     public static int computeRtbDurabilityLoss(float remainingHp, float maxHp, int maxDurability) {
         if (maxDurability <= 0) return 0;
@@ -74,12 +47,6 @@ public final class AircraftBallisticsMath {
     public static int computeShotDownDurabilityLoss(int maxDurability) {
         if (maxDurability <= 0) return 0;
         return Math.max(1, (int) Math.floor(maxDurability * MAX_SORTIE_DURABILITY_RATIO));
-    }
-
-    // 槽位返航整备冷却（100t；不适配软惩罚 135t）。
-    public static int computeTurnaroundTicks(int baseTicks, boolean unfit) {
-        int base = Math.max(1, baseTicks);
-        return unfit ? (int) Math.round(base * RiggingFitEvaluator.UNFIT_RELOAD_MULTIPLIER) : base;
     }
 
     // 16.5 b/s 高速母舰前馈目标点预测（单位：格/tick），避免 CAP/RTB 永远被全速航母甩在身后。

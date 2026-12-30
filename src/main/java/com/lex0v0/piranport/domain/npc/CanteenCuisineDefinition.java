@@ -53,8 +53,4 @@ public record CanteenCuisineDefinition(
                         .thenComparing(d -> d.id().toString()))
                 .toList();
     }
-
-    public List<Dish> dishesForTier(int tier) {
-        return dishes.stream().filter(d -> d.tier() == tier).toList();
-    }
 }

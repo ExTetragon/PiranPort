@@ -18,11 +18,9 @@ import com.lex0v0.piranport.network.payload.RiggingMenuStatePayload;
 import com.lex0v0.piranport.registry.ModFluids;
 import com.lex0v0.piranport.registry.ModItemTags;
 import com.lex0v0.piranport.registry.ModMenus;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
@@ -39,13 +37,11 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.BundleItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.fluids.FluidActionResult;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.FluidUtil;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction;
-import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
 
 // 完整舰装界面菜单：固定 100 格槽位走原版逐格 diff，服务端受控事务消除副本原地修改与半提交，核心世代门禁拦截迟到包。
 public final class RiggingMenu extends AbstractContainerMenu {
@@ -63,14 +59,6 @@ public final class RiggingMenu extends AbstractContainerMenu {
         }
     }
 
-    // 预留给后续变身/战斗模块的界面生命周期回调（模块 2 默认无副作用）。
-    public interface SessionListener {
-        default void onOpen(ServerPlayer player, RiggingMenu menu) {}
-        default void onClose(ServerPlayer player, RiggingMenu menu, boolean ammoChanged, boolean fuelIncreased) {}
-    }
-
-    private static volatile SessionListener sessionListener = new SessionListener() {};
-
     private final Player viewer;
     private final ResourceKey<Level> openedDimension;
     private final SimpleContainer clientMirror = new SimpleContainer(RIGGING_SLOT_COUNT);
@@ -87,18 +75,8 @@ public final class RiggingMenu extends AbstractContainerMenu {
     private long observedCoreGeneration;
     private CoreSignature lastCoreSignature;
     private RiggingMenuStatePayload lastSentState;
-    private boolean ammoChangedDuringSession;
-    private boolean fuelIncreasedDuringSession;
 
     private record CoreSignature(boolean hasCore, RiggingCoreRules.IdentityStatus status, Optional<ResourceLocation> shipId) {}
-
-    public static void setSessionListener(SessionListener listener) {
-        sessionListener = Objects.requireNonNull(listener);
-    }
-
-    public static void resetSessionListener() {
-        sessionListener = new SessionListener() {};
-    }
 
     // 服务端唯一打开入口：校验存活、非旁观与非假玩家，自动退出射控态并立即下发首帧控制态。
     public static boolean open(ServerPlayer player, Tab preferredTab) {
@@ -110,7 +88,6 @@ public final class RiggingMenu extends AbstractContainerMenu {
                 Component.translatable("gui.piranport.rigging.title")));
         if (player.containerMenu instanceof RiggingMenu opened) {
             RiggingMenuNetworking.sendMenuState(player, opened.buildStatePayload());
-            sessionListener.onOpen(player, opened);
             ModLog.debug(ModLog.Event.RIGGING_GUI, "player", player.getUUID(), "action", "open", "tab", tab);
             return true;
         }
@@ -183,9 +160,6 @@ public final class RiggingMenu extends AbstractContainerMenu {
     public byte regionWritableMask() { return regionWritableMask; }
     public boolean canDrainFuel() { return canDrainFuel; }
     public PlayerRiggingSummary.SelfSummary summary() { return summary; }
-    public boolean ammoChangedDuringSession() { return ammoChangedDuringSession; }
-    public boolean fuelIncreasedDuringSession() { return fuelIncreasedDuringSession; }
-
     public boolean isRegionPolicyWritable(RiggingRegion region) {
         return region != null && (regionWritableMask & (1 << region.ordinal())) != 0;
     }
@@ -399,7 +373,6 @@ public final class RiggingMenu extends AbstractContainerMenu {
                 pushStateAndBroadcast(player, false);
                 return;
             }
-            this.fuelIncreasedDuringSession = true;
             RiggingTransformRules.applyFlammableIfInCombat(player);
             PlayerRiggingRules.notifyAfterFuelChange(player);
             player.level().playSound(null, player.blockPosition(), SoundEvents.BUCKET_EMPTY, SoundSource.PLAYERS, 0.7F, 1.0F);
@@ -435,7 +408,6 @@ public final class RiggingMenu extends AbstractContainerMenu {
             return;
         }
         if (inject) {
-            this.fuelIncreasedDuringSession = true;
             RiggingTransformRules.applyFlammableIfInCombat(player);
         }
         if (carried.getCount() == 1) {
@@ -524,7 +496,6 @@ public final class RiggingMenu extends AbstractContainerMenu {
                     // 理论上已按背包空余精确抽取；若并发异常导致未装完，绝不静默丢弃。
                     serverPlayer.drop(moving, false);
                 }
-                if (regionSlot.region == RiggingRegion.AMMUNITION) ammoChangedDuringSession = true;
                 regionSlot.setChanged();
                 regionSlot.onTake(player, extracted.copyWithCount(extractedCount));
                 PlayerRiggingRules.notifyAfterRegionChange(serverPlayer, regionSlot.region);
@@ -669,14 +640,6 @@ public final class RiggingMenu extends AbstractContainerMenu {
                 && player.level().dimension().equals(openedDimension);
     }
 
-    @Override
-    public void removed(Player player) {
-        super.removed(player);
-        if (!player.level().isClientSide && player instanceof ServerPlayer serverPlayer) {
-            sessionListener.onClose(serverPlayer, this, ammoChangedDuringSession, fuelIncreasedDuringSession);
-        }
-    }
-
     // 受控舰装区代理槽：服务端直连 PlayerRiggingRules 读写并禁止未经事务的原地修改，客户端承接原版逐格镜像。
     public final class RiggingRegionSlot extends Slot {
         public final RiggingRegion region;
@@ -726,7 +689,6 @@ public final class RiggingMenu extends AbstractContainerMenu {
             if (viewer instanceof ServerPlayer serverPlayer) {
                 if (!canInteractNow()) return;
                 if (PlayerRiggingRules.setRegionItem(serverPlayer, region, localSlot, stack)) {
-                    if (region == RiggingRegion.AMMUNITION) ammoChangedDuringSession = true;
                     setChanged();
                 }
                 return;
@@ -740,7 +702,6 @@ public final class RiggingMenu extends AbstractContainerMenu {
             if (viewer instanceof ServerPlayer serverPlayer) {
                 ItemStack extracted = PlayerRiggingRules.extractRegionItem(serverPlayer, region, localSlot, amount, false);
                 if (!extracted.isEmpty()) {
-                    if (region == RiggingRegion.AMMUNITION) ammoChangedDuringSession = true;
                     setChanged();
                 }
                 return extracted;
@@ -758,7 +719,6 @@ public final class RiggingMenu extends AbstractContainerMenu {
                 ItemStack remainder = PlayerRiggingRules.insertRegionItem(serverPlayer, region, localSlot, attempt, false);
                 int inserted = toTry - remainder.getCount();
                 if (inserted > 0) {
-                    if (region == RiggingRegion.AMMUNITION) ammoChangedDuringSession = true;
                     stack.shrink(inserted);
                     setChanged();
                 }

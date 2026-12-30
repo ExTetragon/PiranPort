@@ -46,7 +46,7 @@ public final class AbyssalPortalRuinStructure extends Structure {
             acc += v.weight();
             if (roll < acc) return v;
         }
-        return VARIANTS.getFirst();
+        throw new AssertionError("Unreachable AbyssalPortalRuinStructure variant selection");
     }
 
     @Override

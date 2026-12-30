@@ -1,42 +1,22 @@
 package com.lex0v0.piranport.content.worldgen.structure;
 
-import com.lex0v0.piranport.content.block.AbyssalStonePillarBlock;
-import com.lex0v0.piranport.content.blockentity.FuelBarrelBlockEntity;
-import com.lex0v0.piranport.content.worldgen.biome.AbyssalBiomeInjection;
-import com.lex0v0.piranport.registry.ModBlocks;
-import com.lex0v0.piranport.registry.ModFluids;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
-import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.RandomizableContainer;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.WorldGenLevel;
-import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.biome.Biomes;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
-import net.minecraft.world.level.block.SeaPickleBlock;
-import net.minecraft.world.level.block.SlabBlock;
-import net.minecraft.world.level.block.SnowLayerBlock;
-import net.minecraft.world.level.block.entity.BrushableBlockEntity;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.DensityFunction;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -47,7 +27,6 @@ import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureSet;
 import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStructurePlacement;
 import net.minecraft.world.level.storage.loot.LootTable;
-import net.neoforged.neoforge.fluids.FluidStack;
 import org.jetbrains.annotations.Nullable;
 
 // 主世界海洋与沿海建筑共享放置与地形后处理底座（0.3.4 美学与工程契约重构）：
@@ -654,12 +633,6 @@ public final class MarineStructureHelper {
 
     public static void applyTieredStructuralDecay(WorldGenLevel level, BoundingBox chunkBox,
                                                   BoundingBox structBox, int seaLevel,
-                                                  RandomSource random, DecayProfile profile) {
-        MarineDecayAndBiomeSupport.applyTieredStructuralDecay(level, chunkBox, structBox, seaLevel, random, profile);
-    }
-
-    public static void applyTieredStructuralDecay(WorldGenLevel level, BoundingBox chunkBox,
-                                                  BoundingBox structBox, int seaLevel,
                                                   long worldSeed, DecayProfile profile,
                                                   Set<Direction> connectedWorldSides) {
         MarineDecayAndBiomeSupport.applyTieredStructuralDecay(
@@ -671,14 +644,6 @@ public final class MarineStructureHelper {
                                             Set<Direction> connectedWorldSides) {
         MarineDecayAndBiomeSupport.applyBiomeAdaptation(
                 level, chunkBox, structBox, seaLevel, worldSeed, kind, connectedWorldSides);
-    }
-
-    public static void scatterFloatingDebris(WorldGenLevel level, BoundingBox chunkBox,
-                                             BoundingBox structBox, BoundingBox exclusionBox,
-                                             int seaLevel, long worldSeed, int attempts,
-                                             Set<Direction> connectedWorldSides) {
-        MarineDecayAndBiomeSupport.scatterFloatingDebris(
-                level, chunkBox, structBox, exclusionBox, seaLevel, worldSeed, attempts, connectedWorldSides);
     }
 
     public static void bindStructureContainers(

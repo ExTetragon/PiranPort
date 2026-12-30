@@ -27,7 +27,6 @@ public final class AbyssalBiomeInjection {
     private static final float ACTIVE_CELL_CHANCE = 0.27F;
     private static final float MIN_BASIN_RADIUS = 0.39F;
     private static final float MAX_BASIN_RADIUS = 0.49F;
-    private static final float REGION_THRESHOLD = 0.50F;
 
     private static final long SALT_WARP_X = 0x1A2B3C4D5E6F7081L;
     private static final long SALT_WARP_Z = 0x70816F5E4D3C2B1AL;
@@ -86,10 +85,6 @@ public final class AbyssalBiomeInjection {
 
     public static @Nullable Holder<Biome> activeHolder() {
         return activeHolder;
-    }
-
-    public static boolean shouldInjectAtQuart(int quartX, int quartZ) {
-        return activeHolder != null && shouldInjectAtQuartUnchecked(quartX, quartZ);
     }
 
     // 调用方已持有非空 activeHolder 时直接采样，经 ThreadLocal 2D 缓存复用 96 层 quartY 结果。
@@ -153,7 +148,7 @@ public final class AbyssalBiomeInjection {
         return Mth.lerp(tz, x0, x1);
     }
 
-    // REGION_THRESHOLD=0.50F 时 score=1-0.5*normDist >= 0.50F 等价于 ddx²+ddz² <= radius²，省去 Math.sqrt 并命中即早退。
+    // 阈值为 0.50F 时 score=1-0.5*normDist >= 0.50F 等价于 ddx²+ddz² <= radius²，省去 Math.sqrt 并命中即早退。
     public static boolean isAbyssalRegion(int quartX, int quartZ, long seedSalt) {
         float wx = quartX + (sampleSmoothValueNoise(quartX, quartZ, WARP_SCALE, seedSalt ^ SALT_WARP_X) - 0.5F)
                 * 2.0F * WARP_AMPLITUDE;

@@ -9,6 +9,8 @@ import com.lex0v0.piranport.domain.combat.UnderwaterStealthPolicy;
 import com.lex0v0.piranport.content.entity.abyssal.AbstractAbyssalShipEntity;
 import com.lex0v0.piranport.content.entity.abyssal.AbyssalSubmarineEntity;
 import com.lex0v0.piranport.content.entity.combat.NavalCombatDamage;
+import com.lex0v0.piranport.content.entity.combat.NavalFactionPolicy;
+import com.lex0v0.piranport.registry.ModAttachments;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.resources.ResourceKey;
@@ -44,7 +46,6 @@ public final class FireControlLockState {
     public @Nullable UUID targetUuid() { return targetUuid; }
     public int targetEntityId() { return targetEntityId; }
     public int accumulatedLockTicks() { return accumulatedLockTicks; }
-    public int graceTicksRemaining() { return graceTicksRemaining; }
     public LockStatus status() { return status; }
     public ObservationSource observationSource() { return observationSource; }
     public boolean lineOfSightValid() { return hasLock() && status == LockStatus.TRACKING; }
@@ -89,38 +90,50 @@ public final class FireControlLockState {
         lastDimension = target.level().dimension();
     }
 
+    @Nullable Entity currentTarget(ServerPlayer shooter) {
+        if (!hasLock()) return null;
+        Entity target = shooter.serverLevel().getEntity(targetUuid);
+        if (!NavalFactionPolicy.isMainGunTargetType(target) || NavalCombatDamage.isFriendlyOrImmune(target, shooter)
+                || target.level().dimension() != shooter.level().dimension()) return null;
+        if (!(target instanceof LivingEntity)) {
+            PlayerRiggingData data = shooter.getData(ModAttachments.PLAYER_RIGGING);
+            if (!PlayerRiggingCombatController.isMainGunSelected(data)
+                    || !NavalFactionPolicy.canManualLock(target, shooter, data.isWeaponsFreeMode())) return null;
+        }
+        return target;
+    }
+
     // 每 tick 由服务端推进：按位置差分采样目标速度，区分方块/生物遮挡（OCCLUDED）与视角偏离（OFF_ANGLE）。
     public boolean tickServer(ServerPlayer shooter, LockSensorProfile sensor) {
         if (!hasLock()) return false;
-        Entity target = shooter.serverLevel().getEntity(targetUuid);
-        if (!(target instanceof LivingEntity living) || !living.isAlive()
-                || NavalCombatDamage.isFriendlyOrImmune(living, shooter)
-                || living.level().dimension() != shooter.level().dimension()) {
+        Entity target = currentTarget(shooter);
+        if (target == null) {
             clear();
             return true;
         }
 
-        boolean underwater = living.isUnderWater();
-        boolean subRevealed = living instanceof AbyssalSubmarineEntity sub && !sub.isSubmergedStealthed();
+        boolean underwater = target.isUnderWater();
+        boolean subRevealed = target instanceof AbyssalSubmarineEntity sub && !sub.isSubmergedStealthed();
         if (underwater && !subRevealed && !sensor.canDetectSubmergedStealth()) {
             return applySuspendedTick(LockStatus.OCCLUDED);
         }
         Vec3 shooterEye = shooter.getEyePosition();
-        Vec3 targetCenter = living.getBoundingBox().getCenter();
+        Vec3 targetCenter = target.getBoundingBox().getCenter();
         double distSqr = shooterEye.distanceToSqr(targetCenter);
         boolean selfVisible = false;
         boolean relayVisible = false;
         if (underwater) {
-            if (!isTargetWithinSelfSensorRange(living, true, sensor, distSqr, false, 0, 0)) {
+            if (!isTargetWithinSelfSensorRange(target, true, sensor, distSqr, false, 0, 0)) {
                 clear();
                 return true;
             }
-            selfVisible = hasClearLineOfSight(shooter, shooterEye, targetCenter, living);
+            selfVisible = hasClearLineOfSight(shooter, shooterEye, targetCenter, target);
         } else {
-            boolean withinSelfRange = isTargetWithinSelfSensorRange(living, false, sensor, distSqr, false, 0, 0);
-            if (withinSelfRange && hasClearLineOfSight(shooter, shooterEye, targetCenter, living)) {
+            boolean withinSelfRange = isTargetWithinSelfSensorRange(target, false, sensor, distSqr, false, 0, 0);
+            if (withinSelfRange && hasClearLineOfSight(shooter, shooterEye, targetCenter, target)) {
                 selfVisible = true;
-            } else if (distSqr <= AircraftBallisticsMath.RECON_RELAY_MAX_RANGE * AircraftBallisticsMath.RECON_RELAY_MAX_RANGE) {
+            } else if (target instanceof LivingEntity living
+                    && distSqr <= AircraftBallisticsMath.RECON_RELAY_MAX_RANGE * AircraftBallisticsMath.RECON_RELAY_MAX_RANGE) {
                 relayVisible = SensorContactTracker.isReconRelayTargetVisible(shooter, living);
             }
             if (!selfVisible && !relayVisible) {
@@ -133,13 +146,13 @@ public final class FireControlLockState {
                     clear();
                     return true;
                 }
-                updateTargetVelocity(living);
+                updateTargetVelocity(target);
                 return applySuspendedTick(LockStatus.OCCLUDED);
             }
         }
 
         // 用服务端真实位置差分平滑目标速度，规避 ServerPlayer.getDeltaMovement() 服务端恒为 0 的问题。
-        updateTargetVelocity(living);
+        updateTargetVelocity(target);
 
         if (underwater && !selfVisible) {
             return applySuspendedTick(LockStatus.OCCLUDED);
@@ -161,7 +174,7 @@ public final class FireControlLockState {
         status = LockStatus.TRACKING;
         graceTicksRemaining = GRACE_TICKS;
         if (accumulatedLockTicks < MAX_ACCUMULATED_TICKS) {
-            float rate = (living instanceof AbstractAbyssalShipEntity ship
+            float rate = (target instanceof AbstractAbyssalShipEntity ship
                     && ship.isNightTorpedoConcealedFrom(shooterEye, shooter.level().getGameTime()))
                     ? 0.85F : 1.0F;
             lockProgressAccumulator += rate;
@@ -172,17 +185,14 @@ public final class FireControlLockState {
                 changed = true;
             }
         }
-        targetEntityId = living.getId();
+        targetEntityId = target.getId();
         return changed;
     }
 
     // 变身态临时退出射控时保留 3s（60t）锁定宽限冻结：不涨锁定、不耗传感器，超时或目标失效/切维立即清锁。
     public boolean tickFireControlGrace(ServerPlayer shooter) {
         if (!hasLock()) return false;
-        Entity target = shooter.serverLevel().getEntity(targetUuid);
-        if (!(target instanceof LivingEntity living) || !living.isAlive()
-                || NavalCombatDamage.isFriendlyOrImmune(living, shooter)
-                || living.level().dimension() != shooter.level().dimension()) {
+        if (currentTarget(shooter) == null) {
             clear();
             return true;
         }
@@ -218,10 +228,6 @@ public final class FireControlLockState {
         smoothedVelocity = smoothedVelocity.scale(1.0 - VELOCITY_EMA_ALPHA).add(delta.scale(VELOCITY_EMA_ALPHA));
     }
 
-    public static boolean hasClearLineOfSight(ServerPlayer shooter, Vec3 start, Vec3 end) {
-        return hasClearLineOfSight(shooter, start, end, null);
-    }
-
     // 同时检查实心方块与途中其他存活生物碰撞箱，排除射手、目标本人及与目标同乘骑的实体；途经未加载区块直接判不可见且不触发补加载。
     public static boolean hasClearLineOfSight(ServerPlayer shooter, Vec3 start, Vec3 end, @Nullable Entity target) {
         if (!SensorContactTracker.isSegmentChunksLoaded(shooter.serverLevel(), start, end)) {
@@ -251,7 +257,7 @@ public final class FireControlLockState {
     }
 
     // 统一敌方潜艇水下隐匿/发雷破隐（80t）与普通水下目标的自身传感器量程判定。
-    public static boolean isTargetWithinSelfSensorRange(LivingEntity target, boolean treatAsUnderwater,
+    public static boolean isTargetWithinSelfSensorRange(Entity target, boolean treatAsUnderwater,
                                                         LockSensorProfile sensor, double distSqr,
                                                         boolean requirePassiveCounts, int radars, int sonars) {
         boolean hasSonar = sensor.canDetectSubmergedStealth() && (!requirePassiveCounts || sonars > 0);

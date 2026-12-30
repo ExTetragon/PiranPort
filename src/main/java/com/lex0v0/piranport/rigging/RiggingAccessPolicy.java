@@ -5,10 +5,8 @@ import com.lex0v0.piranport.content.item.rigging.RiggingRegion;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 
-// 变身期区域写保护、恢复校验与冷却边界策略钩子，供后续 2.1.3 变身模块注入具体规则。
+// 变身期区域写保护、恢复校验与冷却边界。
 public interface RiggingAccessPolicy {
-    RiggingAccessPolicy DEFAULT = new RiggingAccessPolicy() {};
-
     default boolean canReplaceOrExtractCore(Player player, PlayerRiggingData data) {
         return !data.transformed();
     }

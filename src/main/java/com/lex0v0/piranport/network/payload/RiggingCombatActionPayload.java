@@ -56,8 +56,6 @@ public record RiggingCombatActionPayload(byte action, int expectedSlot) implemen
     public static RiggingCombatActionPayload fireFreeHold(int expectedSlot) { return new RiggingCombatActionPayload(ACTION_FIRE_FREE_HOLD, expectedSlot); }
     public static RiggingCombatActionPayload stepSlotNext() { return new RiggingCombatActionPayload(ACTION_STEP_SLOT_NEXT); }
     public static RiggingCombatActionPayload stepSlotPrev() { return new RiggingCombatActionPayload(ACTION_STEP_SLOT_PREV); }
-    public static RiggingCombatActionPayload cycleShell(int expectedSlot) { return new RiggingCombatActionPayload(ACTION_CYCLE_SHELL, expectedSlot); }
-    public static RiggingCombatActionPayload toggleFireMode(int expectedSlot) { return new RiggingCombatActionPayload(ACTION_TOGGLE_FIRE_MODE, expectedSlot); }
     public static RiggingCombatActionPayload toggleLock() { return new RiggingCombatActionPayload(ACTION_TOGGLE_LOCK); }
     public static RiggingCombatActionPayload toggleSentry() { return new RiggingCombatActionPayload(ACTION_TOGGLE_SENTRY); }
     public static RiggingCombatActionPayload toggleFireControlSecondary() { return new RiggingCombatActionPayload(ACTION_TOGGLE_FC_SECONDARY); }

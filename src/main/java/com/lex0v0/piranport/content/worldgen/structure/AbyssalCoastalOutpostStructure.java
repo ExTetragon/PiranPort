@@ -7,11 +7,10 @@ import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureType;
 
 // 0.3.2 / 0.3.4 沿海前哨站结构：扩大近岸候选带 + 局部贴岸锚点反推四向旋转对称 + 陆侧护坡与向海扇区驻军。
-public final class AbyssalCoastalOutpostStructure extends Structure {
+public final class AbyssalCoastalOutpostStructure extends AbyssalCombatStructure {
     public static final MapCodec<AbyssalCoastalOutpostStructure> CODEC = simpleCodec(AbyssalCoastalOutpostStructure::new);
     private static final ResourceLocation SET_SUPPLY_STATION = ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "abyssal_supply_station");
     private static final ResourceLocation SET_PORTAL_RUIN = ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "abyssal_portal_ruin");

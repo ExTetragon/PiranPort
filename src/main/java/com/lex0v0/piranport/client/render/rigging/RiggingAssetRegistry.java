@@ -337,7 +337,8 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
 
     public void warnMissingAssetOnce(ResourceLocation assetId, String kind) {
         if (warnedMissingAssets.add(assetId)) {
-            ModLog.warn(ModLog.Event.RIGGING_RENDER, "Missing rigging {} asset {}, skipping render safely", kind, assetId);
+            ModLog.warn(ModLog.Event.RIGGING_RENDER,
+                    "kind", kind, "asset", assetId, "reason", "Missing rigging asset, skipping render");
         }
     }
 
@@ -357,7 +358,7 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
                 JsonObject root = GsonHelper.fromJson(CodecDataLoader.GSON, reader, JsonObject.class);
                 if (root != null) roots.add(root);
             } catch (Exception ex) {
-                ModLog.warn(ModLog.Event.RIGGING_RENDER, "Failed to parse {}: {}", VISUALS_FILE, ex.getMessage());
+                ModLog.warn(ModLog.Event.RIGGING_RENDER, "file", VISUALS_FILE, "reason", ex.getMessage());
             }
         }
         return parseCatalogLayers(roots);
@@ -450,7 +451,8 @@ public final class RiggingAssetRegistry extends SimplePreparableReloadListener<R
             try {
                 target.put(key, parseHullDef(entry.getValue().getAsJsonObject(), base, isShipScope));
             } catch (RuntimeException ex) {
-                ModLog.warn(ModLog.Event.RIGGING_RENDER, "Failed to parse {} hull {}: {}", section, entry.getKey(), ex.getMessage());
+                ModLog.warn(ModLog.Event.RIGGING_RENDER,
+                        "section", section, "hull", entry.getKey(), "reason", ex.getMessage());
             }
         }
     }

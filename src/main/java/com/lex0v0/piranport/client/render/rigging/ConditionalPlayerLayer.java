@@ -67,7 +67,8 @@ public final class ConditionalPlayerLayer extends RenderLayer<AbstractClientPlay
                 }
             }
         } catch (ReflectiveOperationException ex) {
-            ModLog.warn(ModLog.Event.RIGGING_RENDER, "Unable to wrap player {}: {}", targetType.getSimpleName(), ex.getMessage());
+            ModLog.warn(ModLog.Event.RIGGING_RENDER,
+                    "playerLayer", targetType.getSimpleName(), "reason", ex.getMessage());
         }
     }
 

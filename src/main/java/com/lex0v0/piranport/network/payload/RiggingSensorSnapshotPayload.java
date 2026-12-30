@@ -6,6 +6,7 @@ import com.lex0v0.piranport.domain.combat.SensorContactVisibilityPolicy.Detectio
 import com.lex0v0.piranport.domain.combat.SensorContactVisibilityPolicy.SensorMedium;
 import com.lex0v0.piranport.domain.equipment.EquipmentSurvivalMath;
 import com.lex0v0.piranport.domain.npc.FactionDisposition;
+import com.lex0v0.piranport.network.codec.RecordStreamCodec;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -120,7 +121,7 @@ public record RiggingSensorSnapshotPayload(
                     bvr = new BvrLockSnapshot(id, x, y, z, dist, st, tier, flagship, nameKey);
                 }
             }
-            int count = Math.clamp(buf.readVarInt(), 0, MAX_CONTACTS);
+            int count = RecordStreamCodec.readBoundedCount(buf, MAX_CONTACTS);
             List<PassiveContact> list = new ArrayList<>(count);
             for (int i = 0; i < count; i++) {
                 int id = buf.readVarInt();
@@ -160,7 +161,7 @@ public record RiggingSensorSnapshotPayload(
                 buf.writeBoolean(b.flagship());
                 buf.writeUtf(b.displayNameKey() == null ? "" : b.displayNameKey(), MAX_DISPLAY_KEY_LEN);
             }
-            int count = Math.min(MAX_CONTACTS, payload.contacts.size());
+            int count = payload.contacts.size();
             buf.writeVarInt(count);
             for (int i = 0; i < count; i++) {
                 var c = payload.contacts.get(i);

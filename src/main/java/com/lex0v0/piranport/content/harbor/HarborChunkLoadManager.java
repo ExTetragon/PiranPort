@@ -281,8 +281,4 @@ public final class HarborChunkLoadManager {
         if (admiraltyPos == null) return Set.of();
         return ACTIVE_TICKETS.getOrDefault(admiraltyPos.immutable(), Set.of());
     }
-
-    public static int activeHarborCount() {
-        return ACTIVE_TICKETS.size();
-    }
 }

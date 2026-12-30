@@ -53,10 +53,6 @@ public final class AbyssalFortressTurretEntity extends AbstractAbyssalShipEntity
         this.entityData.set(DATA_DECISIVE_NODE_BIT, nodeType == null ? (byte) 0 : (byte) nodeType.bitMask());
     }
 
-    public long decisiveClusterKey() {
-        return decisiveClusterKey;
-    }
-
     public byte decisiveNodeBit() {
         return entityData.get(DATA_DECISIVE_NODE_BIT);
     }
@@ -72,6 +68,7 @@ public final class AbyssalFortressTurretEntity extends AbstractAbyssalShipEntity
     public void setOverloadedDisabled(boolean disabled) {
         this.overloadedDisabled = disabled;
         if (disabled) {
+            fireControl.clear();
             weaponRuntime.resetCombatCycles(this);
             cachedSurfaceTarget = null;
             setTarget(null);

@@ -2,6 +2,7 @@ package com.lex0v0.piranport.rigging;
 
 import com.lex0v0.piranport.Config;
 import com.lex0v0.piranport.content.entity.combat.ActiveAirspaceIndex;
+import com.lex0v0.piranport.content.entity.combat.ApSalvo;
 import com.lex0v0.piranport.content.entity.combat.DepthChargeEntity;
 import com.lex0v0.piranport.content.entity.combat.NavalCombatDamage;
 import com.lex0v0.piranport.content.entity.combat.NavalMissileEntity;
@@ -136,11 +137,6 @@ public final class PlayerRiggingCombatController {
         return RiggingReloadService.computeEffectiveSecondaryReloadTicks(player, spec);
     }
 
-    static double unfitMultiplier(ItemStack core, RiggingFitEvaluator.FitReport fitReport, int slot,
-                                  String techEffectKey, double lightFallback, double defaultUnfit) {
-        return RiggingReloadService.unfitMultiplier(core, fitReport, slot, techEffectKey, lightFallback, defaultUnfit);
-    }
-
     static void commitAndSync(ServerPlayer player, PlayerRiggingData data) {
         player.setData(ModAttachments.PLAYER_RIGGING, data);
         PlayerRiggingNetworking.syncSelfImmediate(player);
@@ -154,7 +150,7 @@ public final class PlayerRiggingCombatController {
 
     static int resolveExpectedSlot(ServerPlayer player, PlayerRiggingData data, int expectedSlot) {
         int selectedSlot = resolveActiveSlot(data);
-        if (expectedSlot >= 0 && expectedSlot != selectedSlot) {
+        if (expectedSlot != selectedSlot) {
             PlayerRiggingNetworking.syncSelfImmediate(player);
             return -1;
         }
@@ -191,13 +187,9 @@ public final class PlayerRiggingCombatController {
         return true;
     }
 
-    public static boolean cycleShellType(ServerPlayer player) { return cycleShellType(player, -1); }
-
     public static boolean cycleShellType(ServerPlayer player, int expectedSlot) {
         return RiggingReloadService.cycleShellType(player, expectedSlot);
     }
-
-    public static boolean toggleFireMode(ServerPlayer player) { return toggleFireMode(player, -1); }
 
     public static boolean toggleFireMode(ServerPlayer player, int expectedSlot) {
         return RiggingReloadService.toggleFireMode(player, expectedSlot);
@@ -288,10 +280,17 @@ public final class PlayerRiggingCombatController {
         return commitAndNotify(player, data, Component.translatable(msgKey));
     }
 
+    static boolean isMainGunSelected(PlayerRiggingData data) {
+        WeaponCombatSpec spec = operationalManualSpec(
+                RiggingCoreRules.inventory(data.internalCore(), RiggingRegion.WEAPONS), resolveActiveSlot(data));
+        return spec != null && spec.isMainGun();
+    }
+
     public static boolean toggleLock(ServerPlayer player) {
         if (!canAdjustTacticalSettings(player, true)) return false;
         PlayerRiggingData data = player.getData(ModAttachments.PLAYER_RIGGING);
-        FcsLockResolver.LockCandidate bestCand = FcsLockResolver.findLockCandidateWithSource(player, sensorProfile(player));
+        FcsLockResolver.LockCandidate bestCand = FcsLockResolver.findLockCandidateWithSource(
+                player, sensorProfile(player), isMainGunSelected(data));
         FireControlLockState lock = data.lockState();
         if (bestCand == null) {
             if (!lock.hasLock()) return false;
@@ -573,8 +572,7 @@ public final class PlayerRiggingCombatController {
         if (!creative && countAmmo(core, requiredAmmo) < spec.ammoCostPerShot()) return ShotOutcome.NO_AMMO;
 
         var fitReport = data.effectiveSnapshot(now).fitReport();
-        float fitDisp = (float) RiggingReloadService.unfitMultiplier(core, fitReport, slot, "unfit_dispersion_mult",
-                CoreTacticMath.LIGHT_EQUIPMENT_UNFIT_DISPERSION_MULT, RiggingFitEvaluator.UNFIT_DISPERSION_MULTIPLIER);
+        float fitDisp = RiggingReloadService.unfitDispersion(core, fitReport, slot);
         float dispersionPenalty = RiggingReloadService.computeEffectiveWeaponDispersionMultiplier(player, spec, fitDisp);
 
         if (spec.isAntiShipMissile()) {
@@ -600,7 +598,7 @@ public final class PlayerRiggingCombatController {
         double depthChargeFuseY = Double.NaN;
 
         if (spec.isMainGun()) {
-            FcsLockResolver.LockedLiving locked = FcsLockResolver.resolveLockedLiving(player, data, allowFcsLock, false);
+            var locked = FcsLockResolver.resolveLockedTarget(player, data, allowFcsLock, spec.combatChannel());
             if (locked != null) {
                 BallisticFcsSolver.SolveResult solved = BallisticFcsSolver.solveLowArcLead(
                         muzzlePos, locked.center(), data.lockState().smoothedVelocity(), spec.muzzleSpeed(), spec.gravity());
@@ -642,7 +640,7 @@ public final class PlayerRiggingCombatController {
                 }
             }
         } else if (spec.isDepthCharge()) {
-            FcsLockResolver.LockedLiving locked = FcsLockResolver.resolveLockedLiving(player, data, allowFcsLock, false);
+            var locked = FcsLockResolver.resolveLockedTarget(player, data, allowFcsLock, spec.combatChannel());
             if (locked != null) {
                 Vec3 targetVel = data.lockState().smoothedVelocity();
                 Vec3 solvePoint = locked.center(), solveVel = targetVel;
@@ -696,6 +694,7 @@ public final class PlayerRiggingCombatController {
                 float perBarrelDmg = NavalSalvoAndArmorMath.perBarrelBaseDamage(spec.baseDamage(), barrels);
                 float turretRefDmg = spec.baseDamage();
                 int primaryTerrainIdx = NavalSalvoAndArmorMath.primaryTerrainShellIndex(barrels);
+                ApSalvo apSalvo = shellType == ShellType.AP ? new ApSalvo(turretRefDmg) : null;
                 List<NavalShellEntity> spawnedShells = new ArrayList<>(barrels);
                 for (int i = 0; i < barrels; i++) {
                     double latOff = NavalSalvoAndArmorMath.barrelLateralOffset(i, barrels);
@@ -711,6 +710,7 @@ public final class PlayerRiggingCombatController {
                     NavalShellEntity shell = NavalShellEntity.createSalvoBarrel(
                             level, player, barrelMuzzle, barrelDir, spec, shellType,
                             perBarrelDmg, turretRefDmg, allowTerrain);
+                    if (apSalvo != null) shell.joinApSalvo(apSalvo);
                     if (crossingBonus) shell.applyCrossingTheTBonus();
                     if (!level.addFreshEntity(shell)) {
                         spawnedShells.forEach(Entity::discard);
@@ -745,7 +745,7 @@ public final class PlayerRiggingCombatController {
         UUID explicitLockUuid = null;
         boolean usedFcsLock = false, fcsTargetUnderwater = false;
 
-        FcsLockResolver.LockedLiving locked = FcsLockResolver.resolveLockedLiving(player, data, allowFcsLock, true);
+        var locked = FcsLockResolver.resolveLockedTarget(player, data, allowFcsLock, spec.combatChannel());
         if (locked != null) {
             Vec3 toTarget = locked.center().subtract(muzzlePos);
             if (toTarget.lengthSqr() > 0.25) {
@@ -919,12 +919,7 @@ public final class PlayerRiggingCombatController {
             data.setWeaponReload(slot, 0L, 0);
             data.setWeaponAwaitingAmmoReload(slot, true);
         } else {
-            double fitReload = RiggingReloadService.unfitMultiplier(core, fitReport, slot, "unfit_reload_mult",
-                    CoreTacticMath.LIGHT_EQUIPMENT_UNFIT_RELOAD_MULT, RiggingFitEvaluator.UNFIT_RELOAD_MULTIPLIER);
-            if (spec.isMainGun()) {
-                fitReload *= CoreTacticRuntime.effectiveOverweight(player, fitReport.overweightLevel()).reloadMultiplier();
-            }
-            int effectiveReload = RiggingReloadService.computeEffectiveWeaponReloadTicks(player, spec, fitReload);
+            int effectiveReload = RiggingReloadService.fullReloadTicks(player, core, spec, fitReport, slot);
             data.setWeaponReload(slot, now + effectiveReload, effectiveReload);
             data.setWeaponAwaitingAmmoReload(slot, false);
         }

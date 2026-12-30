@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    { "item": "piranport:abyssal_steel_deck" },
+    { "item": "piranport:abyssal_steel_deck" },
+    { "item": "piranport:abyssal_steel_deck" },
+    { "item": "piranport:abyssal_steel_deck" },
+    { "tag": "c:ingots/steel" }
+  ],
+  "result": {
+    "count": 4,
+    "id": "piranport:abyssal_hull_plate"
+  }
+}

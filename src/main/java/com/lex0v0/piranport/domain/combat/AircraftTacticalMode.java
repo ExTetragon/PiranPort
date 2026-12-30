@@ -2,24 +2,18 @@ package com.lex0v0.piranport.domain.combat;
 
 // 鬼怪战斗机槽位级战术模式（C 键循环，默认 CAP，换装备重置为 CAP）。
 public enum AircraftTacticalMode {
-    CAP("hud.piranport.aircraft.mode.cap", "CAP"),
-    ESCORT("hud.piranport.aircraft.mode.escort", "ESC"),
-    STRAFE("hud.piranport.aircraft.mode.strafe", "STR");
+    CAP("hud.piranport.aircraft.mode.cap"),
+    ESCORT("hud.piranport.aircraft.mode.escort"),
+    STRAFE("hud.piranport.aircraft.mode.strafe");
 
     private final String translationKey;
-    private final String shortLabel;
 
-    AircraftTacticalMode(String translationKey, String shortLabel) {
+    AircraftTacticalMode(String translationKey) {
         this.translationKey = translationKey;
-        this.shortLabel = shortLabel;
     }
 
     public String translationKey() {
         return translationKey;
-    }
-
-    public String shortLabel() {
-        return shortLabel;
     }
 
     public AircraftTacticalMode next() {

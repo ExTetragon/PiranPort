@@ -337,7 +337,7 @@ public final class ExpeditionDeskScreen extends ScaledContainerScreen<Expedition
         boolean hovered = ui.hovered(tx, ty, TAB_W, TAB_H);
         ManufacturingGuiStyle.drawTabShape(g, tx, ty, TAB_W, TAB_H, selected, hovered, true);
         int iconColor = selected ? 0xFFEAF3FA : (hovered ? 0xFFC8DCEB : 0xFF9FB7C9);
-        drawBitmap(g, tx + (TAB_W - 14) / 2 + 1, ty + (TAB_H - 14) / 2, TAB_ICONS[idx], iconColor, 0xAA0C2236);
+        NavalGuiTheme.drawBitmap(g, tx + (TAB_W - 14) / 2 + 1, ty + (TAB_H - 14) / 2, TAB_ICONS[idx], iconColor, 0xAA0C2236);
         if (dotColor != 0) {
             NavalGuiTheme.fillElevated(g, tx + 20, ty + 3, tx + 24, ty + 7, 0xFF132637, 210.0F);
             NavalGuiTheme.fillElevated(g, tx + 21, ty + 4, tx + 24, ty + 7, dotColor, 211.0F);
@@ -754,7 +754,7 @@ public final class ExpeditionDeskScreen extends ScaledContainerScreen<Expedition
                     ? "gui.piranport.expedition_desk.btn_repeat_on"
                     : "gui.piranport.expedition_desk.btn_repeat_off").getString();
             drawActionButton(g, x + 146, ay, 74, 20, "", true, tv.autoRepeat(), false, false);
-            drawBitmap(g, x + 151, ay + 6, ICON_LOOP, tv.autoRepeat() ? COLOR_CYAN : NavalGuiTheme.TEXT_MUTED, 0);
+            NavalGuiTheme.drawBitmap(g, x + 151, ay + 6, ICON_LOOP, tv.autoRepeat() ? COLOR_CYAN : NavalGuiTheme.TEXT_MUTED, 0);
             drawCentered(g, shorten(repTxt, 56), x + 189, ay + 6, NavalGuiTheme.TEXT_MAIN);
             ui.onClick(x + 146, ay, 74, 20, true, true,
                     () -> ExpeditionNetworking.sendAction(menu.containerId, Action.TOGGLE_REPEAT, selectedTeam, 0, routeId));
@@ -1122,7 +1122,7 @@ public final class ExpeditionDeskScreen extends ScaledContainerScreen<Expedition
             if (mid - 5 > x0 + 2) {
                 g.fill(x0 + 2, y - 1, mid - 5, y + 2, col);
             }
-            drawBitmap(g, Math.clamp(mid - 6, x0 + 2, x1 - 12), y - 3, ICON_SHIP,
+            NavalGuiTheme.drawBitmap(g, Math.clamp(mid - 6, x0 + 2, x1 - 12), y - 3, ICON_SHIP,
                     state == TeamState.RUNNING ? 0xFFFCE2A6 : 0xFFF7B8B8, 0xAA081522);
             g.fill(x0 - 2, y - 2, x0 + 3, y + 3, col);
             ManufacturingGuiStyle.outline(g, x1 - 2, y - 2, 5, 5, col);
@@ -1149,7 +1149,7 @@ public final class ExpeditionDeskScreen extends ScaledContainerScreen<Expedition
     private void drawReqItem(GuiGraphics g, int x, int y, ReqChip chip) {
         int tc = Boolean.TRUE.equals(chip.ok()) ? COLOR_GREEN : (Boolean.FALSE.equals(chip.ok()) ? COLOR_RED : COLOR_ABYSS);
         if (chip.ok() != null) {
-            drawBitmap(g, x, y + 3, chip.ok() ? ICON_CHECK : ICON_CROSS, tc, 0);
+            NavalGuiTheme.drawBitmap(g, x, y + 3, chip.ok() ? ICON_CHECK : ICON_CROSS, tc, 0);
             g.drawString(font, chip.label(), x + 7, y + 2, tc, false);
         } else {
             g.fill(x + 1, y + 4, x + 4, y + 7, tc);
@@ -1204,23 +1204,6 @@ public final class ExpeditionDeskScreen extends ScaledContainerScreen<Expedition
 
     private void drawCentered(GuiGraphics g, String text, int cx, int y, int color) {
         g.drawString(font, text, cx - font.width(text) / 2, y, color, false);
-    }
-
-    private static void drawBitmap(GuiGraphics g, int x, int y, String[] rows, int color, int shadow) {
-        if (shadow != 0) {
-            for (int r = 0; r < rows.length; r++) {
-                String line = rows[r];
-                for (int c = 0; c < line.length(); c++) {
-                    if (line.charAt(c) == '#') g.fill(x + c + 1, y + r + 1, x + c + 2, y + r + 2, shadow);
-                }
-            }
-        }
-        for (int r = 0; r < rows.length; r++) {
-            String line = rows[r];
-            for (int c = 0; c < line.length(); c++) {
-                if (line.charAt(c) == '#') g.fill(x + c, y + r, x + c + 1, y + r + 1, color);
-            }
-        }
     }
 
     private boolean collectTeamMembers(int teamIdx, List<ExpeditionMemberSnapshot> out) {

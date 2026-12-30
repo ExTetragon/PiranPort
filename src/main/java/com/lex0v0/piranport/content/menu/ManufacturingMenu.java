@@ -9,7 +9,6 @@ import com.lex0v0.piranport.rigging.PlayerRiggingRules;
 import com.lex0v0.piranport.util.ModLog;
 import java.util.List;
 import java.util.Locale;
-import java.util.Objects;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -151,8 +150,7 @@ public abstract class ManufacturingMenu<M extends ManufacturingBlockEntity<?, B>
     }
 
     protected int computeViewHash(ServerPlayer server) {
-        return Objects.hash(cargoBridge.cargoViewActive(), cargoBridge.rowOffset(),
-                cargoBridge.cargoCapacity(), PlayerRiggingRules.coreGeneration(server));
+        return cargoBridge.viewHash(server);
     }
 
     protected boolean hasExtraDirtyState(ServerPlayer server) {

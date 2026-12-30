@@ -1,6 +1,7 @@
 package com.lex0v0.piranport.content.entity.combat;
 
 import com.lex0v0.piranport.domain.abyssal.AbyssalFriendlyFireSpec;
+import com.lex0v0.piranport.domain.combat.NavalTerrainMath.Weapon;
 import com.lex0v0.piranport.domain.combat.WeaponCombatSpec;
 import com.lex0v0.piranport.registry.ModDamageTypes;
 import com.lex0v0.piranport.registry.ModEntityTypes;
@@ -18,6 +19,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.EventHooks;
@@ -67,17 +69,6 @@ public final class DepthChargeEntity extends AbstractNavalProjectile {
         charge.initPlayerWeaponsFree(shooter, true);
         charge.updateRotation();
         return charge;
-    }
-
-    // 深海反潜舰专用敌方深水炸弹工厂：支持抛投初速、目标定深起爆、四级友伤策略与对称地形破坏配置。
-    public static DepthChargeEntity createHostile(Level level, @Nullable LivingEntity shooter, Vec3 muzzlePos, Vec3 launchDir,
-                                                  float landDamage, float underwaterDamage,
-                                                  float landRadius, float underwaterRadius,
-                                                  double targetFuseY,
-                                                  @Nullable AbyssalFriendlyFireSpec ffSpec,
-                                                  boolean allowTerrainDestruction) {
-        return createHostile(level, shooter, muzzlePos, launchDir, 1.15F,
-                landDamage, underwaterDamage, landRadius, underwaterRadius, targetFuseY, ffSpec, allowTerrainDestruction);
     }
 
     public static DepthChargeEntity createHostile(Level level, @Nullable LivingEntity shooter, Vec3 muzzlePos, Vec3 launchDir,
@@ -165,7 +156,7 @@ public final class DepthChargeEntity extends AbstractNavalProjectile {
         }
         if (hit.getType() != HitResult.Type.MISS && !EventHooks.onProjectileImpact(this, hit)) {
             if (NavalCombatDamage.isWaterAt(sl, hit.getLocation())) {
-                detonate(hit.getLocation(), true);
+                detonate(hit.getLocation(), null);
             } else {
                 triggerLandDud(sl, hit.getLocation());
             }
@@ -192,7 +183,7 @@ public final class DepthChargeEntity extends AbstractNavalProjectile {
         updateRotation();
         emitWaterEntrySplash(sl, entryPoint, isHostile(), 0.75F, 0.95F);
         if (hasUnderwaterProximityTarget(sl, submergedPos, submergedPos)) {
-            detonate(submergedPos, true);
+            detonate(submergedPos, null);
         }
     }
 
@@ -205,22 +196,26 @@ public final class DepthChargeEntity extends AbstractNavalProjectile {
             discard();
             return;
         }
-        HitResult solidHit = sl.clip(new ClipContext(start, next, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this));
+        BlockHitResult solidHit = sl.clip(new ClipContext(start, next, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this));
         if (solidHit.getType() != HitResult.Type.MISS) {
-            detonate(solidHit.getLocation(), true);
+            if (EventHooks.onProjectileImpact(this, solidHit)) {
+                discard();
+                return;
+            }
+            detonate(solidHit.getLocation(), solidHit);
             return;
         }
         if (hasUnderwaterProximityTarget(sl, start, next)) {
-            detonate(start.lerp(next, 0.5), true);
+            detonate(start.lerp(next, 0.5), null);
             return;
         }
         if (Double.isFinite(targetFuseY) && next.y <= targetFuseY) {
-            detonate(new Vec3(next.x, Math.max(next.y, targetFuseY), next.z), true);
+            detonate(new Vec3(next.x, Math.max(next.y, targetFuseY), next.z), null);
             return;
         }
         if ((!Double.isFinite(targetFuseY) && Double.isFinite(entrySurfaceY)
                 && entrySurfaceY - next.y >= DEFAULT_FUSE_DEPTH) || submergedTicks >= MAX_UNDERWATER_SINK_TICKS) {
-            detonate(next, true);
+            detonate(next, null);
             return;
         }
         setPos(next.x, next.y, next.z);
@@ -248,21 +243,13 @@ public final class DepthChargeEntity extends AbstractNavalProjectile {
         discard();
     }
 
-    private void detonate(Vec3 center, boolean underwater) {
-        if (!underwater) {
-            if (level() instanceof ServerLevel sl) {
-                triggerLandDud(sl, center);
-            } else {
-                discard();
-            }
-            return;
-        }
+    private void detonate(Vec3 center, @Nullable BlockHitResult bottomHit) {
         if (!claimDetonation()) return;
         float radius = underwaterRadius;
         NavalCombatDamage.applySplashDamage(level(), this, getOwner(), center, radius, landDamage,
                 ModDamageTypes.DEPTH_CHARGE, false, 1.0F, true, underwaterDamage, e -> true, null, isHostile(), weaponsFree);
-        if (allowTerrainDestruction) {
-            NavalCombatDamage.triggerOptionalTerrainExplosion(level(), this, getOwner(), center, radius, true);
+        if (bottomHit != null) {
+            NavalCombatDamage.triggerBlockExplosion(this, getOwner(), bottomHit, Weapon.DEPTH_CHARGE, underwaterDamage);
         }
         if (level() instanceof ServerLevel sl) {
             emitUnderwaterBurst(sl, center, 0.5, 36, 0.8, 1.6, 24, 1.2, 0.08, 0.4,

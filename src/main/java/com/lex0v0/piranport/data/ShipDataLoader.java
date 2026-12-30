@@ -49,7 +49,8 @@ public final class ShipDataLoader extends SimpleJsonResourceReloadListener {
     protected void apply(Map<ResourceLocation, JsonElement> objects, ResourceManager resourceManager, ProfilerFiller profiler) {
         List<ShipDefinition> loaded = parseAll(objects);
         if (loaded.isEmpty()) {
-            ModLog.warn(ModLog.Event.DATA_CATALOG, "No valid ship definitions loaded from {}, keeping builtin defaults", DIRECTORY);
+            ModLog.warn(ModLog.Event.DATA_CATALOG,
+                    "catalog", DIRECTORY, "reason", "No valid ships, keeping builtin defaults");
             ShipDefinitions.resetToBuiltins();
             return;
         }
@@ -70,13 +71,13 @@ public final class ShipDataLoader extends SimpleJsonResourceReloadListener {
             if (d.speed != null) speed = d.speed;
             else if (d.referenceSpeed != null) speed = ShipDefinitions.speedFromReferenceKnots(d.referenceSpeed);
             else {
-                ModLog.warn(ModLog.Event.DATA_CATALOG, "Skipping ship {}: missing speed or reference_speed", id);
+                ModLog.warn(ModLog.Event.DATA_CATALOG, "ship", id, "reason", "Missing speed or reference_speed");
                 return null;
             }
             if (!Double.isFinite(d.durability) || d.durability < 0.0
                     || !Double.isFinite(d.armor) || d.armor < 0.0
                     || !Double.isFinite(speed) || speed < 0.0) {
-                ModLog.warn(ModLog.Event.DATA_CATALOG, "Skipping ship {}: negative or non-finite stats", id);
+                ModLog.warn(ModLog.Event.DATA_CATALOG, "ship", id, "reason", "Negative or non-finite stats");
                 return null;
             }
             Set<String> uniqueAliases = new LinkedHashSet<>();
@@ -87,7 +88,7 @@ public final class ShipDataLoader extends SimpleJsonResourceReloadListener {
                     id, d.shipType, d.nationality, List.copyOf(uniqueAliases),
                     new ShipStats(d.durability, d.armor, speed), d.tier));
         } catch (RuntimeException ex) {
-            ModLog.warn(ModLog.Event.DATA_CATALOG, "Failed to parse ship {}: {}", id, ex.getMessage());
+            ModLog.warn(ModLog.Event.DATA_CATALOG, "ship", id, "reason", ex.getMessage());
             return null;
         }
     }

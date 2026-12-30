@@ -61,10 +61,6 @@ public record RiggingTransformActionPayload(byte action, byte param) implements 
         return new RiggingTransformActionPayload(ACTION_SUBMARINE_INPUT, mask);
     }
 
-    public static RiggingTransformActionPayload transformAndFireControl() {
-        return new RiggingTransformActionPayload(ACTION_TRANSFORM_AND_FIRE_CONTROL, (byte) 0);
-    }
-
     @Override
     public Type<RiggingTransformActionPayload> type() {
         return TYPE;

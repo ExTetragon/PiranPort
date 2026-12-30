@@ -39,10 +39,6 @@ public final class ClientRiggingCache {
         return sensorSnapshot;
     }
 
-    public static long sensorSnapshotLocalTick() {
-        return bvrSnapshotLocalTick;
-    }
-
     public static boolean isBvrLockFresh(long localLevelTick) {
         if (sensorSnapshot.bvrLock() == null) return false;
         long age = localLevelTick - bvrSnapshotLocalTick;

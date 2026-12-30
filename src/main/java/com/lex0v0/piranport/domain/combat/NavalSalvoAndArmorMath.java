@@ -145,10 +145,6 @@ public final class NavalSalvoAndArmorMath {
     }
 
     // 多舰重叠防空池化衰减：按对同一机群的副炮 AA DPS 降序排位 rankIndex (0, 1, 2...) 乘以 decay^rankIndex。
-    public static double pooledAaDamageFactor(int rankIndex) {
-        return pooledAaDamageFactor(rankIndex, DEFAULT_POOLED_AA_DECAY);
-    }
-
     public static double pooledAaDamageFactor(int rankIndex, double decay) {
         if (rankIndex <= 0) return 1.0;
         if (!Double.isFinite(decay) || decay <= 0.0) return 0.0;

@@ -29,10 +29,6 @@ public final class SeaCampaignSiteStructure extends Structure {
         this.dimensionScope = dimensionScope;
     }
 
-    public CampaignDimensionScope dimensionScope() {
-        return dimensionScope;
-    }
-
     @Override
     protected Optional<GenerationStub> findGenerationPoint(GenerationContext context) {
         int cx = context.chunkPos().getMiddleBlockX();

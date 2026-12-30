@@ -12,10 +12,6 @@ public enum AutoQuickRepairMode {
         this.id = id;
     }
 
-    public String id() {
-        return id;
-    }
-
     public String translationKey() {
         return "message.piranport.survival.auto_qr_mode." + id;
     }

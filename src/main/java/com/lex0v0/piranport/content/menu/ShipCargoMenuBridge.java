@@ -4,6 +4,7 @@ import com.lex0v0.piranport.rigging.PlayerRiggingRules;
 import com.lex0v0.piranport.content.item.rigging.RiggingCoreRules;
 import com.lex0v0.piranport.content.item.rigging.RiggingRegion;
 import com.lex0v0.piranport.content.item.rigging.RiggingSlotRules;
+import java.util.Objects;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import net.minecraft.server.level.ServerPlayer;
@@ -40,6 +41,10 @@ public final class ShipCargoMenuBridge {
         this.viewer = viewer;
         this.observedCoreGeneration = viewer.level().isClientSide ? 0L : PlayerRiggingRules.coreGeneration(viewer);
         this.clientCargoCapacity = computeServerCargoCapacity();
+    }
+
+    int viewHash(ServerPlayer server) {
+        return Objects.hash(cargoViewActive(), rowOffset(), cargoCapacity(), PlayerRiggingRules.coreGeneration(server));
     }
 
     public boolean cargoViewActive() { return cargoViewActive; }

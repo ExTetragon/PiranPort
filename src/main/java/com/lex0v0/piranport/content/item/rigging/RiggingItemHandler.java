@@ -49,16 +49,8 @@ public final class RiggingItemHandler extends ComponentItemHandler {
     }
     @Override
     public ItemStack extractItem(int slot, int amount, boolean simulate) {
-        validateSlotIndex(slot);
-        if (amount <= 0) {
-            return ItemStack.EMPTY;
-        }
-        ItemStack existing = getStackFromContents(getContents(), slot);
-        if (existing.isEmpty()) {
-            return ItemStack.EMPTY;
-        }
-        int clamped = Math.min(amount, existing.getCount());
-        return super.extractItem(slot, clamped, simulate);
+        // NeoForge 21.1.148+ 已按库存钳位，负数需在交给父类前转为零（BUG-A11）。
+        return super.extractItem(slot, Math.max(0, amount), simulate);
     }
     @Override protected void onContentsChanged(int slot, ItemStack before, ItemStack after) {
         if (!ItemStack.matches(before, after))

@@ -254,12 +254,7 @@ public final class WeaponCombatCatalog {
     public static final List<WeaponCombatSpec> ALL = CATALOG.dynamicList();
 
     public static List<WeaponCombatSpec> all() { return CATALOG.all(); }
-    public static List<WeaponCombatSpec> builtins() { return CATALOG.builtins(); }
     public static Optional<WeaponCombatSpec> find(@Nullable ResourceLocation equipmentId) { return CATALOG.find(equipmentId); }
-
-    public static boolean isActiveManualWeapon(@Nullable ResourceLocation equipmentId) {
-        return find(equipmentId).map(spec -> spec.combatChannel().isActiveManualChannel()).orElse(false);
-    }
 
     public static void replaceAll(@Nullable Collection<WeaponCombatSpec> entries) { CATALOG.replaceAll(entries); }
     public static void resetToBuiltins() { CATALOG.resetToBuiltins(); }

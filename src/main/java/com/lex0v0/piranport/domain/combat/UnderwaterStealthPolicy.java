@@ -40,16 +40,6 @@ public final class UnderwaterStealthPolicy {
         return distSqr <= sonarRange * sonarRange;
     }
 
-    // 推进独立潜航值：眼部没水每 tick -1（创造模式不扣），眼部露出水面每 tick +4（4 倍回充），严格钳位至 [0, maxTicks]。
-    public static int advanceDiveTicks(int currentTicks, int maxTicks, boolean eyeInWater, boolean creative) {
-        int cap = Math.max(20, maxTicks);
-        int clamped = Math.clamp(currentTicks, 0, cap);
-        if (eyeInWater) {
-            return creative ? clamped : Math.max(0, clamped - 1);
-        }
-        return Math.min(cap, clamped + SURFACE_RECHARGE_PER_TICK);
-    }
-
     // 计算进水每 tick 额外扣除的加速消退量：正常水中 +0（1x）、退变身 +1（2x）、上岸 +2（3x），同时触发取 3x 不叠乘。
     public static int extraFloodingDecayPerTick(boolean transformed, boolean inWater) {
         if (!inWater) return 2;

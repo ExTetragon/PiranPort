@@ -291,8 +291,10 @@ public final class HudLayoutConfigScreen extends Screen {
         for (int i = 0; i < toolbarItems.size(); i++) {
             int bw = Math.round(font.width(buttonText(toolbarItems.get(i))) * CombatHudStyle.FONT_SMALL) + 10;
             itemWidths[i] = bw;
+            boolean newGroup = i > 0
+                    && (toolbarItems.get(i).toggleState() == null) != (toolbarItems.get(i - 1).toggleState() == null);
             int add = curRow.isEmpty() ? bw : TOOLBAR_GAP + bw;
-            if (!curRow.isEmpty() && curW + add > maxRowW) {
+            if (!curRow.isEmpty() && (newGroup || curW + add > maxRowW)) {
                 rows.add(curRow);
                 rowWidths.add(curW);
                 curRow = new ArrayList<>();

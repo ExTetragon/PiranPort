@@ -72,13 +72,8 @@ public final class TargetBeaconBlockEntity extends BlockEntity implements MenuPr
         super(ModBlockEntities.TARGET_BEACON.get(), pos, state);
     }
 
-    public TargetBeaconConfig.Domain domain() { return domain; }
-    public boolean isCruising() { return cruising; }
-    public TargetBeaconConfig.ArmorTier armorTier() { return armorTier; }
     public boolean isActive() { return active; }
     public @Nullable UUID managedTargetUuid() { return managedTargetUuid; }
-    public ContainerData containerData() { return containerData; }
-
     public static void serverTick(Level level, BlockPos pos, BlockState state, TargetBeaconBlockEntity be) {
         if (!(level instanceof ServerLevel sl)) return;
         be.tickCounter++;

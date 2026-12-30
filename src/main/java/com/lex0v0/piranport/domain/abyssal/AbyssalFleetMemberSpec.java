@@ -49,10 +49,6 @@ public record AbyssalFleetMemberSpec(
         return specId != null;
     }
 
-    public boolean isDynamicHull() {
-        return specId == null && hullClass != null;
-    }
-
     public boolean matchesDifficultyId(int difficultyId) {
         return difficultyId > 0 && difficultyId >= minDifficultyId;
     }

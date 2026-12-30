@@ -4,7 +4,7 @@ import com.lex0v0.piranport.content.entity.combat.NavalAircraftEntity;
 import com.lex0v0.piranport.domain.abyssal.AbyssalAirWingProfile;
 import com.lex0v0.piranport.domain.abyssal.AbyssalMountPoints;
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpec;
-import com.lex0v0.piranport.domain.abyssal.AbyssalSquadState;
+import com.lex0v0.piranport.content.entity.abyssal.AbyssalFireControl.Slot;
 import com.lex0v0.piranport.domain.abyssal.AbyssalWeaponLoadout;
 import com.lex0v0.piranport.domain.combat.AircraftRole;
 import com.lex0v0.piranport.domain.combat.DeckTakeoffPose;
@@ -15,7 +15,6 @@ import java.util.UUID;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -29,6 +28,7 @@ public final class AbyssalAirWingController {
     private int waveCooldownTicks = 40;
     private int launchTelegraphTicks;
     private int sortieCycleIndex;
+    private @Nullable UUID launchTarget;
 
     public AbyssalAirWingController(int initialCapacity) {
         this.activeMissionAircraftUuids = new ArrayList<>(Math.max(1, initialCapacity));
@@ -56,14 +56,15 @@ public final class AbyssalAirWingController {
 
     public void onSquadShaken(AbstractAbyssalShipEntity owner) {
         if (launchTelegraphTicks > 0) {
-            launchTelegraphTicks = 0;
+            cancelTelegraph(owner);
             waveCooldownTicks = Math.max(waveCooldownTicks, 25);
-            owner.setChargingSalvo(false);
         }
     }
 
     public void cancelTelegraph(AbstractAbyssalShipEntity owner) {
         launchTelegraphTicks = 0;
+        launchTarget = null;
+        owner.fireControl.cancel(Slot.WING);
         owner.setChargingSalvo(false);
     }
 
@@ -91,8 +92,7 @@ public final class AbyssalAirWingController {
     }
 
     public void clearAll(AbstractAbyssalShipEntity owner) {
-        launchTelegraphTicks = 0;
-        owner.setChargingSalvo(false);
+        cancelTelegraph(owner);
         if (!activeMissionAircraftUuids.isEmpty() && owner.level() instanceof ServerLevel sl) {
             List<UUID> copy = List.copyOf(activeMissionAircraftUuids);
             activeMissionAircraftUuids.clear();
@@ -117,6 +117,12 @@ public final class AbyssalAirWingController {
             waveCooldownTicks--;
             return false;
         }
+        var cycle = airWing.sortieCycle();
+        AircraftRole role = cycle.get(Math.floorMod(sortieCycleIndex, cycle.size()));
+        if (launchTelegraphTicks > 0 && (!target.getUUID().equals(launchTarget)
+                || role.isAttackWave() && !owner.fireControl.advance(sl, Slot.WING, target))) {
+            cancelTelegraph(owner);
+        }
         if (launchTelegraphTicks > 0) {
             launchTelegraphTicks--;
             owner.setChargingSalvo(true);
@@ -132,6 +138,16 @@ public final class AbyssalAirWingController {
         }
         if (horizDist <= maxRange) {
             int tele = airWing.telegraphTicks();
+            if (role.isAttackWave()) {
+                AbyssalAirWingProfile profile = airWing.profileFor(role);
+                boolean torpedo = role == AircraftRole.TORPEDO_BOMBER;
+                int eta = NavalAircraftEntity.estimateAbyssalArrival(torpedo, horizDist, profile.speed(), torpedo ? 4.5 : 10.0, 8);
+                if (!owner.fireControl.ready(sl, Slot.WING, target, tele + eta,
+                        Math.max(1, profile.payloadCount()), torpedo ? 4 : 3, Math.max(torpedo ? 4 : 1, profile.damage()))) {
+                    return false;
+                }
+            }
+            launchTarget = target.getUUID();
             if (tele <= 0) {
                 return launchMissionWave(sl, owner, target, airWing, maxWaves, cooldownMultiplier);
             }
@@ -144,7 +160,7 @@ public final class AbyssalAirWingController {
         return false;
     }
 
-    public boolean launchMissionWave(ServerLevel sl, AbstractAbyssalShipEntity owner, LivingEntity target,
+    private boolean launchMissionWave(ServerLevel sl, AbstractAbyssalShipEntity owner, LivingEntity target,
                                      AbyssalWeaponLoadout.AirWingSpec airWing, int maxWaves,
                                      double cooldownMultiplier) {
         if (target == null || activeMissionAircraftUuids.size() >= maxWaves) return false;
@@ -166,12 +182,7 @@ public final class AbyssalAirWingController {
                 sl, owner, profile, target, takeoff, waveSideIndex);
         if (sl.addFreshEntity(plane)) {
             activeMissionAircraftUuids.add(plane.getUUID());
-            if (role.isAttackWave()) {
-                AbyssalFleetSquad squad = owner.activeSquad(sl);
-                if (squad != null && squad.state() == AbyssalSquadState.ACTIVE) {
-                    squad.reportPressureWave(sl.getGameTime());
-                }
-            }
+            if (role.isAttackWave()) plane.attachAbyssalMission(owner.fireControl.take(Slot.WING));
             if (maxWaves > 1) {
                 int stagger = airWing.staggerCooldownTicks() > 0 ? airWing.staggerCooldownTicks() : 45;
                 int baseCd = activeMissionAircraftUuids.size() < maxWaves ? stagger : airWing.launchCooldownTicks();
@@ -185,6 +196,7 @@ public final class AbyssalAirWingController {
                     SoundSource.HOSTILE, 1.0F, 0.96F);
             return true;
         }
+        owner.fireControl.cancel(Slot.WING);
         return false;
     }
 

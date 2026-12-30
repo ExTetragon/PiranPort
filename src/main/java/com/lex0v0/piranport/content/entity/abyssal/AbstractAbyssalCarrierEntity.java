@@ -65,10 +65,6 @@ public abstract class AbstractAbyssalCarrierEntity extends AbstractAbyssalShipEn
         return airWing != null ? airWing.launchCooldownTicks() : Math.max(40, spec.fireIntervalTicks());
     }
 
-    public int activeMissionAircraftCount() {
-        return airWingController.activeCount();
-    }
-
     public @Nullable UUID activeMissionAircraftUuid() {
         return airWingController.firstActiveUuid();
     }
@@ -182,6 +178,8 @@ public abstract class AbstractAbyssalCarrierEntity extends AbstractAbyssalShipEn
             reportDirectContactToSquad(sl, combatTarget);
         }
 
+        // Full decks and close defence do not reset the opening sortie while contact persists.
+        fireControl.contact(sl, AbyssalFireControl.Slot.WING);
         Vec3 toTarget = combatTarget.position().subtract(position());
         double horizDist = Math.hypot(toTarget.x, toTarget.z);
         float desiredYaw = (float) (Mth.atan2(-toTarget.x, toTarget.z) * Mth.RAD_TO_DEG);
@@ -211,7 +209,7 @@ public abstract class AbstractAbyssalCarrierEntity extends AbstractAbyssalShipEn
         }
 
         int maxWaves = maxConcurrentWaves();
-        double maxRange = spec.sightRange() * (squad != null && squad.state() == AbyssalSquadState.ACTIVE ? squad.sharedContactRangeMultiplier() : 1.0);
+        double maxRange = spec.sightRange() * (squad != null && squad.state() == AbyssalSquadState.ACTIVE ? AbyssalFleetSquad.SHARED_CONTACT_RANGE : 1.0);
         if (airWingController.activeCount() < maxWaves) {
             airWingController.tickLaunch(sl, this, combatTarget, airWing, maxWaves, horizDist, maxRange, wingCdMult);
             if (!airWingController.isTelegraphActive()) {
@@ -224,7 +222,7 @@ public abstract class AbstractAbyssalCarrierEntity extends AbstractAbyssalShipEn
 
     private void validateOrRescanTarget(ServerLevel sl, AbyssalShipSpec spec, @Nullable AbyssalFleetSquad squad) {
         boolean hasSonar = canDetectSubmergedStealth();
-        double relayMult = (squad != null && squad.state() == AbyssalSquadState.ACTIVE) ? squad.sharedContactRangeMultiplier() : 1.0;
+        double relayMult = (squad != null && squad.state() == AbyssalSquadState.ACTIVE) ? AbyssalFleetSquad.SHARED_CONTACT_RANGE : 1.0;
         if (combatTarget != null) {
             double leash = spec.sightRange() * relayMult + profile.targetLeashExtra();
             boolean valid = isValidCombatTarget(sl, combatTarget, leash, false, false, null, false, hasSonar, false);
@@ -262,7 +260,7 @@ public abstract class AbstractAbyssalCarrierEntity extends AbstractAbyssalShipEn
 
         combatTarget = findBestCombatTarget(sl, spec.sightRange(), false, false, null, false, hasSonar);
         if (combatTarget == null && squad != null && squad.state() == AbyssalSquadState.ACTIVE) {
-            double relayRange = spec.sightRange() * squad.sharedContactRangeMultiplier();
+            double relayRange = spec.sightRange() * AbyssalFleetSquad.SHARED_CONTACT_RANGE;
             AbyssalFleetSquad.SharedContact shared = squad.findNearestContact(sl.getGameTime(), position(), relayRange, false);
             if (shared != null && sl.getEntity(shared.targetUuid()) instanceof LivingEntity sharedLiving
                     && isValidCombatTarget(sl, sharedLiving, relayRange, false, false, null, false, true, false)) {

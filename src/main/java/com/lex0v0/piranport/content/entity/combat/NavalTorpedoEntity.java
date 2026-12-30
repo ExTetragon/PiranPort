@@ -1,6 +1,7 @@
 package com.lex0v0.piranport.content.entity.combat;
 
 import com.lex0v0.piranport.domain.abyssal.AbyssalFriendlyFireSpec;
+import com.lex0v0.piranport.domain.combat.NavalTerrainMath.Weapon;
 import com.lex0v0.piranport.domain.combat.TorpedoBallisticsMath;
 import com.lex0v0.piranport.domain.combat.TorpedoType;
 import com.lex0v0.piranport.domain.combat.WeaponCombatSpec;
@@ -16,8 +17,6 @@ import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -50,6 +49,8 @@ public final class NavalTorpedoEntity extends AbstractNavalProjectile {
 
     private TorpedoType torpedoType = TorpedoType.STRAIGHT;
     private float baseDamage = 28.0F;
+    private float terrainDamage;
+    private Weapon terrainWeapon = Weapon.TORPEDO;
     private float armorIgnore = TorpedoBallisticsMath.TORPEDO_ARMOR_IGNORE;
     private float armorReferenceScale = 1.0F;
     private double floodingDurationMultiplier = 1.0;
@@ -90,7 +91,9 @@ public final class NavalTorpedoEntity extends AbstractNavalProjectile {
     public boolean isAirDropVisual() { return entityData.get(DATA_AIR_DROP); }
 
     // 舰射雷也会短暂腾空，只有从机腹释放到首次入水这一段用空投外形。
-    void markAirDrop() {
+    void markAirDrop(float scheduledDrops) {
+        terrainWeapon = Weapon.AIR_TORPEDO;
+        terrainDamage *= scheduledDrops;
         if (!enteredWater) entityData.set(DATA_AIR_DROP, true);
     }
 
@@ -129,6 +132,7 @@ public final class NavalTorpedoEntity extends AbstractNavalProjectile {
         t.setPos(muzzlePos.x, muzzlePos.y, muzzlePos.z);
         t.torpedoType = type == null ? TorpedoType.STRAIGHT : type;
         t.baseDamage = spec.torpedoDamage(t.torpedoType);
+        t.terrainDamage = t.baseDamage;
         t.armorIgnore = spec.apArmorIgnore() > 0.0F ? spec.apArmorIgnore() : TorpedoBallisticsMath.TORPEDO_ARMOR_IGNORE;
         t.armorReferenceScale = 1.0F;
         t.floodingDurationMultiplier = spec.floodingDurationMultiplier();
@@ -142,15 +146,6 @@ public final class NavalTorpedoEntity extends AbstractNavalProjectile {
         t.initPlayerWeaponsFree(shooter, true);
         t.initLaunchMotion(level, muzzlePos, launchDir, FALLBACK_DIR, 0.90F);
         return t;
-    }
-
-    // 鱼雷机空投直航雷工厂：支持注入实际穿甲与整轮参考倍率，且标记空投不触发潜艇破隐。
-    public static NavalTorpedoEntity createAirDropped(Level level, LivingEntity shooter, Vec3 dropPos, Vec3 dropDir,
-                                                      WeaponCombatSpec spec, float damage,
-                                                      @Nullable UUID explicitLockTarget) {
-        float ignore = spec != null && spec.apArmorIgnore() > 0.0F
-                ? spec.apArmorIgnore() : TorpedoBallisticsMath.TORPEDO_ARMOR_IGNORE;
-        return createAirDropped(level, shooter, dropPos, dropDir, spec, damage, ignore, 1.0F, true, explicitLockTarget);
     }
 
     public static NavalTorpedoEntity createAirDropped(Level level, LivingEntity shooter, Vec3 dropPos, Vec3 dropDir,
@@ -171,7 +166,8 @@ public final class NavalTorpedoEntity extends AbstractNavalProjectile {
         }
         t.authorizedDummyUuid = explicitLockTarget;
         t.initLaunchMotion(level, dropPos, dropDir, AIR_DROP_FALLBACK_DIR, 0.95F);
-        t.markAirDrop();
+        t.terrainDamage = damage;
+        t.markAirDrop(armorReferenceScale);
         return t;
     }
 
@@ -194,6 +190,7 @@ public final class NavalTorpedoEntity extends AbstractNavalProjectile {
         t.setHostile(true);
         t.torpedoType = guided ? TorpedoType.GUIDED : TorpedoType.STRAIGHT;
         t.baseDamage = Math.max(1.0F, damage);
+        t.terrainDamage = damage;
         t.waterSpeed = Math.clamp(waterSpeed, 0.45F, 1.15F);
         t.airGravity = 0.040F;
         t.remainingWaterTicks = Math.clamp(maxWaterTicks, 20, 240);
@@ -408,7 +405,7 @@ public final class NavalTorpedoEntity extends AbstractNavalProjectile {
             return;
         }
         if (hit.getType() != HitResult.Type.MISS && !EventHooks.onProjectileImpact(this, hit)) {
-            detonateUnderwater(sl, hit.getLocation(), hit instanceof EntityHitResult ehr ? ehr.getEntity() : null);
+            detonateUnderwater(sl, hit);
             return;
         }
 
@@ -420,7 +417,7 @@ public final class NavalTorpedoEntity extends AbstractNavalProjectile {
         if (traveledDistance >= TorpedoBallisticsMath.ARMING_DISTANCE && NavalCombatDamage.isWaterAt(sl, next)) {
             Entity proxTarget = findProximityFuseTarget(sl, next);
             if (proxTarget != null) {
-                detonateUnderwater(sl, next, proxTarget);
+                detonateUnderwater(sl, new EntityHitResult(proxTarget, next));
                 return;
             }
         }
@@ -555,7 +552,9 @@ public final class NavalTorpedoEntity extends AbstractNavalProjectile {
                 || NavalCombatDamage.isWaterAt(level, entity.position().add(0.0, -0.35, 0.0));
     }
 
-    private void detonateUnderwater(ServerLevel sl, Vec3 center, @Nullable Entity directTarget) {
+    private void detonateUnderwater(ServerLevel sl, HitResult hit) {
+        Vec3 center = hit.getLocation();
+        Entity directTarget = hit instanceof EntityHitResult entityHit ? entityHit.getEntity() : null;
         if (!claimDetonation()) return;
         Entity owner = getOwner();
         boolean hostile = isHostile();
@@ -566,9 +565,8 @@ public final class NavalTorpedoEntity extends AbstractNavalProjectile {
         NavalCombatDamage.applyTorpedoSplash(sl, this, owner, center,
                 TorpedoBallisticsMath.WATER_SPLASH_RADIUS, baseDamage, directTarget,
                 e -> isEligibleTarget(e, false), hostile);
-        if (directTarget == null && allowTerrainDestruction) {
-            NavalCombatDamage.triggerOptionalUnderwaterTerrainExplosion(sl, this, owner, center,
-                    TorpedoBallisticsMath.WATER_SPLASH_RADIUS);
+        if (hit.getType() == HitResult.Type.BLOCK) {
+            NavalCombatDamage.triggerBlockExplosion(this, owner, hit, terrainWeapon, terrainDamage);
         }
         emitUnderwaterBurst(sl, center, 0.6, 40, 0.9, 1.8, 28, 1.1, 0.10, 0.3,
                 1.0F, 0.90F, 1.35F, 1.0F, ModSounds.TORPEDO_HIT.get(), hostile);

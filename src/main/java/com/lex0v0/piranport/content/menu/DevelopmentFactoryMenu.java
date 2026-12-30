@@ -12,7 +12,7 @@ import com.lex0v0.piranport.content.item.rigging.RiggingCoreRules;
 import com.lex0v0.piranport.content.item.rigging.RiggingRegion;
 import com.lex0v0.piranport.content.item.rigging.RiggingSlotRules;
 import com.lex0v0.piranport.domain.NavalTier;
-import com.lex0v0.piranport.domain.npc.EngineeringTechMath;
+import com.lex0v0.piranport.domain.equipment.EquipmentSurvivalMath;
 import com.lex0v0.piranport.domain.npc.NpcCatalog;
 import com.lex0v0.piranport.network.payload.ManufacturingSyncPayload;
 import com.lex0v0.piranport.rigging.npc.EngineeringAttributeApplier;
@@ -72,7 +72,6 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
     private int clientWeaponCapacity;
     private int clientEquipCapacity;
     private byte clientLockedAircraftMask;
-    private int clientPrecisionLevel;
     private double clientRepairCostDelta;
     private int clientTrophyCount;
     private int clientEquippedRefitCount;
@@ -112,8 +111,9 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
     public @Nullable ResourceLocation mirrorShipId() { return clientShipId; }
     public int mirrorWeaponCapacity() { return clientWeaponCapacity; }
     public int mirrorEquipCapacity() { return clientEquipCapacity; }
-    public int clientPrecisionLevel() { return clientPrecisionLevel; }
-    public double clientRepairCostDelta() { return clientRepairCostDelta; }
+    public EquipmentSurvivalMath.RepairCost clientRepairCost(ItemStack stack) {
+        return factory.repairCostForDelta(stack, clientRepairCostDelta);
+    }
     public int clientTrophyCount() { return clientTrophyCount; }
     public int clientEquippedRefitCount() { return clientEquippedRefitCount; }
 
@@ -182,7 +182,6 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
         tag.putByte("Tab", (byte) activeTab);
         writeBaseCargoViewFields(tag, serverPlayer);
         var bonuses = EngineeringAttributeApplier.bonusesFor(serverPlayer, null);
-        tag.putByte("PrecisionLv", (byte) bonuses.level(EngineeringTechMath.PRECISION_MAINTENANCE));
         tag.putDouble("RepairCostDelta", bonuses.effectValue("repair_cost"));
         int invTrophies = com.lex0v0.piranport.util.InventoryUtil.countMatching(
                 serverPlayer.getInventory(), s -> s.is(com.lex0v0.piranport.registry.ModItems.NAVAL_TROPHY.get()));
@@ -237,7 +236,6 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
         var bonuses = EngineeringAttributeApplier.bonusesFor(serverPlayer, null);
         return Objects.hash(activeTab, super.computeViewHash(serverPlayer), lockedMask,
                 NpcCatalog.revision(),
-                bonuses.level(EngineeringTechMath.PRECISION_MAINTENANCE),
                 Double.hashCode(bonuses.effectValue("repair_cost")));
     }
 
@@ -262,8 +260,7 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
         int rawTab = view.getByte("Tab");
         this.activeTab = (rawTab == TAB_REPAIR || rawTab == TAB_DISMANTLE) ? rawTab : TAB_BUILD;
         applyBaseCargoViewFields(view);
-        this.clientPrecisionLevel = view.contains("PrecisionLv", Tag.TAG_BYTE) ? Math.clamp(view.getByte("PrecisionLv"), 0, 3) : 0;
-        this.clientRepairCostDelta = view.contains("RepairCostDelta", Tag.TAG_DOUBLE) ? view.getDouble("RepairCostDelta") : -0.10 * this.clientPrecisionLevel;
+        this.clientRepairCostDelta = view.getDouble("RepairCostDelta");
         this.clientTrophyCount = Math.max(0, view.getInt("TrophyCount"));
         this.clientEquippedRefitCount = Math.max(0, view.getInt("EquippedRefitCount"));
         this.clientShipId = view.contains("ShipId", Tag.TAG_STRING)

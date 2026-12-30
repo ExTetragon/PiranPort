@@ -31,9 +31,7 @@ import com.lex0v0.piranport.registry.ModItems;
 import com.lex0v0.piranport.rigging.npc.PlayerNpcLedgerData;
 import com.mojang.blaze3d.systems.RenderSystem;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.function.Supplier;
 import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
@@ -1067,22 +1065,11 @@ public final class HarborShopScreen extends AbstractHarborScreen<AbstractHarborF
     }
 
     private int computeMaxAffordable(NpcTradeOffer offer, int[] balances) {
-        Map<Item, Long> needed = new LinkedHashMap<>();
-        Item currencyItem = NpcTransactionService.resolveCurrencyItem(offer.currencyType());
-        if (offer.costTrophy() > 0) {
-            if (currencyItem == null) return 0;
-            needed.merge(currencyItem, (long) offer.costTrophy(), Long::sum);
-        }
-        for (var extra : offer.extraItemCosts()) {
-            Item item = BuiltInRegistries.ITEM.getOptional(extra.itemId()).orElse(Items.AIR);
-            if (item == Items.AIR) return 0;
-            needed.merge(item, (long) extra.count(), Long::sum);
-        }
+        var needed = NpcTransactionService.offerCosts(offer, 1);
         if (needed.isEmpty()) return 0;
         long max = NpcLedgerMath.MAX_PURCHASE_BATCH;
         for (var e : needed.entrySet()) {
             long unit = e.getValue();
-            if (unit <= 0L) return 0;
             Item item = e.getKey();
             int have = item == ModItems.NAVAL_TROPHY.get() ? balances[0]
                     : (item == ModItems.REQUISITION_TICKET.get() ? balances[1]
@@ -1235,17 +1222,6 @@ public final class HarborShopScreen extends AbstractHarborScreen<AbstractHarborF
         }
     }
 
-    private void drawSegTab(GuiGraphics g, int x, int y, int w, int h, String label, boolean active, Runnable onClick) {
-        boolean hovered = ui.hovered(x, y, w, h);
-        g.fillGradient(x, y, x + w, y + h,
-                active ? NavalGuiTheme.TITLE_TOP : (hovered ? 0xFF2D506A : ManufacturingGuiStyle.DISABLED_TOP),
-                active ? NavalGuiTheme.TITLE_BOTTOM : (hovered ? 0xFF1C3A52 : ManufacturingGuiStyle.DISABLED_BOTTOM));
-        ManufacturingGuiStyle.outline(g, x, y, w, h, active ? NavalGuiTheme.ACCENT_CYAN : 0xFF335B74);
-        drawScaledCentered(g, label, x + w / 2.0F, y + 3.8F, 0.82F,
-                active ? NavalGuiTheme.TEXT_MAIN : NavalGuiTheme.TEXT_MUTED);
-        ui.onClick(x, y, w, h, true, true, onClick);
-    }
-
     private void drawMiniButton(GuiGraphics g, int x, int y, int w, int h, String label, boolean enabled, Runnable onClick) {
         boolean hovered = enabled && ui.hovered(x, y, w, h);
         g.fillGradient(x, y, x + w, y + h,
@@ -1259,19 +1235,6 @@ public final class HarborShopScreen extends AbstractHarborScreen<AbstractHarborF
         if (enabled) {
             ui.onClick(x, y, w, h, true, true, onClick);
         }
-    }
-
-    private void drawCornerBadge(GuiGraphics g, float rightX, float topY, String text, int color, float scale) {
-        g.pose().pushPose();
-        g.pose().translate(rightX, topY, 220.0F);
-        g.pose().scale(scale, scale, 1.0F);
-        int tx = -font.width(text);
-        g.drawString(font, text, tx - 1, 0, 0xF008101A, false);
-        g.drawString(font, text, tx + 1, 0, 0xF008101A, false);
-        g.drawString(font, text, tx, -1, 0xF008101A, false);
-        g.drawString(font, text, tx, 1, 0xF008101A, false);
-        g.drawString(font, text, tx, 0, color, false);
-        g.pose().popPose();
     }
 
     private void drawScaledString(GuiGraphics g, String text, float x, float y, float scale, int color) {

@@ -533,7 +533,7 @@ public final class NpcTransactionService {
             cPos = slots.get(idx).pos();
             menu.setSelectedCanteen(idx, cPos);
         }
-        if (!NpcLedgerMath.isWithinHarborBounds(
+        if (!HarborInfrastructureMath.isWithinBounds(
                 rec.admiraltyPos().getX(), rec.admiraltyPos().getY(), rec.admiraltyPos().getZ(),
                 cPos.getX(), cPos.getY(), cPos.getZ(), rec.activeRadius())) {
             return null;
@@ -679,6 +679,20 @@ public final class NpcTransactionService {
         };
     }
 
+    // 客户端按单价估算，服务端提交时重新汇总本批费用。空表表示商品无法交易。
+    public static Map<Item, Integer> offerCosts(NpcTradeOffer offer, int batch) {
+        Map<Item, Integer> costs = new LinkedHashMap<>();
+        if (offer.costTrophy() > 0) {
+            Item currency = resolveCurrencyItem(offer.currencyType());
+            if (currency == null || !tryAddScaledCost(costs, currency, offer.costTrophy(), batch)) return Map.of();
+        }
+        for (var extra : offer.extraItemCosts()) {
+            Item item = BuiltInRegistries.ITEM.getOptional(extra.itemId()).orElse(Items.AIR);
+            if (item == Items.AIR || !tryAddScaledCost(costs, item, extra.count(), batch)) return Map.of();
+        }
+        return costs;
+    }
+
     private static boolean executeBuyOffer(
             ServerPlayer player, PlayerNpcLedgerData ledger, HarborFacilityType facilityType,
             ResourceLocation offerId, int requestedAmount, boolean cargoFirst) {
@@ -690,11 +704,6 @@ public final class NpcTransactionService {
         }
         if ("abyssal_relay_unlock".equals(offer.category()) && !ledger.abyssalCampaignRelayClaimed()) {
             player.displayClientMessage(Component.translatable("message.piranport.harbor_desk.relay_locked"), true);
-            return false;
-        }
-        Item currencyItem = resolveCurrencyItem(offer.currencyType());
-        // MERIT 等未开放实体货币显式空安全拒绝，绝不发生 NPE。
-        if (offer.costTrophy() > 0 && currencyItem == null) {
             return false;
         }
         int batch = NpcLedgerMath.clampPurchaseBatch(requestedAmount);
@@ -710,14 +719,7 @@ public final class NpcTransactionService {
             return false;
         }
 
-        Map<Item, Integer> aggregatedCosts = new LinkedHashMap<>();
-        if (currencyItem != null && offer.costTrophy() > 0 && !tryAddScaledCost(aggregatedCosts, currencyItem, offer.costTrophy(), batch)) {
-            return false;
-        }
-        for (var extra : offer.extraItemCosts()) {
-            Item item = BuiltInRegistries.ITEM.getOptional(extra.itemId()).orElse(Items.AIR);
-            if (item == Items.AIR || !tryAddScaledCost(aggregatedCosts, item, extra.count(), batch)) return false;
-        }
+        Map<Item, Integer> aggregatedCosts = offerCosts(offer, batch);
         if (aggregatedCosts.isEmpty()) return false;
         Item trophyItem = ModItems.NAVAL_TROPHY.get();
         Item ticketItem = ModItems.REQUISITION_TICKET.get();
@@ -909,10 +911,6 @@ public final class NpcTransactionService {
                     Component.translatable("message.piranport.commission.claimed", def.rewardTrophy()), true);
         }
         return true;
-    }
-
-    public static int countMatching(Inventory inv, java.util.function.Predicate<ItemStack> predicate) {
-        return InventoryUtil.countMatching(inv, predicate);
     }
 
     // ---- 0.3.8 港区学院 · 胜利号单核战术研修、固定 XP 加速与实弹演习原子事务 ----

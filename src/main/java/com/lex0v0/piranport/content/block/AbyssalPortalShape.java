@@ -38,10 +38,6 @@ public final class AbyssalPortalShape {
     private int height;
     private final int width;
 
-    public static Optional<AbyssalPortalShape> findEmptyPortalShape(LevelAccessor level, BlockPos origin, Direction.Axis axis) {
-        return findPortalShape(level, origin, shape -> shape.isValid() && shape.numPortalBlocks == 0, axis);
-    }
-
     public static Optional<AbyssalPortalShape> findPortalShape(LevelAccessor level, BlockPos origin,
                                                                Predicate<AbyssalPortalShape> predicate,
                                                                Direction.Axis preferredAxis) {

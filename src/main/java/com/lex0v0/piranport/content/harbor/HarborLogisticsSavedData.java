@@ -41,12 +41,6 @@ public final class HarborLogisticsSavedData extends SavedData {
         }
     }
 
-    public record HarborLogisticsSummary(int machineCount, int activeExpeditionCount, int pendingClaimCount,
-                                         int boundContainerCount, int offlineOrOutOfRangeCount,
-                                         long totalExpeditionsCompleted, long totalFuelRefinedMb) {
-        public static final HarborLogisticsSummary EMPTY = new HarborLogisticsSummary(0, 0, 0, 0, 0, 0, 0);
-    }
-
     private static final class HarborLogisticsEntry {
         private int nextNodeId = 1;
         private final List<BoundContainerNode> nodes = new ArrayList<>();
@@ -174,20 +168,6 @@ public final class HarborLogisticsSavedData extends SavedData {
     }
 
     // outOfRangeCount 由调用方统计，排除已标记 offline 的节点。
-    public HarborLogisticsSummary buildSummary(UUID harborId, int machineCount, int pendingClaimCount,
-                                                int outOfRangeCount) {
-        HarborLogisticsEntry entry = harbors.get(harborId);
-        if (entry == null) return new HarborLogisticsSummary(machineCount, 0, pendingClaimCount, 0, 0, 0, 0);
-
-        int offlineCount = 0;
-        for (BoundContainerNode node : entry.nodes) {
-            if (node.offline()) offlineCount++;
-        }
-        return new HarborLogisticsSummary(machineCount, entry.activeExpeditions.size(), pendingClaimCount,
-                entry.nodes.size(), offlineCount + outOfRangeCount,
-                entry.totalExpeditionsCompleted, entry.totalFuelRefinedMb);
-    }
-
     private record ExpeditionEntry(UUID taskId, BlockPos deskPos, int teamIndex) {}
     private record HarborEntryDto(UUID harborId, int nextNodeId, long totalExpeditionsCompleted,
                                   long totalFuelRefinedMb, List<BoundContainerNode> nodes,

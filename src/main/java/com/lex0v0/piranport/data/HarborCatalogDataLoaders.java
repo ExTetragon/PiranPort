@@ -37,14 +37,14 @@ final class HarborCatalogDataLoaders {
                               List<NpcProfileDefinition.GreetingStage> greetingStages) {}
 
     private record OfferDto(@Nullable ResourceLocation npcProfile, String category, String titleKey,
-                            String currencyType, int costTrophy, List<NpcTradeOffer.ItemCost> extraCosts,
-                            String rewardType, ResourceLocation rewardTarget, int rewardCount,
-                            List<ResourceLocation> blueprintPermits, String limitType,
+                            NpcTradeOffer.CurrencyType currencyType, int costTrophy, List<NpcTradeOffer.ItemCost> extraCosts,
+                            NpcTradeOffer.RewardType rewardType, ResourceLocation rewardTarget, int rewardCount,
+                            List<ResourceLocation> blueprintPermits, NpcTradeOffer.LimitType limitType,
                             @Nullable Integer limitCount, String exclusiveGroup,
                             int minCommissionsCompleted, int sortOrder) {}
 
-    private record CommissionDto(@Nullable ResourceLocation npcProfile, String cycleType, int slotIndex,
-                                 String objectiveType, ResourceLocation target, int requiredCount,
+    private record CommissionDto(@Nullable ResourceLocation npcProfile, NpcCommissionDefinition.CycleType cycleType, int slotIndex,
+                                 NpcCommissionDefinition.ObjectiveType objectiveType, ResourceLocation target, int requiredCount,
                                  int rewardTrophy, int rewardTicket, int weight, String titleKey, String descKey,
                                  boolean returnEmptyContainer) {}
 
@@ -82,14 +82,14 @@ final class HarborCatalogDataLoaders {
     private static final Codec<OfferDto> OFFER_CODEC = RecordCodec.builder(OfferDto.class)
             .nullable("npcProfile", "limitCount")
             .defaultValue("category", "general").defaultValue("titleKey", "")
-            .defaultValue("currencyType", "TROPHY").defaultValue("costTrophy", 0)
-            .defaultValue("rewardType", "ITEM").defaultValue("rewardCount", 1)
-            .defaultValue("limitType", "NONE").defaultValue("exclusiveGroup", "")
+            .defaultValue("currencyType", NpcTradeOffer.CurrencyType.TROPHY).defaultValue("costTrophy", 0)
+            .defaultValue("rewardType", NpcTradeOffer.RewardType.ITEM).defaultValue("rewardCount", 1)
+            .defaultValue("limitType", NpcTradeOffer.LimitType.NONE).defaultValue("exclusiveGroup", "")
             .defaultValue("minCommissionsCompleted", 0).defaultValue("sortOrder", 100)
             .codec("extraCosts", COST_CODEC.listOf()).defaultEmptyCollections().build();
 
     private static final Codec<CommissionDto> COMMISSION_CODEC = RecordCodec.builder(CommissionDto.class)
-            .nullable("npcProfile").defaultValue("cycleType", "DAILY").defaultValue("slotIndex", 0)
+            .nullable("npcProfile").defaultValue("cycleType", NpcCommissionDefinition.CycleType.DAILY).defaultValue("slotIndex", 0)
             .defaultValue("target", ANY_TARGET).defaultValue("requiredCount", 1)
             .defaultValue("rewardTrophy", 1).defaultValue("rewardTicket", 0)
             .defaultValue("weight", 10).defaultValue("descKey", "").defaultValue("returnEmptyContainer", false).build();
@@ -123,8 +123,8 @@ final class HarborCatalogDataLoaders {
     static void registerAll(Consumer<CodecDataLoader> registrar) {
         registrar.accept(CodecDataLoader.ofIdMap("piranport/npc_profiles", "npc_profiles",
                 HarborCatalogDataLoaders::parseProfile, NpcProfileDefinition::id, NpcCatalog::replaceProfiles));
-        registrar.accept(CodecDataLoader.ofCustom("piranport/npc_trades", HarborCatalogDataLoaders::applyTrades));
-        registrar.accept(CodecDataLoader.ofCustom("piranport/npc_commissions", HarborCatalogDataLoaders::applyCommissions));
+        registrar.accept(CodecDataLoader.ofCustom("piranport/npc_trades", objects -> NpcCatalog.replaceTrades(readTrades(objects))));
+        registrar.accept(CodecDataLoader.ofCustom("piranport/npc_commissions", objects -> NpcCatalog.replaceCommissions(readCommissions(objects))));
         registrar.accept(CodecDataLoader.ofIdMap("piranport/npc_briefings", "npc_briefings",
                 HarborCatalogDataLoaders::parseBriefing, NpcBriefingDefinition::id, NpcCatalog::replaceBriefings));
         registrar.accept(CodecDataLoader.ofIdMap("piranport/starter_packs", "starter_packs",
@@ -142,74 +142,65 @@ final class HarborCatalogDataLoaders {
         return new NpcProfileDefinition(id, nameKey, d.anchorBlock, d.model, d.texture, d.animation, stages);
     }
 
-    private static void applyTrades(Map<ResourceLocation, JsonElement> objects) {
-        Map<ResourceLocation, NpcTradeOffer> parsed = new LinkedHashMap<>();
-        CodecDataLoader.forEachObject("npc_trades", objects, false, (fileId, root) -> {
-            if (root.has("offers")) {
-                ResourceLocation defProfile = CodecDataLoader.parseIdOrDefault(root, "npc_profile", NpcCatalog.ELLA_PROFILE_ID);
-                for (JsonElement el : GsonHelper.getAsJsonArray(root, "offers")) {
-                    JsonObject row = el.getAsJsonObject();
-                    ResourceLocation offerId = ResourceLocation.parse(GsonHelper.getAsString(row, "id"));
-                    try {
-                        NpcTradeOffer offer = parseOffer(offerId, row, defProfile);
-                        parsed.put(offer.id(), offer);
-                    } catch (RuntimeException rowEx) {
-                        ModLog.warn(ModLog.Event.DATA_CATALOG, "Skipping invalid NPC trade {} in {}: {}", offerId, fileId, rowEx.getMessage());
-                    }
+    static Map<ResourceLocation, NpcTradeOffer> readTrades(Map<ResourceLocation, JsonElement> objects) {
+        return readEntries(objects, "npc_trades", "offers", NpcCatalog.ELLA_PROFILE_ID,
+                HarborCatalogDataLoaders::parseOffer);
+    }
+
+    @FunctionalInterface
+    private interface EntryParser<T> {
+        T parse(ResourceLocation id, JsonObject row, ResourceLocation profile);
+    }
+
+    // 单条文件沿用文件 ID。数组中的每行独立，非对象和错误 ID 也只影响该行。
+    private static <T> Map<ResourceLocation, T> readEntries(Map<ResourceLocation, JsonElement> objects,
+            String catalog, String key, ResourceLocation fallback, EntryParser<T> parser) {
+        Map<ResourceLocation, T> entries = new LinkedHashMap<>();
+        CodecDataLoader.forEachObject(catalog, objects, false, (file, root) -> {
+            if (!root.has(key)) {
+                entries.put(file, parser.parse(file, root, fallback));
+                return;
+            }
+            var profile = CodecDataLoader.parseIdOrDefault(root, "npc_profile", fallback);
+            var rows = GsonHelper.getAsJsonArray(root, key);
+            for (int i = 0; i < rows.size(); i++) {
+                try {
+                    var row = rows.get(i).getAsJsonObject();
+                    var id = ResourceLocation.parse(GsonHelper.getAsString(row, "id"));
+                    entries.put(id, parser.parse(id, row, profile));
+                } catch (RuntimeException ex) {
+                    ModLog.warn(ModLog.Event.DATA_CATALOG, "catalog", catalog, "file", file,
+                            "row", i, "error", ex.getMessage());
                 }
-            } else {
-                NpcTradeOffer offer = parseOffer(fileId, root, NpcCatalog.ELLA_PROFILE_ID);
-                parsed.put(offer.id(), offer);
             }
         });
-        NpcCatalog.replaceTrades(parsed);
-        ModLog.debug(ModLog.Event.DATA_CATALOG, "catalog", "npc_trades", "count", parsed.size());
+        ModLog.debug(ModLog.Event.DATA_CATALOG, "catalog", catalog, "count", entries.size());
+        return entries;
     }
 
     private static NpcTradeOffer parseOffer(ResourceLocation id, JsonObject obj, ResourceLocation defaultProfile) {
         OfferDto d = CodecDataLoader.decode(OFFER_CODEC, obj);
-        for (NpcTradeOffer.ItemCost c : d.extraCosts) {
-            if (c.count() < 1) throw new IllegalArgumentException("extra_costs count must be >= 1");
-        }
-        if (d.costTrophy < 0 || (d.costTrophy == 0 && d.extraCosts.isEmpty())) {
-            throw new IllegalArgumentException("trade offer requires cost_trophy > 0 or non-empty extra_costs");
-        }
-        NpcTradeOffer.LimitType limitType = NpcTradeOffer.LimitType.parse(d.limitType);
-        int limitCount = d.limitCount != null ? d.limitCount : (limitType == NpcTradeOffer.LimitType.NONE ? 0 : 1);
+        if (d.costTrophy < 0) throw new IllegalArgumentException("Negative cost_trophy: " + d.costTrophy);
+        int limitCount = d.limitCount != null ? d.limitCount : (d.limitType == NpcTradeOffer.LimitType.NONE ? 0 : 1);
         return new NpcTradeOffer(
                 id, d.npcProfile != null ? d.npcProfile : defaultProfile, d.category, d.titleKey,
-                NpcTradeOffer.CurrencyType.parse(d.currencyType), d.costTrophy,
-                NpcTradeOffer.RewardType.parse(d.rewardType), d.rewardTarget, d.rewardCount,
-                d.blueprintPermits, limitType, limitCount, d.exclusiveGroup,
+                d.currencyType, d.costTrophy,
+                d.rewardType, d.rewardTarget, d.rewardCount,
+                d.blueprintPermits, d.limitType, limitCount, d.exclusiveGroup,
                 d.minCommissionsCompleted, d.sortOrder, d.extraCosts);
     }
 
-    private static void applyCommissions(Map<ResourceLocation, JsonElement> objects) {
-        Map<ResourceLocation, NpcCommissionDefinition> parsed = new LinkedHashMap<>();
-        CodecDataLoader.forEachObject("npc_commissions", objects, false, (fileId, root) -> {
-            if (root.has("commissions")) {
-                ResourceLocation defProfile = CodecDataLoader.parseIdOrDefault(root, "npc_profile", NpcCatalog.ADMIRALTY_PROFILE_ID);
-                for (JsonElement el : GsonHelper.getAsJsonArray(root, "commissions")) {
-                    JsonObject row = el.getAsJsonObject();
-                    ResourceLocation cid = ResourceLocation.parse(GsonHelper.getAsString(row, "id"));
-                    NpcCommissionDefinition def = parseCommission(cid, row, defProfile);
-                    parsed.put(def.id(), def);
-                }
-            } else {
-                NpcCommissionDefinition def = parseCommission(fileId, root, NpcCatalog.ADMIRALTY_PROFILE_ID);
-                parsed.put(def.id(), def);
-            }
-        });
-        NpcCatalog.replaceCommissions(parsed);
-        ModLog.debug(ModLog.Event.DATA_CATALOG, "catalog", "npc_commissions", "count", parsed.size());
+    static Map<ResourceLocation, NpcCommissionDefinition> readCommissions(Map<ResourceLocation, JsonElement> objects) {
+        return readEntries(objects, "npc_commissions", "commissions", NpcCatalog.ADMIRALTY_PROFILE_ID,
+                HarborCatalogDataLoaders::parseCommission);
     }
 
     private static NpcCommissionDefinition parseCommission(ResourceLocation id, JsonObject obj, ResourceLocation defProfile) {
         CommissionDto d = CodecDataLoader.decode(COMMISSION_CODEC, obj);
         return new NpcCommissionDefinition(
                 id, d.npcProfile != null ? d.npcProfile : defProfile,
-                NpcCommissionDefinition.CycleType.parse(d.cycleType), d.slotIndex,
-                NpcCommissionDefinition.ObjectiveType.parse(d.objectiveType), d.target,
+                d.cycleType, d.slotIndex,
+                d.objectiveType, d.target,
                 d.requiredCount, d.rewardTrophy, d.rewardTicket, d.weight, d.titleKey, d.descKey, d.returnEmptyContainer);
     }
 
@@ -238,12 +229,14 @@ final class HarborCatalogDataLoaders {
         for (int i = 0; i < d.dishes.size(); i++) {
             DishDto r = d.dishes.get(i);
             if (CanteenMath.isForbiddenMilitaryOrCurrencyItem(r.item)) {
-                ModLog.warn(ModLog.Event.DATA_CATALOG, "Rejecting forbidden military/currency dish {} in {}", r.item, fileId);
+                ModLog.warn(ModLog.Event.DATA_CATALOG,
+                        "dish", r.item, "file", fileId, "reason", "Forbidden military or currency dish");
                 continue;
             }
             Item item = BuiltInRegistries.ITEM.getOptional(r.item).orElse(Items.AIR);
             if (item == Items.AIR || !item.getDefaultInstance().has(DataComponents.FOOD)) {
-                ModLog.warn(ModLog.Event.DATA_CATALOG, "Skipping unknown or non-food dish {} in {}", r.item, fileId);
+                ModLog.warn(ModLog.Event.DATA_CATALOG,
+                        "dish", r.item, "file", fileId, "reason", "Unknown or non-food dish");
                 continue;
             }
             ResourceLocation dishId = r.id != null ? r.id
@@ -275,11 +268,13 @@ final class HarborCatalogDataLoaders {
         IngredientDto d = CodecDataLoader.decode(INGREDIENT_CODEC, row);
         int order = d.categoryOrder != null ? d.categoryOrder : (d.supplyPoints >= 6 ? 3 : (d.supplyPoints >= 3 ? 2 : 1));
         if (CanteenMath.isForbiddenMilitaryOrCurrencyItem(d.item)) {
-            ModLog.warn(ModLog.Event.DATA_CATALOG, "Rejecting forbidden canteen ingredient {} in {}", d.item, fileId);
+            ModLog.warn(ModLog.Event.DATA_CATALOG,
+                    "ingredient", d.item, "file", fileId, "reason", "Forbidden ingredient");
             return;
         }
         if (BuiltInRegistries.ITEM.getOptional(d.item).orElse(Items.AIR) == Items.AIR) {
-            ModLog.warn(ModLog.Event.DATA_CATALOG, "Skipping unknown canteen ingredient {} in {}", d.item, fileId);
+            ModLog.warn(ModLog.Event.DATA_CATALOG,
+                    "ingredient", d.item, "file", fileId, "reason", "Unknown ingredient");
             return;
         }
         out.put(d.item, new CanteenIngredientDefinition(d.item, d.supplyPoints, order));

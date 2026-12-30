@@ -71,16 +71,6 @@ public final class HarborFacilityOpener {
         };
     }
 
-    // 构造当前打开会话的港区快照：全程走 getChunkNow，严禁触发未加载区块加载。
-    public static HarborHubSnapshot buildHubSnapshot(
-            ServerPlayer player,
-            @Nullable BlockPos anchorPos,
-            @Nullable BlockPos admiraltyPos,
-            boolean remoteMode,
-            @Nullable AbstractPortNpcAnchorBlockEntity explicitAnchor) {
-        return buildHubSnapshot(player, anchorPos, admiraltyPos, remoteMode, explicitAnchor, 0);
-    }
-
     public static HarborHubSnapshot buildHubSnapshot(
             ServerPlayer player,
             @Nullable BlockPos anchorPos,
@@ -233,11 +223,5 @@ public final class HarborFacilityOpener {
                 harborLoaded,
                 serverChunkLoadingAllowed,
                 PlayerRiggingRules.countEquippedRefitTargets(player));
-    }
-
-    public static UUID resolveOpenNpcUuid(@Nullable AbstractPortNpcAnchorBlockEntity anchor) {
-        if (anchor == null) return new UUID(0L, 0L);
-        var npc = anchor.getManagedNpc();
-        return npc != null ? npc.getUUID() : new UUID(0L, 0L);
     }
 }

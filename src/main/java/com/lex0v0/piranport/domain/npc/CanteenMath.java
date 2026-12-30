@@ -49,13 +49,6 @@ public final class CanteenMath {
         return Math.max(1, Math.min(MAX_ORDER_BATCH, requested));
     }
 
-    public static boolean canOrderDish(CanteenCuisineDefinition.Dish dish, int cuisineXp, int supplyPoints, int batches) {
-        if (dish == null || batches < 1 || batches > MAX_ORDER_BATCH) return false;
-        if (dish.tier() > cuisineLevel(cuisineXp)) return false;
-        long totalCost = (long) dish.costPoints() * batches;
-        return totalCost > 0L && totalCost <= supplyPoints;
-    }
-
     public static boolean isForbiddenMilitaryOrCurrencyItem(ResourceLocation itemId) {
         if (itemId == null) return true;
         return FORBIDDEN_MILITARY_PATHS.contains(itemId.getPath());

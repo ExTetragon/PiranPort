@@ -10,13 +10,12 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
-import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureType;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 
 // 0.3.1 深海补给站结构：3 套海面轻型后勤据点模板（水上浮台泊位 / 搁浅补给驳船 / 燃油转运站），均支持 4 向旋转。
-public final class AbyssalSupplyStationStructure extends Structure {
+public final class AbyssalSupplyStationStructure extends AbyssalCombatStructure {
     public static final MapCodec<AbyssalSupplyStationStructure> CODEC = simpleCodec(AbyssalSupplyStationStructure::new);
 
     public record Variant(ResourceLocation templateId, int weight, boolean fuelDepot, boolean sunkenBarge) {}
@@ -43,7 +42,7 @@ public final class AbyssalSupplyStationStructure extends Structure {
             acc += v.weight();
             if (roll < acc) return v;
         }
-        return VARIANTS.getFirst();
+        throw new AssertionError("Unreachable AbyssalSupplyStationStructure variant selection");
     }
 
     @Override

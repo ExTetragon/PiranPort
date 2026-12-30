@@ -328,10 +328,6 @@ public final class NpcCatalog {
         }
     }
 
-    public static boolean isCoreTacticsLoaded() {
-        return active.coreTacticsLoaded();
-    }
-
     public static List<CoreTacticDefinition> allCoreTactics() {
         return active.coreTactics().values().stream()
                 .sorted(Comparator.comparingInt(CoreTacticDefinition::sortOrder)
@@ -353,10 +349,6 @@ public final class NpcCatalog {
 
     public static boolean isCoreTacticActiveInCatalog(@Nullable ResourceLocation id) {
         return coreTactic(id).isPresent();
-    }
-
-    public static boolean isEngineeringNodesLoaded() {
-        return active.engineeringNodesLoaded();
     }
 
     public static List<EngineeringNodeDefinition> effectiveEngineeringNodes() {
@@ -391,11 +383,6 @@ public final class NpcCatalog {
 
     public static Optional<NpcTradeOffer> trade(ResourceLocation id) {
         return Optional.ofNullable(active.trades().get(id));
-    }
-
-    public static List<NpcTradeOffer> tradesForProfile(ResourceLocation profileId) {
-        return filterSorted(active.trades().values(), o -> o.npcProfile().equals(profileId),
-                Comparator.comparingInt(NpcTradeOffer::sortOrder).thenComparing(o -> o.id().toString()));
     }
 
     public static List<NpcTradeOffer> tradesForProfileAndCurrency(

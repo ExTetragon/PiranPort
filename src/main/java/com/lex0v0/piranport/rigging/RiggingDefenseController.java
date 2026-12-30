@@ -30,7 +30,6 @@ import com.lex0v0.piranport.domain.combat.WeaponCombatSpec;
 import com.lex0v0.piranport.domain.equipment.EquipmentDefinition;
 import com.lex0v0.piranport.domain.equipment.EquipmentDefinitions;
 import com.lex0v0.piranport.domain.equipment.GunClass;
-import com.lex0v0.piranport.domain.rigging.CoreTacticMath;
 import com.lex0v0.piranport.domain.rigging.RiggingFitEvaluator;
 import com.lex0v0.piranport.domain.ship.ShipDefinition;
 import com.lex0v0.piranport.domain.ship.ShipType;
@@ -198,11 +197,10 @@ final class RiggingDefenseController {
         }
         if (chosenSlot < 0 || chosenSpec == null || chosenPose == null) return false;
 
-        boolean lightEquip = RiggingCoreRules.hasActiveTactic(core, CoreTacticMath.LIGHT_EQUIPMENT);
         Vec3 origin = chosenPose.launchOrigin();
         NavalMissileEntity interceptor = NavalMissileEntity.createAntiAir(
                 level, player, origin, chosenPose.launchDirection(), chosenSpec,
-                incoming.getUUID(), fitReport.weaponDispersionMultiplier(chosenSlot, lightEquip), true, false);
+                incoming.getUUID(), RiggingReloadService.unfitDispersion(core, fitReport, chosenSlot), true, false);
         if (!level.addFreshEntity(interceptor)) return false;
 
         PlayerRiggingCombatController.consumeAmmoWearAndStartReload(player, data, core, weaponInv, chosenSlot, chosenSpec,
@@ -225,10 +223,10 @@ final class RiggingDefenseController {
     static byte computeSlotBlockedMask(ServerPlayer player, PlayerRiggingData data, ShipDefinition ship,
                                                RiggingItemHandler weaponInv) {
         int slots = Math.min(PlayerRiggingData.WEAPON_WARMUP_SLOTS, weaponInv.getSlots());
-        LivingEntity lockedLiving = (data.lockState().hasLock() && data.lockState().lineOfSightValid()
-                && player.serverLevel().getEntity(data.lockState().targetUuid()) instanceof LivingEntity le && le.isAlive())
-                ? le : null;
-        Vec3 targetCenter = lockedLiving != null ? lockedLiving.getBoundingBox().getCenter() : null;
+        Entity locked = data.lockState().lineOfSightValid() ? data.lockState().currentTarget(player) : null;
+        Vec3 gunCenter = locked != null ? locked.getBoundingBox().getCenter() : null;
+        LivingEntity lockedLiving = locked instanceof LivingEntity living ? living : null;
+        Vec3 targetCenter = lockedLiving != null ? gunCenter : null;
         Vec3 targetVel = data.lockState().smoothedVelocity();
         int mask = 0;
         for (int slot = 0; slot < slots; slot++) {
@@ -254,9 +252,9 @@ final class RiggingDefenseController {
                     var check = FcsLockResolver.resolveTraversePose(player, ship, slot, toTarget.normalize());
                     blocked = check != null && !check.withinTraverseLimits();
                 }
-            } else if (targetCenter != null && spec.isMainGun()) {
+            } else if (gunCenter != null && spec.isMainGun()) {
                 Vec3 muzzlePos = MuzzleResolver.resolve(player, ship, slot, 1.0F).worldPos();
-                var solved = BallisticFcsSolver.solveLowArcLead(muzzlePos, targetCenter, targetVel, spec.muzzleSpeed(), spec.gravity());
+                var solved = BallisticFcsSolver.solveLowArcLead(muzzlePos, gunCenter, targetVel, spec.muzzleSpeed(), spec.gravity());
                 if (!solved.solvable()) {
                     blocked = true;
                 } else {

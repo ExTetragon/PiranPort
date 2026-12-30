@@ -139,15 +139,5 @@ public final class StarterShipPackScreen extends ScaledContainerScreen<StarterSh
         return ui.click(smx, smy, button) || superMouseClickedScaled(smx, smy, button);
     }
 
-    @Override
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double dx, double dy) {
-        return superMouseDraggedScaled(mouseX / screenScale, mouseY / screenScale, button, dx / screenScale, dy / screenScale);
-    }
-
-    @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        return superMouseReleasedScaled(mouseX / screenScale, mouseY / screenScale, button);
-    }
-
     @Override protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {}
 }

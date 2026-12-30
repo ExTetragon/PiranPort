@@ -19,6 +19,5 @@ public final class ExpeditionCatalog {
     public static void replaceAll(Map<ResourceLocation, ExpeditionRouteDefinition> definitions) { CATALOG.replaceAllMap(definitions); }
     public static List<ExpeditionRouteDefinition> all() { return CATALOG.all(); }
     public static Optional<ExpeditionRouteDefinition> find(@Nullable ResourceLocation id) { return CATALOG.find(id); }
-    public static long revision() { return CATALOG.revision(); }
     public static void clear() { CATALOG.clear(); }
 }

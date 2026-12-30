@@ -11,10 +11,6 @@ public enum AircraftRole {
         return this == BOMBER || this == TORPEDO_BOMBER;
     }
 
-    public boolean isContinuousPatrol() {
-        return this == FIGHTER || this == RECONNAISSANCE;
-    }
-
     public static AircraftRole fromOrdinal(int ordinal) {
         AircraftRole[] values = values();
         return ordinal >= 0 && ordinal < values.length ? values[ordinal] : FIGHTER;

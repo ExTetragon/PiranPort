@@ -1,6 +1,8 @@
 package com.lex0v0.piranport.content.entity.abyssal;
 
+import com.lex0v0.piranport.content.entity.abyssal.AbyssalFireControl.Slot;
 import com.lex0v0.piranport.content.decisive.DecisiveBattleTracker;
+import com.lex0v0.piranport.content.entity.combat.ApSalvo;
 import com.lex0v0.piranport.content.entity.combat.DepthChargeEntity;
 import com.lex0v0.piranport.content.entity.combat.NavalAircraftEntity;
 import com.lex0v0.piranport.content.entity.combat.NavalShellEntity;
@@ -91,6 +93,9 @@ public final class AbyssalDecisiveBossEntity extends AbstractAbyssalShipEntity i
     private float erikaDiveDepthChargeAccum;
     private boolean erikaP3DiveAlertedThisWindow;
     private boolean processingBonusDetonation;
+    private static final float BARRAGE_SPEED = 1.85F;
+    private static final float BARRAGE_GRAVITY = 0.022F;
+    private static final float BARRAGE_DAMAGE = 22.0F;
     private @Nullable Vec3 p3LockedAimPoint;
     private int scanCooldownTicks;
     private @Nullable LivingEntity combatTarget;
@@ -132,10 +137,6 @@ public final class AbyssalDecisiveBossEntity extends AbstractAbyssalShipEntity i
 
     public byte syncedBossPhaseNumber() {
         return entityData.get(DATA_BOSS_PHASE);
-    }
-
-    public boolean isOrbitClockwise() {
-        return orbitClockwise;
     }
 
     public boolean isP3PulseActive() {
@@ -252,6 +253,7 @@ public final class AbyssalDecisiveBossEntity extends AbstractAbyssalShipEntity i
             if (p3MechanicDamageAccum >= PACHINA_P3_INTERRUPT_DAMAGE) {
                 p3MechanicDamageAccum = 0.0F;
                 p3CycleTick = DecisiveBossPhase.P3_PULSE_TICKS;
+                fireControl.cancel(Slot.BARRAGE);
                 p3LockedAimPoint = null;
                 entityData.set(DATA_P3_PULSE_ACTIVE, false);
                 setChargingSalvo(false);
@@ -404,6 +406,10 @@ public final class AbyssalDecisiveBossEntity extends AbstractAbyssalShipEntity i
         validateOrRescanTarget(sl, spec, var);
         setTarget(combatTarget);
         if (combatTarget == null) {
+            weaponRuntime.resetCombatCycles(this);
+            airWingController.cancelTelegraph(this);
+            fireControl.cancel(Slot.BARRAGE);
+            p3LockedAimPoint = null;
             entityData.set(DATA_P3_PULSE_ACTIVE, false);
             navAvoidanceState().reset();
             if (!isSubmergedNavigation() && isSurfaceFloating() && !driveDecisiveReturnIfFar(spec)) {
@@ -575,8 +581,21 @@ public final class AbyssalDecisiveBossEntity extends AbstractAbyssalShipEntity i
         if (pulse) {
             if (cyclePos == 0) {
                 p3LockedAimPoint = combatTarget.getBoundingBox().getCenter();
+                Vec3 muzzle = position().add(0.0, 2.2, 0.0);
+                var arc = BallisticFcsSolver.solveLowArcStatic(muzzle, p3LockedAimPoint, BARRAGE_SPEED, BARRAGE_GRAVITY);
+                int flight = AbyssalWeaponRuntime.ticks(arc.solvable() ? arc.flightTicks()
+                        : muzzle.distanceTo(p3LockedAimPoint) / BARRAGE_SPEED);
+                fireControl.ready(sl, Slot.BARRAGE, combatTarget, DecisiveBossPhase.P3_TELEGRAPH_TICKS + flight,
+                        7, 0, BARRAGE_DAMAGE, 0);
                 sl.playSound(null, getX(), getY(), getZ(), ModSounds.BOSS_CHARGE.get(), SoundSource.HOSTILE, 1.25F, 1.0F);
                 sendP3WindowActionBar(sl, "message.piranport.decisive.pachina.p3_window");
+            }
+            if (cyclePos <= DecisiveBossPhase.P3_TELEGRAPH_TICKS && !fireControl.keepLocked(sl, Slot.BARRAGE)) {
+                p3LockedAimPoint = null;
+                setChargingSalvo(false);
+                p3CycleTick = DecisiveBossPhase.P3_PULSE_TICKS;
+                entityData.set(DATA_P3_PULSE_ACTIVE, false);
+                return true;
             }
             if (cyclePos < DecisiveBossPhase.P3_TELEGRAPH_TICKS) {
                 setChargingSalvo(true);
@@ -584,8 +603,7 @@ public final class AbyssalDecisiveBossEntity extends AbstractAbyssalShipEntity i
                     sl.sendParticles(ParticleTypes.DRAGON_BREATH, getX(), getY() + 2.0, getZ(), 8, 0.7, 0.4, 0.7, 0.03);
                 }
             } else if (cyclePos == DecisiveBossPhase.P3_TELEGRAPH_TICKS) {
-                Vec3 aimPoint = p3LockedAimPoint != null ? p3LockedAimPoint : combatTarget.getBoundingBox().getCenter();
-                fireSaturatedAbyssalBarrage(sl, aimPoint, spec);
+                if (p3LockedAimPoint != null) fireSaturatedAbyssalBarrage(sl, p3LockedAimPoint, spec);
                 p3LockedAimPoint = null;
                 setChargingSalvo(weaponRuntime.isAnyTelegraphActive());
             }
@@ -607,17 +625,13 @@ public final class AbyssalDecisiveBossEntity extends AbstractAbyssalShipEntity i
             case PHASE_2 -> 3;
             case PHASE_3 -> subAWeakened ? 3 : 4;
         };
-        if (currentPhase == DecisiveBossPhase.PHASE_2) {
-            if (--shinanoRaidCooldownTicks <= 0) {
-                shinanoRaidCooldownTicks = SHINANO_P2_RAID_INTERVAL_TICKS;
-                // 20s 制空强袭波次
-                airWingController.tickLaunch(sl, this, combatTarget, airWing, Math.min(4, cap + 1), horizDist, sightRange, 0.0);
-            }
-        }
         if (currentPhase != DecisiveBossPhase.PHASE_3) {
             entityData.set(DATA_P3_PULSE_ACTIVE, false);
             p3MechanicDamageAccum = 0.0F;
-            airWingController.tickLaunch(sl, this, combatTarget, airWing, cap, horizDist, sightRange, airCdMult);
+            boolean raid = currentPhase == DecisiveBossPhase.PHASE_2 && --shinanoRaidCooldownTicks <= 0;
+            if (raid) shinanoRaidCooldownTicks = SHINANO_P2_RAID_INTERVAL_TICKS;
+            airWingController.tickLaunch(sl, this, combatTarget, airWing,
+                    raid ? Math.min(4, cap + 1) : cap, horizDist, sightRange, raid ? 0.0 : airCdMult);
             return;
         }
         int sc = Math.floorMod(p3CycleTick, SHINANO_P3_CYCLE_TICKS);
@@ -675,8 +689,8 @@ public final class AbyssalDecisiveBossEntity extends AbstractAbyssalShipEntity i
     // 帕奇娜 Phase 3「深渊饱和毁灭齐射」：单发直击伤害 22.0F（0.5.5 平衡定稿），7 发留 8° 规避空档。
     private void fireSaturatedAbyssalBarrage(ServerLevel sl, Vec3 aimPoint, AbyssalShipSpec spec) {
         Vec3 origin = position().add(0.0, 2.2, 0.0);
-        float shellSpeed = 1.85F;
-        float shellGravity = 0.022F;
+        float shellSpeed = BARRAGE_SPEED;
+        float shellGravity = BARRAGE_GRAVITY;
         BallisticFcsSolver.SolveResult solved = BallisticFcsSolver.solveLowArcStatic(origin, aimPoint, shellSpeed, shellGravity);
         Vec3 baseDir;
         if (solved.solvable()) {
@@ -687,14 +701,17 @@ public final class AbyssalDecisiveBossEntity extends AbstractAbyssalShipEntity i
         }
         boolean terrain = spec.weapons().mainBattery() != null
                 && spec.weapons().mainBattery().terrainDestruction().allowsConfigTerrainDestruction();
+        float volleyDamage = BARRAGE_DAMAGE;
+        ApSalvo salvo = new ApSalvo(volleyDamage);
         for (int i = -3; i <= 3; i++) {
             float yawRad = (float) Math.toRadians(i * 8.0);
             Vec3 dir = baseDir.yRot(yawRad);
             NavalShellEntity shell = NavalShellEntity.createHostile(
                     sl, this, origin, dir, ShellType.AP,
-                    shellSpeed, shellGravity, 22.0F, 2.8F, 0.35F, 0.5F, 1.55F,
+                    shellSpeed, shellGravity, volleyDamage, 2.8F, 0.35F, 0.5F, 1.55F,
                     spec.friendlyFire(), terrain);
-            sl.addFreshEntity(shell);
+            shell.joinApSalvo(salvo);
+            fireControl.resolve(Slot.BARRAGE, sl.addFreshEntity(shell));
         }
         sl.sendParticles(ParticleTypes.FLAME, origin.x, origin.y, origin.z, 24, 0.8, 0.4, 0.8, 0.08);
         sl.playSound(null, origin.x, origin.y, origin.z, ModSounds.GUN_FIRE_HEAVY.get(), SoundSource.HOSTILE, 1.5F, 0.90F);

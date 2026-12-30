@@ -35,7 +35,6 @@ public record CoreTacticDefinition(
             this.translationKey = translationKey;
         }
 
-        public String serializedName() { return serializedName; }
         public String translationKey() { return translationKey; }
 
         public static Optional<Category> tryParse(@Nullable String raw) {

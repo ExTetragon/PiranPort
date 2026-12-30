@@ -57,21 +57,4 @@ public final class InventoryUtil {
         }
         return total;
     }
-
-    public static boolean consumeMatching(Inventory inv, Predicate<ItemStack> predicate, int needed) {
-        if (inv == null || predicate == null || needed < 0) return false;
-        if (needed == 0) return true;
-        if (countMatching(inv, predicate) < needed) return false;
-        int remaining = needed;
-        for (int i = 0; i < inv.getContainerSize() && remaining > 0; i++) {
-            ItemStack s = inv.getItem(i);
-            if (!s.isEmpty() && predicate.test(s)) {
-                int take = Math.min(remaining, s.getCount());
-                s.shrink(take);
-                remaining -= take;
-            }
-        }
-        inv.setChanged();
-        return remaining == 0;
-    }
 }

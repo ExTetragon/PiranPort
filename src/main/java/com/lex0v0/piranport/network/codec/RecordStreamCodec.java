@@ -144,6 +144,8 @@ public final class RecordStreamCodec {
                     Object v;
                     try {
                         v = f.getter.invoke(value);
+                    } catch (Error error) {
+                        throw error;
                     } catch (Throwable ex) {
                         throw new IllegalStateException("Failed reading " + type.getSimpleName() + "." + f.name, ex);
                     }
@@ -160,7 +162,7 @@ public final class RecordStreamCodec {
                 }
                 try {
                     return (R) ctor.invokeWithArguments(args);
-                } catch (RuntimeException ex) {
+                } catch (RuntimeException | Error ex) {
                     throw ex;
                 } catch (Throwable ex) {
                     throw new IllegalArgumentException("Failed constructing " + type.getSimpleName() + ": " + ex.getMessage(), ex);
@@ -169,7 +171,7 @@ public final class RecordStreamCodec {
         };
     }
 
-    private static int readBoundedCount(FriendlyByteBuf buf, int maxCollection) {
+    public static int readBoundedCount(FriendlyByteBuf buf, int maxCollection) {
         int count = buf.readVarInt();
         if (count < 0 || count > maxCollection) {
             throw new IllegalArgumentException("Invalid collection size: " + count + " (max " + maxCollection + ")");

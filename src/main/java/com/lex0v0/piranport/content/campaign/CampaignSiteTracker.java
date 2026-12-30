@@ -4,7 +4,6 @@ import static com.lex0v0.piranport.content.campaign.EncounterTrackerSupport.*;
 
 import com.lex0v0.piranport.Config;
 import com.lex0v0.piranport.PiranPort;
-import com.lex0v0.piranport.content.block.CampaignCommandBuoyBlock;
 import com.lex0v0.piranport.content.blockentity.CampaignCommandBuoyBlockEntity;
 import com.lex0v0.piranport.content.entity.abyssal.AbstractAbyssalShipEntity;
 import com.lex0v0.piranport.content.entity.abyssal.AbyssalShipSpawner;
@@ -22,7 +21,6 @@ import com.lex0v0.piranport.domain.campaign.CampaignRewardMath;
 import com.lex0v0.piranport.domain.campaign.CampaignWaveSpec;
 import com.lex0v0.piranport.domain.campaign.SeaCampaignCatalog;
 import com.lex0v0.piranport.domain.campaign.SeaCampaignDefinition;
-import com.lex0v0.piranport.domain.campaign.SeaEnvironmentMath;
 import com.lex0v0.piranport.domain.npc.EngineeringTechMath;
 import com.lex0v0.piranport.network.NpcNetworking;
 import com.lex0v0.piranport.registry.ModAttachments;
@@ -50,7 +48,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
@@ -155,12 +152,13 @@ public final class CampaignSiteTracker {
             return;
         }
         CampaignRewardSavedData rewardData = CampaignRewardSavedData.get(level);
+        long now = level.getGameTime();
+        rewardData.purgeExpired(now);
         List<CampaignRewardSavedData.PersistedCampaignRun> savedRuns = rewardData.activeRuns();
         if (savedRuns.isEmpty()) {
             return;
         }
         Map<BlockPos, ActiveRun> dimRuns = ACTIVE_RUNS.computeIfAbsent(level.dimension(), k -> new HashMap<>());
-        long now = level.getGameTime();
         for (CampaignRewardSavedData.PersistedCampaignRun saved : savedRuns) {
             Optional<SeaCampaignDefinition> defOpt = SeaCampaignCatalog.byId(saved.campaignId());
             if (defOpt.isEmpty() || defOpt.get().waves().isEmpty()
@@ -392,13 +390,6 @@ public final class CampaignSiteTracker {
         }
         ActiveRun run = dimRuns.get(buoyPos);
         return run != null && run.runId.equals(runId);
-    }
-
-    public static int activeRunCount(ServerLevel level) {
-        if (level == null) return 0;
-        ensureLoaded(level);
-        Map<BlockPos, ActiveRun> dimRuns = ACTIVE_RUNS.get(level.dimension());
-        return dimRuns == null ? 0 : dimRuns.size();
     }
 
     // 战中 72 格野生深海巡逻/自然刷怪抑制口。
@@ -818,7 +809,7 @@ public final class CampaignSiteTracker {
         Vec3 pos = findValidWaterSlotNear(sl, run.buoyPos, tx, tz, seaLevel, false, ignored);
         if (pos == null) return;
         AbstractAbyssalShipEntity added = AbyssalShipSpawner.spawnCampaignReinforcement(
-                sl, specId, pos, AbyssalFormationType.LINE_AHEAD, run.buoyPos, run.runId,
+                sl, specId, pos, run.buoyPos, run.runId,
                 run.ominous ? run.definition.ominousAffix() : null);
         if (added != null) {
             run.waveEntityUuids.add(added.getUUID());

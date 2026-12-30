@@ -1,5 +1,8 @@
 package com.lex0v0.piranport.content.entity.combat;
 
+import com.lex0v0.piranport.content.entity.abyssal.AbyssalFireControl;
+import com.lex0v0.piranport.content.entity.abyssal.AbyssalFireControl.Slot;
+import com.lex0v0.piranport.content.entity.abyssal.AbyssalDecisiveBossEntity;
 import com.lex0v0.piranport.domain.abyssal.AbyssalAirWingProfile;
 import com.lex0v0.piranport.domain.abyssal.AbyssalMountPoints;
 import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpec;
@@ -119,7 +122,13 @@ final class AircraftAbyssalBehavior {
                 plane.setFlightState(AircraftFlightState.ATTACK);
                 plane.steerAndMove(sl, carrier.position(), enemyPlane.getBoundingBox().getCenter(),
                         plane.abyssalSpeed, 96.0, false);
-                if (plane.position().distanceTo(enemyPlane.getBoundingBox().getCenter()) <= 9.0 && plane.airCombatCooldownTicks <= 0) {
+                var fire = plane.fighterFire(carrier instanceof AbyssalDecisiveBossEntity);
+                fire.contact(sl, Slot.FIGHTER);
+                if (plane.position().distanceTo(enemyPlane.getBoundingBox().getCenter()) <= 9.0 && plane.airCombatCooldownTicks <= 0
+                        && fire.ready(sl, Slot.FIGHTER, enemyPlane, 0, 1, 0, Math.max(1.0F, plane.abyssalDamage),
+                                Math.min(plane.abyssalPatrolRemainingTicks - 1,
+                                        AbyssalFireControl.interceptDeadline(plane, enemyPlane, 9.0, 0)))) {
+                    fire.resolve(Slot.FIGHTER, true);
                     plane.airCombatCooldownTicks = 30;
                     if (enemyPlane instanceof NavalAircraftEntity p) {
                         p.hurtAircraft(plane, carrier, Math.max(1.0F, plane.abyssalDamage), true);
@@ -203,6 +212,7 @@ final class AircraftAbyssalBehavior {
             return;
         }
         Vec3 targetCenter = target.getBoundingBox().getCenter();
+        plane.updateAbyssalMission(sl, target);
 
         if (currentRole == AircraftRole.TORPEDO_BOMBER) {
             if (plane.pendingRippleDrops > 0) {
@@ -223,8 +233,8 @@ final class AircraftAbyssalBehavior {
                         sl, carrier, dropPos, baseDir.yRot((float) Math.toRadians(spreadDeg)),
                         Math.max(4.0F, plane.abyssalDamage), 0.78F, false, false, null,
                         95, 1.0, ffSpec, plane.allowTerrainDestruction && AircraftSortieStateMath.isPrimaryTerrainBomb(plane.rippleDroppedSoFar));
-                torp.markAirDrop();
-                sl.addFreshEntity(torp);
+                torp.markAirDrop(plane.currentPassTotalDrops);
+                plane.resolveDrop(sl.addFreshEntity(torp));
                 if (plane.rippleDroppedSoFar == 0) {
                     sl.playSound(null, plane.getX(), plane.getY(), plane.getZ(),
                             com.lex0v0.piranport.registry.ModSounds.TORPEDO_LAUNCH.get(), SoundSource.HOSTILE, 0.9F, 0.95F);
@@ -274,7 +284,7 @@ final class AircraftAbyssalBehavior {
                     AircraftSortieStateMath.salvoArmorReferenceScale(plane.currentPassTotalDrops),
                     ffSpec, plane.allowTerrainDestruction && AircraftSortieStateMath.isPrimaryTerrainBomb(plane.rippleDroppedSoFar),
                     predicted, overWater);
-            sl.addFreshEntity(bomb);
+            plane.resolveDrop(sl.addFreshEntity(bomb));
             if (plane.rippleDroppedSoFar == 0) {
                 sl.playSound(null, plane.getX(), plane.getY(), plane.getZ(),
                         com.lex0v0.piranport.registry.ModSounds.BOMB_DIVE.get(), SoundSource.HOSTILE, 0.90F, 0.95F);

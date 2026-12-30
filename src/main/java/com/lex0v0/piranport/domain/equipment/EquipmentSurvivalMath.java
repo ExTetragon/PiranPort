@@ -2,7 +2,6 @@ package com.lex0v0.piranport.domain.equipment;
 
 import com.lex0v0.piranport.domain.NavalTier;
 import com.lex0v0.piranport.domain.combat.LockSensorProfile;
-import com.lex0v0.piranport.domain.ship.ShipType;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -81,9 +80,6 @@ public final class EquipmentSurvivalMath {
                     aluminumNuggets + other.aluminumNuggets);
         }
 
-        public boolean isZero() {
-            return fuelMb == 0 && steelNuggets == 0 && aluminumNuggets == 0;
-        }
     }
 
     private EquipmentSurvivalMath() {}
@@ -141,18 +137,23 @@ public final class EquipmentSurvivalMath {
         return shipBaseArmor * HULL_ARMOR_IMPACT_ALPHA;
     }
 
-    // 抗冲击减伤率：P_eff = P * (1 - armorIgnore)，双曲饱和并硬封顶 50%。
-    public static double navalMitigation(double armorPoints, float armorIgnore) {
-        if (armorPoints <= 0.0) return 0.0;
-        double effectivePoints = armorPoints * (1.0 - Math.clamp(armorIgnore, 0.0F, 1.0F));
-        return effectivePoints <= 0.0 ? 0.0 : Math.min(NAVAL_MITIGATION_CAP, effectivePoints / (effectivePoints + NAVAL_MITIGATION_HALF_POINT));
+    // 装甲与工程抗冲击同受穿透影响，合计后才应用本次上限。
+    public static double navalMitigation(double armorPoints, float armorIgnore, double antiShockBonus, double cap) {
+        double retained = 1.0 - Math.clamp(armorIgnore, 0.0F, 1.0F);
+        double points = Math.max(0.0, armorPoints) * retained;
+        double armor = points > 0.0 ? points / (points + NAVAL_MITIGATION_HALF_POINT) : 0.0;
+        double limit = Double.isFinite(cap) ? Math.clamp(cap, 0.0, 0.90) : NAVAL_MITIGATION_CAP;
+        return Math.min(limit, armor + Math.max(0.0, antiShockBonus) * retained);
     }
 
-    // 应用舰装抗冲击减伤：所有非零伤害保底不低于 min(原伤, 1.0F)。
     public static float applyNavalMitigation(float incomingDamage, double armorPoints, float armorIgnore) {
+        return applyNavalMitigation(incomingDamage, armorPoints, armorIgnore, 0.0, NAVAL_MITIGATION_CAP);
+    }
+
+    public static float applyNavalMitigation(float incomingDamage, double armorPoints, float armorIgnore,
+                                             double antiShockBonus, double cap) {
         if (incomingDamage <= 0.0F) return incomingDamage;
-        double mitigation = navalMitigation(armorPoints, armorIgnore);
-        if (mitigation <= 0.0) return incomingDamage;
+        double mitigation = navalMitigation(armorPoints, armorIgnore, antiShockBonus, cap);
         return Math.max(Math.min(incomingDamage, NAVAL_MITIGATION_MIN_DAMAGE), (float) (incomingDamage * (1.0 - mitigation)));
     }
 
@@ -163,10 +164,6 @@ public final class EquipmentSurvivalMath {
     }
 
     // 快修自动触发血量阈值（默认 BALANCED：中破 50%，装备不沉传奇压低至 30%；HIGH_SAFETY 为 80%；MANUAL_ONLY 停用）。
-    public static boolean shouldAutoQuickRepair(float currentHealth, float maxHealth) {
-        return shouldAutoQuickRepair(currentHealth, maxHealth, AutoQuickRepairMode.BALANCED, false);
-    }
-
     public static boolean shouldAutoQuickRepair(float currentHealth, float maxHealth,
                                                 @Nullable AutoQuickRepairMode mode, boolean unsinkableEquipped) {
         if (!Float.isFinite(currentHealth) || !Float.isFinite(maxHealth)
@@ -195,13 +192,7 @@ public final class EquipmentSurvivalMath {
         return Math.max(0.0, geared * Math.clamp(overweightSpeedMultiplier, 0.1, 1.0));
     }
 
-    // 边际递减等比有效件数 E(n) = 2 - 2^(1-n)（0->0, 1->1.0, 2->1.5, 3->1.75, 4->1.875）。
-    public static double diminishingEffectiveCount(int count) {
-        if (count <= 0) return 0.0;
-        return 2.0 - Math.pow(0.5, count - 1);
-    }
-
-    // 降序加权边际递减 E(w) = sum_{i=1..k} w_(i) * 2^(1-i)；当所有权重为 1.0 时与 diminishingEffectiveCount(k) 等价。
+    // 降序加权边际递减 E(w) = sum_{i=1..k} w_(i) * 2^(1-i)。
     public static double diminishingWeightedSum(@Nullable List<Double> weights) {
         if (weights == null || weights.isEmpty()) return 0.0;
         List<Double> valid = new ArrayList<>(weights.size());
@@ -221,17 +212,9 @@ public final class EquipmentSurvivalMath {
         return total;
     }
 
-    public static double radarMaxLockRange(int radarCount) {
-        return radarMaxLockRangeFromWeight(diminishingEffectiveCount(radarCount));
-    }
-
     public static double radarMaxLockRangeFromWeight(double effectiveWeight) {
         double e = Double.isFinite(effectiveWeight) && effectiveWeight > 0.0 ? effectiveWeight : 0.0;
         return Math.min(RADAR_MAX_LOCK_RANGE, LockSensorProfile.OPTICAL_MAX_LOCK_RANGE + RADAR_RANGE_STEP * e);
-    }
-
-    public static float radarConvergeMultiplier(int radarCount) {
-        return radarConvergeMultiplierFromWeight(diminishingEffectiveCount(radarCount));
     }
 
     public static float radarConvergeMultiplierFromWeight(double effectiveWeight) {
@@ -239,18 +222,9 @@ public final class EquipmentSurvivalMath {
         return (float) (1.0 + RADAR_CONVERGE_STEP * e);
     }
 
-    public static double radarSecondaryRange(int radarCount) {
-        return radarSecondaryRangeFromWeight(diminishingEffectiveCount(radarCount));
-    }
-
     public static double radarSecondaryRangeFromWeight(double effectiveWeight) {
         double e = Double.isFinite(effectiveWeight) && effectiveWeight > 0.0 ? effectiveWeight : 0.0;
         return LockSensorProfile.OPTICAL_SECONDARY_RANGE + RADAR_SECONDARY_RANGE_STEP * e;
-    }
-
-    public static double sonarUnderwaterRange(int sonarCount) {
-        if (sonarCount <= 0) return 0.0;
-        return sonarUnderwaterRangeFromWeight(diminishingEffectiveCount(sonarCount));
     }
 
     public static double sonarUnderwaterRangeFromWeight(double effectiveWeight) {
@@ -304,19 +278,6 @@ public final class EquipmentSurvivalMath {
     }
 
     // 单件装备维修费用（精确到钢粒/铝粒与 mB 燃油，1 锭 = 9 粒）。
-    public static RepairCost computeRepairCost(int damage, int maxDamage, int recipeFuel,
-                                               int recipeSteelIngots, int recipeAluminumIngots) {
-        return computeRepairCost(damage, maxDamage, recipeFuel, recipeSteelIngots, recipeAluminumIngots, 0);
-    }
-
-    public static RepairCost computeRepairCost(int damage, int maxDamage, int recipeFuel,
-                                               int recipeSteelIngots, int recipeAluminumIngots,
-                                               int precisionMaintenanceLevel) {
-        int level = Math.clamp(precisionMaintenanceLevel, 0, MAX_ENGINEERING_NODE_LEVEL);
-        return computeRepairCostWithDelta(damage, maxDamage, recipeFuel, recipeSteelIngots, recipeAluminumIngots,
-                -0.10 * level);
-    }
-
     public static RepairCost computeRepairCostWithDelta(int damage, int maxDamage, int recipeFuel,
                                                         int recipeSteelIngots, int recipeAluminumIngots,
                                                         double repairCostDelta) {
@@ -343,9 +304,6 @@ public final class EquipmentSurvivalMath {
             return new SalvageMetalYield(steelNuggets + other.steelNuggets, aluminumNuggets + other.aluminumNuggets);
         }
 
-        public boolean isZero() {
-            return steelNuggets == 0 && aluminumNuggets == 0;
-        }
     }
 
     public static SalvageMetalYield computeSalvageMetal(int damage, int maxDamage,

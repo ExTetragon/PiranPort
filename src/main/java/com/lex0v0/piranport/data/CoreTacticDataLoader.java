@@ -49,7 +49,8 @@ public final class CoreTacticDataLoader extends SimpleJsonResourceReloadListener
         }
         Map<ResourceLocation, CoreTacticDefinition> parsed = parseAll(objects);
         if (parsed.isEmpty()) {
-            ModLog.warn(ModLog.Event.DATA_CATALOG, "All core tactic files in {} were invalid; keeping previous catalog", DIRECTORY);
+            ModLog.warn(ModLog.Event.DATA_CATALOG,
+                    "catalog", DIRECTORY, "reason", "All core tactics invalid, keeping previous catalog");
             return;
         }
         NpcCatalog.replaceCoreTactics(parsed);

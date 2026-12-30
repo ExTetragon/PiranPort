@@ -235,8 +235,6 @@ public final class AbyssalFleetCatalog {
     }
 
     public static Map<ResourceLocation, AbyssalFleetTemplate> allMap() { return CATALOG.allMap(); }
-    public static Map<ResourceLocation, AbyssalFleetTemplate> builtins() { return CATALOG.builtinsMap(); }
-    public static long revision() { return CATALOG.revision(); }
     public static void replaceFromData(Map<ResourceLocation, AbyssalFleetTemplate> loaded) { CATALOG.mergeWithBuiltins(loaded); }
     public static void resetToBuiltins() { CATALOG.resetToBuiltins(); }
 }

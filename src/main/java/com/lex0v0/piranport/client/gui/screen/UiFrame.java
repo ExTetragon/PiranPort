@@ -77,10 +77,6 @@ public final class UiFrame {
             this.dragging = false;
         }
 
-        public boolean isDragging() {
-            return dragging;
-        }
-
         public void render(GuiGraphics g, double mouseX, double mouseY, int scroll) {
             boolean hov = maxScroll > 0 && (dragging || UiHitRecorder.contains(mouseX, mouseY, x - 1, y, 6, h));
             NavalGuiTheme.drawThinRail(g, x, y, h, Math.max(visible, total), visible, scroll, hov);
@@ -167,15 +163,6 @@ public final class UiFrame {
         return hov;
     }
 
-    public boolean warnButton(int x, int y, int w, int h, String label, boolean enabled, @Nullable Runnable onClick) {
-        boolean hov = enabled && hovered(x, y, w, h);
-        NavalGuiTheme.drawWarnButton(g, font, x, y, w, h, label, hov, enabled);
-        if (onClick != null) {
-            onClick(x, y, w, h, enabled, true, onClick);
-        }
-        return hov;
-    }
-
     public boolean segTab(int x, int y, int w, int h, String label, boolean active, float scale, Runnable onClick) {
         boolean hov = hovered(x, y, w, h);
         NavalGuiTheme.drawSegTab(g, font, x, y, w, h, label, active, hov, scale);
@@ -204,10 +191,6 @@ public final class UiFrame {
             onClick(x, y, w, h, enabled, true, onClick);
         }
         return hov;
-    }
-
-    public boolean row(int x, int y, int w, int h, boolean available, boolean selected, @Nullable Runnable onClick) {
-        return row(x, y, w, h, available, selected, available, false, onClick);
     }
 
     public boolean row(int x, int y, int w, int h, boolean available, boolean selected,

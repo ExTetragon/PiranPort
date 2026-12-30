@@ -17,12 +17,4 @@ public record SensorSpec(
             throw new IllegalArgumentException("Invalid SensorSpec weights");
         }
     }
-
-    public boolean isRadarCapable() {
-        return rangeWeight > 0.0 || convergeWeight > 0.0 || secondaryRangeWeight > 0.0;
-    }
-
-    public boolean isSonarCapable() {
-        return underwaterWeight > 0.0;
-    }
 }

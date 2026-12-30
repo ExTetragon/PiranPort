@@ -52,26 +52,6 @@ public final class RiggingFitExceptions {
             }
         }
 
-        public static Rule forShipEquipment(ResourceLocation shipId, ResourceLocation equipmentId,
-                                            RiggingFitEvaluator.ModelException action) {
-            return new Rule(Scope.SHIP, shipId, null, TargetKind.EQUIPMENT, equipmentId, null, action);
-        }
-
-        public static Rule forShipCategory(ResourceLocation shipId, EquipmentCategory category,
-                                           RiggingFitEvaluator.ModelException action) {
-            return new Rule(Scope.SHIP, shipId, null, TargetKind.CATEGORY, null, category, action);
-        }
-
-        public static Rule forTypeEquipment(ShipType shipType, ResourceLocation equipmentId,
-                                            RiggingFitEvaluator.ModelException action) {
-            return new Rule(Scope.SHIP_TYPE, null, shipType, TargetKind.EQUIPMENT, equipmentId, null, action);
-        }
-
-        public static Rule forTypeCategory(ShipType shipType, EquipmentCategory category,
-                                           RiggingFitEvaluator.ModelException action) {
-            return new Rule(Scope.SHIP_TYPE, null, shipType, TargetKind.CATEGORY, null, category, action);
-        }
-
         // 优先级：单舰+装备(4) > 单舰+类别(3) > 舰种+装备(2) > 舰种+类别(1)；不匹配返回 0。
         int matchSpecificity(@Nullable ResourceLocation actualShipId, @Nullable ShipType actualShipType,
                              @Nullable ResourceLocation actualEquipmentId, @Nullable EquipmentCategory actualCategory) {

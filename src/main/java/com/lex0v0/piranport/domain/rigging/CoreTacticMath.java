@@ -81,7 +81,6 @@ public final class CoreTacticMath {
     public static final float UNSINKABLE_HP_RATIO_THRESHOLD = 0.35F;
     public static final double UNSINKABLE_RELOAD_MULT = 0.80;
     public static final double UNSINKABLE_ANTI_SHOCK_CAP = 0.60;
-    public static final double DEFAULT_ANTI_SHOCK_CAP = 0.50;
 
     public static final double LIGHT_EQUIPMENT_UNFIT_RELOAD_MULT = 1.18;
     public static final float LIGHT_EQUIPMENT_UNFIT_DISPERSION_MULT = 1.25F;
@@ -200,13 +199,6 @@ public final class CoreTacticMath {
         return (int) Math.ceil(rem * (double) FULL_GRADUATE_XP / (double) TRAINING_MAX);
     }
 
-    public static double combinedFuelMultiplier(double engineeringFuelMult, int proficiency, boolean lightEquipOutOfCombatCruise) {
-        double eng = Double.isFinite(engineeringFuelMult) && engineeringFuelMult > 0.0 ? engineeringFuelMult : 1.0;
-        double raw = eng * proficiencyFuelMultiplier(proficiency)
-                * (lightEquipOutOfCombatCruise ? LIGHT_EQUIPMENT_OUT_OF_COMBAT_FUEL_MULT : 1.0);
-        return Math.max(FUEL_FLOOR_MULTIPLIER, raw);
-    }
-
     public static RiggingFitEvaluator.OverweightLevel adjustedOverweight(
             RiggingFitEvaluator.OverweightLevel base, boolean lightEquipmentActive, boolean unsinkableActive) {
         RiggingFitEvaluator.OverweightLevel lv = base == null ? RiggingFitEvaluator.OverweightLevel.NONE : base;
@@ -222,46 +214,8 @@ public final class CoreTacticMath {
         return lv;
     }
 
-    public static double unfitReloadMultiplier(boolean lightEquipmentActive) {
-        return lightEquipmentActive ? LIGHT_EQUIPMENT_UNFIT_RELOAD_MULT : RiggingFitEvaluator.UNFIT_RELOAD_MULTIPLIER;
-    }
-
-    public static float unfitDispersionMultiplier(boolean lightEquipmentActive) {
-        return lightEquipmentActive ? LIGHT_EQUIPMENT_UNFIT_DISPERSION_MULT : RiggingFitEvaluator.UNFIT_DISPERSION_MULTIPLIER;
-    }
-
     public static float sprintMainGunDispersionMultiplier(boolean sprinting, boolean assaultFormationActive) {
         return (sprinting && !assaultFormationActive) ? SPRINT_MAIN_GUN_DISPERSION_PENALTY : 1.0F;
-    }
-
-    public static float assaultFormationDamageMultiplier(boolean assaultFormationActive, boolean sprinting) {
-        return (assaultFormationActive && sprinting) ? ASSAULT_FORMATION_DAMAGE_MULT : 1.0F;
-    }
-
-    public static boolean isCrossingTheTTriggered(double targetDistanceBlocks, double lateralSpeedBlocksPerTick) {
-        if (Double.isFinite(targetDistanceBlocks) && targetDistanceBlocks >= CROSSING_THE_T_MIN_RANGE) {
-            return true;
-        }
-        return Double.isFinite(lateralSpeedBlocksPerTick) && Math.abs(lateralSpeedBlocksPerTick) >= CROSSING_THE_T_MIN_STRAFE_SPEED;
-    }
-
-    public static float crossingTheTApArmorIgnore(float baseArmorIgnore, boolean triggered) {
-        float base = Float.isFinite(baseArmorIgnore) ? Math.clamp(baseArmorIgnore, 0.0F, 1.0F) : 0.0F;
-        return triggered ? Math.min(CROSSING_THE_T_AP_IGNORE_CAP, base + CROSSING_THE_T_AP_IGNORE_BONUS) : base;
-    }
-
-    public static boolean isUnsinkableActive(float currentHp, float maxHp, boolean damageControlRegenActive) {
-        if (damageControlRegenActive) return true;
-        return Float.isFinite(currentHp) && Float.isFinite(maxHp) && maxHp > 0.0F
-                && currentHp < maxHp * UNSINKABLE_HP_RATIO_THRESHOLD;
-    }
-
-    public static double antiShockMitigationCap(boolean unsinkableActive) {
-        return unsinkableActive ? UNSINKABLE_ANTI_SHOCK_CAP : DEFAULT_ANTI_SHOCK_CAP;
-    }
-
-    public static double unsinkableReloadMultiplier(boolean unsinkableActive, boolean isMainGunOrTorpedo) {
-        return (unsinkableActive && isMainGunOrTorpedo) ? UNSINKABLE_RELOAD_MULT : 1.0;
     }
 
     public static long refundRemainingCooldownTicks(long now, long endTick, double refundRatio) {

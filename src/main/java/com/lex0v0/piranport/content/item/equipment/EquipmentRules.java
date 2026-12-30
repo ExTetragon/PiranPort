@@ -34,8 +34,11 @@ public final class EquipmentRules {
     }
     public static ItemStack create(ResourceLocation model) {
         var definition = EquipmentDefinitions.find(model).orElseThrow(() -> new IllegalArgumentException("Unknown equipment: " + model));
+        return create(definition);
+    }
+    public static ItemStack create(EquipmentDefinition definition) {
         var stack = new ItemStack(ModItems.equipment(definition.category()));
-        stack.set(ModDataComponents.EQUIPMENT_IDENTITY, new EquipmentIdentity(model));
+        stack.set(ModDataComponents.EQUIPMENT_IDENTITY, new EquipmentIdentity(definition.id()));
         stack.set(DataComponents.MAX_DAMAGE, definition.maxDurability());
         stack.set(DataComponents.DAMAGE, 0);
         return stack;

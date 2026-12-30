@@ -285,21 +285,20 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
     private RepairSummary computeRepairSummary() {
         int eqCount = 0;
         int manCount = 0;
-        double repairCostDelta = menu.clientRepairCostDelta();
         EquipmentSurvivalMath.RepairCost total = EquipmentSurvivalMath.RepairCost.ZERO;
         for (int i = 0; i < DevelopmentFactoryMenu.MIRROR_TOTAL; i++) {
             if (!selectedMirror[i] || menu.isMirrorSlotLockedByAircraft(i)) continue;
             ItemStack stack = menu.mirrorStack(i);
             if (DevelopmentFactoryMenu.isRepairableEquipment(stack)) {
                 eqCount++;
-                total = total.add(menu.factory.repairCostForDelta(stack, repairCostDelta));
+                total = total.add(menu.clientRepairCost(stack));
             }
         }
         for (int i = 0; i < DevelopmentFactoryMenu.MANUAL_REPAIR_COUNT; i++) {
             ItemStack stack = menu.getSlot(DevelopmentFactoryMenu.MANUAL_SLOTS_START + i).getItem();
             if (DevelopmentFactoryMenu.isRepairableEquipment(stack)) {
                 manCount++;
-                total = total.add(menu.factory.repairCostForDelta(stack, repairCostDelta));
+                total = total.add(menu.clientRepairCost(stack));
             }
         }
         return new RepairSummary(eqCount, manCount, eqCount + manCount, total);
@@ -679,7 +678,7 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
         if (stack.isEmpty()) return;
         List<Component> lines = new ArrayList<>(Screen.getTooltipFromItem(minecraft, stack));
         if (DevelopmentFactoryMenu.isRepairableEquipment(stack)) {
-            EquipmentSurvivalMath.RepairCost cost = menu.factory.repairCostFor(stack, menu.clientPrecisionLevel());
+            EquipmentSurvivalMath.RepairCost cost = menu.clientRepairCost(stack);
             lines.add(tr("repair.tooltip_cost", cost.fuelMb(), formatNuggets(cost.steelNuggets()), formatNuggets(cost.aluminumNuggets()))
                     .copy().withStyle(ChatFormatting.AQUA));
             lines.add(tr(selectedMirror[idx] ? "repair.tooltip_selected" : "repair.tooltip_unselected")

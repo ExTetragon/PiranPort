@@ -9,7 +9,6 @@ import com.lex0v0.piranport.domain.codec.RecordCodec;
 import com.lex0v0.piranport.domain.npc.CanteenMath;
 import com.lex0v0.piranport.domain.npc.HarborFacilityType;
 import com.lex0v0.piranport.domain.npc.HarborInfrastructureMath;
-import com.lex0v0.piranport.domain.npc.NpcLedgerMath;
 import com.lex0v0.piranport.rigging.npc.CanteenSlotSnapshot;
 import com.lex0v0.piranport.util.SavedDataCodecs;
 import com.mojang.serialization.Codec;
@@ -172,7 +171,7 @@ public final class HarborRegistrySavedData extends SavedData {
         return pos == null ? Optional.empty() : Optional.ofNullable(data.records.get(pos));
     }
 
-    private void putRecord(HarborRecord rec) {
+    void putRecord(HarborRecord rec) {
         BlockPos key = rec.admiraltyPos();
         HarborRecord prev = records.put(key, rec);
         if (prev != null) {
@@ -280,7 +279,7 @@ public final class HarborRegistrySavedData extends SavedData {
                     if (be instanceof AbstractPortNpcAnchorBlockEntity anchor) {
                         BlockPos bp = anchor.getBlockPos();
                         if (excludedPos != null && bp.equals(excludedPos)) continue;
-                        if (NpcLedgerMath.isWithinHarborBounds(
+                        if (HarborInfrastructureMath.isWithinBounds(
                                 admiraltyPos.getX(), admiraltyPos.getY(), admiraltyPos.getZ(),
                                 bp.getX(), bp.getY(), bp.getZ(), r)) {
                             mask |= anchor.facilityType().bitMask();
@@ -291,7 +290,7 @@ public final class HarborRegistrySavedData extends SavedData {
         }
         if (includedPos != null && includedType != null
                 && !includedPos.equals(excludedPos)
-                && NpcLedgerMath.isWithinHarborBounds(
+                && HarborInfrastructureMath.isWithinBounds(
                 admiraltyPos.getX(), admiraltyPos.getY(), admiraltyPos.getZ(),
                 includedPos.getX(), includedPos.getY(), includedPos.getZ(), r)) {
             mask |= includedType.bitMask();
@@ -320,7 +319,7 @@ public final class HarborRegistrySavedData extends SavedData {
                 for (BlockEntity be : chunk.getBlockEntities().values()) {
                     if (be instanceof AbstractPortNpcAnchorBlockEntity anchor && anchor.facilityType() == targetType) {
                         BlockPos bp = anchor.getBlockPos();
-                        if (NpcLedgerMath.isWithinHarborBounds(
+                        if (HarborInfrastructureMath.isWithinBounds(
                                 admiraltyPos.getX(), admiraltyPos.getY(), admiraltyPos.getZ(),
                                 bp.getX(), bp.getY(), bp.getZ(), r)) {
                             double dist = bp.distSqr(admiraltyPos);
@@ -342,6 +341,16 @@ public final class HarborRegistrySavedData extends SavedData {
         HarborRegistrySavedData data = get(overworld);
         UUID id = data.resolveHarborForUnowned(facilityPos);
         return id == null ? null : data.byHarborId.get(id);
+    }
+
+    // 普通后勤机器加载时只认领无主或已失效的归属。远征台另有注销结算。
+    public static <T extends BlockEntity & HarborBoundMachine> void adoptOnLoad(T machine) {
+        if (!(machine.getLevel() instanceof ServerLevel level) || level.dimension() != Level.OVERWORLD) return;
+        HarborRegistrySavedData registry = get(level);
+        UUID current = machine.boundHarborId();
+        if (current != null && registry.hasHarbor(current)) return;
+        UUID adopted = registry.resolveHarborForUnowned(machine.getBlockPos());
+        if (!Objects.equals(current, adopted)) machine.setBoundHarborId(adopted);
     }
 
     // 建港/扩半径时沿用 getChunkNow 遍历已加载区块 BE 表，自动收编 harborId == null 的无主后勤机器（绝不抢已归属他港机器）。
@@ -370,7 +379,7 @@ public final class HarborRegistrySavedData extends SavedData {
                                 || stale
                                 || (replaceTempHarborId != null && replaceTempHarborId.equals(currentId))) {
                             BlockPos bp = be.getBlockPos();
-                            if (NpcLedgerMath.isWithinHarborBounds(
+                            if (HarborInfrastructureMath.isWithinBounds(
                                     admiraltyPos.getX(), admiraltyPos.getY(), admiraltyPos.getZ(),
                                     bp.getX(), bp.getY(), bp.getZ(), r)) {
                                 UUID resolved = HarborInfrastructureMath.resolveHarborForUnowned(
@@ -462,23 +471,6 @@ public final class HarborRegistrySavedData extends SavedData {
             putRecord(updated);
         }
         return Optional.of(updated);
-    }
-
-    // 仅用于远端零加载测试或显式数据登记的便捷方法：显式写入完整记录。
-    public HarborRecord registerExplicitForTest(
-            BlockPos admiraltyPos,
-            UUID harborId,
-            @Nullable UUID ownerUuid,
-            int level,
-            int activeRadius,
-            int facilitiesMask,
-            @Nullable ResourceLocation secretaryShipId,
-            String customName,
-            List<CanteenSlotSnapshot> canteens) {
-        HarborRecord rec = new HarborRecord(admiraltyPos, harborId, ownerUuid, level, activeRadius,
-                facilitiesMask, secretaryShipId, customName, canteens);
-        putRecord(rec);
-        return rec;
     }
 
     // 0.6.5 纯内存水平距离判定：判断主世界给定坐标是否落在任意已登记港区的 activeRadius + extraBufferBlocks 保护圈内（零区块加载）。
@@ -613,10 +605,6 @@ public final class HarborRegistrySavedData extends SavedData {
         return count;
     }
 
-    public void removeHarbor(BlockPos admiraltyPos) {
-        removeRecordInternal(admiraltyPos);
-    }
-
     public void updateSecretary(BlockPos admiraltyPos, @Nullable ResourceLocation shipId) {
         if (admiraltyPos == null) return;
         HarborRecord existing = records.get(admiraltyPos.immutable());
@@ -673,7 +661,7 @@ public final class HarborRegistrySavedData extends SavedData {
         } else {
             List<CanteenSlotSnapshot> kept = new ArrayList<>();
             for (CanteenSlotSnapshot s : existing.canteens()) {
-                if (NpcLedgerMath.isWithinHarborBounds(
+                if (HarborInfrastructureMath.isWithinBounds(
                         existing.admiraltyPos().getX(), existing.admiraltyPos().getY(), existing.admiraltyPos().getZ(),
                         s.pos().getX(), s.pos().getY(), s.pos().getZ(), clamped)) {
                     kept.add(s);
@@ -705,7 +693,7 @@ public final class HarborRegistrySavedData extends SavedData {
         for (HarborRecord rec : snapshot) {
             BlockPos admPos = rec.admiraltyPos();
             int r = rec.activeRadius();
-            boolean inBounds = NpcLedgerMath.isWithinHarborBounds(
+            boolean inBounds = HarborInfrastructureMath.isWithinBounds(
                     admPos.getX(), admPos.getY(), admPos.getZ(),
                     fPos.getX(), fPos.getY(), fPos.getZ(), r);
             boolean wasBoundCanteen = !placed && type == HarborFacilityType.CANTEEN && containsCanteen(rec.canteens(), fPos);
@@ -818,7 +806,7 @@ public final class HarborRegistrySavedData extends SavedData {
                         BlockPos bp = cBe.getBlockPos();
                         if (excludedPos != null && bp.equals(excludedPos)) continue;
                         if (containsCanteen(result, bp)) continue;
-                        if (NpcLedgerMath.isWithinHarborBounds(
+                        if (HarborInfrastructureMath.isWithinBounds(
                                 admiraltyPos.getX(), admiraltyPos.getY(), admiraltyPos.getZ(),
                                 bp.getX(), bp.getY(), bp.getZ(), r)) {
                             found.add(cBe);

@@ -36,10 +36,6 @@ public final class ClientHarborOverlayState {
         return visible && admiraltyPos != null;
     }
 
-    public static void toggle(BlockPos pos) {
-        toggle(pos, HarborInfrastructureMath.DEFAULT_RADIUS);
-    }
-
     public static void toggle(BlockPos pos, int activeRadius) {
         if (pos == null) return;
         if (visible && pos.equals(admiraltyPos)) {

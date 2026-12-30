@@ -74,7 +74,6 @@ public final class AerialTargetDummyEntity extends PathfinderMob implements Targ
     @Override public boolean shouldBeSaved() { return beaconPos == null && super.shouldBeSaved(); }
     @Override public boolean isCurrentlyGlowing() { return TargetDummy.isClientGlowing(this) || super.isCurrentlyGlowing(); }
     public boolean isOrbiting() { return entityData.get(DATA_ORBITING); }
-    public @Nullable BlockPos beaconPos() { return beaconPos; }
     public void clearStats() { tracker.clear(); }
     @Override public boolean removeWhenFarAway(double distanceToClosestPlayer) { return false; }
     @Override public boolean isPersistenceRequired() { return beaconPos == null; }

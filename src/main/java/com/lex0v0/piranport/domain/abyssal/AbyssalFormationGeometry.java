@@ -22,7 +22,6 @@ public final class AbyssalFormationGeometry {
             double screenInterceptStandOff,
             int maxInterceptingEscorts,
             double flankBias,
-            int mainSalvoSyncDelayTicks,
             boolean aggressiveSonarSpread
     ) {}
 
@@ -30,15 +29,15 @@ public final class AbyssalFormationGeometry {
     public static final double SEPARATION_RADIUS = 4.5;
 
     private static final FormationBehaviorProfile LINE_AHEAD_PROFILE =
-            new FormationBehaviorProfile(0.50, 0.0, 9.0, 0, 0.0, 12, false);
+            new FormationBehaviorProfile(0.50, 0.0, 9.0, 0, 0.0, false);
     private static final FormationBehaviorProfile DOUBLE_LINE_PROFILE =
-            new FormationBehaviorProfile(0.46, 18.0, 9.0, 1, 0.05, 16, false);
+            new FormationBehaviorProfile(0.46, 18.0, 9.0, 1, 0.05, false);
     private static final FormationBehaviorProfile DIAMOND_PROFILE =
-            new FormationBehaviorProfile(0.52, 22.0, 9.0, 2, 0.0, 16, false);
+            new FormationBehaviorProfile(0.52, 22.0, 9.0, 2, 0.0, false);
     private static final FormationBehaviorProfile ECHELON_PROFILE =
-            new FormationBehaviorProfile(0.40, 0.0, 9.0, 0, 0.35, 14, false);
+            new FormationBehaviorProfile(0.40, 0.0, 9.0, 0, 0.35, false);
     private static final FormationBehaviorProfile LINE_ABREAST_PROFILE =
-            new FormationBehaviorProfile(0.48, 16.0, 8.5, 1, 0.0, 15, true);
+            new FormationBehaviorProfile(0.48, 16.0, 8.5, 1, 0.0, true);
 
     private AbyssalFormationGeometry() {}
 

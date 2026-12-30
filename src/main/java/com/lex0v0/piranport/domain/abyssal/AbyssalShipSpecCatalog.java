@@ -1,11 +1,7 @@
 package com.lex0v0.piranport.domain.abyssal;
 
 import com.lex0v0.piranport.domain.ReloadableCatalog;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.EnumMap;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicLong;
@@ -51,29 +47,21 @@ public final class AbyssalShipSpecCatalog {
     );
 
     private record Snapshot(
-            List<AbyssalShipSpec> list,
             Map<ResourceLocation, AbyssalShipSpec> byId,
-            Map<ResourceLocation, AbyssalShipClientVisualSpec> visualsById,
-            Map<AbyssalHullClass, List<ResourceLocation>> idsByHullClass) {
+            Map<ResourceLocation, AbyssalShipClientVisualSpec> visualsById) {
 
         static Snapshot of(Map<ResourceLocation, AbyssalShipSpec> entries) {
             LinkedHashMap<ResourceLocation, AbyssalShipSpec> map = new LinkedHashMap<>();
             LinkedHashMap<ResourceLocation, AbyssalShipClientVisualSpec> visuals = new LinkedHashMap<>();
-            EnumMap<AbyssalHullClass, List<ResourceLocation>> byHull = new EnumMap<>(AbyssalHullClass.class);
             if (entries != null) {
                 for (var e : entries.entrySet()) {
                     if (e.getKey() != null && e.getValue() != null) {
                         map.put(e.getKey(), e.getValue());
                         visuals.put(e.getKey(), e.getValue().toClientVisual());
-                        byHull.computeIfAbsent(e.getValue().hullClass(), k -> new ArrayList<>()).add(e.getKey());
                     }
                 }
             }
-            EnumMap<AbyssalHullClass, List<ResourceLocation>> frozenHull = new EnumMap<>(AbyssalHullClass.class);
-            for (var e : byHull.entrySet()) {
-                frozenHull.put(e.getKey(), List.copyOf(e.getValue()));
-            }
-            return new Snapshot(List.copyOf(map.values()), Map.copyOf(map), Map.copyOf(visuals), Map.copyOf(frozenHull));
+            return new Snapshot(Map.copyOf(map), Map.copyOf(visuals));
         }
     }
 
@@ -86,9 +74,7 @@ public final class AbyssalShipSpecCatalog {
     private AbyssalShipSpecCatalog() {}
 
     public static long revision() { return REVISION.get(); }
-    public static long clientVisualRevision() { return CLIENT_VISUALS.revision(); }
     public static Map<ResourceLocation, AbyssalShipSpec> allMap() { return active.byId(); }
-    public static List<AbyssalShipSpec> all() { return active.list(); }
     public static Map<ResourceLocation, AbyssalShipClientVisualSpec> allClientVisuals() { return active.visualsById(); }
     public static Optional<AbyssalShipSpec> find(@Nullable ResourceLocation specId) {
         return specId == null ? Optional.empty() : Optional.ofNullable(active.byId().get(specId));
@@ -98,19 +84,6 @@ public final class AbyssalShipSpecCatalog {
         if (specId == null) return Optional.empty();
         AbyssalShipClientVisualSpec synced = CLIENT_VISUALS.get(specId);
         return Optional.ofNullable(synced != null ? synced : CLIENT_VISUALS.builtinsMap().get(specId));
-    }
-
-    public static List<ResourceLocation> idsForHullClass(@Nullable AbyssalHullClass hullClass) {
-        return hullClass == null ? List.of() : active.idsByHullClass().getOrDefault(hullClass, List.of());
-    }
-
-    public static AbyssalShipSpec orDefault(@Nullable ResourceLocation specId, AbyssalShipSpec fallback) {
-        AbyssalShipSpec found = specId == null ? null : active.byId().get(specId);
-        if (found != null) return found;
-        if (BOSS_SHINANO_ID.equals(specId)) return AbyssalShipSpec.BOSS_SHINANO;
-        if (BOSS_ERIKA_ID.equals(specId)) return AbyssalShipSpec.BOSS_ERIKA;
-        if (BOSS_PACHINA_ID.equals(specId)) return AbyssalShipSpec.BOSS_PACHINA;
-        return fallback;
     }
 
     public static void replaceAll(@Nullable Map<ResourceLocation, AbyssalShipSpec> entries) {
@@ -132,6 +105,4 @@ public final class AbyssalShipSpecCatalog {
         REVISION.incrementAndGet();
         CLIENT_VISUALS.resetToBuiltins();
     }
-
-    public static Collection<ResourceLocation> builtinIds() { return BUILTINS.keySet(); }
 }

@@ -95,10 +95,6 @@ public final class ShipSurfaceNavigation {
         return targetBlocksPerSecond(baseSpeed, gear, RiggingFitEvaluator.OverweightLevel.NONE, false);
     }
 
-    public static double targetBlocksPerSecond(double baseSpeed, CruiseGear gear, RiggingFitEvaluator.OverweightLevel overweight) {
-        return targetBlocksPerSecond(baseSpeed, gear, overweight, false);
-    }
-
     public static double targetBlocksPerSecond(double baseSpeed, CruiseGear gear,
                                                RiggingFitEvaluator.OverweightLevel overweight, boolean flooded) {
         if (!Double.isFinite(baseSpeed) || baseSpeed <= 0.0 || gear == null || gear == CruiseGear.IDLE) return 0.0;
@@ -109,10 +105,6 @@ public final class ShipSurfaceNavigation {
 
     public static boolean isSurfaceNavigable(Player player, @Nullable ShipType shipType) {
         return isSurfaceNavigable(player, shipType, false, false);
-    }
-
-    public static boolean isSurfaceNavigable(Player player, @Nullable ShipType shipType, boolean submarineDiving) {
-        return isSurfaceNavigable(player, shipType, submarineDiving, false);
     }
 
     // 非潜艇水面舰处于射控态时 ignoreShiftSink=true，按潜行键不再触发沉水。
@@ -416,10 +408,6 @@ public final class ShipSurfaceNavigation {
         }
         // 水柱超过 16 格深，必然满足 >= 2 格潜深门槛。
         return 16.0;
-    }
-
-    public static CruiseGear determineServerGear(Player player, @Nullable ShipType shipType, double horizontalDispSqr) {
-        return determineServerGear(player, shipType, horizontalDispSqr, false);
     }
 
     // 服务端三档判定：剔除环境水流被动漂移，综合原版疾跑态与客户端真实疾跑键同步态。

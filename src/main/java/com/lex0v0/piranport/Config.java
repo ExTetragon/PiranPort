@@ -1,5 +1,6 @@
 package com.lex0v0.piranport;
 
+import com.lex0v0.piranport.domain.abyssal.AbyssalPatrolState.Mode;
 import com.lex0v0.piranport.domain.abyssal.AbyssalFriendlyFireMode;
 import com.lex0v0.piranport.domain.campaign.CampaignRewardMath;
 import com.lex0v0.piranport.domain.world.StructureDensityMath;
@@ -51,7 +52,7 @@ public class Config {
     public static final ModConfigSpec.BooleanValue ENABLE_NAVAL_WEATHER_MODIFIERS;
     public static final ModConfigSpec.BooleanValue ENABLE_HOSTILE_HE_IGNITION;
     public static final ModConfigSpec.BooleanValue ENABLE_ABYSSAL_NATURAL_SPAWN;
-    public static final ModConfigSpec.BooleanValue ENABLE_STRUCTURE_ABYSSAL_RESPAWN;
+    public static final ModConfigSpec.EnumValue<Mode> STRUCTURE_RESPAWN_MODE;
     public static final ModConfigSpec.DoubleValue ABYSSAL_DAMAGE_MULTIPLIER;
     public static final ModConfigSpec.EnumValue<AbyssalFriendlyFireMode> ABYSSAL_FRIENDLY_FIRE_MODE;
     public static final ModConfigSpec.DoubleValue ABYSSAL_FRIENDLY_FIRE_DAMAGE_MULTIPLIER;
@@ -246,8 +247,8 @@ public class Config {
                 .translation("piranport.configuration.combat")
                 .push("combat");
         SHELL_TERRAIN_DESTRUCTION = BUILDER
-                .comment("高爆弹、深水炸弹与水下鱼雷爆炸是否破坏地形方块；默认关闭防止拆家，开启后仍遵守方块抗爆与保护规则",
-                        "Allow HE shell, depth charge, and underwater torpedo explosions to break terrain blocks. Disabled by default to prevent griefing.")
+                .comment("允许玩家和深海的高爆弹、航弹爆炸破块，穿甲弹沿弹道破块，鱼雷和深弹仅在水下撞块时破坏地形。反舰导弹单独设置，默认关闭。",
+                        "Allow player and abyssal HE shells and bombs to blast terrain, AP shells to penetrate blocks, and torpedoes and depth charges to break blocks on underwater contact. Anti-ship missiles use a separate setting. Disabled by default.")
                 .translation("piranport.configuration.shellTerrainDestruction")
                 .define("shellTerrainDestruction", false);
         PVP_DAMAGE_MULTIPLIER = BUILDER
@@ -261,8 +262,8 @@ public class Config {
                 .translation("piranport.configuration.floodingDurationSeconds")
                 .defineInRange("floodingDurationSeconds", 12, 2, 60);
         ANTI_SHIP_MISSILE_TERRAIN_DESTRUCTION = BUILDER
-                .comment("反舰导弹命中时是否允许破坏地形方块（被 MK-10 拦截销毁的导弹始终禁止破块）；默认关闭防止拆家",
-                        "Allow anti-ship missiles to break terrain blocks on target impact (intercepted missiles never break blocks). Disabled by default.")
+                .comment("允许双方反舰导弹命中时破坏地形。直接撞块为全额威力，命中目标时减半，被拦截时不破块。默认关闭。",
+                        "Allow anti-ship missiles on both sides to break terrain at full power on block impact and half power on target hits. Intercepted missiles never break blocks. Disabled by default.")
                 .translation("piranport.configuration.antiShipMissileTerrainDestruction")
                 .define("antiShipMissileTerrainDestruction", false);
         ENABLE_MAWS_WARNING = BUILDER
@@ -316,11 +317,11 @@ public class Config {
                         "Allow Abyssal ships to naturally spawn rarely on open deep ocean water (automatically excluded within registered Admiralty radius + 32 blocks). Enabled by default.")
                 .translation("piranport.configuration.enableAbyssalNaturalSpawn")
                 .define("enableAbyssalNaturalSpawn", true);
-        ENABLE_STRUCTURE_ABYSSAL_RESPAWN = BUILDER
-                .comment("是否启用三类战斗遗迹（补给站/前哨站/深海基地）包围盒内的常规深海战斗舰重刷新（不含补给舰）；默认开启，不受野外自然刷新开关限制",
-                        "Allow regular combat Abyssal ships (excluding Supply Ships) to respawn inside battle structure bounding boxes. Enabled by default.")
-                .translation("piranport.configuration.enableStructureAbyssalRespawn")
-                .define("enableStructureAbyssalRespawn", true);
+        STRUCTURE_RESPAWN_MODE = BUILDER
+                .comment("主世界战斗遗迹重刷模式。DISABLED 仅初始驻军，LIMITED 清场 5 分钟后限量巡逻，VANILLA 原有自然重刷。",
+                        "Overworld ruins. DISABLED keeps initial guards only, LIMITED allows patrols five minutes after clearing, VANILLA retains natural respawns.")
+                .translation("piranport.configuration.structureRespawnMode")
+                .defineEnum("structureRespawnMode", Mode.LIMITED);
         ABYSSAL_DAMAGE_MULTIPLIER = BUILDER
                 .comment("深海敌舰全武器渠道的 PVE 伤害倍率（不影响玩家间 PVP 倍率）",
                         "PVE damage multiplier applied to Abyssal ship weapons (independent from PVP damage scaling).")

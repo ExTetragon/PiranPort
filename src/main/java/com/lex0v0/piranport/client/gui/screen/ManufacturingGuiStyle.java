@@ -163,10 +163,6 @@ public final class ManufacturingGuiStyle {
         g.fill(x + 17, y + 1, x + 18, y + 17, 0xff315e7c);
     }
 
-    public static void tab(GuiGraphics g, int x, int y, int w, int h, boolean selected) {
-        drawTabShape(g, x, y, w, h, selected, false, true);
-    }
-
     // 63.435° 顶部斜切页签：悬停高光避开左上斜切角，选中态无缝衔接蓝色标题带。
     public static void drawTabShape(GuiGraphics g, int x, int y, int w, int h, boolean selected, boolean hovered, boolean bridgeBottom) {
         int denom = Math.max(1, h - 1);

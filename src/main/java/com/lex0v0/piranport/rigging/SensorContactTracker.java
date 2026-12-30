@@ -8,8 +8,6 @@ import com.lex0v0.piranport.domain.combat.SensorContactVisibilityPolicy;
 import com.lex0v0.piranport.domain.combat.SensorContactVisibilityPolicy.DetectionAlertState;
 import com.lex0v0.piranport.domain.combat.SensorContactVisibilityPolicy.ObservationSource;
 import com.lex0v0.piranport.domain.combat.SensorContactVisibilityPolicy.SensorMedium;
-import com.lex0v0.piranport.domain.combat.UnderwaterStealthPolicy;
-import com.lex0v0.piranport.domain.combat.ZoomBallisticsMath;
 import com.lex0v0.piranport.content.entity.abyssal.AbstractAbyssalShipEntity;
 import com.lex0v0.piranport.content.entity.abyssal.NavalTargetDummyEntity;
 import com.lex0v0.piranport.content.entity.combat.NavalAircraftEntity;
@@ -20,7 +18,6 @@ import com.lex0v0.piranport.network.PlayerRiggingNetworking;
 import com.lex0v0.piranport.network.payload.RiggingSensorSnapshotPayload;
 import com.lex0v0.piranport.network.payload.RiggingSensorSnapshotPayload.BvrLockSnapshot;
 import com.lex0v0.piranport.network.payload.RiggingSensorSnapshotPayload.PassiveContact;
-import com.lex0v0.piranport.registry.ModDamageTypes;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -37,8 +34,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.MobCategory;
-import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
@@ -55,7 +50,6 @@ public final class SensorContactTracker {
     public static final long CONTACT_TTL_TICKS = 30L;
     public static final long AUX_CONTACT_TTL_TICKS = 45L;
 
-    private static volatile SensorContactVisibilityPolicy visibilityPolicy = SensorContactVisibilityPolicy.SELF_ONLY;
     private static final Map<UUID, DetectorState> DETECTORS = new ConcurrentHashMap<>();
     private static final Map<UUID, DetectionAlertState> LAST_SENT_ALERTS = new ConcurrentHashMap<>();
 
@@ -102,14 +96,6 @@ public final class SensorContactTracker {
     }
 
     private SensorContactTracker() {}
-
-    public static SensorContactVisibilityPolicy visibilityPolicy() {
-        return visibilityPolicy;
-    }
-
-    public static boolean canObserveContact(UUID viewerId, UUID detectorId, int targetEntityId) {
-        return visibilityPolicy.canObserveContact(viewerId, detectorId, targetEntityId);
-    }
 
     // 精确 2D 区块网格 DDA 非加载预检：复用 NavalCombatDamage 统一入口，绝不触发补加载。
     public static boolean isSegmentChunksLoaded(ServerLevel level, Vec3 start, Vec3 end) {
@@ -442,7 +428,7 @@ public final class SensorContactTracker {
             UUID detectorId = entry.getKey();
             DetectorState st = entry.getValue();
             for (PassiveContact contact : st.cachedContacts) {
-                if (visibilityPolicy.canObserveContact(viewerId, detectorId, contact.entityId())) {
+                if (SensorContactVisibilityPolicy.SELF_ONLY.canObserveContact(viewerId, detectorId, contact.entityId())) {
                     visible.add(contact);
                 }
             }
@@ -453,12 +439,6 @@ public final class SensorContactTracker {
                 : List.copyOf(visible);
     }
 
-    public static @Nullable BvrLockSnapshot activeBvrLockFor(UUID playerId) {
-        if (playerId == null) return null;
-        DetectorState st = DETECTORS.get(playerId);
-        return st != null ? st.bvrLock : null;
-    }
-
     public static @Nullable RiggingSensorSnapshotPayload lastSentPayloadFor(UUID playerId) {
         if (playerId == null) return null;
         DetectorState st = DETECTORS.get(playerId);
@@ -467,10 +447,6 @@ public final class SensorContactTracker {
 
     public static DetectionAlertState lastSentAlertFor(UUID playerId) {
         return playerId == null ? DetectionAlertState.NONE : LAST_SENT_ALERTS.getOrDefault(playerId, DetectionAlertState.NONE);
-    }
-
-    public static DetectionAlertState alertStateFor(UUID targetPlayerId, @Nullable MinecraftServer server) {
-        return computeAlertStateFor(targetPlayerId);
     }
 
     private static boolean isBvrStructuralChange(@Nullable BvrLockSnapshot prev, @Nullable BvrLockSnapshot next) {

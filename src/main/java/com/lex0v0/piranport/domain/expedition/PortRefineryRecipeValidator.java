@@ -76,17 +76,18 @@ public final class PortRefineryRecipeValidator {
 
         while (true) {
             List<Edge> edges = buildEdges(remaining);
-            Set<ResourceLocation> bonusCycle = findBonusCycle(edges);
-            if (!bonusCycle.isEmpty()) {
-                rejectCycle(remaining, rejected, bonusCycle, "bonus_yield_cycle");
-                continue;
+            Set<ResourceLocation> cycle = findBonusCycle(edges);
+            String reason = "bonus_yield_cycle";
+            if (cycle.isEmpty()) {
+                cycle = findAmplifyingCycle(edges);
+                if (cycle.isEmpty()) break;
+                reason = "amplifying_cycle";
             }
-            Set<ResourceLocation> gainCycle = findAmplifyingCycle(edges);
-            if (!gainCycle.isEmpty()) {
-                rejectCycle(remaining, rejected, gainCycle, "amplifying_cycle");
-                continue;
+            int before = remaining.size();
+            rejectCycle(remaining, rejected, cycle, reason);
+            if (remaining.size() >= before) {
+                throw new IllegalStateException("Refinery cycle rejection made no progress: " + cycle);
             }
-            break;
         }
         return new ValidationResult(new LinkedHashMap<>(remaining), List.copyOf(rejected));
     }
@@ -203,10 +204,9 @@ public final class PortRefineryRecipeValidator {
 
     private static void rejectCycle(Map<ResourceLocation, PortRefineryRecipeDefinition> remaining,
                                     List<RejectedRecipe> rejected, Set<ResourceLocation> cycle, String reason) {
-        boolean hasBuiltin = cycle.stream().anyMatch(id -> BUILTIN_NAMESPACE.equals(id.getNamespace()));
         boolean hasExternal = cycle.stream().anyMatch(id -> !BUILTIN_NAMESPACE.equals(id.getNamespace()));
         for (ResourceLocation id : cycle) {
-            if (hasBuiltin && hasExternal && BUILTIN_NAMESPACE.equals(id.getNamespace())) continue;
+            if (hasExternal && BUILTIN_NAMESPACE.equals(id.getNamespace())) continue;
             if (remaining.remove(id) != null) {
                 rejected.add(new RejectedRecipe(id, reason));
             }

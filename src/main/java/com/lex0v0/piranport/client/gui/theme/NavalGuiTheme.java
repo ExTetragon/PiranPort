@@ -61,20 +61,6 @@ public final class NavalGuiTheme {
     public static final int CONFIRM_TEXT = 0xFFFFF5D8;
 
     private static final String NO_LINE_START = "。，！？、：；…~～”）】》.,!?:;)]";
-    private static final String[] CHECK_GLYPH = {
-            "....#",
-            "...##",
-            "#.##.",
-            "###..",
-            ".#..."
-    };
-    private static final String[] CROSS_GLYPH = {
-            "#...#",
-            ".#.#.",
-            "..#..",
-            ".#.#.",
-            "#...#"
-    };
 
     private NavalGuiTheme() {}
 
@@ -95,21 +81,12 @@ public final class NavalGuiTheme {
         return end;
     }
 
-    public static int drawTitleBand(GuiGraphics g, Font font, NavalWindowStyle style, int x, int y, Component title) {
-        return drawTitleBand(g, font, style, x, y, 276, title);
-    }
-
     public static void drawPanel(GuiGraphics g, NavalWindowStyle style, int x, int y, int w, int h) {
         ManufacturingGuiStyle.frame(g, x, y, w, h);
     }
 
     public static void drawPreviewPanel(GuiGraphics g, NavalWindowStyle style, int x, int y, int w, int h) {
         ManufacturingGuiStyle.previewGrid(g, x, y, w, h);
-    }
-
-    public static void drawListRow(
-            GuiGraphics g, NavalWindowStyle style, int x, int y, int w, int h, boolean selected, boolean hovered) {
-        drawListRow(g, style, x, y, w, h, true, selected, hovered);
     }
 
     public static void drawListRow(
@@ -323,12 +300,9 @@ public final class NavalGuiTheme {
         }
     }
 
-    public static void drawCheck(GuiGraphics g, int x, int y, int color) {
-        drawBitmap(g, x, y, CHECK_GLYPH, color);
-    }
-
-    public static void drawCross(GuiGraphics g, int x, int y, int color) {
-        drawBitmap(g, x, y, CROSS_GLYPH, color);
+    public static void drawBitmap(GuiGraphics g, int x, int y, String[] glyph, int color, int shadow) {
+        if (shadow != 0) drawBitmap(g, x + 1, y + 1, glyph, shadow);
+        drawBitmap(g, x, y, glyph, color);
     }
 
     public static void drawBitmap(GuiGraphics g, int x, int y, String[] glyph, int color) {

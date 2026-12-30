@@ -167,9 +167,6 @@ public final class ExpeditionDeskMenu extends AbstractBlockEntityMenu<Expedition
         return false;
     }
 
-    public int activeTab() { return activeTab; }
-    public int selectedTeam() { return selectedTeam; }
-
     public void setClientView(int tab, int team) {
         this.activeTab = Math.clamp(tab, TAB_DISPATCH, TAB_ROUTING);
         this.selectedTeam = Math.clamp(team, 0, ExpeditionDeskBlockEntity.TEAM_COUNT - 1);

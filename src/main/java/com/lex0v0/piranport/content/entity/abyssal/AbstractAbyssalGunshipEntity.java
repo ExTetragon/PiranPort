@@ -145,7 +145,7 @@ public abstract class AbstractAbyssalGunshipEntity extends AbstractAbyssalShipEn
         if (directVisualTarget) {
             reportDirectContactToSquad(sl, target);
             trackAndManeuver(target, spec, squad);
-            weaponRuntime.tickMainBattery(sl, this, target, targetVelocity, spec, this::computeMuzzlePosition, profile.fireLogAction(), 0.0F, squad);
+            weaponRuntime.tickMainBattery(sl, this, target, targetVelocity, spec, this::computeMuzzlePosition, profile.fireLogAction());
             weaponRuntime.tickCloseDefenseSecondary(sl, this, target, spec.weapons().secondaryAa(),
                     resolveMountPoint(AbyssalWeaponAnchorKind.SECONDARY_AA, tickCount & 1));
             weaponRuntime.tickTorpedoTube(sl, this, target, targetVelocity, spec.weapons().torpedoTube(), false,
@@ -158,7 +158,7 @@ public abstract class AbstractAbyssalGunshipEntity extends AbstractAbyssalShipEn
 
         // 无直接单舰目标：查询编队共享态势板（严格遵守沙盒掩体红线：仅真实无遮挡视线且 <=1.25x 视距才允许附加 +2.2° 散布远射；无视线仅绕位预瞄绝不穿墙）。
         if (squad != null && squad.state() == AbyssalSquadState.ACTIVE) {
-            double relayRange = spec.sightRange() * squad.sharedContactRangeMultiplier();
+            double relayRange = spec.sightRange() * AbyssalFleetSquad.SHARED_CONTACT_RANGE;
             AbyssalFleetSquad.SharedContact shared = squad.findNearestContact(sl.getGameTime(), position(), relayRange, false);
             if (shared != null) {
                 Entity sharedEnt = sl.getEntity(shared.targetUuid());
@@ -168,7 +168,7 @@ public abstract class AbstractAbyssalGunshipEntity extends AbstractAbyssalShipEn
                 if (canRelayFire) {
                     trackAndManeuver(sharedLiving, spec, squad);
                     weaponRuntime.tickMainBattery(sl, this, sharedLiving, targetVelocity, spec,
-                            this::computeMuzzlePosition, profile.fireLogAction(), SHARED_BOARD_EXTRA_DISPERSION_DEG, squad);
+                            this::computeMuzzlePosition, profile.fireLogAction(), SHARED_BOARD_EXTRA_DISPERSION_DEG);
                     if (shared.submerged()) {
                         weaponRuntime.tickDepthCharge(sl, this, sharedLiving, targetVelocity, spec.weapons().aswSuite());
                     }

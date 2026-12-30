@@ -1,7 +1,6 @@
 package com.lex0v0.piranport.domain.npc;
 
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
@@ -28,16 +27,7 @@ public record NpcTradeOffer(
     public enum CurrencyType {
         TROPHY,
         MERIT,
-        REQUISITION_TICKET;
-
-        public static CurrencyType parse(@Nullable String raw) {
-            if (raw == null || raw.isBlank()) return TROPHY;
-            try {
-                return valueOf(raw.trim().toUpperCase(Locale.ROOT));
-            } catch (IllegalArgumentException ignored) {
-                return TROPHY;
-            }
-        }
+        REQUISITION_TICKET
     }
 
     public record ItemCost(ResourceLocation itemId, int count) {
@@ -74,32 +64,14 @@ public record NpcTradeOffer(
         RIGGING_CORE,
         SHIP_BLUEPRINT,
         EQUIPMENT_BLUEPRINT,
-        SALVAGE_CRATE;
-
-        public static RewardType parse(String raw) {
-            if (raw == null || raw.isBlank()) return ITEM;
-            try {
-                return valueOf(raw.trim().toUpperCase(Locale.ROOT));
-            } catch (IllegalArgumentException ignored) {
-                return ITEM;
-            }
-        }
+        SALVAGE_CRATE
     }
 
     public enum LimitType {
         NONE,
         ONE_TIME,
         PER_DAILY,
-        PER_WEEKLY;
-
-        public static LimitType parse(String raw) {
-            if (raw == null || raw.isBlank()) return NONE;
-            try {
-                return valueOf(raw.trim().toUpperCase(Locale.ROOT));
-            } catch (IllegalArgumentException ignored) {
-                return NONE;
-            }
-        }
+        PER_WEEKLY
     }
 
     public NpcTradeOffer {

@@ -106,10 +106,6 @@ public final class CampaignCommandBuoyBlockEntity extends BlockEntity {
         return lastVictoryHighlightUntil;
     }
 
-    public long extraWaveUntilGameTime() {
-        return extraWaveUntilGameTime;
-    }
-
     public String displayTitleKey() {
         return syncedTitleKey;
     }

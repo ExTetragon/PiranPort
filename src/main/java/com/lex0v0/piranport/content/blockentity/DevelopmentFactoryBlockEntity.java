@@ -4,17 +4,14 @@ import com.lex0v0.piranport.rigging.PlayerRiggingRules;
 import com.lex0v0.piranport.content.blockentity.manufacturing.FactoryBrowseState;
 import com.lex0v0.piranport.content.blockentity.manufacturing.ManufacturingBlockEntity;
 import com.lex0v0.piranport.domain.equipment.EquipmentSurvivalMath;
-import com.lex0v0.piranport.content.item.StarterShipPackItem;
 import com.lex0v0.piranport.content.item.blueprint.BlueprintRules;
 import com.lex0v0.piranport.content.item.blueprint.BlueprintType;
 import com.lex0v0.piranport.content.item.equipment.EquipmentRules;
-import com.lex0v0.piranport.domain.npc.EngineeringTechMath;
 import com.lex0v0.piranport.rigging.npc.EngineeringAttributeApplier;
 import com.lex0v0.piranport.util.ModLog;
 import com.lex0v0.piranport.content.menu.DevelopmentFactoryMenu;
 import com.lex0v0.piranport.content.recipe.DevelopmentFactoryRecipe;
 import com.lex0v0.piranport.content.recipe.FactoryCatalog;
-import com.lex0v0.piranport.registry.ModAttachments;
 import com.lex0v0.piranport.registry.ModBlockEntities;
 import com.lex0v0.piranport.registry.ModDataComponents;
 import com.lex0v0.piranport.registry.ModItems;
@@ -30,7 +27,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
@@ -59,21 +55,7 @@ public final class DevelopmentFactoryBlockEntity extends ManufacturingBlockEntit
     @Override protected FactoryBrowseState loadBrowseState(CompoundTag tag) { return FactoryBrowseState.load(tag); }
     @Override protected DataComponentType<CustomData> storageComponent() { return ModDataComponents.DEVELOPMENT_FACTORY_STORAGE.get(); }
 
-    public static int playerEngineeringLevel(Player player, ResourceLocation nodeId) {
-        if (player == null || nodeId == null) return 0;
-        return EngineeringAttributeApplier.bonusesFor(player, null).level(nodeId);
-    }
-
     // 计算单件受损装备的维修费用（查询现行开发配方，缺配方回退默认；精确到钢/铝粒，接入精密维护效果值折扣）。
-    public EquipmentSurvivalMath.RepairCost repairCostFor(ItemStack stack) {
-        return repairCostForDelta(stack, 0.0);
-    }
-
-    public EquipmentSurvivalMath.RepairCost repairCostFor(ItemStack stack, int precisionMaintenanceLevel) {
-        int lv = Math.clamp(precisionMaintenanceLevel, 0, EquipmentSurvivalMath.MAX_ENGINEERING_NODE_LEVEL);
-        return repairCostForDelta(stack, -0.10 * lv);
-    }
-
     public EquipmentSurvivalMath.RepairCost repairCostForDelta(ItemStack stack, double repairCostDelta) {
         if (stack == null || stack.isEmpty() || stack.getDamageValue() <= 0 || stack.getMaxDamage() <= 0) {
             return EquipmentSurvivalMath.RepairCost.ZERO;

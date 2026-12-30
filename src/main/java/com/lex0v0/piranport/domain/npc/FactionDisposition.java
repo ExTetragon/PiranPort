@@ -15,8 +15,4 @@ public enum FactionDisposition {
     public boolean isHostile() {
         return this == HOSTILE;
     }
-
-    public boolean isFriendly() {
-        return this == FRIENDLY;
-    }
 }

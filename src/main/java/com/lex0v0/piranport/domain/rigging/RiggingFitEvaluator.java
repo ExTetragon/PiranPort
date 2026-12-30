@@ -4,7 +4,6 @@ import com.lex0v0.piranport.domain.equipment.ArmorClass;
 import com.lex0v0.piranport.domain.equipment.EquipmentCategory;
 import com.lex0v0.piranport.domain.equipment.EquipmentDefinition;
 import com.lex0v0.piranport.domain.equipment.GunClass;
-import com.lex0v0.piranport.domain.equipment.MissileRole;
 import com.lex0v0.piranport.domain.equipment.MissileSpec;
 import com.lex0v0.piranport.domain.equipment.TorpedoUse;
 import com.lex0v0.piranport.domain.ship.ShipDefinition;
@@ -117,34 +116,6 @@ public final class RiggingFitEvaluator {
             return (byte) mask;
         }
 
-        public double weaponReloadMultiplier(int slot) {
-            return weaponReloadMultiplier(slot, true);
-        }
-
-        public FitReport withOverweight(OverweightLevel nextOverweight) {
-            return new FitReport(unfitWeapons, nextOverweight);
-        }
-
-        // 重度超重 +15% 装填惩罚仅作用于主炮，深弹等其他武器不受重度超重装填倍率影响。
-        public double weaponReloadMultiplier(int slot, boolean isMainGun) {
-            return weaponReloadMultiplier(slot, isMainGun, false);
-        }
-
-        public double weaponReloadMultiplier(int slot, boolean isMainGun, boolean lightEquipmentActive) {
-            double mult = isMainGun ? overweightLevel.reloadMultiplier() : 1.0;
-            if (isWeaponUnfit(slot)) {
-                mult *= CoreTacticMath.unfitReloadMultiplier(lightEquipmentActive);
-            }
-            return mult;
-        }
-
-        public float weaponDispersionMultiplier(int slot) {
-            return weaponDispersionMultiplier(slot, false);
-        }
-
-        public float weaponDispersionMultiplier(int slot, boolean lightEquipmentActive) {
-            return isWeaponUnfit(slot) ? CoreTacticMath.unfitDispersionMultiplier(lightEquipmentActive) : 1.0F;
-        }
     }
 
     private RiggingFitEvaluator() {}

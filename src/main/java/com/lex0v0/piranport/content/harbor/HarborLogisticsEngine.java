@@ -109,14 +109,6 @@ public final class HarborLogisticsEngine {
         return null;
     }
 
-    public static BlockPos canonicalizePos(Level level, BlockPos pos) {
-        BlockPos other = connectedChestHalf(level, pos);
-        if (other != null) {
-            return POS_ORDER.compare(pos, other) <= 0 ? pos.immutable() : other;
-        }
-        return pos == null ? null : pos.immutable();
-    }
-
     // 确认单格及跨区块双箱两半均已加载，防止 DoubleBlockCombiner 强载邻块。
     public static boolean isContainerFullyLoaded(ServerLevel overworld, BlockPos pos) {
         LevelChunk chunk = overworld.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
@@ -408,7 +400,7 @@ public final class HarborLogisticsEngine {
         HarborLogisticsSavedData log = HarborLogisticsSavedData.get(sl);
         int removedId = -1;
         for (BoundContainerNode existing : log.nodes(rec.harborId())) {
-            if (existing.pos().equals(canonical) || existing.pos().equals(clickedPos)
+            if (existing.pos().equals(clickedPos)
                     || (otherHalf != null && existing.pos().equals(otherHalf))) {
                 log.removeNode(rec.harborId(), existing.nodeId());
                 if (removedId < 0) removedId = existing.nodeId();

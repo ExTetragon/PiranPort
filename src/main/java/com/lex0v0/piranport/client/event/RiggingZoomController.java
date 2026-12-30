@@ -39,14 +39,6 @@ public final class RiggingZoomController {
         return activeMultiplier > 1.005;
     }
 
-    public static double activeTargetMultiplier() {
-        return smoothedTargetMultiplier;
-    }
-
-    public static boolean isReleaseLatched() {
-        return requireReleaseLatch;
-    }
-
     // 读取绑定使用键的物理按下状态，避免打开界面时原版 KeyMapping.releaseAll() 将未松手的物理按键误判为已松手。
     public static boolean isUseKeyPhysicallyDown(Minecraft mc) {
         if (mc == null || mc.options == null || mc.getWindow() == null) return false;

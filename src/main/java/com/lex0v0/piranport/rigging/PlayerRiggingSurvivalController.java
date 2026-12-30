@@ -4,7 +4,6 @@ import com.lex0v0.piranport.Config;
 import com.lex0v0.piranport.domain.combat.UnderwaterStealthPolicy;
 import com.lex0v0.piranport.domain.equipment.EquipmentCategory;
 import com.lex0v0.piranport.domain.equipment.EquipmentSurvivalMath;
-import com.lex0v0.piranport.domain.npc.EngineeringTechMath;
 import com.lex0v0.piranport.domain.ship.ShipDefinition;
 import com.lex0v0.piranport.domain.ship.ShipSize;
 import com.lex0v0.piranport.domain.ship.ShipType;
@@ -16,20 +15,17 @@ import com.lex0v0.piranport.content.item.rigging.RiggingRegion;
 import com.lex0v0.piranport.util.ModLog;
 import com.lex0v0.piranport.network.PlayerRiggingNetworking;
 import com.lex0v0.piranport.registry.ModAttachments;
-import com.lex0v0.piranport.registry.ModDamageTypes;
 import com.lex0v0.piranport.registry.ModItems;
 import com.lex0v0.piranport.registry.ModMobEffects;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Pose;
@@ -101,11 +97,12 @@ public final class PlayerRiggingSurvivalController {
         double antiShockCap = unsinkable
                 ? Math.clamp(CoreTacticRuntime.tacticEffect(
                         com.lex0v0.piranport.domain.rigging.CoreTacticMath.UNSINKABLE_LEGEND,
-                        "anti_shock_cap", com.lex0v0.piranport.domain.rigging.CoreTacticMath.UNSINKABLE_ANTI_SHOCK_CAP), 0.50, 0.90)
-                : com.lex0v0.piranport.domain.rigging.CoreTacticMath.DEFAULT_ANTI_SHOCK_CAP;
+                        "anti_shock_cap", com.lex0v0.piranport.domain.rigging.CoreTacticMath.UNSINKABLE_ANTI_SHOCK_CAP),
+                        EquipmentSurvivalMath.NAVAL_MITIGATION_CAP, 0.90)
+                : EquipmentSurvivalMath.NAVAL_MITIGATION_CAP;
         if (armorPoints > 0.0 || antiShockBonus > 1.0E-6) {
             float armorIgnore = NavalCombatDamage.activeArmorIgnore(player, source);
-            float reduced = EngineeringTechMath.applyNavalMitigationWithAntiShock(
+            float reduced = EquipmentSurvivalMath.applyNavalMitigation(
                     incoming, armorPoints, armorIgnore, antiShockBonus, antiShockCap);
             event.setAmount(reduced);
         }
@@ -628,10 +625,6 @@ public final class PlayerRiggingSurvivalController {
         if (targetUnderwater) {
             wearOperationalEquipmentCategory(player, data, EquipmentCategory.SONAR, 1, now);
         }
-    }
-
-    public static int countAvailableConsumable(ItemStack core, Inventory inventory, Item item, boolean includeCargoAndInv) {
-        return (int) (countAvailableConsumablesPacked(core, inventory, item, includeCargoAndInv, null, false) >>> 32);
     }
 
     // 单次遍历同时统计快修与损管可用数量（高 32 位为 itemA，低 32 位为 itemB，零堆分配）。

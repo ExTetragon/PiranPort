@@ -29,10 +29,6 @@ public final class NavalRationMobEffect extends MobEffect {
         this.kind = kind;
     }
 
-    public Kind kind() {
-        return kind;
-    }
-
     // I 级（amplifier=0）：+6% 伤害 / -6% 装填 / -12% 油耗 & +3% 航速 / -25% 进水燃烧 & +2 抗冲击；
     // II 级及以上（amplifier>=1）：+10% 伤害 / -10% 装填 / -20% 油耗 & +5% 航速 / -40% 进水燃烧 & +4 抗冲击。
     public static float firepowerMultiplier(int amplifier) {

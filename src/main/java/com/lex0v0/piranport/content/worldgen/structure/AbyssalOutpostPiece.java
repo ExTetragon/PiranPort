@@ -84,11 +84,6 @@ public final class AbyssalOutpostPiece extends AbstractAbyssalTemplatePiece {
     }
 
     public void setTotalBox(@Nullable BoundingBox totalBox) { this.totalBox = totalBox; }
-    public Set<Direction> connectedSides() { return connectedSides; }
-    public PieceRole role() { return role; }
-    public boolean isCoastal() { return coastal; }
-    public Direction seawardDirection() { return seawardDirection; }
-
     @Override
     protected void addAdditionalSaveData(StructurePieceSerializationContext context, CompoundTag tag) {
         super.addAdditionalSaveData(context, tag);

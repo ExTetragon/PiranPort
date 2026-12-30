@@ -32,8 +32,4 @@ public enum EngineeringBranch {
         }
         return Optional.empty();
     }
-
-    public static EngineeringBranch parse(@Nullable String raw) {
-        return tryParse(raw).orElse(GENERAL_READINESS);
-    }
 }

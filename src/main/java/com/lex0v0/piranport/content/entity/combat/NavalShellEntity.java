@@ -1,7 +1,10 @@
 package com.lex0v0.piranport.content.entity.combat;
 
+import com.lex0v0.piranport.Config;
 import com.lex0v0.piranport.domain.abyssal.AbyssalFriendlyFireSpec;
 import com.lex0v0.piranport.domain.combat.NavalSalvoAndArmorMath;
+import com.lex0v0.piranport.domain.combat.NavalTerrainMath;
+import com.lex0v0.piranport.domain.combat.NavalTerrainMath.Weapon;
 import com.lex0v0.piranport.domain.combat.ShellType;
 import com.lex0v0.piranport.domain.combat.WeaponCombatSpec;
 import com.lex0v0.piranport.domain.equipment.EquipmentDefinition;
@@ -27,8 +30,10 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
@@ -59,6 +64,8 @@ public final class NavalShellEntity extends AbstractNavalProjectile {
     private float aaProximityRadius = 2.8F;
     private boolean crossingTheTHeVuln;
     private boolean secondaryAutoFire;
+    private Weapon heWeapon = Weapon.MAIN_HE;
+    private @Nullable ApSalvo.Path apPath;
     private boolean canInterceptMissiles = true;
     private int underwaterTicks;
     private boolean waterSplashPlayed;
@@ -73,6 +80,14 @@ public final class NavalShellEntity extends AbstractNavalProjectile {
         super(type, level);
     }
 
+    public void joinApSalvo(ApSalvo salvo) {
+        this.apPath = salvo.new Path();
+    }
+
+    public void markSurfaceSecondary() {
+        this.heWeapon = Weapon.SURFACE_SECONDARY;
+    }
+
     public void applyCrossingTheTBonus() {
         float bonus = (float) Math.clamp(CoreTacticRuntime.tacticEffect(
                 CoreTacticMath.CROSSING_THE_T, "ap_ignore_bonus", CoreTacticMath.CROSSING_THE_T_AP_IGNORE_BONUS), 0.0, 0.95);
@@ -84,7 +99,6 @@ public final class NavalShellEntity extends AbstractNavalProjectile {
     public float baseDamage() { return baseDamage; }
     public float turretReferenceDamage() { return turretReferenceDamage; }
     public float armorReferenceScale() { return NavalSalvoAndArmorMath.armorReferenceScale(turretReferenceDamage, baseDamage); }
-    public boolean isHeavyApCaliber() { return heavyApCaliber; }
     public float apArmorIgnore() { return apArmorIgnore; }
     public boolean isCrossingTheTHeVulnerability() { return crossingTheTHeVuln; }
     public float aaProximityRadius() { return aaProximityRadius; }
@@ -136,7 +150,7 @@ public final class NavalShellEntity extends AbstractNavalProjectile {
         shell.secondaryAutoFire = spec.isSecondary();
         shell.canInterceptMissiles = spec.canInterceptMissiles();
         shell.initPlayerWeaponsFree(shooter, !spec.isSecondary());
-        shell.allowTerrainDestruction = allowTerrainDestruction;
+        shell.allowTerrainDestruction = !spec.isSecondary() && shellType != ShellType.AA && allowTerrainDestruction;
         shell.updateRotation();
         return shell;
     }
@@ -234,7 +248,9 @@ public final class NavalShellEntity extends AbstractNavalProjectile {
         if (shellType() == ShellType.AA && tickCount >= AA_ARM_TICKS && checkAaProximityFuze(hit)) {
             return;
         }
-        if (hit.getType() != HitResult.Type.MISS && !EventHooks.onProjectileImpact(this, hit)) {
+        if (shellType() == ShellType.AP && level() instanceof ServerLevel sl) {
+            if (resolveApSegment(sl, hit)) return;
+        } else if (hit.getType() != HitResult.Type.MISS && !EventHooks.onProjectileImpact(this, hit)) {
             onHit(hit);
             if (isRemoved() || detonated) return;
         }
@@ -253,7 +269,7 @@ public final class NavalShellEntity extends AbstractNavalProjectile {
             setDeltaMovement(vel.scale(0.84).add(0.0, -gravityValue() * 0.5, 0.0));
             if (++underwaterTicks >= MAX_UNDERWATER_TICKS) {
                 switch (shellType()) {
-                    case HE -> detonateHe(position(), null);
+                    case HE -> detonateHe(null);
                     case AA -> detonateAa(position());
                     case AP -> discard();
                 }
@@ -264,6 +280,46 @@ public final class NavalShellEntity extends AbstractNavalProjectile {
             setDeltaMovement(vel.x, vel.y - gravityValue(), vel.z);
         }
         updateRotation();
+    }
+
+    /** 同一 tick 内只用剩余线段重查，贯穿不额外推进位置、重力或寿命。 */
+    private boolean resolveApSegment(ServerLevel level, HitResult first) {
+        Vec3 start = position();
+        Vec3 end = start.add(getDeltaMovement());
+        HitResult hit = first;
+        for (int pass = 0; pass <= NavalTerrainMath.MAX_AP_BLOCKS; pass++) {
+            Vec3 point = hit.getType() == HitResult.Type.MISS ? end : hit.getLocation();
+            if (apPath != null && !apPath.crossHoles(level, start, point)) {
+                discard();
+                return true;
+            }
+            if (hit.getType() == HitResult.Type.MISS) return false;
+            BlockState before = hit instanceof BlockHitResult block ? level.getBlockState(block.getBlockPos()) : null;
+            if (EventHooks.onProjectileImpact(this, hit) || isRemoved()) {
+                discard();
+                return true;
+            }
+            if (!(hit instanceof BlockHitResult block) || !allowTerrainDestruction || !Config.SHELL_TERRAIN_DESTRUCTION.get()) {
+                onHit(hit);
+                return true;
+            }
+            if (apPath == null) joinApSalvo(new ApSalvo(turretReferenceDamage));
+            if (!apPath.penetrate(level, this, block, before)) {
+                onHit(hit);
+                return true;
+            }
+            if (!apPath.canContinue()) {
+                discard();
+                return true;
+            }
+            if (point.distanceToSqr(end) < 1.0E-14) return false;
+            if (start.distanceToSqr(point) < 1.0E-14) break;
+            start = point;
+            if (!NavalCombatDamage.isSegmentLoaded(level, start, end)) break;
+            hit = NavalCombatDamage.traceImpactSegment(this, start, end.subtract(start), this::canHitEntity);
+        }
+        discard();
+        return true;
     }
 
     private boolean checkAaProximityFuze(HitResult moveHit) {
@@ -278,7 +334,7 @@ public final class NavalShellEntity extends AbstractNavalProjectile {
         Entity observer = getOwner() != null ? getOwner() : this;
         List<Entity> candidates = level().getEntities(this, new AABB(pos, end).inflate(radius),
                 e -> (e instanceof LivingEntity && !NavalCombatDamage.isFriendlyOrImmune(this, e, getOwner(), isHostile(), true)
-                        && !NavalFactionPolicy.isExemptFromProjectileOrProximity(e, getOwner(), isHostile(), weaponsFree)
+                        && !NavalFactionPolicy.isExemptFromWeaponHit(e, getOwner(), isHostile(), weaponsFree)
                         && isAllowedBySecondaryGuard(e))
                         || (e instanceof NavalAircraftEntity plane && !plane.isTerminated() && isValidAaAircraftTarget(plane, false))
                         || (canInterceptMissiles && e instanceof NavalMissileEntity missile && !missile.isTerminated() && missile.isAntiShip()
@@ -302,8 +358,14 @@ public final class NavalShellEntity extends AbstractNavalProjectile {
     @Override
     protected void onHitEntity(EntityHitResult result) {
         if (level().isClientSide || detonated) return;
+        // HE/AA 的溅射只结算生物。主炮直击水晶另走非爆炸伤害，保留原版自爆与龙战回调；AP 已走直击。
+        if (result.getEntity() instanceof EndCrystal crystal && shellType() != ShellType.AP
+                && !secondaryAutoFire && !isHostile() && getOwner() instanceof Player player) {
+            NavalCombatDamage.hurtWithArmorPenetration(level(), this, player, crystal,
+                    baseDamage * shellType().damageMultiplier(), 0.0F, false, 1.0F, RiggingHitFeedbackPayload.HIT_NORMAL);
+        }
         switch (shellType()) {
-            case HE -> detonateHe(result.getLocation(), result.getEntity());
+            case HE -> detonateHe(result);
             case AP -> hitAp(result.getLocation(), result.getEntity());
             case AA -> detonateAa(result.getLocation());
         }
@@ -314,7 +376,7 @@ public final class NavalShellEntity extends AbstractNavalProjectile {
         if (level().isClientSide || detonated) return;
         Vec3 impact = result.getLocation();
         switch (shellType()) {
-            case HE -> detonateHe(impact, null);
+            case HE -> detonateHe(result);
             case AA -> detonateAa(impact);
             case AP -> {
                 detonated = true;
@@ -328,8 +390,10 @@ public final class NavalShellEntity extends AbstractNavalProjectile {
         }
     }
 
-    private void detonateHe(Vec3 impact, @Nullable Entity directTarget) {
+    private void detonateHe(@Nullable HitResult hit) {
         if (!claimDetonation()) return;
+        Vec3 impact = hit == null ? position() : hit.getLocation();
+        Entity directTarget = hit instanceof EntityHitResult entityHit ? entityHit.getEntity() : null;
         boolean hostile = isHostile();
         float dmg = baseDamage * ShellType.HE.damageMultiplier();
         LivingEntity igniteTarget = null;
@@ -338,7 +402,7 @@ public final class NavalShellEntity extends AbstractNavalProjectile {
             if (!hostile) {
                 igniteTarget = living;
                 igniteSeconds = 3.0F;
-            } else if (com.lex0v0.piranport.Config.isHostileHeIgnitionEnabled()
+            } else if (Config.isHostileHeIgnitionEnabled()
                     && getOwner() instanceof com.lex0v0.piranport.content.entity.abyssal.AbstractAbyssalShipEntity abyssal) {
                 var tier = abyssal.activeSpec().tier();
                 float chance = com.lex0v0.piranport.domain.combat.NavalArmorClass.hostileHeIgniteChance(tier);
@@ -351,9 +415,8 @@ public final class NavalShellEntity extends AbstractNavalProjectile {
         NavalCombatDamage.applySplashDamage(level(), this, getOwner(), impact, heSplashRadius, dmg,
                 ModDamageTypes.NAVAL_EXPLOSION, false, 1.0F, false, dmg, e -> true,
                 igniteTarget, igniteSeconds, hostile, weaponsFree);
-        if (allowTerrainDestruction) {
-            NavalCombatDamage.triggerOptionalTerrainExplosion(level(), this, getOwner(), impact, heSplashRadius,
-                    isInWater() || NavalCombatDamage.isWaterAt(level(), impact));
+        if (hit != null && !isInWater()) {
+            NavalCombatDamage.triggerBlockExplosion(this, getOwner(), hit, heWeapon, turretReferenceDamage);
         }
         if (level() instanceof ServerLevel sl) {
             sl.sendParticles(ParticleTypes.EXPLOSION, impact.x, impact.y, impact.z, 1, 0.0, 0.0, 0.0, 0.0);
@@ -370,6 +433,7 @@ public final class NavalShellEntity extends AbstractNavalProjectile {
     private void hitAp(Vec3 impact, Entity target) {
         if (!claimDetonation()) return;
         float dmg = baseDamage * ShellType.AP.damageMultiplier();
+        if (apPath != null) dmg *= apPath.damageScale();
         boolean lightSmallNaval = NavalCombatDamage.isLightSmallNavalTarget(target);
         float targetArmor = NavalCombatDamage.navalOverpenArmor(target);
         boolean overpen = NavalSalvoAndArmorMath.shouldOverpenetrate(

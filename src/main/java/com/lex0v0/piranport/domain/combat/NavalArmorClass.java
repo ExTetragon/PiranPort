@@ -71,16 +71,6 @@ public enum NavalArmorClass {
         };
     }
 
-    // 主炮对水面/地面目标已乘 ShellType.damageMultiplier()，此处仅补 HE/AP 甲型克制，防止 AA 二次乘 0.75F。
-    public static float shellArmorAdjustment(@Nullable NavalArmorClass armorClass, @Nullable ShellType shellType) {
-        if (armorClass == null || shellType == null) return 1.00F;
-        return switch (shellType) {
-            case HE -> multiplier(armorClass, NavalDamageChannel.HE);
-            case AP -> multiplier(armorClass, NavalDamageChannel.AP);
-            case AA -> 1.00F;
-        };
-    }
-
     // 高阶深海对原版 Protection 附魔的温和穿透比例（零 Mixin，仅作用于 DamageContainer.Reduction.ENCHANTMENTS）。
     public static float epfPierceForTier(@Nullable AbyssalTier tier) {
         if (tier == null) return 0.0F;

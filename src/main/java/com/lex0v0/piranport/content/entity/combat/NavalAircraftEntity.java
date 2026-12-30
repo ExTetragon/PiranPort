@@ -1,11 +1,12 @@
 package com.lex0v0.piranport.content.entity.combat;
 
+import com.lex0v0.piranport.content.entity.abyssal.AbyssalFireControl;
+import com.lex0v0.piranport.domain.abyssal.AbyssalFireSchedule.Round;
 import com.lex0v0.piranport.domain.abyssal.AbyssalAirWingProfile;
 import com.lex0v0.piranport.domain.abyssal.AbyssalFriendlyFireDecision;
 import com.lex0v0.piranport.domain.abyssal.AbyssalFriendlyFireMode;
 import com.lex0v0.piranport.domain.abyssal.AbyssalFriendlyFireSpec;
 import com.lex0v0.piranport.rigging.PlayerRiggingAircraftController;
-import com.lex0v0.piranport.rigging.PlayerRiggingData;
 import com.lex0v0.piranport.rigging.PlayerRiggingRules;
 import com.lex0v0.piranport.domain.combat.DeckTakeoffPose;
 import com.lex0v0.piranport.domain.combat.AircraftBallisticsMath;
@@ -16,18 +17,11 @@ import com.lex0v0.piranport.domain.combat.AircraftFlightState;
 import com.lex0v0.piranport.domain.combat.AircraftRole;
 import com.lex0v0.piranport.domain.combat.AircraftSortieStateMath;
 import com.lex0v0.piranport.domain.combat.AircraftTacticalMode;
-import com.lex0v0.piranport.domain.combat.TorpedoBallisticsMath;
-import com.lex0v0.piranport.domain.combat.TorpedoType;
-import com.lex0v0.piranport.domain.combat.WeaponCombatCatalog;
-import com.lex0v0.piranport.domain.combat.WeaponCombatSpec;
-import com.lex0v0.piranport.content.entity.abyssal.AbyssalLightCarrierEntity;
-import com.lex0v0.piranport.content.entity.abyssal.AerialTargetDummyEntity;
 import com.lex0v0.piranport.network.PlayerRiggingNetworking;
 import com.lex0v0.piranport.network.payload.RiggingHitFeedbackPayload;
 import com.lex0v0.piranport.registry.ModAttachments;
 import com.lex0v0.piranport.registry.ModDamageTypes;
 import com.lex0v0.piranport.registry.ModEntityTypes;
-import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -45,10 +39,8 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -175,15 +167,6 @@ public final class NavalAircraftEntity extends Entity implements AbyssalProjecti
         super(type, level);
         this.noCulling = true;
         this.noPhysics = true;
-    }
-
-    public static NavalAircraftEntity createPlayerAircraft(
-            ServerLevel level, ServerPlayer owner, int slot, AircraftCombatSpec spec,
-            AircraftTacticalMode tacticalMode, int loadedAmmo, int initialFuelMb,
-            boolean unfitPenalty, float dispersionMultiplier,
-            @Nullable Entity initialTarget, @Nullable Vec3 stationPos) {
-        return createPlayerAircraft(level, owner, slot, spec, tacticalMode, loadedAmmo, initialFuelMb,
-                unfitPenalty, dispersionMultiplier, initialTarget, stationPos, null);
     }
 
     public static NavalAircraftEntity createPlayerAircraft(
@@ -514,7 +497,6 @@ public final class NavalAircraftEntity extends Entity implements AbyssalProjecti
     public int completedPasses() { return completedPasses; }
     public int pendingRippleDrops() { return pendingRippleDrops; }
     public int regroupTicksRemaining() { return regroupTicksRemaining; }
-    public float perPlaneHp() { return perPlaneHp; }
     public @Nullable UUID targetUuid() { return targetUuid; }
     public @Nullable Vec3 reconStationPos() { return reconStationPos; }
 
@@ -532,7 +514,65 @@ public final class NavalAircraftEntity extends Entity implements AbyssalProjecti
         entityData.set(DATA_FLIGHT_STATE, (byte) (state == null ? AircraftFlightState.PATROL : state).ordinal());
     }
 
+    private @Nullable Round abyssalMission;
+    private @Nullable AbyssalFireControl fighterFire;
+
+    public void attachAbyssalMission(@Nullable Round round) {
+        abyssalMission = round;
+    }
+
+    public static int estimateAbyssalArrival(boolean torpedo, double distance, double speed, double height, int takeoff) {
+        int fall = torpedo ? 0 : com.lex0v0.piranport.domain.combat.NavalSalvoAndArmorMath.estimateBombFallTicks(
+                Math.max(0.0, height - 0.45), 0, AerialBombEntity.INITIAL_DROP_VY, AerialBombEntity.DEFAULT_GRAVITY);
+        double release = torpedo ? 16 : Math.clamp(
+                com.lex0v0.piranport.domain.combat.NavalSalvoAndArmorMath.bombReleaseLeadDistance(speed * 0.48, fall) + 1.5, 5.5, 14.0);
+        int approach = Math.max(takeoff, (int) Math.ceil((distance - release) / Math.max(0.1, speed)));
+        int flight = torpedo ? (int) Math.ceil(Math.min(distance, release) / 0.78) : fall;
+        return Math.max(0, approach) + 1 + Math.max(1, flight);
+    }
+
+    void updateAbyssalMission(ServerLevel level, Entity target) {
+        if (abyssalMission == null) return;
+        if (!abyssalMission.target().equals(target.getUUID())) {
+            clearAbyssalFire();
+            return;
+        }
+        if (pendingRippleDrops > 0) {
+            abyssalMission.touch(level.getGameTime());
+        } else {
+            double distance = Math.hypot(target.getX() - getX(), target.getZ() - getZ());
+            int eta = estimateAbyssalArrival(role() == AircraftRole.TORPEDO_BOMBER,
+                    distance, abyssalSpeed, getY() - target.getY(), Math.max(0, 8 - tickCount));
+            abyssalMission.predict(level.getGameTime(), eta);
+        }
+    }
+
+    void resolveDrop(boolean launched) {
+        if (abyssalMission != null) {
+            abyssalMission.resolve(launched);
+            if (!abyssalMission.pending()) abyssalMission = null;
+        }
+    }
+
+    AbyssalFireControl fighterFire(boolean fixed) {
+        if (fighterFire == null) fighterFire = new AbyssalFireControl(fixed);
+        return fighterFire;
+    }
+
+    private void clearAbyssalFire() {
+        if (abyssalMission != null) abyssalMission.cancel();
+        abyssalMission = null;
+        if (fighterFire != null) fighterFire.clear();
+    }
+
+    @Override
+    public void onRemovedFromLevel() {
+        clearAbyssalFire();
+        super.onRemovedFromLevel();
+    }
+
     public void commandRtb() {
+        clearAbyssalFire();
         if (isTerminated()) return;
         setFlightState(AircraftFlightState.RTB);
         pendingRippleDrops = 0;
@@ -586,19 +626,6 @@ public final class NavalAircraftEntity extends Entity implements AbyssalProjecti
         return true;
     }
 
-    public void reassignReconStation(@Nullable Entity newTarget, @Nullable Vec3 stationPos) {
-        if (isTerminated() || isHostile() || role() != AircraftRole.RECONNAISSANCE) return;
-        if (newTarget != null && newTarget.isAlive()) {
-            targetUuid = newTarget.getUUID();
-            lastKnownTargetPos = newTarget.getBoundingBox().getCenter();
-            reconStationPos = null;
-        } else {
-            targetUuid = null;
-            reconStationPos = stationPos;
-        }
-        setFlightState(AircraftFlightState.PATROL);
-    }
-
     public boolean isHostileTo(@Nullable Entity observer) {
         if (isTerminated() || observer == null) return false;
         boolean observerAbyssal = observer.getType().is(ModDamageTypes.ABYSSAL_ENTITIES)
@@ -623,6 +650,7 @@ public final class NavalAircraftEntity extends Entity implements AbyssalProjecti
     public boolean terminateOnce(TerminationCause cause) {
         if (terminated) return false;
         terminated = true;
+        clearAbyssalFire();
         if (level() instanceof ServerLevel sl) {
             if (cause == TerminationCause.RTB_LANDED) {
                 sl.sendParticles(ParticleTypes.CLOUD, getX(), getY(), getZ(), 4, 0.22, 0.08, 0.22, 0.02);

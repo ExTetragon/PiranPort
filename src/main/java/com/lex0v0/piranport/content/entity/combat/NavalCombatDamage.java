@@ -12,6 +12,7 @@ import com.lex0v0.piranport.domain.abyssal.AbyssalHullClass;
 import com.lex0v0.piranport.domain.combat.NavalArmorClass;
 import com.lex0v0.piranport.domain.combat.NavalArmorClass.NavalDamageChannel;
 import com.lex0v0.piranport.domain.combat.NavalSalvoAndArmorMath;
+import com.lex0v0.piranport.domain.combat.NavalTerrainMath;
 import com.lex0v0.piranport.domain.combat.ShellType;
 import com.lex0v0.piranport.domain.combat.TorpedoBallisticsMath;
 import com.lex0v0.piranport.domain.combat.ZoomBallisticsMath;
@@ -61,6 +62,7 @@ import net.minecraft.world.entity.animal.Bee;
 import net.minecraft.world.entity.animal.Parrot;
 import net.minecraft.world.entity.animal.WaterAnimal;
 import net.minecraft.world.entity.animal.allay.Allay;
+import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.monster.Spider;
 import net.minecraft.world.entity.monster.piglin.Piglin;
@@ -342,12 +344,6 @@ public final class NavalCombatDamage {
         return null;
     }
 
-    private static boolean hurtApplyingAp(Entity target, DamageSource source, float amount,
-                                          float armorIgnore, float referenceScale, float epfPierce) {
-        ApContext ctx = hurtWithOptionalAp(target, source, amount, armorIgnore, referenceScale, epfPierce, false);
-        return ctx != null ? ctx.hit : target.hurt(source, amount);
-    }
-
     private static void sendPlayerHitFeedback(boolean hostile, @Nullable Entity shooter,
                                               boolean killed, byte normalKind, float amount) {
         if (!hostile && shooter instanceof ServerPlayer sp) {
@@ -514,17 +510,6 @@ public final class NavalCombatDamage {
         return !living.onGround() && living.level().noCollision(living, living.getBoundingBox().move(0.0, -1.25, 0.0));
     }
 
-    public static boolean isValidAntiShipMissileImpactTarget(Entity target, @Nullable Entity owner,
-                                                             @Nullable UUID authorizedDummyUuid, boolean hostile) {
-        return isValidAntiShipMissileImpactTarget(null, target, owner, authorizedDummyUuid, hostile, false);
-    }
-
-    public static boolean isValidAntiShipMissileImpactTarget(Entity target, @Nullable Entity owner,
-                                                             @Nullable UUID authorizedDummyUuid, boolean hostile,
-                                                             boolean weaponsFree) {
-        return isValidAntiShipMissileImpactTarget(null, target, owner, authorizedDummyUuid, hostile, weaponsFree);
-    }
-
     public static boolean isValidAntiShipMissileImpactTarget(@Nullable Entity direct, Entity target, @Nullable Entity owner,
                                                              @Nullable UUID authorizedDummyUuid, boolean hostile,
                                                              boolean weaponsFree) {
@@ -538,7 +523,7 @@ public final class NavalCombatDamage {
             return !hostile && target.getUUID().equals(authorizedDummyUuid);
         }
         if (!(target instanceof LivingEntity)) return false;
-        if (NavalFactionPolicy.isExemptFromProjectileOrProximity(target, owner, hostile, weaponsFree)) return false;
+        if (NavalFactionPolicy.isExemptFromWeaponHit(target, owner, hostile, weaponsFree)) return false;
         if (!weaponsFree && isFriendlyOrImmune(direct, target, owner, hostile, true)) return false;
         if (hostile) {
             return target instanceof Player tp ? (!tp.isCreative() && !tp.isSpectator()) : isAbyssalHostileNonPlayer(target);
@@ -554,18 +539,6 @@ public final class NavalCombatDamage {
         return isEligibleTorpedoTarget(null, target, owner, explicitLockUuid, lockedWasExplicit, false, false, true);
     }
 
-    public static boolean isEligibleTorpedoTarget(Entity target, @Nullable Entity owner,
-                                                  @Nullable UUID explicitLockUuid, boolean lockedWasExplicit,
-                                                  boolean hostile) {
-        return isEligibleTorpedoTarget(null, target, owner, explicitLockUuid, lockedWasExplicit, hostile, false, true);
-    }
-
-    public static boolean isEligibleTorpedoTarget(Entity target, @Nullable Entity owner,
-                                                  @Nullable UUID explicitLockUuid, boolean lockedWasExplicit,
-                                                  boolean hostile, boolean weaponsFree) {
-        return isEligibleTorpedoTarget(null, target, owner, explicitLockUuid, lockedWasExplicit, hostile, weaponsFree, true);
-    }
-
     public static boolean isEligibleTorpedoTarget(@Nullable Entity direct, Entity target, @Nullable Entity owner,
                                                   @Nullable UUID explicitLockUuid, boolean lockedWasExplicit,
                                                   boolean hostile, boolean weaponsFree, boolean directHit) {
@@ -573,11 +546,7 @@ public final class NavalCombatDamage {
         if (target instanceof NavalTorpedoEntity || target instanceof NavalMissileEntity
                 || target instanceof AerialTargetDummyEntity) return false;
         if (owner != null && target.getUUID().equals(owner.getUUID())) return false;
-        if (directHit
-                ? NavalFactionPolicy.isExemptFromProjectileOrProximity(target, owner, hostile, weaponsFree)
-                : NavalFactionPolicy.isExemptFromSplashDamage(target, owner, hostile, weaponsFree)) {
-            return false;
-        }
+        if (NavalFactionPolicy.isExemptFromWeaponHit(target, owner, hostile, weaponsFree)) return false;
         if (hostile) {
             if (target instanceof NavalTargetDummyEntity || isFriendlyOrImmune(direct, target, owner, true, directHit)) return false;
             if (target instanceof Player tp) return !tp.isCreative() && !tp.isSpectator();
@@ -777,11 +746,6 @@ public final class NavalCombatDamage {
     }
 
     public static boolean hurtWithTorpedoDirect(Level level, Entity direct, @Nullable Entity shooter,
-                                                Entity target, float damage, boolean hostile) {
-        return hurtWithTorpedoDirect(level, direct, shooter, target, damage, hostile, 1.0);
-    }
-
-    public static boolean hurtWithTorpedoDirect(Level level, Entity direct, @Nullable Entity shooter,
                                                 Entity target, float damage, boolean hostile,
                                                 double floodingDurationMultiplier) {
         return hurtWithTorpedoDirect(level, direct, shooter, target, damage,
@@ -810,6 +774,9 @@ public final class NavalCombatDamage {
             return aircraft.hurtAircraft(direct, shooter, damage, hostile);
         }
         if (isFriendlyOrImmune(direct, target, shooter, hostile, true)) return false;
+        // 原版水晶受击会同步产生威力 6 的爆炸，按爆炸查询范围预检相邻区块。
+        if (direct instanceof NavalShellEntity && target instanceof EndCrystal
+                && !areChunksLoadedInRadius(level, target.position(), 6.0 * 2.0 + 1.0)) return false;
         float finalDmg = resolveFinalDamage(level, direct, shooter, target, damage, hostile, true, channel);
         if (!isPositiveFinite(finalDmg)) return false;
         DamageSource source = ModDamageTypes.source(level, damageType, direct, shooter);
@@ -905,14 +872,6 @@ public final class NavalCombatDamage {
         return hitCount;
     }
 
-    // 结算轰炸机与深海袭击机的清晰视线地面航空高爆弹溅射（永不破块，隔离友方与未显式授权标靶；支持反潜轰炸机倍率）。
-    public static int applyAircraftBombSplash(Level level, Entity direct, @Nullable Entity shooter,
-                                              Vec3 center, float radius, float baseDamage,
-                                              @Nullable UUID authorizedDummyUuid, boolean hostile) {
-        return applyAircraftBombSplash(level, direct, shooter, center, radius, baseDamage,
-                authorizedDummyUuid, hostile, 1.0F);
-    }
-
     public static int applyAircraftBombSplash(Level level, Entity direct, @Nullable Entity shooter,
                                               Vec3 center, float radius, float baseDamage,
                                               @Nullable UUID authorizedDummyUuid, boolean hostile,
@@ -926,7 +885,7 @@ public final class NavalCombatDamage {
                     if (living instanceof AerialTargetDummyEntity) return false;
                     if (living instanceof NavalTargetDummyEntity) return !hostile && living.getUUID().equals(authorizedDummyUuid);
                     if (isFriendlyOrImmune(direct, living, shooter, hostile, false)
-                            || NavalFactionPolicy.isExemptFromSplashDamage(living, shooter, hostile, false)) return false;
+                            || NavalFactionPolicy.isExemptFromWeaponHit(living, shooter, hostile, false)) return false;
                     return hostile || !isUnprovokedNeutral(living, shooter);
                 },
                 (target, dist) -> {
@@ -981,17 +940,6 @@ public final class NavalCombatDamage {
                                         boolean aerialBonus, float aerialMultiplier,
                                         boolean underwaterBonus, float underwaterDamage,
                                         Predicate<Entity> canAffect, @Nullable LivingEntity igniteOnHit,
-                                        boolean hostileShell) {
-        return applySplashDamage(level, direct, shooter, center, radius, baseDamage, damageType,
-                aerialBonus, aerialMultiplier, underwaterBonus, underwaterDamage, canAffect, igniteOnHit, hostileShell, false);
-    }
-
-    public static int applySplashDamage(Level level, Entity direct, @Nullable Entity shooter,
-                                        Vec3 center, float radius, float baseDamage,
-                                        ResourceKey<DamageType> damageType,
-                                        boolean aerialBonus, float aerialMultiplier,
-                                        boolean underwaterBonus, float underwaterDamage,
-                                        Predicate<Entity> canAffect, @Nullable LivingEntity igniteOnHit,
                                         boolean hostileShell, boolean weaponsFree) {
         return applySplashDamage(level, direct, shooter, center, radius, baseDamage, damageType,
                 aerialBonus, aerialMultiplier, underwaterBonus, underwaterDamage, canAffect,
@@ -1013,7 +961,7 @@ public final class NavalCombatDamage {
         return dispatchSplash(level, direct, shooter, center, radius, damageType, hostileShell, 0.0F, ch,
                 e -> e instanceof LivingEntity
                         && !isFriendlyOrImmune(direct, e, shooter, hostileShell, false)
-                        && !NavalFactionPolicy.isExemptFromSplashDamage(e, shooter, hostileShell, weaponsFree),
+                        && !NavalFactionPolicy.isExemptFromWeaponHit(e, shooter, hostileShell, weaponsFree),
                 (target, dist) -> {
                     if (!canAffect.test(target)) return 0.0F;
                     float falloff = (float) (1.0 - 0.65 * (dist / radius));
@@ -1067,35 +1015,65 @@ public final class NavalCombatDamage {
         return true;
     }
 
-    private static void triggerBlockExplosion(Level level, Entity direct, @Nullable Entity shooter, Vec3 center,
-                                              boolean enabled, float blockPower, ExplosionDamageCalculator calculator) {
-        if (!enabled || !EventHooks.canEntityGrief(level, shooter != null ? shooter : direct)) return;
-        if (!areChunksLoadedInRadius(level, center, blockPower * 2.0 + 1.0)) return;
-        DamageSource source = ModDamageTypes.source(level, ModDamageTypes.NAVAL_EXPLOSION, direct, shooter);
-        level.explode(direct, source, calculator, center.x, center.y, center.z, blockPower, false, Level.ExplosionInteraction.TNT);
+    // 实体的伤害、击退与特效仍由武器按真实命中点处理。这里只有原版地形爆炸。
+    public static void triggerBlockExplosion(AbstractNavalProjectile direct, @Nullable Entity shooter,
+                                             HitResult hit, NavalTerrainMath.Weapon weapon, float damage) {
+        if (!direct.allowsTerrainDestruction() || !(direct.level() instanceof ServerLevel level)
+                || !(shooter instanceof LivingEntity owner) || !owner.isAlive() || owner.level() != level
+                || owner.isSpectator() || hit.getType() == HitResult.Type.MISS) return;
+        boolean missile = weapon == NavalTerrainMath.Weapon.ANTI_SHIP_MISSILE;
+        if (!(missile ? Config.ANTI_SHIP_MISSILE_TERRAIN_DESTRUCTION : Config.SHELL_TERRAIN_DESTRUCTION).get()) return;
+        if (hit instanceof EntityHitResult entityHit && entityHit.getEntity() instanceof EndCrystal) return;
+        float power = weapon.power(damage, hit.getType() == HitResult.Type.ENTITY);
+        if (!isPositiveFinite(power) || !EventHooks.canEntityGrief(level, owner)) return;
+
+        Vec3 impact = hit.getLocation();
+        if (!Double.isFinite(impact.x) || !Double.isFinite(impact.y) || !Double.isFinite(impact.z)) return;
+        Vec3 center = impact;
+        if (hit instanceof BlockHitResult blockHit) {
+            center = terrainCenter(level, direct, blockHit, weapon.underwater());
+            if (center == null) return;
+        } else if (isWaterAt(level, impact)) {
+            return;
+        }
+        if (!areChunksLoadedInRadius(level, center, 2.0 * power + 1.0)) return;
+        if (owner instanceof ServerPlayer player && (!player.mayBuild() || !level.mayInteract(player, BlockPos.containing(impact)))) return;
+        double radius = NavalTerrainMath.radius(power);
+        ExplosionDamageCalculator base = weapon.underwater() ? UNDERWATER_BLOCK_ONLY_CALCULATOR : BLOCK_ONLY_CALCULATOR;
+        var calculator = new BlockOnlyCalculator() {
+            @Override
+            public Optional<Float> getBlockExplosionResistance(Explosion explosion, BlockGetter reader, BlockPos pos,
+                                                                BlockState state, FluidState fluid) {
+                return base.getBlockExplosionResistance(explosion, reader, pos, state, fluid);
+            }
+
+            @Override
+            public boolean shouldBlockExplode(Explosion explosion, BlockGetter reader, BlockPos pos,
+                                              BlockState state, float strength) {
+                return Vec3.atCenterOf(pos).distanceToSqr(impact) <= radius * radius
+                        && (!(owner instanceof ServerPlayer player) || level.mayInteract(player, pos))
+                        && base.shouldBlockExplode(explosion, reader, pos, state, strength);
+            }
+        };
+        DamageSource source = ModDamageTypes.source(level, ModDamageTypes.NAVAL_EXPLOSION, direct, owner);
+        level.explode(direct, source, calculator, center, power, false, Level.ExplosionInteraction.TNT);
     }
 
-    public static void triggerOptionalMissileTerrainExplosion(Level level, Entity direct, @Nullable Entity shooter,
-                                                              Vec3 center, float radius) {
-        triggerOptionalMissileTerrainExplosion(level, direct, shooter, center, radius,
-                Config.ANTI_SHIP_MISSILE_TERRAIN_DESTRUCTION.get());
-    }
-
-    public static void triggerOptionalMissileTerrainExplosion(Level level, Entity direct, @Nullable Entity shooter,
-                                                              Vec3 center, float radius, boolean allowTerrainDestruction) {
-        triggerBlockExplosion(level, direct, shooter, center, allowTerrainDestruction,
-                Math.clamp(radius * 0.55F, 0.8F, 2.2F), BLOCK_ONLY_CALCULATOR);
-    }
-
-    public static void triggerOptionalUnderwaterTerrainExplosion(Level level, Entity direct, @Nullable Entity shooter,
-                                                                 Vec3 center, float radius) {
-        triggerBlockExplosion(level, direct, shooter, center, Config.SHELL_TERRAIN_DESTRUCTION.get(),
-                Math.clamp(radius * 0.75F, 1.2F, 2.8F), UNDERWATER_BLOCK_ONLY_CALCULATOR);
-    }
-
-    public static void triggerOptionalTerrainExplosion(Level level, Entity direct, @Nullable Entity shooter,
-                                                       Vec3 center, float radius, boolean inWater) {
-        triggerBlockExplosion(level, direct, shooter, center, !inWater && Config.SHELL_TERRAIN_DESTRUCTION.get(),
-                Math.clamp(radius * 0.55F, 0.8F, 2.5F), BLOCK_ONLY_CALCULATOR);
+    // 只向入射侧偏移。异形方块和狭缝逐次缩短距离，不能穿过相邻遮挡或把爆心移出水面。
+    private static @Nullable Vec3 terrainCenter(ServerLevel level, Entity direct, BlockHitResult hit, boolean wet) {
+        Vec3 point = hit.getLocation();
+        if (hit.isInside() || !areChunksLoadedInRadius(level, point, 2.0)) return null;
+        BlockPos block = hit.getBlockPos();
+        if (level.getBlockState(block).getCollisionShape(level, block).isEmpty()) return null;
+        Vec3 normal = Vec3.atLowerCornerOf(hit.getDirection().getNormal());
+        Vec3 near = point.add(normal.scale(1.0E-4));
+        if (isWaterAt(level, near) != wet) return null;
+        for (double offset = 0.125; offset >= 0.001; offset *= 0.5) {
+            Vec3 center = point.add(normal.scale(offset));
+            if (isWaterAt(level, center) != wet) continue;
+            if (level.clip(new ClipContext(near, center, ClipContext.Block.COLLIDER,
+                    ClipContext.Fluid.NONE, direct)).getType() == HitResult.Type.MISS) return center;
+        }
+        return null;
     }
 }

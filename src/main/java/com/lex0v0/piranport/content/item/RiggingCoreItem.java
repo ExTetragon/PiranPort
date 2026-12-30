@@ -117,7 +117,8 @@ public final class RiggingCoreItem extends Item {
     }
     @Override public int getEntityLifespan(ItemStack stack, Level level) { return Integer.MAX_VALUE; }
     @Override public boolean onEntityItemUpdate(ItemStack stack, ItemEntity entity) {
-        entity.setUnlimitedLifetime();
+        // 无限寿命会冻结 age，客户端需要它推进掉落物的旋转和浮动。
+        if (!entity.level().isClientSide) entity.setUnlimitedLifetime();
         return false;
     }
 }

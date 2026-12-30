@@ -47,10 +47,6 @@ public final class HarborManualItem extends Item {
         return GuideChapterId.byId(raw);
     }
 
-    public static void openClientGuide(@Nullable GuideChapterId initialChapter) {
-        clientOpenHandler.accept(initialChapter);
-    }
-
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);

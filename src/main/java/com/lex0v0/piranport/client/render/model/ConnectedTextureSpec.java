@@ -4,7 +4,6 @@ import java.util.function.BiPredicate;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
@@ -24,14 +23,6 @@ public record ConnectedTextureSpec(
     /** 与相同方块或同一方块 Tag 内的同类变体连接（如钢甲板 ↔ 锈蚀钢甲板）。 */
     public static BiPredicate<BlockState, BlockState> sameBlockOrTag(TagKey<Block> connectTag) {
         return (self, neighbor) -> neighbor.is(self.getBlock()) || neighbor.is(connectTag);
-    }
-
-    /** 仅与相同方块且具有相同 RotatedPillarBlock.AXIS 的柱子连接。 */
-    public static BiPredicate<BlockState, BlockState> samePillarAxis() {
-        return (self, neighbor) -> neighbor.is(self.getBlock())
-                && self.hasProperty(RotatedPillarBlock.AXIS)
-                && neighbor.hasProperty(RotatedPillarBlock.AXIS)
-                && self.getValue(RotatedPillarBlock.AXIS) == neighbor.getValue(RotatedPillarBlock.AXIS);
     }
 
     /** 仅与相同方块且具有相同水平 AXIS 的薄片（如深海传送门光幕）连接。 */

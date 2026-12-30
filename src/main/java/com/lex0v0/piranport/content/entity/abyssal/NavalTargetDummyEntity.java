@@ -75,7 +75,6 @@ public final class NavalTargetDummyEntity extends AbstractNavalSurfaceEntity imp
     public TargetDummyPreset preset() { return TargetDummyPreset.fromOrdinal(entityData.get(DATA_PRESET)); }
     @Override protected boolean isSubmergedNavigation() { return preset().submerged(); }
     @Override protected double submergedTargetDepth() { return preset().submergedDepth(); }
-    public @Nullable BlockPos beaconPos() { return beaconPos; }
     public void clearStats() { tracker.clear(); }
     @Override public boolean removeWhenFarAway(double distanceToClosestPlayer) { return false; }
     @Override public boolean isPersistenceRequired() { return beaconPos == null; }

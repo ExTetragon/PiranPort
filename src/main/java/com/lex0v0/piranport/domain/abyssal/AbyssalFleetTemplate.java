@@ -35,20 +35,6 @@ public record AbyssalFleetTemplate(
         return List.copyOf(result);
     }
 
-    public int flagshipMemberIndex(List<AbyssalFleetMemberSpec> resolvedMembers) {
-        for (int i = 0; i < resolvedMembers.size(); i++) {
-            if (resolvedMembers.get(i).role() == AbyssalFormationRole.FLAGSHIP) {
-                return i;
-            }
-        }
-        for (int i = 0; i < resolvedMembers.size(); i++) {
-            if (resolvedMembers.get(i).flagshipCandidate()) {
-                return i;
-            }
-        }
-        return resolvedMembers.isEmpty() ? -1 : 0;
-    }
-
     public AbyssalFormationType resolveFormation(@Nullable AbyssalFormationType override) {
         return override != null ? override : formation;
     }

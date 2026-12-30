@@ -61,16 +61,8 @@ public final class DecisiveCommandBeaconBlockEntity extends BlockEntity {
         return beaconState;
     }
 
-    public @Nullable UUID activeRunId() {
-        return activeRunId;
-    }
-
     public long lastVictoryHighlightUntil() {
         return lastVictoryHighlightUntil;
-    }
-
-    public @Nullable DecisiveBossVariant bossVariantOverride() {
-        return bossVariantOverride;
     }
 
     public void setBossVariantOverride(@Nullable DecisiveBossVariant variant) {

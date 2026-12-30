@@ -3,13 +3,13 @@ package com.lex0v0.piranport.domain.codec;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.DynamicOps;
-import com.mojang.serialization.Keyable;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.MapLike;
 import com.mojang.serialization.RecordBuilder;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.reflect.Constructor;
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.ParameterizedType;
@@ -121,11 +121,6 @@ public final class RecordCodec {
                 nullableFields.add(component);
             }
             defaults.put(component, () -> value);
-            return this;
-        }
-
-        public Builder<R> defaultSupplier(String component, Supplier<?> supplier) {
-            defaults.put(component, supplier);
             return this;
         }
 
@@ -268,6 +263,8 @@ public final class RecordCodec {
                 return DataResult.success(instance);
             } catch (IllegalArgumentException ex) {
                 return DataResult.error(() -> type.getSimpleName() + ": " + ex.getMessage());
+            } catch (Error error) {
+                throw error;
             } catch (Throwable ex) {
                 return DataResult.error(() -> type.getSimpleName() + " ctor failed: " + ex.getMessage());
             }
@@ -279,6 +276,8 @@ public final class RecordCodec {
                 Object fieldVal;
                 try {
                     fieldVal = f.getter.invoke(value);
+                } catch (Error error) {
+                    throw error;
                 } catch (Throwable ex) {
                     return prefix.withErrorsFrom(DataResult.error(() -> type.getSimpleName() + "." + f.name + ": " + ex.getMessage()));
                 }
@@ -379,12 +378,10 @@ public final class RecordCodec {
         for (E c : constants) {
             lookup.put(c.name().toLowerCase(Locale.ROOT), c);
             if (pathGetter != null) {
-                try {
-                    Object p = pathGetter.invoke(c);
-                    if (p instanceof String s && !s.isBlank()) {
-                        lookup.put(s.trim().toLowerCase(Locale.ROOT), c);
-                    }
-                } catch (ReflectiveOperationException ignored) {}
+                Object p = invokeEnumMethod(pathGetter, c);
+                if (p instanceof String s && !s.isBlank()) {
+                    lookup.put(s.trim().toLowerCase(Locale.ROOT), c);
+                }
             }
         }
         return Codec.STRING.comapFlatMap(raw -> {
@@ -392,16 +389,14 @@ public final class RecordCodec {
                 return DataResult.error(() -> "Blank enum value for " + cls.getSimpleName());
             }
             if (tryParse != null) {
-                try {
-                    Object res = tryParse.invoke(null, raw);
-                    if (res instanceof Optional<?> opt) {
-                        if (opt.isPresent() && cls.isInstance(opt.get())) {
-                            return DataResult.success(cls.cast(opt.get()));
-                        }
-                    } else if (cls.isInstance(res)) {
-                        return DataResult.success(cls.cast(res));
+                Object res = invokeEnumMethod(tryParse, null, raw);
+                if (res instanceof Optional<?> opt) {
+                    if (opt.isPresent() && cls.isInstance(opt.get())) {
+                        return DataResult.success(cls.cast(opt.get()));
                     }
-                } catch (ReflectiveOperationException ignored) {}
+                } else if (cls.isInstance(res)) {
+                    return DataResult.success(cls.cast(res));
+                }
             }
             E hit = lookup.get(raw.trim().toLowerCase(Locale.ROOT));
             if (hit != null) {
@@ -409,6 +404,17 @@ public final class RecordCodec {
             }
             return DataResult.error(() -> "Unknown " + cls.getSimpleName() + ": " + raw);
         }, e -> e.name().toLowerCase(Locale.ROOT));
+    }
+
+    private static @Nullable Object invokeEnumMethod(Method method, @Nullable Object receiver, Object... args) {
+        try {
+            return method.invoke(receiver, args);
+        } catch (InvocationTargetException ex) {
+            if (ex.getCause() instanceof Error error) throw error;
+            throw new IllegalStateException("Enum method failed: " + method, ex.getCause());
+        } catch (IllegalAccessException ex) {
+            throw new IllegalStateException("Cannot access enum method: " + method, ex);
+        }
     }
 
     private static @Nullable Method findStaticStringParser(Class<?> cls, String name) {
