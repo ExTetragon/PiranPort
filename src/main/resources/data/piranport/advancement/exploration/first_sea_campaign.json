@@ -1,5 +1,5 @@
 {
-  "parent": "piranport:exploration/discover_portal_ruin",
+  "parent": "piranport:exploration/sea_chart",
   "display": {
     "icon": {
       "id": "piranport:requisition_ticket"

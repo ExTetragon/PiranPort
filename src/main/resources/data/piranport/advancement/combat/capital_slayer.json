@@ -1,0 +1,55 @@
+{
+  "parent": "piranport:combat/first_abyssal_kill",
+  "display": {
+    "icon": {
+      "id": "piranport:armor_piercing_shell"
+    },
+    "title": {
+      "translate": "advancements.piranport.capital_slayer.title"
+    },
+    "description": {
+      "translate": "advancements.piranport.capital_slayer.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "battleship": {
+      "trigger": "minecraft:player_killed_entity",
+      "conditions": {
+        "entity": {
+          "type": "piranport:abyssal_battleship"
+        }
+      }
+    },
+    "battlecruiser": {
+      "trigger": "minecraft:player_killed_entity",
+      "conditions": {
+        "entity": {
+          "type": "piranport:abyssal_battlecruiser"
+        }
+      }
+    },
+    "carrier": {
+      "trigger": "minecraft:player_killed_entity",
+      "conditions": {
+        "entity": {
+          "type": "piranport:abyssal_carrier"
+        }
+      }
+    }
+  },
+  "requirements": [
+    [
+      "battleship"
+    ],
+    [
+      "battlecruiser"
+    ],
+    [
+      "carrier"
+    ]
+  ]
+}

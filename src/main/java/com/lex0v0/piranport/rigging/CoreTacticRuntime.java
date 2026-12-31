@@ -2,10 +2,12 @@ package com.lex0v0.piranport.rigging;
 
 import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.client.ClientRiggingCache;
+import com.lex0v0.piranport.content.advancement.ModAdvancements;
 import com.lex0v0.piranport.content.entity.abyssal.AerialTargetDummyEntity;
 import com.lex0v0.piranport.content.entity.abyssal.NavalTargetDummyEntity;
 import com.lex0v0.piranport.content.entity.combat.NavalFactionPolicy;
 import com.lex0v0.piranport.content.item.rigging.RiggingCoreRules;
+import com.lex0v0.piranport.content.item.rigging.RiggingProficiency;
 import com.lex0v0.piranport.content.item.rigging.RiggingRegion;
 import com.lex0v0.piranport.domain.combat.AircraftCombatCatalog;
 import com.lex0v0.piranport.domain.combat.AircraftRole;
@@ -116,6 +118,7 @@ public final class CoreTacticRuntime {
         }
         boolean next = !data.isLandNavigationEnabled();
         data.setLandNavigationEnabled(next);
+        if (next) ModAdvancements.grant(player, ModAdvancements.LAND_NAVIGATION);
         if (!next && !player.isInWater()) {
             PlayerRiggingRules.updateSurfaceStepHeight(player, false);
         }
@@ -498,9 +501,20 @@ public final class CoreTacticRuntime {
 
     public static void handleProgressionFeedback(
             ServerPlayer player, PlayerRiggingData data, RiggingCoreRules.ProgressionResult res) {
-        if (res.graduatedTacticId() != null) {
+        if (res.proficiencyGained() > 0 && res.newProficiency() == RiggingProficiency.MAX) {
+            ModAdvancements.grant(player, ModAdvancements.ACE_CORE);
+        }
+        ResourceLocation graduated = res.graduatedTacticId();
+        if (graduated != null) {
             data.invalidateSnapshot();
-            String tacticKey = "tactic.piranport." + res.graduatedTacticId().getPath();
+            ModAdvancements.grant(player, ModAdvancements.ACADEMY_GRADUATE);
+            if (PiranPort.MODID.equals(graduated.getNamespace())) {
+                ModAdvancements.award(player, ModAdvancements.ACADEMY_MASTER, graduated.getPath());
+            }
+            if (CoreTacticMath.LAND_NAVIGATION.equals(graduated)) {
+                ModAdvancements.grant(player, ModAdvancements.LAND_NAVIGATION);
+            }
+            String tacticKey = "tactic.piranport." + graduated.getPath();
             player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
                     com.lex0v0.piranport.registry.ModSounds.TACTICAL_MASTERY.get(), SoundSource.PLAYERS, 0.75F, 1.10F);
             player.displayClientMessage(Component.translatable(

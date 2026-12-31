@@ -1,0 +1,30 @@
+{
+  "parent": "piranport:exploration/conquer_base",
+  "display": {
+    "icon": {
+      "id": "piranport:abyssal_tuning_key"
+    },
+    "title": {
+      "translate": "advancements.piranport.craft_abyssal_compass.title"
+    },
+    "description": {
+      "translate": "advancements.piranport.craft_abyssal_compass.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "obtained": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "piranport:abyssal_tuning_key"
+          }
+        ]
+      }
+    }
+  }
+}

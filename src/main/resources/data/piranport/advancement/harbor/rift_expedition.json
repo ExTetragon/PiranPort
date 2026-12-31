@@ -1,0 +1,23 @@
+{
+  "parent": "piranport:story/port_automation",
+  "display": {
+    "icon": {
+      "id": "piranport:salvage_crate"
+    },
+    "title": {
+      "translate": "advancements.piranport.rift_expedition.title"
+    },
+    "description": {
+      "translate": "advancements.piranport.rift_expedition.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "completed": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

@@ -1,0 +1,79 @@
+{
+  "parent": "piranport:exploration/legendary_flagship",
+  "display": {
+    "icon": {
+      "id": "piranport:merit_medal"
+    },
+    "title": {
+      "translate": "advancements.piranport.legendary_fleet.title"
+    },
+    "description": {
+      "translate": "advancements.piranport.legendary_fleet.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "missouri": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "piranport:rigging_core",
+            "components": {
+              "piranport:rigging_identity": {
+                "ship": "piranport:missouri",
+                "type": "piranport:ship/battleship"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "taihou": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "piranport:rigging_core",
+            "components": {
+              "piranport:rigging_identity": {
+                "ship": "piranport:taihou",
+                "type": "piranport:ship/aircraft_carrier"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "lion": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "piranport:rigging_core",
+            "components": {
+              "piranport:rigging_identity": {
+                "ship": "piranport:lion",
+                "type": "piranport:ship/battleship"
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "missouri"
+    ],
+    [
+      "taihou"
+    ],
+    [
+      "lion"
+    ]
+  ]
+}

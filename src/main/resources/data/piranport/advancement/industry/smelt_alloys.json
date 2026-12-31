@@ -1,0 +1,48 @@
+{
+  "parent": "piranport:story/gather_minerals",
+  "display": {
+    "icon": {
+      "id": "piranport:steel_ingot"
+    },
+    "title": {
+      "translate": "advancements.piranport.smelt_alloys.title"
+    },
+    "description": {
+      "translate": "advancements.piranport.smelt_alloys.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "steel_ingot": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "piranport:steel_ingot"
+          }
+        ]
+      }
+    },
+    "aluminum_ingot": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "piranport:aluminum_ingot"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "steel_ingot"
+    ],
+    [
+      "aluminum_ingot"
+    ]
+  ]
+}

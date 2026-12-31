@@ -2,7 +2,7 @@
   "parent": "piranport:story/build_admiralty",
   "display": {
     "icon": {
-      "id": "piranport:admiralty_terminal"
+      "id": "piranport:harbor_shop"
     },
     "title": {
       "translate": "advancements.piranport.all_harbor_buildings.title"

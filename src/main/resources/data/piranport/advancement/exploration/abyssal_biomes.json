@@ -1,0 +1,73 @@
+{
+  "parent": "piranport:exploration/enter_abyssal_will",
+  "display": {
+    "icon": {
+      "id": "piranport:sea_chart_locator"
+    },
+    "title": {
+      "translate": "advancements.piranport.abyssal_biomes.title"
+    },
+    "description": {
+      "translate": "advancements.piranport.abyssal_biomes.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "darktide_ocean": {
+      "trigger": "minecraft:location",
+      "conditions": {
+        "player": [
+          {
+            "condition": "minecraft:location_check",
+            "predicate": {
+              "dimension": "piranport:abyssal_will",
+              "biomes": "piranport:darktide_ocean"
+            }
+          }
+        ]
+      }
+    },
+    "shrouded_fjord": {
+      "trigger": "minecraft:location",
+      "conditions": {
+        "player": [
+          {
+            "condition": "minecraft:location_check",
+            "predicate": {
+              "dimension": "piranport:abyssal_will",
+              "biomes": "piranport:shrouded_fjord"
+            }
+          }
+        ]
+      }
+    },
+    "crimson_tide_sea": {
+      "trigger": "minecraft:location",
+      "conditions": {
+        "player": [
+          {
+            "condition": "minecraft:location_check",
+            "predicate": {
+              "dimension": "piranport:abyssal_will",
+              "biomes": "piranport:crimson_tide_sea"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "darktide_ocean"
+    ],
+    [
+      "shrouded_fjord"
+    ],
+    [
+      "crimson_tide_sea"
+    ]
+  ]
+}

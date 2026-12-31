@@ -1,0 +1,23 @@
+{
+  "parent": "piranport:story/first_equipment",
+  "display": {
+    "icon": {
+      "id": "piranport:torpedo_launcher"
+    },
+    "title": {
+      "translate": "advancements.piranport.torpedo_flood.title"
+    },
+    "description": {
+      "translate": "advancements.piranport.torpedo_flood.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "completed": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

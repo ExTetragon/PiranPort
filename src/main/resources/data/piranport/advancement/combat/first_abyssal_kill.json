@@ -1,0 +1,28 @@
+{
+  "parent": "piranport:combat/first_transform",
+  "display": {
+    "icon": {
+      "id": "piranport:high_explosive_shell"
+    },
+    "title": {
+      "translate": "advancements.piranport.first_abyssal_kill.title"
+    },
+    "description": {
+      "translate": "advancements.piranport.first_abyssal_kill.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "hostile_ship": {
+      "trigger": "minecraft:player_killed_entity",
+      "conditions": {
+        "entity": {
+          "type": "#piranport:abyssal_hostile_ships"
+        }
+      }
+    }
+  }
+}

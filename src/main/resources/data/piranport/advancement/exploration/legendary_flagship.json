@@ -1,0 +1,81 @@
+{
+  "parent": "piranport:exploration/first_decisive_victory",
+  "display": {
+    "icon": {
+      "id": "piranport:rigging_core",
+      "components": {
+        "piranport:rigging_identity": {
+          "ship": "piranport:missouri",
+          "type": "piranport:ship/battleship"
+        }
+      }
+    },
+    "title": {
+      "translate": "advancements.piranport.legendary_flagship.title"
+    },
+    "description": {
+      "translate": "advancements.piranport.legendary_flagship.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "missouri": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "piranport:rigging_core",
+            "components": {
+              "piranport:rigging_identity": {
+                "ship": "piranport:missouri",
+                "type": "piranport:ship/battleship"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "taihou": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "piranport:rigging_core",
+            "components": {
+              "piranport:rigging_identity": {
+                "ship": "piranport:taihou",
+                "type": "piranport:ship/aircraft_carrier"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "lion": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "piranport:rigging_core",
+            "components": {
+              "piranport:rigging_identity": {
+                "ship": "piranport:lion",
+                "type": "piranport:ship/battleship"
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "missouri",
+      "taihou",
+      "lion"
+    ]
+  ]
+}

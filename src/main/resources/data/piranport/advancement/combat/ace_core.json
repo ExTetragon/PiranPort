@@ -1,0 +1,23 @@
+{
+  "parent": "piranport:combat/capital_slayer",
+  "display": {
+    "icon": {
+      "id": "piranport:rigging_core"
+    },
+    "title": {
+      "translate": "advancements.piranport.ace_core.title"
+    },
+    "description": {
+      "translate": "advancements.piranport.ace_core.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "completed": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

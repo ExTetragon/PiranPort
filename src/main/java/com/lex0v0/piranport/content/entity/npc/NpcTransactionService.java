@@ -1,6 +1,7 @@
 package com.lex0v0.piranport.content.entity.npc;
 
 import com.lex0v0.piranport.Config;
+import com.lex0v0.piranport.content.advancement.ModAdvancements;
 import com.lex0v0.piranport.content.blockentity.AbstractPortNpcAnchorBlockEntity;
 import com.lex0v0.piranport.content.blockentity.AdmiraltyBlockEntity;
 import com.lex0v0.piranport.content.blockentity.HarborCanteenBlockEntity;
@@ -802,7 +803,8 @@ public final class NpcTransactionService {
         if (nodeId == null) return false;
         EngineeringNodeDefinition node = NpcCatalog.engineeringNode(nodeId).orElse(null);
         if (node == null) return false;
-        if (!EngineeringTechMath.canUpgrade(node, ledger.engineeringLevels(), NpcCatalog.allEngineeringNodes())) {
+        var nodes = NpcCatalog.allEngineeringNodes();
+        if (!EngineeringTechMath.canUpgrade(node, ledger.engineeringLevels(), nodes)) {
             player.displayClientMessage(Component.translatable("message.piranport.engineering_bureau.locked_or_maxed"), true);
             return false;
         }
@@ -821,6 +823,11 @@ public final class NpcTransactionService {
         }
         int nextLv = currentLv + 1;
         ledger.setEngineeringLevel(node.id(), nextLv);
+        ModAdvancements.grant(player, ModAdvancements.ENGINEERING_FIRST);
+        if (nodes.size() == EngineeringTechMath.BUILTIN_NODES.size()
+                && nodes.stream().allMatch(n -> ledger.engineeringLevel(n.id()) >= n.maxLevel())) {
+            ModAdvancements.grant(player, ModAdvancements.ENGINEERING_ALL_MAX);
+        }
         EngineeringAttributeApplier.reapply(player);
 
         player.level().playSound(null, player.blockPosition(), SoundEvents.PLAYER_LEVELUP,
@@ -1078,6 +1085,9 @@ public final class NpcTransactionService {
             return true;
         });
         if (ok) {
+            if (CoreTacticMath.LAND_NAVIGATION.equals(tacticId) && !tactics.hasEquipped(tacticId)) {
+                ModAdvancements.grant(player, ModAdvancements.LAND_NAVIGATION);
+            }
             player.level().playSound(null, player.blockPosition(), SoundEvents.UI_BUTTON_CLICK.value(),
                     SoundSource.PLAYERS, 0.50F, 1.25F);
         }

@@ -4,6 +4,7 @@ import static com.lex0v0.piranport.content.campaign.EncounterTrackerSupport.*;
 
 import com.lex0v0.piranport.Config;
 import com.lex0v0.piranport.PiranPort;
+import com.lex0v0.piranport.content.advancement.ModAdvancements;
 import com.lex0v0.piranport.content.blockentity.CampaignCommandBuoyBlockEntity;
 import com.lex0v0.piranport.content.entity.abyssal.AbstractAbyssalShipEntity;
 import com.lex0v0.piranport.content.entity.abyssal.AbyssalShipSpawner;
@@ -35,6 +36,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -76,10 +78,6 @@ import org.jetbrains.annotations.Nullable;
 @EventBusSubscriber(modid = PiranPort.MODID)
 public final class CampaignSiteTracker {
     private static final long ACTIVITY_PERSIST_INTERVAL_TICKS = 200L;
-    private static final ResourceLocation ADV_FIRST_CAMPAIGN =
-            ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "exploration/first_sea_campaign");
-    private static final ResourceLocation ADV_OMINOUS_CAMPAIGN =
-            ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "exploration/ominous_sea_campaign");
 
     public enum StartOutcome {
         STARTED,
@@ -911,9 +909,14 @@ public final class CampaignSiteTracker {
             boolean isNewRecord = rewardData.recordBestClearIfFaster(run.definition.id(), participantUuid, clearTicks);
             ServerPlayer sp = sl.getServer().getPlayerList().getPlayer(participantUuid);
             if (sp != null) {
-                awardAdvancement(sp, ADV_FIRST_CAMPAIGN, "completed_campaign");
+                ModAdvancements.grant(sp, ModAdvancements.FIRST_SEA_CAMPAIGN);
+                ModAdvancements.award(sp, ModAdvancements.ALL_CAMPAIGN_MODES,
+                        run.definition.objectiveMode().name().toLowerCase(Locale.ROOT));
+                if (run.abyssalDimension) {
+                    ModAdvancements.grant(sp, ModAdvancements.ABYSSAL_SEA_CAMPAIGN);
+                }
                 if (run.ominous) {
-                    awardAdvancement(sp, ADV_OMINOUS_CAMPAIGN, "completed_ominous_campaign");
+                    ModAdvancements.grant(sp, ModAdvancements.OMINOUS_SEA_CAMPAIGN);
                 }
                 sp.displayClientMessage(Component.translatable("message.piranport.campaign.victory",
                         Component.translatable(run.definition.titleKey()), tickets, blueprints)

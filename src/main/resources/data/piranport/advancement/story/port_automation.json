@@ -1,5 +1,5 @@
 {
-  "parent": "piranport:story/build_admiralty",
+  "parent": "piranport:exploration/first_expedition",
   "display": {
     "icon": {
       "id": "piranport:port_refinery"

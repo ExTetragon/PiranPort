@@ -1,5 +1,5 @@
 {
-  "parent": "piranport:story/gather_minerals",
+  "parent": "piranport:industry/smelt_alloys",
   "display": {
     "icon": {
       "id": "piranport:shipyard"

@@ -1,0 +1,26 @@
+{
+  "parent": "piranport:exploration/first_decisive_victory",
+  "display": {
+    "icon": {
+      "id": "piranport:main_gun",
+      "components": {
+        "piranport:equipment_identity": "piranport:experimental_coilgun"
+      }
+    },
+    "title": {
+      "translate": "advancements.piranport.decisive_counter_break.title"
+    },
+    "description": {
+      "translate": "advancements.piranport.decisive_counter_break.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": true
+  },
+  "criteria": {
+    "completed": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

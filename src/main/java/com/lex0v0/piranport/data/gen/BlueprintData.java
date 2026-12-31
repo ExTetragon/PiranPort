@@ -188,11 +188,13 @@ public final class BlueprintData implements DataProvider {
             requirement.add(criterion);
             requirements.add(requirement);
         }
-        return object("display", object("icon", object("id", "piranport:" + name + "_blueprint", "components",
+        String parent = family == BlueprintFamily.SHIP
+                ? "piranport:industry/capital_ship_built" : "piranport:story/full_military_trio";
+        return object("parent", parent, "display", object("icon", object("id", "piranport:" + name + "_blueprint", "components",
                         object("piranport:blueprint_content", content(types))),
                 "title", object("translate", "advancements.piranport.all_" + name + "_types.title"),
                 "description", object("translate", "advancements.piranport.all_" + name + "_types.description"),
-                "background", "minecraft:textures/block/prismarine.png", "frame", "goal", "show_toast", true, "announce_to_chat", true, "hidden", false),
+                "frame", "challenge", "show_toast", true, "announce_to_chat", true, "hidden", false),
                 "criteria", criteria, "requirements", requirements);
     }
 

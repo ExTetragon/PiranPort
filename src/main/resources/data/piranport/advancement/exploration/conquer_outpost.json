@@ -1,0 +1,30 @@
+{
+  "parent": "piranport:exploration/discover_supply_station",
+  "display": {
+    "icon": {
+      "id": "piranport:abyssal_resonance_core"
+    },
+    "title": {
+      "translate": "advancements.piranport.conquer_outpost.title"
+    },
+    "description": {
+      "translate": "advancements.piranport.conquer_outpost.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "obtained": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "piranport:abyssal_resonance_core"
+          }
+        ]
+      }
+    }
+  }
+}

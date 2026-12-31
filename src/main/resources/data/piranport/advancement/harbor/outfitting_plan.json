@@ -1,0 +1,30 @@
+{
+  "parent": "piranport:story/build_admiralty",
+  "display": {
+    "icon": {
+      "id": "piranport:outfitting_blueprint"
+    },
+    "title": {
+      "translate": "advancements.piranport.outfitting_plan.title"
+    },
+    "description": {
+      "translate": "advancements.piranport.outfitting_plan.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "obtained": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "piranport:outfitting_blueprint"
+          }
+        ]
+      }
+    }
+  }
+}

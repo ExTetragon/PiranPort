@@ -1,5 +1,5 @@
 {
-  "parent": "piranport:exploration/first_sea_campaign",
+  "parent": "piranport:exploration/destroy_sub_island",
   "display": {
     "icon": {
       "id": "piranport:merit_medal"

@@ -1,0 +1,30 @@
+{
+  "parent": "piranport:exploration/conquer_outpost",
+  "display": {
+    "icon": {
+      "id": "piranport:chaotic_will_shard"
+    },
+    "title": {
+      "translate": "advancements.piranport.conquer_base.title"
+    },
+    "description": {
+      "translate": "advancements.piranport.conquer_base.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "obtained": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "piranport:chaotic_will_shard"
+          }
+        ]
+      }
+    }
+  }
+}

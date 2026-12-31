@@ -2,6 +2,7 @@ package com.lex0v0.piranport.rigging;
 
 import com.lex0v0.piranport.Config;
 import com.lex0v0.piranport.client.ClientRiggingCache;
+import com.lex0v0.piranport.content.advancement.ModAdvancements;
 import com.lex0v0.piranport.domain.combat.UnderwaterStealthPolicy;
 import com.lex0v0.piranport.domain.equipment.EquipmentSurvivalMath;
 import com.lex0v0.piranport.domain.ship.ShipSize;
@@ -190,6 +191,7 @@ public final class RiggingTransformRules {
         PlayerRiggingNetworking.syncAppearanceToTracking(player);
         player.level().playSound(null, player.blockPosition(), com.lex0v0.piranport.registry.ModSounds.RIGGING_EQUIP.get(),
                 SoundSource.PLAYERS, 0.8F, 1.05F);
+        ModAdvancements.grant(player, ModAdvancements.FIRST_TRANSFORM);
         ModLog.debug(ModLog.Event.RIGGING_TRANSFORM, "player", player.getUUID(), "action", "enter",
                 "ship", data.activeCoreShipId(), "fuel", fuel, "creative", creative);
         return true;

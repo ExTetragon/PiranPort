@@ -1,6 +1,7 @@
 package com.lex0v0.piranport.content.entity.combat;
 
 import com.lex0v0.piranport.Config;
+import com.lex0v0.piranport.content.advancement.ModAdvancements;
 import com.lex0v0.piranport.content.entity.abyssal.AerialTargetDummyEntity;
 import com.lex0v0.piranport.domain.abyssal.AbyssalFriendlyFireSpec;
 import com.lex0v0.piranport.domain.combat.MissileBallisticsMath;
@@ -349,7 +350,10 @@ public final class NavalMissileEntity extends AbstractNavalProjectile {
 
     private void detonateAntiShipOnTarget(ServerLevel sl, Entity target, Vec3 impactPos) {
         Entity owner = resolveOwner(sl);
-        NavalCombatDamage.hurtWithMissileDirect(sl, this, owner, target, baseDamage, armorIgnore, isHostile());
+        boolean hit = NavalCombatDamage.hurtWithMissileDirect(sl, this, owner, target, baseDamage, armorIgnore, isHostile());
+        if (hit && !isHostile() && owner instanceof ServerPlayer sp && NavalCombatDamage.isNavalCombatTarget(target)) {
+            ModAdvancements.grant(sp, ModAdvancements.MISSILE_STRIKE);
+        }
         spawnImpactEffects(sl, impactPos, true);
         NavalCombatDamage.triggerBlockExplosion(this, owner, new EntityHitResult(target, impactPos),
                 Weapon.ANTI_SHIP_MISSILE, baseDamage);
@@ -447,6 +451,7 @@ public final class NavalMissileEntity extends AbstractNavalProjectile {
             if (!isHostile() && resolveOwner(sl) instanceof ServerPlayer sp) {
                 PlayerRiggingNetworking.sendHitFeedback(sp, RiggingHitFeedbackPayload.HIT_NORMAL, 0.0F);
                 CoreTacticRuntime.onAaBarrageInterceptOrShootdown(sp);
+                ModAdvancements.grant(sp, ModAdvancements.AIR_DEFENSE_ACE);
             }
         }
     }

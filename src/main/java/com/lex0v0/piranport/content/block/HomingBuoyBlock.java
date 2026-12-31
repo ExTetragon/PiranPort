@@ -1,6 +1,6 @@
 package com.lex0v0.piranport.content.block;
 
-import com.lex0v0.piranport.PiranPort;
+import com.lex0v0.piranport.content.advancement.ModAdvancements;
 import com.lex0v0.piranport.content.worldgen.dimension.AbyssalDimensions;
 import com.lex0v0.piranport.domain.world.AbyssalDimensionConstants;
 import com.lex0v0.piranport.registry.ModItems;
@@ -49,8 +49,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 public final class HomingBuoyBlock extends Block {
     public static final MapCodec<HomingBuoyBlock> CODEC = simpleCodec(HomingBuoyBlock::new);
     public static final IntegerProperty CHARGES = IntegerProperty.create("charges", 0, AbyssalDimensionConstants.HOMING_BUOY_MAX_CHARGES);
-    public static final ResourceLocation BIND_ADVANCEMENT_ID =
-            ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "exploration/bind_homing_buoy");
+    public static final ResourceLocation BIND_ADVANCEMENT_ID = ModAdvancements.BIND_HOMING_BUOY;
 
     // 八角甲板与归航落点共用高度，四向引导灯不凸出落脚面。
     private static final double DECK_HEIGHT = 14.0;
@@ -176,10 +175,7 @@ public final class HomingBuoyBlock extends Block {
             sp.displayClientMessage(Component.translatable(
                     "message.piranport.homing_buoy.bound",
                     charges, AbyssalDimensionConstants.HOMING_BUOY_MAX_CHARGES), true);
-            var advHolder = sp.server.getAdvancements().get(BIND_ADVANCEMENT_ID);
-            if (advHolder != null) {
-                sp.getAdvancements().award(advHolder, "bind_buoy");
-            }
+            ModAdvancements.grant(sp, BIND_ADVANCEMENT_ID);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }

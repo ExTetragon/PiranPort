@@ -1,0 +1,23 @@
+{
+  "parent": "piranport:combat/air_sortie",
+  "display": {
+    "icon": {
+      "id": "piranport:secondary_gun"
+    },
+    "title": {
+      "translate": "advancements.piranport.air_defense_ace.title"
+    },
+    "description": {
+      "translate": "advancements.piranport.air_defense_ace.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "completed": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

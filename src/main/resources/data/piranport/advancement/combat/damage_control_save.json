@@ -1,0 +1,23 @@
+{
+  "parent": "piranport:combat/first_transform",
+  "display": {
+    "icon": {
+      "id": "piranport:damage_control"
+    },
+    "title": {
+      "translate": "advancements.piranport.damage_control_save.title"
+    },
+    "description": {
+      "translate": "advancements.piranport.damage_control_save.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "completed": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

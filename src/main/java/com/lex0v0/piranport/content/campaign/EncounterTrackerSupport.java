@@ -4,11 +4,9 @@ import java.util.Collection;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -16,7 +14,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import org.jetbrains.annotations.Nullable;
 
-// 海域战役与决战主岛追踪器共享的零强载查询、范围广播、实体清理与进度授予工具。
+// 海域战役与决战主岛追踪器共享的零强载查询、范围广播与实体清理工具。
 public final class EncounterTrackerSupport {
     private EncounterTrackerSupport() {}
 
@@ -75,26 +73,6 @@ public final class EncounterTrackerSupport {
             Entity ent = level.getEntity(id);
             if (ent != null && ent.isAlive()) {
                 ent.discard();
-            }
-        }
-    }
-
-    public static void awardAdvancement(ServerPlayer player, ResourceLocation advId, String criterion) {
-        if (player.getServer() == null) return;
-        AdvancementHolder holder = player.getServer().getAdvancements().get(advId);
-        if (holder != null) {
-            player.getAdvancements().award(holder, criterion);
-        }
-    }
-
-    public static void grantAdvancement(ServerPlayer player, ResourceLocation advId) {
-        if (player.getServer() == null) return;
-        AdvancementHolder holder = player.getServer().getAdvancements().get(advId);
-        if (holder == null) return;
-        var progress = player.getAdvancements().getOrStartProgress(holder);
-        if (!progress.isDone()) {
-            for (String criterion : progress.getRemainingCriteria()) {
-                player.getAdvancements().award(holder, criterion);
             }
         }
     }

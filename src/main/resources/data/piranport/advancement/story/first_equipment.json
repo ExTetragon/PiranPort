@@ -1,5 +1,5 @@
 {
-  "parent": "piranport:story/first_rigging_core",
+  "parent": "piranport:combat/first_transform",
   "display": {
     "icon": {
       "id": "piranport:main_gun"

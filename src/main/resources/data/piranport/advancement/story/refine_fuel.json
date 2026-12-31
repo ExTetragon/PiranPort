@@ -16,16 +16,6 @@
     "hidden": false
   },
   "criteria": {
-    "crude": {
-      "trigger": "minecraft:inventory_changed",
-      "conditions": {
-        "items": [
-          {
-            "items": "piranport:crude_oil_bucket"
-          }
-        ]
-      }
-    },
     "fuel": {
       "trigger": "minecraft:inventory_changed",
       "conditions": {
@@ -36,11 +26,5 @@
         ]
       }
     }
-  },
-  "requirements": [
-    [
-      "crude",
-      "fuel"
-    ]
-  ]
+  }
 }

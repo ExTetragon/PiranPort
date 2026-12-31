@@ -1,6 +1,7 @@
 package com.lex0v0.piranport.rigging;
 
 import com.lex0v0.piranport.Config;
+import com.lex0v0.piranport.content.advancement.ModAdvancements;
 import com.lex0v0.piranport.domain.combat.UnderwaterStealthPolicy;
 import com.lex0v0.piranport.domain.equipment.EquipmentCategory;
 import com.lex0v0.piranport.domain.equipment.EquipmentSurvivalMath;
@@ -191,6 +192,7 @@ public final class PlayerRiggingSurvivalController {
 
         event.setCanceled(true);
         NavalCombatDamage.markDamageControlTriggered(player, event.getSource());
+        ModAdvancements.grant(player, ModAdvancements.DAMAGE_CONTROL_SAVE);
         PlayerRiggingData data = player.getData(ModAttachments.PLAYER_RIGGING);
         float maxHp = Math.max(1.0F, player.getMaxHealth());
         float instantHp = Math.max(1.0F, maxHp * EquipmentSurvivalMath.DAMAGE_CONTROL_INSTANT_RATIO);

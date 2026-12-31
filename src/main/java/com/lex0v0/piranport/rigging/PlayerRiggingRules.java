@@ -1,6 +1,7 @@
 package com.lex0v0.piranport.rigging;
 
 import com.lex0v0.piranport.PiranPort;
+import com.lex0v0.piranport.content.advancement.ModAdvancements;
 import com.lex0v0.piranport.domain.ship.ShipDefinition;
 import com.lex0v0.piranport.content.item.equipment.EquipmentRules;
 import com.lex0v0.piranport.content.item.rigging.RiggingCoreRules;
@@ -804,6 +805,7 @@ public final class PlayerRiggingRules {
         data.setTransformed(transformed);
         accessPolicy.syncTransientAttributes(player, data);
         commit(player, data, true, true);
+        if (transformed) ModAdvancements.grant(player, ModAdvancements.FIRST_TRANSFORM);
         ModLog.debug(ModLog.Event.PLAYER_RIGGING_STATE, "player", player.getUUID(), "transformed", transformed);
         return true;
     }

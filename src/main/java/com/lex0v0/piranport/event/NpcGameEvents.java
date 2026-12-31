@@ -2,6 +2,7 @@ package com.lex0v0.piranport.event;
 
 import com.lex0v0.piranport.Config;
 import com.lex0v0.piranport.PiranPort;
+import com.lex0v0.piranport.content.advancement.ModAdvancements;
 import com.lex0v0.piranport.content.entity.abyssal.AerialTargetDummyEntity;
 import com.lex0v0.piranport.content.entity.abyssal.NavalTargetDummyEntity;
 import com.lex0v0.piranport.content.worldgen.structure.AbyssalSpawnGuard;
@@ -194,6 +195,7 @@ public final class NpcGameEvents {
 
     public static void recordHostileAircraftKill(ServerPlayer player) {
         if (player == null || !(player.level() instanceof ServerLevel sl)) return;
+        ModAdvancements.grant(player, ModAdvancements.AIR_DEFENSE_ACE);
         PlayerNpcLedgerData ledger = player.getData(ModAttachments.PLAYER_NPC_LEDGER);
         ledger.ensureCyclesRefreshed(
                 sl.getSeed(), player.getUUID(), sl.getDayTime(),

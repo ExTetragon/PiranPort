@@ -1,4 +1,5 @@
 {
+  "parent": "piranport:industry/capital_ship_built",
   "criteria": {
     "aircraft_carrier": {
       "conditions": {
@@ -115,11 +116,10 @@
   },
   "display": {
     "announce_to_chat": true,
-    "background": "minecraft:textures/block/prismarine.png",
     "description": {
       "translate": "advancements.piranport.all_ship_types.description"
     },
-    "frame": "goal",
+    "frame": "challenge",
     "hidden": false,
     "icon": {
       "components": {

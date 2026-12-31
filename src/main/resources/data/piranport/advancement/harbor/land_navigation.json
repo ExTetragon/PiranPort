@@ -1,0 +1,23 @@
+{
+  "parent": "piranport:harbor/academy_graduate",
+  "display": {
+    "icon": {
+      "id": "piranport:propulsion_system"
+    },
+    "title": {
+      "translate": "advancements.piranport.land_navigation.title"
+    },
+    "description": {
+      "translate": "advancements.piranport.land_navigation.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "completed": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

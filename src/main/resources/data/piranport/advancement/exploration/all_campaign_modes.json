@@ -1,0 +1,40 @@
+{
+  "parent": "piranport:exploration/ominous_sea_campaign",
+  "display": {
+    "icon": {
+      "id": "piranport:campaign_command_buoy"
+    },
+    "title": {
+      "translate": "advancements.piranport.all_campaign_modes.title"
+    },
+    "description": {
+      "translate": "advancements.piranport.all_campaign_modes.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "annihilation": {
+      "trigger": "minecraft:impossible"
+    },
+    "convoy_intercept": {
+      "trigger": "minecraft:impossible"
+    },
+    "flagship_decapitation": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "annihilation"
+    ],
+    [
+      "convoy_intercept"
+    ],
+    [
+      "flagship_decapitation"
+    ]
+  ]
+}

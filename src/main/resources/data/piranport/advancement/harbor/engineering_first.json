@@ -1,0 +1,23 @@
+{
+  "parent": "piranport:harbor/outfitting_plan",
+  "display": {
+    "icon": {
+      "id": "piranport:engineering_bureau"
+    },
+    "title": {
+      "translate": "advancements.piranport.engineering_first.title"
+    },
+    "description": {
+      "translate": "advancements.piranport.engineering_first.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "completed": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

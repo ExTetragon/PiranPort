@@ -75,6 +75,16 @@
           }
         ]
       }
+    },
+    "manual": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "piranport:harbor_manual"
+          }
+        ]
+      }
     }
   },
   "requirements": [
@@ -84,7 +94,8 @@
       "crude",
       "starter",
       "core",
-      "iron"
+      "iron",
+      "manual"
     ]
   ]
 }

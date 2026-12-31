@@ -53,6 +53,12 @@ public abstract class ManufacturingMenu<M extends ManufacturingBlockEntity<?, B>
             addSlot(new SlotItemHandler(machine.menuInventory(), slot, offsetX + (slot == ManufacturingBlockEntity.BLUEPRINT_SLOT ? 213 : 323), 123) {
                 @Override public boolean isActive() { return isBuildTabActive(); }
                 @Override public boolean mayPickup(Player player) { return isBuildTabActive() && (index == ManufacturingBlockEntity.BLUEPRINT_SLOT && machine.job() != null || super.mayPickup(player)); }
+                @Override public void onTake(Player player, ItemStack stack) {
+                    super.onTake(player, stack);
+                    if (index == ManufacturingBlockEntity.OUTPUT_SLOT && player instanceof ServerPlayer sp) {
+                        machine.onOutputTaken(sp, stack);
+                    }
+                }
             });
         }
         for (int row = 0; row < 3; row++) for (int col = 0; col < 4; col++)

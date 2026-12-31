@@ -21,6 +21,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.MenuProvider;
@@ -84,6 +85,9 @@ public abstract class ManufacturingBlockEntity<R extends Recipe<SingleRecipeInpu
     protected abstract B newBrowseState();
     protected abstract B loadBrowseState(CompoundTag tag);
     protected abstract DataComponentType<CustomData> storageComponent();
+
+    // 玩家从产物槽实际取走成品后调用，自动化抽取不计入玩家进度。
+    public void onOutputTaken(ServerPlayer player, ItemStack output) {}
     // 船坞产物槽只放一枚核心，工厂产物可按配方产量堆叠。
     protected int slotLimit(int slot) { return 64; }
 

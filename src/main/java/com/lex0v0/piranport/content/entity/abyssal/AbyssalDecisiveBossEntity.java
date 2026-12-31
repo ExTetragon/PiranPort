@@ -1,5 +1,6 @@
 package com.lex0v0.piranport.content.entity.abyssal;
 
+import com.lex0v0.piranport.content.advancement.ModAdvancements;
 import com.lex0v0.piranport.content.entity.abyssal.AbyssalFireControl.Slot;
 import com.lex0v0.piranport.content.decisive.DecisiveBattleTracker;
 import com.lex0v0.piranport.content.entity.combat.ApSalvo;
@@ -251,6 +252,7 @@ public final class AbyssalDecisiveBossEntity extends AbstractAbyssalShipEntity i
         if (var == DecisiveBossVariant.PACHINA && currentPhase == DecisiveBossPhase.PHASE_3 && isP3PulseActive()) {
             p3MechanicDamageAccum += scaled;
             if (p3MechanicDamageAccum >= PACHINA_P3_INTERRUPT_DAMAGE) {
+                awardCounterBreak(source);
                 p3MechanicDamageAccum = 0.0F;
                 p3CycleTick = DecisiveBossPhase.P3_PULSE_TICKS;
                 fireControl.cancel(Slot.BARRAGE);
@@ -267,6 +269,7 @@ public final class AbyssalDecisiveBossEntity extends AbstractAbyssalShipEntity i
             p3MechanicDamageAccum += heOrAerial ? scaled : scaled * SHINANO_DECK_OTHER_SCALE;
             if (p3MechanicDamageAccum >= SHINANO_DECK_DETONATION_WEIGHTED_THRESHOLD) {
                 p3MechanicDamageAccum = 0.0F;
+                awardCounterBreak(source);
                 shinanoDetonatedWavesCut = 2;
                 p3CycleTick = SHINANO_P3_CHARGE_TICKS + 1;
                 entityData.set(DATA_P3_PULSE_ACTIVE, false);
@@ -288,6 +291,7 @@ public final class AbyssalDecisiveBossEntity extends AbstractAbyssalShipEntity i
             erikaDiveDepthChargeAccum += scaled;
             if (erikaDiveDepthChargeAccum >= ERIKA_FORCED_SURFACE_THRESHOLD) {
                 erikaDiveDepthChargeAccum = 0.0F;
+                awardCounterBreak(source);
                 erikaForcedSurfaceTicks = ERIKA_FORCED_SURFACE_TICKS;
                 erikaEvadeDeepTicks = 0;
                 erikaSubmergedMode = false;
@@ -295,6 +299,12 @@ public final class AbyssalDecisiveBossEntity extends AbstractAbyssalShipEntity i
                 sl.sendParticles(ParticleTypes.BUBBLE_POP, getX(), getY() + 1.0, getZ(), 24, 0.9, 0.5, 0.9, 0.08);
                 sl.playSound(null, getX(), getY(), getZ(), ModSounds.SUBMARINE_SURFACE.get(), SoundSource.HOSTILE, 1.25F, 1.05F);
             }
+        }
+    }
+
+    private void awardCounterBreak(DamageSource source) {
+        if (isDecisiveEnemy() && source.getEntity() instanceof ServerPlayer player) {
+            ModAdvancements.grant(player, ModAdvancements.DECISIVE_COUNTER_BREAK);
         }
     }
 

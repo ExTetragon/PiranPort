@@ -1,0 +1,23 @@
+{
+  "parent": "piranport:combat/air_defense_ace",
+  "display": {
+    "icon": {
+      "id": "piranport:missile_launcher"
+    },
+    "title": {
+      "translate": "advancements.piranport.missile_strike.title"
+    },
+    "description": {
+      "translate": "advancements.piranport.missile_strike.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "completed": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

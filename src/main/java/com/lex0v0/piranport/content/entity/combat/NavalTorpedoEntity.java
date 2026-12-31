@@ -89,6 +89,7 @@ public final class NavalTorpedoEntity extends AbstractNavalProjectile {
     public boolean isGuidedVisual() { return entityData.get(DATA_GUIDED); }
     public boolean isInWaterCruiseVisual() { return entityData.get(DATA_IN_WATER_CRUISE); }
     public boolean isAirDropVisual() { return entityData.get(DATA_AIR_DROP); }
+    boolean wasAirDropped() { return terrainWeapon == Weapon.AIR_TORPEDO; }
 
     // 舰射雷也会短暂腾空，只有从机腹释放到首次入水这一段用空投外形。
     void markAirDrop(float scheduledDrops) {

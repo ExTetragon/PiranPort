@@ -1,0 +1,23 @@
+{
+  "parent": "piranport:harbor/outfitting_plan",
+  "display": {
+    "icon": {
+      "id": "piranport:harbor_academy"
+    },
+    "title": {
+      "translate": "advancements.piranport.academy_graduate.title"
+    },
+    "description": {
+      "translate": "advancements.piranport.academy_graduate.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "completed": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

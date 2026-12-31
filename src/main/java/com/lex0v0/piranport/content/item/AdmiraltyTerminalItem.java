@@ -1,5 +1,6 @@
 package com.lex0v0.piranport.content.item;
 
+import com.lex0v0.piranport.content.advancement.ModAdvancements;
 import com.lex0v0.piranport.content.block.AdmiraltyBlock;
 import com.lex0v0.piranport.content.campaign.CampaignSiteTracker;
 import com.lex0v0.piranport.content.harbor.HarborFacilityOpener;
@@ -144,6 +145,7 @@ public final class AdmiraltyTerminalItem extends Item {
             player.displayClientMessage(Component.translatable(
                     "message.piranport.admiralty_terminal.bound", pos.getX(), pos.getY(), pos.getZ()), true);
             if (player instanceof ServerPlayer sp) {
+                ModAdvancements.grant(sp, ModAdvancements.ADMIRALTY_TERMINAL);
                 com.lex0v0.piranport.network.ExpeditionNetworking.sendOverlayTo(
                         sp, com.lex0v0.piranport.content.harbor.HarborLogisticsEngine.buildOverlayPayload(sl, rec));
             }

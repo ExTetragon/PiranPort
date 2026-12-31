@@ -1,0 +1,23 @@
+{
+  "parent": "piranport:story/all_harbor_buildings",
+  "display": {
+    "icon": {
+      "id": "piranport:admiralty_terminal"
+    },
+    "title": {
+      "translate": "advancements.piranport.admiralty_terminal.title"
+    },
+    "description": {
+      "translate": "advancements.piranport.admiralty_terminal.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "completed": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

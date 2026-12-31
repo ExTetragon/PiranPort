@@ -1,0 +1,23 @@
+{
+  "parent": "piranport:story/military_industry",
+  "display": {
+    "icon": {
+      "id": "piranport:ship_blueprint"
+    },
+    "title": {
+      "translate": "advancements.piranport.first_ship_built.title"
+    },
+    "description": {
+      "translate": "advancements.piranport.first_ship_built.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "completed": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

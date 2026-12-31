@@ -1,0 +1,33 @@
+{
+  "parent": "piranport:exploration/sea_chart",
+  "display": {
+    "icon": {
+      "id": "piranport:abyssal_stone_bricks"
+    },
+    "title": {
+      "translate": "advancements.piranport.discover_supply_station.title"
+    },
+    "description": {
+      "translate": "advancements.piranport.discover_supply_station.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "station": {
+      "trigger": "minecraft:location",
+      "conditions": {
+        "player": [
+          {
+            "condition": "minecraft:location_check",
+            "predicate": {
+              "structures": "piranport:abyssal_supply_station"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

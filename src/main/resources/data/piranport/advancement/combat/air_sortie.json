@@ -1,0 +1,23 @@
+{
+  "parent": "piranport:story/first_equipment",
+  "display": {
+    "icon": {
+      "id": "piranport:bomber"
+    },
+    "title": {
+      "translate": "advancements.piranport.air_sortie.title"
+    },
+    "description": {
+      "translate": "advancements.piranport.air_sortie.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "completed": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

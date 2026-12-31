@@ -1,8 +1,10 @@
 package com.lex0v0.piranport.data;
 
 import com.lex0v0.piranport.PiranPort;
+import com.lex0v0.piranport.content.advancement.AdvancementLayout;
 import com.lex0v0.piranport.network.DataCatalogNetworking;
 import com.lex0v0.piranport.rigging.npc.EngineeringAttributeApplier;
+import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -29,6 +31,8 @@ public final class PiranPortDataEvents {
         event.addListener(new SeaCampaignDataLoader());
         event.addListener(new ExpeditionDataLoader());
         event.addListener(new PortRefineryDataLoader());
+        var advancements = event.getServerResources().getAdvancements();
+        event.addListener((ResourceManagerReloadListener) manager -> AdvancementLayout.arrange(advancements.tree()));
     }
 
     @SubscribeEvent(priority = EventPriority.HIGH)

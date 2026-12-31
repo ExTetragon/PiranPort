@@ -1,6 +1,7 @@
 package com.lex0v0.piranport.content.decisive;
 
 import com.lex0v0.piranport.PiranPort;
+import com.lex0v0.piranport.content.advancement.ModAdvancements;
 import com.lex0v0.piranport.content.blockentity.DecisiveCommandBeaconBlockEntity;
 import com.lex0v0.piranport.content.campaign.CampaignRewardSavedData;
 import com.lex0v0.piranport.content.campaign.RewardChestSupport;
@@ -32,6 +33,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -78,10 +80,6 @@ import org.jetbrains.annotations.Nullable;
 public final class DecisiveBattleTracker {
     private static final int BOSS_MISSING_ABORT_TICKS = 100;
     private static final long ACTIVITY_PERSIST_INTERVAL_TICKS = 200L;
-    private static final ResourceLocation ADV_FIRST_DECISIVE =
-            ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "exploration/first_decisive_victory");
-    private static final ResourceLocation ADV_UNWEAKENED_CLEAR =
-            ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "exploration/decisive_unweakened_clear");
     private static final ResourceLocation SPEC_TURRET_DUAL_II =
             ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "turret_dual_ii");
     private static final ResourceLocation[] TIER4_ESCORT_SPECS = {
@@ -376,7 +374,7 @@ public final class DecisiveBattleTracker {
         spawnEscortWave(sl, run, count);
         run.lastActivityGameTime = sl.getGameTime();
         persistRun(sl, run);
-        String variantSlug = run.variant.name().toLowerCase(java.util.Locale.ROOT);
+        String variantSlug = run.variant.name().toLowerCase(Locale.ROOT);
         String key = "message.piranport.decisive." + variantSlug
                 + (phase == DecisiveBossPhase.PHASE_2 ? ".phase2" : ".phase3");
         broadcastNearby(sl, beaconPos, DecisiveBossPhase.TERMINAL_JAM_RADIUS,
@@ -421,6 +419,7 @@ public final class DecisiveBattleTracker {
         if (!newlyWeakened) {
             return;
         }
+        if (killer != null) ModAdvancements.grant(killer, ModAdvancements.DESTROY_SUB_ISLAND);
 
         Map<BlockPos, ActiveDecisiveRun> dimRuns = ACTIVE_RUNS.get(sl.dimension());
         Set<UUID> activeMainParticipants = new HashSet<>();
@@ -710,9 +709,10 @@ public final class DecisiveBattleTracker {
         for (UUID pid : run.participantUuids) {
             ServerPlayer sp = sl.getServer().getPlayerList().getPlayer(pid);
             if (sp != null) {
-                grantAdvancement(sp, ADV_FIRST_DECISIVE);
+                ModAdvancements.grant(sp, ModAdvancements.FIRST_DECISIVE_VICTORY);
+                ModAdvancements.award(sp, ModAdvancements.DEFEAT_ALL_DAMES, run.variant.name().toLowerCase(Locale.ROOT));
                 if (run.unweakenedEligible) {
-                    grantAdvancement(sp, ADV_UNWEAKENED_CLEAR);
+                    ModAdvancements.grant(sp, ModAdvancements.DECISIVE_UNWEAKENED_CLEAR);
                 }
                 if (grantedFirstCoilgun) {
                     sp.sendSystemMessage(Component.translatable("message.piranport.decisive.first_coilgun_claimed")

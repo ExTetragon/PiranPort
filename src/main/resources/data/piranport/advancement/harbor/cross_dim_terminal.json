@@ -1,0 +1,33 @@
+{
+  "parent": "piranport:harbor/admiralty_terminal",
+  "display": {
+    "icon": {
+      "id": "piranport:dimensional_relay_core"
+    },
+    "title": {
+      "translate": "advancements.piranport.cross_dim_terminal.title"
+    },
+    "description": {
+      "translate": "advancements.piranport.cross_dim_terminal.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "upgraded": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "piranport:admiralty_terminal",
+            "components": {
+              "piranport:terminal_cross_dimensional": true
+            }
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "parent": "piranport:exploration/first_decisive_victory",
+  "display": {
+    "icon": {
+      "id": "piranport:decisive_command_beacon"
+    },
+    "title": {
+      "translate": "advancements.piranport.defeat_all_dames.title"
+    },
+    "description": {
+      "translate": "advancements.piranport.defeat_all_dames.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "pachina": {
+      "trigger": "minecraft:impossible"
+    },
+    "shinano": {
+      "trigger": "minecraft:impossible"
+    },
+    "erika": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "pachina"
+    ],
+    [
+      "shinano"
+    ],
+    [
+      "erika"
+    ]
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "parent": "piranport:exploration/abyssal_biomes",
+  "display": {
+    "icon": {
+      "id": "piranport:dimensional_relay_core"
+    },
+    "title": {
+      "translate": "advancements.piranport.abyssal_sea_campaign.title"
+    },
+    "description": {
+      "translate": "advancements.piranport.abyssal_sea_campaign.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "completed": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

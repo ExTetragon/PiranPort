@@ -1,0 +1,82 @@
+{
+  "parent": "piranport:harbor/land_navigation",
+  "display": {
+    "icon": {
+      "id": "piranport:harbor_academy"
+    },
+    "title": {
+      "translate": "advancements.piranport.academy_master.title"
+    },
+    "description": {
+      "translate": "advancements.piranport.academy_master.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "aa_barrage": {
+      "trigger": "minecraft:impossible"
+    },
+    "air_supremacy": {
+      "trigger": "minecraft:impossible"
+    },
+    "ammo_readiness": {
+      "trigger": "minecraft:impossible"
+    },
+    "assault_formation": {
+      "trigger": "minecraft:impossible"
+    },
+    "crossing_the_t": {
+      "trigger": "minecraft:impossible"
+    },
+    "high_angle_evasion": {
+      "trigger": "minecraft:impossible"
+    },
+    "land_navigation": {
+      "trigger": "minecraft:impossible"
+    },
+    "light_equipment": {
+      "trigger": "minecraft:impossible"
+    },
+    "torpedo_ambush": {
+      "trigger": "minecraft:impossible"
+    },
+    "unsinkable_legend": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "aa_barrage"
+    ],
+    [
+      "air_supremacy"
+    ],
+    [
+      "ammo_readiness"
+    ],
+    [
+      "assault_formation"
+    ],
+    [
+      "crossing_the_t"
+    ],
+    [
+      "high_angle_evasion"
+    ],
+    [
+      "land_navigation"
+    ],
+    [
+      "light_equipment"
+    ],
+    [
+      "torpedo_ambush"
+    ],
+    [
+      "unsinkable_legend"
+    ]
+  ]
+}

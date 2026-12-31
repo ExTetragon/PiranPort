@@ -1,6 +1,7 @@
 package com.lex0v0.piranport.content.entity.combat;
 
 import com.lex0v0.piranport.Config;
+import com.lex0v0.piranport.content.advancement.ModAdvancements;
 import com.lex0v0.piranport.domain.abyssal.AbyssalFriendlyFireSpec;
 import com.lex0v0.piranport.domain.combat.NavalSalvoAndArmorMath;
 import com.lex0v0.piranport.domain.combat.NavalTerrainMath;
@@ -488,6 +489,9 @@ public final class NavalShellEntity extends AbstractNavalProjectile {
                         && NavalCombatDamage.hasClearBlastLine(level(), this, impact, missile)
                         && missile.terminateOnce(NavalMissileEntity.TerminationCause.INTERCEPTED)
                         && level() instanceof ServerLevel sl) {
+                    if (!isHostile() && observer instanceof ServerPlayer sp) {
+                        ModAdvancements.grant(sp, ModAdvancements.AIR_DEFENSE_ACE);
+                    }
                     Vec3 mp = missile.position();
                     sl.sendParticles(ParticleTypes.FLASH, mp.x, mp.y, mp.z, 1, 0.0, 0.0, 0.0, 0.0);
                     sl.sendParticles(ParticleTypes.EXPLOSION, mp.x, mp.y, mp.z, 2, 0.2, 0.2, 0.2, 0.02);

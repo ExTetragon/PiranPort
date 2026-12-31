@@ -1,0 +1,23 @@
+{
+  "parent": "piranport:industry/first_ship_built",
+  "display": {
+    "icon": {
+      "id": "piranport:rigging_core"
+    },
+    "title": {
+      "translate": "advancements.piranport.capital_ship_built.title"
+    },
+    "description": {
+      "translate": "advancements.piranport.capital_ship_built.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "completed": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

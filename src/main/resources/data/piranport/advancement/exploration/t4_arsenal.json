@@ -1,0 +1,105 @@
+{
+  "parent": "piranport:exploration/legendary_fleet",
+  "display": {
+    "icon": {
+      "id": "piranport:bomber",
+      "components": {
+        "piranport:equipment_identity": "piranport:b25_doolittle"
+      }
+    },
+    "title": {
+      "translate": "advancements.piranport.t4_arsenal.title"
+    },
+    "description": {
+      "translate": "advancements.piranport.t4_arsenal.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "b25_doolittle": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "piranport:bomber",
+            "components": {
+              "piranport:equipment_identity": "piranport:b25_doolittle"
+            }
+          }
+        ]
+      }
+    },
+    "british_triple_16in_mkiii": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "piranport:main_gun",
+            "components": {
+              "piranport:equipment_identity": "piranport:british_triple_16in_mkiii"
+            }
+          }
+        ]
+      }
+    },
+    "experimental_coilgun": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "piranport:main_gun",
+            "components": {
+              "piranport:equipment_identity": "piranport:experimental_coilgun"
+            }
+          }
+        ]
+      }
+    },
+    "tomahawk_box_launcher": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "piranport:missile_launcher",
+            "components": {
+              "piranport:equipment_identity": "piranport:tomahawk_box_launcher"
+            }
+          }
+        ]
+      }
+    },
+    "type93_mod3_oxygen": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "piranport:torpedo_launcher",
+            "components": {
+              "piranport:equipment_identity": "piranport:type93_mod3_oxygen"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "b25_doolittle"
+    ],
+    [
+      "british_triple_16in_mkiii"
+    ],
+    [
+      "experimental_coilgun"
+    ],
+    [
+      "tomahawk_box_launcher"
+    ],
+    [
+      "type93_mod3_oxygen"
+    ]
+  ]
+}

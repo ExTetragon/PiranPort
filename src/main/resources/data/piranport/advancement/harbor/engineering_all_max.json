@@ -1,0 +1,23 @@
+{
+  "parent": "piranport:harbor/engineering_first",
+  "display": {
+    "icon": {
+      "id": "piranport:engineering_bureau"
+    },
+    "title": {
+      "translate": "advancements.piranport.engineering_all_max.title"
+    },
+    "description": {
+      "translate": "advancements.piranport.engineering_all_max.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "completed": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

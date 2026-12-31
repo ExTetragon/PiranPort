@@ -1,0 +1,30 @@
+{
+  "parent": "piranport:story/root",
+  "display": {
+    "icon": {
+      "id": "piranport:sea_chart_locator"
+    },
+    "title": {
+      "translate": "advancements.piranport.sea_chart.title"
+    },
+    "description": {
+      "translate": "advancements.piranport.sea_chart.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "obtained": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "piranport:sea_chart_locator"
+          }
+        ]
+      }
+    }
+  }
+}

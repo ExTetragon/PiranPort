@@ -39,7 +39,9 @@
   },
   "requirements": [
     [
-      "bauxite",
+      "bauxite"
+    ],
+    [
       "saltpeter"
     ]
   ]

@@ -1,6 +1,7 @@
 package com.lex0v0.piranport.content.entity.combat;
 
 import com.lex0v0.piranport.Config;
+import com.lex0v0.piranport.content.advancement.ModAdvancements;
 import com.lex0v0.piranport.content.entity.abyssal.AbstractAbyssalShipEntity;
 import com.lex0v0.piranport.content.entity.abyssal.AbstractNavalSurfaceEntity;
 import com.lex0v0.piranport.content.entity.abyssal.AerialTargetDummyEntity;
@@ -760,7 +761,10 @@ public final class NavalCombatDamage {
                 NavalDamageChannel.TORPEDO,
                 ctx -> {
                     if (ctx.hit && ctx.target.isAlive() && ctx.actualPostDamage > 0.0F && !ctx.damageControlTriggered) {
-                        applyFloodingOnTorpedoHit(ctx.target, floodingDurationMultiplier);
+                        boolean flooded = applyFloodingOnTorpedoHit(ctx.target, floodingDurationMultiplier);
+                        if (flooded && !hostile && shooter instanceof ServerPlayer sp && isNavalCombatTarget(ctx.target)) {
+                            ModAdvancements.grant(sp, ModAdvancements.TORPEDO_FLOOD);
+                        }
                     }
                 });
     }
@@ -786,6 +790,7 @@ public final class NavalCombatDamage {
         boolean hit = ctx != null ? ctx.hit : target.hurt(source, finalDmg);
         if (ctx != null && onApComplete != null) onApComplete.accept(ctx);
         if (hit) {
+            recordAirStrike(direct, shooter, target, hostile);
             boolean killed = target instanceof LivingEntity living && living.isDeadOrDying();
             sendPlayerHitFeedback(hostile, shooter, killed, hitFeedbackKind, finalDmg);
         }
@@ -796,8 +801,8 @@ public final class NavalCombatDamage {
         applyFloodingOnTorpedoHit(target, 1.0);
     }
 
-    public static void applyFloodingOnTorpedoHit(LivingEntity target, double durationMultiplier) {
-        if (target == null || !target.isAlive() || target.level().isClientSide) return;
+    public static boolean applyFloodingOnTorpedoHit(LivingEntity target, double durationMultiplier) {
+        if (target == null || !target.isAlive() || target.level().isClientSide) return false;
         double mult = Double.isFinite(durationMultiplier) && durationMultiplier > 0.0 ? durationMultiplier : 1.0;
         if (target instanceof ServerPlayer sp && PlayerRiggingRules.hasData(sp)) {
             PlayerRiggingData data = sp.getData(ModAttachments.PLAYER_RIGGING);
@@ -813,10 +818,11 @@ public final class NavalCombatDamage {
         }
         int durationTicks = Math.max(40, (int) Math.round(Config.FLOODING_DURATION_SECONDS.get() * 20 * mult));
         boolean wasFlooded = target.hasEffect(ModMobEffects.FLOODING);
-        target.addEffect(new MobEffectInstance(ModMobEffects.FLOODING, durationTicks, 0, false, true, true));
+        boolean applied = target.addEffect(new MobEffectInstance(ModMobEffects.FLOODING, durationTicks, 0, false, true, true));
         if (target instanceof ServerPlayer serverPlayer && !wasFlooded) {
             PlayerRiggingSurvivalController.recordFloodingApplied(serverPlayer);
         }
+        return applied;
     }
 
     private static float resolveSplashReferenceScale(@Nullable Entity direct) {
@@ -865,11 +871,21 @@ public final class NavalCombatDamage {
                 hitCount++;
                 maxApplied = Math.max(maxApplied, finalDmg);
                 if (target instanceof LivingEntity living && living.isDeadOrDying()) killedAny = true;
+                recordAirStrike(direct, shooter, target, hostile);
                 if (onHit != null) onHit.accept(target, ctx);
             }
         }
         if (hitCount > 0) sendPlayerHitFeedback(hostile, shooter, killedAny, RiggingHitFeedbackPayload.HIT_NORMAL, maxApplied);
         return hitCount;
+    }
+
+    // 机炮直击、炸弹溅射和空投鱼雷都在实际命中后结算。空投雷入水后已不再显示空投外形。
+    private static void recordAirStrike(Entity direct, @Nullable Entity shooter, Entity target, boolean hostile) {
+        if (hostile || !(shooter instanceof ServerPlayer player) || !isNavalCombatTarget(target)) return;
+        if (direct instanceof NavalAircraftEntity || direct instanceof AerialBombEntity
+                || direct instanceof NavalTorpedoEntity torpedo && torpedo.wasAirDropped()) {
+            ModAdvancements.grant(player, ModAdvancements.AIR_SORTIE);
+        }
     }
 
     public static int applyAircraftBombSplash(Level level, Entity direct, @Nullable Entity shooter,

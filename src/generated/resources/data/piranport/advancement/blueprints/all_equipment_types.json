@@ -1,4 +1,5 @@
 {
+  "parent": "piranport:story/full_military_trio",
   "criteria": {
     "armor": {
       "conditions": {
@@ -213,11 +214,10 @@
   },
   "display": {
     "announce_to_chat": true,
-    "background": "minecraft:textures/block/prismarine.png",
     "description": {
       "translate": "advancements.piranport.all_equipment_types.description"
     },
-    "frame": "goal",
+    "frame": "challenge",
     "hidden": false,
     "icon": {
       "components": {

@@ -10,7 +10,7 @@
     "description": {
       "translate": "advancements.piranport.ominous_sea_campaign.description"
     },
-    "frame": "challenge",
+    "frame": "goal",
     "show_toast": true,
     "announce_to_chat": true,
     "hidden": false

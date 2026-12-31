@@ -1,8 +1,8 @@
 {
-  "parent": "piranport:exploration/discover_portal_ruin",
+  "parent": "piranport:exploration/craft_abyssal_compass",
   "display": {
     "icon": {
-      "id": "piranport:abyssal_tuning_key"
+      "id": "piranport:abyssal_portal_frame"
     },
     "title": {
       "translate": "advancements.piranport.enter_abyssal_will.title"

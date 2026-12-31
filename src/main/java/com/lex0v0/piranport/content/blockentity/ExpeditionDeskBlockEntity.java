@@ -1,6 +1,7 @@
 package com.lex0v0.piranport.content.blockentity;
 
 import com.lex0v0.piranport.PiranPort;
+import com.lex0v0.piranport.content.advancement.ModAdvancements;
 import com.lex0v0.piranport.content.harbor.HarborBoundMachine;
 import com.lex0v0.piranport.content.harbor.HarborLogisticsEngine;
 import com.lex0v0.piranport.content.harbor.HarborLogisticsSavedData;
@@ -103,8 +104,6 @@ public final class ExpeditionDeskBlockEntity extends BlockEntity implements Harb
             ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "1_1");
     public static final ResourceLocation ADV_ENTER_ABYSSAL_WILL =
             ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "exploration/enter_abyssal_will");
-    private static final ResourceLocation ADV_FIRST_EXPEDITION =
-            ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "exploration/first_expedition");
 
     public enum TeamState { IDLE, RUNNING, PENDING_CLAIM, PAUSED }
 
@@ -576,13 +575,6 @@ public final class ExpeditionDeskBlockEntity extends BlockEntity implements Harb
         return player.isCreative() || hasAbyssalWillAdvancement(player);
     }
 
-    private static void awardFirstExpedition(ServerPlayer player) {
-        AdvancementHolder adv = player.server.getAdvancements().get(ADV_FIRST_EXPEDITION);
-        if (adv != null) {
-            player.getAdvancements().award(adv, "dispatched");
-        }
-    }
-
     public boolean launchTeam(int teamIdx, @Nullable ResourceLocation requestedRouteId, @Nullable ServerPlayer actor) {
         if (teamIdx < 0 || teamIdx >= TEAM_COUNT || !(level instanceof ServerLevel sl)) return false;
         TeamSlot team = teams[teamIdx];
@@ -688,7 +680,10 @@ public final class ExpeditionDeskBlockEntity extends BlockEntity implements Harb
             if (actor.isCreative() && route.requireAbyssalWill()) {
                 team.autoRepeat = false;
             }
-            awardFirstExpedition(actor);
+            ModAdvancements.grant(actor, ModAdvancements.FIRST_EXPEDITION);
+            if ("4-1".equals(route.code()) || "4-2".equals(route.code())) {
+                ModAdvancements.grant(actor, ModAdvancements.RIFT_EXPEDITION);
+            }
             actor.displayClientMessage(Component.translatable(
                     "message.piranport.expedition.launched",
                     teamIdx + 1, route.code(), Component.translatable(route.titleKey())), true);

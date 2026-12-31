@@ -1,4 +1,5 @@
 {
+  "parent": "piranport:exploration/sea_chart",
   "display": {
     "icon": {
       "id": "piranport:abyssal_portal_frame"
@@ -41,6 +42,5 @@
       "has_portal_frame",
       "has_portal_fragment"
     ]
-  ],
-  "parent": "piranport:story/root"
+  ]
 }
