@@ -4,6 +4,7 @@ import com.lex0v0.piranport.rigging.PlayerRiggingRules;
 import com.lex0v0.piranport.content.blockentity.AmmunitionFactoryBlockEntity;
 import com.lex0v0.piranport.content.blockentity.manufacturing.AmmunitionBrowseState;
 import com.lex0v0.piranport.content.blockentity.manufacturing.AmmunitionMaterials;
+import com.lex0v0.piranport.content.recipe.AmmunitionFactoryRecipe;
 import com.lex0v0.piranport.util.ModLog;
 import com.lex0v0.piranport.network.codec.RecordStreamCodec;
 import com.lex0v0.piranport.network.payload.AmmunitionFactorySyncPayload;
@@ -93,6 +94,12 @@ public final class AmmunitionFactoryMenu extends AbstractContainerMenu implement
     public void normalizeQuantity() {
         var r = factory.recipe(browse.selected.id());
         browse.quantity = r == null ? 0 : AmmunitionMaterials.normalize(browse.quantity, r.count(), factory.maximum(r));
+    }
+
+    void selectFilledRecipe(AmmunitionFactoryRecipe recipe) {
+        browse.selected = recipe.ammunition();
+        browse.quantity = recipe.count();
+        sentRevision = Long.MIN_VALUE;
     }
 
     public void handleAction(int action, CompoundTag data) {

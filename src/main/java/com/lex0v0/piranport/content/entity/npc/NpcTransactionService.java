@@ -839,7 +839,8 @@ public final class NpcTransactionService {
         return true;
     }
 
-    private static ItemStack buildOfferReward(NpcTradeOffer offer) {
+    // 同一兑换模板供结算与客户端配方预览使用。每次返回独立物品栈。
+    public static ItemStack buildOfferReward(NpcTradeOffer offer) {
         return switch (offer.rewardType()) {
             case ITEM -> {
                 if (EquipmentDefinitions.find(offer.rewardTarget()).isPresent()) {

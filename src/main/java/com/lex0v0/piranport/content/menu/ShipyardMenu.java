@@ -9,6 +9,7 @@ import com.lex0v0.piranport.network.payload.ManufacturingSyncPayload;
 import com.lex0v0.piranport.registry.ModMenus;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -46,6 +47,14 @@ public final class ShipyardMenu extends ManufacturingMenu<ShipyardBlockEntity, S
     }
 
     @Override protected ShipyardBrowseState loadBrowse(CompoundTag tag) { return ShipyardBrowseState.load(tag); }
+    @Override protected void revealTarget(ResourceLocation target) {
+        var ship = ShipDefinitions.byId(target);
+        var f = browse.filter;
+        browse.filter = new ShipyardFilter(
+                new ShipyardFilter(f.text(), Set.of(), Set.of()).matches(ship) ? f.text() : "",
+                f.nationalities().contains(ship.nationality()) ? f.nationalities() : Set.of(),
+                f.types().contains(ship.type()) ? f.types() : Set.of());
+    }
     @Override public List<ShipDefinition> visible() { return visibleShips(); }
     @Override public ResourceLocation entryId(ShipDefinition ship) { return ship.id(); }
     @Override public String targetKey() { return "Ship"; }

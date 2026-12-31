@@ -7,6 +7,7 @@
     "BiomeSourceMixin",
     "EntityMixin",
     "LivingEntityMixin",
+    "NeoForgeLootAccessor",
     "MultiNoiseBiomeSourceMixin"
   ],
   "client": [

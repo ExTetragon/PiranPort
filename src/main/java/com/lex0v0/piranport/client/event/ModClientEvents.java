@@ -291,6 +291,10 @@ public final class ModClientEvents {
                     com.lex0v0.piranport.client.harbor.ClientHarborOverlayState::applyLogisticsOverlay);
             com.lex0v0.piranport.network.DataCatalogNetworking.setClientObserver(
                     com.lex0v0.piranport.client.gui.guide.GuideData::catalogReceived);
+            if (net.neoforged.fml.ModList.get().isLoaded("jei")) {
+                com.lex0v0.piranport.network.LootPreviewNetworking.setClientObserver(
+                        com.lex0v0.piranport.client.ClientLootPreview::receive);
+            }
             com.lex0v0.piranport.content.item.HarborManualItem.setClientHandlers(
                     com.lex0v0.piranport.client.gui.screen.HarborGuideScreen::openManual,
                     com.lex0v0.piranport.client.gui.screen.HarborGuideScreen::appendKeyHint);

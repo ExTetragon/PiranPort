@@ -195,7 +195,7 @@ public final class ExpeditionNetworking {
         syncDeskTo(sp, desk);
     }
 
-    private static boolean canOperateMachine(ServerPlayer sp, @Nullable java.util.UUID harborId,
+    static boolean canOperateMachine(ServerPlayer sp, @Nullable java.util.UUID harborId,
                                              net.minecraft.core.BlockPos machinePos) {
         HarborRecord rec = HarborLogisticsEngine.activeCoveringHarbor(sp.serverLevel(), harborId, machinePos);
         if (rec == null || HarborLogisticsEngine.canOperateHarbor(rec, sp)) return true;

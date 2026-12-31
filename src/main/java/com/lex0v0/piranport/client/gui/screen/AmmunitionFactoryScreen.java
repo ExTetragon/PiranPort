@@ -20,6 +20,7 @@ import java.util.Locale;
 import java.util.Map;
 import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.sounds.SoundManager;
@@ -448,18 +449,14 @@ public final class AmmunitionFactoryScreen extends ScaledContainerScreen<Ammunit
         return normalized() / r.count();
     }
 
+    @Override protected Rect2i recipeArea() {
+        return new Rect2i(286, AmmunitionFactoryMenu.ARROW_Y, 20, 20);
+    }
+
     private void drawArrow(GuiGraphics g) {
         AmmunitionJob current = job();
-        int fill = current == null || !current.inFlight ? 0 : (int) (20L * current.elapsed / Math.max(1, current.batchTicks()));
-        for (int row = 0; row < 20; row++) {
-            int w = row < 10 ? 10 : 20 - 2 * (row - 10);
-            int x = leftPos + 296 - w / 2;
-            int y = topPos + AmmunitionFactoryMenu.ARROW_Y + row;
-            g.fill(x, y, x + w, y + 1, ManufacturingGuiStyle.SELECTED);
-            if (row > 0 && row < 19 && w > 2) {
-                g.fill(x + 1, y, x + w - 1, y + 1, row < fill ? 0xff27b1d5 : 0xff0a2235);
-            }
-        }
+        float progress = current == null || !current.inFlight ? 0 : (float) current.elapsed / Math.max(1, current.batchTicks());
+        ManufacturingGuiStyle.ammunitionArrow(g, leftPos + 296, topPos + AmmunitionFactoryMenu.ARROW_Y, progress);
     }
 
     private boolean inside(double x, double y, int a, int b, int w, int h) {

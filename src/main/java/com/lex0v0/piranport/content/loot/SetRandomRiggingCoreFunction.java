@@ -42,10 +42,7 @@ public final class SetRandomRiggingCoreFunction extends LootItemConditionalFunct
 
     @Override
     protected ItemStack run(ItemStack stack, LootContext context) {
-        if (!Config.ENABLE_CORE_LOOT_DROPS.get()) {
-            return ItemStack.EMPTY;
-        }
-        List<ShipDefinition> candidates = resolveCandidates();
+        List<ShipDefinition> candidates = resolveCandidates(shipIds, shipTier);
         if (candidates.isEmpty()) {
             return ItemStack.EMPTY;
         }
@@ -53,7 +50,8 @@ public final class SetRandomRiggingCoreFunction extends LootItemConditionalFunct
         return RiggingCoreRules.create(picked.id());
     }
 
-    private List<ShipDefinition> resolveCandidates() {
+    static List<ShipDefinition> resolveCandidates(List<ResourceLocation> shipIds, String shipTier) {
+        if (!Config.ENABLE_CORE_LOOT_DROPS.get()) return List.of();
         List<ShipDefinition> list = new ArrayList<>();
         if (!shipIds.isEmpty()) {
             for (ResourceLocation id : shipIds) {

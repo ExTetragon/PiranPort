@@ -16,6 +16,14 @@ public final class CampaignRewardMath {
 
     private CampaignRewardMath() {}
 
+    public static double pursuitArchiveChance(boolean abyssalDimension) {
+        return abyssalDimension ? 0.35 : 0.20;
+    }
+
+    public static int pursuitTickets(int baseTickets) {
+        return Math.max(1, (int) Math.ceil(baseTickets * 0.40));
+    }
+
     public static int computeTickets(SeaCampaignDefinition def, boolean ominous, boolean firstClearAtSite,
                                      double rollUnit) {
         double roll = Double.isNaN(rollUnit) ? 0.0 : Math.clamp(rollUnit, 0.0, 1.0);

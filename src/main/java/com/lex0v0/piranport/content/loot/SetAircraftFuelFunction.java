@@ -45,10 +45,17 @@ public final class SetAircraftFuelFunction extends LootItemConditionalFunction {
             return stack;
         }
         float ratio = minRatio + context.getRandom().nextFloat() * (maxRatio - minRatio);
-        int rawMb = Math.round(cap * ratio);
-        int rounded = Math.clamp(((rawMb + 25) / 50) * 50, Math.min(cap, 50), cap);
-        stack.set(ModDataComponents.FLUID_CONTENT.get(),
-                SimpleFluidContent.copyOf(new FluidStack(ModFluids.FUEL_OIL.get(), rounded)));
+        setFuel(stack, fuelAmount(cap, ratio));
         return stack;
+    }
+
+    static void setFuel(ItemStack stack, int amount) {
+        stack.set(ModDataComponents.FLUID_CONTENT.get(),
+                SimpleFluidContent.copyOf(new FluidStack(ModFluids.FUEL_OIL.get(), amount)));
+    }
+
+    static int fuelAmount(int cap, float ratio) {
+        int rawMb = Math.round(cap * ratio);
+        return Math.clamp(((rawMb + 25) / 50) * 50, Math.min(cap, 50), cap);
     }
 }

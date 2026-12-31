@@ -23,6 +23,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -32,6 +33,7 @@ import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
+import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 
 // 船坞与开发工厂共用舰R定稿布局；工厂整体右移36像素，默认字体随整体GUI等比适配小窗口。
@@ -110,6 +112,9 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
     protected boolean hasCustomHoverTooltip(int mx, int my) { return false; }
 
     @Override protected boolean blocksExternalHover() { return filterDialog != null || confirmation != null; }
+    @Override protected @Nullable Rect2i recipeArea() {
+        return isBuildPageActive() ? new Rect2i(dx(236), 123, 78, 15) : null;
+    }
 
     @Override protected List<Component> getTooltipFromContainerItem(ItemStack stack) {
         var lines = super.getTooltipFromContainerItem(stack);
@@ -298,16 +303,8 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
     }
 
     private void drawProgress(GuiGraphics g) {
-        int x = leftPos + dx(236), y = topPos + 124;
-        int fill = job() == null ? 0 : (int) (68L * job().elapsed() / Math.max(1, job().totalTicks()));
-        g.fill(x, y + 4, x + 69, y + 9, 0xff1b425d);
-        if (fill > 0) g.fillGradient(x, y + 4, x + fill, y + 9, 0xff4bd2ef, 0xff158fbd);
-        g.fill(x, y + 3, x + 69, y + 4, ManufacturingGuiStyle.SELECTED); g.fill(x, y + 9, x + 69, y + 10, ManufacturingGuiStyle.SELECTED);
-        for (int row = 0; row < 15; row++) {
-            int right = 78 - Math.abs(row - 7);
-            g.fill(x + 68, y + row - 1, x + right, y + row, ManufacturingGuiStyle.SELECTED);
-            if (right > 70) g.fill(x + 69, y + row - 1, x + right - 1, y + row, 0xff1b425d);
-        }
+        float progress = job() == null ? 0 : (float) job().elapsed() / Math.max(1, job().totalTicks());
+        ManufacturingGuiStyle.manufacturingArrow(g, leftPos + dx(236), topPos + 123, 78, progress);
         E task = job() != null ? entry(job().recipe.target()) : outputEntry();
         if (task != null) center(g, name(task, job() != null ? "building" : "pending", 128), dx(276), 110, WHITE);
     }

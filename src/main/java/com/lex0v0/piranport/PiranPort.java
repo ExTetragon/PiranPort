@@ -76,6 +76,7 @@ public class PiranPort {
         modEventBus.register(AbyssalEvents.class);
         modEventBus.register(AmmunitionFactoryNetworking.class);
         modEventBus.register(DataCatalogNetworking.class);
+        modEventBus.addListener(com.lex0v0.piranport.network.LootPreviewNetworking::onConfigReload);
         modEventBus.register(ManufacturingNetworking.class);
         modEventBus.register(com.lex0v0.piranport.network.NpcNetworking.class);
         modEventBus.register(com.lex0v0.piranport.network.ExpeditionNetworking.class);

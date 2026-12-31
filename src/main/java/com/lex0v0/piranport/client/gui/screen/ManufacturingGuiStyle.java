@@ -111,6 +111,10 @@ public final class ManufacturingGuiStyle {
     }
 
     public static void backdrop(GuiGraphics g, int x, int y, int width, int height) {
+        backdrop(g, x, y, width, height, true);
+    }
+
+    public static void backdrop(GuiGraphics g, int x, int y, int width, int height, boolean corners) {
         int innerX = x + FRAME_WIDTH, innerY = y + FRAME_WIDTH;
         int innerW = width - FRAME_WIDTH * 2, innerH = height - FRAME_WIDTH * 2;
         if (innerW <= 0 || innerH <= 0) return;
@@ -127,9 +131,11 @@ public final class ManufacturingGuiStyle {
             g.blit(BG_WATERMARK, innerX + (innerW - wmSize) / 2, innerY + (innerH - wmSize) / 2,
                     wmSize, wmSize, 0, 0, 1, 1, 1, 1);
         }
-        blitCorner(g, CORNER_TR, innerX, innerY, innerW, innerH, CORNER_TR_W, CORNER_TR_H, true, false);
-        blitCorner(g, CORNER_BL, innerX, innerY, innerW, innerH, CORNER_BL_W, CORNER_BL_H, false, true);
-        blitCorner(g, CORNER_BR, innerX, innerY, innerW, innerH, CORNER_BR_W, CORNER_BR_H, true, true);
+        if (corners) {
+            blitCorner(g, CORNER_TR, innerX, innerY, innerW, innerH, CORNER_TR_W, CORNER_TR_H, true, false);
+            blitCorner(g, CORNER_BL, innerX, innerY, innerW, innerH, CORNER_BL_W, CORNER_BL_H, false, true);
+            blitCorner(g, CORNER_BR, innerX, innerY, innerW, innerH, CORNER_BR_W, CORNER_BR_H, true, true);
+        }
         RenderSystem.disableBlend();
 
         if (innerW > 2 && innerH > 2) outline(g, innerX, innerY, innerW, innerH, 0x402e86ba);
@@ -242,6 +248,33 @@ public final class ManufacturingGuiStyle {
             int tx = innerX + i * innerW / 8;
             int tickH = i == 4 ? 5 : (i == 2 || i == 6 ? 4 : 3);
             g.fill(tx, innerY + innerH - tickH, tx + 1, innerY + innerH, 0xffbbd0db);
+        }
+    }
+
+    // 机器和配方预览共用同一套箭头，坐标指向外接矩形左上角。
+    public static void manufacturingArrow(GuiGraphics g, int x, int y, int width, float progress) {
+        int shaft = width - 10;
+        int fill = (int) (shaft * Mth.clamp(progress, 0, 1));
+        g.fill(x, y + 5, x + shaft + 1, y + 10, 0xff1b425d);
+        if (fill > 0) g.fillGradient(x, y + 5, x + fill, y + 10, 0xff4bd2ef, 0xff158fbd);
+        g.fill(x, y + 4, x + shaft + 1, y + 5, SELECTED);
+        g.fill(x, y + 10, x + shaft + 1, y + 11, SELECTED);
+        for (int row = 0; row < 15; row++) {
+            int right = width - Math.abs(row - 7);
+            g.fill(x + shaft, y + row, x + right, y + row + 1, SELECTED);
+            g.fill(x + shaft + 1, y + row, x + right - 1, y + row + 1, 0xff1b425d);
+        }
+    }
+
+    public static void ammunitionArrow(GuiGraphics g, int centerX, int y, float progress) {
+        int fill = (int) (20 * Mth.clamp(progress, 0, 1));
+        for (int row = 0; row < 20; row++) {
+            int w = row < 10 ? 10 : 20 - 2 * (row - 10);
+            int x = centerX - w / 2;
+            g.fill(x, y + row, x + w, y + row + 1, SELECTED);
+            if (row > 0 && row < 19 && w > 2) {
+                g.fill(x + 1, y + row, x + w - 1, y + row + 1, row < fill ? 0xff27b1d5 : 0xff0a2235);
+            }
         }
     }
 

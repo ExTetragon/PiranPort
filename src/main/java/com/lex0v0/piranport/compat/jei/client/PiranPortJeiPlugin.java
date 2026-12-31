@@ -1,50 +1,62 @@
 package com.lex0v0.piranport.compat.jei.client;
 
 import com.lex0v0.piranport.PiranPort;
+import com.lex0v0.piranport.client.ClientLootPreview;
 import com.lex0v0.piranport.client.gui.screen.AmmunitionFactoryScreen;
 import com.lex0v0.piranport.client.gui.screen.DevelopmentFactoryScreen;
+import com.lex0v0.piranport.client.gui.screen.HarborCanteenScreen;
+import com.lex0v0.piranport.client.gui.screen.HarborShopScreen;
 import com.lex0v0.piranport.client.gui.screen.OilRefineryScreen;
 import com.lex0v0.piranport.client.gui.screen.PortRefineryScreen;
+import com.lex0v0.piranport.client.gui.screen.ScaledContainerScreen;
 import com.lex0v0.piranport.client.gui.screen.ShipyardScreen;
 import com.lex0v0.piranport.content.item.blueprint.BlueprintContent;
-import com.lex0v0.piranport.content.item.blueprint.BlueprintFamily;
-import com.lex0v0.piranport.content.item.blueprint.BlueprintRules;
-import com.lex0v0.piranport.content.item.blueprint.BlueprintSubclass;
 import com.lex0v0.piranport.content.item.equipment.EquipmentIdentity;
-import com.lex0v0.piranport.content.item.equipment.EquipmentRules;
+import com.lex0v0.piranport.content.item.harbor.SalvageCrateItem;
 import com.lex0v0.piranport.content.item.rigging.RiggingIdentity;
-import com.lex0v0.piranport.content.item.rigging.RiggingCoreRules;
+import com.lex0v0.piranport.content.loot.LootPreview;
+import com.lex0v0.piranport.content.menu.AmmunitionFactoryMenu;
+import com.lex0v0.piranport.content.menu.DevelopmentFactoryMenu;
+import com.lex0v0.piranport.content.menu.ManufacturingMenu;
+import com.lex0v0.piranport.content.menu.PortRefineryMenu;
+import com.lex0v0.piranport.content.menu.ShipyardMenu;
 import com.lex0v0.piranport.content.recipe.AmmunitionFactoryRecipe;
+import com.lex0v0.piranport.content.recipe.BlueprintExpandRecipe;
+import com.lex0v0.piranport.content.recipe.BlueprintMergeRecipe;
 import com.lex0v0.piranport.content.recipe.DevelopmentFactoryRecipe;
 import com.lex0v0.piranport.content.recipe.ShipyardRecipe;
 import com.lex0v0.piranport.domain.equipment.EquipmentCategory;
-import com.lex0v0.piranport.domain.equipment.EquipmentDefinitions;
 import com.lex0v0.piranport.domain.expedition.PortRefineryCatalog;
-import com.lex0v0.piranport.domain.npc.CanteenCuisineDefinition;
-import com.lex0v0.piranport.domain.npc.NpcCatalog;
-import com.lex0v0.piranport.domain.ship.ShipDefinitions;
 import com.lex0v0.piranport.registry.ModDataComponents;
 import com.lex0v0.piranport.registry.ModItems;
+import com.lex0v0.piranport.registry.ModMenus;
 import com.lex0v0.piranport.registry.ModRecipeTypes;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
+import java.util.Objects;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
-import mezz.jei.api.constants.VanillaTypes;
+import mezz.jei.api.constants.RecipeTypes;
+import mezz.jei.api.gui.handlers.IGuiClickableArea;
+import mezz.jei.api.gui.handlers.IGuiContainerHandler;
 import mezz.jei.api.helpers.IGuiHelper;
 import mezz.jei.api.ingredients.subtypes.ISubtypeInterpreter;
 import mezz.jei.api.ingredients.subtypes.UidContext;
+import mezz.jei.api.recipe.IFocusFactory;
+import mezz.jei.api.recipe.RecipeType;
+import mezz.jei.api.registration.IAdvancedRegistration;
 import mezz.jei.api.registration.IGuiHandlerRegistration;
 import mezz.jei.api.registration.IRecipeCatalystRegistration;
 import mezz.jei.api.registration.IRecipeCategoryRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
+import mezz.jei.api.registration.IRecipeTransferRegistration;
 import mezz.jei.api.registration.ISubtypeRegistration;
+import mezz.jei.api.registration.IVanillaCategoryExtensionRegistration;
 import mezz.jei.api.runtime.IJeiRuntime;
+import mezz.jei.api.runtime.IRecipesGui;
 import net.minecraft.client.Minecraft;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.network.chat.Component;
+import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
@@ -56,75 +68,59 @@ import org.jetbrains.annotations.Nullable;
 public final class PiranPortJeiPlugin implements IModPlugin {
     private static final ResourceLocation UID = ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "jei_plugin");
 
-    private @Nullable ShipyardJeiCategory shipyardCategory;
-    private @Nullable DevelopmentFactoryJeiCategory developmentCategory;
-    private @Nullable AmmunitionFactoryJeiCategory ammunitionCategory;
-    private @Nullable OilRefineryJeiCategory oilRefineryCategory;
-    private @Nullable PortRefineryJeiCategory portRefineryCategory;
-    private @Nullable HarborCanteenJeiCategory canteenCategory;
+    private ShipyardJeiCategory shipyardCategory;
+    private DevelopmentFactoryJeiCategory developmentCategory;
+    private AmmunitionFactoryJeiCategory ammunitionCategory;
+    private OilRefineryJeiCategory oilRefineryCategory;
+    private PortRefineryJeiCategory portRefineryCategory;
+    private HarborCanteenJeiCategory canteenCategory;
+    private HarborShopJeiCategory shopCategory;
+    private BattleRewardJeiCategory battleCategory;
+    private LootJeiCategory chestCategory;
+    private LootJeiCategory dropCategory;
+    private @Nullable BlueprintCrafting blueprintCrafting;
+    private LootPreview loot = LootPreview.EMPTY;
 
     @Override
     public ResourceLocation getPluginUid() {
         return UID;
     }
 
-    @Override
-    public void registerItemSubtypes(ISubtypeRegistration registration) {
-        registration.registerSubtypeInterpreter(VanillaTypes.ITEM_STACK, ModItems.RIGGING_CORE.get(),
-                new ISubtypeInterpreter<>() {
-                    @Override
-                    public @Nullable Object getSubtypeData(ItemStack stack, UidContext context) {
-                        RiggingIdentity id = stack.get(ModDataComponents.RIGGING_IDENTITY.get());
-                        return id != null ? id.shipId().toString() : null;
-                    }
-
-                    @Override
-                    public String getLegacyStringSubtypeInfo(ItemStack stack, UidContext context) {
-                        RiggingIdentity id = stack.get(ModDataComponents.RIGGING_IDENTITY.get());
-                        return id != null ? id.shipId().toString() : "";
-                    }
-                });
-
-        ISubtypeInterpreter<ItemStack> equipmentInterpreter = new ISubtypeInterpreter<>() {
-            @Override
-            public @Nullable Object getSubtypeData(ItemStack stack, UidContext context) {
-                EquipmentIdentity id = stack.get(ModDataComponents.EQUIPMENT_IDENTITY.get());
-                return id != null ? id.model().toString() : null;
-            }
-
-            @Override
-            public String getLegacyStringSubtypeInfo(ItemStack stack, UidContext context) {
-                EquipmentIdentity id = stack.get(ModDataComponents.EQUIPMENT_IDENTITY.get());
-                return id != null ? id.model().toString() : "";
-            }
-        };
-        for (EquipmentCategory category : EquipmentCategory.values()) {
-            if (category != EquipmentCategory.QUICK_REPAIR && category != EquipmentCategory.DAMAGE_CONTROL) {
-                registration.registerSubtypeInterpreter(VanillaTypes.ITEM_STACK, ModItems.equipment(category), equipmentInterpreter);
-            }
+    // JEI 的新接口用 null 表示无子类型，旧配置用空字符串。两者共用同一套标识。
+    private record ItemSubtype(Function<ItemStack, String> key) implements ISubtypeInterpreter<ItemStack> {
+        @Override public @Nullable String getSubtypeData(ItemStack stack, UidContext context) {
+            return key.apply(stack);
         }
 
-        ISubtypeInterpreter<ItemStack> blueprintInterpreter = new ISubtypeInterpreter<>() {
-            @Override
-            public @Nullable Object getSubtypeData(ItemStack stack, UidContext context) {
-                BlueprintContent content = stack.get(ModDataComponents.BLUEPRINT_CONTENT.get());
-                if (content == null || content.permissions().isEmpty()) {
-                    return null;
-                }
-                return content.permissions().stream().map(ResourceLocation::toString).collect(Collectors.joining(","));
-            }
+        @Override public String getLegacyStringSubtypeInfo(ItemStack stack, UidContext context) {
+            return Objects.toString(key.apply(stack), "");
+        }
+    }
 
-            @Override
-            public String getLegacyStringSubtypeInfo(ItemStack stack, UidContext context) {
-                BlueprintContent content = stack.get(ModDataComponents.BLUEPRINT_CONTENT.get());
-                if (content == null || content.permissions().isEmpty()) {
-                    return "";
-                }
-                return content.permissions().stream().map(ResourceLocation::toString).collect(Collectors.joining(","));
+    @Override
+    public void registerItemSubtypes(ISubtypeRegistration registration) {
+        registration.registerSubtypeInterpreter(ModItems.RIGGING_CORE.get(), new ItemSubtype(stack -> {
+            RiggingIdentity id = stack.get(ModDataComponents.RIGGING_IDENTITY.get());
+            return id == null ? null : id.shipId().toString();
+        }));
+        var equipment = new ItemSubtype(stack -> {
+            EquipmentIdentity id = stack.get(ModDataComponents.EQUIPMENT_IDENTITY.get());
+            return id == null ? null : id.model().toString();
+        });
+        for (EquipmentCategory category : EquipmentCategory.values()) {
+            if (category != EquipmentCategory.QUICK_REPAIR && category != EquipmentCategory.DAMAGE_CONTROL) {
+                registration.registerSubtypeInterpreter(ModItems.equipment(category), equipment);
             }
-        };
-        registration.registerSubtypeInterpreter(VanillaTypes.ITEM_STACK, ModItems.SHIP_BLUEPRINT.get(), blueprintInterpreter);
-        registration.registerSubtypeInterpreter(VanillaTypes.ITEM_STACK, ModItems.EQUIPMENT_BLUEPRINT.get(), blueprintInterpreter);
+        }
+        registration.registerSubtypeInterpreter(ModItems.SALVAGE_CRATE.get(),
+                new ItemSubtype(stack -> SalvageCrateItem.kindOf(stack).id()));
+        var blueprint = new ItemSubtype(stack -> {
+            BlueprintContent content = stack.get(ModDataComponents.BLUEPRINT_CONTENT.get());
+            if (content == null || content.permissions().isEmpty()) return null;
+            return content.permissions().stream().map(ResourceLocation::toString).collect(Collectors.joining(","));
+        });
+        registration.registerSubtypeInterpreter(ModItems.SHIP_BLUEPRINT.get(), blueprint);
+        registration.registerSubtypeInterpreter(ModItems.EQUIPMENT_BLUEPRINT.get(), blueprint);
     }
 
     @Override
@@ -136,141 +132,134 @@ public final class PiranPortJeiPlugin implements IModPlugin {
         oilRefineryCategory = new OilRefineryJeiCategory(guiHelper);
         portRefineryCategory = new PortRefineryJeiCategory(guiHelper);
         canteenCategory = new HarborCanteenJeiCategory(guiHelper);
+        shopCategory = new HarborShopJeiCategory(guiHelper);
+        battleCategory = new BattleRewardJeiCategory(guiHelper);
+        chestCategory = new LootJeiCategory(guiHelper, true);
+        dropCategory = new LootJeiCategory(guiHelper, false);
         registration.addRecipeCategories(
                 shipyardCategory, developmentCategory, ammunitionCategory,
-                oilRefineryCategory, portRefineryCategory, canteenCategory);
+                oilRefineryCategory, portRefineryCategory, canteenCategory,
+                shopCategory, battleCategory, chestCategory, dropCategory);
+    }
+
+    @Override
+    public void registerVanillaCategoryExtensions(IVanillaCategoryExtensionRegistration registration) {
+        RecipeManager manager = activeRecipeManager();
+        blueprintCrafting = manager == null ? null : new BlueprintCrafting(manager);
+        if (blueprintCrafting == null) return;
+        var crafting = registration.getCraftingCategory();
+        crafting.addExtension(BlueprintExpandRecipe.class, blueprintCrafting);
+        crafting.addExtension(BlueprintMergeRecipe.class, blueprintCrafting);
+    }
+
+    @Override
+    public void registerAdvanced(IAdvancedRegistration registration) {
+        if (blueprintCrafting != null) {
+            registration.addTypedRecipeManagerPlugin(RecipeTypes.CRAFTING, blueprintCrafting);
+        }
     }
 
     @Override
     public void registerRecipes(IRecipeRegistration registration) {
         RecipeManager manager = activeRecipeManager();
         if (manager != null) {
-            if (shipyardCategory != null) {
-                List<ShipyardRecipe> shipRecipes = manager.getAllRecipesFor(ModRecipeTypes.SHIPYARD.get()).stream()
-                        .map(RecipeHolder::value)
-                        .filter(ShipyardRecipe::knownTarget)
-                        .toList();
-                registration.addRecipes(shipyardCategory.getRecipeType(), shipRecipes);
-            }
-            if (developmentCategory != null) {
-                List<DevelopmentFactoryRecipe> devRecipes = manager.getAllRecipesFor(ModRecipeTypes.DEVELOPMENT_FACTORY.get()).stream()
-                        .map(RecipeHolder::value)
-                        .filter(DevelopmentFactoryRecipe::knownTarget)
-                        .toList();
-                registration.addRecipes(developmentCategory.getRecipeType(), devRecipes);
-            }
-            if (ammunitionCategory != null) {
-                List<AmmunitionFactoryRecipe> ammoRecipes = manager.getAllRecipesFor(ModRecipeTypes.AMMUNITION_FACTORY.get()).stream()
-                        .map(RecipeHolder::value)
-                        .filter(AmmunitionFactoryRecipe::valid)
-                        .toList();
-                registration.addRecipes(ammunitionCategory.getRecipeType(), ammoRecipes);
-            }
+            registration.addRecipes(shipyardCategory.getRecipeType(),
+                    manager.getAllRecipesFor(ModRecipeTypes.SHIPYARD.get()).stream()
+                            .map(RecipeHolder::value).filter(ShipyardRecipe::knownTarget).toList());
+            registration.addRecipes(developmentCategory.getRecipeType(),
+                    manager.getAllRecipesFor(ModRecipeTypes.DEVELOPMENT_FACTORY.get()).stream()
+                            .map(RecipeHolder::value).filter(DevelopmentFactoryRecipe::knownTarget).toList());
+            registration.addRecipes(ammunitionCategory.getRecipeType(),
+                    manager.getAllRecipesFor(ModRecipeTypes.AMMUNITION_FACTORY.get()).stream()
+                            .map(RecipeHolder::value).filter(AmmunitionFactoryRecipe::valid).toList());
         }
-        if (oilRefineryCategory != null) {
-            registration.addRecipes(oilRefineryCategory.getRecipeType(),
-                    List.of(OilRefineryJeiCategory.OilRefineryJeiRecipe.DEFAULT));
-        }
-        if (portRefineryCategory != null) {
-            registration.addRecipes(portRefineryCategory.getRecipeType(), PortRefineryCatalog.all());
-        }
-        if (canteenCategory != null) {
-            List<HarborCanteenJeiCategory.HarborCanteenJeiRecipe> dishes = new ArrayList<>();
-            for (CanteenCuisineDefinition cuisine : NpcCatalog.canteenCuisines()) {
-                for (CanteenCuisineDefinition.Dish dish : cuisine.dishes()) {
-                    BuiltInRegistries.ITEM.getOptional(dish.itemId()).ifPresent(item ->
-                            dishes.add(new HarborCanteenJeiCategory.HarborCanteenJeiRecipe(
-                                    cuisine, dish, new ItemStack(item, dish.count()))));
-                }
-            }
-            registration.addRecipes(canteenCategory.getRecipeType(), dishes);
-        }
-
-        registerSourceInfoPages(registration);
+        registration.addRecipes(oilRefineryCategory.getRecipeType(), List.of(OilRefineryJeiCategory.OilRefineryJeiRecipe.DEFAULT));
+        registration.addRecipes(portRefineryCategory.getRecipeType(), PortRefineryCatalog.all());
+        registration.addRecipes(canteenCategory.getRecipeType(), HarborCanteenJeiCategory.dishes());
+        registration.addRecipes(shopCategory.getRecipeType(), HarborShopJeiCategory.offers());
+        registration.addRecipes(battleCategory.getRecipeType(), BattleRewardJeiCategory.rewards());
+        loot = ClientLootPreview.current();
+        registration.addRecipes(chestCategory.getRecipeType(), loot.chests());
+        registration.addRecipes(dropCategory.getRecipeType(), loot.enemies());
     }
 
-    private static void registerSourceInfoPages(IRecipeRegistration registration) {
-        registerShipInfoIfPresent(registration, "missouri", "jei.piranport.info.ship.missouri");
-        registerShipInfoIfPresent(registration, "lion", "jei.piranport.info.ship.lion");
-        registerShipInfoIfPresent(registration, "taihou", "jei.piranport.info.ship.taihou");
-
-        registerEquipInfoIfPresent(registration, "experimental_coilgun", "jei.piranport.info.equip.experimental_coilgun");
-        registerEquipInfoIfPresent(registration, "b25_doolittle", "jei.piranport.info.equip.b25_doolittle");
-        registerEquipInfoIfPresent(registration, "british_triple_16in_mkiii", "jei.piranport.info.equip.british_triple_16in_mkiii");
-        registerEquipInfoIfPresent(registration, "type93_mod3_oxygen", "jei.piranport.info.equip.type93_mod3_oxygen");
-        registerEquipInfoIfPresent(registration, "tomahawk_box_launcher", "jei.piranport.info.equip.tomahawk_box_launcher");
-
-        for (BlueprintSubclass sub : BlueprintSubclass.values()) {
-            String key = sub.family() == BlueprintFamily.SHIP
-                    ? "jei.piranport.info.ship_blueprint"
-                    : "jei.piranport.info.equipment_blueprint";
-            registration.addItemStackInfo(BlueprintRules.create(sub), Component.translatable(key));
-        }
-        registration.addIngredientInfo(ModItems.ABYSSAL_COMBAT_ARCHIVE.get(),
-                Component.translatable("jei.piranport.info.abyssal_combat_archive"));
-    }
-
-    private static void registerShipInfoIfPresent(IRecipeRegistration registration, String idPath, String key) {
-        ResourceLocation id = ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, idPath);
-        if (ShipDefinitions.byId(id) != null) {
-            registration.addItemStackInfo(RiggingCoreRules.create(id), Component.translatable(key));
-        }
-    }
-
-    private static void registerEquipInfoIfPresent(IRecipeRegistration registration, String idPath, String key) {
-        ResourceLocation id = ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, idPath);
-        if (EquipmentDefinitions.find(id).isPresent()) {
-            registration.addItemStackInfo(EquipmentRules.create(id), Component.translatable(key));
-        }
+    @Override
+    public void registerRecipeTransferHandlers(IRecipeTransferRegistration registration) {
+        MachineTransfer.register(registration, ShipyardMenu.class, ModMenus.SHIPYARD.get(), shipyardCategory);
+        MachineTransfer.register(registration, DevelopmentFactoryMenu.class, ModMenus.DEVELOPMENT_FACTORY.get(), developmentCategory);
+        MachineTransfer.register(registration, AmmunitionFactoryMenu.class, ModMenus.AMMUNITION_FACTORY.get(), ammunitionCategory);
+        MachineTransfer.register(registration, PortRefineryMenu.class, ModMenus.PORT_REFINERY.get(), portRefineryCategory);
     }
 
     @Override
     public void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
-        if (shipyardCategory != null) registration.addRecipeCatalyst(ModItems.SHIPYARD.get(), shipyardCategory.getRecipeType());
-        if (developmentCategory != null) registration.addRecipeCatalyst(ModItems.DEVELOPMENT_FACTORY.get(), developmentCategory.getRecipeType());
-        if (ammunitionCategory != null) registration.addRecipeCatalyst(ModItems.AMMUNITION_FACTORY.get(), ammunitionCategory.getRecipeType());
-        if (oilRefineryCategory != null) registration.addRecipeCatalyst(ModItems.OIL_REFINERY_ITEM.get(), oilRefineryCategory.getRecipeType());
-        if (portRefineryCategory != null) registration.addRecipeCatalyst(ModItems.PORT_REFINERY_ITEM.get(), portRefineryCategory.getRecipeType());
-        if (canteenCategory != null) registration.addRecipeCatalyst(ModItems.HARBOR_CANTEEN_ITEM.get(), canteenCategory.getRecipeType());
+        for (var category : List.of(shipyardCategory, developmentCategory, ammunitionCategory,
+                oilRefineryCategory, portRefineryCategory, shopCategory, canteenCategory)) {
+            registration.addRecipeCatalysts(category.getRecipeType(), category.iconItem);
+        }
     }
 
     @Override
     public void registerGuiHandlers(IGuiHandlerRegistration registration) {
-        if (shipyardCategory != null) {
-            registration.addRecipeClickArea(ShipyardScreen.class, 224, 18, 90, 14, shipyardCategory.getRecipeType());
-        }
-        if (developmentCategory != null) {
-            registration.addRecipeClickArea(DevelopmentFactoryScreen.class, 260, 18, 90, 14, developmentCategory.getRecipeType());
-        }
-        if (ammunitionCategory != null) {
-            registration.addRecipeClickArea(AmmunitionFactoryScreen.class, 286, 42, 22, 22, ammunitionCategory.getRecipeType());
-        }
-        if (oilRefineryCategory != null) {
-            registration.addRecipeClickArea(OilRefineryScreen.class, 92, 48, 148, 12, oilRefineryCategory.getRecipeType());
-        }
-        if (portRefineryCategory != null) {
-            registration.addRecipeClickArea(PortRefineryScreen.class, 136, 48, 84, 16, portRefineryCategory.getRecipeType());
-        }
+        registerArea(registration, ShipyardScreen.class, shipyardCategory);
+        registerArea(registration, DevelopmentFactoryScreen.class, developmentCategory);
+        registerArea(registration, AmmunitionFactoryScreen.class, ammunitionCategory);
+        registerArea(registration, OilRefineryScreen.class, oilRefineryCategory);
+        registerArea(registration, PortRefineryScreen.class, portRefineryCategory);
+        registerArea(registration, HarborShopScreen.class, shopCategory);
+        registerArea(registration, HarborCanteenScreen.class, canteenCategory);
+    }
+
+    private static <S extends ScaledContainerScreen<?>> void registerArea(IGuiHandlerRegistration registration,
+            Class<S> screenClass, AbstractNavalJeiCategory<?> category) {
+        registration.addGuiContainerHandler(screenClass, new IGuiContainerHandler<>() {
+            @Override public List<IGuiClickableArea> getGuiClickableAreas(S screen, double mouseX, double mouseY) {
+                Rect2i area = screen.recipeClickArea();
+                if (area == null) return List.of();
+                // 开工后箭头已有剩余时间和已扣材料提示，仍可点击，但不让 JEI 覆盖它。
+                boolean running = screen.getMenu() instanceof ManufacturingMenu<?, ?, ?> menu && menu.machine.job() != null;
+                return List.of(new RecipeArea(area, category.getRecipeType(), !running));
+            }
+        });
+    }
+
+    private record RecipeArea(Rect2i area, RecipeType<?> type, boolean tooltip) implements IGuiClickableArea {
+        @Override public Rect2i getArea() { return area; }
+        @Override public boolean isTooltipEnabled() { return tooltip; }
+        @Override public void onClick(IFocusFactory factory, IRecipesGui gui) { gui.showTypes(List.of(type)); }
     }
 
     @Override
     public void onRuntimeAvailable(IJeiRuntime jeiRuntime) {
         JeiGuideBridge.onRuntimeAvailable(jeiRuntime);
+        ClientLootPreview.onChange(() -> refreshLoot(jeiRuntime));
+        refreshLoot(jeiRuntime);
     }
 
     @Override
     public void onRuntimeUnavailable() {
+        // 数据包重载会在下一次客户端 tick 前重建 JEI。旧界面仍引用上一轮的配方布局。
+        if (loot != ClientLootPreview.current()) JeiGuideBridge.closeOutdatedRecipes();
+        ClientLootPreview.onChange(null);
+        loot = LootPreview.EMPTY;
         JeiGuideBridge.onRuntimeUnavailable();
     }
 
+    private void refreshLoot(IJeiRuntime runtime) {
+        var next = ClientLootPreview.current();
+        if (loot == next) return;
+        // 旧布局持有旧物品槽，关掉过期页面，避免继续显示已被数据包删除的奖励。
+        JeiGuideBridge.closeOutdatedRecipes();
+        var recipes = runtime.getRecipeManager();
+        recipes.hideRecipes(chestCategory.getRecipeType(), loot.chests());
+        recipes.hideRecipes(dropCategory.getRecipeType(), loot.enemies());
+        recipes.addRecipes(chestCategory.getRecipeType(), next.chests());
+        recipes.addRecipes(dropCategory.getRecipeType(), next.enemies());
+        loot = next;
+    }
+
     private static @Nullable RecipeManager activeRecipeManager() {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc == null) {
-            return null;
-        }
-        return Optional.ofNullable(mc.getConnection())
-                .map(conn -> conn.getRecipeManager())
-                .or(() -> Optional.ofNullable(mc.level).map(lvl -> lvl.getRecipeManager()))
-                .orElse(null);
+        var connection = Minecraft.getInstance().getConnection();
+        return connection == null ? null : connection.getRecipeManager();
     }
 }

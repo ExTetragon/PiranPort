@@ -1,6 +1,7 @@
 package com.lex0v0.piranport.content.blockentity.manufacturing;
 
 import com.lex0v0.piranport.content.item.blueprint.BlueprintRules;
+import com.lex0v0.piranport.content.item.blueprint.BlueprintType;
 import com.lex0v0.piranport.content.item.equipment.EquipmentRules;
 import com.lex0v0.piranport.domain.npc.EngineeringTechMath;
 import com.lex0v0.piranport.registry.ModAttachments;
@@ -80,7 +81,7 @@ public abstract class ManufacturingBlockEntity<R extends Recipe<SingleRecipeInpu
 
     protected abstract Item blueprintItem();
     protected abstract RecipeType<R> recipeType();
-    protected abstract boolean permittedTarget(ItemStack blueprint, ResourceLocation target);
+    public abstract @Nullable BlueprintType requiredBlueprint(ResourceLocation target);
     protected abstract @Nullable R loadRecipe(CompoundTag snapshot);
     protected abstract B newBrowseState();
     protected abstract B loadBrowseState(CompoundTag tag);
@@ -177,7 +178,8 @@ public abstract class ManufacturingBlockEntity<R extends Recipe<SingleRecipeInpu
     }
 
     public boolean permitted(ResourceLocation target) {
-        return target != null && permittedTarget(inventory.getStackInSlot(BLUEPRINT_SLOT), target);
+        var type = target == null ? null : requiredBlueprint(target);
+        return type != null && BlueprintRules.allowsType(inventory.getStackInSlot(BLUEPRINT_SLOT), type);
     }
 
     public boolean affordable(ResourceLocation target) { return affordable(recipe(target)); }
