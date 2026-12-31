@@ -4,7 +4,6 @@ import com.lex0v0.piranport.rigging.PlayerRiggingRules;
 import com.lex0v0.piranport.content.blockentity.manufacturing.FactoryBrowseState;
 import com.lex0v0.piranport.content.blockentity.manufacturing.ManufacturingBlockEntity;
 import com.lex0v0.piranport.domain.equipment.EquipmentSurvivalMath;
-import com.lex0v0.piranport.content.item.blueprint.BlueprintRules;
 import com.lex0v0.piranport.content.item.blueprint.BlueprintType;
 import com.lex0v0.piranport.content.item.equipment.EquipmentRules;
 import com.lex0v0.piranport.rigging.npc.EngineeringAttributeApplier;
@@ -37,6 +36,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.block.state.BlockState;
+import org.jetbrains.annotations.Nullable;
 
 // 单工位开发装备并兼任瞬态装备维修；维修零新增方块实体持久状态，与开发任务完全互不干扰。
 public final class DevelopmentFactoryBlockEntity extends ManufacturingBlockEntity<DevelopmentFactoryRecipe, FactoryBrowseState> {
@@ -46,9 +46,9 @@ public final class DevelopmentFactoryBlockEntity extends ManufacturingBlockEntit
 
     @Override protected Item blueprintItem() { return ModItems.EQUIPMENT_BLUEPRINT.get(); }
     @Override protected RecipeType<DevelopmentFactoryRecipe> recipeType() { return ModRecipeTypes.DEVELOPMENT_FACTORY.get(); }
-    @Override protected boolean permittedTarget(ItemStack blueprint, ResourceLocation entry) {
+    @Override public @Nullable BlueprintType requiredBlueprint(ResourceLocation entry) {
         var definition = FactoryCatalog.byId(entry);
-        return definition != null && BlueprintRules.allowsType(blueprint, BlueprintType.forCategory(definition.category()));
+        return definition == null ? null : BlueprintType.forCategory(definition.category());
     }
     @Override protected DevelopmentFactoryRecipe loadRecipe(CompoundTag snapshot) { return DevelopmentFactoryRecipe.fromSnapshot(snapshot); }
     @Override protected FactoryBrowseState newBrowseState() { return new FactoryBrowseState(); }

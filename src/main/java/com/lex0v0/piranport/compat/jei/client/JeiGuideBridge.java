@@ -5,6 +5,7 @@ import java.util.List;
 import mezz.jei.api.constants.VanillaTypes;
 import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.runtime.IJeiRuntime;
+import net.minecraft.client.Minecraft;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
@@ -22,6 +23,12 @@ final class JeiGuideBridge {
     static void onRuntimeUnavailable() {
         runtime = null;
         HarborGuideScreen.registerJeiRecipeLookup(null);
+    }
+
+    static void closeOutdatedRecipes() {
+        var current = runtime;
+        var screen = Minecraft.getInstance().screen;
+        if (current != null && screen != null && screen == current.getRecipesGui()) screen.onClose();
     }
 
     private static boolean openRecipe(ItemStack stack) {

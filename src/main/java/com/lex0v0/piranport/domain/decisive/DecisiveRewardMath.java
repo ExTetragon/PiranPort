@@ -63,12 +63,19 @@ public final class DecisiveRewardMath {
         };
     }
 
-    public static ResourceLocation pickBossWeaponReward(DecisiveBossVariant variant, double unitRoll) {
+    public record WeaponPool(ResourceLocation first, ResourceLocation second, double firstChance) {}
+
+    public static WeaponPool weaponPool(DecisiveBossVariant variant) {
         return switch (variant) {
-            case PACHINA -> unitRoll < 0.5 ? EXPERIMENTAL_COILGUN_ID : BRITISH_TRIPLE_16IN_MKIII_ID;
-            case SHINANO -> unitRoll < 0.65 ? B25_DOOLITTLE_ID : EXPERIMENTAL_COILGUN_ID;
-            case ERIKA -> unitRoll < 0.5 ? TYPE93_MOD3_OXYGEN_ID : TOMAHAWK_BOX_LAUNCHER_ID;
+            case PACHINA -> new WeaponPool(EXPERIMENTAL_COILGUN_ID, BRITISH_TRIPLE_16IN_MKIII_ID, 0.5);
+            case SHINANO -> new WeaponPool(B25_DOOLITTLE_ID, EXPERIMENTAL_COILGUN_ID, 0.65);
+            case ERIKA -> new WeaponPool(TYPE93_MOD3_OXYGEN_ID, TOMAHAWK_BOX_LAUNCHER_ID, 0.5);
         };
+    }
+
+    public static ResourceLocation pickBossWeaponReward(DecisiveBossVariant variant, double unitRoll) {
+        WeaponPool pool = weaponPool(variant);
+        return unitRoll < pool.firstChance() ? pool.first() : pool.second();
     }
 
     // 与 RandomGenerator.nextDouble() 一致，抽样范围为 [0, 1)。

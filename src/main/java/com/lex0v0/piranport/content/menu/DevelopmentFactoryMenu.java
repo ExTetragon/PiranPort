@@ -24,6 +24,7 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -132,6 +133,13 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
     }
 
     @Override protected FactoryBrowseState loadBrowse(CompoundTag tag) { return FactoryBrowseState.load(tag); }
+    @Override protected void revealTarget(ResourceLocation target) {
+        var entry = FactoryCatalog.byId(target);
+        var f = browse.filter;
+        browse.filter = new FactoryFilter(
+                new FactoryFilter(f.text(), Set.of()).matches(entry) ? f.text() : "",
+                f.categories().contains(entry.category()) ? f.categories() : Set.of());
+    }
     @Override public List<FactoryEntry> visible() { return visibleEntries(); }
     @Override public ResourceLocation entryId(FactoryEntry entry) { return entry.id(); }
     @Override public String targetKey() { return "Target"; }

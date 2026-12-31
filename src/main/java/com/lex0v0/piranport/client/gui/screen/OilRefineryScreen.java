@@ -9,6 +9,7 @@ import com.lex0v0.piranport.network.payload.ExpeditionDeskActionPayload;
 import com.lex0v0.piranport.network.payload.OilRefinerySyncPayload;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 
@@ -29,6 +30,10 @@ public final class OilRefineryScreen extends ScaledContainerScreen<OilRefineryMe
     protected void init() {
         initScale(WIN_W, WIN_H);
         super.init();
+    }
+
+    @Override protected Rect2i recipeArea() {
+        return new Rect2i(91, 49, 150, 10);
     }
 
     private OilRefinerySyncPayload sync() {

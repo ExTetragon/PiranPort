@@ -13,6 +13,7 @@ import com.lex0v0.piranport.network.payload.PortRefinerySyncPayload;
 import java.util.List;
 import java.util.Locale;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -50,6 +51,10 @@ public final class PortRefineryScreen extends ScaledContainerScreen<PortRefinery
         super.init();
         this.topPos = Math.max(TAB_H + 4, (this.height - WIN_H) / 2 + TAB_H / 2);
         menu.setActiveTab(activeTab);
+    }
+
+    @Override protected @Nullable Rect2i recipeArea() {
+        return activeTab == PortRefineryMenu.TAB_PROCESS ? new Rect2i(206, 60, 30, 10) : null;
     }
 
     private @Nullable PortRefinerySyncPayload sync() {

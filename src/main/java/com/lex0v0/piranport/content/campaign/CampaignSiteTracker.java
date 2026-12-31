@@ -973,13 +973,13 @@ public final class CampaignSiteTracker {
         RandomSource rng = sl.getRandom();
         CampaignReportMath.Grade grade = CampaignReportMath.evaluateGrade(
                 CampaignObjectiveMode.ANNIHILATION, run.abyssalDimension, clearTicks, run.playerDeaths, 0);
-        double archiveChance = run.abyssalDimension ? 0.35 : 0.20;
+        double archiveChance = CampaignRewardMath.pursuitArchiveChance(run.abyssalDimension);
         boolean nightTitle = run.definition.isOverworldNightPursueTitle(sl.getDayTime(), run.abyssalDimension);
         Component pursueName = Component.translatable(
                 nightTitle ? "message.piranport.campaign.pursue_night_name" : "message.piranport.campaign.pursue_day_name");
 
         int baseRoll = CampaignRewardMath.computeTickets(run.definition, false, false, rng.nextDouble());
-        int baseBonusTickets = Math.max(1, (int) Math.ceil(baseRoll * 0.40));
+        int baseBonusTickets = CampaignRewardMath.pursuitTickets(baseRoll);
         double ticketBonus = RewardChestSupport.sumOnlineCombatBonus(
                 sl, run.participantUuids, EngineeringTechMath.EFFECT_COMBAT_TICKET_BONUS);
         int bonusTickets = EngineeringTechMath.applyExpectedBonus(baseBonusTickets, ticketBonus, rng.nextDouble());

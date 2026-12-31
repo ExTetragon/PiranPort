@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -437,6 +438,12 @@ public final class HarborCanteenScreen extends AbstractHarborScreen<AbstractHarb
             }
         }
         return out;
+    }
+
+    @Override protected @Nullable Rect2i recipeArea() {
+        if (showAllIngredients) return null;
+        int width = font.width(Component.translatable("gui.piranport.harbor_canteen.deposit_title"));
+        return new Rect2i(PANEL_X + 6, PANEL_Y + 2, width, 12);
     }
 
     private void renderMenuView(

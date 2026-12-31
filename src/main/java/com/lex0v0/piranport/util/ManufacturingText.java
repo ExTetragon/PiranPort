@@ -10,6 +10,8 @@ import net.minecraft.world.item.ItemStack;
 
 // 制造界面统一显示粒折锭数与向上取整到秒的任务时长。
 public final class ManufacturingText {
+    public static final int NUGGETS_PER_INGOT = 9;
+
     private ManufacturingText() {}
 
     // 只由制造页面的材料槽调用，保留原版标题、归属和高级提示的相对顺序。
@@ -26,9 +28,10 @@ public final class ManufacturingText {
     }
     public static String metalParts(long units, String ingot, String nugget, String separator) {
         if (units <= 0) return "0";
-        if (units < 9) return units + " " + nugget;
-        String whole = units / 9 + " " + ingot;
-        return units % 9 == 0 ? whole : whole + separator + units % 9 + " " + nugget;
+        if (units < NUGGETS_PER_INGOT) return units + " " + nugget;
+        String whole = units / NUGGETS_PER_INGOT + " " + ingot;
+        long remainder = units % NUGGETS_PER_INGOT;
+        return remainder == 0 ? whole : whole + separator + remainder + " " + nugget;
     }
 
     public static String time(int ticks) {

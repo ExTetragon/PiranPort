@@ -3,7 +3,6 @@ package com.lex0v0.piranport.content.blockentity;
 import com.lex0v0.piranport.content.blockentity.manufacturing.ManufacturingBlockEntity;
 import com.lex0v0.piranport.content.blockentity.manufacturing.ShipyardBrowseState;
 import com.lex0v0.piranport.domain.ship.ShipDefinitions;
-import com.lex0v0.piranport.content.item.blueprint.BlueprintRules;
 import com.lex0v0.piranport.content.item.blueprint.BlueprintType;
 import com.lex0v0.piranport.content.menu.ShipyardMenu;
 import com.lex0v0.piranport.content.recipe.ShipyardRecipe;
@@ -20,10 +19,10 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.block.state.BlockState;
+import org.jetbrains.annotations.Nullable;
 
 // 单工位统一建造所有船型；许可按舰种检查，产物为对应舰装核心。
 public final class ShipyardBlockEntity extends ManufacturingBlockEntity<ShipyardRecipe, ShipyardBrowseState> {
@@ -33,9 +32,9 @@ public final class ShipyardBlockEntity extends ManufacturingBlockEntity<Shipyard
 
     @Override protected Item blueprintItem() { return ModItems.SHIP_BLUEPRINT.get(); }
     @Override protected RecipeType<ShipyardRecipe> recipeType() { return ModRecipeTypes.SHIPYARD.get(); }
-    @Override protected boolean permittedTarget(ItemStack blueprint, ResourceLocation ship) {
+    @Override public @Nullable BlueprintType requiredBlueprint(ResourceLocation ship) {
         var definition = ShipDefinitions.byId(ship);
-        return definition != null && BlueprintRules.allowsType(blueprint, BlueprintType.byId(definition.type().id()));
+        return definition == null ? null : BlueprintType.byId(definition.type().id());
     }
     @Override protected ShipyardRecipe loadRecipe(CompoundTag snapshot) { return ShipyardRecipe.fromSnapshot(snapshot); }
     @Override protected ShipyardBrowseState newBrowseState() { return new ShipyardBrowseState(); }

@@ -2,6 +2,7 @@ package com.lex0v0.piranport.data;
 
 import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.network.DataCatalogNetworking;
+import com.lex0v0.piranport.network.LootPreviewNetworking;
 import com.lex0v0.piranport.rigging.npc.EngineeringAttributeApplier;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -42,6 +43,7 @@ public final class PiranPortDataEvents {
                 EngineeringAttributeApplier.reapply(sp);
             }
         }
+        LootPreviewNetworking.sync(event);
     }
 
     @SubscribeEvent
@@ -55,6 +57,7 @@ public final class PiranPortDataEvents {
     // 集成服务端与专用服务端彻底停止后再复位目录至内置默认，防止单人登出期间提前改写仍在存盘的集成服务端快照。
     @SubscribeEvent
     public static void onServerStopped(ServerStoppedEvent event) {
+        LootPreviewNetworking.invalidate();
         com.lex0v0.piranport.content.blockentity.PortRefineryBlockEntity.invalidateCompiledCatalog();
         DataCatalogNetworking.resetAllOnServerStop();
     }

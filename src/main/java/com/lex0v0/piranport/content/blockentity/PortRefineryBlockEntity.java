@@ -329,7 +329,7 @@ public final class PortRefineryBlockEntity extends BlockEntity implements Harbor
         long catRev = PortRefineryCatalog.revision();
         long tEpoch = TAG_EPOCH.get();
         if (be.workDirty || be.cachedCatalogRev != catRev || be.cachedTagEpoch != tEpoch) {
-            be.cachedWork = be.findAvailableWork(CompiledCatalog.current(catRev, tEpoch));
+            be.cachedWork = be.findAvailableWork(CompiledCatalog.current(catRev, tEpoch), be.inputSlots, be.fuelAmount());
             be.cachedCatalogRev = catRev;
             be.cachedTagEpoch = tEpoch;
             be.workDirty = false;
@@ -378,7 +378,23 @@ public final class PortRefineryBlockEntity extends BlockEntity implements Harbor
         return false;
     }
 
-    private @Nullable ActiveWork findAvailableWork(CompiledCatalog catalog) {
+    public enum FillStatus { READY, OTHER_WORK, OUTPUT_FULL, INVALID_INPUT }
+
+    // 预判和实际开工共用优先级、拆包、值班增产与输出容量检查。预判不触碰进度和工作缓存。
+    public FillStatus checkFill(PortRefineryRecipeDefinition target, IItemHandler proposed, int fuelMb) {
+        var catalog = CompiledCatalog.current(PortRefineryCatalog.revision(), TAG_EPOCH.get());
+        if (progress > 0 && !activeJobKey.equals("rec:" + target.id())) return FillStatus.OTHER_WORK;
+        var current = findAvailableWork(catalog, inputSlots, fuelMb);
+        if (current != null && !target.equals(current.recipe())) return FillStatus.OTHER_WORK;
+        var next = findAvailableWork(catalog, proposed, fuelMb);
+        if (next != null) return target.equals(next.recipe()) ? FillStatus.READY : FillStatus.OTHER_WORK;
+        for (var recipe : catalog.byPriorityDesc) {
+            if (recipe.def().equals(target) && hasAllCompiledInputs(recipe.inputs(), proposed)) return FillStatus.OUTPUT_FULL;
+        }
+        return FillStatus.INVALID_INPUT;
+    }
+
+    private @Nullable ActiveWork findAvailableWork(CompiledCatalog catalog, IItemHandler inputSlots, int fuelMb) {
         // 0. 快速空仓早退
         boolean hasInput = false;
         for (int i = 0; i < INPUT_SLOTS; i++) {
@@ -395,12 +411,11 @@ public final class PortRefineryBlockEntity extends BlockEntity implements Harbor
         if (!hasInput) return null;
 
         // 2. 预编译数据包白名单配方（已按 priority 严格降序排列，首个命中即最优解）
-        int fuelMb = fuelTank.getFluidAmount();
         boolean hasCore = hasValidDutyCore();
         for (CompiledRecipe cr : catalog.byPriorityDesc) {
             PortRefineryRecipeDefinition recipe = cr.def();
             if (fuelMb < recipe.fuelCostMb()) continue;
-            if (!hasAllCompiledInputs(cr.inputs())) continue;
+            if (!hasAllCompiledInputs(cr.inputs(), inputSlots)) continue;
             Item nug = cr.nuggetItem();
             boolean mayBonus = recipe.allowBonusYield() && hasCore;
             int outCount = recipe.outputCount() + (mayBonus && nug == null ? 1 : 0);
@@ -429,7 +444,7 @@ public final class PortRefineryBlockEntity extends BlockEntity implements Harbor
         return null;
     }
 
-    private boolean hasAllCompiledInputs(List<CompiledIngredient> specs) {
+    private boolean hasAllCompiledInputs(List<CompiledIngredient> specs, IItemHandler inputSlots) {
         int[] virtualCounts = inputCountScratch;
         for (int i = 0; i < INPUT_SLOTS; i++) virtualCounts[i] = inputSlots.getStackInSlot(i).getCount();
         for (CompiledIngredient spec : specs) {
@@ -578,7 +593,7 @@ public final class PortRefineryBlockEntity extends BlockEntity implements Harbor
         return ExpeditionRewardMath.selectCanonicalTagItem(ids);
     }
 
-    private static @Nullable Item resolveNuggetItem(PortRefineryRecipeDefinition recipe) {
+    public static @Nullable Item resolveNuggetItem(PortRefineryRecipeDefinition recipe) {
         if (recipe.nuggetItem() != null) {
             Item item = BuiltInRegistries.ITEM.get(recipe.nuggetItem());
             return item == Items.AIR ? null : item;
@@ -596,7 +611,7 @@ public final class PortRefineryBlockEntity extends BlockEntity implements Harbor
         return null;
     }
 
-    private boolean matchesIngredient(ItemStack stack, IngredientSpec spec) {
+    public static boolean matchesIngredient(ItemStack stack, IngredientSpec spec) {
         if (stack.isEmpty()) return false;
         if (spec.itemId() != null) {
             return BuiltInRegistries.ITEM.getKey(stack.getItem()).equals(spec.itemId());

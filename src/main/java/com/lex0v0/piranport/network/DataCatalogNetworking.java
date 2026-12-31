@@ -5,11 +5,13 @@ import com.lex0v0.piranport.domain.abyssal.AbyssalShipSpecCatalog;
 import com.lex0v0.piranport.domain.combat.AircraftCombatCatalog;
 import com.lex0v0.piranport.domain.combat.WeaponCombatCatalog;
 import com.lex0v0.piranport.domain.equipment.EquipmentDefinitions;
+import com.lex0v0.piranport.domain.expedition.PortRefineryCatalog;
 import com.lex0v0.piranport.domain.rigging.RiggingFitExceptions;
 import com.lex0v0.piranport.domain.rigging.RiggingMountLayout;
 import com.lex0v0.piranport.domain.ship.ShipDefinitions;
 import com.lex0v0.piranport.util.ModLog;
 import com.lex0v0.piranport.network.payload.DataCatalogSyncPayload;
+import com.lex0v0.piranport.network.payload.PortRefineryRecipesPayload;
 import java.util.function.BiConsumer;
 import net.minecraft.network.Connection;
 import net.minecraft.server.MinecraftServer;
@@ -48,6 +50,11 @@ public final class DataCatalogNetworking {
 
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event) {
+        LootPreviewNetworking.register(event);
+        event.registrar("1").optional().playToClient(PortRefineryRecipesPayload.TYPE,
+                PortRefineryRecipesPayload.STREAM_CODEC, (payload, context) -> {
+                    if (!context.connection().isMemoryConnection()) payload.apply();
+                });
         var registrar = event.registrar(PROTOCOL_VERSION);
         registrar.playToClient(DataCatalogSyncPayload.TYPE, DataCatalogSyncPayload.STREAM_CODEC, (payload, context) -> {
             // 单人本地内存连接与集成服务端共享同一目录快照，避免客户端线程重复覆写制造跨线程竞态。
@@ -73,6 +80,13 @@ public final class DataCatalogNetworking {
         if (player == null || player.connection == null) return;
         if (!player.connection.hasChannel(DataCatalogSyncPayload.TYPE)) return;
         PacketDistributor.sendToPlayer(player, captureCachedPayload());
+        syncRefineryRecipes(player);
+    }
+
+    private static void syncRefineryRecipes(ServerPlayer player) {
+        if (player.connection.hasChannel(PortRefineryRecipesPayload.TYPE)) {
+            PacketDistributor.sendToPlayer(player, new PortRefineryRecipesPayload(PortRefineryCatalog.all()));
+        }
     }
 
     public static void syncToAll(MinecraftServer server) {
@@ -82,6 +96,7 @@ public final class DataCatalogNetworking {
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             if (player.connection != null && player.connection.hasChannel(DataCatalogSyncPayload.TYPE)) {
                 PacketDistributor.sendToPlayer(player, payload);
+                syncRefineryRecipes(player);
             }
         }
     }
@@ -97,6 +112,7 @@ public final class DataCatalogNetworking {
         RiggingFitExceptions.resetToBuiltins();
         com.lex0v0.piranport.domain.npc.NpcCatalog.reset();
         com.lex0v0.piranport.domain.expedition.ExpeditionCatalog.clear();
+        PortRefineryCatalog.clear();
         NpcNetworking.resetClientState();
         ExpeditionNetworking.resetClientState();
     }
@@ -106,6 +122,5 @@ public final class DataCatalogNetworking {
         AbyssalShipSpecCatalog.resetToBuiltins();
         com.lex0v0.piranport.domain.abyssal.AbyssalFleetCatalog.resetToBuiltins();
         com.lex0v0.piranport.domain.campaign.SeaCampaignCatalog.resetToBuiltins();
-        com.lex0v0.piranport.domain.expedition.PortRefineryCatalog.clear();
     }
 }

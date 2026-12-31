@@ -36,6 +36,7 @@ import java.util.function.Supplier;
 import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -91,7 +92,7 @@ public final class HarborShopScreen extends AbstractHarborScreen<AbstractHarborF
     private static final int COLOR_LOCKED_BAR = NavalGuiTheme.LOCKED_BAR;
     private static final int COLOR_SOLD_TAG = 0xFF6B869B;
 
-    private static final ResourceLocation ELLA_AVATAR =
+    public static final ResourceLocation ELLA_AVATAR =
             ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "textures/gui/ella_avatar.png");
 
     private record CurrencySpec(
@@ -176,6 +177,12 @@ public final class HarborShopScreen extends AbstractHarborScreen<AbstractHarborF
         super(menu, playerInventory, title);
         this.imageWidth = WIN_W;
         this.imageHeight = WIN_H;
+    }
+
+    @Override
+    protected Rect2i recipeArea() {
+        // 入口仅覆盖标题，避开货币页签、购买按钮和二次确认。
+        return new Rect2i(8, 5, Math.min(TITLE_MIN_END - 12, font.width(windowTitle()) + 12), 14);
     }
 
     @Override

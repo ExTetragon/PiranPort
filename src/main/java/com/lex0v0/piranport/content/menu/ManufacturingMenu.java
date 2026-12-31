@@ -92,6 +92,7 @@ public abstract class ManufacturingMenu<M extends ManufacturingBlockEntity<?, B>
 
     protected abstract B loadBrowse(CompoundTag tag);
     public abstract List<E> visible();
+    protected abstract void revealTarget(ResourceLocation target);
     public abstract ResourceLocation entryId(E entry);
     // 开工意图中的目标字段名与提示文案前缀，保持两台设施原有网络格式和翻译键。
     public abstract String targetKey();
@@ -102,6 +103,22 @@ public abstract class ManufacturingMenu<M extends ManufacturingBlockEntity<?, B>
         List<E> entries = visible();
         if (entries.stream().noneMatch(entry -> entryId(entry).equals(browse.selected))) browse.selected = null;
         browse.scroll = Math.clamp(browse.scroll, 0, Math.max(0, entries.size() - 4));
+    }
+
+    // 只在备料成功后回传当前窗口的选择，常规机器同步不覆盖玩家刚修改的筛选。
+    private boolean syncFilledRecipe;
+
+    void selectFilledRecipe(ResourceLocation target) {
+        revealTarget(target);
+        var entries = visible();
+        browse.selected = target;
+        for (int i = 0; i < entries.size(); i++) {
+            if (entryId(entries.get(i)).equals(target)) {
+                browse.scroll = Math.clamp(browse.scroll, Math.max(0, i - 3), Math.min(i, Math.max(0, entries.size() - 4)));
+                break;
+            }
+        }
+        syncFilledRecipe = true;
     }
 
     protected boolean handleCargoBridgeAction(int action, CompoundTag data) {
@@ -185,11 +202,16 @@ public abstract class ManufacturingMenu<M extends ManufacturingBlockEntity<?, B>
         }
         int viewHash = computeViewHash(server);
         boolean forceSync = reconciled || viewHash != lastSyncedViewHash || hasExtraDirtyState(server);
-        if (sentRevision == Long.MIN_VALUE
+        if (syncFilledRecipe || sentRevision == Long.MIN_VALUE
                 || forceSync
                 || (machine.revision() != sentRevision && viewer.tickCount % 5 == 0)) {
             lastSyncedViewHash = viewHash;
-            CustomPacketPayload payload = syncPayload(buildSyncTag(server));
+            var data = buildSyncTag(server);
+            if (syncFilledRecipe) {
+                data.put("FilledRecipeView", browse.save());
+                syncFilledRecipe = false;
+            }
+            CustomPacketPayload payload = syncPayload(data);
             if (server.connection != null && server.connection.hasChannel(payload.type())) {
                 PacketDistributor.sendToPlayer(server, payload);
             }
@@ -199,6 +221,7 @@ public abstract class ManufacturingMenu<M extends ManufacturingBlockEntity<?, B>
 
     public void receiveState(CompoundTag data) {
         machine.loadWithComponents(data, viewer.registryAccess());
+        if (data.contains("FilledRecipeView")) browse = loadBrowse(data.getCompound("FilledRecipeView"));
         normalizeBrowse();
     }
 

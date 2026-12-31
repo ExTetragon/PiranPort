@@ -2,6 +2,7 @@ package com.lex0v0.piranport.client.gui.screen;
 
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -114,6 +115,20 @@ public abstract class ScaledContainerScreen<T extends AbstractContainerMenu> ext
     }
 
     protected boolean blocksExternalHover() { return false; }
+
+    // 子类按实际绘制位置提供相对窗口的配方入口。外部查看器用原始鼠标坐标减去未缩放的窗口原点。
+    protected @Nullable Rect2i recipeArea() { return null; }
+
+    public final @Nullable Rect2i recipeClickArea() {
+        if (blocksExternalHover()) return null;
+        Rect2i area = recipeArea();
+        if (area == null || screenScale == 1F) return area;
+        int x = leftPos + area.getX(), y = topPos + area.getY();
+        int left = Math.round(x * screenScale), top = Math.round(y * screenScale);
+        return new Rect2i(left - leftPos, top - topPos,
+                Math.round((x + area.getWidth()) * screenScale) - left,
+                Math.round((y + area.getHeight()) * screenScale) - top);
+    }
 
     @Override
     protected boolean isHovering(int x, int y, int width, int height, double mouseX, double mouseY) {
