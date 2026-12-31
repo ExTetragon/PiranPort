@@ -26,7 +26,7 @@ import org.jetbrains.annotations.Nullable;
 // JEI 船坞建造配方类别：展示舰船蓝图许可、燃油流体、弹药点数、钢/铝消耗与产出核心。
 final class ShipyardJeiCategory extends AbstractNavalJeiCategory<ShipyardRecipe> {
     static final int WIDTH = 176;
-    static final int HEIGHT = 58;
+    static final int HEIGHT = 78;
 
     private static final List<ItemStack> AMMO_OPTIONS = Arrays.stream(AmmunitionType.values())
             .map(t -> new ItemStack(ModItems.ammunition(t)))
@@ -101,8 +101,6 @@ final class ShipyardJeiCategory extends AbstractNavalJeiCategory<ShipyardRecipe>
             String badge = ship.tier().starString() + " · " + Component.translatable(ship.type().translationKey()).getString();
             g.drawString(font(), badge, WIDTH - 6 - font().width(badge), 6, TEXT_GOLD, false);
         }
-        String summary = Component.translatable("jei.piranport.workshop.summary",
-                recipe.fuel(), recipe.ammunition(), recipe.steel(), recipe.aluminum(), formatSeconds(recipe.seconds())).getString();
-        g.drawString(font(), font().plainSubstrByWidth(summary, WIDTH - 12), 6, 44, TEXT_MUTED, false);
+        drawWorkshopCosts(g, recipe.fuel(), recipe.ammunition(), recipe.steel(), recipe.aluminum(), recipe.seconds());
     }
 }

@@ -4,6 +4,7 @@ import com.lex0v0.piranport.content.blockentity.AbstractPortNpcAnchorBlockEntity
 import com.lex0v0.piranport.content.blockentity.AdmiraltyBlockEntity;
 import com.lex0v0.piranport.content.blockentity.HarborCanteenBlockEntity;
 import com.lex0v0.piranport.content.campaign.CampaignSiteTracker;
+import com.lex0v0.piranport.content.entity.npc.NpcTransactionService;
 import com.lex0v0.piranport.content.harbor.HarborRegistrySavedData;
 import com.lex0v0.piranport.content.item.AdmiraltyTerminalItem;
 import com.lex0v0.piranport.domain.npc.HarborFacilityType;
@@ -117,6 +118,8 @@ public class AbstractHarborFacilityMenu extends AbstractContainerMenu implements
     private boolean lastSyncedHarborLoaded = false;
     private boolean lastSyncedServerChunkLoadingAllowed = true;
     private int lastSyncedEquippedRefitCount = -1;
+    private int lastSyncedDrillCoreAmmoCount;
+    private int lastSyncedChunkLoadingReplacements;
     private Map<ResourceLocation, Integer> lastSyncedCargoCounts = Map.of();
     private int selectedCanteenIndex = 0;
     private @Nullable BlockPos selectedCanteenPos = null;
@@ -196,6 +199,8 @@ public class AbstractHarborFacilityMenu extends AbstractContainerMenu implements
         this.lastSyncedHarborLoaded = hub.harborLoaded();
         this.lastSyncedServerChunkLoadingAllowed = hub.serverChunkLoadingAllowed();
         this.lastSyncedEquippedRefitCount = hub.equippedRefitCount();
+        this.lastSyncedDrillCoreAmmoCount = hub.drillCoreAmmoCount();
+        this.lastSyncedChunkLoadingReplacements = hub.chunkLoadingReplacements();
     }
 
     public void syncCargoCoreIfChanged() {
@@ -299,6 +304,8 @@ public class AbstractHarborFacilityMenu extends AbstractContainerMenu implements
                     || !Objects.equals(name, lastSyncedHarborName)
                     || canteensHash != lastSyncedCanteensHash
                     || chunkLoadOn != lastSyncedChunkLoadingEnabled
+                    || (recOpt.isPresent() && HarborRegistrySavedData.chunkLoadingReplacements(sl, recOpt.get(), sp)
+                            != lastSyncedChunkLoadingReplacements)
                     || serverChunkAllowed != lastSyncedServerChunkLoadingAllowed
                     || (remoteMode && harborLoadedNow != lastSyncedHarborLoaded)
                     || (remoteMode && facilityType == HarborFacilityType.CANTEEN && remoteLoadedNow != lastSyncedRemoteCanteenLoaded)
@@ -319,11 +326,9 @@ public class AbstractHarborFacilityMenu extends AbstractContainerMenu implements
             }
         }
         if (facilityType == HarborFacilityType.ADMIRALTY) {
-            int refitTargets = PlayerRiggingRules.countEquippedRefitTargets(sp);
-            if (refitTargets != lastSyncedEquippedRefitCount) {
-                lastSyncedEquippedRefitCount = refitTargets;
-                dirty = true;
-            }
+            dirty |= PlayerRiggingRules.countEquippedRefitTargets(sp) != lastSyncedEquippedRefitCount;
+        } else if (facilityType == HarborFacilityType.ACADEMY) {
+            dirty |= NpcTransactionService.drillCoreAmmoCount(sp) != lastSyncedDrillCoreAmmoCount;
         }
 
         if (!remoteMode && getLoadedBlockEntity(sl, anchorPos) instanceof AbstractPortNpcAnchorBlockEntity be

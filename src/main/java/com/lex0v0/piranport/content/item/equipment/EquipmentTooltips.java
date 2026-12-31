@@ -34,9 +34,10 @@ public final class EquipmentTooltips {
         int remaining = EquipmentRules.remainingDurability(stack);
         if (remaining < stack.getMaxDamage()) result.add(line("durability", remaining, stack.getMaxDamage()));
         if (EquipmentRules.broken(stack)) result.add(Component.translatable("tooltip.piranport.equipment.broken").withStyle(ChatFormatting.RED));
-        if (value.category().group() == EquipmentCategory.Group.AIRCRAFT) {
+        if (value.category().group() == EquipmentCategory.Group.AIRCRAFT && value.fuelCapacity() > 0) {
             int fuelAmount = EquipmentRules.fuel(stack).getFluid().getAmount();
-            if (fuelAmount > 0) result.add(line("fuel", fuelAmount, value.fuelCapacity()));
+            result.add(line("fuel", String.format(Locale.ROOT, "%,d", fuelAmount),
+                    String.format(Locale.ROOT, "%,d", value.fuelCapacity())));
         }
         if (!details(stack).isEmpty()) result.add(line("hold_shift"));
         return result;
@@ -108,7 +109,7 @@ public final class EquipmentTooltips {
     }
 
     private static String signedFmt(double value) {
-        return (value > 0 ? "+" : "") + fmtTrim((float) value);
+        return (value > 0 ? "+" : "−") + fmtTrim((float) Math.abs(value));
     }
 
     private static void appendMainGunDetails(List<Component> lines, WeaponCombatSpec spec) {
@@ -125,8 +126,7 @@ public final class EquipmentTooltips {
         lines.add(line("stat.reload", fmtSec(spec.reloadTicks())));
         lines.add(line("stat.secondary_range", fmtInt(spec.effectiveRange())));
         lines.add(line("stat.aa_prox", fmt(spec.aaProximityRadius())));
-        lines.add(line(spec.canInterceptMissiles()
-                ? "secondary_anti_missile.yes" : "secondary_anti_missile.no"));
+        if (spec.canInterceptMissiles()) lines.add(line("secondary_anti_missile.yes"));
     }
 
     private static void appendTorpedoDetails(List<Component> lines, WeaponCombatSpec spec) {
@@ -191,7 +191,7 @@ public final class EquipmentTooltips {
     }
 
     private static String fmtSec(int ticks) {
-        return fmt(ticks / 20.0F);
+        return fmtTrim(ticks / 20.0F);
     }
 
     private static String fmtInt(double value) {

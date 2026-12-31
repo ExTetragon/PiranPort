@@ -488,6 +488,28 @@ public final class HarborRegistrySavedData extends SavedData {
         return false;
     }
 
+    public static int chunkLoadingReplacements(ServerLevel level, HarborRecord rec, net.minecraft.server.level.ServerPlayer player) {
+        if (rec.chunkLoadingEnabled() || rec.ownerUuid() == null
+                || !com.lex0v0.piranport.Config.isAdmiraltyChunkLoadingEnabled()
+                || !HarborLogisticsEngine.canManageHarborStructure(rec, player)) return 0;
+        return get(level).replacementsOnEnable(rec, null);
+    }
+
+    // 预览只数同港主的启用项，提交才收集需要更新的记录，沿用原登记顺序。
+    private int replacementsOnEnable(HarborRecord target, @Nullable List<HarborRecord> activeOthers) {
+        int count = 0;
+        for (BlockPos pos : byOwnerUuid.getOrDefault(target.ownerUuid(), Set.of())) {
+            if (pos.equals(target.admiraltyPos())) continue;
+            HarborRecord other = records.get(pos);
+            if (other != null && other.chunkLoadingEnabled()) {
+                count++;
+                if (activeOthers != null) activeOthers.add(other);
+            }
+        }
+        int cap = com.lex0v0.piranport.Config.maxChunkLoadedHarborsPerPlayer();
+        return Math.max(0, count - Math.max(0, cap - 1));
+    }
+
     public Optional<ChunkLoadToggleResult> setChunkLoadingEnabled(
             ServerLevel overworld,
             BlockPos admiraltyPos,
@@ -501,14 +523,8 @@ public final class HarborRegistrySavedData extends SavedData {
 
         List<HarborRecord> autoDisabled = new ArrayList<>();
         if (enabled) {
-            int cap = com.lex0v0.piranport.Config.maxChunkLoadedHarborsPerPlayer();
             List<HarborRecord> activeOthers = new ArrayList<>();
-            for (HarborRecord other : ownedHarbors(existing.ownerUuid())) {
-                if (!other.admiraltyPos().equals(key) && other.chunkLoadingEnabled()) {
-                    activeOthers.add(other);
-                }
-            }
-            int toDisable = Math.max(0, activeOthers.size() - Math.max(0, cap - 1));
+            int toDisable = replacementsOnEnable(existing, activeOthers);
             for (int i = 0; i < toDisable; i++) {
                 HarborRecord disabled = activeOthers.get(i).withChunkLoadingEnabled(false);
                 putRecord(disabled);

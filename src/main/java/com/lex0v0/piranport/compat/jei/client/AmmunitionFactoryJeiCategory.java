@@ -20,7 +20,7 @@ import org.jetbrains.annotations.Nullable;
 // JEI 弹药生产线配方类别：展示铜锭、钢粒、铝粒与火药原料消耗及产出弹药点数。
 final class AmmunitionFactoryJeiCategory extends AbstractNavalJeiCategory<AmmunitionFactoryRecipe> {
     static final int WIDTH = 176;
-    static final int HEIGHT = 54;
+    static final int HEIGHT = 40;
 
     AmmunitionFactoryJeiCategory(IGuiHelper guiHelper) {
         super(guiHelper, "ammunition_factory", AmmunitionFactoryRecipe.class,
@@ -51,7 +51,7 @@ final class AmmunitionFactoryJeiCategory extends AbstractNavalJeiCategory<Ammuni
         builder.addSlot(RecipeIngredientRole.INPUT, 6 + idx * 22, 18)
                 .addItemStack(new ItemStack(item, Math.min(64, count)))
                 .addRichTooltipCallback((view, tooltip) ->
-                        tooltip.add(Component.translatable("jei.piranport.cost.exact_count", count)
+                        tooltip.add(Component.translatable("jei.piranport.cost.exact_count", count, item.getDescription())
                                 .withStyle(ChatFormatting.YELLOW)));
         return idx + 1;
     }
@@ -66,11 +66,9 @@ final class AmmunitionFactoryJeiCategory extends AbstractNavalJeiCategory<Ammuni
         drawArrowIcon(g, 118, 22);
 
         AmmunitionType type = recipe.ammunition();
-        Component title = type != null ? Component.translatable(type.translationKey()) : Component.literal(recipe.target().getPath());
-        g.drawString(font(), font().plainSubstrByWidth(title.getString(), WIDTH - 12), 6, 5, TEXT_MAIN, false);
-        int ptsPerBatch = type != null ? type.materialPoints() * recipe.count() : recipe.count();
-        String footer = Component.translatable("jei.piranport.ammo.batch",
-                recipe.count(), ptsPerBatch, formatSeconds(recipe.seconds())).getString();
-        g.drawString(font(), font().plainSubstrByWidth(footer, WIDTH - 12), 6, 40, TEXT_MUTED, false);
+        String summary = Component.translatable("jei.piranport.ammo.batch", recipe.count(),
+                Component.translatable(type.translationKey()), (long) type.materialPoints() * recipe.count(),
+                formatSeconds(recipe.seconds())).getString();
+        drawLine(g, summary, 5, TEXT_MAIN);
     }
 }

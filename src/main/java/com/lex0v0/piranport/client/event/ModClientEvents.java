@@ -182,6 +182,8 @@ public final class ModClientEvents {
     public static void registerClientReloadListeners(RegisterClientReloadListenersEvent event) {
         event.registerReloadListener(RiggingAssetRegistry.INSTANCE);
         event.registerReloadListener(OrdnanceMesh.RELOAD);
+        event.registerReloadListener((net.minecraft.server.packs.resources.ResourceManagerReloadListener)
+                manager -> com.lex0v0.piranport.client.gui.guide.GuideData.resourcesChanged());
     }
 
     @SubscribeEvent
@@ -287,8 +289,10 @@ public final class ModClientEvents {
                     ModClientEvents::handleHarborDeregisterPrompt);
             com.lex0v0.piranport.network.ExpeditionNetworking.setClientOverlayHandler(
                     com.lex0v0.piranport.client.harbor.ClientHarborOverlayState::applyLogisticsOverlay);
+            com.lex0v0.piranport.network.DataCatalogNetworking.setClientObserver(
+                    com.lex0v0.piranport.client.gui.guide.GuideData::catalogReceived);
             com.lex0v0.piranport.content.item.HarborManualItem.setClientHandlers(
-                    com.lex0v0.piranport.client.gui.screen.HarborGuideScreen::open,
+                    com.lex0v0.piranport.client.gui.screen.HarborGuideScreen::openManual,
                     com.lex0v0.piranport.client.gui.screen.HarborGuideScreen::appendKeyHint);
             TargetBeaconConfig.setClientGlowingSupplier(() -> ClientConfig.SHOW_TARGET_BEACON_VISUALS.get());
             RiggingZoomController.ensureRegistered();
@@ -309,11 +313,11 @@ public final class ModClientEvents {
         String displayName = payload.harborName().isEmpty()
                 ? Component.translatable("gui.piranport.admiralty.default_name").getString()
                 : payload.harborName();
-        Component body = payload.fromRemoteMenu()
-                ? Component.translatable("gui.piranport.admiralty.deregister_remote_body",
-                        displayName, payload.boundContainers())
-                : Component.translatable("gui.piranport.admiralty.deregister_body",
-                        payload.ownedCount(), payload.maxAllowed(), displayName, payload.boundContainers());
+        boolean remote = payload.fromRemoteMenu();
+        Component body = payload.boundContainers() == 0
+                ? Component.translatable(remote ? "gui.piranport.admiralty.deregister_none" : "gui.piranport.admiralty.deregister_body", displayName)
+                : Component.translatable(remote ? "gui.piranport.admiralty.deregister_remote_body" : "gui.piranport.admiralty.deregister_limit_bound",
+                        displayName, payload.boundContainers());
         mc.setScreen(new net.minecraft.client.gui.screens.ConfirmScreen(
                 confirmed -> {
                     if (confirmed) {

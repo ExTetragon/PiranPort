@@ -465,7 +465,7 @@ public final class DecisiveBattleTracker {
                 .withStyle(ChatFormatting.AQUA);
         broadcastNearby(sl, turret.blockPosition(), 256, msg, false);
         broadcastNearby(sl, turret.blockPosition(), 256,
-                RewardChestSupport.formatLocationMessage(turret.blockPosition(), placedChests), false);
+                RewardChestSupport.formatLocationMessage(placedChests), false);
 
         // 实时同步给交战中同簇主岛（非满配复战局）
         if (dimRuns != null) {
@@ -705,7 +705,7 @@ public final class DecisiveBattleTracker {
         }
 
         List<BlockPos> placedChests = RewardChestSupport.spawnRewardChests(sl, run.beaconPos, rewards, false, null);
-        Component locationMsg = RewardChestSupport.formatLocationMessage(run.beaconPos, placedChests);
+        Component locationMsg = RewardChestSupport.formatLocationMessage(placedChests);
 
         for (UUID pid : run.participantUuids) {
             ServerPlayer sp = sl.getServer().getPlayerList().getPlayer(pid);
@@ -745,13 +745,17 @@ public final class DecisiveBattleTracker {
         cleanupRunEntities(sl, run);
         DecisiveClusterSavedData clusterData = DecisiveClusterSavedData.get(sl);
         clusterData.removeActiveRun(run.beaconPos);
-        boolean conquered = clusterData.isConquered(run.clusterKey);
+        var state = clusterData.stateOf(run.clusterKey);
         DecisiveCommandBeaconBlockEntity be = getLoadedBlockEntity(sl, run.beaconPos, DecisiveCommandBeaconBlockEntity.class);
         if (be != null) {
-            be.resetToPreBattle(sl, conquered);
+            be.resetToPreBattle(sl, state.conquered());
         }
-        broadcastNearby(sl, run.beaconPos, DecisiveBossPhase.TERMINAL_JAM_RADIUS,
-                Component.translatable(msgKey).withStyle(ChatFormatting.YELLOW), true);
+        var reason = Component.translatable(msgKey).withStyle(ChatFormatting.YELLOW);
+        int destroyed = run.rematch ? 0 : state.weakenedCount();
+        if (destroyed > 0) {
+            reason.append("\n").append(Component.translatable("message.piranport.decisive.weakened_kept", destroyed));
+        }
+        broadcastNearby(sl, run.beaconPos, DecisiveBossPhase.TERMINAL_JAM_RADIUS, reason, destroyed == 0);
     }
 
     private static void cleanupRunEntities(ServerLevel sl, ActiveDecisiveRun run) {

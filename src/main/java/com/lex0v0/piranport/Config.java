@@ -80,8 +80,8 @@ public class Config {
                 .translation("piranport.configuration.general")
                 .push("general");
         DEBUG_LOGGING = BUILDER
-                .comment("是否输出本模组的额外调试日志；记录实际状态变化，高频操作每5秒汇总，不影响其他模组日志级别",
-                        "Enable additional PiranPort debug logs for actual state changes, with frequent operations summarized every 5 seconds. Other mods' logging levels are unchanged.")
+                .comment("记录本模组状态变化，高频操作约每 5 秒汇总",
+                        "Log PiranPort state changes and summarize frequent actions about every 5 seconds")
                 .translation("piranport.configuration.debugLogging")
                 .define("debugLogging", false);
         BUILDER.pop();
@@ -106,18 +106,18 @@ public class Config {
                 .translation("piranport.configuration.maxAdmiraltiesPerPlayer")
                 .defineInRange("maxAdmiraltiesPerPlayer", 1, 0, 16);
         RESTRICT_LOGISTICS_TO_OWNER = BUILDER
-                .comment("开启后仅提督府所有者本人可绑定/解绑外部容器；默认关闭（持同港终端且 8 格内即可操作，适合好友联机）",
-                        "If enabled, only the Admiralty owner may bind/unbind external containers; default false (any player within 8 blocks holding a linked terminal may edit).")
+                .comment("将有主港区的港务人员显示、秘书舰任免、扩建、远征调度和物流管理限于港主及管理员",
+                        "In owned harbors, only the owner and operators can toggle staff visibility, appoint or dismiss the secretary ship, expand the harbor, dispatch expeditions or manage logistics")
                 .translation("piranport.configuration.restrictLogisticsToOwner")
                 .define("restrictLogisticsToOwner", false);
         ENABLE_ADMIRALTY_CHUNK_LOADING = BUILDER
-                .comment("是否允许港主在提督府或提督终端中开启港区受控区块常载（仅港主在线时生效，仅覆盖提督府半径内区块）；默认开启",
-                        "Allow harbor owners to toggle controlled chunk loading for their Admiralty radius while online. Enabled by default.")
+                .comment("仅在港主在线时保持港区范围内的区块加载",
+                        "Keep chunks within the harbor loaded only while its owner is online")
                 .translation("piranport.configuration.enableAdmiraltyChunkLoading")
                 .define("enableAdmiraltyChunkLoading", true);
         MAX_CHUNK_LOADED_HARBORS_PER_PLAYER = BUILDER
-                .comment("每名港主同时允许激活受控区块常载的提督府数量上限（默认 1，范围 1–4）",
-                        "Maximum number of chunk-loaded Admiralties active simultaneously per harbor owner (default 1, range 1-4).")
+                .comment("每名港主可常加载的港区数，默认 1，范围 1–4。达到上限后，再开启会关闭其他港区的常加载",
+                        "Harbors kept loaded per owner (default 1, range 1–4). At the limit, enabling chunk loading here disables it in other harbors")
                 .translation("piranport.configuration.maxChunkLoadedHarborsPerPlayer")
                 .defineInRange("maxChunkLoadedHarborsPerPlayer", 1, 1, 4);
         BUILDER.pop();
@@ -127,28 +127,28 @@ public class Config {
                 .translation("piranport.configuration.rigging")
                 .push("rigging");
         ALLOW_CORE_RIGHT_CLICK_OPEN = BUILDER
-                .comment("是否允许非潜行状态下手持舰装核心右键空气打开当前玩家的舰装界面；默认关闭，避免误触",
-                        "Allow opening the player's rigging screen by right-clicking air while holding a rigging core without sneaking. Disabled by default.")
+                .comment("手持核心且未潜行时，右键打开舰装界面，默认关闭",
+                        "Right-click with a rigging core while not sneaking to open the rigging screen. Disabled by default")
                 .translation("piranport.configuration.allowCoreRightClickOpen")
                 .define("allowCoreRightClickOpen", false);
         TRANSFORM_COOLDOWN_SECONDS = BUILDER
-                .comment("舰娘变身与解除变身的双向冷却时长（秒）；0 表示关闭冷却",
-                        "Cooldown duration in seconds applied when entering or exiting shipgirl form; 0 disables cooldown.")
+                .comment("变身和解除后均需等待指定秒数，设为 0 可取消冷却",
+                        "Seconds to wait after transforming or reverting. Set to 0 to remove the cooldown")
                 .translation("piranport.configuration.transformCooldownSeconds")
                 .defineInRange("transformCooldownSeconds", 10, 0, 3600);
         MIN_TRANSFORM_FUEL_MB = BUILDER
-                .comment("生存或冒险模式进入舰娘状态所需的最小核心燃油量（mB）",
-                        "Minimum core fuel in mB required to enter shipgirl form in Survival or Adventure mode.")
+                .comment("生存和冒险模式变身所需的最低核心油量（mB）",
+                        "Minimum core fuel in mB to transform in Survival or Adventure mode")
                 .translation("piranport.configuration.minTransformFuelMb")
                 .defineInRange("minTransformFuelMb", 100, 0, 64_000);
         HOT_SWAP_WARMUP_SECONDS = BUILDER
-                .comment("变身期间更换武器或设备后，新件生效前的预热时长（秒）",
-                        "Warmup delay in seconds before a newly swapped weapon or equipment takes effect while transformed.")
+                .comment("变身时更换的武器或设备需预热后生效，单位为秒",
+                        "Warmup in seconds for weapons and equipment swapped while transformed")
                 .translation("piranport.configuration.hotSwapWarmupSeconds")
                 .defineInRange("hotSwapWarmupSeconds", 4, 0, 60);
         AIRCRAFT_REFUEL_RESERVE_SECONDS = BUILDER
-                .comment("变身态自动为舰载机补油时，为核心预留的巡航续航保底时长（秒）；核心油量低于该保底线时暂停给飞机补油",
-                        "Seconds of cruise fuel reserved in the core during automatic aircraft refueling; refueling pauses when core fuel drops to or below this reserve.")
+                .comment("为核心预留指定秒数的巡航燃油，至少保留变身所需燃油",
+                        "Seconds of cruise fuel kept in the core during aircraft refueling, with at least enough to transform")
                 .translation("piranport.configuration.aircraftRefuelReserveSeconds")
                 .defineInRange("aircraftRefuelReserveSeconds", 60, 0, 3600);
         SUBMARINE_MAX_DIVE_SECONDS = BUILDER
@@ -157,45 +157,45 @@ public class Config {
                 .translation("piranport.configuration.submarineMaxDiveSeconds")
                 .defineInRange("submarineMaxDiveSeconds", 120, 30, 600);
 
-        // 舰娘三船型×三档位耗油子分组。
-        BUILDER.comment("大/中/小型船在待机、水面巡航、水面冲刺三档下的每秒耗油率（mB/秒）",
-                        "Fuel consumption rates per second (mB/s) for large, medium, and small ships across idle, water cruise, and water sprint.")
+        // 按舰体大小与航行状态设置基础耗油率。
+        BUILDER.comment("变身后的基础耗油率，实际耗油受配装和战术影响",
+                        "Base fuel use while transformed. Actual fuel use depends on loadout and tactics")
                 .translation("piranport.configuration.fuel_rates")
                 .push("fuel_rates");
         LARGE_IDLE_FUEL_PER_SECOND = BUILDER
-                .comment("大型船舰娘状态待机耗油率（mB/秒）", "Idle fuel consumption rate for large ships while transformed (mB/s).")
+                .comment("大型舰待机耗油（mB/s）", "Large Ship Idle Fuel (mB/s)")
                 .translation("piranport.configuration.largeIdleFuelPerSecond")
                 .defineInRange("largeIdleFuelPerSecond", 8, 0, 1000);
         LARGE_CRUISE_FUEL_PER_SECOND = BUILDER
-                .comment("大型船舰娘状态水面巡航耗油率（mB/秒）", "Water cruise fuel consumption rate for large ships while transformed (mB/s).")
+                .comment("大型舰巡航耗油（mB/s）", "Large Ship Cruise Fuel (mB/s)")
                 .translation("piranport.configuration.largeCruiseFuelPerSecond")
                 .defineInRange("largeCruiseFuelPerSecond", 16, 0, 1000);
         LARGE_SPRINT_FUEL_PER_SECOND = BUILDER
-                .comment("大型船舰娘状态水面冲刺耗油率（mB/秒）", "Water sprint fuel consumption rate for large ships while transformed (mB/s).")
+                .comment("大型舰冲刺耗油（mB/s）", "Large Ship Sprint Fuel (mB/s)")
                 .translation("piranport.configuration.largeSprintFuelPerSecond")
                 .defineInRange("largeSprintFuelPerSecond", 24, 0, 1000);
         MEDIUM_IDLE_FUEL_PER_SECOND = BUILDER
-                .comment("中型船舰娘状态待机耗油率（mB/秒）", "Idle fuel consumption rate for medium ships while transformed (mB/s).")
+                .comment("中型舰待机耗油（mB/s）", "Medium Ship Idle Fuel (mB/s)")
                 .translation("piranport.configuration.mediumIdleFuelPerSecond")
                 .defineInRange("mediumIdleFuelPerSecond", 6, 0, 1000);
         MEDIUM_CRUISE_FUEL_PER_SECOND = BUILDER
-                .comment("中型船舰娘状态水面巡航耗油率（mB/秒）", "Water cruise fuel consumption rate for medium ships while transformed (mB/s).")
+                .comment("中型舰巡航耗油（mB/s）", "Medium Ship Cruise Fuel (mB/s)")
                 .translation("piranport.configuration.mediumCruiseFuelPerSecond")
                 .defineInRange("mediumCruiseFuelPerSecond", 12, 0, 1000);
         MEDIUM_SPRINT_FUEL_PER_SECOND = BUILDER
-                .comment("中型船舰娘状态水面冲刺耗油率（mB/秒）", "Water sprint fuel consumption rate for medium ships while transformed (mB/s).")
+                .comment("中型舰冲刺耗油（mB/s）", "Medium Ship Sprint Fuel (mB/s)")
                 .translation("piranport.configuration.mediumSprintFuelPerSecond")
                 .defineInRange("mediumSprintFuelPerSecond", 18, 0, 1000);
         SMALL_IDLE_FUEL_PER_SECOND = BUILDER
-                .comment("小型船舰娘状态待机耗油率（mB/秒）", "Idle fuel consumption rate for small ships while transformed (mB/s).")
+                .comment("小型舰待机耗油（mB/s）", "Small Ship Idle Fuel (mB/s)")
                 .translation("piranport.configuration.smallIdleFuelPerSecond")
                 .defineInRange("smallIdleFuelPerSecond", 4, 0, 1000);
         SMALL_CRUISE_FUEL_PER_SECOND = BUILDER
-                .comment("小型船舰娘状态水面巡航耗油率（mB/秒）", "Water cruise fuel consumption rate for small ships while transformed (mB/s).")
+                .comment("小型舰巡航耗油（mB/s）", "Small Ship Cruise Fuel (mB/s)")
                 .translation("piranport.configuration.smallCruiseFuelPerSecond")
                 .defineInRange("smallCruiseFuelPerSecond", 8, 0, 1000);
         SMALL_SPRINT_FUEL_PER_SECOND = BUILDER
-                .comment("小型船舰娘状态水面冲刺耗油率（mB/秒）", "Water sprint fuel consumption rate for small ships while transformed (mB/s).")
+                .comment("小型舰冲刺耗油（mB/s）", "Small Ship Sprint Fuel (mB/s)")
                 .translation("piranport.configuration.smallSprintFuelPerSecond")
                 .defineInRange("smallSprintFuelPerSecond", 12, 0, 1000);
         BUILDER.pop();
@@ -211,28 +211,28 @@ public class Config {
                 .translation("piranport.configuration.retainBrokenEquipment")
                 .define("retainBrokenEquipment", true);
         ALLOW_AUTO_QUICK_REPAIR_FROM_INVENTORY_AND_CARGO = BUILDER
-                .comment("变身态自动快修时，除核心设备栏外是否允许顺延消耗舰船仓库与玩家背包中的快修；默认开启",
-                        "Allow automatic quick repair while transformed to also consume quick repair tools from ship cargo and player inventory after equipment slots. Enabled by default.")
+                .comment("变身时自动快修先使用设备栏的快修，再依次使用舰舱和背包中的快修",
+                        "While transformed, use Quick Repair from equipment slots first, then cargo, then inventory")
                 .translation("piranport.configuration.allowAutoQuickRepairFromInventoryAndCargo")
                 .define("allowAutoQuickRepairFromInventoryAndCargo", true);
         ALLOW_MANUAL_QUICK_REPAIR = BUILDER
-                .comment("是否允许玩家手动手持快修右键瞬时回血（不限是否变身态，满血且未着火禁止使用）；默认开启",
-                        "Allow players to manually right-click quick repair tools for instant healing regardless of transformed state (blocked when full health and not burning). Enabled by default.")
+                .comment("非作战态下，受伤或着火时可手持快修右键使用。与自动快修共用冷却",
+                        "Outside combat mode, right-click with a Quick Repair Tool Set when hurt or on fire. Shares a cooldown with automatic repair")
                 .translation("piranport.configuration.allowManualQuickRepair")
                 .define("allowManualQuickRepair", true);
         QUICK_REPAIR_COOLDOWN_TICKS = BUILDER
-                .comment("快修的手动与自动共享冷却时长（tick，20 tick = 1 秒）；默认 40 tick（2 秒）",
-                        "Shared cooldown in ticks for both automatic and manual quick repair (20 ticks = 1 second). Default is 40 ticks (2 seconds).")
+                .comment("手动与自动快修共享冷却，单位为刻",
+                        "Shared cooldown in ticks for manual and automatic Quick Repair")
                 .translation("piranport.configuration.quickRepairCooldownTicks")
                 .defineInRange("quickRepairCooldownTicks", 40, 10, 600);
         ALLOW_DAMAGE_CONTROL_FROM_PLAYER_INVENTORY = BUILDER
-                .comment("变身态除核心设备栏外是否允许顺延消耗舰船仓库与玩家背包中的损管；非变身态触发亦须开启此项；默认开启",
-                        "Allow damage control consumption from ship cargo and player inventory after equipment slots while transformed. Also required for untransformed damage control. Enabled by default.")
+                .comment("变身时优先使用设备栏损管，再依次使用舰舱和背包中的损管。关闭后，未变身时也无法使用损管",
+                        "While transformed, use Damage Control from equipment slots first, then cargo, then inventory. Disabling this also blocks Damage Control outside shipgirl form")
                 .translation("piranport.configuration.allowDamageControlFromPlayerInventory")
                 .define("allowDamageControlFromPlayerInventory", true);
         ALLOW_DAMAGE_CONTROL_WHEN_UNTRANSFORMED = BUILDER
-                .comment("是否允许非变身态触发损管免死；须与允许背包损管开关同时开启，且仅消耗玩家原版背包",
-                        "Allow damage control to trigger while untransformed; requires allowDamageControlFromPlayerInventory and only consumes from the player's vanilla inventory.")
+                .comment("需同时开启「允许使用舰舱与背包损管」，仅使用背包中的损管",
+                        "Requires “Allow Damage Control from Cargo & Inventory”. Only uses Damage Control from your inventory")
                 .translation("piranport.configuration.allowDamageControlWhenUntransformed")
                 .define("allowDamageControlWhenUntransformed", false);
         ALLOW_QUICK_REPAIR_IMMEDIATE_FLOODING_CLEAR = BUILDER
@@ -272,8 +272,8 @@ public class Config {
                 .translation("piranport.configuration.enableMawsWarning")
                 .define("enableMawsWarning", true);
         MK10_AUTO_GUARD_COOLDOWN_TICKS = BUILDER
-                .comment("MK-10 自动反导警戒触发后的玩家级共享冷却时长（tick，20 tick = 1 秒）；配置重载不影响已开始的冷却",
-                        "Player-wide shared cooldown in ticks after MK-10 auto anti-missile guard fires (20 ticks = 1 second). Reloading does not reset active cooldowns.")
+                .comment("同一玩家的 MK-10 共享反导冷却，单位为刻。重载配置不影响已开始的冷却",
+                        "One interception cooldown in ticks applies to all MK-10s equipped by the same player. Reloading does not reset active cooldowns")
                 .translation("piranport.configuration.mk10AutoGuardCooldownTicks")
                 .defineInRange("mk10AutoGuardCooldownTicks", 120, 20, 600);
         PLAYER_NAVAL_DAMAGE_MULTIPLIER = BUILDER
@@ -297,13 +297,13 @@ public class Config {
                 .translation("piranport.configuration.enableAbyssalEpfPierce")
                 .define("enableAbyssalEpfPierce", true);
         ENABLE_NAVAL_WEATHER_MODIFIERS = BUILDER
-                .comment("是否开启极简昼夜与雨天海战环境联动（主世界夜间无雷达锁距 -15% 与鱼雷气泡减半；雨/雷暴缩短易燃时长 30%；绝不禁飞）",
-                        "Enable minimalist day/night & rain naval combat modifiers (Overworld night -15% lock range without radar & halved torpedo bubbles; rain/thunder -30% flammable duration; never bans aircraft).")
+                .comment("夜间无雷达时水面锁定距离缩短 15%。夜间鱼雷气泡减半。雨天或雷暴时易燃时间缩短 30%。深海意志世界不受影响",
+                        "At night, surface lock range without radar drops by 15% and torpedoes release half as many bubbles. Rain and thunderstorms cut flammable time by 30%. Abyssal Will is unaffected")
                 .translation("piranport.configuration.enableNavalWeatherModifiers")
                 .define("enableNavalWeatherModifiers", true);
         ENABLE_HOSTILE_HE_IGNITION = BUILDER
-                .comment("是否开启高阶深海（T3 15%/T4与精英 20%/院长 25%）HE 直击低概率点火（仅直击且实际扣血 > 0 时触发，溅射绝不点火）；默认开启",
-                        "Enable low-chance ignition from high-tier Abyssal HE direct hits (T3 15%, T4/Elite 20%, Boss 25%; direct hits with post-mitigation damage > 0 only). Enabled by default.")
+                .comment("高阶深海高爆弹直击并造成伤害时有机会点火，溅射不会点火。T3 为 15%，T4 和精英为 20%，院长为 25%",
+                        "Only damaging direct HE hits can start fires. The chance is 15% for T3, 20% for T4 and elites, and 25% for bosses")
                 .translation("piranport.configuration.enableHostileHeIgnition")
                 .define("enableHostileHeIgnition", true);
         BUILDER.pop();
@@ -313,13 +313,13 @@ public class Config {
                 .translation("piranport.configuration.abyssal")
                 .push("abyssal");
         ENABLE_ABYSSAL_NATURAL_SPAWN = BUILDER
-                .comment("是否允许深海重巡等敌舰在深海群系开阔水面低概率自然生成（自动避开在册提督府半径 + 32 格安全区）；默认开启",
-                        "Allow Abyssal ships to naturally spawn rarely on open deep ocean water (automatically excluded within registered Admiralty radius + 32 blocks). Enabled by default.")
+                .comment("允许深海敌舰在开阔深海水面自然生成，避开在册港区及其外侧 32 格，战斗遗迹和深海意志世界单独设置",
+                        "Allow Abyssal ships to spawn on open water in deep oceans, outside registered harbors and their 32-block buffer. Combat ruins and Abyssal Will have separate settings")
                 .translation("piranport.configuration.enableAbyssalNaturalSpawn")
                 .define("enableAbyssalNaturalSpawn", true);
         STRUCTURE_RESPAWN_MODE = BUILDER
-                .comment("主世界战斗遗迹重刷模式。DISABLED 仅初始驻军，LIMITED 清场 5 分钟后限量巡逻，VANILLA 原有自然重刷。",
-                        "Overworld ruins. DISABLED keeps initial guards only, LIMITED allows patrols five minutes after clearing, VANILLA retains natural respawns.")
+                .comment("DISABLED　仅初始驻军。LIMITED（默认）　清场 5 分钟后可少量生成深海。VANILLA　按遗迹原有规则自然生成",
+                        "DISABLED keeps only the initial garrison. LIMITED (default) allows a few Abyssals to spawn 5 minutes after clearing the site. VANILLA uses the original natural spawning rules for the ruins")
                 .translation("piranport.configuration.structureRespawnMode")
                 .defineEnum("structureRespawnMode", Mode.LIMITED);
         ABYSSAL_DAMAGE_MULTIPLIER = BUILDER
@@ -328,29 +328,29 @@ public class Config {
                 .translation("piranport.configuration.abyssalDamageMultiplier")
                 .defineInRange("abyssalDamageMultiplier", 1.0, 0.1, 3.0);
         ABYSSAL_FRIENDLY_FIRE_MODE = BUILDER
-                .comment("深海敌舰之间的默认友伤策略：NEVER=免疫、SPLASH_ONLY=直击穿模且溅射生效（默认）、FULL=直击与溅射均生效；单型号/武器/环境可按四级优先级覆写",
-                        "Default friendly-fire policy between Abyssal units: NEVER, SPLASH_ONLY (default, direct hits pass through while AOE splash applies), or FULL.")
+                .comment("NEVER 免疫友伤。SPLASH_ONLY 直击穿过友军、仅溅射生效。FULL 直击和溅射均生效",
+                        "NEVER prevents friendly fire. SPLASH_ONLY lets direct shots pass through allies but allows splash damage. FULL allows direct and splash damage")
                 .translation("piranport.configuration.abyssalFriendlyFireMode")
                 .defineEnum("abyssalFriendlyFireMode", AbyssalFriendlyFireMode.SPLASH_ONLY,
                         AbyssalFriendlyFireMode.NEVER, AbyssalFriendlyFireMode.SPLASH_ONLY, AbyssalFriendlyFireMode.FULL);
         ABYSSAL_FRIENDLY_FIRE_DAMAGE_MULTIPLIER = BUILDER
-                .comment("深海默认友伤的伤害倍率（默认 0.25，即 25% 溅射误伤，支持玩家拉怪借刀杀人且避免自相残杀）",
-                        "Default damage multiplier for Abyssal friendly fire (default 0.25).")
+                .comment("只调整当前模式允许的深海友伤，默认造成原伤害的 25%",
+                        "Only scales Abyssal friendly fire allowed by the current mode. Defaults to 25% of the original damage")
                 .translation("piranport.configuration.abyssalFriendlyFireDamageMultiplier")
                 .defineInRange("abyssalFriendlyFireDamageMultiplier", 0.25, 0.0, 2.0);
         ENABLE_ABYSSAL_DIMENSION_NATURAL_SPAWN = BUILDER
-                .comment("是否启用深海意志世界（piranport:abyssal_will）独立的自然深海巡逻刷新；默认开启，与主世界开关完全解耦",
-                        "Enable independent natural Abyssal patrol spawning in the Abyssal Will dimension (piranport:abyssal_will). Enabled by default.")
+                .comment("独立控制深海意志世界的深海舰船自然生成，不受普通海域设置影响",
+                        "Control natural Abyssal ship spawning in Abyssal Will independently of the ocean setting")
                 .translation("piranport.configuration.enableAbyssalDimensionNaturalSpawn")
                 .define("enableAbyssalDimensionNaturalSpawn", true);
         ABYSSAL_DIMENSION_PATROL_SQUAD_CHANCE = BUILDER
-                .comment("深海意志世界自然巡逻以 2–3 艘微型编队出击的概率（其余为单舰游弋）；默认 0.30",
-                        "Probability that a natural patrol in the Abyssal Will dimension spawns as a 2-3 ship mini-squad instead of a solo ship (default 0.30).")
+                .comment("默认有 30% 概率尝试生成 2–3 艘编队，剩余名额不足 3 艘时只尝试单舰",
+                        "By default, there is a 30% chance to try spawning 2–3 ships together. With fewer than 3 slots left, the game only tries to spawn one ship")
                 .translation("piranport.configuration.abyssalDimensionPatrolSquadChance")
                 .defineInRange("abyssalDimensionPatrolSquadChance", 0.30, 0.0, 1.0);
         ABYSSAL_DIMENSION_MAX_NEARBY_HOSTILES = BUILDER
-                .comment("深海意志世界单名玩家周边 128 格内的敌对深海自然巡逻并发上限；默认 12",
-                        "Maximum nearby hostile Abyssal ships allowed within 128 blocks of a player for Abyssal Will natural patrols (default 12).")
+                .comment("玩家 128 格内深海舰船达到上限后，暂停为该玩家自然生成，默认 12 艘",
+                        "Pause natural spawning for a player when the number of Abyssal ships within 128 blocks reaches the limit. Defaults to 12 ships")
                 .translation("piranport.configuration.abyssalDimensionMaxNearbyHostiles")
                 .defineInRange("abyssalDimensionMaxNearbyHostiles", 12, 0, 48);
         CAMPAIGN_SITE_COOLDOWN_SECONDS = BUILDER
@@ -362,44 +362,44 @@ public class Config {
 
         // 世界结构生成密度分组。
         BUILDER.comment(
-                        "世界结构生成密度配置（倍率 0.0=禁用新生成与未加载预测，0.25–4.0 按二维面积等比缩放，默认 1.0）。",
-                        "注意：① 仅作用于新生成区块，不会删除或移动老存档已生成结构；② 既有主世界遗迹保留固定区块距离的 exclusion_zone 互斥，调高某一遗迹密度可能略微压低相邻遗迹密度；③ 海域战役浮标密度与单站冷却共同决定远洋复刷节奏。",
-                        "Worldgen structure density multipliers (0.0 disables new generation & unloaded predictions; 0.25–4.0 scales 2D area density; default 1.0). Affects newly generated chunks only.")
+                        "默认 1，设为 0 后停止生成，已有遗迹保留",
+                        "设为 0 时，雷达海图不再标出尚未生成的目标",
+                        "Defaults to 1. Set to 0 to stop new structures from generating and remove ungenerated targets from the Radar Sea Chart. Existing structures remain")
                 .translation("piranport.configuration.worldgen")
                 .push("worldgen");
         PORTAL_RUIN_DENSITY = BUILDER
-                .comment("主世界传送门遗迹生成密度倍率（默认 1.0；0.0 禁用新生成）",
-                        "Overworld Abyssal Portal Ruin density multiplier (default 1.0; 0.0 disables new generation).")
+                .comment("调整主世界的传送门遗迹",
+                        "Applies to portal ruins in the Overworld")
                 .translation("piranport.configuration.portalRuinDensity")
                 .defineInRange("portalRuinDensity", 1.0, 0.0, 4.0);
         SUPPLY_STATION_DENSITY = BUILDER
-                .comment("主世界深海补给站生成密度倍率（默认 1.0；0.0 禁用新生成）",
-                        "Overworld Abyssal Supply Station density multiplier (default 1.0; 0.0 disables new generation).")
+                .comment("调整主世界的深海补给站",
+                        "Applies to Abyssal supply stations in the Overworld")
                 .translation("piranport.configuration.supplyStationDensity")
                 .defineInRange("supplyStationDensity", 1.0, 0.0, 4.0);
         OUTPOST_DENSITY = BUILDER
-                .comment("主世界深海前哨站与沿海前哨站生成密度倍率（默认 1.0；0.0 禁用新生成）",
-                        "Overworld Abyssal Outpost & Coastal Outpost density multiplier (default 1.0; 0.0 disables new generation).")
+                .comment("同时调整海上和沿海前哨站",
+                        "Applies to both offshore and coastal outposts")
                 .translation("piranport.configuration.outpostDensity")
                 .defineInRange("outpostDensity", 1.0, 0.0, 4.0);
         ABYSSAL_BASE_DENSITY = BUILDER
-                .comment("主世界深海基地生成密度倍率（默认 1.0；0.0 禁用新生成）",
-                        "Overworld Abyssal Base density multiplier (default 1.0; 0.0 disables new generation).")
+                .comment("调整主世界的深海基地",
+                        "Applies to Abyssal bases in the Overworld")
                 .translation("piranport.configuration.abyssalBaseDensity")
                 .defineInRange("abyssalBaseDensity", 1.0, 0.0, 4.0);
         OVERWORLD_CAMPAIGN_SITE_DENSITY = BUILDER
-                .comment("主世界海域战役指挥浮标塔生成密度倍率（默认 1.0；0.0 禁用新生成）",
-                        "Overworld Sea Campaign Buoy site density multiplier (default 1.0; 0.0 disables new generation).")
+                .comment("调整主世界的海域战役站点",
+                        "Applies to sea campaign sites in the Overworld")
                 .translation("piranport.configuration.overworldCampaignSiteDensity")
                 .defineInRange("overworldCampaignSiteDensity", 1.0, 0.0, 4.0);
         ABYSSAL_WILL_CAMPAIGN_SITE_DENSITY = BUILDER
-                .comment("深海意志世界海域战役指挥浮标塔生成密度倍率（默认 1.0；0.0 禁用新生成）",
-                        "Abyssal Will dimension Sea Campaign Buoy site density multiplier (default 1.0; 0.0 disables new generation).")
+                .comment("调整深海意志世界的海域战役站点",
+                        "Applies to sea campaign sites in Abyssal Will")
                 .translation("piranport.configuration.abyssalWillCampaignSiteDensity")
                 .defineInRange("abyssalWillCampaignSiteDensity", 1.0, 0.0, 4.0);
         DECISIVE_MAIN_ISLAND_DENSITY = BUILDER
-                .comment("深海意志世界决战主副岛群生成密度倍率（默认 1.0，上限 2.0 保零跨簇撞岛；0.0 同步禁用主岛与伴生副岛）",
-                        "Abyssal Will Decisive Main & Companion Sub-Island cluster density multiplier (default 1.0, max 2.0; 0.0 disables both).")
+                .comment("主岛和副岛一起调整，上限 2",
+                        "Affects the main island and its companion islands together, up to 2")
                 .translation("piranport.configuration.decisiveMainIslandDensity")
                 .defineInRange("decisiveMainIslandDensity", 1.0, 0.0, 2.0);
         BUILDER.pop();
@@ -409,13 +409,13 @@ public class Config {
                 .translation("piranport.configuration.npc")
                 .push("npc");
         GIVE_STARTER_SHIP_PACK = BUILDER
-                .comment("玩家首次进入存档时是否自动发放 1 个初始舰礼包（四选一入门核心与起步物资）；默认开启",
-                        "Grant one Starter Ship Pack to players upon first joining the world. Enabled by default.")
+                .comment("首次进入存档时自动发放1个初始舰补给礼包",
+                        "Automatically grant one Starter Ship Pack on a player's first join")
                 .translation("piranport.configuration.giveStarterShipPack")
                 .define("giveStarterShipPack", true);
         GIVE_HARBOR_MANUAL_ON_JOIN = BUILDER
-                .comment("玩家首次进入存档时是否同批发放 1 本《港区指南》；默认开启",
-                        "Grant one Harbor Guide book to players upon first joining the world. Enabled by default.")
+                .comment("玩家首次进入存档时是否在背包额外发放一本《港区指南》",
+                        "Whether to grant a Harbor Guide book once upon a player's first join")
                 .translation("piranport.configuration.giveHarborManualOnJoin")
                 .define("giveHarborManualOnJoin", true);
         NPC_DAILY_CYCLE_DAYS = BUILDER
@@ -429,8 +429,8 @@ public class Config {
                 .translation("piranport.configuration.npcWeeklyCycleDays")
                 .defineInRange("npcWeeklyCycleDays", 7, 1, 90);
         NPC_RESPAWN_COOLDOWN_TICKS = BUILDER
-                .comment("独立港务 NPC 死亡后的锚点重招冷却时长（tick，20 tick = 1 秒）；默认 600 tick（30 秒）",
-                        "Cooldown in ticks before a killed independent Port NPC can be re-summoned at its anchor desk. Default is 600 ticks (30s).")
+                .comment("独立港务 NPC 死亡后重新召唤的等待时间，单位为刻",
+                        "Ticks to wait after an independent harbor NPC dies before summoning them again")
                 .translation("piranport.configuration.npcRespawnCooldownTicks")
                 .defineInRange("npcRespawnCooldownTicks", 600, 20, 12_000);
         ENABLE_CORE_LOOT_DROPS = BUILDER

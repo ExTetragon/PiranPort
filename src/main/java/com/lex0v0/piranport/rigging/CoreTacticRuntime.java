@@ -57,6 +57,16 @@ public final class CoreTacticRuntime {
                 .orElse(fallback);
     }
 
+    public static double unfitReloadMultiplier(boolean lightEquipment) {
+        return lightEquipment ? Math.clamp(tacticEffect(CoreTacticMath.LIGHT_EQUIPMENT, "unfit_reload_mult",
+                CoreTacticMath.LIGHT_EQUIPMENT_UNFIT_RELOAD_MULT), 1.0, 2.5) : RiggingFitEvaluator.UNFIT_RELOAD_MULTIPLIER;
+    }
+
+    public static double unfitDispersionMultiplier(boolean lightEquipment) {
+        return lightEquipment ? Math.clamp(tacticEffect(CoreTacticMath.LIGHT_EQUIPMENT, "unfit_dispersion_mult",
+                CoreTacticMath.LIGHT_EQUIPMENT_UNFIT_DISPERSION_MULT), 1.0, 2.5) : RiggingFitEvaluator.UNFIT_DISPERSION_MULTIPLIER;
+    }
+
     public static void clearAll() {
         ARMOR_BREAK_EXPIRY.clear();
     }
@@ -490,15 +500,11 @@ public final class CoreTacticRuntime {
             ServerPlayer player, PlayerRiggingData data, RiggingCoreRules.ProgressionResult res) {
         if (res.graduatedTacticId() != null) {
             data.invalidateSnapshot();
-            String shipKey = RiggingCoreRules.definition(data.internalCore())
-                    .map(ShipDefinition::translationKey)
-                    .orElse("item.piranport.rigging_core");
             String tacticKey = "tactic.piranport." + res.graduatedTacticId().getPath();
             player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
                     com.lex0v0.piranport.registry.ModSounds.TACTICAL_MASTERY.get(), SoundSource.PLAYERS, 0.75F, 1.10F);
             player.displayClientMessage(Component.translatable(
                     "message.piranport.academy.tactic_graduated",
-                    Component.translatable(shipKey),
                     Component.translatable(tacticKey)), true);
         }
     }

@@ -10,6 +10,8 @@ import com.lex0v0.piranport.domain.rigging.RiggingMountLayout;
 import com.lex0v0.piranport.domain.ship.ShipDefinitions;
 import com.lex0v0.piranport.util.ModLog;
 import com.lex0v0.piranport.network.payload.DataCatalogSyncPayload;
+import java.util.function.BiConsumer;
+import net.minecraft.network.Connection;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -22,7 +24,13 @@ public final class DataCatalogNetworking {
     public static final String PROTOCOL_VERSION = "9";
     private static volatile @org.jetbrains.annotations.Nullable DataCatalogSyncPayload cachedSyncPayload;
 
+    private static volatile BiConsumer<Connection, DataCatalogSyncPayload> clientObserver = (connection, payload) -> {};
+
     private DataCatalogNetworking() {}
+
+    public static void setClientObserver(BiConsumer<Connection, DataCatalogSyncPayload> observer) {
+        clientObserver = observer;
+    }
 
     public static void invalidateCachedPayload() {
         cachedSyncPayload = null;
@@ -43,11 +51,13 @@ public final class DataCatalogNetworking {
         var registrar = event.registrar(PROTOCOL_VERSION);
         registrar.playToClient(DataCatalogSyncPayload.TYPE, DataCatalogSyncPayload.STREAM_CODEC, (payload, context) -> {
             // 单人本地内存连接与集成服务端共享同一目录快照，避免客户端线程重复覆写制造跨线程竞态。
-            if (context.connection().isMemoryConnection()) {
-                return;
-            }
             context.enqueueWork(() -> {
+                if (context.connection().isMemoryConnection()) {
+                    clientObserver.accept(context.connection(), payload);
+                    return;
+                }
                 payload.applyToLocalCatalogs();
+                clientObserver.accept(context.connection(), payload);
                 ModLog.debug(ModLog.Event.DATA_CATALOG, "sync", "client_applied",
                         "ships", payload.ships().size(),
                         "equipment", payload.equipment().size(),

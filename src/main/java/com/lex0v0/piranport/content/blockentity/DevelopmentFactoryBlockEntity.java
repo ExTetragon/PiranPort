@@ -209,12 +209,28 @@ public final class DevelopmentFactoryBlockEntity extends ManufacturingBlockEntit
         if (level != null) {
             level.playSound(null, worldPosition, ModSounds.REPAIR_COMPLETE.get(), SoundSource.BLOCKS, 0.70F, 1.12F);
         }
-        player.displayClientMessage(Component.translatable("message.piranport.refit.trophy_done",
-                done, player.isCreative() ? 0 : cost), true);
+        player.displayClientMessage(player.isCreative()
+                ? Component.translatable("message.piranport.refit.done", done)
+                : Component.translatable("message.piranport.refit.trophy_done", done, cost), true);
         return true;
     }
 
-    // 原子执行本轮装备解体：金属粒优先回填工厂 12 格缓存（溢出进背包/掉落），零耗油不扰开发。
+    public record DismantleSummary(int count, EquipmentSurvivalMath.SalvageMetalYield metals, int returnedFuelMb, int xp) {}
+
+    public DismantleSummary summarizeDismantle(List<ItemStack> targets) {
+        EquipmentSurvivalMath.SalvageMetalYield metals = EquipmentSurvivalMath.SalvageMetalYield.ZERO;
+        long fuel = 0;
+        int xp = 0;
+        for (ItemStack stack : targets) {
+            metals = metals.add(salvageMetalFor(stack));
+            if (EquipmentRules.isAircraft(stack)) fuel += EquipmentRules.fuel(stack).getFluid().getAmount();
+            double remaining = stack.getMaxDamage() <= 0 ? 0.0
+                    : (double) (stack.getMaxDamage() - Math.clamp(stack.getDamageValue(), 0, stack.getMaxDamage())) / stack.getMaxDamage();
+            xp += EquipmentSurvivalMath.computeSalvageXp(EquipmentRules.definition(stack).orElseThrow().tier(), remaining);
+        }
+        return new DismantleSummary(targets.size(), metals, (int) Math.min(Integer.MAX_VALUE, fuel), xp);
+    }
+
     public boolean executeAtomicDismantle(ServerPlayer player, Container manualContainer, List<Integer> manualSlots) {
         if (!usable() || player == null || player.isSpectator() || manualContainer == null) return false;
         if (manualSlots == null || manualSlots.isEmpty()) return false;
@@ -226,25 +242,12 @@ public final class DevelopmentFactoryBlockEntity extends ManufacturingBlockEntit
             }
         }
 
-        EquipmentSurvivalMath.SalvageMetalYield totalMetals = EquipmentSurvivalMath.SalvageMetalYield.ZERO;
-        int totalReturnedFuelMb = 0;
-        int totalXp = 0;
-
-        for (int slot : manualSlots) {
-            ItemStack cur = manualContainer.getItem(slot);
-            if (!DevelopmentFactoryMenu.isDismantlableEquipment(cur)) return false;
-            totalMetals = totalMetals.add(salvageMetalFor(cur));
-            if (EquipmentRules.isAircraft(cur)) {
-                int planeFuel = EquipmentRules.fuel(cur).getFluid().getAmount();
-                if (planeFuel > 0) {
-                    totalReturnedFuelMb = (int) Math.min(Integer.MAX_VALUE, (long) totalReturnedFuelMb + planeFuel);
-                }
-            }
-            var defOpt = EquipmentRules.definition(cur);
-            double remaining = cur.getMaxDamage() <= 0 ? 0.0
-                    : (double) (cur.getMaxDamage() - Math.clamp(cur.getDamageValue(), 0, cur.getMaxDamage())) / cur.getMaxDamage();
-            totalXp += EquipmentSurvivalMath.computeSalvageXp(defOpt.map(d -> d.tier()).orElse(null), remaining);
-        }
+        List<ItemStack> targets = manualSlots.stream().map(manualContainer::getItem).toList();
+        if (!targets.stream().allMatch(DevelopmentFactoryMenu::isDismantlableEquipment)) return false;
+        var summary = summarizeDismantle(targets);
+        var totalMetals = summary.metals();
+        int totalReturnedFuelMb = summary.returnedFuelMb();
+        int totalXp = summary.xp();
 
         for (int slot : manualSlots) {
             manualContainer.setItem(slot, ItemStack.EMPTY);
@@ -264,10 +267,10 @@ public final class DevelopmentFactoryBlockEntity extends ManufacturingBlockEntit
         }
         if (absorbedFuel > 0) {
             player.displayClientMessage(Component.translatable("message.piranport.development_factory.dismantle_done_full",
-                    manualSlots.size(), totalMetals.steelNuggets(), totalMetals.aluminumNuggets(), absorbedFuel, totalXp), true);
+                    manualSlots.size(), totalMetals.steelNuggets(), totalMetals.aluminumNuggets(), absorbedFuel, totalXp), false);
         } else {
             player.displayClientMessage(Component.translatable("message.piranport.development_factory.dismantle_done_xp",
-                    manualSlots.size(), totalMetals.steelNuggets(), totalMetals.aluminumNuggets(), totalXp), true);
+                    manualSlots.size(), totalMetals.steelNuggets(), totalMetals.aluminumNuggets(), totalXp), false);
         }
         ModLog.machine(ModLog.Event.FACTORY_DISMANTLE, this, "player", player.getUUID(),
                 "count", manualSlots.size(),

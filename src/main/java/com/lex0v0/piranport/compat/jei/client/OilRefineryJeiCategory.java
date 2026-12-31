@@ -62,9 +62,9 @@ final class OilRefineryJeiCategory extends AbstractNavalJeiCategory<OilRefineryJ
         drawSlotBox(g, 134, 16);
         drawArrowIcon(g, 74, 20);
 
-        g.drawString(font(), Component.translatable("jei.piranport.oil_refinery.ratio",
-                recipe.crudeMb(), recipe.fuelMb()), 6, 4, TEXT_MAIN, false);
-        g.drawString(font(), Component.translatable("jei.piranport.oil_refinery.note",
-                formatSeconds(recipe.ticksPerCycle() / 20.0)), 6, 37, TEXT_MUTED, false);
+        drawLine(g, Component.translatable("jei.piranport.oil_refinery.ratio",
+                recipe.crudeMb(), recipe.fuelMb()).getString(), 4, TEXT_MAIN);
+        drawLine(g, Component.translatable("jei.piranport.oil_refinery.note",
+                formatSeconds(recipe.ticksPerCycle() / 20.0)).getString(), 37, TEXT_MUTED);
     }
 }

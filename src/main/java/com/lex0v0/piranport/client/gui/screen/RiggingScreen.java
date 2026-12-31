@@ -1,5 +1,6 @@
 package com.lex0v0.piranport.client.gui.screen;
 
+import com.lex0v0.piranport.rigging.CoreTacticRuntime;
 import com.lex0v0.piranport.rigging.PlayerRiggingRules;
 import com.lex0v0.piranport.rigging.PlayerRiggingSummary;
 import com.lex0v0.piranport.client.ClientRiggingCache;
@@ -13,7 +14,8 @@ import com.lex0v0.piranport.client.render.rigging.RiggingRenderState;
 import com.lex0v0.piranport.domain.combat.WeaponCombatCatalog;
 import com.lex0v0.piranport.domain.combat.WeaponCombatSpec;
 import com.lex0v0.piranport.domain.equipment.EquipmentSurvivalMath;
-import com.lex0v0.piranport.domain.guide.GuideChapterId;
+import com.lex0v0.piranport.domain.npc.NpcCatalog;
+import com.lex0v0.piranport.domain.rigging.CoreTacticMath;
 import com.lex0v0.piranport.domain.ship.ShipDefinition;
 import com.lex0v0.piranport.domain.ship.ShipDefinitions;
 import com.lex0v0.piranport.domain.ship.ShipSize;
@@ -22,6 +24,7 @@ import com.lex0v0.piranport.content.item.equipment.EquipmentRules;
 import com.lex0v0.piranport.content.item.rigging.RiggingCoreRules;
 import com.lex0v0.piranport.content.item.rigging.RiggingProficiency;
 import com.lex0v0.piranport.content.item.rigging.RiggingRegion;
+import com.lex0v0.piranport.content.item.rigging.RiggingTooltips;
 import com.lex0v0.piranport.content.menu.RiggingMenu;
 import com.lex0v0.piranport.network.payload.RiggingMenuActionPayload;
 import com.lex0v0.piranport.registry.ModItems;
@@ -94,9 +97,8 @@ public final class RiggingScreen extends ScaledContainerScreen<RiggingMenu> {
                 topPos + GuideHelpButtonSupport.OFFSET_Y));
         helpButton = addRenderableWidget(GuideHelpButtonSupport.createWidget(
                 leftPos + WINDOW_WIDTH - GuideHelpButtonSupport.OFFSET_RIGHT, topPos + GuideHelpButtonSupport.OFFSET_Y,
-                () -> menu.activeTab() == RiggingMenu.Tab.ARMAMENT && menu.summary().hasCore()
-                        ? GuideChapterId.SEA_AIR_COMBAT
-                        : GuideChapterId.GETTING_STARTED));
+                () -> menu.summary().transformed()
+                        ? GuideHelpButtonSupport.Target.ARTILLERY : GuideHelpButtonSupport.Target.RIGGING));
     }
 
     @Override
@@ -234,7 +236,7 @@ public final class RiggingScreen extends ScaledContainerScreen<RiggingMenu> {
         // 横向带刻度燃油箱（去外层嵌套凹框，由分隔线与内凹油条本体直接承载）。
         g.fill(leftPos + 9, topPos + 167, leftPos + 176, topPos + 168, NavalGuiTheme.SUB_DIVIDER);
         g.drawString(font, tr("fuel_label"), leftPos + 15, topPos + 174, WHITE, false);
-        String fuelText = summary.fuelAmount() + "/" + summary.fuelCapacity() + "mB";
+        String fuelText = summary.fuelAmount() + "/" + summary.fuelCapacity() + " mB";
         g.drawString(font, fuelText, leftPos + 170 - font.width(fuelText), topPos + 174, MUTED, false);
         ManufacturingGuiStyle.horizontalFuel(g, leftPos + FUEL_BAR_X, topPos + FUEL_BAR_Y, FUEL_BAR_W, FUEL_BAR_H,
                 summary.fuelAmount(), summary.fuelCapacity());
@@ -251,8 +253,7 @@ public final class RiggingScreen extends ScaledContainerScreen<RiggingMenu> {
     private void drawSummaryBox(GuiGraphics g, PlayerRiggingSummary.SelfSummary summary) {
         if (!summary.hasCore()) {
             g.fill(leftPos + 85, topPos + 31, leftPos + 89, topPos + 35, 0xff537288);
-            g.drawString(font, shorten(tr("no_core").getString(), 80), leftPos + 92, topPos + 29, MUTED, false);
-            g.drawString(font, shorten(tr("no_core_hint").getString(), 86), leftPos + 85, topPos + 42, SUBTLE, false);
+            g.drawString(font, shorten(tr("no_core_hint").getString(), 80), leftPos + 92, topPos + 29, MUTED, false);
             drawStatRows(g, 0, 0, 0, false);
             return;
         }
@@ -470,23 +471,32 @@ public final class RiggingScreen extends ScaledContainerScreen<RiggingMenu> {
         var summary = menu.summary();
         long now = calibratedNow();
         if (hoveredSlot instanceof RiggingMenu.RiggingRegionSlot regionSlot) {
-            if (regionSlot.isPolicyLocked()) {
+            if (regionSlot.region == RiggingRegion.WEAPONS && summary.isAircraftSlotLocked(regionSlot.localSlot)) {
+                lines.add(tr("slot_aircraft_locked").copy().withStyle(ChatFormatting.GOLD));
+            } else if (regionSlot.isPolicyLocked()) {
                 lines.add(tr("slot_policy_locked").copy().withStyle(ChatFormatting.GOLD));
             } else if (regionSlot.region == RiggingRegion.WEAPONS || regionSlot.region == RiggingRegion.EQUIPMENT) {
                 long rem = menu.slotWarmupEndTick(regionSlot.region, regionSlot.localSlot) - now;
                 if (rem > 0L) {
-                    lines.add(tr("slot_warming_up", String.format(Locale.ROOT, "%.1f", rem / 20.0)).copy().withStyle(ChatFormatting.GOLD));
+                    lines.add(tr("slot_warming_up", formatNumber(rem / 20.0)).copy().withStyle(ChatFormatting.GOLD));
                 } else {
                     long reloadEnd = regionSlot.region == RiggingRegion.WEAPONS
                             ? summary.combat().reloadEndTick(regionSlot.localSlot)
                             : summary.secondaryReloadEndTick(regionSlot.localSlot);
                     long reloadRem = reloadEnd - now;
                     if (reloadRem > 0L) {
-                        lines.add(tr("slot_reloading", String.format(Locale.ROOT, "%.1f", reloadRem / 20.0)).copy().withStyle(ChatFormatting.AQUA));
+                        lines.add(tr("slot_reloading", formatNumber(reloadRem / 20.0)).copy().withStyle(ChatFormatting.AQUA));
                     }
                 }
                 if (regionSlot.region == RiggingRegion.WEAPONS && summary.isWeaponSlotUnfit(regionSlot.localSlot)) {
-                    lines.add(tr("slot_unfit_penalty").copy().withStyle(ChatFormatting.GOLD));
+                    lines.add(tr("slot_unfit").copy().withStyle(ChatFormatting.GOLD));
+                    boolean light = summary.equippedTactics().contains(CoreTacticMath.LIGHT_EQUIPMENT);
+                    Component penalty = light && NpcCatalog.coreTactic(CoreTacticMath.LIGHT_EQUIPMENT).isEmpty()
+                            ? tr("slot_unfit_unknown")
+                            : tr("slot_unfit_penalty",
+                                    formatNumber((CoreTacticRuntime.unfitReloadMultiplier(light) - 1.0) * 100),
+                                    formatNumber((CoreTacticRuntime.unfitDispersionMultiplier(light) - 1.0) * 100));
+                    lines.add(penalty.copy().withStyle(ChatFormatting.GOLD));
                 }
             }
         }
@@ -528,6 +538,8 @@ public final class RiggingScreen extends ScaledContainerScreen<RiggingMenu> {
                 lines.add(Component.translatable(ship.translationKey()).withStyle(style -> style.withColor(RiggingCoreItem.NAME_COLOR)));
                 lines.add(ClassificationText.ship(ship).copy().withStyle(ChatFormatting.GRAY));
             });
+        } else if (inside(mx, my, 85, 104, 86, 11) && menu.isCoreValid() && summary.overweightLevel().isOverweight()) {
+            lines.add(tr("overweight." + summary.overweightLevel().name().toLowerCase(Locale.ROOT)));
         } else if (hoveredSlot instanceof RiggingMenu.RiggingRegionSlot regionSlot && !regionSlot.hasItem()) {
             buildEmptyRiggingSlotTooltip(lines, regionSlot, summary);
         }
@@ -538,14 +550,13 @@ public final class RiggingScreen extends ScaledContainerScreen<RiggingMenu> {
 
     private void buildCoreSlotTooltip(List<Component> lines, PlayerRiggingSummary.SelfSummary summary) {
         if (!summary.hasCore()) {
-            lines.add(tr("core_slot.title"));
-            lines.add(tr("core_slot.empty_hint").copy().withStyle(ChatFormatting.GRAY));
+            if (!menu.canReplaceOrExtractCore()) lines.add(tr("core_slot.locked_empty").copy().withStyle(ChatFormatting.GOLD));
             return;
         }
         if (summary.identityStatus() != RiggingCoreRules.IdentityStatus.VALID) {
             lines.add(tr("abnormal_title").copy().withStyle(ChatFormatting.GOLD));
             lines.add(tr("invalid." + summary.identityStatus().name().toLowerCase(Locale.ROOT)).copy().withStyle(ChatFormatting.RED));
-            lines.add(tr("core_slot.abnormal_hint").copy().withStyle(ChatFormatting.GRAY));
+            addCoreAction(lines, summary, "core_slot.abnormal_hint");
             return;
         }
         ShipDefinition ship = summary.shipId().map(ShipDefinitions::byId).orElse(null);
@@ -554,16 +565,17 @@ public final class RiggingScreen extends ScaledContainerScreen<RiggingMenu> {
             lines.add(ClassificationText.ship(ship).copy().withStyle(ChatFormatting.GRAY));
         }
         lines.add(tr("proficiency", summary.proficiency(), RiggingProficiency.MAX).copy().withStyle(ChatFormatting.GRAY));
-        lines.add(tr("core_slot.fuel", summary.fuelAmount(), summary.fuelCapacity()).copy().withStyle(ChatFormatting.GRAY));
-        lines.add(tr("core_slot.regions",
-                summary.weaponOccupied(), menu.regionCapacity(RiggingRegion.WEAPONS),
-                summary.equipmentOccupied(), menu.regionCapacity(RiggingRegion.EQUIPMENT),
-                summary.ammunitionOccupied(), menu.regionCapacity(RiggingRegion.AMMUNITION),
-                summary.cargoOccupied(), menu.regionCapacity(RiggingRegion.CARGO)).copy().withStyle(ChatFormatting.GRAY));
-        if (!menu.canReplaceOrExtractCore()) {
-            lines.add(tr("core_slot.locked_hint").copy().withStyle(ChatFormatting.GOLD));
+        summary.shipSize().ifPresent(size -> RiggingTooltips.appendCapacity(lines, size, summary.fuelAmount(),
+                summary.weaponOccupied(), summary.equipmentOccupied(), summary.ammunitionOccupied(), summary.cargoOccupied()));
+        addCoreAction(lines, summary, "core_slot.controls");
+    }
+
+    private void addCoreAction(List<Component> lines, PlayerRiggingSummary.SelfSummary summary, String action) {
+        if (menu.canReplaceOrExtractCore()) {
+            lines.add(tr(action).copy().withStyle(ChatFormatting.GRAY));
         } else {
-            lines.add(tr("core_slot.controls").copy().withStyle(ChatFormatting.DARK_GRAY));
+            lines.add(tr(summary.transformed() ? "core_slot.locked_hint" : "core_slot.await_aircraft")
+                    .copy().withStyle(ChatFormatting.GOLD));
         }
     }
 
@@ -571,22 +583,20 @@ public final class RiggingScreen extends ScaledContainerScreen<RiggingMenu> {
         boolean creative = minecraft != null && minecraft.player != null && minecraft.player.isCreative();
         long now = calibratedNow();
         long remCd = Math.max(0L, summary.cooldownEndTick() - now);
-        lines.add(tr(summary.transformed() ? "detransform_button" : "transform_button"));
         if (!summary.hasCore()) {
-            lines.add(tr("slot_no_core").copy().withStyle(ChatFormatting.GRAY));
+            lines.add(tr("no_core_hint").copy().withStyle(ChatFormatting.GRAY));
         } else if (summary.identityStatus() != RiggingCoreRules.IdentityStatus.VALID) {
             lines.add(tr("invalid." + summary.identityStatus().name().toLowerCase(Locale.ROOT)).copy().withStyle(ChatFormatting.RED));
         } else if (!creative && remCd > 0L) {
             lines.add(tr("transform_cooldown", (int) Math.ceil(remCd / 20.0)).copy().withStyle(ChatFormatting.GOLD));
         } else if (!summary.transformed() && !creative && summary.fuelAmount() < menu.minTransformFuelMb()) {
-            lines.add(tr("transform_low_fuel", summary.fuelAmount(), menu.minTransformFuelMb()).copy().withStyle(ChatFormatting.RED));
-        } else {
-            lines.add(tr(summary.transformed() ? "detransform_hint" : "transform_hint").copy().withStyle(ChatFormatting.GRAY));
+            lines.add(tr("transform_low_fuel", menu.minTransformFuelMb() - summary.fuelAmount()).copy().withStyle(ChatFormatting.RED));
+        } else if (!summary.transformed()) {
+            lines.add(tr("transform_hint").copy().withStyle(ChatFormatting.GRAY));
         }
     }
 
     private void buildFuelTooltip(List<Component> lines, PlayerRiggingSummary.SelfSummary summary) {
-        lines.add(tr("fuel_tooltip.amount", summary.fuelAmount(), summary.fuelCapacity()));
         if (!summary.hasCore()) {
             lines.add(tr("fuel_hint.no_core").copy().withStyle(ChatFormatting.GRAY));
             return;
@@ -595,35 +605,36 @@ public final class RiggingScreen extends ScaledContainerScreen<RiggingMenu> {
             lines.add(tr("fuel_hint.abnormal").copy().withStyle(ChatFormatting.RED));
             return;
         }
+        int fuel = summary.fuelAmount();
+        int capacity = summary.fuelCapacity();
+        lines.add(tr("fuel_tooltip.amount", TankTransferTooltip.number(fuel), TankTransferTooltip.number(capacity)));
         ItemStack carried = menu.getCarried();
-        if (RiggingMenu.isAircraftItem(carried)) {
-            lines.add(tr("fuel_tooltip.aircraft_blocked").copy().withStyle(ChatFormatting.GOLD));
-        } else {
-            lines.add(tr("fuel_tooltip.left_fill").copy().withStyle(ChatFormatting.GRAY));
-            if (menu.canDrainFuel()) {
-                lines.add(tr("fuel_tooltip.right_drain").copy().withStyle(ChatFormatting.GRAY));
-            } else {
-                lines.add(tr("fuel_tooltip.drain_locked").copy().withStyle(ChatFormatting.GOLD));
-            }
+        if (!RiggingMenu.isAircraftItem(carried)) {
+            TankTransferTooltip.fuel(lines, carried, fuel, capacity, menu.canDrainFuel());
+            return;
         }
+        int reserve = menu.aircraftRefuelReserveMb();
         boolean creative = minecraft != null && minecraft.player != null && minecraft.player.isCreative();
-        if (creative && !RiggingMenu.isAircraftItem(carried)) {
-            lines.add(tr("fuel_tooltip.creative_fill").copy().withStyle(ChatFormatting.AQUA));
-        }
-        if (!creative && menu.aircraftRefuelReserveMb() > 0 && summary.fuelAmount() <= menu.aircraftRefuelReserveMb()) {
-            lines.add(tr("fuel_tooltip.aircraft_reserve_paused", menu.aircraftRefuelReserveMb()).copy().withStyle(ChatFormatting.GOLD));
+        if (creative || fuel > reserve) {
+            lines.add(tr("fuel_tooltip.aircraft_auto").copy().withStyle(ChatFormatting.GRAY));
+        } else if (capacity <= reserve) {
+            lines.add(tr("fuel_tooltip.aircraft_reserve_limit").copy().withStyle(ChatFormatting.GOLD));
+        } else {
+            lines.add(tr("fuel_tooltip.aircraft_reserve_paused", TankTransferTooltip.number(reserve - fuel + 1))
+                    .copy().withStyle(ChatFormatting.GOLD));
         }
     }
 
     private void buildEmptyRiggingSlotTooltip(List<Component> lines, RiggingMenu.RiggingRegionSlot slot, PlayerRiggingSummary.SelfSummary summary) {
-        if (!summary.hasCore()) {
-            lines.add(tr("slot_no_core").copy().withStyle(ChatFormatting.GRAY));
-        } else if (summary.identityStatus() != RiggingCoreRules.IdentityStatus.VALID) {
+        if (!summary.hasCore()) return;
+        if (summary.identityStatus() != RiggingCoreRules.IdentityStatus.VALID) {
             lines.add(tr("invalid." + summary.identityStatus().name().toLowerCase(Locale.ROOT)).copy().withStyle(ChatFormatting.RED));
         } else if (!slot.isUnlockedByCore()) {
             ShipSize required = RiggingMenu.requiredShipSize(slot.region, slot.localSlot);
             String key = required == ShipSize.LARGE ? "slot_requires_size_only" : "slot_requires_size";
             lines.add(tr(key, Component.translatable(required.translationKey())).copy().withStyle(ChatFormatting.GRAY));
+        } else if (slot.region == RiggingRegion.WEAPONS && summary.isAircraftSlotLocked(slot.localSlot)) {
+            lines.add(tr("slot_aircraft_locked").copy().withStyle(ChatFormatting.GOLD));
         } else if (slot.isPolicyLocked()) {
             lines.add(tr("slot_policy_locked").copy().withStyle(ChatFormatting.GOLD));
         }
@@ -761,9 +772,7 @@ public final class RiggingScreen extends ScaledContainerScreen<RiggingMenu> {
             boolean blockedByFuel = !summary.transformed() && !creative && summary.fuelAmount() < menu.minTransformFuelMb();
             this.active = validCore && !blockedByCd && !blockedByFuel;
 
-            Component labelComp = blockedByCd
-                    ? tr("transform_cooldown", (int) Math.ceil(remCd / 20.0))
-                    : tr(summary.transformed() ? "detransform_button" : "transform_button");
+            Component labelComp = tr(summary.transformed() ? "detransform_button" : "transform_button");
             String label = shorten(labelComp.getString(), width - (this.active ? 10 : 18));
             boolean hovered = this.active && isHoveredOrFocused();
             ManufacturingGuiStyle.button(g, getX(), getY(), width, height, this.active, hovered);

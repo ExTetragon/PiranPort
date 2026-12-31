@@ -51,12 +51,12 @@ public final class ClientConfig {
     public static final ModConfigSpec.BooleanValue SHOW_PASSIVE_WILDLIFE_CONTACTS;
 
     static {
-        BUILDER.comment("客户端舰装渲染与界面预览显示配置", "Client-side rigging rendering and GUI preview settings.")
+        BUILDER.comment("舰装显示、披风与船坞预览。两个视角可分别设置", "Rigging visibility, capes and shipyard previews. First- and third-person views can be set separately")
                 .translation("piranport.configuration.display")
                 .push("display");
         RENDER_SELF_RIGGING = BUILDER
-                .comment("第三人称世界中本人背挂舰装模型的显示模式（OFF=关闭，COMBAT_ONLY=仅作战态，ALWAYS=始终；不影响舰娘本体与 GUI 预览）",
-                        "Third-person display mode for your own back-mounted rigging (OFF, COMBAT_ONLY, ALWAYS; does not affect shipgirl body or GUI previews).")
+                .comment("控制本人背后的舰装，与此视角的轮盘同步。不影响舰娘本体和界面预览",
+                        "Controls the rigging on your back and syncs with the third-person wheel. Leaves the shipgirl model and menu previews unchanged")
                 .translation("piranport.configuration.renderSelfRigging")
                 .defineEnum("renderSelfRigging", RiggingDisplayMode.ALWAYS);
         RENDER_OTHER_PLAYERS_RIGGING = BUILDER
@@ -65,8 +65,8 @@ public final class ClientConfig {
                 .translation("piranport.configuration.renderOtherPlayersRigging")
                 .define("renderOtherPlayersRigging", true);
         RENDER_FIRST_PERSON_RIGGING = BUILDER
-                .comment("第一人称视角舰装侧翼与武器局部的显示模式（OFF=关闭，COMBAT_ONLY=仅作战态，ALWAYS=始终；与第三人称独立生效）",
-                        "First-person display mode for side rigging arms and weapons (OFF, COMBAT_ONLY, ALWAYS; independent of third-person setting).")
+                .comment("控制视野两侧的舰装和武器，与此视角的轮盘同步",
+                        "Controls side rigging and weapons in sync with the first-person wheel")
                 .translation("piranport.configuration.renderFirstPersonRigging")
                 .defineEnum("renderFirstPersonRigging", RiggingDisplayMode.ALWAYS);
         HIDE_CAPE_WHILE_TRANSFORMED = BUILDER
@@ -80,13 +80,13 @@ public final class ClientConfig {
                 .translation("piranport.configuration.autoRotateShipyardPreview")
                 .define("autoRotateShipyardPreview", true);
         ENABLE_SHIPGIRL_BODY_MODEL = BUILDER
-                .comment("变身态是否切换为当前舰装核心对应的舰娘 Slim 皮肤（支持资源包热替换与未来 3D 本体模型；关闭或无皮肤时回退原外观）",
-                        "Switch transformed players to their equipped core's Slim shipgirl skin (supports resource-pack hot reload and future 3D body models).")
+                .comment("显示当前核心对应的舰娘模型或皮肤，关闭或缺少外观时使用玩家外观",
+                        "Show the equipped core's shipgirl model or skin. Use your own appearance if disabled or unavailable")
                 .translation("piranport.configuration.enableShipgirlBodyModel")
                 .define("enableShipgirlBodyModel", true);
         HIDE_ARMOR_ON_SHIPGIRL_BODY = BUILDER
-                .comment("处于舰娘皮肤或本体外观时是否默认隐藏原版盔甲，避免原版方甲遮挡舰娘造型",
-                        "Hide vanilla armor layers while displaying a shipgirl skin or body model to prevent clipping.")
+                .comment("显示舰娘外观时隐藏原版盔甲",
+                        "Hide vanilla armor while showing the shipgirl model or skin")
                 .translation("piranport.configuration.hideArmorOnShipgirlBody")
                 .define("hideArmorOnShipgirlBody", true);
         ENABLE_CONNECTED_TEXTURES = BUILDER
@@ -105,23 +105,23 @@ public final class ClientConfig {
                 .translation("piranport.configuration.hudScale")
                 .defineInRange("hudScale", 1.0, 0.5, 2.0);
         HUD_SNAP_TO_GRID = BUILDER
-                .comment("HUD 布局编辑器是否启用 4px 网格、边距与屏幕中线磁吸",
-                        "Snap HUD modules to the 4px grid, margins, and center guides in the layout editor.")
+                .comment("拖动时吸附到 4 px 网格、边距和屏幕中线",
+                        "Snap to the 4 px grid, margins and screen centerlines while dragging")
                 .translation("piranport.configuration.hudSnapToGrid")
                 .define("snapToGrid", true);
         HUD_AUTO_AVOID_BOSS_BAR = BUILDER
-                .comment("顶部锚定的锁定目标条与紧急告警区是否自动下移避让活跃 Boss 血条",
-                        "Automatically shift top-anchored lock bar and alert banner below active Boss health bars.")
+                .comment("顶部目标条和紧急告警会下移，避开 Boss 血条",
+                        "Move the top target bar and urgent alerts below boss bars")
                 .translation("piranport.configuration.hudAutoAvoidBossBar")
                 .define("autoAvoidBossBar", true);
         HUD_SHOW_CROSSHAIR_ARCS = BUILDER
-                .comment("作战态是否在准星左右两侧绘制极细装填进度与锁定收敛微弧",
-                        "Show slim reload and lock-convergence micro-arcs flanking the crosshair in combat mode.")
+                .comment("左侧显示武器状态或出击机群油量，右侧显示锁定进度",
+                        "The left arc shows weapon status or deployed aircraft fuel. The right arc shows lock progress")
                 .translation("piranport.configuration.hudShowCrosshairArcs")
                 .define("showCrosshairArcs", true);
         HUD_SHOW_ZOOM_RANGEFINDER_SCALE = BUILDER
-                .comment("作战态右键瞄准放大时是否显示轻量水平光学分划刻尺",
-                        "Show the translucent horizontal optical mil-scale while zooming in combat mode.")
+                .comment("放大瞄准时显示水平刻度",
+                        "Show a horizontal scale when aiming with zoom")
                 .translation("piranport.configuration.hudShowZoomRangefinderScale")
                 .define("showZoomRangefinderScale", true);
         HUD_USE_BARE_ICONS = BUILDER

@@ -327,9 +327,6 @@ public final class TacticalWheelOverlay {
                 sub = "→" + layout.capsules().get(hoveredPill).label().getString();
                 subCol = layout.capsules().get(hoveredPill).tone() == PillTone.DANGER
                         ? CombatHudStyle.DANGER_TEXT : CombatHudStyle.ACCENT;
-            } else if (cursorDist < DEADZONE_RADIUS) {
-                sub = Component.translatable("gui.piranport.tactical_wheel.cancel").getString();
-                subCol = CombatHudStyle.TEXT_DIM;
             } else {
                 sub = layout.statusSummary();
                 subCol = CombatHudStyle.TEXT_DIM;
@@ -342,8 +339,10 @@ public final class TacticalWheelOverlay {
                 CombatHudStyle.drawCenteredScaledString(g, font, layout.slotTitle(), 0.0F, -8.5F,
                         CombatHudStyle.FONT_SMALL, CombatHudStyle.withAlphaMul(CombatHudStyle.TEXT_MAIN, ease), false);
             }
-            CombatHudStyle.drawCenteredScaledString(g, font, sub, 0.0F, 8.5F,
-                    CombatHudStyle.FONT_MICRO, CombatHudStyle.withAlphaMul(subCol, ease), false);
+            if (cursorDist >= DEADZONE_RADIUS) {
+                CombatHudStyle.drawCenteredScaledString(g, font, sub, 0.0F, 8.5F,
+                        CombatHudStyle.FONT_MICRO, CombatHudStyle.withAlphaMul(subCol, ease), false);
+            }
             int dots = Math.clamp(layout.visibleSlots(), 1, PlayerRiggingSummary.MAX_VISIBLE_WEAPONS);
             int dotSpan = (dots - 1) * 5;
             for (int i = 0; i < dots; i++) {
@@ -383,13 +382,13 @@ public final class TacticalWheelOverlay {
                         CombatHudStyle.FONT_SMALL, CombatHudStyle.withAlphaMul(textCol, ease), false);
             }
 
-            // 7. 底部精简提示条。
-            String hint = Component.translatable(layout.slices().isEmpty()
-                    ? "gui.piranport.tactical_wheel.no_slot_modes"
-                    : "gui.piranport.tactical_wheel.hint").getString();
-            int hintY = (capsules.isEmpty() ? layout.capsuleStartY() + 2 : bottomY + 7);
-            CombatHudStyle.drawCenteredScaledString(g, font, hint, 0.0F, hintY,
-                    CombatHudStyle.FONT_MICRO, CombatHudStyle.withAlphaMul(CombatHudStyle.TEXT_DIM, ease), true);
+            // 7. 只有选中动作时才提示松开生效。
+            if (!inCancel) {
+                String hint = Component.translatable("gui.piranport.tactical_wheel.hint").getString();
+                int hintY = capsules.isEmpty() ? layout.capsuleStartY() + 2 : bottomY + 7;
+                CombatHudStyle.drawCenteredScaledString(g, font, hint, 0.0F, hintY,
+                        CombatHudStyle.FONT_MICRO, CombatHudStyle.withAlphaMul(CombatHudStyle.TEXT_DIM, ease), true);
+            }
 
             // 8. 轻量虚拟游标圆点（带暗边保持强背景可见）。
             float vx = (float) cursorX;

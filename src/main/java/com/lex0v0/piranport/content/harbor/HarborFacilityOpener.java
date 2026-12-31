@@ -4,6 +4,7 @@ import com.lex0v0.piranport.Config;
 import com.lex0v0.piranport.content.blockentity.AbstractPortNpcAnchorBlockEntity;
 import com.lex0v0.piranport.content.blockentity.AdmiraltyBlockEntity;
 import com.lex0v0.piranport.content.blockentity.HarborCanteenBlockEntity;
+import com.lex0v0.piranport.content.entity.npc.NpcTransactionService;
 import com.lex0v0.piranport.content.menu.AbstractHarborFacilityMenu;
 import com.lex0v0.piranport.domain.npc.CanteenMath;
 import com.lex0v0.piranport.domain.npc.HarborFacilityType;
@@ -101,6 +102,7 @@ public final class HarborFacilityOpener {
         long totalExpDone = 0L;
         long totalFuelRefined = 0L;
         boolean chunkLoadingEnabled = false;
+        int chunkLoadingReplacements = 0;
         boolean serverChunkLoadingAllowed = Config.isAdmiraltyChunkLoadingEnabled();
         boolean harborLoaded = !remoteMode;
 
@@ -119,6 +121,7 @@ public final class HarborFacilityOpener {
                 mask = rec.facilitiesMask();
                 secretaryShipId = rec.secretaryShipId();
                 chunkLoadingEnabled = rec.chunkLoadingEnabled();
+                chunkLoadingReplacements = HarborRegistrySavedData.chunkLoadingReplacements(overworld, rec, player);
                 if (remoteMode) {
                     harborLoaded = HarborChunkLoadManager.isHarborChunkLoaded(overworld, resolvedAdm);
                 }
@@ -222,6 +225,9 @@ public final class HarborFacilityOpener {
                 chunkLoadingEnabled,
                 harborLoaded,
                 serverChunkLoadingAllowed,
-                PlayerRiggingRules.countEquippedRefitTargets(player));
+                PlayerRiggingRules.countEquippedRefitTargets(player),
+                player.containerMenu instanceof AbstractHarborFacilityMenu menu && menu.facilityType() == HarborFacilityType.ACADEMY
+                        ? NpcTransactionService.drillCoreAmmoCount(player) : 0,
+                chunkLoadingReplacements);
     }
 }

@@ -1,5 +1,6 @@
 package com.lex0v0.piranport.content.item.rigging;
 
+import com.lex0v0.piranport.domain.ship.ShipSize;
 import com.lex0v0.piranport.registry.ModDataComponents;
 import com.lex0v0.piranport.util.ClassificationText;
 import java.text.DecimalFormat;
@@ -20,10 +21,14 @@ public final class RiggingTooltips {
     private static final ThreadLocal<DecimalFormat> NUMBER_FORMAT =
             ThreadLocal.withInitial(() -> new DecimalFormat("0.######", DecimalFormatSymbols.getInstance(Locale.ROOT)));
     private static String number(double value) { return NUMBER_FORMAT.get().format(value); }
-    public static boolean hasProgressSummary(ItemStack core) {
-        int prof = RiggingCoreRules.getProficiency(core);
-        var tactics = RiggingCoreRules.tactics(core);
-        return prof > 0 || !tactics.equippedTactics().isEmpty() || tactics.activeTraining().isPresent();
+
+    public static void appendCapacity(List<Component> lines, ShipSize size, int fuelAmount,
+                                      int weapons, int equipment, int ammo, int cargo) {
+        if (size.fuel() > 0) {
+            lines.add(line("fuel", String.format(Locale.ROOT, "%,d", fuelAmount), String.format(Locale.ROOT, "%,d", size.fuel())));
+        }
+        lines.add(line("weapons_equipment", weapons, size.weapons(), equipment, size.equipment()));
+        lines.add(line("ammunition_cargo", ammo, size.ammunition(), cargo, size.cargo()));
     }
 
     public static List<Component> details(ItemStack core) {
@@ -40,23 +45,15 @@ public final class RiggingTooltips {
         var ship = definition.orElseThrow();
         lines.add(Component.translatable("ship_class_line."+ship.id().getNamespace()+"."+ship.id().getPath()).withStyle(ChatFormatting.GRAY));
         lines.add(ClassificationText.ship(ship).withStyle(ChatFormatting.GRAY));
-        if (prof > 0 && !hasProgressSummary(core)) {
-            lines.add(line("proficiency", prof, RiggingProficiency.MAX));
-        }
         var stats = RiggingStatsCalculator.calculate(core).orElseThrow();
         lines.add(line("durability", number(stats.durability())));
         lines.add(line("armor", number(stats.armor())));
         lines.add(line("speed", String.format(Locale.ROOT, "%.2f", stats.speed())));
-        int fuelAmount = RiggingCoreRules.fuel(core).getFluid().getAmount();
-        if (fuelAmount > 0) {
-            lines.add(line("fuel", fuelAmount, ship.size().fuel()));
-        }
-        for (var region : RiggingRegion.values()) {
-            int occupied = RiggingCoreRules.inventory(core, region).occupiedSlots();
-            if (occupied > 0) {
-                lines.add(line(region.name().toLowerCase(Locale.ROOT), occupied, region.capacity(ship.size())));
-            }
-        }
+        appendCapacity(lines, ship.size(), RiggingCoreRules.fuel(core).getFluid().getAmount(),
+                RiggingCoreRules.inventory(core, RiggingRegion.WEAPONS).occupiedSlots(),
+                RiggingCoreRules.inventory(core, RiggingRegion.EQUIPMENT).occupiedSlots(),
+                RiggingCoreRules.inventory(core, RiggingRegion.AMMUNITION).occupiedSlots(),
+                RiggingCoreRules.inventory(core, RiggingRegion.CARGO).occupiedSlots());
         return lines;
     }
 }

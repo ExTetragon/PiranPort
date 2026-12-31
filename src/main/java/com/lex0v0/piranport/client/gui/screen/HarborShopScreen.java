@@ -278,7 +278,7 @@ public final class HarborShopScreen extends AbstractHarborScreen<AbstractHarborF
         OfferEntry selected = resolveSelectedEntry(filtered, sections);
         renderHybridCatalog(g, x + CATALOG_X, y + SHELF_Y, mouseX, mouseY, activeSpec, sections, selected, actionsAllowed, nowMs);
 
-        int freeSlots = countEmptyMainInventorySlots();
+        int freeSlots = freeDeliverySlots();
         renderDetailPane(g, x + DETAIL_X, y + DETAIL_Y, mouseX, mouseY, snap, activeSpec, selected, actionsAllowed, liveCooldownSec, freeSlots, nowMs);
     }
 
@@ -332,7 +332,6 @@ public final class HarborShopScreen extends AbstractHarborScreen<AbstractHarborF
                     CurrencySpec other = CURRENCIES[i];
                     tip.add(Component.translatable(other.balanceKey(), balances[i]).withStyle(ChatFormatting.GRAY));
                 }
-                tip.add(Component.translatable("gui.piranport.harbor_shop.tooltip_currency_deduct").withStyle(ChatFormatting.GREEN));
                 return tip;
             });
             if (spec.type() == CurrencyType.MERIT) {
@@ -343,11 +342,7 @@ public final class HarborShopScreen extends AbstractHarborScreen<AbstractHarborF
                 int bx = px - 3 - bw;
                 drawMiniButton(g, bx, py, bw, NavalGuiTheme.HEADER_BTN_H, blessLbl, canBless, () ->
                         sendAction(ActionType.ACTIVATE_FLAGSHIP_BLESSING, com.lex0v0.piranport.network.payload.PortNpcActionPayload.NONE_ID));
-                ui.tooltip(bx, py, bw, NavalGuiTheme.HEADER_BTN_H, () -> List.of(
-                        Component.translatable("gui.piranport.flagship_blessing.tip_title").withStyle(ChatFormatting.AQUA),
-                        Component.translatable("gui.piranport.flagship_blessing.tip_effect").withStyle(ChatFormatting.WHITE),
-                        Component.translatable("gui.piranport.flagship_blessing.tip_cost", cost, balances[2])
-                                .withStyle(balances[2] >= cost ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.RED)));
+                ui.tooltip(bx, py, bw, NavalGuiTheme.HEADER_BTN_H, () -> blessingTip(snap, balances[2]));
                 return bx;
             }
             return px;
@@ -531,6 +526,7 @@ public final class HarborShopScreen extends AbstractHarborScreen<AbstractHarborF
 
         if (hitH > 0) {
             ui.onClick(cx, hitTop, CELL_W, hitH, true, true, () -> handleOfferClick(entry, actionsAllowed, nowMs));
+            ui.tooltip(cx, hitTop, CELL_W, hitH, () -> purchaseTip(entry, 1, true));
         }
     }
 
@@ -594,6 +590,7 @@ public final class HarborShopScreen extends AbstractHarborScreen<AbstractHarborF
 
         if (hitH > 0) {
             ui.onClick(vx, hitTop, VIEW_W - 1, hitH, true, true, () -> handleOfferClick(entry, actionsAllowed, nowMs));
+            ui.tooltip(vx, hitTop, VIEW_W - 1, hitH, () -> purchaseTip(entry, 1, true));
         }
     }
 
@@ -672,7 +669,7 @@ public final class HarborShopScreen extends AbstractHarborScreen<AbstractHarborF
         }
 
         if (!avHovered && !entry.icon().isEmpty()) {
-            ui.tooltip(rx, ry, DETAIL_W, STAGE_H, () -> buildStageTooltip(entry, qty));
+            ui.tooltip(rx, ry, DETAIL_W, STAGE_H, () -> buildStageTooltip(entry));
         }
 
         NpcTradeOffer offer = entry.offer();
@@ -714,21 +711,7 @@ public final class HarborShopScreen extends AbstractHarborScreen<AbstractHarborF
         float sy = divY + 4.0F;
         float specLimit = maxQty > 1 ? (btnY - 32.0F) : (btnY - 15.0F);
         float specScale = NavalGuiTheme.FONT_SMALL;
-        if (entry.relayLocked()) {
-            String hint = Component.translatable("gui.piranport.harbor_shop.relay_locked_hint").getString();
-            int maxLines = Math.max(1, (int) ((specLimit - sy) / 8.5F));
-            for (String line : wrapLines(hint, Mth.floor(DETAIL_W / specScale), maxLines)) {
-                drawScaledString(g, line, rx, sy, specScale, COLOR_AMBER);
-                sy += 8.5F;
-            }
-        } else if (entry.commissionLocked()) {
-            String hint = Component.translatable("gui.piranport.harbor_shop.commissions_locked", offer.minCommissionsCompleted()).getString();
-            int maxLines = Math.max(1, (int) ((specLimit - sy) / 8.5F));
-            for (String line : wrapLines(hint, Mth.floor(DETAIL_W / specScale), maxLines)) {
-                drawScaledString(g, line, rx, sy, specScale, COLOR_AMBER);
-                sy += 8.5F;
-            }
-        } else {
+        if (!entry.locked()) {
             for (SpecLine line : buildSpecLines(offer, qty, maxQty)) {
                 if (sy + 7.5F > specLimit) break;
                 int valW = Mth.ceil(font.width(line.value()) * specScale);
@@ -758,8 +741,6 @@ public final class HarborShopScreen extends AbstractHarborScreen<AbstractHarborF
                 }
                 clearConfirm();
             });
-            ui.tooltip(rx + 17, stepY, 34, 14, () -> List.of(
-                    Component.translatable("gui.piranport.harbor_shop.step.tooltip").withStyle(ChatFormatting.AQUA)));
 
             ui.button(rx + 53, stepY, 15, 14, Component.literal("+"), qty < maxQty, false, () -> {
                 selectedQty = Screen.hasShiftDown() ? maxQty : Math.min(maxQty, selectedQty + 1);
@@ -771,6 +752,11 @@ public final class HarborShopScreen extends AbstractHarborScreen<AbstractHarborF
                         selectedQty = maxQty;
                         clearConfirm();
                     });
+            int less = Screen.hasShiftDown() ? 1 : qty - 1;
+            int more = Screen.hasShiftDown() ? maxQty : qty + 1;
+            ui.tooltip(rx, stepY, 15, 14, () -> List.of(qty == 1 ? Component.translatable("gui.piranport.harbor_shop.at_min") : Component.translatable("gui.piranport.harbor_shop.quantity", less)));
+            ui.tooltip(rx + 53, stepY, 15, 14, () -> List.of(qty == maxQty ? Component.translatable("gui.piranport.harbor_shop.at_max") : Component.translatable("gui.piranport.harbor_shop.quantity", more)));
+            ui.tooltip(rx + 70, stepY, 26, 14, () -> List.of(qty == maxQty ? Component.translatable("gui.piranport.harbor_shop.at_max") : Component.translatable("gui.piranport.harbor_shop.select_max", maxQty)));
         }
 
         long totalPrimary = (long) offer.costTrophy() * qty;
@@ -778,60 +764,75 @@ public final class HarborShopScreen extends AbstractHarborScreen<AbstractHarborF
         boolean canBuy = actionsAllowed && entry.available() && affordableBatch;
         float totY = btnY - 12.0F;
         renderScaledItem(g, new ItemStack(curSpec.iconItem().get()), rx, totY, 0.625F, false);
-        String totTxt = offer.extraItemCosts().isEmpty()
-                ? Long.toString(totalPrimary)
-                : (totalPrimary + "+" + offer.extraItemCosts().size());
+        String totTxt = Long.toString(totalPrimary);
         drawScaledString(g, totTxt, rx + 12.0F, totY + 1.6F, NavalGuiTheme.FONT_SMALL,
                 entry.available() ? (affordableBatch ? curSpec.color() : COLOR_RED) : COLOR_DIM);
         String slotTxt = Component.translatable("gui.piranport.harbor_shop.free_slots", freeSlots).getString();
-        drawScaledRight(g, slotTxt, rx + DETAIL_W - 3.0F, totY + 2.2F, NavalGuiTheme.FONT_MICRO, freeSlots <= 2 ? COLOR_AMBER : COLOR_DIM);
-
+        drawScaledRight(g, slotTxt, rx + DETAIL_W - 3.0F, totY + 2.2F, NavalGuiTheme.FONT_MICRO, freeSlots == 0 ? COLOR_AMBER : COLOR_DIM);
+        ui.tooltip(rx + DETAIL_W / 2, (int) totY, DETAIL_W / 2, 12, () -> List.of(spaceTip(freeSlots)));
         boolean confirming = canBuy && buyConfirm.isArmed(targetKey, nowMs);
         if (confirming) {
-            String cTxt = Component.translatable("gui.piranport.harbor_shop.confirm_buy", buyConfirm.secondsLeft(nowMs)).getString();
+            String cTxt = Component.translatable("gui.piranport.harbor_shop.confirm_buy").getString();
             ui.confirmButton(rx, btnY, DETAIL_W, CTA_H, cTxt, NavalGuiTheme.FONT_SMALL, () -> {
                 clearConfirm();
                 sendAction(ActionType.BUY_OFFER, offer.id(), qty);
             });
         } else {
-            Component btnLabel = entry.locked()
-                    ? Component.translatable("gui.piranport.harbor_shop.locked")
-                    : (entry.soldOut()
-                            ? Component.translatable("gui.piranport.port_ella.sold_out")
-                            : (!actionsAllowed
-                                    ? Component.literal(liveCooldownSec + "s")
-                                    : Component.translatable("gui.piranport.port_ella.buy")));
-            ui.button(rx, btnY, DETAIL_W, CTA_H, btnLabel, canBuy, canBuy, () -> {
-                int targetQty = (Screen.hasShiftDown() && qty == 1 && maxQty > 1) ? maxQty : qty;
-                selectedQty = targetQty;
-                long targetPrimary = (long) offer.costTrophy() * targetQty;
-                if (NpcLedgerMath.requiresPurchaseConfirm(offer, targetPrimary)) {
-                    buyConfirm.arm(new ConfirmTarget(offer.id(), targetQty), nowMs);
+            ui.button(rx, btnY, DETAIL_W, CTA_H, Component.translatable("gui.piranport.port_ella.buy"), canBuy, canBuy, () -> {
+                if (NpcLedgerMath.requiresPurchaseConfirm(offer, totalPrimary)) {
+                    buyConfirm.arm(targetKey, nowMs);
                 } else {
                     clearConfirm();
-                    sendAction(ActionType.BUY_OFFER, offer.id(), targetQty);
+                    sendAction(ActionType.BUY_OFFER, offer.id(), qty);
                 }
             });
         }
+        ui.tooltip(rx, btnY, DETAIL_W, CTA_H, () -> {
+            if (!confirming) return purchaseTip(entry, qty, false);
+            var lines = new ArrayList<>(purchaseTip(entry, qty, false));
+            lines.add(buyConfirm.reminder(nowMs));
+            return lines;
+        });
     }
 
-    private List<Component> buildStageTooltip(OfferEntry entry, int qty) {
+    private List<Component> purchaseTip(OfferEntry entry, int qty, boolean card) {
+        var snap = NpcNetworking.clientSnapshot();
+        var unavailable = blockedActionTip(snap);
+        if (unavailable != null) return unavailable;
+        NpcTradeOffer offer = entry.offer();
+        if (entry.relayLocked()) return List.of(Component.translatable("gui.piranport.harbor_shop.relay_locked_hint"), Component.translatable("gui.piranport.harbor_shop.relay_online_hint"));
+        if (entry.commissionLocked()) return List.of(Component.translatable("gui.piranport.harbor_shop.commissions_locked", offer.minCommissionsCompleted()));
+        if (entry.soldOut()) return List.of(Component.translatable(switch (offer.limitType()) {
+            case PER_DAILY -> "gui.piranport.harbor_shop.sold_day";
+            case PER_WEEKLY -> "gui.piranport.harbor_shop.sold_week";
+            default -> "gui.piranport.harbor_shop.unavailable";
+        }));
+        if (card && NpcLedgerMath.requiresPurchaseConfirm(offer, offer.costTrophy())) {
+            return List.of(Component.translatable("gui.piranport.harbor_shop.select_first"));
+        }
+        List<Component> lines = new ArrayList<>();
+        var costs = NpcTransactionService.offerCosts(offer, qty);
+        if (costs.isEmpty()) return List.of(Component.translatable("gui.piranport.harbor_shop.unavailable"));
+        if (entry.maxAffordable() < qty) {
+            costs.forEach((item, count) -> {
+                int shortage = count - countPlayerItem(item);
+                if (shortage > 0) lines.add(UiAmounts.missing(UiAmounts.amount(shortage, item)));
+            });
+            return lines;
+        }
+        if (card) lines.add(Component.translatable("gui.piranport.harbor_shop.double"));
+        costs.forEach((item, count) -> lines.add(UiAmounts.cost(UiAmounts.amount(count, item))));
+        lines.add(UiAmounts.gain((long) offer.rewardCount() * qty, entry.icon().getHoverName()));
+        return lines;
+    }
+
+    private List<Component> buildStageTooltip(OfferEntry entry) {
         List<Component> lines = minecraft != null
                 ? new ArrayList<>(Screen.getTooltipFromItem(minecraft, entry.icon()))
                 : new ArrayList<>(List.of(entry.icon().getHoverName()));
         NpcTradeOffer offer = entry.offer();
-        if (!offer.extraItemCosts().isEmpty()) {
-            lines.add(Component.empty());
-            lines.add(Component.translatable("gui.piranport.harbor_shop.tooltip_extra_costs").withStyle(ChatFormatting.AQUA));
-            for (var extra : offer.extraItemCosts()) {
-                Item item = BuiltInRegistries.ITEM.getOptional(extra.itemId()).orElse(Items.AIR);
-                if (item == Items.AIR) continue;
-                int have = countPlayerItem(item);
-                long need = (long) extra.count() * qty;
-                lines.add(item.getDescription().copy()
-                        .append(Component.literal(" " + have + "/" + need))
-                        .withStyle(have >= need ? ChatFormatting.GREEN : ChatFormatting.RED));
-            }
+        if (offer.limitType() == LimitType.PER_DAILY || offer.limitType() == LimitType.PER_WEEKLY) {
+            lines.add(Component.translatable("gui.piranport.harbor_shop.spec.reset_hint").withStyle(ChatFormatting.GRAY));
         }
         return lines;
     }
@@ -928,7 +929,7 @@ public final class HarborShopScreen extends AbstractHarborScreen<AbstractHarborF
             case ITEM, SALVAGE_CRATE -> {
                 specs.add(new SpecLine(
                         Component.translatable("gui.piranport.harbor_shop.spec.batch_gain").getString(),
-                        "×" + offer.rewardCount(),
+                        "×" + (long) offer.rewardCount() * qty,
                         NavalGuiTheme.TEXT_MAIN));
                 if (maxQty > 1) {
                     specs.add(new SpecLine(

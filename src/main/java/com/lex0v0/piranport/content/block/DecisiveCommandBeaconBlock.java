@@ -97,8 +97,12 @@ public final class DecisiveCommandBeaconBlock extends AbstractResonanceCoreBlock
             sp.displayClientMessage(Component.translatable("message.piranport.decisive.peaceful_blocked")
                     .withStyle(ChatFormatting.RED), true);
         } else if (outcome == DecisiveBattleTracker.StartOutcome.SPAWN_FAILED) {
-            sp.displayClientMessage(Component.translatable("message.piranport.decisive.spawn_failed")
-                    .withStyle(ChatFormatting.RED), true);
+            var failure = Component.translatable("message.piranport.decisive.spawn_failed").withStyle(ChatFormatting.RED);
+            boolean wouldCharge = rematch && !sp.getAbilities().instabuild;
+            if (wouldCharge) {
+                failure.append("\n").append(Component.translatable("message.piranport.decisive.archive_not_consumed"));
+            }
+            sp.displayClientMessage(failure, !wouldCharge);
         } else {
             sp.displayClientMessage(DecisiveBattleTracker.describeActiveProgress(sl, pos), true);
         }

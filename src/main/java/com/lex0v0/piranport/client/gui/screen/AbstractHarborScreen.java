@@ -1,10 +1,16 @@
 package com.lex0v0.piranport.client.gui.screen;
 
+import com.lex0v0.piranport.rigging.npc.HarborHubSnapshot;
+import com.lex0v0.piranport.content.harbor.HarborChunkLoadManager;
+import com.lex0v0.piranport.content.effect.FlagshipBlessingMobEffect;
+import com.lex0v0.piranport.registry.ModItems;
+import com.lex0v0.piranport.registry.ModMobEffects;
+import com.lex0v0.piranport.client.ClientRiggingCache;
+import com.lex0v0.piranport.content.item.rigging.RiggingCoreRules;
 import com.lex0v0.piranport.client.gui.theme.NavalGuiTheme;
 import com.lex0v0.piranport.client.gui.theme.NavalWindowStyle;
 import com.lex0v0.piranport.client.render.item.DynamicIdentityItemModel;
 import com.lex0v0.piranport.content.menu.AbstractHarborFacilityMenu;
-import com.lex0v0.piranport.domain.guide.GuideChapterId;
 import com.lex0v0.piranport.domain.npc.HarborFacilityType;
 import com.lex0v0.piranport.domain.npc.NpcCatalog;
 import com.lex0v0.piranport.domain.npc.NpcProfileDefinition;
@@ -60,8 +66,14 @@ public abstract class AbstractHarborScreen<M extends AbstractHarborFacilityMenu>
         return !menu.remoteMode();
     }
 
-    protected GuideChapterId helpChapter() {
-        return GuideChapterId.HARBOR_LOGISTICS;
+    private GuideHelpButtonSupport.Target helpTarget() {
+        return switch (menu.facilityType()) {
+            case ADMIRALTY -> GuideHelpButtonSupport.Target.ADMIRALTY;
+            case SHOP -> GuideHelpButtonSupport.Target.SHOP;
+            case ENGINEERING -> GuideHelpButtonSupport.Target.ENGINEERING;
+            case ACADEMY -> GuideHelpButtonSupport.Target.ACADEMY;
+            case CANTEEN -> GuideHelpButtonSupport.Target.CANTEEN;
+        };
     }
 
     protected boolean showBackToAdmiraltyButton(PlayerNpcLedgerData.Snapshot snap) {
@@ -196,7 +208,7 @@ public abstract class AbstractHarborScreen<M extends AbstractHarborFacilityMenu>
         int btnY = y + NavalGuiTheme.HEADER_BTN_Y;
         int btnH = NavalGuiTheme.HEADER_BTN_H;
         int helpX = x + imageWidth - NavalGuiTheme.HELP_OFFSET_RIGHT;
-        GuideHelpButtonSupport.drawHelpButton(ui, font, helpX, btnY, helpChapter());
+        GuideHelpButtonSupport.drawHelpButton(ui, helpX, btnY, helpTarget());
         int nextRight = helpX - 3;
 
         if (showSummonButton() && menu.clientLocalAnchorLoaded()) {
@@ -238,34 +250,7 @@ public abstract class AbstractHarborScreen<M extends AbstractHarborFacilityMenu>
             int cx = nextRight - cw;
             ui.button(cx, btnY, cw, btnH, pillLbl, canToggle, chunkOn,
                     () -> sendAction(PortNpcActionPayload.ActionType.TOGGLE_HARBOR_CHUNK_LOADING, PortNpcActionPayload.NONE_ID));
-            int covered = com.lex0v0.piranport.content.harbor.HarborChunkLoadManager
-                    .countCoveredChunks(hub.admiraltyPos(), hub.activeRadius());
-            ui.tooltip(cx, btnY, cw, btnH, () -> {
-                List<Component> lines = new ArrayList<>(5);
-                lines.add(Component.translatable(chunkOn
-                        ? "gui.piranport.harbor.chunkload_tip_title_on"
-                        : "gui.piranport.harbor.chunkload_tip_title_off")
-                        .withStyle(chunkOn ? ChatFormatting.GREEN : ChatFormatting.GOLD));
-                lines.add(Component.translatable("gui.piranport.harbor.chunkload_tip_chunks", covered)
-                        .withStyle(ChatFormatting.AQUA));
-                lines.add(Component.translatable("gui.piranport.harbor.chunkload_tip_online_only")
-                        .withStyle(ChatFormatting.GRAY));
-                if (!loaded) {
-                    lines.add(Component.translatable("message.piranport.harbor.remote_readonly_need_chunkload")
-                            .withStyle(ChatFormatting.YELLOW));
-                }
-                if (!serverAllowed && !chunkOn) {
-                    lines.add(Component.translatable("message.piranport.harbor.chunkload_disabled_by_server")
-                            .withStyle(ChatFormatting.RED));
-                } else if (hub.unowned()) {
-                    lines.add(Component.translatable("message.piranport.harbor.chunkload_requires_owner")
-                            .withStyle(ChatFormatting.RED));
-                } else if (!hub.isOwner() && !isClientOp()) {
-                    lines.add(Component.translatable("message.piranport.admiralty.owner_only")
-                            .withStyle(ChatFormatting.RED));
-                }
-                return lines;
-            });
+            ui.tooltip(cx, btnY, cw, btnH, () -> chunkLoadingTip(hub));
             nextRight = cx - 3;
         }
 
@@ -355,7 +340,62 @@ public abstract class AbstractHarborScreen<M extends AbstractHarborFacilityMenu>
         g.pose().popPose();
     }
 
-    protected final int countEmptyMainInventorySlots() {
+    protected final List<Component> chunkLoadingTip(HarborHubSnapshot hub) {
+        boolean on = hub.chunkLoadingEnabled();
+        if (hub.unowned()) return List.of(Component.translatable("message.piranport.harbor.chunkload_requires_owner"));
+        if (!on && !hub.serverChunkLoadingAllowed()) return List.of(Component.translatable("message.piranport.harbor.chunkload_disabled_by_server"));
+        if (!hub.isOwner() && !isClientOp()) {
+            return List.of(Component.translatable(on ? "gui.piranport.harbor.unload_owner" : "gui.piranport.harbor.load_owner"));
+        }
+        if (on) return List.of(Component.translatable("gui.piranport.harbor.chunkload_tip_title_on"));
+        if (hub.chunkLoadingReplacements() > 0) {
+            return List.of(Component.translatable("gui.piranport.harbor.chunkload_tip_online_only", hub.chunkLoadingReplacements())
+                    .withStyle(ChatFormatting.YELLOW));
+        }
+        return List.of(Component.translatable("gui.piranport.harbor.chunkload_tip_title_off"),
+                Component.translatable("gui.piranport.harbor.chunkload_tip_chunks",
+                        HarborChunkLoadManager.countCoveredChunks(hub.admiraltyPos(), hub.activeRadius())));
+    }
+
+    protected final @Nullable List<Component> blockedActionTip(PlayerNpcLedgerData.Snapshot snap) {
+        if (!menu.remoteMode()) {
+            int seconds = NpcNetworking.liveClientCooldownSeconds();
+            return seconds > 0 ? List.of(Component.translatable("gui.piranport.ui.wait", seconds)) : null;
+        }
+        if (!isRemoteReadOnly(snap)) return null;
+        HarborHubSnapshot hub = snap.harbor();
+        String key = HarborHubSnapshot.readOnlyReasonKey(hub.unowned(), hub.chunkLoadingEnabled(),
+                hub.serverChunkLoadingAllowed(), hub.isOwner() || isClientOp());
+        return Component.translatable(key).getString().lines().<Component>map(Component::literal).toList();
+    }
+
+    protected final List<Component> blessingTip(PlayerNpcLedgerData.Snapshot snap, int merit) {
+        var unavailable = blockedActionTip(snap);
+        if (unavailable != null) return unavailable;
+        int cost = FlagshipBlessingMobEffect.MERIT_COST;
+        List<Component> lines = new ArrayList<>();
+        if (!isClientCreative()) {
+            if (merit < cost) return List.of(UiAmounts.missing(UiAmounts.amount(cost - merit, ModItems.MERIT_MEDAL.get())));
+            lines.add(UiAmounts.cost(UiAmounts.amount(cost, ModItems.MERIT_MEDAL.get())));
+        }
+        boolean active = minecraft.player.hasEffect(ModMobEffects.FLAGSHIP_BLESSING);
+        lines.add(Component.translatable(active ? "gui.piranport.flagship_blessing.tip_cost" : "gui.piranport.flagship_blessing.tip_title",
+                FlagshipBlessingMobEffect.DURATION_TICKS / 1200));
+        if (!active) lines.add(Component.translatable("gui.piranport.flagship_blessing.tip_effect").withStyle(ChatFormatting.AQUA));
+        return lines;
+    }
+
+    private static boolean hasCargo() {
+        var self = ClientRiggingCache.self();
+        return self.hasCore() && self.identityStatus() == RiggingCoreRules.IdentityStatus.VALID && self.shipSize().isPresent();
+    }
+
+    protected static Component spaceTip(int free) {
+        if (free == 0) return Component.translatable(hasCargo() ? "gui.piranport.ui.no_space" : "gui.piranport.ui.no_pack_space");
+        return Component.translatable(hasCargo() ? "gui.piranport.ui.space" : "gui.piranport.ui.pack_space", free);
+    }
+
+    protected final int freeDeliverySlots() {
         var player = minecraft != null ? minecraft.player : null;
         if (player == null) return 0;
         Inventory inv = player.getInventory();
@@ -364,7 +404,8 @@ public abstract class AbstractHarborScreen<M extends AbstractHarborFacilityMenu>
         for (int i = 0; i < limit; i++) {
             if (inv.items.get(i).isEmpty()) empty++;
         }
-        return empty;
+        var self = ClientRiggingCache.self();
+        return hasCargo() ? empty + self.shipSize().orElseThrow().cargo() - self.cargoOccupied() : empty;
     }
 
     protected final void sendToggleNpcVisible() {

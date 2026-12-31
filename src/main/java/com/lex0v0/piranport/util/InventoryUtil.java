@@ -5,7 +5,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
-// 公共玩家背包原子查询、扣减、空位校验与发放/防吞掉落工具类。
+// 公共玩家背包原子查询、扣减与发放/防吞掉落工具类。
 public final class InventoryUtil {
     private InventoryUtil() {}
 
@@ -30,20 +30,17 @@ public final class InventoryUtil {
         }
     }
 
-    // 校验玩家主背包 36 格（不含护甲/副手）能否在不掉落的前提下完整容纳指定数量的目标物品。
-    public static boolean canFitCount(Inventory inv, ItemStack template, int totalCount) {
-        if (inv == null || template == null || template.isEmpty() || totalCount <= 0) return false;
-        int maxStack = Math.max(1, template.getMaxStackSize());
-        int remaining = totalCount;
-        for (int i = 0; i < inv.items.size() && remaining > 0; i++) {
-            ItemStack slot = inv.items.get(i);
-            if (slot.isEmpty()) {
-                remaining -= maxStack;
-            } else if (ItemStack.isSameItemSameComponents(slot, template) && slot.getCount() < maxStack) {
-                remaining -= (maxStack - slot.getCount());
-            }
+    // 沿用原版 placeItemBackInInventory 的合堆优先顺序，只交给 add 确实能放入的数量。
+    // 直接 add 整叠时，创造模式会清空放不下的部分。这里保留余量供后续入舱。
+    public static void insertIntoInventory(Inventory inv, ItemStack stack) {
+        while (!stack.isEmpty()) {
+            int slot = inv.getSlotWithRemainingSpace(stack);
+            if (slot < 0) slot = inv.getFreeSlot();
+            if (slot < 0) break;
+            int room = inv.getMaxStackSize(stack) - inv.getItem(slot).getCount();
+            inv.add(slot, stack.split(room));
+            inv.setChanged();
         }
-        return remaining <= 0;
     }
 
     public static int countMatching(Inventory inv, Predicate<ItemStack> predicate) {

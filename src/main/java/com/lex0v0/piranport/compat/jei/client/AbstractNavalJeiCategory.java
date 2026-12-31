@@ -1,6 +1,8 @@
 package com.lex0v0.piranport.compat.jei.client;
 
 import com.lex0v0.piranport.PiranPort;
+import com.lex0v0.piranport.client.gui.theme.NavalGuiTheme;
+import java.util.StringJoiner;
 import mezz.jei.api.gui.drawable.IDrawable;
 import mezz.jei.api.helpers.IGuiHelper;
 import mezz.jei.api.recipe.RecipeType;
@@ -86,8 +88,31 @@ abstract class AbstractNavalJeiCategory<T> implements IRecipeCategory<T> {
     }
 
     protected static String formatSeconds(double seconds) {
-        return Math.abs(seconds - Math.round(seconds)) < 0.05
-                ? Math.round(seconds) + "s"
-                : String.format(java.util.Locale.ROOT, "%.1fs", seconds);
+        String value = seconds == Math.round(seconds) ? Long.toString(Math.round(seconds)) : Double.toString(seconds);
+        return Component.translatable("jei.piranport.duration", value).getString();
+    }
+
+    protected final void drawLine(GuiGraphics g, String line, int y, int color) {
+        float scale = Math.min(1.0F, (width - 12.0F) / font().width(line));
+        NavalGuiTheme.drawScaledString(g, font(), line, 6, y, scale, color, false);
+    }
+
+    protected final void drawWorkshopCosts(GuiGraphics g, int fuel, int ammo, int steel, int aluminum, int seconds) {
+        StringJoiner supplies = new StringJoiner(" · ");
+        if (fuel > 0) supplies.add(Component.translatable("jei.piranport.cost.fuel", fuel).getString());
+        if (ammo > 0) supplies.add(Component.translatable("jei.piranport.workshop.ammo", ammo).getString());
+        StringJoiner metals = new StringJoiner(" · ");
+        if (steel > 0) metals.add(Component.translatable("jei.piranport.cost.steel", steel).getString());
+        if (aluminum > 0) metals.add(Component.translatable("jei.piranport.cost.aluminum", aluminum).getString());
+        int y = 43;
+        if (supplies.length() > 0) {
+            drawLine(g, supplies.toString(), y, TEXT_MUTED);
+            y += 11;
+        }
+        if (metals.length() > 0) {
+            drawLine(g, metals.toString(), y, TEXT_MUTED);
+            y += 11;
+        }
+        drawLine(g, formatSeconds(seconds), y, TEXT_GOLD);
     }
 }

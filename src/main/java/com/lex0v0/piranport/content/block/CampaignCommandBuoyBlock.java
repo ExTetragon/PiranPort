@@ -82,7 +82,7 @@ public final class CampaignCommandBuoyBlock extends AbstractResonanceCoreBlock<C
             if (outcome == CampaignSiteTracker.StartOutcome.STARTED) {
                 playStartSound(sl, pos, true, 1.1F);
             } else if (outcome == CampaignSiteTracker.StartOutcome.BLOCKED_TERRAIN) {
-                sp.displayClientMessage(Component.translatable("message.piranport.campaign.spawn_blocked")
+                sp.displayClientMessage(Component.translatable("message.piranport.campaign.spawn_blocked_pursuit")
                         .withStyle(ChatFormatting.RED), true);
             } else if (outcome == CampaignSiteTracker.StartOutcome.PEACEFUL) {
                 sp.displayClientMessage(Component.translatable("message.piranport.campaign.peaceful_blocked")
@@ -101,12 +101,15 @@ public final class CampaignCommandBuoyBlock extends AbstractResonanceCoreBlock<C
             return;
         }
         InteractionHand archiveHand = findCombatArchiveHand(sp);
+        boolean chargeArchive = archiveHand != null && !sp.getAbilities().instabuild;
         CampaignSiteTracker.StartOutcome outcome = CampaignSiteTracker.tryStartCampaign(sl, pos, be, sp, archiveHand != null);
         if (outcome == CampaignSiteTracker.StartOutcome.STARTED) {
-            if (archiveHand != null && !sp.getAbilities().instabuild) sp.getItemInHand(archiveHand).shrink(1);
+            if (chargeArchive) sp.getItemInHand(archiveHand).shrink(1);
             playStartSound(sl, pos, archiveHand != null, 1.0F);
         } else if (outcome == CampaignSiteTracker.StartOutcome.BLOCKED_TERRAIN) {
-            sp.displayClientMessage(Component.translatable("message.piranport.campaign.spawn_blocked")
+            sp.displayClientMessage(Component.translatable(chargeArchive
+                    ? "message.piranport.campaign.spawn_blocked_ominous"
+                    : "message.piranport.campaign.spawn_blocked")
                     .withStyle(ChatFormatting.RED), true);
         } else if (outcome == CampaignSiteTracker.StartOutcome.PEACEFUL) {
             sp.displayClientMessage(Component.translatable("message.piranport.campaign.peaceful_blocked")
@@ -123,14 +126,18 @@ public final class CampaignCommandBuoyBlock extends AbstractResonanceCoreBlock<C
                 .orElseGet(() -> Component.translatable(be.displayTitleKey()));
         Component affix = defOpt.map(d -> Component.translatable(d.ominousAffix().titleKey()))
                 .orElseGet(() -> Component.literal("-"));
-        long remSec = (be.remainingCooldownTicks(sl.getGameTime()) + 19L) / 20L;
-        Component statusLine = be.phase().isActive()
-                ? CampaignSiteTracker.describeActiveProgress(sl, pos)
-                : (be.phase() == CampaignPhase.EXTRA_WAVE_OFFERED
-                        ? Component.translatable("message.piranport.campaign.status_pursue_offered")
-                        : (be.phase() == CampaignPhase.COOLDOWN
-                                ? Component.translatable("message.piranport.campaign.status_cooldown", formatMmSs(remSec))
-                                : Component.translatable("message.piranport.campaign.status_idle")));
+        long now = sl.getGameTime();
+        Component statusLine = switch (be.phase()) {
+            case ACTIVE, ACTIVE_OMINOUS -> CampaignSiteTracker.describeActiveProgress(sl, pos, false);
+            case EXTRA_WAVE_OFFERED -> {
+                long ticks = be.remainingExtraWaveTicks(now);
+                yield ticks > 0L ? Component.translatable("message.piranport.campaign.status_pursue_offered",
+                        formatMmSs((ticks + 19L) / 20L)) : Component.translatable("label.piranport.campaign_buoy.claim_ready");
+            }
+            case COOLDOWN -> Component.translatable("message.piranport.campaign.status_cooldown",
+                    formatMmSs((be.remainingCooldownTicks(now) + 19L) / 20L));
+            case IDLE -> Component.translatable("message.piranport.campaign.status_idle");
+        };
         Component summary = Component.translatable(
                 "message.piranport.campaign.inspect",
                 title, statusLine, affix,
@@ -138,7 +145,6 @@ public final class CampaignCommandBuoyBlock extends AbstractResonanceCoreBlock<C
                         ? "message.piranport.campaign.first_clear_done"
                         : "message.piranport.campaign.first_clear_ready")
         ).withStyle(ChatFormatting.AQUA);
-        sp.displayClientMessage(summary, true);
         sp.sendSystemMessage(summary);
     }
 

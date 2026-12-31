@@ -31,6 +31,10 @@ public record StarterPackDefinition(
             List<ItemEntry> equipmentItems,
             List<ItemEntry> ammoItems) {
 
+        public int fuelAmount(int capacity) {
+            return Math.round(capacity * fuelRatio);
+        }
+
         public Option {
             optionId = optionId == null ? "" : optionId;
             displayNameKey = displayNameKey == null ? "" : displayNameKey;

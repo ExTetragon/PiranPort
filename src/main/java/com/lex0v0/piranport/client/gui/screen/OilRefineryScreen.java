@@ -4,7 +4,6 @@ import com.lex0v0.piranport.client.gui.theme.NavalGuiTheme;
 import com.lex0v0.piranport.client.gui.theme.NavalWindowStyle;
 import com.lex0v0.piranport.content.menu.OilRefineryMenu;
 import com.lex0v0.piranport.domain.expedition.OilRefineryMath;
-import com.lex0v0.piranport.domain.guide.GuideChapterId;
 import com.lex0v0.piranport.network.ExpeditionNetworking;
 import com.lex0v0.piranport.network.payload.ExpeditionDeskActionPayload;
 import com.lex0v0.piranport.network.payload.OilRefinerySyncPayload;
@@ -46,19 +45,23 @@ public final class OilRefineryScreen extends ScaledContainerScreen<OilRefineryMe
         NavalGuiTheme.drawWindow(g, NavalWindowStyle.HARBOR_NAVY, x, y, WIN_W, WIN_H);
         NavalGuiTheme.drawTitleBand(g, font, NavalWindowStyle.HARBOR_NAVY, x, y, WIN_W,
                 Component.translatable("gui.piranport.oil_refinery.title"));
-        GuideHelpButtonSupport.drawHelpButton(ui, font,
+        GuideHelpButtonSupport.drawHelpButton(ui,
                 x + WIN_W - GuideHelpButtonSupport.OFFSET_RIGHT,
                 y + GuideHelpButtonSupport.OFFSET_Y,
-                GuideChapterId.MILITARY_INDUSTRY);
+                GuideHelpButtonSupport.Target.OIL);
 
         OilRefinerySyncPayload s = sync();
-        g.drawString(font, Component.translatable("gui.piranport.oil_refinery.ratio"),
+        g.drawString(font, Component.translatable("gui.piranport.oil_refinery.ratio",
+                        OilRefineryMath.CRUDE_PER_CYCLE_MB, OilRefineryMath.FUEL_PER_CYCLE_MB),
                 x + 12, y + 26, NavalGuiTheme.TEXT_MUTED, false);
+        g.drawString(font, Component.translatable("gui.piranport.oil_refinery.cycle",
+                        OilRefineryMath.TICKS_PER_CYCLE / 20.0),
+                x + 92, y + 39, NavalGuiTheme.TEXT_MUTED, false);
 
         String crudeText = Component.translatable("gui.piranport.oil_refinery.crude").getString()
-                + ": " + s.crudeMb() + "/" + OilRefineryMath.CRUDE_TANK_CAPACITY + "mB";
+                + " " + s.crudeMb() + "/" + OilRefineryMath.CRUDE_TANK_CAPACITY + " mB";
         String fuelText = Component.translatable("gui.piranport.oil_refinery.fuel").getString()
-                + ": " + s.fuelMb() + "/" + OilRefineryMath.FUEL_TANK_CAPACITY + "mB";
+                + " " + s.fuelMb() + "/" + OilRefineryMath.FUEL_TANK_CAPACITY + " mB";
 
         UiFrame.drawFluidTank(g, x + 22, y + 40, 22, 66, s.crudeMb(), OilRefineryMath.CRUDE_TANK_CAPACITY, 0xFF282D38, 0xFF475063);
         ui.tooltip(x + 22, y + 40, 22, 66, () -> List.of(Component.literal(crudeText)));

@@ -1,5 +1,6 @@
 package com.lex0v0.piranport.content.item;
 
+import com.lex0v0.piranport.domain.guide.GuideCatalog;
 import com.lex0v0.piranport.domain.guide.GuideChapterId;
 import com.lex0v0.piranport.registry.ModDataComponents;
 import com.lex0v0.piranport.registry.ModItems;
@@ -61,11 +62,8 @@ public final class HarborManualItem extends Item {
         GuideChapterId preset = presetChapter(stack);
         if (preset != null) {
             tooltip.add(Component.translatable("tooltip.piranport.harbor_manual.preset",
-                            Component.translatable(preset.titleKey()))
+                    Component.literal(GuideCatalog.interpolateLiveMetrics(Component.translatable(preset.titleKey()).getString())))
                     .withStyle(ChatFormatting.GOLD));
-        } else {
-            tooltip.add(Component.translatable("tooltip.piranport.harbor_manual.hint")
-                    .withStyle(ChatFormatting.AQUA));
         }
         Consumer<List<Component>> appender = keyHintAppender;
         if (appender != null) {

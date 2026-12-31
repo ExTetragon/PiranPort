@@ -8,6 +8,7 @@ public final class PortRefineryMath {
     public static final int INPUT_SLOTS = 12;
     public static final int OUTPUT_SLOTS = 12;
     public static final int MAX_OVERRIDE_RULES = 6;
+    public static final int UNPACK_OUTPUT_SLOTS = 4;
     public static final int UNPACK_TICKS = 10;
     public static final int UNPACK_FUEL_MB = 0;
     public static final int MAX_PROFICIENCY = 200;

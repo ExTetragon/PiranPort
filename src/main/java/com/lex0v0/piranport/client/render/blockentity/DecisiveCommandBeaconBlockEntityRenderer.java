@@ -3,6 +3,7 @@ package com.lex0v0.piranport.client.render.blockentity;
 import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.client.ClientConfig;
 import com.lex0v0.piranport.client.render.RenderPrimitives;
+import com.lex0v0.piranport.content.block.DecisiveCommandBeaconBlock;
 import com.lex0v0.piranport.content.blockentity.DecisiveCommandBeaconBlockEntity;
 import com.lex0v0.piranport.content.decisive.DecisiveBeaconState;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -87,7 +88,13 @@ public final class DecisiveCommandBeaconBlockEntityRenderer implements BlockEnti
             case IDLE -> Component.translatable("label.piranport.decisive_beacon.idle");
             case ACTIVE -> Component.translatable("label.piranport.decisive_beacon.active");
             case ACTIVE_REMATCH -> Component.translatable("label.piranport.decisive_beacon.rematch");
-            case CONQUERED -> Component.translatable("label.piranport.decisive_beacon.conquered");
+            case CONQUERED -> {
+                var player = mc.player;
+                yield Component.translatable(player == null || DecisiveCommandBeaconBlock.findCombatArchiveHand(player) == null
+                        ? "label.piranport.decisive_beacon.conquered"
+                        : player.getAbilities().instabuild ? "label.piranport.decisive_beacon.rematch_free"
+                        : "label.piranport.decisive_beacon.rematch_ready");
+            }
         };
         RenderPrimitives.renderTwoLineLabel(poseStack, buffer, font, mc, 2.05, line1, 0xFFFF9AD5, line2, beamColor);
     }

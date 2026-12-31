@@ -5,10 +5,12 @@ import java.util.Objects;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
 
-// 数据驱动的指南正文块抽象：支持标题、动态正文、战术提示条、按键行、可点查 JEI 物品条、章节跳转，并预留 3D SceneSlot 扩展点。
 public sealed interface GuideBlock permits
         GuideBlock.Heading,
         GuideBlock.Paragraph,
+        GuideBlock.SubHeading,
+        GuideBlock.BulletList,
+        GuideBlock.FactTable,
         GuideBlock.Callout,
         GuideBlock.KeybindRow,
         GuideBlock.ItemStrip,
@@ -33,6 +35,22 @@ public sealed interface GuideBlock permits
         }
     }
 
+    record SubHeading(String titleKey) implements GuideBlock {}
+
+    record BulletList(List<String> textKeys) implements GuideBlock {
+        public BulletList {
+            textKeys = List.copyOf(textKeys);
+        }
+    }
+
+    record FactRow(String nameKey, String valueKey) {}
+
+    record FactTable(List<FactRow> rows) implements GuideBlock {
+        public FactTable {
+            rows = List.copyOf(rows);
+        }
+    }
+
     record Callout(CalloutKind kind, String titleKey, String bodyKey) implements GuideBlock {
         public Callout {
             Objects.requireNonNull(kind, "kind");
@@ -41,29 +59,26 @@ public sealed interface GuideBlock permits
         }
     }
 
-    record KeybindRow(String keyMappingId, String fallbackKeyLabelKey, String descKey) implements GuideBlock {
-        public KeybindRow {
-            Objects.requireNonNull(keyMappingId, "keyMappingId");
-            Objects.requireNonNull(fallbackKeyLabelKey, "fallbackKeyLabelKey");
-            Objects.requireNonNull(descKey, "descKey");
-        }
+    record KeybindRow(String keyMappingId, @Nullable String templateKey, String descKey) implements GuideBlock {}
+
+    // 附带身份的图标只描述选择条件，实际展示栈由客户端根据有效目录生成。
+    enum ItemKind {
+        PLAIN, CATEGORY, MODEL, STARTER_CORE, SHIPYARD_CORE,
+        SHIP_PLAN, EQUIPMENT_PLAN, SHIPYARD_PLAN, DEVELOPMENT_PLAN, CRATE
     }
 
-    record ItemEntry(ResourceLocation itemId, @Nullable ResourceLocation equipModelId, String labelKey) {
-        public ItemEntry {
-            Objects.requireNonNull(itemId, "itemId");
-            Objects.requireNonNull(labelKey, "labelKey");
+    record ItemEntry(ResourceLocation itemId, ItemKind kind, @Nullable ResourceLocation equipModelId, String labelKey) {
+        public static ItemEntry ofItem(String itemPath, String labelKey) {
+            return ofItem(itemPath, ItemKind.PLAIN, labelKey);
         }
 
-        public static ItemEntry ofItem(String itemPath, String labelKey) {
-            return new ItemEntry(ResourceLocation.fromNamespaceAndPath("piranport", itemPath), null, labelKey);
+        public static ItemEntry ofItem(String itemPath, ItemKind kind, String labelKey) {
+            return new ItemEntry(ResourceLocation.fromNamespaceAndPath("piranport", itemPath), kind, null, labelKey);
         }
 
         public static ItemEntry ofEquipment(String categoryItemPath, String modelPath, String labelKey) {
-            return new ItemEntry(
-                    ResourceLocation.fromNamespaceAndPath("piranport", categoryItemPath),
-                    ResourceLocation.fromNamespaceAndPath("piranport", modelPath),
-                    labelKey);
+            return new ItemEntry(ResourceLocation.fromNamespaceAndPath("piranport", categoryItemPath), ItemKind.MODEL,
+                    ResourceLocation.fromNamespaceAndPath("piranport", modelPath), labelKey);
         }
     }
 
@@ -73,10 +88,9 @@ public sealed interface GuideBlock permits
         }
     }
 
-    record QuickJump(GuideChapterId targetChapter, String labelKey) implements GuideBlock {
-        public QuickJump {
-            Objects.requireNonNull(targetChapter, "targetChapter");
-            Objects.requireNonNull(labelKey, "labelKey");
+    record QuickJump(GuideChapterId targetChapter, @Nullable String sectionId, String labelKey) implements GuideBlock {
+        public @Nullable GuideLocation target() {
+            return GuideCatalog.find(targetChapter, sectionId);
         }
     }
 

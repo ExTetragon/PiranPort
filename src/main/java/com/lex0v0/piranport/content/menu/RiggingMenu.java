@@ -70,6 +70,7 @@ public final class RiggingMenu extends AbstractContainerMenu {
     private PlayerRiggingSummary.SelfSummary summary;
     private List<Long> slotWarmupEndTicks = RiggingMenuStatePayload.ZERO_WARMUPS;
     private int minTransformFuelMb = 100;
+    private boolean receivedServerState;
     private int hotSwapWarmupTicks = 80;
     private int aircraftRefuelReserveMb = 0;
     private long observedCoreGeneration;
@@ -210,7 +211,12 @@ public final class RiggingMenu extends AbstractContainerMenu {
         return aircraftRefuelReserveMb;
     }
 
+    public boolean receivedServerState() {
+        return receivedServerState;
+    }
+
     public void applyClientState(RiggingMenuStatePayload state) {
+        receivedServerState = true;
         this.coreRevision = state.coreRevision();
         this.activeTab = Tab.fromOrdinal(state.activeTab());
         this.canReplaceOrExtractCore = state.canReplaceOrExtractCore();

@@ -17,18 +17,20 @@ public final class ManufacturingText {
         int points = AmmunitionItem.points(stack);
         if (points == 0) return original;
         List<Component> lines = new ArrayList<>(original);
-        lines.addAll(Math.min(1, lines.size()), List.of(
-                Component.translatable("tooltip.piranport.manufacturing.ammunition_points", points).withStyle(ChatFormatting.GRAY),
-                Component.translatable("tooltip.piranport.manufacturing.ammunition_total", (long) points * stack.getCount()).withStyle(ChatFormatting.DARK_GRAY)));
+        String key = stack.getCount() == 1
+                ? "tooltip.piranport.manufacturing.ammunition_points"
+                : "tooltip.piranport.manufacturing.ammunition_total";
+        lines.add(Math.min(1, lines.size()), Component.translatable(key, (long) points * stack.getCount())
+                .withStyle(ChatFormatting.GRAY));
         return lines;
     }
-    public static String metal(long units) {
-        return units % 9 == 0 ? Long.toString(units / 9) : String.format(Locale.ROOT, "%.2f", units / 9.0);
+    public static String metalParts(long units, String ingot, String nugget, String separator) {
+        if (units <= 0) return "0";
+        if (units < 9) return units + " " + nugget;
+        String whole = units / 9 + " " + ingot;
+        return units % 9 == 0 ? whole : whole + separator + units % 9 + " " + nugget;
     }
-    public static String metalParts(long units,String ingot,String nugget){
-        if(units<=0)return "0";
-        return (units/9==0?"":units/9+ingot)+(units%9==0?"":units%9+nugget);
-    }
+
     public static String time(int ticks) {
         int seconds = Math.max(0, (int) ((ticks + 19L) / 20));
         return String.format(Locale.ROOT, "%02d:%02d", seconds / 60, seconds % 60);

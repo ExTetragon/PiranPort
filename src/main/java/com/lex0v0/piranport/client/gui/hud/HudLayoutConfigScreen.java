@@ -1,7 +1,13 @@
 package com.lex0v0.piranport.client.gui.hud;
 
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.gui.components.EditBox;
+import net.neoforged.neoforge.common.ModConfigSpec;
+import net.neoforged.neoforge.client.event.ScreenEvent;
 import com.lex0v0.piranport.client.ClientConfig;
+import com.lex0v0.piranport.client.gui.screen.GuideHelpButtonSupport;
 import com.lex0v0.piranport.client.gui.screen.UiFrame;
+import com.lex0v0.piranport.client.gui.theme.NavalGuiTheme;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EnumMap;
@@ -94,7 +100,60 @@ public final class HudLayoutConfigScreen extends Screen {
         if (type == ModConfig.Type.CLIENT) {
             return new ClientConfigSectionScreen(cfgScreen, type, modConfig, title);
         }
+        if (type == ModConfig.Type.COMMON) {
+            return new ConfigurationScreen.ConfigurationSectionScreen(cfgScreen, type, modConfig, title, (ctx, key, element) -> {
+                if (element != null && element.widget() instanceof EditBox box
+                        && (key.equals("quickRepairCooldownTicks") || key.equals("mk10AutoGuardCooldownTicks") || key.equals("npcRespawnCooldownTicks"))) {
+                    var spec = (ModConfigSpec.ValueSpec) ctx.valueSpecs().get(key);
+                    COOLDOWNS.put(box, new CooldownTip(spec, element.name()));
+                }
+                return element;
+            });
+        }
         return new ConfigurationScreen.ConfigurationSectionScreen(cfgScreen, type, modConfig, title);
+    }
+
+    // Native sections recreate numeric boxes on undo and reset. Keep their validation and responder intact.
+    private static final Map<EditBox, CooldownTip> COOLDOWNS = new java.util.WeakHashMap<>();
+
+    private static final class CooldownTip {
+        private final ModConfigSpec.ValueSpec spec;
+        private final Component name;
+        private String lastText;
+
+        CooldownTip(ModConfigSpec.ValueSpec spec, Component name) {
+            this.spec = spec;
+            this.name = name;
+        }
+
+        void refresh(EditBox box) {
+            String text = box.getValue();
+            if (text.equals(lastText)) return;
+            lastText = text;
+            String key = spec.getTranslationKey();
+            Component detail = Component.translatable(key + ".tooltip");
+            try {
+                int ticks = Integer.decode(text);
+                ModConfigSpec.Range<Integer> range = spec.getRange();
+                if (range.test(ticks) && spec.test(ticks)) {
+                    String seconds = java.math.BigDecimal.valueOf(ticks * 5L, 2).stripTrailingZeros().toPlainString();
+                    detail = Component.translatable(key + ".seconds", seconds);
+                }
+            } catch (NumberFormatException ignored) {
+                // The native editor accepts incomplete numbers while typing.
+            }
+            box.setTooltip(Tooltip.create(name.copy().withStyle(ChatFormatting.BOLD).append(Component.literal("\n\n")
+                    .withStyle(ChatFormatting.RESET).append(detail).append("\n\n")
+                    .append(Component.translatable("neoforge.configuration.uitext.rangetooltip", spec.getRange().toString()).withStyle(ChatFormatting.GRAY)))));
+        }
+    }
+
+    public static void updateCooldownTips(ScreenEvent.Render.Pre event) {
+        if (event.getScreen() instanceof ConfigurationScreen.ConfigurationSectionScreen) {
+            COOLDOWNS.forEach((box, tip) -> {
+                if (box.isHoveredOrFocused()) tip.refresh(box);
+            });
+        }
     }
 
     private void loadFromConfig() {
@@ -141,9 +200,13 @@ public final class HudLayoutConfigScreen extends Screen {
         onClose();
     }
 
+    private Button guideButton;
+
     @Override
     protected void init() {
         layoutToolbar();
+        guideButton = addWidget(GuideHelpButtonSupport.createWidget(width - GuideHelpButtonSupport.OFFSET_RIGHT, 5,
+                () -> GuideHelpButtonSupport.Target.HUD));
     }
 
     @Override
@@ -202,7 +265,8 @@ public final class HudLayoutConfigScreen extends Screen {
                 midX, hbY + 8.0F, CombatHudStyle.FONT_MICRO, CombatHudStyle.TEXT_MUTED, false);
 
         // 3. 左上角精简标题与操作说明。
-        g.drawString(font, title, 10, 8, CombatHudStyle.TEXT_MAIN, true);
+        g.drawString(font, NavalGuiTheme.shorten(font, title.getString(), width - 44),
+                10, 8, CombatHudStyle.TEXT_MAIN, true);
         CombatHudStyle.drawScaledString(g, font,
                 Component.translatable("gui.piranport.hud_layout.subtitle").getString(),
                 10.0F, 19.0F, CombatHudStyle.FONT_SMALL, CombatHudStyle.TEXT_DIM, true);
@@ -268,7 +332,11 @@ public final class HudLayoutConfigScreen extends Screen {
             CombatHudStyle.outline(g, r[0], r[1], r[2], r[3], bd);
             CombatHudStyle.drawCenteredScaledString(g, font, buttonText(item),
                     r[0] + r[2] * 0.5F, r[1] + 5.0F, CombatHudStyle.FONT_SMALL, tc, false);
+            if (hov && item.toggleState() == null) {
+                g.renderTooltip(font, Component.translatable(item.labelKey() + ".tooltip"), mouseX, mouseY);
+            }
         }
+        guideButton.render(g, mouseX, mouseY, partialTick);
     }
 
     private String buttonText(ToolbarItem item) {
@@ -354,7 +422,7 @@ public final class HudLayoutConfigScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (button != GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+        if (button != GLFW.GLFW_MOUSE_BUTTON_LEFT || guideButton.isMouseOver(mouseX, mouseY)) {
             return super.mouseClicked(mouseX, mouseY, button);
         }
         for (int i = 0; i < toolbarItems.size(); i++) {

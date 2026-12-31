@@ -186,10 +186,9 @@ public final class RewardChestSupport {
         return placed;
     }
 
-    public static Component formatLocationMessage(BlockPos origin, List<BlockPos> placed) {
+    public static Component formatLocationMessage(List<BlockPos> placed) {
         if (placed.isEmpty()) {
-            return Component.translatable("message.piranport.reward_chest.dropped",
-                    origin.getX(), origin.getY(), origin.getZ()).withStyle(ChatFormatting.YELLOW);
+            return Component.translatable("message.piranport.reward_chest.dropped").withStyle(ChatFormatting.YELLOW);
         }
         BlockPos first = placed.get(0);
         return Component.translatable("message.piranport.reward_chest.spawned",

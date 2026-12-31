@@ -19,7 +19,6 @@ public record ExpeditionDeskSyncPayload(
         int fuelMb,
         int crudeMb,
         int fuelWatermarkMb,
-        int residualAmmoPoints,
         int totalAmmoPoints,
         List<TeamView> teams,
         List<Integer> routeTargets,

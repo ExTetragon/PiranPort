@@ -23,12 +23,12 @@ import net.minecraft.world.phys.HitResult;
 // 陆海两栖水面浮标方块物品：支持常规贴面放置与瞄准水源表面直接漂浮布设。
 public final class WaterSurfaceBlockItem extends BlockItem {
     private final String useTooltipKey;
-    private final String detailTooltipKey;
+    private final List<String> detailTooltipKeys;
 
-    public WaterSurfaceBlockItem(Block block, Properties properties, String useTooltipKey, String detailTooltipKey) {
+    public WaterSurfaceBlockItem(Block block, Properties properties, String useTooltipKey, String... detailTooltipKeys) {
         super(block, properties);
         this.useTooltipKey = useTooltipKey;
-        this.detailTooltipKey = detailTooltipKey;
+        this.detailTooltipKeys = List.of(detailTooltipKeys);
     }
 
     @Override
@@ -52,6 +52,6 @@ public final class WaterSurfaceBlockItem extends BlockItem {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         tooltip.add(Component.translatable(useTooltipKey).withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.translatable(detailTooltipKey).withStyle(ChatFormatting.DARK_AQUA));
+        for (String key : detailTooltipKeys) tooltip.add(Component.translatable(key).withStyle(ChatFormatting.DARK_AQUA));
     }
 }

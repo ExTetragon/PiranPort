@@ -75,9 +75,20 @@ public final class ManufacturingMaterials {
 
     public static Plan plan(List<ItemStack> source, ManufacturingRecipe recipe) {
         List<ItemStack> remaining = source.stream().map(ItemStack::copy).collect(java.util.stream.Collectors.toCollection(ArrayList::new));
-        List<ItemStack> ammunition = new ArrayList<>();
+        List<ItemStack> ammunition = takeAmmunition(remaining, recipe.ammunition());
+        if (ammunition == null) return null;
         List<ItemStack> change = new ArrayList<>();
-        int needed = recipe.ammunition();
+        if (!spend(remaining, "steel", recipe.steel() * 9, change)
+                || !spend(remaining, "aluminum", recipe.aluminum() * 9, change)) return null;
+        return new Plan(List.copyOf(remaining), List.copyOf(ammunition), List.copyOf(change));
+    }
+
+    public static List<ItemStack> ammunitionPlan(List<ItemStack> source, int needed) {
+        return takeAmmunition(source.stream().map(ItemStack::copy).toList(), needed);
+    }
+
+    private static List<ItemStack> takeAmmunition(List<ItemStack> remaining, int needed) {
+        List<ItemStack> ammunition = new ArrayList<>();
         for (ItemStack stack : remaining) {
             if (needed <= 0) break;
             int points = stack.is(ModItemTags.AMMUNITION) ? AmmunitionItem.points(stack) : 0;
@@ -86,10 +97,7 @@ public final class ManufacturingMaterials {
             ammunition.add(stack.copyWithCount(taken));
             stack.shrink(taken); needed -= taken * points;
         }
-        if (needed > 0) return null;
-        if (!spend(remaining, "steel", recipe.steel() * 9, change)
-                || !spend(remaining, "aluminum", recipe.aluminum() * 9, change)) return null;
-        return new Plan(List.copyOf(remaining), List.copyOf(ammunition), List.copyOf(change));
+        return needed > 0 ? null : ammunition;
     }
 
     // 精确到粒的钢/铝扣料规划（供开发工厂装备维修使用，不扣弹药，投入整锭自动找回金属粒）。

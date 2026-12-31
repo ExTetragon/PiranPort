@@ -635,7 +635,7 @@ public final class ExpeditionDeskBlockEntity extends BlockEntity implements Harb
         if (fuelTank.getFluidAmount() < route.fuelCostMb()) {
             if (actor != null) {
                 actor.displayClientMessage(Component.translatable(
-                        "message.piranport.expedition.insufficient_fuel", route.fuelCostMb()), true);
+                        "message.piranport.expedition.insufficient_fuel", route.fuelCostMb() - fuelTank.getFluidAmount()), true);
             }
             return false;
         }
@@ -645,7 +645,8 @@ public final class ExpeditionDeskBlockEntity extends BlockEntity implements Harb
         if (!ammoPlan.sufficient()) {
             if (actor != null) {
                 actor.displayClientMessage(Component.translatable(
-                        "message.piranport.expedition.insufficient_ammo", route.ammoPointsCost()), true);
+                        "message.piranport.expedition.insufficient_ammo",
+                        route.ammoPointsCost() - AmmoPointMath.totalAvailablePoints(residualAmmoPoints, views)), true);
             }
             return false;
         }

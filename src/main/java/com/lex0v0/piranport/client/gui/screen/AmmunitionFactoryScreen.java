@@ -9,7 +9,6 @@ import com.lex0v0.piranport.content.menu.AmmunitionFactoryMenu;
 import com.lex0v0.piranport.content.recipe.AmmunitionFactoryRecipe;
 import com.lex0v0.piranport.domain.ammunition.AmmunitionCategory;
 import com.lex0v0.piranport.domain.ammunition.AmmunitionType;
-import com.lex0v0.piranport.domain.guide.GuideChapterId;
 import com.lex0v0.piranport.network.payload.AmmunitionFactoryActionPayload;
 import com.lex0v0.piranport.registry.ModItems;
 import com.lex0v0.piranport.util.ManufacturingText;
@@ -181,7 +180,7 @@ public final class AmmunitionFactoryScreen extends ScaledContainerScreen<Ammunit
         int btnH = NavalGuiTheme.HEADER_BTN_H;
         helpBtn = addRenderableWidget(GuideHelpButtonSupport.createWidget(
                 leftPos + imageWidth - GuideHelpButtonSupport.OFFSET_RIGHT, btnY,
-                () -> GuideChapterId.MILITARY_INDUSTRY));
+                () -> GuideHelpButtonSupport.Target.AMMUNITION));
         wirelessBtn = addRenderableWidget(new LineButton(helpBtn.getX() - 3 - 76, btnY, 76, btnH,
                 tr("wireless.none"), b -> cycleWirelessTarget()));
         modeBtn = addRenderableWidget(new LineButton(wirelessBtn.getX() - 3 - 72, btnY, 72, btnH,
@@ -226,7 +225,7 @@ public final class AmmunitionFactoryScreen extends ScaledContainerScreen<Ammunit
         action(3, tag);
     }
 
-    private void cycleWirelessTarget() {
+    private int nextWirelessTarget() {
         int cur = menu.factory.wirelessTarget();
         int[] nodes = menu.clientItemNodeIds();
         int next = 0;
@@ -242,6 +241,11 @@ public final class AmmunitionFactoryScreen extends ScaledContainerScreen<Ammunit
                 }
             }
         }
+        return next;
+    }
+
+    private void cycleWirelessTarget() {
+        int next = nextWirelessTarget();
         CompoundTag tag = new CompoundTag();
         tag.putInt("Target", next);
         action(4, tag);
@@ -271,9 +275,9 @@ public final class AmmunitionFactoryScreen extends ScaledContainerScreen<Ammunit
         }
         boolean armed = current != null && !stopping && interruptConfirm.isArmed(current.id, nowMs);
         run.confirming = armed;
-        run.setMessage(armed
-                ? Component.translatable("gui.piranport.ui.confirm_interrupt", interruptConfirm.secondsLeft(nowMs))
-                : tr(stopping ? "stopping_button" : current == null ? "start" : "interrupt"));
+        run.setMessage(current == null ? tr("start") : current.inFlight
+                ? (armed ? Component.translatable("gui.piranport.ui.confirm_interrupt") : tr("interrupt"))
+                : tr(armed ? "cancel_confirm" : "cancel_plan"));
         run.active = canInteract && !stopping && (current != null || (normalized() > 0 && menu.factory.canFit(recipe())));
         if (modeBtn != null) {
             AutoMode mode = menu.factory.autoMode();
@@ -324,8 +328,8 @@ public final class AmmunitionFactoryScreen extends ScaledContainerScreen<Ammunit
         g.pose().popPose();
     }
 
-    private String metal(long value) {
-        return ManufacturingText.metalParts(value, tr("unit_ingot").getString(), tr("unit_nugget").getString());
+    private static Component materialAmount(String name, long value) {
+        return name.equals("gunpowder") ? UiAmounts.amount(value, Items.GUNPOWDER) : UiAmounts.metal(name, value);
     }
 
     private long demandRuns() {
@@ -382,11 +386,13 @@ public final class AmmunitionFactoryScreen extends ScaledContainerScreen<Ammunit
                 if (amount == 0) continue;
                 int y = topPos + 42 + row * 10;
                 drawScaledItem(g, materialIcons[i], leftPos + 134, y, 8);
-                Component label = tr("material." + name);
-                g.drawString(font, label, leftPos + 146, y, TEXT, false);
-                String value = i == 3 ? amount + tr("unit_powder").getString() : metal(amount);
-                value = shortened(value, Math.max(0, 88 - font.width(label) - 4));
-                g.drawString(font, value, leftPos + 238 - font.width(value), y, TEXT, false);
+                String value = materialAmount(name, amount).getString();
+                float scale = Math.min(1f, 89f / font.width(value));
+                g.pose().pushPose();
+                g.pose().translate(leftPos + 238 - font.width(value) * scale, y, 0);
+                g.pose().scale(scale, scale, 1);
+                g.drawString(font, value, 0, 0, TEXT, false);
+                g.pose().popPose();
                 row++;
             }
             center(g, tr("batch", r.count(), r.seconds()), 186, 90, MUTED, 116);
@@ -418,7 +424,7 @@ public final class AmmunitionFactoryScreen extends ScaledContainerScreen<Ammunit
                     Math.max(0, 116 - font.width(suffix)));
             center(g, Component.literal(base).append(suffix), 186, 126, TEXT, 116);
             var r = recipe();
-            center(g, tr("planned", Math.max(0L, input()), r == null ? 0L : demandRunsForInput(r)), 186, 140, MUTED, 116);
+            center(g, tr("planned", normalized(), r == null ? 0L : demandRunsForInput(r)), 186, 140, MUTED, 116);
             return;
         }
         String state = menu.factory.status();
@@ -439,7 +445,7 @@ public final class AmmunitionFactoryScreen extends ScaledContainerScreen<Ammunit
     }
 
     private long demandRunsForInput(AmmunitionFactoryRecipe r) {
-        return (Math.max(0L, Math.min(Integer.MAX_VALUE, input())) + r.count() - 1) / r.count();
+        return normalized() / r.count();
     }
 
     private void drawArrow(GuiGraphics g) {
@@ -559,16 +565,53 @@ public final class AmmunitionFactoryScreen extends ScaledContainerScreen<Ammunit
         renderScaled(g, mouseX, mouseY, tick, () -> drawTooltips(g, mx, my, mouseX, mouseY));
     }
 
+    private List<Component> runTip() {
+        var current = job();
+        if (current != null) {
+            if (current.stopping) return List.of(tr("pending".equals(menu.factory.status()) ? "free_output" : "stop_batch"));
+            long now = Util.getMillis();
+            boolean confirming = interruptConfirm.isArmed(current.id, now);
+            var lines = new ArrayList<Component>();
+            if (!current.inFlight) lines.add(tr("cancel_now"));
+            else if (confirming) lines.add(tr("stop_batch"));
+            else lines.add(tr("finish_batch", current.recipe.count(), Component.translatable(current.recipe.ammunition().translationKey())));
+            if (menu.factory.autoMode() != AutoMode.MANUAL) lines.add(tr("return_manual"));
+            if (confirming) lines.add(interruptConfirm.reminder(now));
+            return lines;
+        }
+        var r = recipe();
+        if (r == null) return List.of(tr("no_recipe"));
+        if (input() <= 0 || input() > Integer.MAX_VALUE) return List.of(tr("enter_quantity"));
+        int pieces = normalized();
+        List<Component> parts = new ArrayList<>();
+        var materials = menu.factory.materials();
+        for (String name : AmmunitionMaterials.MATERIALS) {
+            long n = r.cost(name);
+            if (n <= 0) continue;
+            if (pieces == 0) {
+                for (ItemStack stack : materials) n -= (long) AmmunitionMaterials.value(stack, name) * stack.getCount();
+            } else n *= pieces / r.count();
+            if (n > 0) parts.add(materialAmount(name, n));
+        }
+        Component product = Component.translatable(r.ammunition().translationKey());
+        if (pieces == 0) return List.of(tr("short", UiAmounts.join(parts), r.count(), product));
+        if (!menu.factory.canFit(r)) return List.of(tr("need_output"));
+        return List.of(tr("produce", pieces, product), tr("materials_total", UiAmounts.join(parts)));
+    }
+
     private void drawTooltips(GuiGraphics g, int mx, int my, int screenX, int screenY) {
         if (hoveredSlot != null && hoveredSlot.hasItem()) return;
+        if (inside(mx, my, 128, 103, 116, 18)) {
+            g.renderComponentTooltip(font, runTip(), screenX, screenY);
+            return;
+        }
         if (inside(mx, my, 128, 24, 116, 62) && recipe() != null) {
             List<Component> lines = new ArrayList<>();
             lines.add(tr(showingUnitPrice() ? "unit_price" : "total"));
             for (String name : AmmunitionMaterials.MATERIALS) {
                 long value = recipe().cost(name) * demandRuns();
                 if (value > 0) {
-                    lines.add(tr("material." + name).copy().append(": "
-                            + ("gunpowder".equals(name) ? value + tr("unit_powder").getString() : metal(value))));
+                    lines.add(materialAmount(name, value));
                 }
             }
             g.renderComponentTooltip(font, lines, screenX, screenY);
@@ -597,9 +640,10 @@ public final class AmmunitionFactoryScreen extends ScaledContainerScreen<Ammunit
         if (modeBtn != null && modeBtn.visible && modeBtn.isMouseOver(mx, my)
                 && font.width(modeBtn.getMessage()) > modeBtn.getWidth() - 8) {
             g.renderTooltip(font, modeBtn.getMessage(), screenX, screenY);
-        } else if (wirelessBtn != null && wirelessBtn.visible && wirelessBtn.isMouseOver(mx, my)
-                && font.width(wirelessBtn.getMessage()) > wirelessBtn.getWidth() - 8) {
-            g.renderTooltip(font, wirelessBtn.getMessage(), screenX, screenY);
+        } else if (wirelessBtn != null && wirelessBtn.visible && wirelessBtn.isMouseOver(mx, my)) {
+            int next = nextWirelessTarget();
+            Component tip = next == 0 ? tr("keep") : next < 0 ? tr("to_desk") : tr("to_node", next);
+            g.renderTooltip(font, tip, screenX, screenY);
         }
     }
 

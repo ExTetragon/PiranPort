@@ -24,7 +24,7 @@ import org.jetbrains.annotations.Nullable;
 // JEI 港务分选精炼台配方类别：展示 PortRefineryCatalog 原料/Tag、供热油耗、产物与增产标识。
 final class PortRefineryJeiCategory extends AbstractNavalJeiCategory<PortRefineryRecipeDefinition> {
     static final int WIDTH = 176;
-    static final int HEIGHT = 54;
+    static final int HEIGHT = 64;
 
     PortRefineryJeiCategory(IGuiHelper guiHelper) {
         super(guiHelper, "port_refinery", PortRefineryRecipeDefinition.class,
@@ -47,12 +47,14 @@ final class PortRefineryJeiCategory extends AbstractNavalJeiCategory<PortRefiner
                         slot.addItemStack(new ItemStack(item, Math.min(64, spec.count()))));
             } else if (spec.tagId() != null) {
                 TagKey<Item> tag = TagKey.create(Registries.ITEM, ResourceLocation.parse(spec.tagId()));
-                slot.addIngredients(Ingredient.of(tag));
-                if (spec.count() > 1) {
-                    slot.addRichTooltipCallback((view, tooltip) ->
-                            tooltip.add(Component.translatable("jei.piranport.cost.exact_count", spec.count())
-                                    .withStyle(ChatFormatting.YELLOW)));
-                }
+                slot.addItemStacks(java.util.Arrays.stream(Ingredient.of(tag).getItems())
+                        .map(stack -> stack.copyWithCount(Math.min(spec.count(), stack.getMaxStackSize())))
+                        .toList());
+            }
+            if (spec.count() > 1) {
+                slot.addRichTooltipCallback((view, tooltip) -> view.getDisplayedItemStack().ifPresent(stack ->
+                        tooltip.add(Component.translatable("jei.piranport.cost.exact_count", spec.count(),
+                                stack.getHoverName()).withStyle(ChatFormatting.YELLOW))));
             }
         }
         if (recipe.fuelCostMb() > 0) {
@@ -64,9 +66,14 @@ final class PortRefineryJeiCategory extends AbstractNavalJeiCategory<PortRefiner
                                     .withStyle(ChatFormatting.GOLD)));
         }
 
-        BuiltInRegistries.ITEM.getOptional(recipe.outputItem()).ifPresent(outItem ->
-                builder.addSlot(RecipeIngredientRole.OUTPUT, 126, 18)
-                        .addItemStack(new ItemStack(outItem, Math.min(64, recipe.outputCount()))));
+        BuiltInRegistries.ITEM.getOptional(recipe.outputItem()).ifPresent(outItem -> {
+            var output = builder.addSlot(RecipeIngredientRole.OUTPUT, 126, 18)
+                    .addItemStack(new ItemStack(outItem, Math.min(64, recipe.outputCount())));
+            if (recipe.outputCount() > 64) {
+                output.addRichTooltipCallback((view, tooltip) -> tooltip.add(
+                        Component.translatable("jei.piranport.output", recipe.outputCount(), outItem.getDescription())));
+            }
+        });
 
         if (recipe.allowBonusYield() && recipe.nuggetItem() != null) {
             BuiltInRegistries.ITEM.getOptional(recipe.nuggetItem()).ifPresent(nugget ->
@@ -97,8 +104,14 @@ final class PortRefineryJeiCategory extends AbstractNavalJeiCategory<PortRefiner
         Component mode = Component.translatable(recipe.allowBonusYield()
                 ? "jei.piranport.port_refinery.bonus"
                 : "jei.piranport.port_refinery.fixed");
-        String footer = formatSeconds(recipe.baseTicks() / 20.0) + " · " + recipe.fuelCostMb() + "mB · " + mode.getString();
-        g.drawString(font(), font().plainSubstrByWidth(footer, WIDTH - 12), 6, 40,
-                recipe.allowBonusYield() ? TEXT_AQUA : TEXT_MUTED, false);
+        String time = formatSeconds(recipe.baseTicks() / 20.0);
+        String cost = recipe.fuelCostMb() == 0 ? "" : " · " + Component.translatable(
+                "jei.piranport.cost.fuel", recipe.fuelCostMb()).getString();
+        if (recipe.allowBonusYield()) {
+            drawLine(g, time + cost, 40, TEXT_MUTED);
+            drawLine(g, mode.getString(), 51, TEXT_AQUA);
+        } else {
+            drawLine(g, time + cost + " · " + mode.getString(), 40, TEXT_MUTED);
+        }
     }
 }

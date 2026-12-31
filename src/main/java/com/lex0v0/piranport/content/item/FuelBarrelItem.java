@@ -65,12 +65,13 @@ public class FuelBarrelItem extends BlockItem {
         SimpleFluidContent content = stack.get(ModDataComponents.FLUID_CONTENT.get());
         int capacity = Config.FUEL_BARREL_CAPACITY.get();
         if (content == null || content.isEmpty()) {
-            tooltip.add(Component.translatable("tooltip.piranport.fuel_barrel.empty", capacity)
+            tooltip.add(Component.translatable("tooltip.piranport.fuel_barrel.empty", String.format(java.util.Locale.ROOT, "%,d", capacity))
                     .withStyle(ChatFormatting.GRAY));
             return;
         }
         FluidStack fluid = content.copy();
         tooltip.add(Component.translatable("tooltip.piranport.fuel_barrel.stored",
-                fluid.getHoverName(), fluid.getAmount(), capacity).withStyle(ChatFormatting.AQUA));
+                fluid.getHoverName(), String.format(java.util.Locale.ROOT, "%,d", fluid.getAmount()),
+                String.format(java.util.Locale.ROOT, "%,d", capacity)).withStyle(ChatFormatting.AQUA));
     }
 }

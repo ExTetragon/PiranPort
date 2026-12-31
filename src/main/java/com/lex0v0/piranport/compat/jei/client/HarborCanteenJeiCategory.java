@@ -1,9 +1,7 @@
 package com.lex0v0.piranport.compat.jei.client;
 
-import com.lex0v0.piranport.domain.food.FoodBonusData;
 import com.lex0v0.piranport.domain.npc.CanteenCuisineDefinition;
 import com.lex0v0.piranport.domain.npc.NpcCatalog;
-import com.lex0v0.piranport.registry.ModDataMaps;
 import com.lex0v0.piranport.registry.ModItems;
 import java.util.List;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
@@ -65,32 +63,9 @@ final class HarborCanteenJeiCategory extends AbstractNavalJeiCategory<HarborCant
         drawArrowIcon(g, 118, 23);
 
         String title = Component.translatable("jei.piranport.canteen.header",
-                Component.translatable(recipe.cuisine().titleKey()),
-                recipe.dish().tier(),
-                recipe.dish().costPoints(),
-                recipe.dish().count()).getString();
-        g.drawString(font(), font().plainSubstrByWidth(title, WIDTH - 12), 6, 5, TEXT_GOLD, false);
-
-        String line = summarizeBonus(recipe.outputStack());
-        g.drawString(font(), font().plainSubstrByWidth(line, 66), 50, 23, TEXT_AQUA, false);
-        String dishName = recipe.outputStack().getHoverName().getString();
-        g.drawString(font(), font().plainSubstrByWidth(dishName, WIDTH - 12), 6, 42, TEXT_MAIN, false);
-    }
-
-    private static String summarizeBonus(ItemStack stack) {
-        FoodBonusData bonus = stack.getItemHolder().getData(ModDataMaps.FOOD_EFFECTS);
-        if (bonus == null || bonus.isEmpty()) {
-            return Component.translatable("jei.piranport.canteen.satiety_only").getString();
-        }
-        if (!bonus.effects().isEmpty()) {
-            var first = bonus.effects().getFirst();
-            return BuiltInRegistries.MOB_EFFECT.getOptional(first.effectId())
-                    .map(e -> Component.translatable(e.getDescriptionId()).getString())
-                    .orElse(first.effectId().getPath());
-        }
-        if (bonus.diveRestoreTicks() > 0) {
-            return "+" + Math.max(1, bonus.diveRestoreTicks() / 20) + "s dive";
-        }
-        return "+" + bonus.transformedBonusHeal() + " HP";
+                Component.translatable(recipe.cuisine().titleKey()), recipe.dish().tier(), recipe.dish().costPoints()).getString();
+        drawLine(g, title, 5, TEXT_GOLD);
+        drawLine(g, Component.translatable("jei.piranport.output", recipe.dish().count(),
+                recipe.outputStack().getHoverName()).getString(), 42, TEXT_MAIN);
     }
 }

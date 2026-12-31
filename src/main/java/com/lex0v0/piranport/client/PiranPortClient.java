@@ -18,6 +18,7 @@ public class PiranPortClient {
         container.registerConfig(ModConfig.Type.CLIENT, ClientConfig.SPEC);
         // 显式挂接客户端 Mod 总线，兼容 NeoForge 21.1.0+ 全系版本。
         modEventBus.register(ModClientEvents.class);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(HudLayoutConfigScreen::updateCooldownTips);
         // 直接接入 NeoForge 原生配置界面，并将可视化 HUD 布局编辑器整理进客户端配置中。
         container.registerExtensionPoint(IConfigScreenFactory.class,
                 (mod, parent) -> new ConfigurationScreen(mod, parent, HudLayoutConfigScreen::createConfigSection));

@@ -321,7 +321,7 @@ public final class ExpeditionNetworking {
         PacketDistributor.sendToPlayer(sp, new ExpeditionDeskSyncPayload(
                 desk.getBlockPos(), rec != null, active, maxActive,
                 desk.fuelAmount(), desk.crudeAmount(), desk.fuelWatermarkMb(),
-                desk.residualAmmoPoints(), desk.totalAvailableAmmoPoints(),
+                desk.totalAvailableAmmoPoints(),
                 teamViews, routeTargets, nodes));
     }
 }

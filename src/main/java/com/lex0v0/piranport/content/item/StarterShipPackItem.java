@@ -12,7 +12,6 @@ import com.lex0v0.piranport.domain.ship.ShipDefinitions;
 import com.lex0v0.piranport.registry.ModFluids;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.ChatFormatting;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -22,7 +21,6 @@ import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
@@ -44,12 +42,6 @@ public final class StarterShipPackItem extends Item {
                     buf -> buf.writeEnum(hand));
         }
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
-    }
-
-    @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.translatable("tooltip.piranport.starter_ship_pack.hint").withStyle(ChatFormatting.AQUA));
-        tooltip.add(Component.translatable("tooltip.piranport.starter_ship_pack.contents").withStyle(ChatFormatting.GRAY));
     }
 
     // 服务端校验并兑现初始舰礼包；任何非法/未实装选项原子拒收，绝不吞道具。
@@ -108,8 +100,7 @@ public final class StarterShipPackItem extends Item {
         ItemStack core = RiggingCoreRules.create(option.shipId());
 
         // 1. 预装核心燃料库比例燃油（默认 50%）
-        int fuelCap = RiggingCoreRules.fuelCapacity(core);
-        int fuelAmount = Math.round(fuelCap * option.fuelRatio());
+        int fuelAmount = option.fuelAmount(RiggingCoreRules.fuelCapacity(core));
         if (fuelAmount > 0) {
             RiggingCoreRules.fuel(core).fill(
                     new FluidStack(ModFluids.FUEL_OIL.get(), fuelAmount),

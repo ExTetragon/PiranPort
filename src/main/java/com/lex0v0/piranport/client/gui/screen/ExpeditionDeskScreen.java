@@ -5,7 +5,6 @@ import com.lex0v0.piranport.client.gui.theme.NavalWindowStyle;
 import com.lex0v0.piranport.content.blockentity.ExpeditionDeskBlockEntity;
 import com.lex0v0.piranport.content.blockentity.ExpeditionDeskBlockEntity.TeamState;
 import com.lex0v0.piranport.content.harbor.HarborLogisticsSavedData.NodeKind;
-import com.lex0v0.piranport.content.item.equipment.EquipmentRules;
 import com.lex0v0.piranport.content.menu.CargoBridgeHost;
 import com.lex0v0.piranport.content.menu.ExpeditionDeskMenu;
 import com.lex0v0.piranport.domain.expedition.ExpeditionCatalog;
@@ -29,7 +28,6 @@ import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
@@ -100,19 +98,7 @@ public final class ExpeditionDeskScreen extends ScaledContainerScreen<Expedition
             "..##..##..##..", "...###..###...", "..##########..", "..#..####..#..",
             "......##......", "......##......"
     };
-    private static final String[] ICON_SUPPLY = {
-            "..##..........", ".######.......", "..####........", ".######.......",
-            "..####........", ".######.......", "..####.#######", "..####.#.....#",
-            ".#####.##...##", "..####.#.#.#.#", "..####.#..#..#", ".#####.#.#.#.#",
-            "..####.#.....#", ".......#######"
-    };
-    private static final String[] ICON_RADIO = {
-            "......##......", "..#..####..#..", ".#..######..#.", "#..#..##..#..#",
-            "#..#..##..#..#", ".#..######..#.", "..#..####..#..", ".....####.....",
-            "....##..##....", "....######....", "...##....##...", "...########...",
-            "..##......##..", ".##........##."
-    };
-    private static final String[][] TAB_ICONS = { ICON_HELM, ICON_SUPPLY, ICON_RADIO };
+    private static final String[][] TAB_ICONS = { ICON_HELM, HarborRoutingUi.ICON_SUPPLY, HarborRoutingUi.ICON_RADIO };
     private static final String[] ICON_LOOP = {
             ".#####..", "#....##.", "#...###.", "........",
             "........", ".###...#", ".##....#", "..#####."
@@ -185,6 +171,7 @@ public final class ExpeditionDeskScreen extends ScaledContainerScreen<Expedition
     }
 
     private void selectTeam(int teamIdx) {
+        if (selectedTeam != teamIdx) recallConfirm.clear();
         selectedTeam = teamIdx;
         syncMenuView();
         sendMenuButton(teamIdx);
@@ -354,7 +341,7 @@ public final class ExpeditionDeskScreen extends ScaledContainerScreen<Expedition
         int btnY = y + NavalGuiTheme.HEADER_BTN_Y;
         int btnH = NavalGuiTheme.HEADER_BTN_H;
         int helpX = x + WIN_W - NavalGuiTheme.HELP_OFFSET_RIGHT;
-        GuideHelpButtonSupport.drawHelpButton(ui, font, helpX, btnY, com.lex0v0.piranport.domain.guide.GuideChapterId.HARBOR_LOGISTICS);
+        GuideHelpButtonSupport.drawHelpButton(ui, helpX, btnY, GuideHelpButtonSupport.Target.EXPEDITION);
         if (s == null) return;
         String quotaTxt = (s.harborOnline()
                 ? Component.translatable("gui.piranport.expedition_desk.quota_short", s.activeExpeditions(), s.maxExpeditions())
@@ -590,11 +577,10 @@ public final class ExpeditionDeskScreen extends ScaledContainerScreen<Expedition
         if (route != null && tv != null) {
             drawRouteCodeLabel(g, hx + 4, hy + 4, route, true);
             String stTxt = switch (state) {
-                case IDLE -> Component.translatable("gui.piranport.expedition_desk.eta_short",
-                        formatDuration((tv.durationTicks() + 19) / 20)).getString();
+                case IDLE -> Component.translatable("gui.piranport.expedition_desk.status_idle").getString();
                 case RUNNING -> Component.translatable("gui.piranport.expedition_desk.remaining_short",
                         formatDuration(tv.remainingSeconds())).getString();
-                case PENDING_CLAIM -> Component.translatable("gui.piranport.expedition_desk.pending_short",
+                case PENDING_CLAIM -> Component.translatable("gui.piranport.expedition_desk.status_pending",
                         tv.pendingCount()).getString();
                 case PAUSED -> Component.translatable("gui.piranport.expedition_desk.paused_short").getString();
             };
@@ -609,7 +595,7 @@ public final class ExpeditionDeskScreen extends ScaledContainerScreen<Expedition
         }
         drawRouteTrack(g, hx + 12, hx + hw - 12, hy + 21, state, teamProgress(tv, state), route != null && route.requireAbyssalWill());
 
-        // 2. 4 格裸放标准核心槽（推荐舰种用金色槽边与右上角星标提示）+ 协同四项读数
+        // 2. 4 格裸放标准核心槽（推荐舰型用金色槽边与右上角星标提示）与本队结果
         int cy = y + 33;
         int baseSlot = selectedTeam * ExpeditionDeskBlockEntity.CORES_PER_TEAM;
         for (int i = 0; i < ExpeditionDeskBlockEntity.CORES_PER_TEAM; i++) {
@@ -643,22 +629,13 @@ public final class ExpeditionDeskScreen extends ScaledContainerScreen<Expedition
         g.fill(x + 136, cy + 2, x + 137, cy + 34, SUB_DIVIDER);
         int rx = x + 141;
         int rEdge = x + w - 2;
-        if (tv != null) {
+        if (tv != null && route != null) {
             long great = Math.round(tv.greatSuccessChance() * 100.0);
-            long sonar = Math.round(tv.sonarBonus() * 100.0);
-            long radar = Math.round(tv.radarBonus() * 100.0);
-            long prop = Math.round(tv.propulsionReduction() * 100.0);
-            drawStatLine(g, rx, rEdge, cy, "gui.piranport.expedition_desk.stat_great", great + "%",
+            drawStatLine(g, rx, rEdge, cy + 7, "gui.piranport.expedition_desk.stat_great", great + "%",
                     NavalGuiTheme.TEXT_MUTED, great > 15 ? COLOR_GOLD : NavalGuiTheme.TEXT_MAIN);
-            drawStatLine(g, rx, rEdge, cy + 9, "gui.piranport.expedition_desk.stat_sonar", "+" + sonar + "%",
-                    COLOR_DIM, sonar > 0 ? COLOR_CYAN : 0xFF6B889E);
-            drawStatLine(g, rx, rEdge, cy + 18, "gui.piranport.expedition_desk.stat_radar", "+" + radar + "%",
-                    COLOR_DIM, radar > 0 ? COLOR_CYAN : 0xFF6B889E);
-            drawStatLine(g, rx, rEdge, cy + 27, "gui.piranport.expedition_desk.stat_prop", "-" + prop + "%",
-                    COLOR_DIM, prop > 0 ? COLOR_GREEN : 0xFF6B889E);
-            ExpeditionRouteDefinition tooltipRoute = route;
-            TeamView snapTv = tv;
-            ui.tooltip(rx - 2, cy, rEdge - rx + 4, 36, () -> buildSynergyTooltip(snapTv, tooltipRoute));
+            drawStatLine(g, rx, rEdge, cy + 21, "gui.piranport.expedition_desk.stat_time",
+                    formatDuration((tv.durationTicks() + 19) / 20), COLOR_DIM, COLOR_CYAN);
+            ui.tooltip(rx - 2, cy, rEdge - rx + 4, 36, () -> buildSynergyTooltip(tv, route));
         }
 
         // 3. 去框化门槛实时校验行（像素 5×5 对勾/叉号 + 彩色文字）
@@ -714,14 +691,15 @@ public final class ExpeditionDeskScreen extends ScaledContainerScreen<Expedition
                 case RUNNING, PAUSED -> Action.RECALL;
             };
             List<Component> blockers = state == TeamState.IDLE
-                    ? collectLaunchBlockers(s, route, hasCorruptCore, reqReason)
+                    ? collectLaunchBlockers(s, route, chips, reqReason)
                     : List.of();
             boolean mainEnabled = state != TeamState.IDLE || blockers.isEmpty();
             boolean warn = state == TeamState.RUNNING || state == TeamState.PAUSED;
             ResourceLocation routeId = tv.routeId();
             long nowMs = net.minecraft.Util.getMillis();
-            if (warn && mainEnabled && recallConfirm.isArmed(selectedTeam, nowMs)) {
-                String cLbl = Component.translatable("gui.piranport.ui.confirm_recall", recallConfirm.secondsLeft(nowMs)).getString();
+            boolean confirming = warn && recallConfirm.isArmed(selectedTeam, nowMs);
+            if (confirming) {
+                String cLbl = Component.translatable("gui.piranport.ui.confirm_recall").getString();
                 ui.confirmButton(x + 6, ay, 134, 20, cLbl, NavalGuiTheme.FONT_BODY, () -> {
                     recallConfirm.clear();
                     ExpeditionNetworking.sendAction(menu.containerId, act, selectedTeam, 0, routeId);
@@ -739,9 +717,21 @@ public final class ExpeditionDeskScreen extends ScaledContainerScreen<Expedition
             }
             if (state == TeamState.IDLE && !blockers.isEmpty()) {
                 ui.tooltip(x + 6, ay, 134, 20, () -> blockers);
+            } else if (state == TeamState.IDLE && route != null) {
+                ui.tooltip(x + 6, ay, 134, 20, () -> {
+                    List<Component> lines = new ArrayList<>();
+                    lines.add(Component.translatable("gui.piranport.expedition_desk.cost_meta", formatRouteCost(route)));
+                    lines.addAll(buildSynergyTooltip(tv, route));
+                    return lines;
+                });
             } else if (warn) {
-                ui.tooltip(x + 6, ay, 134, 20, () -> List.of(
-                        Component.translatable("gui.piranport.expedition_desk.recall_hint").withStyle(ChatFormatting.RED)));
+                ui.tooltip(x + 6, ay, 134, 20, () -> {
+                    List<Component> lines = new ArrayList<>();
+                    lines.add(Component.translatable("gui.piranport.expedition_desk.recall_hint"));
+                    lines.add(Component.translatable("gui.piranport.expedition_desk.recall_loss").withStyle(ChatFormatting.RED));
+                    if (confirming) lines.add(recallConfirm.reminder(nowMs));
+                    return lines;
+                });
             } else if (state == TeamState.PENDING_CLAIM && (tv.pendingCount() > 0 || tv.pendingCrudeMb() > 0)) {
                 int pItems = tv.pendingCount();
                 int pCrude = tv.pendingCrudeMb();
@@ -750,9 +740,11 @@ public final class ExpeditionDeskScreen extends ScaledContainerScreen<Expedition
                                 .withStyle(ChatFormatting.GREEN)));
             }
 
-            String repTxt = Component.translatable(tv.autoRepeat()
+            String repTxt = Component.translatable("gui.piranport.expedition_desk.btn_repeat").getString();
+            ui.tooltip(x + 146, ay, 74, 20, () -> List.of(Component.translatable(!tv.autoRepeat()
                     ? "gui.piranport.expedition_desk.btn_repeat_on"
-                    : "gui.piranport.expedition_desk.btn_repeat_off").getString();
+                    : state == TeamState.RUNNING ? "gui.piranport.expedition_desk.repeat_continue"
+                    : "gui.piranport.expedition_desk.btn_repeat_off")));
             drawActionButton(g, x + 146, ay, 74, 20, "", true, tv.autoRepeat(), false, false);
             NavalGuiTheme.drawBitmap(g, x + 151, ay + 6, ICON_LOOP, tv.autoRepeat() ? COLOR_CYAN : NavalGuiTheme.TEXT_MUTED, 0);
             drawCentered(g, shorten(repTxt, 56), x + 189, ay + 6, NavalGuiTheme.TEXT_MAIN);
@@ -778,7 +770,7 @@ public final class ExpeditionDeskScreen extends ScaledContainerScreen<Expedition
         if (r.guaranteedCrudeOilMb() > 0 && cx + 16 <= limitX - 4) {
             g.renderFakeItem(new ItemStack(ModItems.CRUDE_OIL_BUCKET.get()), cx, ty + 3);
             cx += 17;
-            String oilShort = formatBucketsCompact(r.guaranteedCrudeOilMb());
+            String oilShort = r.guaranteedCrudeOilMb() + " mB";
             int ow = font.width(oilShort);
             if (cx + ow <= limitX - 4 && r.guaranteedItems().size() <= 2) {
                 g.drawString(font, oilShort, cx, ty + 7, NavalGuiTheme.TEXT_MUTED, false);
@@ -822,23 +814,21 @@ public final class ExpeditionDeskScreen extends ScaledContainerScreen<Expedition
         int ly = y + 25;
         int lw = 182;
         g.drawString(font, Component.translatable("gui.piranport.expedition_desk.tanks_title"), lx + 2, ly + 6, NavalGuiTheme.TEXT_MAIN, false);
-        String hint = Component.translatable("gui.piranport.expedition_desk.tanks_hint").getString();
-        g.drawString(font, hint, lx + lw - 2 - font.width(hint), ly + 6, COLOR_DIM, false);
         g.fill(lx, ly + 18, lx + lw, ly + 19, SUB_DIVIDER);
 
         drawCentered(g, Component.translatable("gui.piranport.expedition_desk.fuel_label").getString(), lx + 52, ly + 24, COLOR_GOLD);
         drawVerticalTank(g, lx + 34, ly + 36, 36, 98, fuel, ExpeditionDeskBlockEntity.FUEL_CAPACITY,
                 0xFFE4B949, 0xFF9A681B, 0xFFF6DA80, 0xFFECC763, watermark);
-        drawCentered(g, formatBucketsCompact(fuel) + "/" + formatBucketsCompact(ExpeditionDeskBlockEntity.FUEL_CAPACITY),
-                lx + 52, ly + 137, COLOR_GOLD);
-        ui.tooltip(lx + 34, ly + 36, 36, 98, () -> buildFuelTankTooltip(fuel, watermark));
+        NavalGuiTheme.drawScaledCentered(g, font, fuel + "/" + ExpeditionDeskBlockEntity.FUEL_CAPACITY + " mB",
+                lx + 52, ly + 137, NavalGuiTheme.FONT_SMALL, COLOR_GOLD, false);
+        if (s != null) ui.tooltip(lx + 34, ly + 36, 36, 98, () -> buildFuelTankTooltip(fuel, watermark));
 
         drawCentered(g, Component.translatable("gui.piranport.expedition_desk.crude_label").getString(), lx + 130, ly + 24, 0xFFC0CFE0);
         drawVerticalTank(g, lx + 112, ly + 36, 36, 98, crude, ExpeditionDeskBlockEntity.CRUDE_CAPACITY,
                 0xFF4C576C, 0xFF1F2531, 0xFF7283A0, 0xFF5C6982, -1);
-        drawCentered(g, formatBucketsCompact(crude) + "/" + formatBucketsCompact(ExpeditionDeskBlockEntity.CRUDE_CAPACITY),
-                lx + 130, ly + 137, NavalGuiTheme.TEXT_MUTED);
-        ui.tooltip(lx + 112, ly + 36, 36, 98, () -> buildCrudeTankTooltip(crude));
+        NavalGuiTheme.drawScaledCentered(g, font, crude + "/" + ExpeditionDeskBlockEntity.CRUDE_CAPACITY + " mB",
+                lx + 130, ly + 137, NavalGuiTheme.FONT_SMALL, NavalGuiTheme.TEXT_MUTED, false);
+        if (s != null) ui.tooltip(lx + 112, ly + 36, 36, 98, () -> buildCrudeTankTooltip(crude));
 
         int sy = ly + 147;
         ui.button(lx + 5, sy, 24, 16, Component.literal("-5k"), s != null && watermark > 0, false,
@@ -847,9 +837,9 @@ public final class ExpeditionDeskScreen extends ScaledContainerScreen<Expedition
                 () -> sendWatermark(Math.max(0, watermark - 1000)));
         g.fill(lx + 57, sy, lx + 125, sy + 16, 0x9E0A1D2D);
         ManufacturingGuiStyle.outline(g, lx + 57, sy, 68, 16, SUB_DIVIDER);
-        drawCentered(g, watermark + "mB", lx + 91, sy + 4, COLOR_CYAN);
+        drawCentered(g, watermark + " mB", lx + 91, sy + 4, COLOR_CYAN);
         ui.tooltip(lx + 57, sy, 68, 16, () -> List.of(
-                Component.translatable("gui.piranport.expedition_desk.watermark", watermark).withStyle(ChatFormatting.AQUA)));
+                Component.translatable("gui.piranport.expedition_desk.watermark", TankTransferTooltip.number(watermark)).withStyle(ChatFormatting.AQUA)));
         ui.button(lx + 127, sy, 24, 16, Component.literal("+1k"), s != null && watermark < ExpeditionDeskBlockEntity.FUEL_CAPACITY, false,
                 () -> sendWatermark(Math.min(ExpeditionDeskBlockEntity.FUEL_CAPACITY, watermark + 1000)));
         ui.button(lx + 153, sy, 24, 16, Component.literal("+5k"), s != null && watermark < ExpeditionDeskBlockEntity.FUEL_CAPACITY, false,
@@ -909,8 +899,9 @@ public final class ExpeditionDeskScreen extends ScaledContainerScreen<Expedition
                     x + 29, y + 203, COLOR_GOLD);
             drawVerticalTank(g, x + 20, y + 213, 18, 55, fuel, ExpeditionDeskBlockEntity.FUEL_CAPACITY,
                     0xFFE4B949, 0xFF9A681B, 0xFFF6DA80, 0xFFECC763, watermark);
-            drawCentered(g, formatBucketsCompact(fuel), x + 29, y + 271, COLOR_GOLD);
-            ui.tooltip(x + 20, y + 213, 18, 55, () -> buildFuelTankTooltip(fuel, watermark));
+            NavalGuiTheme.drawScaledCentered(g, font, fuel + " mB", x + 29, y + 271,
+                    NavalGuiTheme.FONT_SMALL, COLOR_GOLD, false);
+            if (s != null) ui.tooltip(x + 20, y + 213, 18, 55, () -> buildFuelTankTooltip(fuel, watermark));
         } else {
             g.fill(x + 30, y + 202, x + 31, y + 256, 0x554D8BAE);
             for (int d = 0; d < 4; d++) {
@@ -927,19 +918,11 @@ public final class ExpeditionDeskScreen extends ScaledContainerScreen<Expedition
         g.drawString(font, Component.translatable("gui.piranport.expedition_desk.ammo_label"), ax, y + 210, NavalGuiTheme.TEXT_MUTED, false);
         UiFrame.drawSlotGrid(g, ax, ay, 2, 2, 18, 18);
 
-        int totalAmmo = s != null ? s.totalAmmoPoints() : 0;
-        int residualAmmo = s != null ? s.residualAmmoPoints() : 0;
-        int rx = x + 95;
-        int maxW = 73;
-        g.drawString(font, shorten(Component.translatable("gui.piranport.expedition_desk.ammo_total_short", totalAmmo).getString(), maxW),
-                rx, y + 223, NavalGuiTheme.TEXT_MAIN, false);
-        g.drawString(font, shorten(Component.translatable("gui.piranport.expedition_desk.ammo_residual_short", residualAmmo).getString(), maxW),
-                rx, y + 236, NavalGuiTheme.TEXT_MUTED, false);
-        String dockHint = Component.translatable(showMiniFuel
-                ? "gui.piranport.expedition_desk.dock_fuel_hint"
-                : "gui.piranport.expedition_desk.dock_sync_hint").getString();
-        g.drawString(font, shorten(dockHint, maxW), rx, y + 250, COLOR_DIM, false);
-
+        if (s != null) {
+            String total = Component.translatable("gui.piranport.expedition_desk.ammo_total_short", s.totalAmmoPoints()).getString();
+            NavalGuiTheme.drawScaledString(g, font, total, x + 95, y + 228, Math.min(1.0F, 85F / font.width(total)),
+                    NavalGuiTheme.TEXT_MAIN, false);
+        }
         if (!menu.cargoBridge().cargoViewActive()) {
             UiFrame.drawPlayerInventorySlots(g, x + ExpeditionDeskMenu.INV_X - 1,
                     y + ExpeditionDeskMenu.INV_Y - 1, y + ExpeditionDeskMenu.HOTBAR_Y - 1);
@@ -975,8 +958,7 @@ public final class ExpeditionDeskScreen extends ScaledContainerScreen<Expedition
             if (oorCnt > 0) extra.append(" · ").append(Component.translatable("gui.piranport.expedition_desk.nodes_oor", oorCnt).getString());
             g.drawString(font, extra.toString(), curX, py + 7, NavalGuiTheme.TEXT_MUTED, false);
         }
-        String usage = Component.translatable("gui.piranport.expedition_desk.routing_hint").getString();
-        g.drawString(font, usage, px + pw - 9 - font.width(usage), py + 7, COLOR_DIM, false);
+
         g.fill(px + 2, py + 21, px + pw - 2, py + 22, SUB_DIVIDER);
 
         for (int i = 0; i < ROUTABLE_CATEGORIES.size(); i++) {
@@ -1051,7 +1033,8 @@ public final class ExpeditionDeskScreen extends ScaledContainerScreen<Expedition
         // 底行：接入仓储方块坐标与本机直线距离
         if (node != null) {
             String coord = "X" + node.pos().getX() + " Y" + node.pos().getY() + " Z" + node.pos().getZ();
-            String dist = Math.round(Math.sqrt(menu.pos().distSqr(node.pos()))) + "m";
+            String dist = Component.translatable("gui.piranport.logistics.distance",
+                    Math.round(Math.sqrt(menu.pos().distSqr(node.pos())))).getString();
             int distW = font.width(dist);
             int coordCol = (isOffline || isOor) ? stCol : 0xFF8EB7D1;
             int distCol = isOor ? COLOR_RED : (isOffline ? COLOR_AMBER : 0xFF729AB5);
@@ -1066,21 +1049,23 @@ public final class ExpeditionDeskScreen extends ScaledContainerScreen<Expedition
             g.drawString(font, shorten(fallback, cw - 16), cx + 8, cy + 39, bound ? COLOR_RED : COLOR_DIM, false);
         }
 
-        if (node != null) {
-            NodeSummary snap = node;
-            String stateCopy = stTxt;
-            ui.tooltip(cx, cy, cw, ch, () -> {
-                String nKind = Component.translatable(
-                        snap.kindOrdinal() == NodeKind.FLUID.ordinal() ? "gui.piranport.expedition_desk.kind_fluid"
-                                : (snap.kindOrdinal() == NodeKind.BOTH.ordinal() ? "gui.piranport.expedition_desk.kind_both"
-                                : "gui.piranport.expedition_desk.kind_item")).getString();
-                long dist = Math.round(Math.sqrt(menu.pos().distSqr(snap.pos())));
-                return List.of(
-                        Component.literal("#" + snap.nodeId() + " " + snap.label()).withStyle(ChatFormatting.WHITE),
-                        Component.translatable("gui.piranport.expedition_desk.node_tooltip_pos",
-                                snap.pos().getX(), snap.pos().getY(), snap.pos().getZ(), dist).withStyle(ChatFormatting.AQUA),
-                        Component.translatable("gui.piranport.expedition_desk.node_tooltip_meta", nKind, stateCopy)
-                                .withStyle(isOor ? ChatFormatting.RED : (isOffline ? ChatFormatting.GOLD : ChatFormatting.GREEN)));
+        if (online || node != null || cat == RouteCategory.DEFAULT_OVERFLOW) {
+            ui.tooltip(bx, by, bw, bh, () -> {
+                List<Component> lines = new ArrayList<>();
+                if (node != null) {
+                    String kind = Component.translatable(
+                            node.kindOrdinal() == NodeKind.FLUID.ordinal() ? "gui.piranport.expedition_desk.kind_fluid"
+                                    : node.kindOrdinal() == NodeKind.BOTH.ordinal() ? "gui.piranport.expedition_desk.kind_both"
+                                    : "gui.piranport.expedition_desk.kind_item").getString();
+                    lines.add(Component.literal(btnTxt));
+                    lines.add(Component.translatable("gui.piranport.expedition_desk.node_tooltip_pos",
+                            node.pos().getX(), node.pos().getY(), node.pos().getZ(),
+                            Math.round(Math.sqrt(menu.pos().distSqr(node.pos())))).withStyle(ChatFormatting.AQUA));
+                    lines.add(Component.translatable("gui.piranport.expedition_desk.node_tooltip_meta", kind, stTxt)
+                            .withStyle(isOor ? ChatFormatting.RED : (isOffline ? ChatFormatting.GOLD : ChatFormatting.GREEN)));
+                }
+                HarborRoutingUi.addRoutingHints(lines, cat, online, bound && node == null);
+                return lines;
             });
         }
     }
@@ -1198,8 +1183,10 @@ public final class ExpeditionDeskScreen extends ScaledContainerScreen<Expedition
     }
 
     private void drawStatLine(GuiGraphics g, int lx, int rx, int y, String key, String val, int kCol, int vCol) {
-        g.drawString(font, Component.translatable(key), lx, y, kCol, false);
-        g.drawString(font, val, rx - font.width(val), y, vCol, false);
+        String label = Component.translatable(key).getString();
+        int vx = rx - font.width(val);
+        NavalGuiTheme.drawScaledString(g, font, label, lx, y, Math.min(1.0F, (vx - lx - 2F) / font.width(label)), kCol, false);
+        g.drawString(font, val, vx, y, vCol, false);
     }
 
     private void drawCentered(GuiGraphics g, String text, int cx, int y, int color) {
@@ -1261,7 +1248,9 @@ public final class ExpeditionDeskScreen extends ScaledContainerScreen<Expedition
                     .map(t -> Component.translatable(t.translationKey()).getString())
                     .sorted()
                     .reduce((a, b) -> a + "/" + b).orElse("");
-            list.add(new ReqChip(joined, ok, Component.literal(joined).withStyle(ok ? ChatFormatting.GREEN : ChatFormatting.RED)));
+            Component tip = ok ? Component.literal(joined)
+                    : Component.translatable("gui.piranport.expedition_desk.req_type_missing", joined);
+            list.add(new ReqChip(joined, ok, tip.copy().withStyle(ok ? ChatFormatting.GREEN : ChatFormatting.RED)));
         }
         if (req.minWeapons() > 0) addCountChip(list, "gui.piranport.expedition_desk.req_weapons", weapons, req.minWeapons());
         if (req.minArmor() > 0) addCountChip(list, "gui.piranport.expedition_desk.req_armor", armor, req.minArmor());
@@ -1275,11 +1264,13 @@ public final class ExpeditionDeskScreen extends ScaledContainerScreen<Expedition
     private void addCountChip(List<ReqChip> list, String key, int have, int need) {
         boolean ok = have >= need;
         String lbl = Component.translatable(key, have, need).getString();
-        list.add(new ReqChip(lbl, ok, Component.literal(lbl).withStyle(ok ? ChatFormatting.GREEN : ChatFormatting.RED)));
+        Component tip = ok ? Component.literal(lbl).withStyle(ChatFormatting.GREEN)
+                : Component.translatable(key + "_missing", need - have).withStyle(ChatFormatting.RED);
+        list.add(new ReqChip(lbl, ok, tip));
     }
 
     private List<Component> collectLaunchBlockers(@Nullable ExpeditionDeskSyncPayload s, @Nullable ExpeditionRouteDefinition r,
-                                                  boolean hasCorrupt, RejectReason reqReason) {
+                                                  List<ReqChip> chips, RejectReason reqReason) {
         List<Component> out = new ArrayList<>();
         if (s == null || r == null) return out;
         if (!s.harborOnline()) {
@@ -1287,18 +1278,22 @@ public final class ExpeditionDeskScreen extends ScaledContainerScreen<Expedition
         } else if (s.activeExpeditions() >= s.maxExpeditions()) {
             out.add(Component.translatable("message.piranport.expedition.quota_full", s.activeExpeditions(), s.maxExpeditions()).withStyle(ChatFormatting.RED));
         }
-        if (hasCorrupt) {
-            out.add(Component.translatable("message.piranport.expedition.reject.empty_fleet").withStyle(ChatFormatting.RED));
-        } else if (reqReason != RejectReason.OK) {
-            out.add(Component.translatable("message.piranport.expedition.reject." + reqReason.name().toLowerCase(Locale.ROOT)).withStyle(ChatFormatting.RED));
+        if (reqReason != RejectReason.OK) {
+            chips.stream().filter(c -> Boolean.FALSE.equals(c.ok())).map(ReqChip::tooltip).forEach(out::add);
         }
+        addSupplyShortages(out, s, r);
+        return out;
+    }
+
+    private static void addSupplyShortages(List<Component> lines, ExpeditionDeskSyncPayload s, ExpeditionRouteDefinition r) {
         if (s.fuelMb() < r.fuelCostMb()) {
-            out.add(Component.translatable("message.piranport.expedition.insufficient_fuel", r.fuelCostMb()).withStyle(ChatFormatting.RED));
+            lines.add(Component.translatable("message.piranport.expedition.insufficient_fuel",
+                    r.fuelCostMb() - s.fuelMb()).withStyle(ChatFormatting.RED));
         }
         if (s.totalAmmoPoints() < r.ammoPointsCost()) {
-            out.add(Component.translatable("message.piranport.expedition.insufficient_ammo", r.ammoPointsCost()).withStyle(ChatFormatting.RED));
+            lines.add(Component.translatable("message.piranport.expedition.insufficient_ammo",
+                    r.ammoPointsCost() - s.totalAmmoPoints()).withStyle(ChatFormatting.RED));
         }
-        return out;
     }
 
     private List<Component> buildRouteTooltip(ExpeditionRouteDefinition r, @Nullable ExpeditionDeskSyncPayload s) {
@@ -1306,8 +1301,14 @@ public final class ExpeditionDeskScreen extends ScaledContainerScreen<Expedition
         lines.add(Component.literal(r.code() + " ").append(Component.translatable(r.titleKey()))
                 .withStyle(r.requireAbyssalWill() ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.AQUA));
         lines.add(Component.translatable(r.descKey()).withStyle(ChatFormatting.GRAY));
-        lines.add(Component.translatable("gui.piranport.expedition_desk.cost_meta",
-                r.fuelCostMb(), r.ammoPointsCost(), formatDuration(r.durationSeconds())).withStyle(ChatFormatting.YELLOW));
+        lines.add(Component.translatable("gui.piranport.expedition_desk.cost_meta", formatRouteCost(r)).withStyle(ChatFormatting.YELLOW));
+        TeamView tv = currentTeamView(s);
+        if (tv != null && tv.routeId().equals(r.id())) {
+            lines.addAll(buildSynergyTooltip(tv, r));
+        } else {
+            lines.add(Component.translatable("gui.piranport.expedition_desk.base_time", formatDuration(r.durationSeconds()))
+                    .withStyle(ChatFormatting.GRAY));
+        }
         if (!r.bonusShipTypes().isEmpty()) {
             String bonus = r.bonusShipTypes().stream()
                     .map(t -> Component.translatable(t.translationKey()).getString())
@@ -1318,39 +1319,32 @@ public final class ExpeditionDeskScreen extends ScaledContainerScreen<Expedition
         if (r.guaranteedCrudeOilMb() > 0 || !r.guaranteedItems().isEmpty()) {
             lines.add(Component.translatable("gui.piranport.expedition_desk.drop_guaranteed").withStyle(ChatFormatting.GREEN));
             if (r.guaranteedCrudeOilMb() > 0) {
-                lines.add(Component.literal(" · ").append(Component.translatable("gui.piranport.expedition_desk.crude_label"))
-                        .append(r.guaranteedCrudeOilMb() + "mB").withStyle(ChatFormatting.GRAY));
+                lines.add(Component.literal(" · " + r.guaranteedCrudeOilMb() + " mB ")
+                        .append(Component.translatable("gui.piranport.expedition_desk.crude_label")).withStyle(ChatFormatting.GRAY));
             }
             for (ItemDrop d : r.guaranteedItems()) {
-                lines.add(Component.literal(" · ").append(itemStackOf(d.itemId()).getHoverName())
-                        .append("×" + formatRange(d.minCount(), d.maxCount())).withStyle(ChatFormatting.WHITE));
+                lines.add(Component.literal(" · " + formatRange(d.minCount(), d.maxCount()) + " ")
+                        .append(itemStackOf(d.itemId()).getHoverName()).withStyle(ChatFormatting.WHITE));
             }
         }
         if (r.foreignRawOre() != null || !r.bonusDrops().isEmpty()) {
             lines.add(Component.translatable("gui.piranport.expedition_desk.drop_bonus").withStyle(ChatFormatting.AQUA));
             if (r.foreignRawOre() != null) {
                 var f = r.foreignRawOre();
-                lines.add(Component.literal(" · ").append(Component.translatable("gui.piranport.expedition_desk.pool_foreign_ore"))
-                        .append("×" + formatRange(f.minCount(), f.maxCount())).withStyle(ChatFormatting.GRAY));
+                lines.add(Component.literal(" · " + formatRange(f.minCount(), f.maxCount()) + " ")
+                        .append(Component.translatable("gui.piranport.expedition_desk.pool_foreign_ore")).withStyle(ChatFormatting.GRAY));
             }
             for (ChanceDrop cd : r.bonusDrops()) {
                 int pct = (int) Math.round(cd.chance() * 100.0);
                 Component name = "item".equals(cd.poolKind())
                         ? itemStackOf(cd.itemId()).getHoverName()
                         : Component.translatable("gui.piranport.expedition_desk.pool." + cd.poolKind());
-                lines.add(Component.literal(" · ").append(name)
-                        .append("×" + formatRange(cd.minCount(), cd.maxCount()) + " · " + pct + "%")
+                lines.add(Component.literal(" · " + formatRange(cd.minCount(), cd.maxCount()) + " ").append(name)
+                        .append(" · ").append(Component.translatable("gui.piranport.expedition_desk.base_chance", pct))
                         .withStyle(ChatFormatting.GRAY));
             }
         }
-        if (s != null && (s.fuelMb() < r.fuelCostMb() || s.totalAmmoPoints() < r.ammoPointsCost())) {
-            if (s.fuelMb() < r.fuelCostMb()) {
-                lines.add(Component.translatable("message.piranport.expedition.insufficient_fuel", r.fuelCostMb()).withStyle(ChatFormatting.RED));
-            }
-            if (s.totalAmmoPoints() < r.ammoPointsCost()) {
-                lines.add(Component.translatable("message.piranport.expedition.insufficient_ammo", r.ammoPointsCost()).withStyle(ChatFormatting.RED));
-            }
-        }
+        if (s != null) addSupplyShortages(lines, s, r);
         return lines;
     }
 
@@ -1370,45 +1364,48 @@ public final class ExpeditionDeskScreen extends ScaledContainerScreen<Expedition
         return lines;
     }
 
-    private List<Component> buildSynergyTooltip(TeamView tv, @Nullable ExpeditionRouteDefinition r) {
+    private static List<Component> buildSynergyTooltip(TeamView tv, ExpeditionRouteDefinition route) {
         List<Component> lines = new ArrayList<>();
         lines.add(Component.translatable("gui.piranport.expedition_desk.synergy_meta",
-                Math.round(tv.greatSuccessChance() * 100.0),
-                Math.round(tv.sonarBonus() * 100.0),
-                Math.round(tv.radarBonus() * 100.0),
-                Math.round(tv.propulsionReduction() * 100.0)).withStyle(ChatFormatting.AQUA));
-        if (r != null && !r.bonusShipTypes().isEmpty()) {
-            String bonus = r.bonusShipTypes().stream()
-                    .map(t -> Component.translatable(t.translationKey()).getString())
-                    .sorted()
-                    .reduce((a, b) -> a + "·" + b).orElse("");
-            lines.add(Component.translatable("gui.piranport.expedition_desk.tooltip_bonus_types", bonus).withStyle(ChatFormatting.GOLD));
+                Math.round(tv.greatSuccessChance() * 100.0)).withStyle(ChatFormatting.AQUA));
+        int seconds = (tv.durationTicks() + 19) / 20;
+        lines.add(seconds % 60 == 0
+                ? Component.translatable("gui.piranport.expedition_desk.eta_minutes", seconds / 60)
+                : Component.translatable("gui.piranport.expedition_desk.eta_clock", formatDuration(seconds)));
+        if (tv.radarBonus() > 0) {
+            boolean blueprints = false;
+            boolean crates = false;
+            for (ChanceDrop drop : route.bonusDrops()) {
+                if (drop.chance() >= 1) continue;
+                if (drop.isBlueprintPool()) blueprints = true;
+                else if (drop.itemId().getPath().contains("salvage_crate")) crates = true;
+            }
+            if (blueprints || crates) {
+                lines.add(Component.translatable(blueprints && crates ? "gui.piranport.expedition_desk.radar_both"
+                        : blueprints ? "gui.piranport.expedition_desk.radar_blueprint"
+                        : "gui.piranport.expedition_desk.radar_crate").withStyle(ChatFormatting.GOLD));
+            }
         }
         return lines;
     }
 
     private List<Component> buildFuelTankTooltip(int fuel, int watermark) {
         List<Component> lines = new ArrayList<>();
+        int capacity = ExpeditionDeskBlockEntity.FUEL_CAPACITY;
         lines.add(Component.translatable("gui.piranport.rigging.fuel_tooltip.amount",
-                fuel, ExpeditionDeskBlockEntity.FUEL_CAPACITY).withStyle(ChatFormatting.GOLD));
-        lines.add(Component.translatable("gui.piranport.expedition_desk.watermark", watermark).withStyle(ChatFormatting.AQUA));
-        if (EquipmentRules.isAircraft(menu.getCarried())) {
-            lines.add(Component.translatable("gui.piranport.rigging.fuel_tooltip.aircraft_blocked").withStyle(ChatFormatting.RED));
-        } else {
-            lines.add(Component.translatable("gui.piranport.rigging.fuel_tooltip.left_fill").withStyle(ChatFormatting.GRAY));
-            lines.add(Component.translatable("gui.piranport.rigging.fuel_tooltip.right_drain").withStyle(ChatFormatting.GRAY));
-            if (minecraft != null && minecraft.player != null && minecraft.player.hasInfiniteMaterials()) {
-                lines.add(Component.translatable("gui.piranport.rigging.fuel_tooltip.creative_fill").withStyle(ChatFormatting.AQUA));
-            }
-        }
+                TankTransferTooltip.number(fuel), TankTransferTooltip.number(capacity)).withStyle(ChatFormatting.GOLD));
+        lines.add(Component.translatable("gui.piranport.expedition_desk.watermark",
+                TankTransferTooltip.number(watermark)).withStyle(ChatFormatting.AQUA));
+        TankTransferTooltip.fuel(lines, menu.getCarried(), fuel, capacity, true);
         return lines;
     }
 
     private List<Component> buildCrudeTankTooltip(int crude) {
         List<Component> lines = new ArrayList<>();
+        int capacity = ExpeditionDeskBlockEntity.CRUDE_CAPACITY;
         lines.add(Component.translatable("gui.piranport.expedition_desk.crude_tooltip_amount",
-                crude, ExpeditionDeskBlockEntity.CRUDE_CAPACITY).withStyle(ChatFormatting.WHITE));
-        lines.add(Component.translatable("gui.piranport.rigging.fuel_tooltip.right_drain").withStyle(ChatFormatting.GRAY));
+                TankTransferTooltip.number(crude), TankTransferTooltip.number(capacity)).withStyle(ChatFormatting.WHITE));
+        TankTransferTooltip.crude(lines, menu.getCarried(), crude, capacity);
         return lines;
     }
 
@@ -1497,13 +1494,6 @@ public final class ExpeditionDeskScreen extends ScaledContainerScreen<Expedition
     private static String formatDuration(int seconds) {
         int safe = Math.max(0, seconds);
         return String.format("%d:%02d", safe / 60, safe % 60);
-    }
-
-    private static String formatBucketsCompact(int mb) {
-        int safe = Math.max(0, mb);
-        if (safe < 1000) return safe + "mB";
-        if (safe % 1000 == 0) return (safe / 1000) + "k";
-        return String.format(Locale.ROOT, "%.1fk", safe / 1000.0);
     }
 
     private static String formatRange(int min, int max) {

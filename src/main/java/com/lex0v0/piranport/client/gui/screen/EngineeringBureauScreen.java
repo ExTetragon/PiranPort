@@ -284,7 +284,7 @@ public final class EngineeringBureauScreen extends AbstractHarborScreen<Abstract
             frameHits.add(new NodeHit(node, pn.wx, pn.wy, hitR + 1.0F, canUpgrade));
             if (hovered) {
                 ui.tooltip(mouseX - 1, mouseY - 1, 2, 2,
-                        () -> buildNodeTooltip(node, lv, snap, catalog, bpTotal, selected && canUpgrade));
+                        () -> buildNodeTooltip(node, lv, snap, catalog, bpTotal, selected && canUpgrade, false));
             }
         }
 
@@ -401,29 +401,16 @@ public final class EngineeringBureauScreen extends AbstractHarborScreen<Abstract
                 g.drawString(font, cd, cdX, dy + 6, COLOR_ORANGE, false);
             }
         }
-        drawHighlightedDesc(g, Component.translatable(node.descKey()).getString(), dx + 42, dy + 19, 182, 2);
+        String desc = effect(node, Math.max(1, lv), lv == 0).getString();
+        drawHighlightedDesc(g, desc, dx + 42, dy + 19, 182, 2);
 
         if (maxed) {
             Component done = Component.translatable("gui.piranport.engineering_bureau.node_maxed");
-            g.drawString(font, done, rightMidX - font.width(done) / 2, dy + 18, 0xFFF6DA80, false);
-        } else if (unlocked) {
-            String costStr = "×" + cost;
-            int rowW = 14 + font.width(costStr);
-            int rx = rightMidX - rowW / 2;
-            renderMiniBlueprint(g, rx, dy + 5);
-            g.drawString(font, costStr, rx + 14, dy + 7, canAfford ? COLOR_NUM : COLOR_RED, false);
-            ui.button(rightX + 8, dy + 22, 54, 15,
-                    Component.translatable("gui.piranport.engineering_bureau.btn_upgrade"),
-                    canUpgrade, canUpgrade, () -> sendAction(ActionType.UPGRADE_ENGINEERING_NODE, node.id()));
+            g.drawString(font, done, rightMidX - font.width(done) / 2, dy + 18, COLOR_NUM, false);
         } else {
-            Component locked = Component.translatable("gui.piranport.engineering_bureau.node_locked");
-            g.drawString(font, locked, rightMidX - font.width(locked) / 2, dy + 11, COLOR_ORANGE, false);
-            boolean branchLack = node.minBranchTotalLevel() > 0
-                    && EngineeringTechMath.branchTotalLevel(node.branch(), snap.engineeringLevels(), catalog) < node.minBranchTotalLevel();
-            Component reason = Component.translatable(branchLack
-                    ? "gui.piranport.engineering_bureau.lock_branch"
-                    : "gui.piranport.engineering_bureau.lock_prereq", node.minBranchTotalLevel());
-            drawScaledString(g, reason.getString(), rightMidX, dy + 25, NavalGuiTheme.FONT_SMALL, NavalGuiTheme.TEXT_MUTED, 0, false);
+            ui.button(rightX + 8, dy + 13, 54, 17, Component.translatable("gui.piranport.engineering_bureau.btn_upgrade"),
+                    canUpgrade, canUpgrade, () -> sendAction(ActionType.UPGRADE_ENGINEERING_NODE, node.id()));
+            ui.tooltip(rightX + 8, dy + 13, 54, 17, () -> buildNodeTooltip(node, lv, snap, catalog, bpTotal, false, true));
         }
     }
 
@@ -689,46 +676,79 @@ public final class EngineeringBureauScreen extends AbstractHarborScreen<Abstract
         int[] stats = summarizeTree(snap, catalog);
         return List.of(
                 Component.translatable("engineering.piranport.node.root").withStyle(ChatFormatting.GOLD),
-                Component.translatable("engineering.piranport.node.root.desc").withStyle(ChatFormatting.WHITE),
                 Component.translatable("gui.piranport.engineering_bureau.root_summary",
                         totalLv, maxLv, stats[2], stats[3], stats[4], EngineeringTreeRenderer.BRANCH_ORDER.length)
                         .withStyle(ChatFormatting.AQUA));
     }
 
-    private static List<Component> buildNodeTooltip(
+    private List<Component> buildNodeTooltip(
             EngineeringNodeDefinition node, int lv, PlayerNpcLedgerData.Snapshot snap,
-            List<EngineeringNodeDefinition> catalog, int bpTotal, boolean quickHint) {
+            List<EngineeringNodeDefinition> catalog, int bpTotal, boolean quick, boolean button) {
+        var unavailable = blockedActionTip(snap);
+        if (unavailable != null) return unavailable;
         List<Component> lines = new ArrayList<>();
-        lines.add(Component.translatable(node.titleKey()).withStyle(ChatFormatting.GOLD));
-        lines.add(Component.translatable("gui.piranport.engineering_bureau.tooltip_level", lv, node.maxLevel()).withStyle(ChatFormatting.AQUA));
-        lines.add(Component.translatable(node.descKey()).withStyle(ChatFormatting.WHITE));
+        if (!button) {
+            lines.add(Component.translatable(node.titleKey()).withStyle(ChatFormatting.GOLD));
+            lines.add(Component.translatable("gui.piranport.engineering_bureau.tooltip_level", lv, node.maxLevel()));
+        }
+        if (lv >= node.maxLevel()) {
+            lines.add(Component.translatable("gui.piranport.engineering_bureau.node_maxed"));
+            lines.add(effect(node, lv, false));
+            return lines;
+        }
+        boolean blocked = false;
         for (ResourceLocation pre : node.prerequisiteNodes()) {
-            boolean met = snap.engineeringLevel(pre) > 0;
-            Component preName = NpcCatalog.engineeringNode(pre)
-                    .map(n -> (Component) Component.translatable(n.titleKey()))
-                    .orElse(Component.literal(pre.toString()));
-            Component mark = Component.translatable(met ? "gui.piranport.ui.req_met" : "gui.piranport.ui.req_missing");
-            lines.add(Component.translatable("gui.piranport.engineering_bureau.tooltip_prereq", mark, preName)
-                    .withStyle(met ? ChatFormatting.GREEN : ChatFormatting.RED));
+            if (snap.engineeringLevel(pre) > 0) continue;
+            Component name = NpcCatalog.engineeringNode(pre).map(n -> (Component) Component.translatable(n.titleKey())).orElse(Component.literal(pre.toString()));
+            lines.add(Component.translatable("gui.piranport.engineering_bureau.tooltip_prereq", name).withStyle(ChatFormatting.RED));
+            blocked = true;
         }
-        if (node.minBranchTotalLevel() > 0) {
-            int totalLv = EngineeringTechMath.branchTotalLevel(node.branch(), snap.engineeringLevels(), catalog);
-            lines.add(Component.translatable("gui.piranport.engineering_bureau.tooltip_branch_req",
-                    totalLv, node.minBranchTotalLevel())
-                    .withStyle(totalLv >= node.minBranchTotalLevel() ? ChatFormatting.GREEN : ChatFormatting.RED));
-        }
+        int gap = node.minBranchTotalLevel() - EngineeringTechMath.branchTotalLevel(node.branch(), snap.engineeringLevels(), catalog);
+        if (gap > 0) lines.add(Component.translatable("gui.piranport.engineering_bureau.lock_branch", gap).withStyle(ChatFormatting.RED));
+        if (blocked || gap > 0) return lines;
         int cost = EngineeringTechMath.upgradeCost(node, lv);
-        if (cost > 0) {
-            lines.add(Component.translatable("gui.piranport.engineering_bureau.tooltip_cost", cost, bpTotal)
-                    .withStyle(bpTotal >= cost ? ChatFormatting.AQUA : ChatFormatting.RED));
-            if (quickHint) {
-                lines.add(Component.translatable("gui.piranport.engineering_bureau.quick_upgrade_hint")
-                        .withStyle(ChatFormatting.YELLOW));
-            }
-        } else {
-            lines.add(Component.translatable("gui.piranport.engineering_bureau.node_maxed").withStyle(ChatFormatting.GREEN));
+        if (bpTotal < cost) {
+            lines.add(UiAmounts.missing(UiAmounts.amount(cost - bpTotal, ModItems.OUTFITTING_BLUEPRINT.get())));
+            return lines;
         }
+        if (quick) lines.add(Component.translatable("gui.piranport.engineering_bureau.quick_upgrade_hint", lv + 1));
+        lines.add(UiAmounts.cost(UiAmounts.amount(cost, ModItems.OUTFITTING_BLUEPRINT.get())));
+        if (button) lines.add(Component.translatable("gui.piranport.engineering_bureau.upgrade", Component.translatable(node.titleKey()), lv + 1));
+        lines.add(effect(node, lv + 1, true));
+        if (node.id().equals(EngineeringTechMath.PRODUCTION_SCHEDULING)) lines.add(Component.translatable("gui.piranport.engineering_bureau.new_only"));
         return lines;
+    }
+
+    private static Component effect(EngineeringNodeDefinition node, int level, boolean next) {
+        var name = node.id();
+        String key = node.descKey();
+        Component text;
+        if (name.equals(EngineeringTechMath.PHYSICAL_CONDITIONING)) {
+            text = Component.translatable(key, value(node, "max_health", level), percent(node, "movement_speed", level));
+        } else if (name.equals(EngineeringTechMath.CBRN_DAMAGE_CONTROL)) {
+            text = Component.translatable(key, percent(node, "burning_time", level), percent(node, "explosion_knockback_resistance", level),
+                    percent(node, "explosion_damage", level));
+        } else if (name.equals(EngineeringTechMath.COMPOSITE_IMPACT_RIG)) {
+            text = Component.translatable(key, value(node, "armor_toughness", level), percent(node, "knockback_resistance", level));
+        } else if (name.equals(EngineeringTechMath.AMPHIBIOUS_ASSAULT)) {
+            text = Component.translatable(key, value(node, "oxygen_bonus", level), value(node, "water_movement_efficiency", level),
+                    value(node, "safe_fall_distance", level));
+        } else if (name.equals(EngineeringTechMath.PRODUCTION_SCHEDULING)) {
+            return Component.translatable(key, percent(node, "production_ticks", level));
+        } else if (name.equals(EngineeringTechMath.SUBMARINE_BALLAST)) {
+            return Component.translatable(key, value(node, "submerged_seconds", level), percent(node, "submerged_recharge", level));
+        } else {
+            return Component.translatable(key);
+        }
+        return Component.translatable(next ? "gui.piranport.engineering_bureau.after" : "gui.piranport.engineering_bureau.always", text);
+    }
+
+    private static long percent(EngineeringNodeDefinition node, String effect, int level) {
+        return Math.round(Math.abs(node.effectValue(effect, level)) * 100);
+    }
+
+    private static String value(EngineeringNodeDefinition node, String effect, int level) {
+        return java.math.BigDecimal.valueOf(node.effectValue(effect, level)).stripTrailingZeros().toPlainString();
     }
 
     private static int countInventoryOnly(Item item) {

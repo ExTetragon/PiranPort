@@ -180,22 +180,14 @@ final class RiggingReloadService {
     }
 
     static double unfitReload(ItemStack core, RiggingFitEvaluator.FitReport fit, int slot) {
-        return unfitMultiplier(core, fit, slot, "unfit_reload_mult",
-                CoreTacticMath.LIGHT_EQUIPMENT_UNFIT_RELOAD_MULT, RiggingFitEvaluator.UNFIT_RELOAD_MULTIPLIER);
+        return fit.isWeaponUnfit(slot) ? CoreTacticRuntime.unfitReloadMultiplier(
+                RiggingCoreRules.hasActiveTactic(core, CoreTacticMath.LIGHT_EQUIPMENT)) : 1.0;
     }
 
     static float unfitDispersion(ItemStack core, RiggingFitEvaluator.FitReport fit, int slot) {
-        return (float) unfitMultiplier(core, fit, slot, "unfit_dispersion_mult",
-                CoreTacticMath.LIGHT_EQUIPMENT_UNFIT_DISPERSION_MULT, RiggingFitEvaluator.UNFIT_DISPERSION_MULTIPLIER);
+        return fit.isWeaponUnfit(slot) ? (float) CoreTacticRuntime.unfitDispersionMultiplier(
+                RiggingCoreRules.hasActiveTactic(core, CoreTacticMath.LIGHT_EQUIPMENT)) : 1.0F;
     }
-
-    private static double unfitMultiplier(ItemStack core, RiggingFitEvaluator.FitReport fitReport, int slot,
-                                          String tacticKey, double tacticFallback, double defaultUnfit) {
-        if (!fitReport.isWeaponUnfit(slot)) return 1.0;
-        if (!RiggingCoreRules.hasActiveTactic(core, CoreTacticMath.LIGHT_EQUIPMENT)) return defaultUnfit;
-        return Math.clamp(CoreTacticRuntime.tacticEffect(CoreTacticMath.LIGHT_EQUIPMENT, tacticKey, tacticFallback), 1.0, 2.5);
-    }
-
 
     static boolean cycleShellType(ServerPlayer player, int expectedSlot) {
         if (!PlayerRiggingCombatController.canAdjustTacticalSettings(player, true)) return false;

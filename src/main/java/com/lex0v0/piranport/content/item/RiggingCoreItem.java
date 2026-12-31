@@ -5,6 +5,7 @@ import com.lex0v0.piranport.content.block.AdmiraltyBlock;
 import com.lex0v0.piranport.content.blockentity.AdmiraltyBlockEntity;
 import com.lex0v0.piranport.content.item.rigging.RiggingCoreRules;
 import com.lex0v0.piranport.content.menu.RiggingMenu;
+import com.lex0v0.piranport.domain.rigging.CoreTacticMath;
 import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -78,39 +79,33 @@ public final class RiggingCoreItem extends Item {
                 .withStyle(style -> style.withColor(NAME_COLOR));
     }
     @Override public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
-        var shipOpt = RiggingCoreRules.definition(stack);
         lines.add(Component.translatable("item.piranport.rigging_core").withStyle(ChatFormatting.GRAY));
         lines.add(Component.translatable("tooltip.piranport.equipment.hold_shift").withStyle(ChatFormatting.DARK_GRAY));
-        shipOpt.ifPresent(ship -> {
-            int prof = RiggingCoreRules.getProficiency(stack);
-            var tactics = RiggingCoreRules.tactics(stack);
-            if (com.lex0v0.piranport.content.item.rigging.RiggingTooltips.hasProgressSummary(stack)) {
-                if (prof > 0) {
-                    int pTier = com.lex0v0.piranport.domain.rigging.CoreTacticMath.proficiencyTier(prof);
-                    String badgeKey = pTier >= 2 ? "tooltip.piranport.core.proficiency_ace"
-                            : (pTier == 1 ? "tooltip.piranport.core.proficiency_elite" : "tooltip.piranport.core.proficiency_normal");
-                    ChatFormatting badgeColor = pTier >= 2 ? ChatFormatting.GOLD : (pTier == 1 ? ChatFormatting.AQUA : ChatFormatting.GRAY);
-                    lines.add(Component.translatable(badgeKey, prof, com.lex0v0.piranport.domain.rigging.CoreTacticMath.PROFICIENCY_MAX)
-                            .withStyle(badgeColor));
-                }
-                if (!tactics.equippedTactics().isEmpty()) {
-                    net.minecraft.network.chat.MutableComponent joined = Component.empty();
-                    for (int i = 0; i < tactics.equippedTactics().size(); i++) {
-                        if (i > 0) joined.append(Component.literal(" / "));
-                        var tid = tactics.equippedTactics().get(i);
-                        joined.append(Component.translatable("tactic.piranport." + tid.getPath()));
-                    }
-                    lines.add(Component.translatable("tooltip.piranport.core.equipped_tactics", joined)
-                            .withStyle(ChatFormatting.GREEN));
-                }
-                tactics.activeTraining().ifPresent(tr -> {
-                    int pct = Math.round(tr.progress() / 10.0F);
-                    lines.add(Component.translatable("tooltip.piranport.core.active_training",
-                            Component.translatable("tactic.piranport." + tr.tacticId().getPath()), pct)
-                            .withStyle(ChatFormatting.YELLOW));
-                });
+        if (RiggingCoreRules.definition(stack).isEmpty()) return;
+        int prof = RiggingCoreRules.getProficiency(stack);
+        if (prof > 0) {
+            int tier = CoreTacticMath.proficiencyTier(prof);
+            String badgeKey = tier >= 2 ? "tooltip.piranport.core.proficiency_ace"
+                    : tier == 1 ? "tooltip.piranport.core.proficiency_elite" : "tooltip.piranport.core.proficiency_normal";
+            ChatFormatting color = tier >= 2 ? ChatFormatting.GOLD : tier == 1 ? ChatFormatting.AQUA : ChatFormatting.GRAY;
+            lines.add(Component.translatable(badgeKey, prof, CoreTacticMath.PROFICIENCY_MAX).withStyle(color));
+            if (tier > 0) {
+                long bonus = Math.round((1.0 - CoreTacticMath.proficiencyReloadMultiplier(prof)) * 100);
+                lines.add(Component.translatable("tooltip.piranport.core.proficiency_bonus", bonus).withStyle(ChatFormatting.GREEN));
             }
-        });
+        }
+        var tactics = RiggingCoreRules.tactics(stack);
+        if (!tactics.equippedTactics().isEmpty()) {
+            var joined = Component.empty();
+            for (int i = 0; i < tactics.equippedTactics().size(); i++) {
+                if (i > 0) joined.append(" / ");
+                joined.append(Component.translatable("tactic.piranport." + tactics.equippedTactics().get(i).getPath()));
+            }
+            lines.add(Component.translatable("tooltip.piranport.core.equipped_tactics", joined).withStyle(ChatFormatting.GREEN));
+        }
+        tactics.activeTraining().ifPresent(training -> lines.add(Component.translatable("tooltip.piranport.core.active_training",
+                Component.translatable("tactic.piranport." + training.tacticId().getPath()),
+                Math.round(training.progress() / 10.0F)).withStyle(ChatFormatting.YELLOW)));
     }
     @Override public boolean canBeHurtBy(ItemStack stack, DamageSource source) {
         return source.is(DamageTypes.FELL_OUT_OF_WORLD) || source.is(DamageTypes.GENERIC_KILL);

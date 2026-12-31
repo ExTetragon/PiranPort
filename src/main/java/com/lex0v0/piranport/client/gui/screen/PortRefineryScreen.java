@@ -2,11 +2,11 @@ package com.lex0v0.piranport.client.gui.screen;
 
 import com.lex0v0.piranport.client.gui.theme.NavalGuiTheme;
 import com.lex0v0.piranport.client.gui.theme.NavalWindowStyle;
+import com.lex0v0.piranport.content.item.harbor.SalvageCrateItem;
 import com.lex0v0.piranport.content.menu.PortRefineryMenu;
 import com.lex0v0.piranport.domain.expedition.PortRefineryMath;
 import com.lex0v0.piranport.domain.expedition.RouteCategory;
 import com.lex0v0.piranport.domain.expedition.RouteOverrideRule;
-import com.lex0v0.piranport.domain.guide.GuideChapterId;
 import com.lex0v0.piranport.network.ExpeditionNetworking;
 import com.lex0v0.piranport.network.payload.ExpeditionDeskActionPayload.Action;
 import com.lex0v0.piranport.network.payload.PortRefinerySyncPayload;
@@ -26,7 +26,9 @@ import org.jetbrains.annotations.Nullable;
 public final class PortRefineryScreen extends ScaledContainerScreen<PortRefineryMenu> {
     private static final int WIN_W = 364;
     private static final int WIN_H = 228;
-    private static final int TAB_H = 18;
+    private static final int TAB_W = 26;
+    private static final int TAB_H = 25;
+    private static final int TAB_STEP = 28;
     private static final List<RouteCategory> ITEM_CATS = RouteCategory.itemCategories();
     private static final String[] TAB_KEYS = {
             "gui.piranport.port_refinery.tab.process",
@@ -55,13 +57,20 @@ public final class PortRefineryScreen extends ScaledContainerScreen<PortRefinery
         return (s != null && s.pos().equals(menu.pos())) ? s : null;
     }
 
-    private void drawTopTab(int x, int y, int idx, boolean active) {
-        int tx = x + 6 + idx * 86;
-        ui.tab(tx, y - TAB_H + 1, 82, TAB_H, Component.translatable(TAB_KEYS[idx]), active, true,
-                active ? null : () -> {
-                    activeTab = idx;
-                    menu.setActiveTab(activeTab);
-                });
+    private void drawTopTab(GuiGraphics g, int x, int y, int idx, boolean active) {
+        int tx = x + 6 + idx * TAB_STEP;
+        int ty = y - TAB_H + 1;
+        boolean hovered = ui.hovered(tx, ty, TAB_W, TAB_H);
+        ManufacturingGuiStyle.drawTabShape(g, tx, ty, TAB_W, TAB_H, active, hovered, true);
+        String[] icon = idx == PortRefineryMenu.TAB_PROCESS ? HarborRoutingUi.ICON_SUPPLY : HarborRoutingUi.ICON_RADIO;
+        NavalGuiTheme.drawBitmap(g, tx + 7, ty + 5, icon, active ? 0xFFEAF3FA : (hovered ? 0xFFC8DCEB : 0xFF9FB7C9), 0xAA0C2236);
+        if (!active) {
+            ui.onClick(tx, ty, TAB_W, TAB_H, true, true, () -> {
+                activeTab = idx;
+                menu.setActiveTab(activeTab);
+            });
+        }
+        ui.tooltip(tx, ty, TAB_W, TAB_H, () -> List.of(Component.translatable(TAB_KEYS[idx])));
     }
 
     @Override
@@ -72,18 +81,18 @@ public final class PortRefineryScreen extends ScaledContainerScreen<PortRefinery
 
         // 先画未选中页签，再绘窗口与斜切标题带，最后绘制选中页签无缝衔接标题带。
         for (int i = 0; i < TAB_KEYS.length; i++) {
-            if (i != activeTab) drawTopTab(x, y, i, false);
+            if (i != activeTab) drawTopTab(g, x, y, i, false);
         }
 
         NavalGuiTheme.drawWindow(g, NavalWindowStyle.HARBOR_NAVY, x, y, WIN_W, WIN_H);
-        int minTitleEnd = activeTab == 1 ? 186 : 96;
+        int minTitleEnd = 96;
         int titleEnd = NavalGuiTheme.drawTitleBand(g, font, NavalWindowStyle.HARBOR_NAVY, x, y, WIN_W, minTitleEnd,
                 Component.translatable("gui.piranport.port_refinery.title"));
-        drawTopTab(x, y, activeTab, true);
+        drawTopTab(g, x, y, activeTab, true);
 
         int helpX = x + WIN_W - GuideHelpButtonSupport.OFFSET_RIGHT;
-        GuideHelpButtonSupport.drawHelpButton(ui, font, helpX, y + GuideHelpButtonSupport.OFFSET_Y,
-                GuideChapterId.HARBOR_LOGISTICS);
+        GuideHelpButtonSupport.drawHelpButton(ui, helpX, y + GuideHelpButtonSupport.OFFSET_Y,
+                GuideHelpButtonSupport.Target.REFINERY);
 
         PortRefinerySyncPayload s = sync();
         boolean online = s != null && s.harborOnline();
@@ -138,9 +147,28 @@ public final class PortRefineryScreen extends ScaledContainerScreen<PortRefinery
         g.drawString(font, NavalGuiTheme.shorten(font, dutyText.getString(), 296),
                 x + 56, y + 106, hasDuty ? NavalGuiTheme.CYAN : NavalGuiTheme.TEXT_MUTED, false);
 
+        if (s != null && prog == 0 && total == 1) {
+            int missing = missingCrateOutputSlots();
+            if (missing > 0) {
+                g.drawString(font, Component.translatable("gui.piranport.port_refinery.slots_needed", missing),
+                        x + 56, y + 117, NavalGuiTheme.AMBER, false);
+            }
+        }
         g.fill(x + 8, y + 127, x + WIN_W - 8, y + 128, NavalGuiTheme.DIVIDER);
         g.drawString(font, playerInventoryTitle, x + 100, y + 129, NavalGuiTheme.TEXT_MUTED, false);
         UiFrame.drawPlayerInventorySlots(g, x + 100, y + 139, y + 197);
+    }
+
+    private int missingCrateOutputSlots() {
+        for (int i = PortRefineryMenu.IN_START; i < PortRefineryMenu.IN_END; i++) {
+            if (!(menu.getSlot(i).getItem().getItem() instanceof SalvageCrateItem)) continue;
+            int missing = PortRefineryMath.UNPACK_OUTPUT_SLOTS;
+            for (int out = PortRefineryMenu.OUT_START; out < PortRefineryMenu.OUT_END && missing > 0; out++) {
+                if (!menu.getSlot(out).hasItem()) missing--;
+            }
+            return missing;
+        }
+        return 0;
     }
 
     private void renderRoutingTab(GuiGraphics g, int x, int y, @Nullable PortRefinerySyncPayload s) {
@@ -241,7 +269,7 @@ public final class PortRefineryScreen extends ScaledContainerScreen<PortRefinery
 
     @Override
     protected boolean isInsideExtraBounds(double mouseX, double mouseY, int guiLeft, int guiTop) {
-        return isInsideTopTabStrip(mouseX, mouseY, guiLeft, guiTop, 6, -TAB_H + 1, TAB_KEYS.length, 82, TAB_H, 86);
+        return isInsideTopTabStrip(mouseX, mouseY, guiLeft, guiTop, 6, -TAB_H + 1, TAB_KEYS.length, TAB_W, TAB_H, TAB_STEP);
     }
 
     @Override

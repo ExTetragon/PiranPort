@@ -134,7 +134,7 @@ public final class AdmiraltyTerminalItem extends Item {
             }
             var rec = recOpt.get();
             if (!com.lex0v0.piranport.content.harbor.HarborLogisticsEngine.canBindTerminal(rec, player)) {
-                player.displayClientMessage(Component.translatable("message.piranport.admiralty.owner_only"), true);
+                player.displayClientMessage(Component.translatable("message.piranport.admiralty_terminal.bind_forbidden"), true);
                 return InteractionResult.FAIL;
             }
             ItemStack stack = context.getItemInHand();
@@ -178,7 +178,7 @@ public final class AdmiraltyTerminalItem extends Item {
         if (!level.isClientSide && player instanceof ServerPlayer sp && level instanceof ServerLevel sl) {
             if (CampaignSiteTracker.isTerminalJammed(sp)) {
                 sp.displayClientMessage(Component.translatable("message.piranport.admiralty_terminal.jammed")
-                        .withStyle(ChatFormatting.RED), true);
+                        .withStyle(ChatFormatting.RED), false);
                 return InteractionResultHolder.fail(stack);
             }
             // 按 harborId 解析当前在册提督府（零区块强载，原提督府拆毁/注销后立即失效绝不串连新港）。
@@ -200,7 +200,6 @@ public final class AdmiraltyTerminalItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        boolean crossDim = isCrossDimensional(stack);
         AdmiraltyLink link = stack.get(ModDataComponents.ADMIRALTY_LINK.get());
         if (link != null) {
             BlockPos pos = link.lastKnownPos();
@@ -211,15 +210,8 @@ public final class AdmiraltyTerminalItem extends Item {
                 tooltip.add(Component.translatable("tooltip.piranport.admiralty_terminal.bound",
                         pos.getX(), pos.getY(), pos.getZ()).withStyle(ChatFormatting.AQUA));
             }
-            tooltip.add(Component.translatable(crossDim
-                    ? "tooltip.piranport.admiralty_terminal.cross_dimensional"
-                    : "tooltip.piranport.admiralty_terminal.use_hint")
-                    .withStyle(crossDim ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.GRAY));
+            tooltip.add(Component.translatable("tooltip.piranport.admiralty_terminal.manage").withStyle(ChatFormatting.GRAY));
         } else {
-            if (crossDim) {
-                tooltip.add(Component.translatable("tooltip.piranport.admiralty_terminal.cross_dimensional")
-                        .withStyle(ChatFormatting.LIGHT_PURPLE));
-            }
             tooltip.add(Component.translatable("tooltip.piranport.admiralty_terminal.unbound").withStyle(ChatFormatting.YELLOW));
         }
     }

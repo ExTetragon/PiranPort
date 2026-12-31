@@ -1,5 +1,9 @@
 package com.lex0v0.piranport.client.event;
 
+import com.lex0v0.piranport.content.item.AdmiraltyTerminalItem;
+import com.lex0v0.piranport.client.ClientRiggingCache;
+import com.lex0v0.piranport.registry.ModDataComponents;
+import net.minecraft.world.level.Level;
 import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.content.item.RiggingCoreItem;
 import com.lex0v0.piranport.content.item.rigging.RiggingCoreRules;
@@ -19,7 +23,14 @@ import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 public final class RiggingClientEvents {
     private RiggingClientEvents() {}
     @SubscribeEvent public static void tooltip(ItemTooltipEvent event) {
-        applyTooltip(event.getItemStack(), event.getToolTip(), Screen.hasShiftDown());
+        var stack = event.getItemStack();
+        if (stack.getItem() instanceof AdmiraltyTerminalItem && stack.has(ModDataComponents.ADMIRALTY_LINK.get())) {
+            boolean away = event.getEntity() != null && event.getEntity().level().dimension() != Level.OVERWORLD;
+            String key = ClientRiggingCache.self().fireControlActive() ? "combat"
+                    : away && !AdmiraltyTerminalItem.isCrossDimensional(stack) ? "return" : "use_hint";
+            event.getToolTip().add(Component.translatable("tooltip.piranport.admiralty_terminal." + key));
+        }
+        applyTooltip(stack, event.getToolTip(), Screen.hasShiftDown());
     }
     public static void applyTooltip(ItemStack stack, List<Component> lines, boolean shift) {
         if (!RiggingCoreRules.isCore(stack) || lines.isEmpty()) return;

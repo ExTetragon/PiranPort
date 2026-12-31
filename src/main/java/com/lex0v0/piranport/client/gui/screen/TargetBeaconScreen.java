@@ -4,7 +4,7 @@ import com.lex0v0.piranport.client.gui.theme.NavalGuiTheme;
 import com.lex0v0.piranport.client.gui.theme.NavalWindowStyle;
 import com.lex0v0.piranport.content.menu.TargetBeaconMenu;
 import com.lex0v0.piranport.domain.abyssal.TargetBeaconConfig;
-import com.lex0v0.piranport.domain.guide.GuideChapterId;
+import java.util.List;
 import java.util.Locale;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
@@ -37,12 +37,8 @@ public final class TargetBeaconScreen extends ScaledContainerScreen<TargetBeacon
         ui.begin(g, font, style, mouseX, mouseY);
 
         NavalGuiTheme.drawWindow(g, style, x, y, PANEL_W, PANEL_H);
-        String clampedTitle = NavalGuiTheme.shorten(font, title.getString(), PANEL_W - 48);
+        String clampedTitle = NavalGuiTheme.shorten(font, title.getString(), PANEL_W - 30);
         NavalGuiTheme.drawTitleBand(g, font, style, x, y, PANEL_W, 68, Component.literal(clampedTitle));
-        GuideHelpButtonSupport.drawHelpButton(ui, font,
-                x + PANEL_W - GuideHelpButtonSupport.OFFSET_RIGHT,
-                y + GuideHelpButtonSupport.OFFSET_Y,
-                GuideChapterId.OCEAN_EXPLORATION);
 
         g.drawString(font, Component.translatable("gui.piranport.target_beacon.section.domain"),
                 x + 14, y + 29, NavalGuiTheme.TEXT_MUTED, false);
@@ -74,7 +70,9 @@ public final class TargetBeaconScreen extends ScaledContainerScreen<TargetBeacon
         drawBeaconBtn(2, x0 + 150, y + 40, 70, "gui.piranport.target_beacon.domain.aerial", d == TargetBeaconConfig.Domain.AERIAL);
 
         drawBeaconBtn(3, x0, y + 74, 220,
-                cruising ? "gui.piranport.target_beacon.motion.cruise" : "gui.piranport.target_beacon.motion.static", cruising);
+                cruising ? "gui.piranport.target_beacon.motion.cruise"
+                        : d == TargetBeaconConfig.Domain.AERIAL ? "gui.piranport.target_beacon.motion.hover"
+                        : "gui.piranport.target_beacon.motion.static", cruising);
 
         drawBeaconBtn(4, x0, y + 108, 70, "gui.piranport.target_beacon.armor.none", a == TargetBeaconConfig.ArmorTier.NONE);
         drawBeaconBtn(5, x0 + 75, y + 108, 70, "gui.piranport.target_beacon.armor.light", a == TargetBeaconConfig.ArmorTier.LIGHT);
@@ -92,6 +90,16 @@ public final class TargetBeaconScreen extends ScaledContainerScreen<TargetBeacon
                 minecraft.gameMode.handleInventoryButtonClick(menu.containerId, id);
             }
         });
+        switch (id) {
+            case 1, 2 -> ui.tooltip(bx, by, bw, 18, () -> List.of(Component.translatable(key + ".tooltip",
+                    (int) (id == 1 ? TargetBeaconConfig.SUBMERGED_DEPTH : TargetBeaconConfig.AERIAL_ALTITUDE))));
+            case 4, 5, 6 -> ui.tooltip(bx, by, bw, 18, () -> {
+                var tier = TargetBeaconConfig.ArmorTier.fromOrdinal(id - 4);
+                return List.of(Component.translatable("gui.piranport.target_beacon.armor.tooltip",
+                        (int) tier.armor(), (int) tier.toughness()));
+            });
+            case 7, 8, 9 -> ui.tooltip(bx, by, bw, 18, () -> List.of(Component.translatable(key + ".tooltip")));
+        }
     }
 
     @Override

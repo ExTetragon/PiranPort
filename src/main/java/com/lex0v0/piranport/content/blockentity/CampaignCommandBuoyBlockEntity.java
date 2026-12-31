@@ -128,6 +128,10 @@ public final class CampaignCommandBuoyBlockEntity extends BlockEntity {
         return false;
     }
 
+    public long remainingExtraWaveTicks(long nowGameTime) {
+        return Math.max(0L, extraWaveUntilGameTime - nowGameTime);
+    }
+
     public long remainingCooldownTicks(long nowGameTime) {
         if (phase != CampaignPhase.COOLDOWN) {
             return 0L;

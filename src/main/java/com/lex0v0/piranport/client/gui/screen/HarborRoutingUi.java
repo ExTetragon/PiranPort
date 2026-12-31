@@ -20,6 +20,19 @@ import org.jetbrains.annotations.Nullable;
 public final class HarborRoutingUi {
     private HarborRoutingUi() {}
 
+    static final String[] ICON_SUPPLY = {
+            "..##..........", ".######.......", "..####........", ".######.......",
+            "..####........", ".######.......", "..####.#######", "..####.#.....#",
+            ".#####.##...##", "..####.#.#.#.#", "..####.#..#..#", ".#####.#.#.#.#",
+            "..####.#.....#", ".......#######"
+    };
+    static final String[] ICON_RADIO = {
+            "......##......", "..#..####..#..", ".#..######..#.", "#..#..##..#..#",
+            "#..#..##..#..#", ".#..######..#.", "..#..####..#..", ".....####.....",
+            "....##..##....", "....######....", "...##....##...", "...########...",
+            "..##......##..", ".##........##."
+    };
+
     public static @Nullable NodeSummary findNode(int nodeId, @Nullable List<NodeSummary> nodes) {
         if (nodeId <= 0 || nodes == null) return null;
         for (NodeSummary n : nodes) {
@@ -66,7 +79,7 @@ public final class HarborRoutingUi {
             String coords = p.getX() + "," + p.getY() + "," + p.getZ();
             if (origin != null) {
                 int dist = (int) Math.round(Math.sqrt(origin.distSqr(p)));
-                coords += " (" + dist + "m)";
+                coords += " (" + Component.translatable("gui.piranport.logistics.distance", dist).getString() + ")";
             }
             lines.add(Component.literal(coords).withStyle(ChatFormatting.GRAY));
         }
@@ -91,6 +104,19 @@ public final class HarborRoutingUi {
         return nextNodeId(currentId, compat, true);
     }
 
+    static void addRoutingHints(List<Component> lines, RouteCategory cat, boolean online, boolean missing) {
+        if (online) {
+            if (missing) lines.add(Component.translatable("gui.piranport.expedition_desk.coord_missing").withStyle(ChatFormatting.RED));
+            String key = cat == RouteCategory.CRUDE_OIL
+                    ? (missing ? "gui.piranport.expedition_desk.routing_oil_replace" : "gui.piranport.expedition_desk.routing_oil")
+                    : (missing ? "gui.piranport.expedition_desk.routing_replace" : "gui.piranport.expedition_desk.routing_hint");
+            lines.add(Component.translatable(key).withStyle(ChatFormatting.GRAY));
+        }
+        if (cat == RouteCategory.DEFAULT_OVERFLOW) {
+            lines.add(Component.translatable("gui.piranport.logistics.overflow_hint").withStyle(ChatFormatting.GOLD));
+        }
+    }
+
     public static void renderCategoryRows(
             GuiGraphics g, UiFrame ui, Font font, int labelX, int startY, int rowStep, int labelMaxW,
             int btnX, int btnW, List<RouteCategory> categories, ToIntFunction<RouteCategory> targetGetter,
@@ -103,7 +129,10 @@ public final class HarborRoutingUi {
             if (labelMaxW > 0) {
                 String clipped = NavalGuiTheme.shorten(font, label.getString(), labelMaxW);
                 g.drawString(font, clipped, labelX, ry + 5, NavalGuiTheme.TEXT_MAIN, false);
-                if (!clipped.equals(label.getString())) {
+                if (cat == RouteCategory.DEFAULT_OVERFLOW) {
+                    ui.tooltip(labelX, ry + 3, labelMaxW, 12, () -> List.of(label,
+                            Component.translatable("gui.piranport.logistics.overflow_hint").withStyle(ChatFormatting.GOLD)));
+                } else if (!clipped.equals(label.getString())) {
                     ui.tooltip(labelX, ry + 3, labelMaxW, 12, () -> List.of(label));
                 }
             } else {
@@ -123,8 +152,13 @@ public final class HarborRoutingUi {
                         onSelect.accept(cat, next);
                     });
             drawNodeStatusStripe(g, btnX, ry, 18, targetId, nodes);
-            if (targetId > 0 || font.width(btnLabel) > btnW - 4) {
-                ui.tooltip(btnX, ry, btnW, 18, () -> buildNodeTooltip(targetId, nodes, origin, btnLabel));
+            if (online || targetId > 0 || cat == RouteCategory.DEFAULT_OVERFLOW || font.width(btnLabel) > btnW - 4) {
+                ui.tooltip(btnX, ry, btnW, 18, () -> {
+                    boolean missing = targetId > 0 && findNode(targetId, nodes) == null;
+                    List<Component> lines = online && missing ? new ArrayList<>() : buildNodeTooltip(targetId, nodes, origin, btnLabel);
+                    addRoutingHints(lines, cat, online, missing);
+                    return lines;
+                });
             }
         }
     }

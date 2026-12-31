@@ -1,5 +1,6 @@
 package com.lex0v0.piranport.client.gui.screen;
 
+import com.lex0v0.piranport.rigging.PlayerRiggingRules;
 import com.lex0v0.piranport.client.ClientRiggingCache;
 import com.lex0v0.piranport.client.gui.theme.NavalGuiTheme;
 import com.lex0v0.piranport.client.gui.theme.NavalWindowStyle;
@@ -371,7 +372,8 @@ public final class AdmiraltyScreen extends AbstractHarborScreen<AbstractHarborFa
         long nowMs = net.minecraft.Util.getMillis();
         boolean canClearSec = localOnly && secShipId != null;
         if (canClearSec && actionConfirm.isArmed("clear_sec", nowMs)) {
-            String cLbl = Component.translatable("gui.piranport.ui.confirm_short", actionConfirm.secondsLeft(nowMs)).getString();
+            String cLbl = Component.translatable("gui.piranport.admiralty.confirm_clear").getString();
+            ui.tooltip(lx + 87, ly + 135, 32, 15, () -> List.of(actionConfirm.reminder(nowMs)));
             ui.confirmButton(lx + 87, ly + 135, 32, 15, cLbl, NavalGuiTheme.FONT_SMALL, () -> {
                 actionConfirm.clear();
                 sendAction(ActionType.CLEAR_SECRETARY, PortNpcActionPayload.NONE_ID);
@@ -518,43 +520,32 @@ public final class AdmiraltyScreen extends AbstractHarborScreen<AbstractHarborFa
         int meritHave = countPlayerItem(ModItems.MERIT_MEDAL.get());
         boolean hasCore = ClientRiggingCache.self().hasCore()
                 && ClientRiggingCache.self().identityStatus() == RiggingCoreRules.IdentityStatus.VALID;
-        int refitCost = hub.equippedRefitCount();
+        int refitCount = hub.equippedRefitCount();
+        int refitCost = PlayerRiggingRules.computeRefitTrophyCost(refitCount);
         boolean canRefit = actionsAllowed && hasCore && refitCost > 0 && (creative || trophyHave >= refitCost);
-        Component refitLbl = refitCost > 0
-                ? Component.translatable("gui.piranport.admiralty.btn_trophy_refit_cost", refitCost)
-                : Component.translatable("gui.piranport.admiralty.btn_trophy_refit_full");
+        Component refitLbl = Component.translatable("gui.piranport.admiralty.btn_trophy_refit_cost");
         ui.button(px + 6, srvY, 132, 20,
                 refitLbl,
                 canRefit, false, false,
                 () -> sendAction(ActionType.TROPHY_FULL_REFIT, PortNpcActionPayload.NONE_ID));
         ui.tooltip(px + 6, srvY, 132, 20, () -> {
-            List<Component> lines = new ArrayList<>(4);
-            lines.add(Component.translatable("gui.piranport.development_factory.repair.trophy_refit_tip_title").withStyle(ChatFormatting.GOLD));
-            lines.add(Component.translatable("gui.piranport.development_factory.repair.trophy_refit_tip_desc").withStyle(ChatFormatting.AQUA));
-            lines.add(Component.translatable("gui.piranport.admiralty.trophy_have", trophyHave).withStyle(ChatFormatting.GRAY));
-            if (remoteReadOnly) {
-                lines.add(Component.translatable("message.piranport.harbor.remote_readonly_need_chunkload").withStyle(ChatFormatting.YELLOW));
-            }
-            return lines;
+            var unavailable = blockedActionTip(snap);
+            if (unavailable != null) return unavailable;
+            if (!hasCore) return List.of(Component.translatable("gui.piranport.ui.no_core"));
+            if (refitCount == 0) return List.of(Component.translatable("gui.piranport.ui.none_refit"));
+            var result = Component.translatable("gui.piranport.admiralty.refit_count", refitCount);
+            if (creative) return List.of(result);
+            if (trophyHave < refitCost) return List.of(UiAmounts.missing(UiAmounts.amount(refitCost - trophyHave, ModItems.NAVAL_TROPHY.get())));
+            return List.of(UiAmounts.cost(UiAmounts.amount(refitCost, ModItems.NAVAL_TROPHY.get())), result);
         });
 
         int blessCost = com.lex0v0.piranport.content.effect.FlagshipBlessingMobEffect.MERIT_COST;
         boolean canBless = actionsAllowed && (creative || meritHave >= blessCost);
         ui.button(px + 144, srvY, 132, 20,
-                Component.translatable("gui.piranport.flagship_blessing.btn_full", blessCost),
+                Component.translatable("gui.piranport.flagship_blessing.btn_full"),
                 canBless, false, false,
                 () -> sendAction(ActionType.ACTIVATE_FLAGSHIP_BLESSING, PortNpcActionPayload.NONE_ID));
-        ui.tooltip(px + 144, srvY, 132, 20, () -> {
-            List<Component> lines = new ArrayList<>(4);
-            lines.add(Component.translatable("gui.piranport.flagship_blessing.tip_title").withStyle(ChatFormatting.AQUA));
-            lines.add(Component.translatable("gui.piranport.flagship_blessing.tip_effect").withStyle(ChatFormatting.WHITE));
-            lines.add(Component.translatable("gui.piranport.flagship_blessing.tip_cost", blessCost, meritHave)
-                    .withStyle(meritHave >= blessCost ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.RED));
-            if (remoteReadOnly) {
-                lines.add(Component.translatable("message.piranport.harbor.remote_readonly_need_chunkload").withStyle(ChatFormatting.YELLOW));
-            }
-            return lines;
-        });
+        ui.tooltip(px + 144, srvY, 132, 20, () -> blessingTip(snap, meritHave));
     }
 
     private void renderCommissionsTab(GuiGraphics g, int px, int py, PlayerNpcLedgerData.Snapshot snap,
@@ -680,11 +671,19 @@ public final class AdmiraltyScreen extends AbstractHarborScreen<AbstractHarborFa
                 List<Component> lines = new ArrayList<>();
                 lines.add(Component.translatable(def.titleKey()).withStyle(ChatFormatting.GOLD));
                 if (!def.descKey().isBlank()) lines.add(Component.translatable(def.descKey()).withStyle(ChatFormatting.WHITE));
-                if (def.objectiveType() == NpcCommissionDefinition.ObjectiveType.DELIVER_BLUEPRINT) {
-                    lines.add(Component.translatable("gui.piranport.commission.hold_blueprint_hint").withStyle(ChatFormatting.AQUA));
-                }
                 return lines;
             });
+            if (!claimed && def.objectiveType() == NpcCommissionDefinition.ObjectiveType.DELIVER_BLUEPRINT) {
+                ui.tooltip(cx + cw - 46, cy + 8, 40, 19, () -> {
+                    var unavailable = blockedActionTip(snap);
+                    if (unavailable != null) return unavailable;
+                    ItemStack main = minecraft.player.getMainHandItem();
+                    if (!BlueprintRules.isValid(main)) return List.of(Component.translatable("gui.piranport.admiralty.need_bp_mainhand"));
+                    Component submit = Component.translatable("gui.piranport.admiralty.submit", main.getHoverName());
+                    boolean mixed = BlueprintRules.getAllowedTypes(main).stream().map(t -> t.subclass()).distinct().limit(2).count() > 1;
+                    return mixed ? List.of(submit, Component.translatable("gui.piranport.admiralty.all_permits").withStyle(ChatFormatting.YELLOW)) : List.of(submit);
+                });
+            }
         }
         drawThinRail(g, px + PANEL_W - 12, py + 29, 184, list.size(), VISIBLE_COMMISSIONS, scrollOffset);
     }
@@ -734,7 +733,7 @@ public final class AdmiraltyScreen extends AbstractHarborScreen<AbstractHarborFa
                     unlocked ? NavalGuiTheme.TEXT_MAIN : NavalGuiTheme.TEXT_MUTED, false);
             String sub = unlocked
                     ? Component.translatable("gui.piranport.admiralty.briefing_code", String.format(Locale.ROOT, "%02d", realIdx + 1)).getString()
-                    : Component.translatable("gui.piranport.admiralty.briefing_locked_cost", b.unlockCostTrophy()).getString();
+                    : Component.translatable("gui.piranport.admiralty.briefing_locked").getString();
             g.drawString(font, shorten(sub, dw - 11), dx + 7, iy + 18, sel ? COLOR_CYAN : COLOR_DIM, false);
             ui.onClick(dx + 2, iy, dw - 2, 29, true, true, () -> {
                 selectedBriefingId = b.id();
@@ -779,8 +778,16 @@ public final class AdmiraltyScreen extends AbstractHarborScreen<AbstractHarborFa
             drawCentered(g, haveTxt, rx + rw / 2, ry + 132, trophyCount >= active.unlockCostTrophy() ? COLOR_GOLD : COLOR_RED);
             boolean canUnlock = actionsAllowed && trophyCount >= active.unlockCostTrophy();
             ui.button(rx + 16, ry + 148, rw - 32, 20,
-                    Component.translatable("gui.piranport.admiralty.unlock_briefing", active.unlockCostTrophy()),
+                    Component.translatable("gui.piranport.admiralty.unlock_briefing"),
                     canUnlock, canUnlock, () -> sendAction(ActionType.UNLOCK_BRIEFING, active.id()));
+            ui.tooltip(rx + 16, ry + 148, rw - 32, 20, () -> {
+                var unavailable = blockedActionTip(snap);
+                if (unavailable != null) return unavailable;
+                int cost = active.unlockCostTrophy();
+                if (trophyCount < cost) return List.of(UiAmounts.missing(UiAmounts.amount(cost - trophyCount, ModItems.NAVAL_TROPHY.get())));
+                return List.of(UiAmounts.cost(UiAmounts.amount(cost, ModItems.NAVAL_TROPHY.get())),
+                        Component.translatable("gui.piranport.admiralty.unlock_report", Component.translatable(active.titleKey())));
+            });
             return;
         }
 
@@ -913,8 +920,6 @@ public final class AdmiraltyScreen extends AbstractHarborScreen<AbstractHarborFa
         } else {
             g.drawString(font, Component.translatable("gui.piranport.admiralty.upgrade_cost_for", lv + 1),
                     px + 11, my + 4, COLOR_GOLD, false);
-            String deduct = Component.translatable("gui.piranport.admiralty.upgrade_deduct_hint").getString();
-            g.drawString(font, shorten(deduct, 120), px + PANEL_W - 11 - Math.min(120, font.width(deduct)), my + 4, COLOR_DIM, false);
             g.fill(px + 10, my + 15, px + PANEL_W - 10, my + 16, SUB_DIVIDER);
 
             var costs = HarborInfrastructureMath.upgradeCostsForNextLevel(lv);
@@ -942,15 +947,11 @@ public final class AdmiraltyScreen extends AbstractHarborScreen<AbstractHarborFa
         // 底栏操作：扩建、港区常载开关与红褐警示注销三段分离
         boolean affordable = !maxed && canAffordUpgrade(lv);
         boolean canUpgrade = local && affordable;
-        String upLabel = Component.translatable(maxed
-                ? "gui.piranport.admiralty.btn_max_level"
-                : "gui.piranport.admiralty.btn_upgrade", lv + 1).getString();
+        String upLabel = Component.translatable("gui.piranport.admiralty.btn_upgrade").getString();
         drawStyledButton(g, px + 6, py + 195, 110, 20, upLabel, canUpgrade, canUpgrade, !maxed && local && affordable, false);
         ui.onClick(px + 6, py + 195, 110, 20, canUpgrade, true,
                 () -> sendAction(ActionType.UPGRADE_HARBOR, PortNpcActionPayload.NONE_ID));
-        if (!maxed && !canUpgrade) {
-            ui.tooltip(px + 6, py + 195, 110, 20, () -> buildUpgradeTooltip(lv));
-        }
+        ui.tooltip(px + 6, py + 195, 110, 20, () -> buildUpgradeTooltip(lv, affordable));
 
         boolean chunkOn = hub.chunkLoadingEnabled();
         boolean serverAllowed = hub.serverChunkLoadingAllowed();
@@ -962,32 +963,12 @@ public final class AdmiraltyScreen extends AbstractHarborScreen<AbstractHarborFa
         drawStyledButton(g, px + 120, py + 195, 90, 20, chunkLabel, canToggleChunk, chunkOn, !chunkOn && canToggleChunk, false);
         ui.onClick(px + 120, py + 195, 90, 20, canToggleChunk, true,
                 () -> sendAction(ActionType.TOGGLE_HARBOR_CHUNK_LOADING, PortNpcActionPayload.NONE_ID));
-        int coveredChunks = com.lex0v0.piranport.content.harbor.HarborChunkLoadManager
-                .countCoveredChunks(hub.admiraltyPos(), hub.activeRadius());
-        ui.tooltip(px + 120, py + 195, 90, 20, () -> {
-            List<Component> lines = new ArrayList<>(4);
-            lines.add(Component.translatable(chunkOn
-                    ? "gui.piranport.harbor.chunkload_tip_title_on"
-                    : "gui.piranport.harbor.chunkload_tip_title_off")
-                    .withStyle(chunkOn ? ChatFormatting.GREEN : ChatFormatting.GOLD));
-            lines.add(Component.translatable("gui.piranport.harbor.chunkload_tip_chunks", coveredChunks)
-                    .withStyle(ChatFormatting.AQUA));
-            lines.add(Component.translatable("gui.piranport.harbor.chunkload_tip_online_only")
-                    .withStyle(ChatFormatting.GRAY));
-            if (!serverAllowed && !chunkOn) {
-                lines.add(Component.translatable("message.piranport.harbor.chunkload_disabled_by_server").withStyle(ChatFormatting.RED));
-            } else if (hub.unowned()) {
-                lines.add(Component.translatable("message.piranport.harbor.chunkload_requires_owner").withStyle(ChatFormatting.RED));
-            } else if (!hub.isOwner() && !isClientOp()) {
-                lines.add(Component.translatable("message.piranport.admiralty.owner_only").withStyle(ChatFormatting.RED));
-            }
-            return lines;
-        });
+        ui.tooltip(px + 120, py + 195, 90, 20, () -> chunkLoadingTip(hub));
 
         boolean canDeregister = hub.hasAdmiralty() && hub.isOwner();
         long nowMs = net.minecraft.Util.getMillis();
         if (canDeregister && actionConfirm.isArmed("deregister", nowMs)) {
-            String cLbl = Component.translatable("gui.piranport.ui.confirm_deregister", actionConfirm.secondsLeft(nowMs)).getString();
+            String cLbl = Component.translatable("gui.piranport.ui.confirm_deregister").getString();
             ui.confirmButton(px + 214, py + 195, 62, 20, cLbl, NavalGuiTheme.FONT_SMALL, () -> {
                 actionConfirm.clear();
                 sendAction(ActionType.DEREGISTER_HARBOR, PortNpcActionPayload.NONE_ID);
@@ -995,12 +976,13 @@ public final class AdmiraltyScreen extends AbstractHarborScreen<AbstractHarborFa
         } else {
             String deregLabel = Component.translatable("gui.piranport.admiralty.btn_deregister").getString();
             drawStyledButton(g, px + 214, py + 195, 62, 20, deregLabel, canDeregister, false, false, true);
-            ui.onClick(px + 214, py + 195, 62, 20, canDeregister, true, () -> actionConfirm.arm("deregister", nowMs));
+            ui.onClick(px + 214, py + 195, 62, 20, canDeregister, true, () -> actionConfirm.arm("deregister", nowMs, 5000L));
         }
-        if (!hub.isOwner()) {
-            ui.tooltip(px + 214, py + 195, 62, 20, () -> List.of(
-                    Component.translatable("message.piranport.admiralty.deregister_forbidden").withStyle(ChatFormatting.YELLOW)));
-        }
+        ui.tooltip(px + 214, py + 195, 62, 20, () -> {
+            if (!canDeregister) return List.of(Component.translatable("gui.piranport.admiralty.owner_only"));
+            Component warning = Component.translatable("gui.piranport.admiralty.deregister_warn").withStyle(ChatFormatting.RED);
+            return actionConfirm.isArmed("deregister", nowMs) ? List.of(warning, actionConfirm.reminder(nowMs)) : List.of(warning);
+        });
     }
 
     private void renderSecretaryPickerModal(GuiGraphics g, int x, int y, @Nullable ResourceLocation currentShipId) {
@@ -1055,7 +1037,8 @@ public final class AdmiraltyScreen extends AbstractHarborScreen<AbstractHarborFa
                     sendAction(ActionType.SET_SECRETARY, shipId);
                     pickerOpen = false;
                 });
-            }
+            ui.tooltip(mx + 7, ry, rowW, 19, () -> List.of(Component.translatable("gui.piranport.admiralty.picker_hint")));
+        }
             if (maxScroll > 0) {
                 drawThinRail(g, mx + mw - 10, my + 24, 124, candidates.size(), VISIBLE_PICKER_ROWS, pickerScroll);
             }
@@ -1121,7 +1104,7 @@ public final class AdmiraltyScreen extends AbstractHarborScreen<AbstractHarborFa
             var cuisine = NpcCatalog.canteenCuisine(hub.activeCuisineId()).orElse(null);
             if (cuisine != null && !cuisine.titleKey().isBlank()) {
                 return Component.translatable("gui.piranport.admiralty.hub_canteen_desc",
-                        Component.translatable(cuisine.titleKey()), hub.activeCanteenSupplyPoints()).getString();
+                        Component.translatable("gui.piranport.harbor_canteen.chef", Component.translatable(cuisine.chefNameKey()), Component.translatable(cuisine.titleKey())), hub.activeCanteenSupplyPoints()).getString();
             }
         }
         return Component.translatable("gui.piranport.admiralty.hub_desc." + type.id()).getString();
@@ -1213,18 +1196,21 @@ public final class AdmiraltyScreen extends AbstractHarborScreen<AbstractHarborFa
         return String.format(Locale.ROOT, "%.1fM", safe / 1_000_000.0);
     }
 
-    private List<Component> buildUpgradeTooltip(int lv) {
+    private List<Component> buildUpgradeTooltip(int lv, boolean affordable) {
+        if (lv >= HarborInfrastructureMath.MAX_LEVEL) return List.of(Component.translatable("gui.piranport.admiralty.max_tier_banner"));
+        if (menu.remoteMode()) return List.of(Component.translatable("gui.piranport.admiralty.local_upgrade"));
         List<Component> lines = new ArrayList<>();
-        lines.add(Component.translatable("gui.piranport.admiralty.upgrade_cost_header").withStyle(ChatFormatting.GOLD));
-        for (var c : HarborInfrastructureMath.upgradeCostsForNextLevel(lv)) {
-            Item item = BuiltInRegistries.ITEM.getOptional(c.itemId()).orElse(Items.AIR);
-            int have = item == Items.AIR ? 0 : countPlayerItem(item);
-            Component name = item == Items.AIR ? Component.literal(c.itemId().toString()) : item.getDescription();
-            lines.add(Component.literal(" · ").append(name).append(have + "/" + c.count())
-                    .withStyle(have >= c.count() ? ChatFormatting.GREEN : ChatFormatting.RED));
+        if (affordable) lines.add(Component.translatable("gui.piranport.admiralty.upgrade_to", lv + 1));
+        if (isClientCreative()) return lines;
+        List<Component> parts = new ArrayList<>();
+        for (var cost : HarborInfrastructureMath.upgradeCostsForNextLevel(lv)) {
+            Item item = BuiltInRegistries.ITEM.get(cost.itemId());
+            int need = affordable ? cost.count() : cost.count() - countPlayerItem(item);
+            if (need > 0) parts.add(UiAmounts.amount(need, item));
         }
-        if (menu.remoteMode()) {
-            lines.add(Component.translatable("message.piranport.admiralty.local_only").withStyle(ChatFormatting.YELLOW));
+        for (int i = 0; i < parts.size(); i += 2) {
+            Component pair = UiAmounts.join(parts.subList(i, Math.min(parts.size(), i + 2)));
+            lines.add(affordable ? UiAmounts.cost(pair) : UiAmounts.missing(pair));
         }
         return lines;
     }

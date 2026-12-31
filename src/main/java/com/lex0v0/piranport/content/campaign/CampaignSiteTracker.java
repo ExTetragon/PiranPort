@@ -421,6 +421,10 @@ public final class CampaignSiteTracker {
     }
 
     public static Component describeActiveProgress(ServerLevel level, BlockPos buoyPos) {
+        return describeActiveProgress(level, buoyPos, true);
+    }
+
+    public static Component describeActiveProgress(ServerLevel level, BlockPos buoyPos, boolean includeTitle) {
         ensureLoaded(level);
         Map<BlockPos, ActiveRun> dimRuns = ACTIVE_RUNS.get(level.dimension());
         ActiveRun run = dimRuns == null ? null : dimRuns.get(buoyPos);
@@ -428,11 +432,12 @@ public final class CampaignSiteTracker {
             return Component.translatable("message.piranport.campaign.status_idle");
         }
         int remaining = Math.max(0, run.waveEntityUuids.size() - run.killedWaveEntities.size());
-        return Component.translatable("message.piranport.campaign.status_active",
-                Component.translatable(run.definition.titleKey()),
-                run.currentWaveIndex + 1,
-                run.definition.waves().size(),
-                remaining).withStyle(ChatFormatting.GOLD);
+        var progress = run.extraWaveActive
+                ? Component.translatable("message.piranport.campaign.status_pursuit", remaining)
+                : Component.translatable("message.piranport.campaign.status_wave",
+                        run.currentWaveIndex + 1, run.definition.waves().size(), remaining);
+        return (includeTitle ? Component.translatable("message.piranport.campaign.status_active",
+                Component.translatable(run.definition.titleKey()), progress) : progress).withStyle(ChatFormatting.GOLD);
     }
 
     public static void forceAbort(ServerLevel level, BlockPos buoyPos) {
@@ -900,7 +905,7 @@ public final class CampaignSiteTracker {
         }
 
         List<BlockPos> placedChests = RewardChestSupport.spawnRewardChests(sl, run.buoyPos, rewards, true, null);
-        Component locationMsg = RewardChestSupport.formatLocationMessage(run.buoyPos, placedChests);
+        Component locationMsg = RewardChestSupport.formatLocationMessage(placedChests);
 
         for (UUID participantUuid : run.participantUuids) {
             boolean isNewRecord = rewardData.recordBestClearIfFaster(run.definition.id(), participantUuid, clearTicks);
@@ -988,7 +993,7 @@ public final class CampaignSiteTracker {
             rewards.add(new ItemStack(ModItems.ABYSSAL_COMBAT_ARCHIVE.get(), 1));
         }
         List<BlockPos> placedChests = RewardChestSupport.spawnRewardChests(sl, run.buoyPos, rewards, true, null);
-        Component locationMsg = RewardChestSupport.formatLocationMessage(run.buoyPos, placedChests);
+        Component locationMsg = RewardChestSupport.formatLocationMessage(placedChests);
 
         for (UUID participantUuid : run.participantUuids) {
             ServerPlayer sp = sl.getServer().getPlayerList().getPlayer(participantUuid);

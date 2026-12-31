@@ -27,7 +27,7 @@ import org.jetbrains.annotations.Nullable;
 // JEI 开发工厂配方类别：展示装备蓝图类别、燃油、弹药点数、钢/铝成本与产出装备。
 final class DevelopmentFactoryJeiCategory extends AbstractNavalJeiCategory<DevelopmentFactoryRecipe> {
     static final int WIDTH = 176;
-    static final int HEIGHT = 58;
+    static final int HEIGHT = 78;
 
     private static final List<ItemStack> AMMO_OPTIONS = Arrays.stream(AmmunitionType.values())
             .map(t -> new ItemStack(ModItems.ammunition(t)))
@@ -105,8 +105,6 @@ final class DevelopmentFactoryJeiCategory extends AbstractNavalJeiCategory<Devel
             String tier = eqDef.tier().starString();
             g.drawString(font(), tier, WIDTH - 6 - font().width(tier), 6, TEXT_GOLD, false);
         }
-        String summary = Component.translatable("jei.piranport.workshop.summary",
-                recipe.fuel(), recipe.ammunition(), recipe.steel(), recipe.aluminum(), formatSeconds(recipe.seconds())).getString();
-        g.drawString(font(), font().plainSubstrByWidth(summary, WIDTH - 12), 6, 44, TEXT_MUTED, false);
+        drawWorkshopCosts(g, recipe.fuel(), recipe.ammunition(), recipe.steel(), recipe.aluminum(), recipe.seconds());
     }
 }

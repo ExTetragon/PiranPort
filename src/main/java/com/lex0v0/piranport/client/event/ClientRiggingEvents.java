@@ -588,6 +588,7 @@ public final class ClientRiggingEvents {
 
     @SubscribeEvent
     public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
+        com.lex0v0.piranport.client.gui.screen.HarborGuideScreen.endSession();
         lastSentSurfaceSprint = false;
         lastSentSubmarineMask = 0;
         needSubmarineMaskResync = false;

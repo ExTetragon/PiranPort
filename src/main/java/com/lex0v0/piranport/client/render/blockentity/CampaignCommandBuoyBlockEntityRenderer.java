@@ -115,7 +115,8 @@ public final class CampaignCommandBuoyBlockEntityRenderer implements BlockEntity
             line2 = Component.translatable("label.piranport.campaign_buoy.active");
             line2Color = 0xFFFF7A7A;
         } else if (effectivePhase == CampaignPhase.EXTRA_WAVE_OFFERED) {
-            line2 = Component.translatable("label.piranport.campaign_buoy.pursue_ready");
+            line2 = Component.translatable(be.remainingExtraWaveTicks(gameTime) > 0L
+                    ? "label.piranport.campaign_buoy.pursue_ready" : "label.piranport.campaign_buoy.claim_ready");
             line2Color = 0xFFFFDF5A;
         } else if (victoryHighlight) {
             line2 = Component.translatable("label.piranport.campaign_buoy.claim_ready");
@@ -126,7 +127,11 @@ public final class CampaignCommandBuoyBlockEntityRenderer implements BlockEntity
                     CampaignCommandBuoyBlock.formatMmSs(remSec));
             line2Color = 0xFF9AB4CC;
         } else {
-            line2 = Component.translatable("label.piranport.campaign_buoy.idle_hint");
+            var player = mc.player;
+            line2 = Component.translatable(player == null || CampaignCommandBuoyBlock.findCombatArchiveHand(player) == null
+                    ? "label.piranport.campaign_buoy.idle_hint"
+                    : player.getAbilities().instabuild ? "label.piranport.campaign_buoy.idle_ominous_free"
+                    : "label.piranport.campaign_buoy.idle_ominous");
             line2Color = 0xFFDCEBF7;
         }
 

@@ -1,5 +1,7 @@
 package com.lex0v0.piranport.client.gui.screen;
 
+import com.lex0v0.piranport.domain.ship.ShipType;
+import com.lex0v0.piranport.content.entity.npc.NpcTransactionService;
 import com.lex0v0.piranport.PiranPort;
 import com.lex0v0.piranport.client.ClientRiggingCache;
 import com.lex0v0.piranport.client.gui.theme.NavalGuiTheme;
@@ -246,10 +248,8 @@ public final class HarborAcademyScreen extends AbstractHarborScreen<AbstractHarb
                 int trophyCount = countPlayerItem(ModItems.NAVAL_TROPHY.get());
                 return List.of(
                         Component.translatable("gui.piranport.harbor_academy.xp_points", xpNow).withStyle(ChatFormatting.GREEN),
-                        ModItems.OUTFITTING_BLUEPRINT.get().getDescription().copy()
-                                .append(Component.literal("：" + bpCount)).withStyle(ChatFormatting.AQUA),
-                        Component.translatable("gui.piranport.port_ella.trophy_balance", trophyCount).withStyle(ChatFormatting.GOLD),
-                        Component.translatable("gui.piranport.harbor_academy.tooltip_deduct_note").withStyle(ChatFormatting.GRAY)
+                    UiAmounts.amount(bpCount, ModItems.OUTFITTING_BLUEPRINT.get()),
+                    UiAmounts.amount(trophyCount, ModItems.NAVAL_TROPHY.get())
                 );
             });
             return px;
@@ -378,8 +378,9 @@ public final class HarborAcademyScreen extends AbstractHarborScreen<AbstractHarb
             tip.add(Component.literal(shipName).withStyle(ChatFormatting.GOLD));
             tip.add(Component.translatable("gui.piranport.harbor_academy.tooltip_core_learned", learnedCount, totalTactics)
                     .withStyle(ChatFormatting.AQUA));
-            tip.add(Component.translatable("gui.piranport.harbor_academy.tooltip_core_bonus", prof, CoreTacticMath.PROFICIENCY_MAX, bonusPct)
-                    .withStyle(ChatFormatting.GREEN));
+            tip.add(Component.translatable("tooltip.piranport.core.proficiency_" + (tier >= 2 ? "ace" : tier == 1 ? "elite" : "normal"),
+                    prof, CoreTacticMath.PROFICIENCY_MAX));
+            if (tier > 0) tip.add(Component.translatable("tooltip.piranport.core.proficiency_bonus", bonusPct).withStyle(ChatFormatting.GREEN));
             tip.add(Component.translatable("gui.piranport.harbor_academy.tooltip_core_fuel", self.fuelAmount())
                     .withStyle(ChatFormatting.GRAY));
             return tip;
@@ -618,12 +619,17 @@ public final class HarborAcademyScreen extends AbstractHarborScreen<AbstractHarb
         String shortName = compactTacticName(Component.translatable(def.titleKey()).getString());
         drawScaledCentered(g, shortName, cx, cy + TOKEN_RADIUS + 1.8F, NavalGuiTheme.FONT_MICRO,
                 isSel ? 0xFF9BE7FF : txtCol, true);
-
+        boolean slotsFull = !equipped && self.equippedTactics().size() >= CoreTacticMath.slotLimitForProficiency(self.proficiency());
+        if (learned) {
+            ui.tooltip(cx - TOKEN_RADIUS - 1, cy - TOKEN_RADIUS - 1, (TOKEN_RADIUS + 1) * 2, (TOKEN_RADIUS + 1) * 2 + 8,
+                    () -> List.of(Component.translatable(slotsFull ? "gui.piranport.harbor_academy.btn_slots_full"
+                            : equipped ? "gui.piranport.harbor_academy.hint_quick_unequip" : "gui.piranport.harbor_academy.hint_quick_equip")));
+        }
         ui.onClick(cx - TOKEN_RADIUS - 1, cy - TOKEN_RADIUS - 1, (TOKEN_RADIUS + 1) * 2, (TOKEN_RADIUS + 1) * 2 + 8,
                 true, true, () -> {
                     boolean isDouble = id.equals(lastClickedTacticId) && id.equals(selectedTacticId)
                             && (nowMs - lastClickMs) <= NavalGuiTheme.DOUBLE_CLICK_MS;
-                    if (isDouble && hasValidCore && actionsAllowed && learned) {
+                    if (isDouble && hasValidCore && actionsAllowed && learned && !slotsFull) {
                         lastClickMs = 0L;
                         clearConfirm();
                         sendAction(ActionType.ACADEMY_TOGGLE_EQUIP, id);
@@ -688,44 +694,40 @@ public final class HarborAcademyScreen extends AbstractHarborScreen<AbstractHarb
         boolean maxed = hasValidCore && prof >= CoreTacticMath.PROFICIENCY_MAX;
         boolean okXp = creative || xpNow >= CoreTacticMath.DRILL_XP_COST;
         boolean okFuel = creative || fuelNow >= CoreTacticMath.DRILL_FUEL_MB;
-        boolean okAmmo = creative || ammoInv >= CoreTacticMath.DRILL_AMMO_COUNT || (hasValidCore && self.ammunitionOccupied() > 0);
+        int coreNeed = Math.max(0, CoreTacticMath.DRILL_AMMO_COUNT - ammoInv);
+        int coreAmmo = NpcNetworking.clientSnapshot().harbor().drillCoreAmmoCount();
+        boolean okAmmo = creative || coreAmmo >= coreNeed;
         boolean canDrill = actionsAllowed && hasValidCore && !maxed && okXp && okFuel && okAmmo;
 
         int dx = rx + RULER_BAR_W + 5;
         int dy = ry + 2;
-        Component btnText = Component.translatable(maxed
-                ? "gui.piranport.harbor_academy.btn_drill_max"
-                : "gui.piranport.harbor_academy.btn_drill_short");
+        Component btnText = Component.translatable("gui.piranport.harbor_academy.btn_drill_short");
         ui.button(dx, dy, DRILL_BTN_W, DRILL_BTN_H, btnText, canDrill, canDrill, hasValidCore,
                 () -> sendAction(ActionType.ACADEMY_DRILL, PortNpcActionPayload.NONE_ID));
         ui.tooltip(dx, dy, DRILL_BTN_W, DRILL_BTN_H, () -> {
-            List<Component> tip = new ArrayList<>(5);
-            if (!hasValidCore) {
-                tip.add(Component.translatable("gui.piranport.harbor_academy.no_core").withStyle(ChatFormatting.GOLD));
-                return tip;
-            }
-            if (maxed) {
-                tip.add(Component.translatable("gui.piranport.harbor_academy.drill_maxed").withStyle(ChatFormatting.GOLD));
-                return tip;
-            }
-            tip.add(Component.translatable(hasActiveTraining
-                            ? "gui.piranport.harbor_academy.drill_tip_gain_train"
-                            : "gui.piranport.harbor_academy.drill_tip_gain",
-                    CoreTacticMath.DRILL_PROFICIENCY_GAIN).withStyle(ChatFormatting.GOLD));
-            tip.add(Component.translatable("gui.piranport.harbor_academy.drill_cost_xp",
-                    CoreTacticMath.DRILL_XP_COST, xpNow).withStyle(okXp ? ChatFormatting.GREEN : ChatFormatting.RED));
-            tip.add(Component.translatable("gui.piranport.harbor_academy.drill_cost_fuel",
-                    CoreTacticMath.DRILL_FUEL_MB, fuelNow).withStyle(okFuel ? ChatFormatting.GREEN : ChatFormatting.RED));
-            tip.add(Component.translatable("gui.piranport.harbor_academy.drill_cost_ammo",
-                    CoreTacticMath.DRILL_AMMO_COUNT, ammoInv)
-                    .withStyle(okAmmo ? (ammoInv >= CoreTacticMath.DRILL_AMMO_COUNT ? ChatFormatting.GREEN : ChatFormatting.YELLOW) : ChatFormatting.RED));
+            var snap = NpcNetworking.clientSnapshot();
+            var unavailable = blockedActionTip(snap);
+            if (unavailable != null) return unavailable;
+            if (!hasValidCore) return List.of(Component.translatable("gui.piranport.ui.no_core"));
+            if (maxed) return List.of(Component.translatable("gui.piranport.harbor_academy.drill_maxed"), Component.translatable("gui.piranport.harbor_academy.no_drill"));
+            List<Component> tip = new ArrayList<>();
+            if (!okXp) tip.add(Component.translatable("message.piranport.academy.insufficient_xp", CoreTacticMath.DRILL_XP_COST - xpNow));
+            if (!okFuel) tip.add(Component.translatable("message.piranport.academy.insufficient_fuel", CoreTacticMath.DRILL_FUEL_MB - fuelNow));
+            if (!okAmmo) tip.add(Component.translatable("message.piranport.academy.insufficient_ammo", coreNeed - coreAmmo));
+            if (!tip.isEmpty()) return tip;
+            if (!creative) tip.add(UiAmounts.cost(UiAmounts.join(List.of(
+                    Component.translatable("gui.piranport.ui.xp", CoreTacticMath.DRILL_XP_COST),
+                    Component.translatable("gui.piranport.harbor_academy.core_fuel", CoreTacticMath.DRILL_FUEL_MB),
+                    coreNeed > 0 ? Component.translatable("gui.piranport.harbor_academy.from_core", CoreTacticMath.DRILL_AMMO_COUNT, coreNeed)
+                            : Component.translatable("gui.piranport.harbor_academy.ammo", CoreTacticMath.DRILL_AMMO_COUNT)))));
+            addProgress(tip, self, CoreTacticMath.DRILL_PROFICIENCY_GAIN, CoreTacticMath.DRILL_TRAINING_GAIN);
             return tip;
         });
 
         // 0.6.5 功勋副舰熟练度与研修加速（2 功勋 -> +15 熟练度 & +250 研修进度，紧邻演习按钮）
         int mx = rx + RULER_W - DRILL_BTN_W;
         int meritHave = countPlayerItem(ModItems.MERIT_MEDAL.get());
-        int meritCost = com.lex0v0.piranport.content.entity.npc.NpcTransactionService.ACADEMY_MERIT_BOOST_COST;
+        int meritCost = NpcTransactionService.ACADEMY_MERIT_BOOST_COST;
         boolean meritUseful = hasValidCore && (!maxed || hasActiveTraining);
         boolean okMerit = creative || meritHave >= meritCost;
         boolean canMeritBoost = actionsAllowed && meritUseful && okMerit;
@@ -734,21 +736,38 @@ public final class HarborAcademyScreen extends AbstractHarborScreen<AbstractHarb
                 canMeritBoost, false, hasValidCore,
                 () -> sendAction(ActionType.ACADEMY_MERIT_BOOST, PortNpcActionPayload.NONE_ID));
         ui.tooltip(mx, dy, DRILL_BTN_W, DRILL_BTN_H, () -> {
-            List<Component> tip = new ArrayList<>(4);
-            if (!hasValidCore) {
-                tip.add(Component.translatable("gui.piranport.harbor_academy.no_core").withStyle(ChatFormatting.GOLD));
-                return tip;
-            }
-            if (!meritUseful) {
-                tip.add(Component.translatable("message.piranport.academy.merit_boost_maxed").withStyle(ChatFormatting.GOLD));
-                return tip;
-            }
-            tip.add(Component.translatable("gui.piranport.harbor_academy.merit_boost_tip_title").withStyle(ChatFormatting.LIGHT_PURPLE));
-            tip.add(Component.translatable("gui.piranport.harbor_academy.merit_boost_tip_gain").withStyle(ChatFormatting.AQUA));
-            tip.add(Component.translatable("gui.piranport.harbor_academy.merit_boost_tip_cost", meritCost, meritHave)
-                    .withStyle(okMerit ? ChatFormatting.GREEN : ChatFormatting.RED));
+            var snap = NpcNetworking.clientSnapshot();
+            var unavailable = blockedActionTip(snap);
+            if (unavailable != null) return unavailable;
+            if (!hasValidCore) return List.of(Component.translatable("gui.piranport.ui.no_core"));
+            if (!meritUseful) return List.of(Component.translatable("message.piranport.academy.merit_boost_maxed"));
+            if (!okMerit) return List.of(UiAmounts.missing(UiAmounts.amount(meritCost - meritHave, ModItems.MERIT_MEDAL.get())));
+            List<Component> tip = new ArrayList<>();
+            if (!creative) tip.add(UiAmounts.cost(UiAmounts.amount(meritCost, ModItems.MERIT_MEDAL.get())));
+            addProgress(tip, self, NpcTransactionService.ACADEMY_MERIT_PROFICIENCY_GAIN, NpcTransactionService.ACADEMY_MERIT_TRAINING_GAIN);
             return tip;
         });
+    }
+
+    private static void addProgress(List<Component> tip, PlayerRiggingSummary.SelfSummary self, int profGain, int trainingGain) {
+        int prof = Math.min(CoreTacticMath.PROFICIENCY_MAX, self.proficiency() + profGain);
+        if (prof > self.proficiency()) tip.add(Component.translatable("gui.piranport.harbor_academy.proficiency_to", prof));
+        self.activeTraining().ifPresent(course -> {
+            int progress = course.progress() + trainingGain;
+            tip.add(progress >= CoreTacticMath.TRAINING_MAX ? Component.translatable("gui.piranport.harbor_academy.complete")
+                    : Component.translatable("gui.piranport.harbor_academy.progress_to", Math.round(progress / 10f)));
+        });
+    }
+
+    private List<Component> boostTip(PlayerRiggingSummary.SelfSummary self, int xp, boolean creative, int cost, int gain) {
+        var snap = NpcNetworking.clientSnapshot();
+        var unavailable = blockedActionTip(snap);
+        if (unavailable != null) return unavailable;
+        if (!creative && xp < cost) return List.of(Component.translatable("message.piranport.academy.insufficient_xp", cost - xp));
+        List<Component> tip = new ArrayList<>();
+        if (!creative) tip.add(UiAmounts.cost(Component.translatable("gui.piranport.ui.xp", cost)));
+        addProgress(tip, self, 0, gain);
+        return tip;
     }
 
     private void renderDetailPane(
@@ -800,7 +819,10 @@ public final class HarborAcademyScreen extends AbstractHarborScreen<AbstractHarb
 
         g.fill(rx, ry + 33, rx + RIGHT_W, ry + 34, SUB_DIVIDER);
 
-        String trigger = Component.translatable(def.triggerKey()).getString();
+        boolean ambush = id.getPath().equals("torpedo_ambush");
+        boolean sub = self.shipType().orElse(null) == ShipType.SUBMARINE;
+        String trigger = Component.translatable(ambush && hasValidCore
+                ? "tactic.piranport.torpedo_ambush." + (sub ? "sub" : "surface") : def.triggerKey()).getString();
         float trScale = NavalGuiTheme.FONT_MICRO;
         List<String> trLines = wrapText(trigger, Mth.floor((RIGHT_W - 9) / trScale), 2);
         int trY = ry + 39;
@@ -814,8 +836,9 @@ public final class HarborAcademyScreen extends AbstractHarborScreen<AbstractHarb
         int botY = topPos + BOTTOM_Y;
         int ctaY = botY - CTA_H;
         int actionTopY = !hasValidCore ? (ctaY - 4)
-                : (training ? (botY - 38) : (learned ? (activeOpt.isPresent() ? botY - 48 : botY - 31) : (botY - 52)));
-        String desc = Component.translatable(def.descKey()).getString();
+                : (training ? (botY - 38) : (learned ? (activeOpt.isPresent() ? botY - 48 : botY - 31) : (ctaY - 4)));
+        String desc = Component.translatable(ambush && !hasValidCore ? def.summaryKey() : def.descKey()).getString();
+        if (ambush && sub) desc += " · " + Component.translatable("tactic.piranport.torpedo_ambush.reveal").getString();
         float descScale = NavalGuiTheme.FONT_MICRO;
         int descTop = trY + trH + 6;
         int maxDescLines = Math.max(1, (actionTopY - descTop) / 9);
@@ -826,7 +849,8 @@ public final class HarborAcademyScreen extends AbstractHarborScreen<AbstractHarb
 
         if (!hasValidCore) {
             ui.button(rx, ctaY, RIGHT_W, CTA_H,
-                    Component.translatable("gui.piranport.harbor_academy.no_core_short"), false, false, false, null);
+                    Component.translatable("gui.piranport.harbor_academy.btn_enroll"), false, false, false, null);
+            ui.tooltip(rx, ctaY, RIGHT_W, CTA_H, () -> List.of(Component.translatable("gui.piranport.ui.no_core")));
             return;
         }
 
@@ -843,14 +867,16 @@ public final class HarborAcademyScreen extends AbstractHarborScreen<AbstractHarb
             int hw = (RIGHT_W - 3) / 2;
             boolean canBoost = actionsAllowed && (creative || xpNow >= CoreTacticMath.XP_BOOST_COST);
             drawCompactBtn(g, rx, ctaY, hw, CTA_H,
-                    Component.translatable("gui.piranport.harbor_academy.btn_boost_compact", CoreTacticMath.XP_BOOST_COST).getString(),
+                    Component.translatable("gui.piranport.harbor_academy.btn_boost_compact").getString(),
                     canBoost, false, () -> sendAction(ActionType.ACADEMY_XP_BOOST, tr.tacticId(), 1));
 
             int gradXp = CoreTacticMath.computeInstantGraduateXp(tr.progress());
             boolean canGrad = actionsAllowed && (creative || xpNow >= gradXp);
             drawCompactBtn(g, rx + hw + 3, ctaY, RIGHT_W - hw - 3, CTA_H,
-                    Component.translatable("gui.piranport.harbor_academy.btn_graduate_compact", gradXp).getString(),
+                    Component.translatable("gui.piranport.harbor_academy.btn_graduate_compact").getString(),
                     canGrad, true, () -> sendAction(ActionType.ACADEMY_XP_BOOST, tr.tacticId(), 2));
+            ui.tooltip(rx, ctaY, hw, CTA_H, () -> boostTip(self, xpNow, creative, CoreTacticMath.XP_BOOST_COST, CoreTacticMath.XP_BOOST_GAIN));
+            ui.tooltip(rx + hw + 3, ctaY, RIGHT_W - hw - 3, CTA_H, () -> boostTip(self, xpNow, creative, gradXp, CoreTacticMath.TRAINING_MAX));
             return;
         }
 
@@ -858,89 +884,56 @@ public final class HarborAcademyScreen extends AbstractHarborScreen<AbstractHarb
             if (activeOpt.isPresent()) {
                 renderActiveCourseJumpStrip(g, rx, botY - 46, activeOpt.get(), allTactics);
             }
-            drawScaledCentered(g, Component.translatable(equipped
-                            ? "gui.piranport.harbor_academy.hint_quick_unequip"
-                            : "gui.piranport.harbor_academy.hint_quick_equip").getString(),
-                    rx + RIGHT_W / 2.0F, botY - 27.5F, NavalGuiTheme.FONT_MICRO, COLOR_DIM, false);
             int slotLimit = CoreTacticMath.slotLimitForProficiency(self.proficiency());
             boolean slotsFull = !equipped && self.equippedTactics().size() >= slotLimit;
             boolean enabled = actionsAllowed && (equipped || !slotsFull);
-            Component lbl = !actionsAllowed
-                    ? Component.literal(liveCooldownSec + "s")
-                    : Component.translatable(equipped
-                            ? "gui.piranport.harbor_academy.btn_unequip"
-                            : (slotsFull ? "gui.piranport.harbor_academy.btn_slots_full" : "gui.piranport.harbor_academy.btn_equip"));
+            Component lbl = Component.translatable(equipped ? "gui.piranport.harbor_academy.btn_unequip" : "gui.piranport.harbor_academy.btn_equip");
             ui.button(rx, ctaY, RIGHT_W, CTA_H, lbl, enabled, enabled && !equipped,
                     () -> sendAction(ActionType.ACADEMY_TOGGLE_EQUIP, id));
-            if (slotsFull) {
-                ui.tooltip(rx, ctaY, RIGHT_W, CTA_H, () -> List.of(
-                        Component.translatable("message.piranport.academy.slots_full", slotLimit).withStyle(ChatFormatting.YELLOW)));
-            }
+            ui.tooltip(rx, ctaY, RIGHT_W, CTA_H, () -> {
+                var snap = NpcNetworking.clientSnapshot();
+                var unavailable = blockedActionTip(snap);
+                if (unavailable != null) return unavailable;
+                if (slotsFull) return List.of(Component.translatable("gui.piranport.harbor_academy.btn_slots_full"));
+                return List.of(Component.translatable(equipped ? "gui.piranport.harbor_academy.unequip" : "gui.piranport.harbor_academy.equip", Component.translatable(def.titleKey())));
+            });
             return;
         }
 
         // 未开课：紧凑图标费用条 + 开课 / 暖琥珀原地覆盖确认(3s)
-        int cy = botY - 51;
-        g.fill(rx, cy, rx + RIGHT_W, cy + 1, SUB_DIVIDER);
-        drawScaledString(g, Component.translatable("gui.piranport.harbor_academy.enroll_cost_short").getString(),
-                rx, cy + 3.6F, NavalGuiTheme.FONT_MICRO, COLOR_DIM, false);
-        List<CoreTacticDefinition.ItemCost> costs = def.enrollCosts();
-        if (!costs.isEmpty()) {
-            int iy = cy + 12;
-            int shown = Math.min(3, costs.size());
-            int colW = RIGHT_W / shown;
-            float valScale = NavalGuiTheme.FONT_MICRO;
-            for (int i = 0; i < shown; i++) {
-                var cost = costs.get(i);
-                Item item = BuiltInRegistries.ITEM.getOptional(cost.itemId()).orElse(Items.AIR);
-                int have = item == Items.AIR ? 0 : countPlayerItem(item);
-                int ix = rx + i * colW;
-                if (item != Items.AIR) {
-                    renderScaledItem(g, new ItemStack(item), ix, iy, shown >= 3 ? 0.5625F : 0.625F, false);
-                }
-                int textOff = shown >= 3 ? 10 : 12;
-                boolean ok = creative || have >= cost.count();
-                drawScaledString(g, have + "/" + cost.count(), ix + textOff, iy + 1.8F, valScale,
-                        ok ? COLOR_GREEN : COLOR_RED, false);
-            }
-            ui.tooltip(rx, iy, RIGHT_W, 11, () -> {
-                List<Component> tip = new ArrayList<>(costs.size() + 1);
-                tip.add(Component.translatable("gui.piranport.harbor_academy.enroll_cost_header").withStyle(ChatFormatting.YELLOW));
-                for (var cost : costs) {
-                    Item item = BuiltInRegistries.ITEM.getOptional(cost.itemId()).orElse(Items.AIR);
-                    int have = item == Items.AIR ? 0 : countPlayerItem(item);
-                    Component name = item == Items.AIR ? Component.literal(cost.itemId().getPath()) : item.getDescription();
-                    boolean ok = creative || have >= cost.count();
-                    tip.add(name.copy().append(Component.literal(" " + have + "/" + cost.count()))
-                            .withStyle(ok ? ChatFormatting.GREEN : ChatFormatting.RED));
-                }
-                return tip;
-            });
-        }
-
         boolean affordable = canAffordEnroll(def, creative);
         boolean canEnroll = actionsAllowed && affordable;
         boolean hasOtherTraining = activeOpt.isPresent();
         boolean confirming = canEnroll && hasOtherTraining && overwriteConfirm.isArmed(id, nowMs);
-        if (hasOtherTraining) {
-            String curName = compactTacticName(Component.translatable(
-                    "tactic.piranport." + activeOpt.get().tacticId().getPath()).getString());
-            String warn = Component.translatable("gui.piranport.harbor_academy.overwrite_short", curName).getString();
-            drawScaledCentered(g, shorten(warn, Mth.floor(RIGHT_W / NavalGuiTheme.FONT_MICRO)),
-                    rx + RIGHT_W / 2.0F, botY - 26.8F, NavalGuiTheme.FONT_MICRO, COLOR_AMBER, false);
-        }
-
+        ui.tooltip(rx, ctaY, RIGHT_W, CTA_H, () -> {
+            var snap = NpcNetworking.clientSnapshot();
+            var unavailable = blockedActionTip(snap);
+            if (unavailable != null) return unavailable;
+            List<Component> lines = new ArrayList<>();
+            if (affordable) activeOpt.ifPresent(t -> lines.add(Component.translatable("gui.piranport.harbor_academy.overwrite_short",
+                    Component.translatable("tactic.piranport." + t.tacticId().getPath())).withStyle(ChatFormatting.YELLOW)));
+            if (!creative) {
+                List<Component> materials = new ArrayList<>();
+                for (var cost : def.enrollCosts()) {
+                    Item item = BuiltInRegistries.ITEM.get(cost.itemId());
+                    int n = affordable ? cost.count() : cost.count() - countPlayerItem(item);
+                    if (n > 0) materials.add(UiAmounts.amount(n, item));
+                }
+                if (!affordable) return List.of(UiAmounts.missing(UiAmounts.join(materials)));
+                if (!materials.isEmpty()) lines.add(UiAmounts.cost(UiAmounts.join(materials)));
+            }
+            lines.add(Component.translatable("gui.piranport.harbor_academy.enroll", Component.translatable(def.titleKey())));
+            if (confirming) lines.add(overwriteConfirm.reminder(nowMs));
+            return lines;
+        });
         if (confirming) {
-            String cTxt = Component.translatable("gui.piranport.harbor_academy.btn_overwrite_confirm",
-                    overwriteConfirm.secondsLeft(nowMs)).getString();
+            String cTxt = Component.translatable("gui.piranport.harbor_academy.btn_overwrite_confirm").getString();
             ui.confirmButton(rx, ctaY, RIGHT_W, CTA_H, cTxt, NavalGuiTheme.FONT_SMALL, () -> {
                 clearConfirm();
                 sendAction(ActionType.ACADEMY_START_TRAINING, id);
             });
         } else {
-            Component lbl = !actionsAllowed
-                    ? Component.literal(liveCooldownSec + "s")
-                    : Component.translatable("gui.piranport.harbor_academy.btn_enroll");
+            Component lbl = Component.translatable("gui.piranport.harbor_academy.btn_enroll");
             ui.button(rx, ctaY, RIGHT_W, CTA_H, lbl, canEnroll, canEnroll, () -> {
                 if (hasOtherTraining) {
                     overwriteConfirm.arm(id, nowMs);

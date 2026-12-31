@@ -1,7 +1,7 @@
 package com.lex0v0.piranport.client.gui.screen;
 
+import com.lex0v0.piranport.registry.ModItems;
 import static com.lex0v0.piranport.client.gui.screen.ManufacturingGuiStyle.outline;
-import static com.lex0v0.piranport.util.ManufacturingText.metal;
 import static com.lex0v0.piranport.util.ManufacturingText.time;
 
 import com.lex0v0.piranport.client.gui.theme.NavalGuiTheme;
@@ -14,7 +14,6 @@ import com.lex0v0.piranport.content.menu.ManufacturingMenu;
 import com.lex0v0.piranport.network.payload.ManufacturingActionPayload;
 import com.lex0v0.piranport.content.recipe.ManufacturingRecipe;
 import com.lex0v0.piranport.domain.NavalTier;
-import com.lex0v0.piranport.domain.guide.GuideChapterId;
 import com.lex0v0.piranport.util.ManufacturingText;
 import java.util.ArrayList;
 import java.util.List;
@@ -40,7 +39,8 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
         extends ScaledContainerScreen<M> {
     protected static final int WHITE = NavalGuiTheme.TEXT_MAIN, MUTED = NavalGuiTheme.TEXT_MUTED, ORANGE = NavalGuiTheme.AMBER, GREEN = NavalGuiTheme.GREEN;
     // 两台设施的差异项：右移量、标签页、预览区高度、需求数值可用宽度（0为固定94）和预览悬浮高度。
-    protected record Layout(int offset, List<String> tabs, int previewHeight, int countsSpan, int modelHoverHeight) {}
+    protected record Layout(int offset, List<String> tabs, int previewHeight, int countsSpan, int modelHoverHeight,
+                            GuideHelpButtonSupport.Target guideTarget) {}
     private final Layout layout;
     private final String prefix;
     protected final CargoBottomPanelHelper cargoPanel;
@@ -151,7 +151,7 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
         back = addWidget(new MachineButton(0, 0, 64, 18, tr("return"), b -> dismissConfirmation(), -1));
         helpButton = addRenderableWidget(GuideHelpButtonSupport.createWidget(
                 leftPos + imageWidth - GuideHelpButtonSupport.OFFSET_RIGHT, topPos + GuideHelpButtonSupport.OFFSET_Y,
-                () -> GuideChapterId.MILITARY_INDUSTRY));
+                layout::guideTarget));
         initCustomWidgets();
         refreshButtons();
         if (confirmation != null) { layoutConfirmation(); setFocused(back); }
@@ -221,7 +221,7 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
         }
         center(g, tr("fuel"), 36 + layout.offset() / 2, 224, MUTED);
         center(g, tr("cache"), 90 + layout.offset() / 2, 224, MUTED);
-        center(g, Component.literal(fuel + "/" + capacity + "mB"), 68 + layout.offset() / 2, 236, WHITE);
+        center(g, Component.literal(fuel + "/" + capacity + " mB"), 68 + layout.offset() / 2, 236, WHITE);
         int fuelHeight = capacity <= 0 ? 0 : Math.clamp((int) (fuel * 50L / capacity), 0, 50);
         ManufacturingGuiStyle.fuel(g, leftPos + 31 + layout.offset() / 2, topPos + 166, fuelHeight);
         if (isBuildPageActive()) {
@@ -288,9 +288,9 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
             if (missing) g.fill(leftPos + dx(216), y - 1, leftPos + dx(336), y + 8, 0xff50313b);
             int color = missing ? 0xffec7979 : WHITE;
             g.drawString(font, tr(keys[row]), leftPos + dx(217), y, color, false);
-            String need = Long.toString(row >= 2 ? required[row] / 9 : required[row]);
-            String have = row >= 2 ? metal(available[row]) : Long.toString(available[row]);
-            String unit = row == 0 ? "mB" : tr(row == 1 ? "unit_points" : "unit_ingots").getString();
+            String need = Long.toString(required[row]);
+            String have = Long.toString(available[row]);
+            String unit = row == 0 ? " mB" : "";
             int room = layout.countsSpan() == 0 ? 94 : Math.min(94, layout.countsSpan() - font.width(tr(keys[row])) - 5);
             String counts = shorten(need + "/" + have + unit, room);
             g.drawString(font, counts, leftPos + dx(336) - font.width(counts), y, color, false);
@@ -354,21 +354,22 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
         if (inside(x, y, 8, -24, 28 * tabs.size() - 2, 24)) {
             int index = (x - leftPos - 8) / 28;
             if (index < tabs.size()) { lines.add(tabs.get(index).getMessage()); if (!isTabUnlocked(index)) lines.add(tr("locked")); }
-        } else if (inside(x, y, 29 + layout.offset() / 2, 164, 14, 54)) lines.add(tr("fuel_controls"));
-        else if (!isBuildPageActive()) {
+        } else if (inside(x, y, 29 + layout.offset() / 2, 164, 14, 54)) {
+            TankTransferTooltip.fuel(lines, menu.getCarried(), machine().fuel(), machine().fuelCapacity(), true);
+        } else if (!isBuildPageActive()) {
             drawCustomTooltips(g, x, y, screenX, screenY);
             return;
         } else if (inside(x, y, dx(192), 24, 12, 12)) {
-            lines.add(tr(currentFilter().active() ? "filter_active" : "search"));
-            lines.add(tr("filter_left"));
+            lines.add(tr(currentFilter().active() ? "filter_active" : "filter_left"));
             if (currentFilter().active()) lines.add(tr("filter_right"));
+        } else if (inside(x, y, dx(212), 90, 128, 16) && job() != null) {
+            lines.addAll(jobMaterials(true));
         } else if (inside(x, y, dx(236), 122, 80, 18) && job() != null) {
             var task = job(); var entry = entry(task.recipe.target());
             if (entry != null) { lines.add(Component.translatable(translationKey(entry)).append(tr("building"))); lines.add(classification(entry)); }
             lines.add(tr("progress", time(task.elapsed()), time(task.totalTicks()), time(Math.max(0, task.totalTicks() - task.elapsed()))));
-            lines.add(tr("spent")); lines.add(tr("refund_metals", task.recipe.steel(), task.recipe.aluminum()));
-            lines.add(Component.literal(task.fuel.getAmount() + "mB"));
-            task.ammunition.forEach(stack -> lines.add(stack.getHoverName().copy().append("×" + stack.getCount())));
+            lines.add(tr("spent"));
+            lines.addAll(jobMaterials(false));
         } else if (inside(x, y, dx(212), 108, 128, 12)) {
             var entry = job() == null ? outputEntry() : entry(job().recipe.target());
             if (entry != null) { lines.add(Component.translatable(translationKey(entry)).append(tr(job() == null ? "pending" : "building"))); lines.add(classification(entry)); }
@@ -384,11 +385,31 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
 
     // 当前缓存下的弹药扣料规划，供需求区悬浮显示。
     protected final void ammunitionPlan(List<Component> lines, ManufacturingRecipe value) {
-        var plan = ManufacturingMaterials.plan(machine().materials(), value);
-        if (plan == null) return;
-        int points = plan.ammunition().stream().mapToInt(stack -> AmmunitionItem.points(stack) * stack.getCount()).sum();
-        lines.add(tr("ammo_budget", value.ammunition(), points));
-        plan.ammunition().forEach(stack -> lines.add(stack.getHoverName().copy().append("×" + stack.getCount())));
+        var cache = machine().materials();
+        long missing = value.ammunition() - ManufacturingMaterials.ammunition(cache);
+        if (missing > 0) {
+            lines.add(tr("ammo_missing", missing));
+            return;
+        }
+        var ammo = ManufacturingMaterials.ammunitionPlan(cache, value.ammunition());
+        for (var stack : ammo) lines.add(tr("input", stack.getCount(), stack.getHoverName()));
+    }
+
+    private List<Component> jobMaterials(boolean refund) {
+        var task = job();
+        List<Component> lines = new ArrayList<>();
+        if (task.recipe.steel() > 0 || task.recipe.aluminum() > 0) {
+            List<Component> metals = new ArrayList<>();
+            if (task.recipe.steel() > 0) metals.add(UiAmounts.amount(task.recipe.steel(), ModItems.STEEL_INGOT.get()));
+            if (task.recipe.aluminum() > 0) metals.add(UiAmounts.amount(task.recipe.aluminum(), ModItems.ALUMINUM_INGOT.get()));
+            lines.add(refund ? tr("refund_metals", UiAmounts.join(metals)) : UiAmounts.join(metals));
+        }
+        for (var stack : task.ammunition) lines.add(tr(refund ? "refund_ammo" : "input", stack.getCount(), stack.getHoverName()));
+        int loss = refund ? machine().destroyedFuelOnCancel() : 0;
+        int fuel = task.fuel.getAmount() - loss;
+        if (fuel > 0) lines.add(refund ? tr("refund_fuel", fuel) : Component.translatable("gui.piranport.ui.fuel", fuel));
+        if (loss > 0) lines.add(tr("fuel_loss", loss).copy().withStyle(ChatFormatting.RED));
+        return lines;
     }
 
     private List<FormattedCharSequence> confirmationLines(int width) {
@@ -396,13 +417,7 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
         if (task == null) return List.of();
         var entry = entry(task.recipe.target());
         lines.add(entry == null ? Component.literal(task.recipe.target().toString()) : Component.translatable(translationKey(entry)));
-        lines.add(tr("refund_metals", task.recipe.steel(), task.recipe.aluminum()));
-        MutableComponent ammo = Component.empty();
-        for (var stack : task.ammunition) { if (!ammo.getString().isEmpty()) ammo.append(", "); ammo.append(stack.getHoverName()).append("×" + stack.getCount()); }
-        lines.add(tr("refund_ammo", ammo));
-        int loss = machine().destroyedFuelOnCancel();
-        lines.add(tr("refund_fuel", task.fuel.getAmount() - loss));
-        if (loss > 0) lines.add(tr("fuel_loss", loss).copy().withStyle(ChatFormatting.RED));
+        lines.addAll(jobMaterials(true));
         return lines.stream().flatMap(line -> font.split(line, width).stream()).toList();
     }
 

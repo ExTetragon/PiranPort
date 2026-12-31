@@ -386,7 +386,7 @@ public final class PortRefineryBlockEntity extends BlockEntity implements Harbor
             if (s.isEmpty()) continue;
             hasInput = true;
             // 1. 优先 0 耗油拆包 salvage_crate
-            if (s.getItem() instanceof SalvageCrateItem && countEmptyOutputSlots() >= 4) {
+            if (s.getItem() instanceof SalvageCrateItem && countEmptyOutputSlots() >= PortRefineryMath.UNPACK_OUTPUT_SLOTS) {
                 SalvageCrateKind kind = SalvageCrateItem.kindOf(s);
                 return new ActiveWork("crate:" + kind.id(), i, kind, null,
                         PortRefineryMath.UNPACK_TICKS, PortRefineryMath.UNPACK_FUEL_MB);

@@ -16,14 +16,14 @@ import net.minecraft.util.Mth;
 import org.jetbrains.annotations.Nullable;
 
 // 即时模式 GUI 绘制与命中区同步录制器：单次声明坐标同时完成绘制、悬浮高亮、点击/滚轮分发与延迟提示渲染，
-// 并内置全站复用的 InPlaceConfirm（暖琥珀 3s 原地二次确认）与 ThinScrollbarDrag（4px 细轨抓取拖拽）。
+// 并内置全站复用的 InPlaceConfirm（暖琥珀 原地二次确认）与 ThinScrollbarDrag（4px 细轨抓取拖拽）。
 public final class UiFrame {
     @FunctionalInterface
     public interface TooltipDrawer {
         void draw(GuiGraphics g, Font font, int screenX, int screenY);
     }
 
-    // 原地 3s 倒计时二次确认状态器：超时或切换目标自动复位。
+    // 原地 倒计时二次确认状态器：超时或切换目标自动复位。
     public static final class InPlaceConfirm {
         private @Nullable Object armedKey;
         private long expireMs;
@@ -40,8 +40,12 @@ public final class UiFrame {
         }
 
         public void arm(Object key, long nowMs) {
+            arm(key, nowMs, NavalGuiTheme.CONFIRM_WINDOW_MS);
+        }
+
+        public void arm(Object key, long nowMs, long windowMs) {
             this.armedKey = key;
-            this.expireMs = nowMs + NavalGuiTheme.CONFIRM_WINDOW_MS;
+            this.expireMs = nowMs + windowMs;
         }
 
         public boolean isArmed(@Nullable Object key, long nowMs) {
@@ -50,7 +54,11 @@ public final class UiFrame {
         }
 
         public int secondsLeft(long nowMs) {
-            return Mth.clamp((int) Math.ceil((expireMs - nowMs) / 1000.0), 1, 3);
+            return Math.max(0, (int) Math.ceil((expireMs - nowMs) / 1000.0));
+        }
+
+        public Component reminder(long nowMs) {
+            return Component.translatable("gui.piranport.ui.again", secondsLeft(nowMs)).withStyle(net.minecraft.ChatFormatting.YELLOW);
         }
     }
 

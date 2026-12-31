@@ -8,9 +8,10 @@ import net.minecraft.resources.ResourceLocation;
 public final class GuideChapterSpecs {
     private GuideChapterSpecs() {}
 
-    public record Section(String id, String titleKey, List<GuideBlock> blocks) {
+    public record Section(String id, String titleKey, String navTitleKey, List<GuideBlock> blocks) {
         public Section {
-            Objects.requireNonNull(id, "id");
+            if (id.isBlank()) throw new IllegalArgumentException("Blank guide section ID");
+            Objects.requireNonNull(navTitleKey, "navTitleKey");
             Objects.requireNonNull(titleKey, "titleKey");
             blocks = List.copyOf(blocks);
         }
