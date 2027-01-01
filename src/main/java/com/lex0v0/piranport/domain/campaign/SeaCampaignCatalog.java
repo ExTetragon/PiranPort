@@ -28,6 +28,7 @@ public final class SeaCampaignCatalog {
 
     public static Optional<SeaCampaignDefinition> byId(ResourceLocation id) { return CATALOG.find(id); }
     public static List<SeaCampaignDefinition> all() { return CATALOG.all(); }
+    public static List<SeaCampaignDefinition> builtins() { return CATALOG.builtins(); }
 
     public static List<SeaCampaignDefinition> forScope(CampaignDimensionScope scope) {
         return CATALOG.all().stream().filter(definition -> definition.dimensionScope() == scope).toList();

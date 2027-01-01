@@ -147,8 +147,12 @@ public abstract class ManufacturingMenu<M extends ManufacturingBlockEntity<?, B>
         return false;
     }
 
-    public void handleAction(int action, CompoundTag data) {
-        if (!stillValid(viewer) || viewer.level().isClientSide) return;
+    public final void handleAction(int action, CompoundTag data) {
+        if (viewer.level().isClientSide || !stillValid(viewer)) return;
+        handleValidAction(action, data);
+    }
+
+    protected void handleValidAction(int action, CompoundTag data) {
         if (handleCargoBridgeAction(action, data)) return;
         if (action == 0) { browse = loadBrowse(data); normalizeBrowse(); }
         else if (viewer.isSpectator()) return;

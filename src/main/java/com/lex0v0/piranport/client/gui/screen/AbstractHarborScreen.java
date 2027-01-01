@@ -287,6 +287,12 @@ public abstract class AbstractHarborScreen<M extends AbstractHarborFacilityMenu>
         ui.tooltip(tx, ty, w, h, tooltipSupplier);
     }
 
+    // 统一 18×18 边框迷你 NPC 头像（128×128 高清三视图正脸头像直绘，配合 blur/clamp mcmeta 适配多档 GUI Scale）。
+    protected final boolean drawMiniNpcAvatar(
+            GuiGraphics g, int avX, int avY, int mouseX, int mouseY, ResourceLocation avatarTexture) {
+        return drawMiniNpcAvatar(g, avX, avY, mouseX, mouseY, avatarTexture, 128, 128, 0, 0, 128, 128, false);
+    }
+
     // 统一 18×18 边框迷你 NPC 头像（深海底 0xFF0E2638、悬停亮青边、Z=250.0F 防 3D 立绘穿模）。
     protected final boolean drawMiniNpcAvatar(
             GuiGraphics g, int avX, int avY, int mouseX, int mouseY,

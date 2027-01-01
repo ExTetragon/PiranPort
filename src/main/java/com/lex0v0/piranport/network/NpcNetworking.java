@@ -27,9 +27,9 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import org.jetbrains.annotations.Nullable;
 
-// 港区 NPC、中枢切换、基建改名/注销、公共食堂与初始舰礼包网络通道（协议 "8"，由 PiranPort 在 Mod 总线显式注册）。
+// 港区 NPC、中枢切换、基建改名/注销、公共食堂与初始舰礼包网络通道（由 PiranPort 在 Mod 总线显式注册）。
 public final class NpcNetworking {
-    public static final String PROTOCOL_VERSION = "9";
+    public static final String PROTOCOL_VERSION = "10";
 
     private static volatile PlayerNpcLedgerData.Snapshot clientSnapshot = PlayerNpcLedgerData.Snapshot.EMPTY;
     private static volatile long clientSnapshotReceivedMillis = 0L;

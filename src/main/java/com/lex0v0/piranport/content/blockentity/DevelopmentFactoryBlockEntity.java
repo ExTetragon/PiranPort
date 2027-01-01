@@ -3,6 +3,7 @@ package com.lex0v0.piranport.content.blockentity;
 import com.lex0v0.piranport.rigging.PlayerRiggingRules;
 import com.lex0v0.piranport.content.blockentity.manufacturing.FactoryBrowseState;
 import com.lex0v0.piranport.content.blockentity.manufacturing.ManufacturingBlockEntity;
+import com.lex0v0.piranport.content.blockentity.manufacturing.ManufacturingMaterials;
 import com.lex0v0.piranport.domain.equipment.EquipmentSurvivalMath;
 import com.lex0v0.piranport.content.item.blueprint.BlueprintType;
 import com.lex0v0.piranport.content.item.equipment.EquipmentRules;
@@ -123,15 +124,12 @@ public final class DevelopmentFactoryBlockEntity extends ManufacturingBlockEntit
             total = total.add(repairCostForDelta(cur, repairCostDelta));
         }
 
-        if (!player.isCreative() && !canSpendFuelAndMetals(total.fuelMb(), total.steelNuggets(), total.aluminumNuggets())) {
-            return false;
-        }
+        var payment = player.isCreative() ? null : planRepair(total.fuelMb(), total.steelNuggets(), total.aluminumNuggets());
+        if (!player.isCreative() && payment == null) return false;
         if (!eqList.isEmpty() && !PlayerRiggingRules.repairEquippedCoreSlots(player, expectedCoreGen, eqList, false)) {
             return false;
         }
-        if (!player.isCreative() && !spendFuelAndMetals(total.fuelMb(), total.steelNuggets(), total.aluminumNuggets(), player)) {
-            return false;
-        }
+        if (payment != null) spendRepairMaterials(payment, (int) total.fuelMb(), player);
         for (int slot : manList) {
             ItemStack stack = manualContainer.getItem(slot);
             stack.set(DataComponents.DAMAGE, 0);
@@ -215,7 +213,11 @@ public final class DevelopmentFactoryBlockEntity extends ManufacturingBlockEntit
         return true;
     }
 
-    public record DismantleSummary(int count, EquipmentSurvivalMath.SalvageMetalYield metals, int returnedFuelMb, int xp) {}
+    public record DismantleSummary(int count, EquipmentSurvivalMath.SalvageMetalYield metals, int returnedFuelMb, int xp) {
+        public boolean canReturnMetals() {
+            return metals.steelNuggets() + metals.aluminumNuggets() <= (long) count * ManufacturingMaterials.MAX_METAL_NUGGETS;
+        }
+    }
 
     public DismantleSummary summarizeDismantle(List<ItemStack> targets) {
         EquipmentSurvivalMath.SalvageMetalYield metals = EquipmentSurvivalMath.SalvageMetalYield.ZERO;
@@ -245,6 +247,10 @@ public final class DevelopmentFactoryBlockEntity extends ManufacturingBlockEntit
         List<ItemStack> targets = manualSlots.stream().map(manualContainer::getItem).toList();
         if (!targets.stream().allMatch(DevelopmentFactoryMenu::isDismantlableEquipment)) return false;
         var summary = summarizeDismantle(targets);
+        if (!summary.canReturnMetals()) {
+            player.displayClientMessage(Component.translatable("gui.piranport.development_factory.dismantle.too_large"), true);
+            return false;
+        }
         var totalMetals = summary.metals();
         int totalReturnedFuelMb = summary.returnedFuelMb();
         int totalXp = summary.xp();
@@ -279,10 +285,9 @@ public final class DevelopmentFactoryBlockEntity extends ManufacturingBlockEntit
         return true;
     }
 
-    private void returnItemChunked(Item item, int totalCount, ServerPlayer actor) {
-        int remaining = totalCount;
+    private void returnItemChunked(Item item, long remaining, ServerPlayer actor) {
         while (remaining > 0) {
-            int batch = Math.min(64, remaining);
+            int batch = (int) Math.min(64, remaining);
             returnItem(new ItemStack(item, batch), actor);
             remaining -= batch;
         }

@@ -303,10 +303,11 @@ public abstract class ManufacturingScreen<M extends ManufacturingMenu<?, ?, E>, 
     }
 
     private void drawProgress(GuiGraphics g) {
-        float progress = job() == null ? 0 : (float) job().elapsed() / Math.max(1, job().totalTicks());
+        var current = job();
+        float progress = current == null ? 0 : (float) current.elapsed() / current.totalTicks();
         ManufacturingGuiStyle.manufacturingArrow(g, leftPos + dx(236), topPos + 123, 78, progress);
-        E task = job() != null ? entry(job().recipe.target()) : outputEntry();
-        if (task != null) center(g, name(task, job() != null ? "building" : "pending", 128), dx(276), 110, WHITE);
+        E task = current != null ? entry(current.recipe.target()) : outputEntry();
+        if (task != null) center(g, name(task, current != null ? "building" : "pending", 128), dx(276), 110, WHITE);
     }
 
     @Override public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {

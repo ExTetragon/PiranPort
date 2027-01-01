@@ -848,7 +848,7 @@ public final class AdmiraltyScreen extends AbstractHarborScreen<AbstractHarborFa
         }
 
         drawKpiColumn(g, tx + 2, ty + 22, 66, 29, false, "gui.piranport.admiralty.kpi_radius",
-                "±" + hub.activeRadius() + "/" + maxR + "m", COLOR_CYAN);
+                Component.translatable("gui.piranport.admiralty.radius_pair", hub.activeRadius(), maxR).getString(), COLOR_CYAN);
         drawKpiColumn(g, tx + 69, ty + 22, 66, 29, true, "gui.piranport.admiralty.kpi_container_cap",
                 hub.boundContainerCount() + "/" + HarborInfrastructureMath.maxBoundContainersForLevel(lv), NavalGuiTheme.TEXT_MAIN);
         drawKpiColumn(g, tx + 136, ty + 22, 66, 29, true, "gui.piranport.admiralty.kpi_expedition_cap",
@@ -875,7 +875,8 @@ public final class AdmiraltyScreen extends AbstractHarborScreen<AbstractHarborFa
         int gy = py + 93;
         String rLbl = Component.translatable("gui.piranport.admiralty.radius_title").getString();
         g.drawString(font, rLbl, px + 6, gy + 1, NavalGuiTheme.TEXT_MUTED, false);
-        g.drawString(font, "±" + hub.activeRadius() + "m", px + 10 + font.width(rLbl), gy + 1, COLOR_CYAN, false);
+        g.drawString(font, Component.translatable("gui.piranport.admiralty.radius_value", hub.activeRadius()),
+                px + 10 + font.width(rLbl), gy + 1, COLOR_CYAN, false);
         String capHint = Component.translatable("gui.piranport.admiralty.radius_cap_hint", maxR, capR).getString();
         g.drawString(font, shorten(capHint, 150), px + PANEL_W - 6 - Math.min(150, font.width(capHint)), gy + 1, COLOR_DIM, false);
 

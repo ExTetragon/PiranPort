@@ -37,9 +37,9 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import org.jetbrains.annotations.Nullable;
 
-// 远征调度台、原油精炼釜与无线物流按需叠加层独立网络通道（协议 "4"，零 client 包直连以满足 ArchUnit R2）。
+// 远征调度台、原油精炼釜与无线物流按需叠加层独立网络通道（零 client 包直连以满足 ArchUnit R2）。
 public final class ExpeditionNetworking {
-    public static final String PROTOCOL_VERSION = "4";
+    public static final String PROTOCOL_VERSION = "5";
 
     private static volatile @Nullable ExpeditionDeskSyncPayload clientDeskSync;
     private static volatile @Nullable OilRefinerySyncPayload clientOilSync;

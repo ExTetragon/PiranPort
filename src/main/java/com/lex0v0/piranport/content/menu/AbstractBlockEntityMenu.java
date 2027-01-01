@@ -4,7 +4,6 @@ import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -37,17 +36,22 @@ public abstract class AbstractBlockEntityMenu<BE extends BlockEntity> extends Ab
     }
 
     public static <T extends BlockEntity> @Nullable T readBlockEntity(Inventory inv, BlockPos pos, Class<T> type) {
-        BlockEntity be = inv.player.level().getBlockEntity(pos);
+        var chunk = inv.player.level().getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
+        BlockEntity be = chunk == null ? null : chunk.getBlockEntity(pos);
         return type.isInstance(be) ? type.cast(be) : null;
     }
 
     // 零区块强载 BE 存活与同实例校验（同维、≤8 格、非移除、区块已加载且槽位内仍为同一实例）。
     public static boolean isBlockEntityStillValid(@Nullable BlockEntity be, @Nullable Player player, boolean rejectSpectator) {
-        if (player == null || (rejectSpectator && player.isSpectator()) || be == null || be.isRemoved()) return false;
+        return isCurrentBlockEntity(be, player) && (!rejectSpectator || !player.isSpectator())
+                && player.distanceToSqr(be.getBlockPos().getCenter()) <= 64.0D;
+    }
+
+    private static boolean isCurrentBlockEntity(@Nullable BlockEntity be, @Nullable Player player) {
+        if (player == null || !player.isAlive() || be == null || be.isRemoved()) return false;
         var beLevel = be.getLevel();
         if (beLevel == null || player.level() != beLevel) return false;
         BlockPos p = be.getBlockPos();
-        if (player.distanceToSqr(p.getCenter()) > 64.0D) return false;
         var chunk = beLevel.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4);
         return chunk != null && chunk.getBlockEntity(p) == be;
     }
@@ -89,12 +93,9 @@ public abstract class AbstractBlockEntityMenu<BE extends BlockEntity> extends Ab
     @Override
     public boolean stillValid(Player p) {
         if (strictStillValid()) {
-            return isBlockEntityStillValid(blockEntity, p, true) && stillValid(access, p, expectedBlock());
-        }
-        if (blockEntity != null && blockEntity.getLevel() instanceof ServerLevel sl) {
-            if (blockEntity.isRemoved()) return false;
-            var chunk = sl.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
-            if (chunk == null || chunk.getBlockEntity(pos) != blockEntity) return false;
+            if (!isBlockEntityStillValid(blockEntity, p, true)) return false;
+        } else if (p instanceof ServerPlayer && !isCurrentBlockEntity(blockEntity, p)) {
+            return false;
         }
         return stillValid(access, p, expectedBlock());
     }

@@ -91,8 +91,8 @@ public final class HarborAcademyScreen extends AbstractHarborScreen<AbstractHarb
 
     private static final ResourceLocation TACTIC_ICONS =
             ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "textures/gui/academy_tactic_icons.png");
-    private static final ResourceLocation VICTORY_SKIN =
-            ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "textures/entity/npc/port_victory.png");
+    private static final ResourceLocation VICTORY_AVATAR =
+            ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "textures/gui/npc_avatar/victory.png");
 
     private static final String[] XP_ORB_GLYPH = {
             "..###..",
@@ -444,7 +444,7 @@ public final class HarborAcademyScreen extends AbstractHarborScreen<AbstractHarb
     private void renderVictoryAvatar(
             GuiGraphics g, int avX, int avY, int mouseX, int mouseY,
             PlayerNpcLedgerData.Snapshot snap, boolean hasValidCore, int liveCooldownSec) {
-        drawMiniNpcAvatar(g, avX, avY, mouseX, mouseY, VICTORY_SKIN, 64, 64, 8, 8, 8, 8, true);
+        drawMiniNpcAvatar(g, avX, avY, mouseX, mouseY, VICTORY_AVATAR);
         ui.tooltip(avX - 1, avY - 1, 18, 18, () -> buildNpcGreetingTooltip(
                 "entity.piranport.port_victory",
                 NpcCatalog.VICTORY_PROFILE_ID,

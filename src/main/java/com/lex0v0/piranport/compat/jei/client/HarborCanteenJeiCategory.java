@@ -80,7 +80,7 @@ final class HarborCanteenJeiCategory extends AbstractNavalJeiCategory<HarborCant
     public void draw(HarborCanteenJeiRecipe recipe, IRecipeSlotsView slots, GuiGraphics g, double mouseX, double mouseY) {
         background(g);
         ManufacturingGuiStyle.previewGrid(g, 6, 6, 40, 38);
-        ShipgirlSkinResolver.drawShipListIcon(g, recipe.cuisine().chefShipId(), 10, 9, 32, 1F);
+        ShipgirlSkinResolver.drawNpcAvatarOrListIcon(g, recipe.cuisine().chefShipId(), 10, 9, 32, 1F);
         number(g, Component.translatable(recipe.cuisine().titleKey()).getString(), 26, 49, 42, NavalGuiTheme.TEXT_MAIN);
         String dish = NavalGuiTheme.shorten(font(), recipe.outputStack().getHoverName().getString(), 84);
         g.drawString(font(), dish, 53, 8, NavalGuiTheme.TEXT_MAIN, false);

@@ -16,6 +16,8 @@ import net.minecraft.world.item.ItemStack;
 public final class ManufacturingMaterials {
     public static final int SLOTS = 12;
     private static final int[] UNITS = {1, 9, 81};
+    // 12 格原料槽全部放满金属块时，一次开发能投入的金属粒上限。
+    public static final int MAX_METAL_NUGGETS = SLOTS * 64 * UNITS[UNITS.length - 1];
 
     private static final TagKey<Item> STEEL_NUGGETS = commonTag("nuggets/steel");
     private static final TagKey<Item> STEEL_INGOTS = commonTag("ingots/steel");
@@ -101,7 +103,7 @@ public final class ManufacturingMaterials {
     }
 
     // 精确到粒的钢/铝扣料规划（供开发工厂装备维修使用，不扣弹药，投入整锭自动找回金属粒）。
-    public static Plan planMetals(List<ItemStack> source, int steelNuggets, int aluminumNuggets) {
+    public static Plan planMetals(List<ItemStack> source, long steelNuggets, long aluminumNuggets) {
         if (steelNuggets < 0 || aluminumNuggets < 0) return null;
         List<ItemStack> remaining = source.stream().map(ItemStack::copy).collect(java.util.stream.Collectors.toCollection(ArrayList::new));
         List<ItemStack> change = new ArrayList<>();
@@ -112,18 +114,18 @@ public final class ManufacturingMaterials {
         return new Plan(List.copyOf(remaining), List.of(), List.copyOf(change));
     }
 
-    private static boolean spend(List<ItemStack> stacks, String material, int required, List<ItemStack> change) {
-        int remaining = required;
+    private static boolean spend(List<ItemStack> stacks, String material, long required, List<ItemStack> change) {
+        long remaining = required;
         for (int unit : UNITS) {
             for (ItemStack stack : stacks) {
                 if (remaining <= 0) break;
                 if (value(stack, material) != unit) continue;
-                int count = (int) Math.min(stack.getCount(), ((long) remaining + unit - 1) / unit);
+                int count = (int) Math.min(stack.getCount(), Math.ceilDiv(remaining, unit));
                 stack.shrink(count); remaining -= count * unit;
             }
         }
         if (remaining > 0) return false;
-        change.addAll(normalized(material, -remaining));
+        change.addAll(normalized(material, (int) -remaining));
         return true;
     }
 

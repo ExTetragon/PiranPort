@@ -91,12 +91,12 @@ public class Config {
                 .translation("piranport.configuration.logistics")
                 .push("logistics");
         FUEL_BARREL_CAPACITY = BUILDER
-                .comment("单个燃料桶的容量（mB）；降容保留已有超额流体，双桶容量为此值的两倍",
+                .comment("单个储油桶的容量（mB），降容保留已有超额流体，双联容量翻倍",
                         "Capacity of one fuel barrel in mB. Lowering the capacity preserves any existing excess fluid; a connected pair has twice this capacity.")
                 .translation("piranport.configuration.fuelBarrelCapacity")
                 .defineInRange("fuelBarrelCapacity", 16_000, 1, Integer.MAX_VALUE / 2);
         FUEL_BARREL_AXIAL_CONNECTION = BUILDER
-                .comment("是否允许新放置的燃料桶轴向连接；放置时记录，已有桶不受开关变化影响",
+                .comment("允许新放置的储油桶轴向连接，放置时记录，已有储油桶不受开关变化影响",
                         "Allow newly placed fuel barrels to connect along their axis. This setting is recorded on placement; changing it does not affect existing barrels.")
                 .translation("piranport.configuration.fuelBarrelAxialConnection")
                 .define("fuelBarrelAxialConnection", true);
@@ -123,7 +123,7 @@ public class Config {
         BUILDER.pop();
 
         // 舰装与变身分组。
-        BUILDER.comment("舰装界面、变身冷却、热换装与舰载机自动补油配置", "Rigging screen, transformation, hot-swap warmup, and aircraft refueling settings.")
+        BUILDER.comment("舰装界面、变身冷却、换装预热与舰载机燃油补给配置", "Rigging screen, transformation, hot-swap warmup, and aircraft refueling settings.")
                 .translation("piranport.configuration.rigging")
                 .push("rigging");
         ALLOW_CORE_RIGHT_CLICK_OPEN = BUILDER
@@ -236,18 +236,18 @@ public class Config {
                 .translation("piranport.configuration.allowDamageControlWhenUntransformed")
                 .define("allowDamageControlWhenUntransformed", false);
         ALLOW_QUICK_REPAIR_IMMEDIATE_FLOODING_CLEAR = BUILDER
-                .comment("是否允许进水后立即消耗快修消除进水状态；默认关闭（须至少进水 6 秒后吃快修才可清除）",
+                .comment("开启后进水时使用快修立即清除，默认关闭（须至少进水 6 秒后使用快修才可清除）",
                         "Allow quick repair tools to clear flooding immediately; disabled by default (requires at least 6 seconds of flooding before quick repair clears it).")
                 .translation("piranport.configuration.allowQuickRepairImmediateFloodingClear")
                 .define("allowQuickRepairImmediateFloodingClear", false);
         BUILDER.pop();
 
         // 火炮与海战战斗分组。
-        BUILDER.comment("火炮、鱼雷、深弹与副炮战斗配置", "Naval artillery, torpedo, depth charge, and secondary auto-defense combat settings.")
+        BUILDER.comment("火炮、鱼雷、深水炸弹与副炮战斗配置", "Naval artillery, torpedo, depth charge, and secondary auto-defense combat settings.")
                 .translation("piranport.configuration.combat")
                 .push("combat");
         SHELL_TERRAIN_DESTRUCTION = BUILDER
-                .comment("允许玩家和深海的高爆弹、航弹爆炸破块，穿甲弹沿弹道破块，鱼雷和深弹仅在水下撞块时破坏地形。反舰导弹单独设置，默认关闭。",
+                .comment("允许玩家和深海的高爆弹、航弹爆炸破坏地形，穿甲弹沿弹道穿透破坏方块，鱼雷和深水炸弹仅在水下碰撞方块时破坏地形，反舰导弹单独设置，默认关闭",
                         "Allow player and abyssal HE shells and bombs to blast terrain, AP shells to penetrate blocks, and torpedoes and depth charges to break blocks on underwater contact. Anti-ship missiles use a separate setting. Disabled by default.")
                 .translation("piranport.configuration.shellTerrainDestruction")
                 .define("shellTerrainDestruction", false);
@@ -262,7 +262,7 @@ public class Config {
                 .translation("piranport.configuration.floodingDurationSeconds")
                 .defineInRange("floodingDurationSeconds", 12, 2, 60);
         ANTI_SHIP_MISSILE_TERRAIN_DESTRUCTION = BUILDER
-                .comment("允许双方反舰导弹命中时破坏地形。直接撞块为全额威力，命中目标时减半，被拦截时不破块。默认关闭。",
+                .comment("允许双方反舰导弹命中时破坏地形，直接碰撞方块为全额威力，命中目标时减半，被拦截时不破坏方块，默认关闭",
                         "Allow anti-ship missiles on both sides to break terrain at full power on block impact and half power on target hits. Intercepted missiles never break blocks. Disabled by default.")
                 .translation("piranport.configuration.antiShipMissileTerrainDestruction")
                 .define("antiShipMissileTerrainDestruction", false);
@@ -277,12 +277,12 @@ public class Config {
                 .translation("piranport.configuration.mk10AutoGuardCooldownTicks")
                 .defineInRange("mk10AutoGuardCooldownTicks", 120, 20, 600);
         PLAYER_NAVAL_DAMAGE_MULTIPLIER = BUILDER
-                .comment("玩家舰装对海战实体（深海舰/决战 Boss/要塞炮台）的全局伤害倍率（默认 1.0）",
+                .comment("玩家舰装对海战实体（深海舰、深海院长与要塞炮台）的全局伤害倍率（默认 1.0）",
                         "Global damage multiplier applied when player rigging weapons hit naval targets (Abyssal ships, Bosses, Fortress Turrets). Default 1.0.")
                 .translation("piranport.configuration.playerNavalDamageMultiplier")
                 .defineInRange("playerNavalDamageMultiplier", 1.0, 0.1, 10.0);
         NON_NAVAL_TARGET_DAMAGE_MULTIPLIER = BUILDER
-                .comment("玩家舰装对原版与外部模组生物（不含靶船与 PvP 玩家）的独立伤害倍率（默认 1.0）",
+                .comment("玩家舰装对原版与外部模组生物（不含演习靶标与 PVP 玩家）的独立伤害倍率（默认 1.0）",
                         "Independent damage multiplier applied when player rigging weapons hit vanilla or other modded mobs (excludes target dummies and PvP players). Default 1.0.")
                 .translation("piranport.configuration.nonNavalTargetDamageMultiplier")
                 .defineInRange("nonNavalTargetDamageMultiplier", 1.0, 0.1, 10.0);
@@ -292,7 +292,7 @@ public class Config {
                 .translation("piranport.configuration.abyssalHealthMultiplier")
                 .defineInRange("abyssalHealthMultiplier", 1.0, 0.25, 10.0);
         ENABLE_ABYSSAL_EPF_PIERCE = BUILDER
-                .comment("是否开启高阶深海对原版 Protection 附魔的温和穿透（T1/T2 0%、T3 15%、T4/精英 25%、Boss 35%）；默认开启",
+                .comment("高阶深海对原版保护附魔生效温和穿透（T1/T2 0%、T3 15%、T4 与精英 25%、院长 35%），默认开启",
                         "Enable mild Protection enchantment penetration for high-tier Abyssal units (T1/T2 0%, T3 15%, T4/Elite 25%, Boss 35%). Enabled by default.")
                 .translation("piranport.configuration.enableAbyssalEpfPierce")
                 .define("enableAbyssalEpfPierce", true);
@@ -409,7 +409,7 @@ public class Config {
                 .translation("piranport.configuration.npc")
                 .push("npc");
         GIVE_STARTER_SHIP_PACK = BUILDER
-                .comment("首次进入存档时自动发放1个初始舰补给礼包",
+                .comment("首次进入存档时自动发放 1 初始舰补给礼包",
                         "Automatically grant one Starter Ship Pack on a player's first join")
                 .translation("piranport.configuration.giveStarterShipPack")
                 .define("giveStarterShipPack", true);
@@ -419,7 +419,7 @@ public class Config {
                 .translation("piranport.configuration.giveHarborManualOnJoin")
                 .define("giveHarborManualOnJoin", true);
         NPC_DAILY_CYCLE_DAYS = BUILDER
-                .comment("港务日常委托与日常限购的刷新周期（游戏日，1 游戏日 = 24000 tick）；默认 1 天",
+                .comment("港务日常委托与日常限购的刷新周期（游戏日，1 游戏日 = 24,000 刻），默认 1 天",
                         "Refresh cycle in Minecraft days for daily port commissions and daily trade limits. Default is 1 day.")
                 .translation("piranport.configuration.npcDailyCycleDays")
                 .defineInRange("npcDailyCycleDays", 1, 1, 30);

@@ -30,6 +30,8 @@ public final class RiggingMenuNetworking {
                     if (context.player() instanceof ServerPlayer serverPlayer
                             && serverPlayer.containerMenu instanceof RiggingMenu menu
                             && menu.containerId == payload.containerId()) {
+                        if (payload.action() == RiggingMenuActionPayload.ACTION_CORE_EQUIP_MENU_SLOT
+                                && (payload.slotId() < RiggingMenu.PLAYER_MAIN_START || payload.slotId() >= RiggingMenu.TOTAL_SLOTS)) return;
                         menu.handleAction(payload);
                     }
                 }));

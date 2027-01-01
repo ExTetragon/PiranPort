@@ -54,7 +54,6 @@ public final class MachineFill {
 
     private static Result prepare(AbstractContainerMenu menu, Player player, ResourceLocation target,
                                   @Nullable Object displayed, boolean commit) {
-        if (player.isSpectator()) return blocked("", "unavailable");
         if (menu instanceof CargoBridgeHost host && host.cargoBridge().cargoViewActive()) return blocked("", "backpack");
         if (menu instanceof ManufacturingMenu<?, ?, ?> manufacturing) {
             if (!manufacturing.isBuildTabActive()) return blocked("", "build_tab");

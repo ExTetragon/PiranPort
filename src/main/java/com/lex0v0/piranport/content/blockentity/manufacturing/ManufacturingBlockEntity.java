@@ -92,31 +92,21 @@ public abstract class ManufacturingBlockEntity<R extends Recipe<SingleRecipeInpu
     // 船坞产物槽只放一枚核心，工厂产物可按配方产量堆叠。
     protected int slotLimit(int slot) { return 64; }
 
-    protected final boolean usable() { return level != null && !level.isClientSide && !isRemoved() && level.getBlockEntity(worldPosition) == this; }
+    protected final boolean usable() {
+        if (level == null || level.isClientSide || isRemoved()) return false;
+        var chunk = level.getChunkSource().getChunkNow(worldPosition.getX() >> 4, worldPosition.getZ() >> 4);
+        return chunk != null && chunk.getBlockEntity(worldPosition) == this;
+    }
     protected final void changed() { revision++; setChanged(); }
     protected final void progressTick(int elapsed) { revision++; if (elapsed % 20 == 0) setChanged(); }
 
-    // 仅模拟校验油罐燃油与 12 格缓存钢/铝是否足以支付本轮维修，不产生任何写入副作用。
-    protected final boolean canSpendFuelAndMetals(int fuelMb, int steelNuggets, int aluminumNuggets) {
-        if (!usable() || fuelMb < 0 || steelNuggets < 0 || aluminumNuggets < 0) return false;
-        if (fuelMb > 0) {
-            if (!tank.getFluid().is(ModFluids.FUEL_OIL.get()) || tank.getFluidAmount() < fuelMb) return false;
-            FluidStack sim = tank.drain(fuelMb, IFluidHandler.FluidAction.SIMULATE);
-            if (sim.getAmount() != fuelMb) return false;
-        }
-        return ManufacturingMaterials.planMetals(materials(), steelNuggets, aluminumNuggets) != null;
+    // 先在库存副本上规划维修扣料。装备校验通过后，直接提交这份计划。
+    protected final @Nullable ManufacturingMaterials.Plan planRepair(long fuelMb, long steel, long aluminum) {
+        if (fuelMb > 0 && (!tank.getFluid().is(ModFluids.FUEL_OIL.get()) || tank.getFluidAmount() < fuelMb)) return null;
+        return ManufacturingMaterials.planMetals(materials(), steel, aluminum);
     }
 
-    // 原子校验并扣除油罐燃油与 12 格缓存钢/铝（精确到粒，找零自动退回缓存/背包/掉落）；失败零副作用。
-    protected final boolean spendFuelAndMetals(int fuelMb, int steelNuggets, int aluminumNuggets, @Nullable Player actor) {
-        if (!usable() || fuelMb < 0 || steelNuggets < 0 || aluminumNuggets < 0) return false;
-        if (fuelMb > 0) {
-            if (!tank.getFluid().is(ModFluids.FUEL_OIL.get()) || tank.getFluidAmount() < fuelMb) return false;
-            FluidStack sim = tank.drain(fuelMb, IFluidHandler.FluidAction.SIMULATE);
-            if (sim.getAmount() != fuelMb) return false;
-        }
-        ManufacturingMaterials.Plan plan = ManufacturingMaterials.planMetals(materials(), steelNuggets, aluminumNuggets);
-        if (plan == null) return false;
+    protected final void spendRepairMaterials(ManufacturingMaterials.Plan plan, int fuelMb, Player actor) {
         for (int i = 0; i < ManufacturingMaterials.SLOTS; i++) {
             inventory.setStackInSlot(CACHE_START + i, plan.remaining().get(i));
         }
@@ -127,8 +117,8 @@ public abstract class ManufacturingBlockEntity<R extends Recipe<SingleRecipeInpu
             returnItem(change, actor);
         }
         changed();
-        return true;
     }
+
     public int fuelCapacity() { return fuelCapacity; }
 
     protected final int fillFuelDirect(int amountMb) {

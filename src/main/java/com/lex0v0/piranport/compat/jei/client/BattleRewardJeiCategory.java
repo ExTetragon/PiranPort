@@ -93,8 +93,8 @@ final class BattleRewardJeiCategory extends AbstractNavalJeiCategory<BattleRewar
     }
 
     private static String tickets(CampaignDimensionScope scope, boolean pursuit) {
-        var sites = SeaCampaignCatalog.forScope(scope);
-        if (sites.isEmpty()) return "—";
+        // 远端战役不随 JEI 同步。两种维度均展示内置战役的参考范围。
+        var sites = SeaCampaignCatalog.builtins().stream().filter(site -> site.dimensionScope() == scope).toList();
         int min = sites.stream().mapToInt(SeaCampaignDefinition::baseTicketsMin).min().orElseThrow();
         int max = sites.stream().mapToInt(SeaCampaignDefinition::baseTicketsMax).max().orElseThrow();
         return pursuit ? range(CampaignRewardMath.pursuitTickets(min), CampaignRewardMath.pursuitTickets(max)) : range(min, max);

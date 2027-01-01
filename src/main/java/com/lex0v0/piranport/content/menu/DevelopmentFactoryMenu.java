@@ -290,8 +290,7 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
     }
 
     @Override
-    public void handleAction(int action, CompoundTag data) {
-        if (!stillValid(viewer) || viewer.level().isClientSide) return;
+    protected void handleValidAction(int action, CompoundTag data) {
         if (action == ACTION_SET_TAB) {
             int rawTab = data.getByte("Tab");
             int nextTab = (rawTab == TAB_REPAIR || rawTab == TAB_DISMANTLE) ? rawTab : TAB_BUILD;
@@ -331,7 +330,7 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
             broadcastChanges();
             return;
         }
-        super.handleAction(action, data);
+        super.handleValidAction(action, data);
     }
 
     private void handleRepairAction(ServerPlayer player, CompoundTag data) {
@@ -358,16 +357,7 @@ public final class DevelopmentFactoryMenu extends ManufacturingMenu<DevelopmentF
     }
 
     private static List<Integer> readManualSlots(CompoundTag data) {
-        List<Integer> slots = new ArrayList<>();
-        if (data.contains("ManualSlots", Tag.TAG_INT_ARRAY)) {
-            for (int idx : data.getIntArray("ManualSlots")) slots.add(idx);
-        } else if (data.contains("Manual", Tag.TAG_LIST)) {
-            ListTag list = data.getList("Manual", Tag.TAG_COMPOUND);
-            for (int i = 0; i < list.size(); i++) {
-                slots.add(list.getCompound(i).getByte("Slot") & 0xFF);
-            }
-        }
-        return slots;
+        return java.util.Arrays.stream(data.getIntArray("ManualSlots")).boxed().toList();
     }
 
     @Override

@@ -496,7 +496,7 @@ public final class HarborCanteenScreen extends AbstractHarborScreen<AbstractHarb
                     : List.of(UiAmounts.cost(UiAmounts.amount(batch, ModItems.NAVAL_TROPHY.get())), gain);
         });
 
-        String allLbl = Component.translatable("gui.piranport.harbor_canteen.btn_all_ingredients", all.size()).getString();
+        String allLbl = Component.translatable("gui.piranport.harbor_canteen.btn_all_ingredients").getString();
         int linkW = font.width(allLbl) + 6;
         int linkX = px + PANEL_W - 6 - linkW;
         boolean linkHov = ui.hovered(linkX - 2, py + 2, linkW + 4, 12);

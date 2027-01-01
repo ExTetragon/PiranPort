@@ -63,7 +63,7 @@ public final class EquipmentSurvivalMath {
     public static final int MIN_DISCOUNTED_REPAIR_FUEL_MB = 35;
     public static final int MAX_ENGINEERING_NODE_LEVEL = 3;
 
-    public record RepairCost(int fuelMb, int steelNuggets, int aluminumNuggets) {
+    public record RepairCost(long fuelMb, long steelNuggets, long aluminumNuggets) {
         public static final RepairCost ZERO = new RepairCost(0, 0, 0);
 
         public RepairCost {
@@ -285,19 +285,19 @@ public final class EquipmentSurvivalMath {
         double discount = Math.clamp(1.0 + repairCostDelta, 0.10, 10.0);
         int minFuel = Math.max(MIN_DISCOUNTED_REPAIR_FUEL_MB, (int) Math.ceil(MIN_REPAIR_FUEL_MB * discount));
         double ratio = Math.min(1.0, (double) damage / maxDamage);
-        int fuel = recipeFuel > 0
-                ? Math.max(minFuel, (int) Math.ceil(recipeFuel * ratio * REPAIR_COST_RATIO * discount))
+        long fuel = recipeFuel > 0
+                ? Math.max(minFuel, (long) Math.ceil(recipeFuel * ratio * REPAIR_COST_RATIO * discount))
                 : 0;
-        int steel = recipeSteelIngots > 0
-                ? Math.max(1, (int) Math.ceil(recipeSteelIngots * 9.0 * ratio * REPAIR_COST_RATIO * discount))
+        long steel = recipeSteelIngots > 0
+                ? Math.max(1, (long) Math.ceil(recipeSteelIngots * 9.0 * ratio * REPAIR_COST_RATIO * discount))
                 : 0;
-        int aluminum = recipeAluminumIngots > 0
-                ? Math.max(1, (int) Math.ceil(recipeAluminumIngots * 9.0 * ratio * REPAIR_COST_RATIO * discount))
+        long aluminum = recipeAluminumIngots > 0
+                ? Math.max(1, (long) Math.ceil(recipeAluminumIngots * 9.0 * ratio * REPAIR_COST_RATIO * discount))
                 : 0;
         return new RepairCost(fuel, steel, aluminum);
     }
 
-    public record SalvageMetalYield(int steelNuggets, int aluminumNuggets) {
+    public record SalvageMetalYield(long steelNuggets, long aluminumNuggets) {
         public static final SalvageMetalYield ZERO = new SalvageMetalYield(0, 0);
 
         public SalvageMetalYield add(SalvageMetalYield other) {

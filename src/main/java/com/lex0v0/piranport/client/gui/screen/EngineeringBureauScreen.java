@@ -35,8 +35,8 @@ import org.jetbrains.annotations.Nullable;
 
 // 工程局纯科技树界面（v2.1 · 316×304 蒲公英 21 节点辐射树 / 融合图标）：隐藏底部 36 格背包槽位，图纸余额与升级扣除仍合并玩家背包与舰舱。
 public final class EngineeringBureauScreen extends AbstractHarborScreen<AbstractHarborFacilityMenu> {
-    private static final ResourceLocation YUBARI_SKIN =
-            ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "textures/entity/npc/port_yubari.png");
+    private static final ResourceLocation YUBARI_AVATAR =
+            ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "textures/gui/npc_avatar/yubari.png");
     private static final float MIN_ZOOM = 0.85F;
     private static final float MAX_ZOOM = 1.50F;
     private static final float MAX_PAN_X = 130.0F;
@@ -327,7 +327,7 @@ public final class EngineeringBureauScreen extends AbstractHarborScreen<Abstract
         // 右上角 18×18 边框迷你夕张头像（复用基类：深海底 + 悬停亮边 + Z=250 + 20 码点换行）
         int avX = vx + EngineeringTreeRenderer.VIEW_W - 23;
         int avY = vy + 5;
-        drawMiniNpcAvatar(g, avX, avY, lastMouseX, lastMouseY, YUBARI_SKIN, 64, 64, 8, 8, 8, 8, true);
+        drawMiniNpcAvatar(g, avX, avY, lastMouseX, lastMouseY, YUBARI_AVATAR);
         ui.tooltip(avX - 1, avY - 1, 18, 18, () -> buildNpcGreetingTooltip(
                 "entity.piranport.port_yubari", NpcCatalog.YUBARI_PROFILE_ID,
                 "npc.piranport.yubari.greeting.default", null, null, liveCooldownSec));
@@ -735,12 +735,55 @@ public final class EngineeringBureauScreen extends AbstractHarborScreen<Abstract
                     value(node, "safe_fall_distance", level));
         } else if (name.equals(EngineeringTechMath.PRODUCTION_SCHEDULING)) {
             return Component.translatable(key, percent(node, "production_ticks", level));
+        } else if (name.equals(EngineeringTechMath.PRECISION_MAINTENANCE)) {
+            return Component.translatable(key, percent(node, "repair_cost", level));
+        } else if (name.equals(EngineeringTechMath.COMBAT_SPOILS)) {
+            String trophy = combatPercent(node, EngineeringTechMath.EFFECT_COMBAT_TROPHY_BONUS, level);
+            String tickets = combatPercent(node, EngineeringTechMath.EFFECT_COMBAT_TICKET_BONUS, level);
+            String merit = combatPercent(node, EngineeringTechMath.EFFECT_COMBAT_MERIT_BONUS, level);
+            return trophy.equals(tickets) && trophy.equals(merit)
+                    ? Component.translatable(key, trophy)
+                    : Component.translatable("engineering.piranport.node.combat_spoils.split", trophy, tickets, merit);
+        } else if (name.equals(EngineeringTechMath.FIELD_SUPPLY_AND_MINING)) {
+            return Component.translatable(key, percent(node, "block_break_speed", level), value(node, "submerged_mining_speed", level),
+                    value(node, "food_saturation", level), percent(node, "food_effect_duration", level), percent(node, "general_fuel", level));
+        } else if (name.equals(EngineeringTechMath.SMALL_PROPULSION_TUNING)) {
+            return Component.translatable(key, percent(node, "water_speed", level), percent(node, "ship_fuel", level));
         } else if (name.equals(EngineeringTechMath.SUBMARINE_BALLAST)) {
             return Component.translatable(key, value(node, "submerged_seconds", level), percent(node, "submerged_recharge", level));
+        } else if (name.equals(EngineeringTechMath.ASW_TORPEDO_CALIBRATION)) {
+            return Component.translatable(key, percent(node, "asw_reload", level), percent(node, "asw_dispersion", level));
+        } else if (name.equals(EngineeringTechMath.EVASIVE_DAMAGE_CONTROL)) {
+            return Component.translatable(key, value(node, "transformed_health", level), percent(node, "quick_repair_cooldown", level),
+                    percent(node, "flooding_decay", level));
+        } else if (name.equals(EngineeringTechMath.MEDIUM_BALANCED_DRIVE)) {
+            return Component.translatable(key, percent(node, "water_speed", level), percent(node, "ship_fuel", level));
+        } else if (name.equals(EngineeringTechMath.FIRE_CONTROL_STABILIZER)) {
+            return Component.translatable(key, percent(node, "fire_control_convergence", level));
+        } else if (name.equals(EngineeringTechMath.WIDE_AREA_SENSORS)) {
+            return Component.translatable(key, percent(node, "sensor_range", level));
+        } else if (name.equals(EngineeringTechMath.AA_FLEET_COORDINATION)) {
+            return Component.translatable(key, percent(node, "secondary_reload", level), percent(node, "aa_proximity_radius", level),
+                    value(node, "transformed_health", level));
+        } else if (name.equals(EngineeringTechMath.HEAVY_BOILER_BOOST)) {
+            return Component.translatable(key, percent(node, "ship_fuel", level), percent(node, "water_speed", level));
+        } else if (name.equals(EngineeringTechMath.REINFORCED_BULKHEAD)) {
+            return Component.translatable(key, value(node, "transformed_health", level), percent(node, "anti_shock", level));
+        } else if (name.equals(EngineeringTechMath.HEAVY_SALVO_DIRECTOR)) {
+            return Component.translatable(key, percent(node, "heavy_gun_dispersion", level), percent(node, "heavy_gun_reload", level));
+        } else if (name.equals(EngineeringTechMath.FLIGHT_DECK_LAUNCH)) {
+            return Component.translatable(key, percent(node, "aircraft_ready_cooldown", level), percent(node, "aircraft_fuel", level),
+                    percent(node, "quick_repair_cooldown", level));
         } else {
             return Component.translatable(key);
         }
         return Component.translatable(next ? "gui.piranport.engineering_bureau.after" : "gui.piranport.engineering_bureau.always", text);
+    }
+
+    // 战斗奖励只结算正加成，三项可由数据包分别设定。
+    private static String combatPercent(EngineeringNodeDefinition node, String effect, int level) {
+        return java.math.BigDecimal.valueOf(Math.max(0, node.effectValue(effect, level)))
+                .movePointRight(2).stripTrailingZeros().toPlainString();
     }
 
     private static long percent(EngineeringNodeDefinition node, String effect, int level) {

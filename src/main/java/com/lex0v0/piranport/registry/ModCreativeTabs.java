@@ -25,7 +25,7 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
-// 注册创造栏：主栏按「完整方块 → 不完整方块 → 物品」分模块排列（提督府动态图标）；舰娘与武装栏集中展示舰装核心、武器装备与弹药。
+// 注册创造栏：主栏按「完整方块 → 不完整方块 → 物品」分模块排列（提督府动态图标）；舰娘与武装栏按「舰娘 → 武器装备 → 弹药」分段并依规则排序。
 public final class ModCreativeTabs {
     public static final String MAIN_TITLE_KEY = "itemGroup.piranport.main";
     public static final String ARMAMENT_TITLE_KEY = "itemGroup.piranport.armament";
@@ -67,10 +67,10 @@ public final class ModCreativeTabs {
     }
 
     private static void populateArmament(CreativeModeTab.Output output) {
-        for (var ship : ShipDefinitions.all()) {
+        for (var ship : ArmamentCreativeOrder.sortShips(ShipDefinitions.all())) {
             output.accept(RiggingCoreRules.create(ship.id()));
         }
-        for (var model : EquipmentDefinitions.all()) {
+        for (var model : ArmamentCreativeOrder.sortEquipment(EquipmentDefinitions.all())) {
             output.accept(EquipmentRules.create(model.id()));
         }
         for (var type : AmmunitionType.values()) {

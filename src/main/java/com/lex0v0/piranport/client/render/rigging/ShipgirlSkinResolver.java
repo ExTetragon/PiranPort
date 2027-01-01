@@ -23,6 +23,7 @@ import org.jetbrains.annotations.Nullable;
 public final class ShipgirlSkinResolver {
     private static final Map<ResourceLocation, Optional<ResourceLocation>> RESOLVED_CACHE = new ConcurrentHashMap<>();
     private static final Map<ResourceLocation, Optional<ResourceLocation>> PORTRAIT_CACHE = new ConcurrentHashMap<>();
+    private static final Map<ResourceLocation, Optional<ResourceLocation>> NPC_AVATAR_CACHE = new ConcurrentHashMap<>();
     private static final Map<SkinCacheKey, PlayerSkin> SKIN_CACHE = new ConcurrentHashMap<>();
 
     public record ListIconChoice(ResourceLocation texture, boolean corePortrait) {}
@@ -39,6 +40,7 @@ public final class ShipgirlSkinResolver {
     public static void clearCache() {
         RESOLVED_CACHE.clear();
         PORTRAIT_CACHE.clear();
+        NPC_AVATAR_CACHE.clear();
         SKIN_CACHE.clear();
     }
 
@@ -50,6 +52,11 @@ public final class ShipgirlSkinResolver {
     public static ResourceLocation defaultCorePortraitLocation(ResourceLocation shipId) {
         return ResourceLocation.fromNamespaceAndPath(
                 shipId.getNamespace(), "textures/item/rigging_core/" + shipId.getPath() + ".png");
+    }
+
+    public static ResourceLocation defaultNpcAvatarLocation(ResourceLocation id) {
+        return ResourceLocation.fromNamespaceAndPath(
+                id.getNamespace(), "textures/gui/npc_avatar/" + id.getPath() + ".png");
     }
 
     // 内置 3D 角色复用了旧皮肤路径。visuals.json 显式引用同一路径时也只能供模型使用。
@@ -197,6 +204,55 @@ public final class ShipgirlSkinResolver {
     public static boolean hasShipListIcon(@Nullable ResourceLocation shipId) {
         if (shipId == null) return false;
         return resolveCorePortrait(shipId) != null || resolveShipSkin(shipId) != null;
+    }
+
+    public static @Nullable ResourceLocation resolveNpcAvatarCandidate(
+            @Nullable ResourceLocation id,
+            Predicate<ResourceLocation> exists) {
+        if (id == null) return null;
+        ResourceLocation avatar = defaultNpcAvatarLocation(id);
+        return exists.test(avatar) ? avatar : null;
+    }
+
+    public static @Nullable ResourceLocation resolveNpcAvatar(@Nullable ResourceLocation id) {
+        if (id == null) return null;
+        Optional<ResourceLocation> cached = NPC_AVATAR_CACHE.get(id);
+        if (cached != null) {
+            return cached.orElse(null);
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null || mc.getResourceManager() == null) {
+            return null;
+        }
+        var resources = mc.getResourceManager();
+        ResourceLocation resolved = resolveNpcAvatarCandidate(id, loc -> resources.getResource(loc).isPresent());
+        NPC_AVATAR_CACHE.put(id, Optional.ofNullable(resolved));
+        return resolved;
+    }
+
+    // 港区 NPC / 餐厅主厨高清 128×128 三视图头像绘制入口：优先直绘 textures/gui/npc_avatar/<id>.png，自定义数据包主厨缺失时回退 64×64 核心立绘/Slim 皮肤。
+    public static boolean drawNpcAvatarOrListIcon(
+            GuiGraphics g, @Nullable ResourceLocation id, int x, int y, int size, float brightness) {
+        if (id == null || size <= 0) return false;
+        ResourceLocation avatar = resolveNpcAvatar(id);
+        if (avatar != null) {
+            RenderSystem.enableBlend();
+            RenderSystem.defaultBlendFunc();
+            boolean dimmed = brightness < 0.99F;
+            if (dimmed) {
+                RenderSystem.setShaderColor(brightness, brightness, brightness, 1.0F);
+            }
+            try {
+                g.blit(avatar, x, y, size, size, 0.0F, 0.0F, 128, 128, 128, 128);
+            } finally {
+                if (dimmed) {
+                    RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+                }
+                RenderSystem.disableBlend();
+            }
+            return true;
+        }
+        return drawShipListIcon(g, id, x, y, size, brightness);
     }
 
     // 列表小头像统一入口：优先直接复用包内 64×64 精绘核心立绘头像，避免低色占位 Slim 皮肤面部露出；无核心立绘时回退 Slim 面部裁切。

@@ -59,6 +59,7 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
 
     public DevelopmentFactoryScreen(DevelopmentFactoryMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, LAYOUT);
+        menu.manualRepairContainer().addListener(container -> dismantleConfirm.clear());
     }
 
     @Override protected ManufacturingBlockEntity<DevelopmentFactoryRecipe, ?> machine() { return menu.factory; }
@@ -147,7 +148,7 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
             DismantleSummary dSummary = computeDismantleSummary();
             long nowMs = Util.getMillis();
             boolean canDismantle = dismantleTab && !modal && minecraft != null && minecraft.player != null
-                    && !minecraft.player.isSpectator() && dSummary.count() > 0;
+                    && !minecraft.player.isSpectator() && dSummary.count() > 0 && dSummary.canReturnMetals();
             if (!canDismantle) {
                 dismantleConfirm.clear();
             }
@@ -550,6 +551,7 @@ public final class DevelopmentFactoryScreen extends ManufacturingScreen<Developm
     private List<Component> dismantleTip() {
         var summary = computeDismantleSummary();
         if (summary.count() == 0) return List.of(tr("dismantle.empty"));
+        if (!summary.canReturnMetals()) return List.of(tr("dismantle.too_large").copy().withStyle(ChatFormatting.RED));
         List<Component> lines = new ArrayList<>();
         lines.add(tr("dismantle.destroy", summary.count()).copy().withStyle(ChatFormatting.RED));
         int recovered = recoverableFuel(summary);

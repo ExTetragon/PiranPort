@@ -4,12 +4,12 @@ license="GPL-3.0"
 
 [[mods]]
 modId="piranport"
-version="0.7.1"
+version="0.7.2"
 displayName="PiranPort"
 logoFile="piranport.png"
 authors="lex0v0"
 description='''
-皮兰港 PiranPort —— Minecraft 战舰少女R 主题 Mod
+皮兰港 PiranPort · Minecraft《战舰少女R》主题模组
 '''
 
 # 零外部前置注册主世界深渊海域群系（仅单点拦截 MultiNoiseBiomeSource）

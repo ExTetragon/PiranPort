@@ -4,6 +4,8 @@ import com.lex0v0.piranport.rigging.PlayerRiggingRules;
 import com.lex0v0.piranport.content.blockentity.AmmunitionFactoryBlockEntity;
 import com.lex0v0.piranport.content.blockentity.manufacturing.AmmunitionBrowseState;
 import com.lex0v0.piranport.content.blockentity.manufacturing.AmmunitionMaterials;
+import com.lex0v0.piranport.content.harbor.HarborLogisticsEngine;
+import com.lex0v0.piranport.content.harbor.HarborLogisticsSavedData;
 import com.lex0v0.piranport.content.recipe.AmmunitionFactoryRecipe;
 import com.lex0v0.piranport.util.ModLog;
 import com.lex0v0.piranport.network.codec.RecordStreamCodec;
@@ -146,18 +148,15 @@ public final class AmmunitionFactoryMenu extends AbstractContainerMenu implement
             factory.setAutoMode(modes[ord], browse.selected.id());
         } else if (action == 4 && viewer instanceof ServerPlayer sp) {
             int target = data.getInt("Target");
-            if (target == AmmunitionFactoryBlockEntity.WIRELESS_LOCAL || target == AmmunitionFactoryBlockEntity.WIRELESS_AUTO_DESK) {
+            var rec = HarborLogisticsEngine.activeCoveringHarbor(sp.serverLevel(), factory.boundHarborId(), factory.getBlockPos());
+            if (rec != null && !HarborLogisticsEngine.canOperateHarbor(rec, sp)) {
+                sp.displayClientMessage(Component.translatable("message.piranport.admiralty.owner_only"), true);
+            } else if (target == AmmunitionFactoryBlockEntity.WIRELESS_LOCAL || target == AmmunitionFactoryBlockEntity.WIRELESS_AUTO_DESK) {
                 factory.setWirelessTarget(target);
-            } else if (target > 0) {
-                var rec = com.lex0v0.piranport.content.harbor.HarborLogisticsEngine.activeCoveringHarbor(
-                        sp.serverLevel(), factory.boundHarborId(), factory.getBlockPos());
-                if (rec != null) {
-                    var node = com.lex0v0.piranport.content.harbor.HarborLogisticsEngine.findNode(
-                            com.lex0v0.piranport.content.harbor.HarborLogisticsSavedData.get(sp.serverLevel()),
-                            rec.harborId(), target);
-                    if (node != null && node.kind() != com.lex0v0.piranport.content.harbor.HarborLogisticsSavedData.NodeKind.FLUID) {
-                        factory.setWirelessTarget(target);
-                    }
+            } else if (target > 0 && rec != null) {
+                var node = HarborLogisticsEngine.findNode(HarborLogisticsSavedData.get(sp.serverLevel()), rec.harborId(), target);
+                if (node != null && node.kind() != HarborLogisticsSavedData.NodeKind.FLUID) {
+                    factory.setWirelessTarget(target);
                 }
             }
         }
@@ -183,14 +182,14 @@ public final class AmmunitionFactoryMenu extends AbstractContainerMenu implement
             view.putByte("CargoRow", (byte) cargoBridge.rowOffset());
             view.putInt("CargoCap", cargoBridge.cargoCapacity());
             view.putLong("CoreGen", PlayerRiggingRules.coreGeneration(p));
-            var hRec = com.lex0v0.piranport.content.harbor.HarborLogisticsEngine.activeCoveringHarbor(
+            var hRec = HarborLogisticsEngine.activeCoveringHarbor(
                     p.serverLevel(), factory.boundHarborId(), factory.getBlockPos());
             view.putBoolean("HarborOnline", hRec != null);
             if (hRec != null) {
-                int[] ids = com.lex0v0.piranport.content.harbor.HarborLogisticsSavedData.get(p.serverLevel())
+                int[] ids = HarborLogisticsSavedData.get(p.serverLevel())
                         .nodes(hRec.harborId()).stream()
-                        .filter(n -> n.kind() != com.lex0v0.piranport.content.harbor.HarborLogisticsSavedData.NodeKind.FLUID)
-                        .mapToInt(com.lex0v0.piranport.content.harbor.HarborLogisticsSavedData.BoundContainerNode::nodeId)
+                        .filter(n -> n.kind() != HarborLogisticsSavedData.NodeKind.FLUID)
+                        .mapToInt(HarborLogisticsSavedData.BoundContainerNode::nodeId)
                         .toArray();
                 view.putIntArray("ItemNodeIds", ids);
             }

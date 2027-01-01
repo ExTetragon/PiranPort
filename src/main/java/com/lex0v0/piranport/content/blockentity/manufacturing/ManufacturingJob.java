@@ -59,7 +59,7 @@ public final class ManufacturingJob<R extends ManufacturingRecipe> {
         if (recipe == null) return null;
         List<ItemStack> spent = tag.getList("SpentAmmo", Tag.TAG_COMPOUND).stream()
                 .map(entry -> ItemStack.parseOptional(registries, (CompoundTag) entry)).filter(stack -> !stack.isEmpty()).toList();
-        int totalTicks = tag.contains("TotalTicks", Tag.TAG_INT) ? Math.max(1, tag.getInt("TotalTicks")) : recipe.ticks();
+        int totalTicks = tag.contains("TotalTicks", Tag.TAG_INT) ? tag.getInt("TotalTicks") : recipe.ticks();
         return new ManufacturingJob<>(tag.getUUID("Job"), recipe, ItemStack.parseOptional(registries, tag.getCompound("Blueprint")),
                 spent, FluidStack.parseOptional(registries, tag.getCompound("Fuel")), tag.getInt("Elapsed"), totalTicks);
     }

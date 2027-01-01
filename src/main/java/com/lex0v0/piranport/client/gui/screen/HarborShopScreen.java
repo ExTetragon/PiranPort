@@ -13,7 +13,6 @@ import com.lex0v0.piranport.content.item.blueprint.BlueprintType;
 import com.lex0v0.piranport.content.item.equipment.EquipmentRules;
 import com.lex0v0.piranport.content.item.rigging.RiggingCoreRules;
 import com.lex0v0.piranport.content.menu.AbstractHarborFacilityMenu;
-import com.lex0v0.piranport.domain.NavalTier;
 import com.lex0v0.piranport.domain.equipment.EquipmentDefinition;
 import com.lex0v0.piranport.domain.equipment.EquipmentDefinitions;
 import com.lex0v0.piranport.domain.npc.HarborFacilityType;
@@ -93,7 +92,7 @@ public final class HarborShopScreen extends AbstractHarborScreen<AbstractHarborF
     private static final int COLOR_SOLD_TAG = 0xFF6B869B;
 
     public static final ResourceLocation ELLA_AVATAR =
-            ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "textures/gui/ella_avatar.png");
+            ResourceLocation.fromNamespaceAndPath(PiranPort.MODID, "textures/gui/npc_avatar/ella.png");
 
     private record CurrencySpec(
             CurrencyType type,
@@ -653,7 +652,7 @@ public final class HarborShopScreen extends AbstractHarborScreen<AbstractHarborF
         // 右上角 18×18 边框迷你艾拉头像（复用基类统一底色、悬停边与 Z=250）
         int avX = rx + DETAIL_W - 20;
         int avY = ry + 3;
-        boolean avHovered = drawMiniNpcAvatar(g, avX, avY, mouseX, mouseY, ELLA_AVATAR, 64, 64, 0, 0, 64, 64, false);
+        boolean avHovered = drawMiniNpcAvatar(g, avX, avY, mouseX, mouseY, ELLA_AVATAR);
 
         if (avHovered) {
             ui.tooltip(avX - 1, avY - 1, 18, 18, () -> buildNpcGreetingTooltip(
@@ -870,19 +869,7 @@ public final class HarborShopScreen extends AbstractHarborScreen<AbstractHarborF
             return Component.translatable("gui.piranport.harbor_shop.kind.supply").getString();
         }
         return Component.translatable("gui.piranport.harbor_shop.kind.equipment",
-                Component.translatable(eq.category().translationKey()),
-                tierCode(eq.tier())).getString();
-    }
-
-    private static String tierCode(NavalTier tier) {
-        return switch (tier) {
-            case COMMON_1 -> "T0";
-            case UNCOMMON_2 -> "T0";
-            case T1 -> "T1";
-            case T2 -> "T2";
-            case T3 -> "T3";
-            case T4 -> "T4";
-        };
+                Component.translatable(eq.category().translationKey())).getString();
     }
 
     private List<SpecLine> buildSpecLines(NpcTradeOffer offer, int qty, int maxQty) {
@@ -903,10 +890,6 @@ public final class HarborShopScreen extends AbstractHarborScreen<AbstractHarborF
                             Component.translatable("gui.piranport.harbor_shop.spec.size").getString(),
                             Component.translatable(ship.size().translationKey()).getString(),
                             NavalGuiTheme.TEXT_MAIN));
-                    specs.add(new SpecLine(
-                            Component.translatable("gui.piranport.harbor_shop.spec.tier").getString(),
-                            Component.translatable(ship.tier().translationKey()).getString(),
-                            0xFF000000 | ship.tier().colorRgb()));
                 }
             }
             case EQUIPMENT -> {

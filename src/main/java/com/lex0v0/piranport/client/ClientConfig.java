@@ -125,7 +125,7 @@ public final class ClientConfig {
                 .translation("piranport.configuration.hudShowZoomRangefinderScale")
                 .define("showZoomRangefinderScale", true);
         HUD_USE_BARE_ICONS = BUILDER
-                .comment("战斗 HUD 武装槽与战术轮盘中的装备/弹药是否显示无稀有度底板的通透裸图",
+                .comment("隐藏战斗 HUD 和战术轮盘中装备与弹药图标的稀有度底板",
                         "Render bare equipment and ammo icons without rarity slot plates in the combat HUD and tactical wheel.")
                 .translation("piranport.configuration.hudUseBareIcons")
                 .define("useBareHudIcons", true);
@@ -154,15 +154,15 @@ public final class ClientConfig {
                 .translation("piranport.configuration.first_person")
                 .push("first_person");
         FIRST_PERSON_RIGGING_OFFSET_X = BUILDER
-                .comment("第一人称舰装 X 轴微调（方块单位）", "First-person rigging X offset (blocks).")
+                .comment("第一人称舰装 X 轴微调（格）", "First-person rigging X offset (blocks).")
                 .translation("piranport.configuration.firstPersonRiggingOffsetX")
                 .defineInRange("firstPersonRiggingOffsetX", 0.0, -0.8, 0.8);
         FIRST_PERSON_RIGGING_OFFSET_Y = BUILDER
-                .comment("第一人称舰装 Y 轴微调（方块单位）", "First-person rigging Y offset (blocks).")
+                .comment("第一人称舰装 Y 轴微调（格）", "First-person rigging Y offset (blocks).")
                 .translation("piranport.configuration.firstPersonRiggingOffsetY")
                 .defineInRange("firstPersonRiggingOffsetY", 0.0, -0.8, 0.8);
         FIRST_PERSON_RIGGING_OFFSET_Z = BUILDER
-                .comment("第一人称舰装 Z 轴微调（方块单位）", "First-person rigging Z offset (blocks).")
+                .comment("第一人称舰装 Z 轴微调（格）", "First-person rigging Z offset (blocks).")
                 .translation("piranport.configuration.firstPersonRiggingOffsetZ")
                 .defineInRange("firstPersonRiggingOffsetZ", 0.0, -0.8, 0.8);
         FIRST_PERSON_RIGGING_SCALE = BUILDER
@@ -172,12 +172,12 @@ public final class ClientConfig {
         BUILDER.pop();
         BUILDER.pop();
 
-        BUILDER.comment("客户端传感器感知呈现与水下声呐显示配置（仅影响客户端渲染，不影响服务端探测与装备损耗）",
+        BUILDER.comment("客户端传感器索敌 HUD 框标与水下声呐显示配置（仅影响客户端渲染，不影响服务端索敌与装备损耗）",
                         "Client-side sensor perception HUD and underwater sonar display settings (rendering only).")
                 .translation("piranport.configuration.perception")
                 .push("perception");
         SHOW_SONAR_UNDERWATER_CONTACTS = BUILDER
-                .comment("装备有效声呐时，是否在 HUD 上绘制水下敌对目标的四角探测框标",
+                .comment("装配有效声呐时，在 HUD 绘制水下敌对目标四角探测框标",
                         "Render underwater contact corner brackets on the HUD when an operational sonar is equipped.")
                 .translation("piranport.configuration.showSonarUnderwaterContacts")
                 .define("showSonarUnderwaterContacts", true);
@@ -187,7 +187,7 @@ public final class ClientConfig {
                 .translation("piranport.configuration.sonarContactsRequireFireControl")
                 .define("sonarContactsRequireFireControl", false);
         SHOW_RADAR_SURFACE_CONTACTS = BUILDER
-                .comment("装备有效雷达时，是否在 HUD 上绘制水上敌对目标的四角探测框标",
+                .comment("装配有效雷达时，在 HUD 绘制水上敌对目标四角探测框标",
                         "Render surface contact corner brackets on the HUD when an operational radar is equipped.")
                 .translation("piranport.configuration.showRadarSurfaceContacts")
                 .define("showRadarSurfaceContacts", true);
@@ -197,7 +197,7 @@ public final class ClientConfig {
                 .translation("piranport.configuration.radarContactsRequireFireControl")
                 .define("radarContactsRequireFireControl", true);
         ENABLE_SONAR_UNDERWATER_FOG_RELAX = BUILDER
-                .comment("装备有效先进型声呐且在水下时，是否在无光影环境下放宽水下雾距作为视觉增强",
+                .comment("装配有效声呐且在水下时，在无光影环境下放宽水下雾距作为视觉增强",
                         "Relax underwater fog distance when an operational sonar is equipped (visual enhancement without shaders).")
                 .translation("piranport.configuration.enableSonarUnderwaterFogRelax")
                 .define("enableSonarUnderwaterFogRelax", true);
@@ -217,12 +217,12 @@ public final class ClientConfig {
                 .translation("piranport.configuration.showAircraftStatusHud")
                 .define("showAircraftStatusHud", true);
         SHOW_TARGET_BEACON_VISUALS = BUILDER
-                .comment("是否显示演习靶场信标的垂直光柱及演习靶体的发光轮廓高亮（仅影响客户端视觉，不影响服务端判伤）",
+                .comment("开启演习靶标与共鸣核心的垂直光柱及演习靶体发光轮廓高亮（仅影响客户端视觉）",
                         "Render the vertical beam on Exercise Target Beacons and glowing outlines on target dummies (client visual only).")
                 .translation("piranport.configuration.showTargetBeaconVisuals")
                 .define("showTargetBeaconVisuals", true);
         SHOW_NEUTRAL_CONTACTS = BUILDER
-                .comment("是否在传感器 HUD 上以琥珀色 IFF 标识显示中立生物及第三方非 Enemy 未知生物（零磨损、不占敌对席位）",
+                .comment("在传感器 HUD 以琥珀色标出中立与未知非敌对生物（不损耗耐久）",
                         "Render amber IFF markers on HUD for neutral mobs and non-Enemy third-party creatures (zero sensor wear).")
                 .translation("piranport.configuration.showNeutralContacts")
                 .define("showNeutralContacts", true);
@@ -232,7 +232,7 @@ public final class ClientConfig {
                 .translation("piranport.configuration.showFriendlyContacts")
                 .define("showFriendlyContacts", true);
         SHOW_PASSIVE_WILDLIFE_CONTACTS = BUILDER
-                .comment("是否在传感器 HUD 上以淡灰色 IFF 小标显示野生动物与鱼群；默认关闭，整合包寻兽时可一键开启（零磨损）",
+                .comment("在传感器 HUD 以淡灰色标出野生动物与鱼群（默认关闭，不损耗耐久）",
                         "Render muted-gray IFF markers on HUD for passive wildlife and fish (disabled by default, zero sensor wear).")
                 .translation("piranport.configuration.showPassiveWildlifeContacts")
                 .define("showPassiveWildlifeContacts", false);

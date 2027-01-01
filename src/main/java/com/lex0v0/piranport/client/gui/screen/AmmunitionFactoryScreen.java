@@ -455,7 +455,7 @@ public final class AmmunitionFactoryScreen extends ScaledContainerScreen<Ammunit
 
     private void drawArrow(GuiGraphics g) {
         AmmunitionJob current = job();
-        float progress = current == null || !current.inFlight ? 0 : (float) current.elapsed / Math.max(1, current.batchTicks());
+        float progress = current == null || !current.inFlight ? 0 : (float) current.elapsed / current.batchTicks();
         ManufacturingGuiStyle.ammunitionArrow(g, leftPos + 296, topPos + AmmunitionFactoryMenu.ARROW_Y, progress);
     }
 

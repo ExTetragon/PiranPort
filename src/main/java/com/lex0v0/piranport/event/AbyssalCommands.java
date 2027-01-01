@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
@@ -133,7 +134,7 @@ public final class AbyssalCommands {
         int total = (int) AbyssalShipSpecCatalog.allMap().values().stream()
                 .filter(s -> s.hullClass() != AbyssalHullClass.TARGET_DUMMY)
                 .count();
-        source.sendSuccess(() -> Component.literal("[PiranPort] Loaded abyssal ship specs: " + total), false);
+        source.sendSuccess(() -> Component.translatable("message.piranport.command.abyssal.list_specs", total), false);
         return total;
     }
 
@@ -141,19 +142,20 @@ public final class AbyssalCommands {
         AbstractAbyssalShipEntity spawned = AbyssalShipSpawner.spawnBySpec(
                 source.getLevel(), specId, pos, null, MobSpawnType.COMMAND, flagship);
         if (spawned == null) {
-            source.sendFailure(Component.literal("[PiranPort] Unknown or non-spawnable abyssal spec: " + specId));
+            source.sendFailure(Component.translatable("message.piranport.command.abyssal.unknown_spec", specId.toString()));
             return 0;
         }
-        source.sendSuccess(() -> Component.literal("[PiranPort] Spawned ")
-                .append(spawned.getDisplayName())
-                .append(Component.literal(" (" + specId + (flagship ? ", flagship" : "") + ")")), true);
+        source.sendSuccess(() -> Component.translatable(
+                flagship ? "message.piranport.command.abyssal.spawned_spec_flagship"
+                        : "message.piranport.command.abyssal.spawned_spec",
+                spawned.getDisplayName(), specId.toString()), true);
         return 1;
     }
 
     private static int listFleets(CommandSourceStack source) {
         var map = AbyssalFleetCatalog.allMap();
         String names = map.keySet().stream().map(ResourceLocation::toString).sorted().reduce((a, b) -> a + ", " + b).orElse("-");
-        source.sendSuccess(() -> Component.literal("[PiranPort] Loaded abyssal fleets (" + map.size() + "): " + names), false);
+        source.sendSuccess(() -> Component.translatable("message.piranport.command.abyssal.list_fleets", map.size(), names), false);
         return map.size();
     }
 
@@ -162,20 +164,19 @@ public final class AbyssalCommands {
         if (formationRaw != null && !formationRaw.isBlank()) {
             formationOverride = AbyssalFormationType.tryParse(formationRaw);
             if (formationOverride == null) {
-                source.sendFailure(Component.literal("[PiranPort] Unknown formation: " + formationRaw));
+                source.sendFailure(Component.translatable("message.piranport.command.abyssal.unknown_formation", formationRaw));
                 return 0;
             }
         }
         AbyssalShipSpawner.FleetSpawnResult result = AbyssalShipSpawner.spawnFleet(
                 source.getLevel(), fleetId, pos, null, formationOverride, MobSpawnType.COMMAND);
         if (result == null || result.spawned().isEmpty()) {
-            source.sendFailure(Component.literal("[PiranPort] Unknown or empty abyssal fleet template: " + fleetId));
+            source.sendFailure(Component.translatable("message.piranport.command.abyssal.unknown_fleet", fleetId.toString()));
             return 0;
         }
         String shortId = result.squadId().toString().substring(0, 8);
-        source.sendSuccess(() -> Component.literal("[PiranPort] Spawned fleet " + fleetId
-                + " [" + result.formation().name() + ", squad=" + shortId
-                + ", ships=" + result.spawned().size() + "]"), true);
+        source.sendSuccess(() -> Component.translatable("message.piranport.command.abyssal.spawned_fleet",
+                fleetId.toString(), result.formation().name(), shortId, result.spawned().size()), true);
         return result.spawned().size();
     }
 
@@ -184,28 +185,29 @@ public final class AbyssalCommands {
         Vec3 origin = source.getPosition();
         List<AbyssalFleetSquad> active = new ArrayList<>(AbyssalSquadManager.get(sl).activeSquads());
         if (active.isEmpty()) {
-            source.sendSuccess(() -> Component.literal("[PiranPort] Active abyssal squads in dimension: 0"), false);
+            source.sendSuccess(() -> Component.translatable("message.piranport.command.abyssal.inspect_empty"), false);
             return 0;
         }
         active.sort(Comparator.comparingDouble(s -> s.anchorPos().distanceToSqr(origin)));
-        source.sendSuccess(() -> Component.literal("[PiranPort] Active abyssal squads: " + active.size()), false);
+        source.sendSuccess(() -> Component.translatable("message.piranport.command.abyssal.inspect_header", active.size()), false);
         int shown = 0;
         for (AbyssalFleetSquad squad : active) {
             if (shown++ >= 8) break;
             String shortId = squad.squadId().toString().substring(0, 8);
             double dist = Math.sqrt(squad.anchorPos().distanceToSqr(origin));
-            String flagName = "none";
+            Component flagName = Component.translatable("message.piranport.command.abyssal.flagship_none");
             if (squad.activeFlagshipUuid() != null) {
                 Entity flagEnt = sl.getEntity(squad.activeFlagshipUuid());
                 if (flagEnt != null) {
-                    flagName = flagEnt.getDisplayName().getString();
+                    flagName = flagEnt.getDisplayName();
                 }
             }
             int loadedCount = squad.collectLoadedAliveMembers(sl).size();
-            String line = String.format(" - squad=%s | %s | %s | ships=%d | dist=%.1fm | flag=%s | contacts=%d",
+            Component rowFlag = flagName;
+            String distStr = String.format(Locale.ROOT, "%.1f", dist);
+            source.sendSuccess(() -> Component.translatable("message.piranport.command.abyssal.inspect_row",
                     shortId, squad.formation().name(), squad.state().name(),
-                    loadedCount, dist, flagName, squad.activeContactCount());
-            source.sendSuccess(() -> Component.literal(line), false);
+                    loadedCount, distStr, rowFlag, squad.activeContactCount()), false);
         }
         return active.size();
     }
